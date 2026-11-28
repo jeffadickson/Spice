@@ -301,18 +301,34 @@ Rload p2 0 1k
     r14_ng = run_ngspice(d14_ng)
     check("E POLY(2) Bilinear OP v(p2)", v2_op_signal(r14_v2, "v(p2)"), parse_ngspice_scalar(r14_ng, "v(p2)"), 1e-6)
 
-    # 15. RSpice Compat: AM(SA OC FM FC TD) transient waveform
-    d15_v2 = """AM Waveform Transient
-Vam out 0 AM(2.0 1.5 10k 100k 5u)
+    # 15. RSpice Compat: Periodic PWL R=0 transient waveform (version-stable across ngspice-42..45+)
+    d15_v2 = """Periodic PWL Repeat Transient
+Vpwl out 0 PWL(0 0 10u 4 20u 0) R=0
 Rload out 0 1k
-.TRAN 1u 12u
+.TRAN 1u 30u
 .END
 """
-    d15_ng = d15_v2.replace(".TRAN 1u 12u", ".control\ntran 1u 12u\nlet vend = v(out)[length(v(out))-1]\nprint vend\n.endc")
+    d15_ng = d15_v2.replace(".TRAN 1u 30u", ".control\ntran 1u 30u\nlet vend = v(out)[length(v(out))-1]\nprint vend\n.endc")
     _, rows15 = run_spice_v2(cli_path, d15_v2)
     r15_ng = run_ngspice(d15_ng)
-    v2_am_end = float(rows15[-1]["v(out)"])
-    check("AM Waveform TRAN v(out, 12us)", v2_am_end, parse_ngspice_scalar(r15_ng, "vend"), 1e-3)
+    v2_pwl_end = float(rows15[-1]["v(out)"])
+    check("Periodic PWL R=0 TRAN v(out, 30us)", v2_pwl_end, parse_ngspice_scalar(r15_ng, "vend"), 1e-3)
+
+    # 16. RSpice Compat: E VALUE={** + sinh} and B-source ternary ?: OP
+    d16_v2 = """Behavioral E VALUE and B Ternary
+Vin in 0 DC 1.25
+E1 out1 0 VALUE = { v(in)**3 + 2.5*sinh(v(in)) }
+R1 out1 0 1k
+B2 out2 0 V = (v(in) > 0.5) ? (2*v(in) + 1) : -1
+R2 out2 0 1k
+.OP
+.END
+"""
+    d16_ng = d16_v2.replace(".OP", ".control\nop\nprint v(out1) v(out2)\n.endc")
+    r16_v2, _ = run_spice_v2(cli_path, d16_v2)
+    r16_ng = run_ngspice(d16_ng)
+    check("E VALUE={**+sinh} OP v(out1)", v2_op_signal(r16_v2, "v(out1)"), parse_ngspice_scalar(r16_ng, "v(out1)"), 1e-5)
+    check("B Ternary (?:) OP v(out2)", v2_op_signal(r16_v2, "v(out2)"), parse_ngspice_scalar(r16_ng, "v(out2)"), 1e-6)
 
     print("ALL differential checks vs. ngspice PASSED!")
     return 0

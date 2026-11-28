@@ -2474,15 +2474,19 @@ Diagnostic elaborate_element_line(
                 if (i > 3u) expr_tail.push_back(' ');
                 expr_tail += tokens[i];
             }
-            const std::string low = to_lower(expr_tail);
+            const std::string low = to_lower(trim(expr_tail));
+            const std::string raw = trim(expr_tail);
             bool is_voltage = false;
             std::string rhs_expr;
-            if (low.rfind("v=", 0) == 0) {
-                is_voltage = true;
-                rhs_expr = expr_tail.substr(2u);
-            } else if (low.rfind("i=", 0) == 0) {
-                is_voltage = false;
-                rhs_expr = expr_tail.substr(2u);
+            if (!low.empty() && (low[0] == 'v' || low[0] == 'i')) {
+                std::size_t eq_p = 1u;
+                while (eq_p < low.size() && std::isspace(static_cast<unsigned char>(low[eq_p]))) ++eq_p;
+                if (eq_p < low.size() && low[eq_p] == '=') {
+                    is_voltage = (low[0] == 'v');
+                    rhs_expr = raw.substr(eq_p + 1u);
+                } else {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "B-source requires V=<expr> or I=<expr>");
+                }
             } else {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "B-source requires V=<expr> or I=<expr>");
             }
