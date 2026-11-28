@@ -1,0 +1,27 @@
+[DOCUMENT]
+TITLE: Public finite-bias matrix assembly
+
+[REQUIREMENT]
+UID: NEWTON-BIAS-ADMISSION-001
+STATUS: Draft
+TITLE: Validate bias and source vectors independently before assembly
+STATEMENT: >>>
+Public incremental-conductance, charge-derivative and residual/Jacobian assembly
+shall reject wrong-sized or nonfinite bias vectors without panic. Residual
+assembly shall independently reject a wrong-sized or nonfinite source RHS even
+when the bias is valid. Rejected calls shall preserve the immutable compiled
+plan. Valid linear-resistor and capacitor fixtures shall retain their analytical
+SI-unit derivatives and residuals. Matrix assembly alone shall not imply that
+the supplied bias is a converged or physically valid operating point.
+<<<
+COMMENT: >>>
+Implementation: src/newton.rs::conductance_at_bias_csc, charge_at_bias_csc and
+linearize_with_rhs. Verification: tests/bias_matrix_contracts.rs, registered in
+tests/mutation_suite.rs; 64 Proptest cases with fixed seed 2026112802.
+Evidence: evidence/bias-matrix-contracts.json. Nine selected input-guard operators
+were caught, including two checksum-identical diffs of historical survivors.
+Scoped src/newton.rs coverage is 111/1111 lines; Rust branch coverage is unavailable.
+Semiconductor derivatives, whole-circuit convergence and general model
+qualification are not closed by these linear-fixture boundary tests. Historical
+cohort scores are not rescored by these targeted current-source checks.
+<<<

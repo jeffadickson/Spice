@@ -1,0 +1,169 @@
+{
+  "requirement": "NEWTON-BIAS-ADMISSION-001",
+  "qualification_base_commit": "0eac608992c4afa76b0d4fa49c3aff9f0f93f293",
+  "frozen_epoch_commit": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+  "production_source_changed": false,
+  "qualification_overlay": [
+    "tests/bias_matrix_contracts.rs",
+    "tests/mutation_suite.rs",
+    "docs/bias-matrix-contracts.sdoc"
+  ],
+  "qualified_newton_sha256": "dead8da1e5d13c108032cedf06fc174e5260a71172710a0f6564fe48753d43bf",
+  "test_sha256": "2ba53480d6573a86556f7ef183383f72b1be5c08e44a2cd1640b14a353ab6e05",
+  "aggregate_sha256": "dcabc3ca23d9ded562b05fa77f137e8d07eb48426aff6f984597f348a8d35bd6",
+  "provenance_manifest_sha256": "2dc25faf18689fb98b09eed46b1b6fea065029d99ca52c371c28502ac7ee7ae0",
+  "artifact_root": "E:/Artifacts/Spice-bias-matrix-20261128T181210Z",
+  "tests": {
+    "aggregate_ignored": 7,
+    "property_cases": 64,
+    "focused_passed": 4,
+    "aggregate_integration_passed": 742,
+    "library_passed": 59,
+    "property_seed": "2026112802",
+    "failed": 0
+  },
+  "mutations": {
+    "native_report_sha256": "49512b66b46e45c6b4db8c4cf87d6ecad65679e798e4e0e61dcd61e4cae7f041",
+    "selected": 9,
+    "invalid": 0,
+    "caught": 9,
+    "historical_survivors_caught": 2,
+    "mapping": [
+      {
+        "diff_sha256": "5b179813dfb9982e02e9eb693677caae7ec65833302ce9ad992393dffa7950e8",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261120T063619Z-eff723ff\\rust\\mutants.out\\diff\\src__newton.rs_line_85_col_45.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:85:45: replace || with && in conductance_at_bias_csc",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_85_col_45.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "CaughtMutant"
+      },
+      {
+        "diff_sha256": "78265db959b09eaf016053401b2c0154cecca2e23ceb3435c4696b9490bb225c",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261120T063619Z-eff723ff\\rust\\mutants.out\\diff\\src__newton.rs_line_85_col_21.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:85:21: replace != with == in conductance_at_bias_csc",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_85_col_21.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "CaughtMutant"
+      },
+      {
+        "diff_sha256": "984710a349c8dc6a41651f9dc07827c9cc7cd8e2e9ee53133cb06d464362b7fe",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261120T063619Z-eff723ff\\rust\\mutants.out\\diff\\src__newton.rs_line_85_col_74.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:85:74: delete ! in conductance_at_bias_csc",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_85_col_74.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "CaughtMutant"
+      },
+      {
+        "diff_sha256": "b4bf9665ada3f904c97e14fa6a4bad6800b15b7765560f5f94e0966dd9c5ae57",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261120T063619Z-eff723ff\\rust\\mutants.out\\diff\\src__newton.rs_line_139_col_45.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:139:45: replace || with && in charge_at_bias_csc",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_139_col_45.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "MissedMutant"
+      },
+      {
+        "diff_sha256": "be4739e6c97d14a5c09c984eeedad94b2241edd06f9d95519f950bede4a9fcd1",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261120T063619Z-eff723ff\\rust\\mutants.out\\diff\\src__newton.rs_line_139_col_21.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:139:21: replace != with == in charge_at_bias_csc",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_139_col_21.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "CaughtMutant"
+      },
+      {
+        "diff_sha256": "55ffd03f8c0eb506724ea348824711bb997dd90dfbe58281bbba9f92be0b6493",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261120T063619Z-eff723ff\\rust\\mutants.out\\diff\\src__newton.rs_line_139_col_70.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:139:70: delete ! in charge_at_bias_csc",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_139_col_70.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "CaughtMutant"
+      },
+      {
+        "diff_sha256": "c417c8d75550408714f30cc59454af6797b568f3b708ad6541b70816a4cf7d6e",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T050304Z-b5092286\\rust\\mutants.out\\diff\\src__newton.rs_line_267_col_34.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:267:34: replace || with && in linearize_with_rhs_gmin",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_267_col_34.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "MissedMutant"
+      },
+      {
+        "diff_sha256": "375dd8c5867be6d0d4664c505e307277ab1b4b2d84019ba5963cb09cbaa25a07",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T050304Z-b5092286\\rust\\mutants.out\\diff\\src__newton.rs_line_267_col_18.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:267:18: replace != with == in linearize_with_rhs_gmin",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_267_col_18.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "CaughtMutant"
+      },
+      {
+        "diff_sha256": "44c6fd1426b55d48a37dabfe1edb58815104263b9f24239430791c36700bf473",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T050304Z-b5092286\\rust\\mutants.out\\diff\\src__newton.rs_line_267_col_60.diff",
+        "replay_outcome": "CaughtMutant",
+        "name": "src/newton.rs:267:60: delete ! in linearize_with_rhs_gmin",
+        "replay_diff": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\mutation-v2\\mutants.out\\diff\\src__newton.rs_line_267_col_60.diff",
+        "diff_identity_matches": true,
+        "frozen_outcome": "CaughtMutant"
+      }
+    ],
+    "missed": 0,
+    "previously_caught_operator_rechecks": 7,
+    "tool": "cargo-mutants 27.1.0",
+    "timed_out": 0
+  },
+  "coverage": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "limitation": "Stable Rust branch coverage unmeasured; other code and executable main outside this run",
+    "branches": null,
+    "lines": {
+      "count": 1111,
+      "covered": 111,
+      "percent": 9.99099909990999
+    },
+    "scope": "src/newton.rs exercised by four bias-admission/linear-derivative integration tests; not whole project or general nonlinear-model qualification",
+    "tool": "cargo rustc + rustc instrument-coverage + matching LLVM"
+  },
+  "intel": {
+    "failed": 0,
+    "probe_seed": 18117,
+    "routine_passed": 15,
+    "device": "Intel(R) UHD Graphics 630",
+    "scope": "Actual routine hardware checks and separate FP64/corruption/NaN/shape probe, not new whole-deck GPU qualification",
+    "qualified_log": "E:\\Artifacts\\Spice-bias-matrix-20261128T181210Z\\Spice-intel-circuit-tests-1fadd98a221e4611a5e5ac79ae81f693\\tests.log",
+    "driver": "31.0.101.2141"
+  },
+  "strictdoc": {
+    "unique_uids": 678,
+    "scope": "Committed requirements plus new bias-admission requirement; final staged parsing recorded separately",
+    "documents": 133
+  },
+  "commands": [
+    "cargo-mutants mutants --in-place --file src/newton.rs --re src/newton.rs:(85|139|267): --features mutation-suite --profile mutants --baseline run --timeout 120 --build-timeout 360 --cargo-arg=--test --cargo-arg=bias_matrix_contracts",
+    "cargo test --offline --locked --features mutation-suite --lib --test mutation_suite"
+  ],
+  "attempts": {
+    "initial": "Unmutated harness build failed E0624 because Matrix::at is private; zero mutants attempted. Corrected test to consume existing public row-major fields, without changing product API.",
+    "successful": "Separate mutable mutation and immutable qualification sources, owned-package invalidation before replay/coverage/Intel checks; source hashes unchanged through qualification."
+  },
+  "review": {
+    "findings": [
+      "Bias and source RHS are independent public inputs; testing one cannot validate the other.",
+      "Analytical RC derivatives and dyadic residuals provide independent expected values.",
+      "Negative calls return typed errors and leave the compiled plan usable.",
+      "Public Matrix fields replace the private accessor; product visibility unchanged.",
+      "Registered the suite for future maintained aggregate mutation runs."
+    ],
+    "kind": "Inline read-only review; no independent external reviewer claimed"
+  },
+  "limits": [
+    "No full4411 rescore; the two old missed diffs are targeted current-source catches.",
+    "No A/B replay of the entire base aggregate without the new suite; claims are limited to the named focused contracts.",
+    "No fresh arbitrary-input fuzz campaign, semiconductor derivative sweep, Linux, original-deck performance or full SPICE/GPU qualification.",
+    "Existing uncommitted deck work excluded from tested source and preserved."
+  ]
+}

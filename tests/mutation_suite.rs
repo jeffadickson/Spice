@@ -223,3 +223,6 @@ mod suite_lookup_response_contracts;
 
 #[path = "power_report_contracts.rs"]
 mod suite_power_report_contracts;
+
+#[path = "bias_matrix_contracts.rs"]
+mod suite_bias_matrix_contracts;
