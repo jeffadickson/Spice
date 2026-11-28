@@ -87,7 +87,8 @@ public static class VeloSimIngestion
         IReadOnlyList<VeloSimRtlModuleEnvelope> Digital,
         IReadOnlyList<FlagshipMixedBridge> Bridges,
         IReadOnlyList<VeloSimNetConnectivity> Connectivity,
-        FlagshipPcbSection? Pcb = null);
+        FlagshipPcbSection? Pcb = null,
+        IReadOnlyList<FlagshipMockBlock>? Mocks = null);
 
     /// <summary>
     /// Exports a deterministic, timestamp-free velosim.netlist.v1 JSON package for
@@ -229,7 +230,8 @@ public static class VeloSimIngestion
             Digital: digital,
             Bridges: elab.Bridges,
             Connectivity: connectivity,
-            Pcb: stamped.Pcb);
+            Pcb: stamped.Pcb,
+            Mocks: stamped.Mocks);
 
         return JsonSerializer.Serialize(package, JsonOpts);
     }
@@ -368,6 +370,19 @@ public static class VeloSimIngestion
             Chains: [],
             Directives: directives);
 
+        var mocks = (pkg.Mocks ?? [])
+            .Where(m => m is not null && !string.IsNullOrWhiteSpace(m.Name))
+            .Select(m => new FlagshipMockBlock(
+                m.Name,
+                string.IsNullOrWhiteSpace(m.KindId) ? "cameo.mock.custom" : m.KindId,
+                string.IsNullOrWhiteSpace(m.Protocol) ? "generic" : m.Protocol,
+                m.Parameters is not null ? new Dictionary<string, double>(m.Parameters, StringComparer.Ordinal) : new Dictionary<string, double>(StringComparer.Ordinal),
+                (m.Ports ?? []).Where(p => p is not null && !string.IsNullOrWhiteSpace(p.Name)).ToList(),
+                m.AnalogIo,
+                m.PreloadPath,
+                m.ScriptSource))
+            .ToList();
+
         var doc = FlagshipNetlist.WithHashes(new FlagshipNetlistDocument(
             Name: pkg.DesignName,
             Circuit: circuit,
@@ -375,7 +390,8 @@ public static class VeloSimIngestion
             RtlBlocks: rtlBlocks,
             Models: models,
             Layout: null,
-            Pcb: pkg.Pcb));
+            Pcb: pkg.Pcb,
+            Mocks: mocks.Count > 0 ? mocks : null));
 
         if (libraryResolver is not null)
         {

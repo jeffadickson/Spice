@@ -1,0 +1,53 @@
+netlist "ddr_pdn_cosim_example" {
+  circuit {
+    // 1.8V DRAM Power Distribution Network (VRM -> package L/R -> decoupling capacitor + ESR)
+    part Vdd "spice.vsrc" dc_volts=1.8V
+    part L_pkg "spice.inductor" henries=2nH
+    part R_pkg "spice.resistor" ohms=120mOhm
+    part C_decap "spice.capacitor" farads=47nF
+    part R_esr "spice.resistor" ohms=40mOhm
+
+    net vrm { Vdd.p; L_pkg.p }
+    net pkg_mid { L_pkg.n; R_pkg.p }
+    net vdd_rail { R_pkg.n; C_decap.p }
+    net decap_esr { C_decap.n; R_esr.p }
+    net GND ground=true { Vdd.n; R_esr.n }
+  }
+
+  // Shared behavioral DRAM mock consumed identically by:
+  //   - Spice V2 (live transient PDN rail-droop co-sim via SpiceCosimBridge)
+  //   - VeloSim (RTL ingestion via ExportVeloSimNetlistJson)
+  //   - SharpTestBench (Verilator / VeloSim / VPI testbenches via Cameo.Cosim.CosimHub)
+  mock "U_DRAM" kind="cameo.dram.sdram" protocol="sdram" {
+    param banks = 4
+    param rows = 64
+    param cols = 32
+    param word_bits = 32
+    param t_rcd_ns = 15
+    param t_cas_ns = 15
+    param t_rp_ns = 15
+    param t_refi_ns = 7800
+    ports {
+      clk: input[1]
+      cmd: input[3]
+      addr: input[32]
+      wdata: input[32]
+      rdata: output[32]
+      ready: output[1]
+    }
+    analog_io { v_low=0V v_high=1.8V r_out=40Ohm c_pin=3pF i_standby=15mA i_active=350mA }
+  }
+
+  // Secondary SPI boot flash sharing the same netlist and CosimHub event bus
+  mock "U_FLASH" kind="cameo.flash.spi" protocol="spi" {
+    param size_bytes = 65536
+    param page_size = 256
+    ports {
+      sck: input[1]
+      cs_n: input[1]
+      mosi: input[1]
+      miso: output[1]
+    }
+    analog_io { v_low=0V v_high=1.8V r_out=50Ohm c_pin=4pF i_standby=2mA i_active=25mA }
+  }
+}

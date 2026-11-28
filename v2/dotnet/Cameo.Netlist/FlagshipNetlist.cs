@@ -178,6 +178,34 @@ public sealed record FlagshipVerifyBlock(
     IReadOnlyList<string> Expressions);
 
 /// <summary>
+/// Optional analog I/O &amp; supply-rail loading profile attached to a behavioral cosim mock
+/// so Spice V2 can co-simulate pin capacitance, output impedance, and dynamic supply current
+/// draw while digital targets (VeloSim / SharpTestBench) execute the exact same mock state machine.
+/// </summary>
+public sealed record FlagshipAnalogIoProfile(
+    double VLowVolts = 0.0,
+    double VHighVolts = 1.8,
+    double ROutOhms = 50.0,
+    double CPinFarads = 2e-12,
+    double IStandbyAmps = 5e-3,
+    double IActiveAmps = 100e-3);
+
+/// <summary>
+/// Target-agnostic behavioral co-simulation mock / BFM declaration (e.g., DRAM, SPI Flash,
+/// I2C Sensor, AXI4 RAM, or Cameo-scripted peripheral) usable identically across Spice V2,
+/// VeloSim, and SharpTestBench (Verilator/Icarus/GHDL/NVC).
+/// </summary>
+public sealed record FlagshipMockBlock(
+    string Name,
+    string KindId,
+    string Protocol,
+    IReadOnlyDictionary<string, double> Parameters,
+    IReadOnlyList<FlagshipPortDef> Ports,
+    FlagshipAnalogIoProfile? AnalogIo = null,
+    string? PreloadPath = null,
+    string? ScriptSource = null);
+
+/// <summary>
 /// Topology-first, Git-diffable, hierarchical circuit and schematic document
 /// (format: spice.netlist.v3 / .spicenet) separating electrical truth from visual
 /// layout and carrying independent electrical_sha256 and layout_sha256 integrity hashes.
@@ -194,7 +222,8 @@ public sealed record FlagshipNetlistDocument(
     string FormatId = FlagshipNetlist.FormatId,
     string SchemaVersion = FlagshipNetlist.CurrentSchemaVersion,
     string? ElectricalSha256 = null,
-    string? LayoutSha256 = null);
+    string? LayoutSha256 = null,
+    IReadOnlyList<FlagshipMockBlock>? Mocks = null);
 
 public sealed record FlagshipParseResult(
     bool Succeeded,
@@ -210,7 +239,8 @@ public sealed record ElaboratedNetlist(
     IReadOnlyList<NetlistModelDef> Models,
     IReadOnlyList<FlagshipRtlBlock> RtlBlocks,
     IReadOnlyList<FlagshipMixedBridge> Bridges,
-    IReadOnlyList<FlagshipDiagnostic> Diagnostics)
+    IReadOnlyList<FlagshipDiagnostic> Diagnostics,
+    IReadOnlyList<FlagshipMockBlock>? Mocks = null)
 {
     public bool Succeeded => !Diagnostics.Any(d => string.Equals(d.Severity, "error", StringComparison.OrdinalIgnoreCase));
 }
@@ -283,6 +313,35 @@ public static class FlagshipNetlist
             sb.Append("model|").Append(mdl.ModelName).Append('|').Append(mdl.Kind).Append('|')
               .Append(mdl.OsdiLibraryPath ?? "").Append('|')
               .AppendLine(NormalizeNewlines(mdl.SpiceText).Trim());
+        }
+        if (doc.Mocks is { Count: > 0 })
+        {
+            foreach (var mk in doc.Mocks.Where(x => x is not null).OrderBy(x => x.Name, StringComparer.Ordinal))
+            {
+                sb.Append("mock|").Append(mk.Name).Append('|').Append(mk.KindId).Append('|').Append(mk.Protocol)
+                  .Append('|').AppendLine(mk.PreloadPath ?? "");
+                foreach (var kv in (mk.Parameters ?? new Dictionary<string, double>()).OrderBy(x => x.Key, StringComparer.Ordinal))
+                {
+                    sb.Append("  mp|").Append(kv.Key).Append('=').AppendLine(FmtCanon(kv.Value));
+                }
+                foreach (var pt in (mk.Ports ?? []).OrderBy(x => x.Name, StringComparer.Ordinal))
+                {
+                    sb.Append("  mport|").Append(pt.Name).Append('|').Append(pt.Direction).Append('|').AppendLine(pt.Width.ToString(CultureInfo.InvariantCulture));
+                }
+                if (mk.AnalogIo is not null)
+                {
+                    sb.Append("  maio|").Append(FmtCanon(mk.AnalogIo.VLowVolts)).Append('|')
+                      .Append(FmtCanon(mk.AnalogIo.VHighVolts)).Append('|')
+                      .Append(FmtCanon(mk.AnalogIo.ROutOhms)).Append('|')
+                      .Append(FmtCanon(mk.AnalogIo.CPinFarads)).Append('|')
+                      .Append(FmtCanon(mk.AnalogIo.IStandbyAmps)).Append('|')
+                      .AppendLine(FmtCanon(mk.AnalogIo.IActiveAmps));
+                }
+                if (!string.IsNullOrWhiteSpace(mk.ScriptSource))
+                {
+                    sb.Append("  mscript|").AppendLine(NormalizeNewlines(mk.ScriptSource).Trim());
+                }
+            }
         }
         return Sha256Hex(sb.ToString());
     }
@@ -555,6 +614,39 @@ public static class FlagshipNetlist
                     sb.Append("    ").AppendLine(line.TrimEnd());
                 }
                 sb.AppendLine("  \"\"\"");
+            }
+        }
+
+        if (doc.Mocks is { Count: > 0 })
+        {
+            foreach (var mk in doc.Mocks.OrderBy(m => m.Name, StringComparer.Ordinal))
+            {
+                sb.AppendLine();
+                var preloadAttr = string.IsNullOrWhiteSpace(mk.PreloadPath) ? "" : $" preload={Quote(mk.PreloadPath)}";
+                sb.AppendLine($"  mock {Quote(mk.Name)} kind={Quote(mk.KindId)} protocol={Quote(mk.Protocol)}{preloadAttr} {{");
+                foreach (var kv in mk.Parameters.OrderBy(x => x.Key, StringComparer.Ordinal))
+                {
+                    sb.AppendLine($"    param {kv.Key}={FmtCanon(kv.Value)}");
+                }
+                if (mk.Ports.Count > 0)
+                {
+                    var portItems = mk.Ports.Select(p => p.Width > 1 ? $"{p.Name}:{p.Direction}[{p.Width}]" : $"{p.Name}:{p.Direction}");
+                    sb.AppendLine($"    ports {{ {string.Join(", ", portItems)} }}");
+                }
+                if (mk.AnalogIo is not null)
+                {
+                    sb.AppendLine($"    analog_io v_low={FmtUnit(mk.AnalogIo.VLowVolts, "V")} v_high={FmtUnit(mk.AnalogIo.VHighVolts, "V")} r_out={FmtUnit(mk.AnalogIo.ROutOhms, "Ohm")} c_pin={FmtUnit(mk.AnalogIo.CPinFarads, "F")} i_standby={FmtUnit(mk.AnalogIo.IStandbyAmps, "A")} i_active={FmtUnit(mk.AnalogIo.IActiveAmps, "A")}");
+                }
+                if (!string.IsNullOrWhiteSpace(mk.ScriptSource))
+                {
+                    sb.AppendLine("    script \"\"\"");
+                    foreach (var line in NormalizeNewlines(mk.ScriptSource).Trim().Split('\n'))
+                    {
+                        sb.Append("      ").AppendLine(line.TrimEnd());
+                    }
+                    sb.AppendLine("    \"\"\"");
+                }
+                sb.AppendLine("  }");
             }
         }
 
@@ -944,6 +1036,7 @@ public static class FlagshipNetlist
             var moduleNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var rtlBlocks = new List<FlagshipRtlBlock>();
             var models = new List<NetlistModelDef>();
+            var mocks = new List<FlagshipMockBlock>();
             var verifications = new List<FlagshipVerifyBlock>();
             FlagshipModuleDef? topCircuit = null;
             FlagshipLayout? layout = null;
@@ -1005,6 +1098,12 @@ public static class FlagshipNetlist
                         if (mdl is not null) models.Add(mdl);
                         break;
                     }
+                    case "mock":
+                    {
+                        var mk = ParseMockBlock();
+                        if (mk is not null) mocks.Add(mk);
+                        break;
+                    }
                     default:
                         diags.Add(new FlagshipDiagnostic("error", "unknown_section", $"Unknown top-level section '{Cur.Text}'.", Cur.Line));
                         Advance();
@@ -1032,7 +1131,8 @@ public static class FlagshipNetlist
                 FormatId: formatId,
                 SchemaVersion: schemaVer,
                 ElectricalSha256: elecSha,
-                LayoutSha256: layoutSha);
+                LayoutSha256: layoutSha,
+                Mocks: mocks.Count > 0 ? mocks : null);
         }
 
         private FlagshipModuleDef? ParseModuleBlock(bool isTopCircuit)
@@ -1667,6 +1767,116 @@ public static class FlagshipNetlist
             var body = Advance().Text;
             return new NetlistModelDef(kind, mName, body.Trim(), OsdiLibraryPath: osdiPath);
         }
+
+        private FlagshipMockBlock? ParseMockBlock()
+        {
+            Advance(); // 'mock'
+            var mName = Advance().Text;
+            string kindId = "cameo.mock.custom";
+            string protocol = "generic";
+            string? preloadPath = null;
+            while (Cur.Kind == TokKind.Word && Peek().Kind == TokKind.Eq)
+            {
+                var k = Advance().Text.ToLowerInvariant();
+                Advance();
+                var v = Advance().Text;
+                if (k == "kind") kindId = v;
+                else if (k == "protocol") protocol = v;
+                else if (k == "preload") preloadPath = v;
+            }
+            if (!Expect(TokKind.LBrace, $"Expected '{{' for mock '{mName}'")) return null;
+
+            var parameters = new Dictionary<string, double>(StringComparer.Ordinal);
+            var ports = new List<FlagshipPortDef>();
+            FlagshipAnalogIoProfile? analogIo = null;
+            string? scriptSrc = null;
+
+            while (Cur.Kind is not (TokKind.RBrace or TokKind.Eof))
+            {
+                var kw = Cur.Text.ToLowerInvariant();
+                if (kw == "param")
+                {
+                    Advance();
+                    var pk = Advance().Text;
+                    if (Match(TokKind.Eq) && TryParseQuantity(Advance().Text, out var pv))
+                    {
+                        parameters[pk] = pv;
+                    }
+                    Match(TokKind.Semi);
+                }
+                else if (kw == "ports")
+                {
+                    Advance();
+                    if (Expect(TokKind.LBrace, $"Expected '{{' after ports in mock '{mName}'"))
+                    {
+                        while (Cur.Kind is not (TokKind.RBrace or TokKind.Eof))
+                        {
+                            var pName = Advance().Text;
+                            string dir = "inout";
+                            int width = 1;
+                            if (Match(TokKind.Colon)) dir = Advance().Text;
+                            if (Match(TokKind.LBracket))
+                            {
+                                if (int.TryParse(Advance().Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var w) && w > 0) width = w;
+                                Expect(TokKind.RBracket, "Expected ']' after port width");
+                            }
+                            ports.Add(new FlagshipPortDef(pName, dir, width));
+                            Match(TokKind.Comma);
+                            Match(TokKind.Semi);
+                        }
+                        Expect(TokKind.RBrace, "Expected '}' after mock ports");
+                    }
+                }
+                else if (kw == "analog_io")
+                {
+                    Advance();
+                    bool braced = Match(TokKind.LBrace);
+                    double vLow = 0.0, vHigh = 1.8, rOut = 50.0, cPin = 2e-12, iStby = 5e-3, iAct = 100e-3;
+                    while (Cur.Kind == TokKind.Word && Peek().Kind == TokKind.Eq)
+                    {
+                        var k = Advance().Text.ToLowerInvariant();
+                        Advance();
+                        var rawVal = Advance().Text;
+                        if (TryParseQuantity(rawVal, out var q))
+                        {
+                            if (k == "v_low") vLow = q;
+                            else if (k == "v_high") vHigh = q;
+                            else if (k == "r_out") rOut = q;
+                            else if (k == "c_pin") cPin = q;
+                            else if (k == "i_standby") iStby = q;
+                            else if (k == "i_active") iAct = q;
+                        }
+                        Match(TokKind.Comma);
+                        Match(TokKind.Semi);
+                    }
+                    if (braced) Expect(TokKind.RBrace, "Expected '}' after analog_io");
+                    analogIo = new FlagshipAnalogIoProfile(vLow, vHigh, rOut, cPin, iStby, iAct);
+                }
+                else if (kw == "script")
+                {
+                    Advance();
+                    if (Cur.Kind is TokKind.MultilineString or TokKind.String)
+                    {
+                        scriptSrc = Advance().Text.Trim();
+                    }
+                    Match(TokKind.Semi);
+                }
+                else if (Cur.Kind == TokKind.Word && Peek().Kind == TokKind.Eq)
+                {
+                    var pk = Advance().Text;
+                    Advance();
+                    var pvRaw = Advance().Text;
+                    if (TryParseQuantity(pvRaw, out var pv)) parameters[pk] = pv;
+                    Match(TokKind.Semi);
+                }
+                else
+                {
+                    Advance();
+                }
+            }
+            Expect(TokKind.RBrace, $"Expected '}}' for mock '{mName}'");
+            return new FlagshipMockBlock(mName, kindId, protocol, parameters, ports, analogIo, preloadPath, scriptSrc);
+        }
     }
 
     // ==================== HIERARCHICAL ELABORATION ====================
@@ -1916,7 +2126,8 @@ public static class FlagshipNetlist
             modelMap.Values.OrderBy(m => m.ModelName, StringComparer.OrdinalIgnoreCase).ToList(),
             document.RtlBlocks,
             bridges,
-            diags);
+            diags,
+            document.Mocks);
     }
 
     // ==================== PCB DESIGN-RULE CHECK (DRC) ====================

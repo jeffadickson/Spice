@@ -15,6 +15,7 @@
   <ItemGroup>
     <None Include="../Cameo.Netlist/README.md" Pack="true" PackagePath="\" />
     <ProjectReference Include="../Cameo.Netlist/Cameo.Netlist.csproj" />
+    <ProjectReference Include="../Cameo.Cosim/Cameo.Cosim.csproj" />
     <ProjectReference Include="../../external/Cameo-script/src/Cameo/Cameo.csproj" />
   </ItemGroup>
 </Project>

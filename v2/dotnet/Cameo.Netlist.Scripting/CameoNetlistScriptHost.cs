@@ -293,6 +293,35 @@ public sealed class NetlistScriptBuilder
         public FlagshipRtlBlock Freeze() => new(Name, Format, Clock, Ports.ToList(), Bridges.ToList(), RawRtlJson);
     }
 
+    private sealed class MutableMock
+    {
+        public string Name;
+        public string KindId;
+        public string Protocol;
+        public Dictionary<string, double> Parameters = new(StringComparer.Ordinal);
+        public List<FlagshipPortDef> Ports = [];
+        public FlagshipAnalogIoProfile? AnalogIo;
+        public string? PreloadPath;
+        public string? ScriptSource;
+
+        public MutableMock(string name, string kindId, string protocol)
+        {
+            Name = name;
+            KindId = kindId;
+            Protocol = protocol;
+        }
+
+        public FlagshipMockBlock Freeze() => new(
+            Name,
+            KindId,
+            Protocol,
+            new Dictionary<string, double>(Parameters, StringComparer.Ordinal),
+            Ports.ToList(),
+            AnalogIo,
+            PreloadPath,
+            ScriptSource);
+    }
+
     private readonly LuaState _state;
     private readonly List<FlagshipDiagnostic> _diags;
     private readonly Func<string, NetlistPartDefaults?>? _libraryResolver;
@@ -302,6 +331,8 @@ public sealed class NetlistScriptBuilder
     private MutableModule? _activeModule;
     private readonly List<MutableRtl> _rtlBlocks = [];
     private MutableRtl? _activeRtl;
+    private readonly List<MutableMock> _mocks = [];
+    private MutableMock? _activeMock;
     private readonly List<NetlistModelDef> _models = [];
     private readonly List<FlagshipPlacement> _placements = [];
     private double _gridPitch = 20.0;
@@ -682,6 +713,110 @@ public sealed class NetlistScriptBuilder
         _activeRtl = null;
     }
 
+    // -------------------- Cross-Target Behavioral Cosim Mocks --------------------
+
+    [Expose("mock")]
+    public void BeginMock(string name, string kindId, string protocol = "custom")
+    {
+        if (_activeMock is not null)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "nested_mock_block", $"Cannot open mock '{name}' while mock '{_activeMock.Name}' is still open; call net.end_mock() first."));
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(kindId))
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "invalid_mock_block", "net.mock(name, kindId, protocol) requires non-empty name and kindId."));
+            return;
+        }
+        var m = new MutableMock(name.Trim(), kindId.Trim(), string.IsNullOrWhiteSpace(protocol) ? "custom" : protocol.Trim());
+        _mocks.Add(m);
+        _activeMock = m;
+    }
+
+    [Expose("mock_param")]
+    public void MockParam(string name, Value value)
+    {
+        if (_activeMock is null)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "no_active_mock", "net.mock_param() requires an open net.mock(...) block."));
+            return;
+        }
+        double resolved = Qty(value);
+        if (!double.IsFinite(resolved))
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "non_finite_mock_param", $"Mock parameter '{name}' must be finite."));
+            return;
+        }
+        _activeMock.Parameters[name.Trim()] = resolved;
+    }
+
+    [Expose("mock_port")]
+    public void MockPort(string name, string direction = "inout", int width = 1)
+    {
+        if (_activeMock is null)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "no_active_mock", "net.mock_port() requires an open net.mock(...) block."));
+            return;
+        }
+        _activeMock.Ports.Add(new FlagshipPortDef(name.Trim(), string.IsNullOrWhiteSpace(direction) ? "inout" : direction.Trim(), Math.Clamp(width, 1, 64)));
+    }
+
+    [Expose("mock_analog_io")]
+    public void MockAnalogIo(
+        Value vLow = default,
+        Value vHigh = default,
+        Value rOut = default,
+        Value cPin = default,
+        Value iStandby = default,
+        Value iActive = default)
+    {
+        if (_activeMock is null)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "no_active_mock", "net.mock_analog_io() requires an open net.mock(...) block."));
+            return;
+        }
+        double vl = CameoPhysicalUnits.ResolveOptional(_state, vLow, "V", "mock_analog_io v_low", 0.0);
+        double vh = CameoPhysicalUnits.ResolveOptional(_state, vHigh, "V", "mock_analog_io v_high", 1.8);
+        double ro = CameoPhysicalUnits.ResolveOptional(_state, rOut, "Ohm", "mock_analog_io r_out", 50.0);
+        double cp = CameoPhysicalUnits.ResolveOptional(_state, cPin, "F", "mock_analog_io c_pin", 2e-12);
+        double isb = CameoPhysicalUnits.ResolveOptional(_state, iStandby, "A", "mock_analog_io i_standby", 5e-3);
+        double iact = CameoPhysicalUnits.ResolveOptional(_state, iActive, "A", "mock_analog_io i_active", 100e-3);
+        _activeMock.AnalogIo = new FlagshipAnalogIoProfile(vl, vh, ro, cp, isb, iact);
+    }
+
+    [Expose("mock_preload")]
+    public void MockPreload(string path)
+    {
+        if (_activeMock is null)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "no_active_mock", "net.mock_preload() requires an open net.mock(...) block."));
+            return;
+        }
+        _activeMock.PreloadPath = string.IsNullOrWhiteSpace(path) ? null : path.Trim();
+    }
+
+    [Expose("mock_script")]
+    public void MockScript(string cameoSource)
+    {
+        if (_activeMock is null)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "no_active_mock", "net.mock_script() requires an open net.mock(...) block."));
+            return;
+        }
+        _activeMock.ScriptSource = string.IsNullOrWhiteSpace(cameoSource) ? null : cameoSource;
+    }
+
+    [Expose("end_mock")]
+    public void EndMock()
+    {
+        if (_activeMock is null)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "unmatched_end_mock", "net.end_mock() called with no open mock block."));
+            return;
+        }
+        _activeMock = null;
+    }
+
     // -------------------- Models, Layout, PCB, Directives, Utilities --------------------
 
     [Expose("model")]
@@ -866,6 +1001,21 @@ public sealed class NetlistScriptBuilder
             mr.Bridges.AddRange(r.Bridges);
             _rtlBlocks.Add(mr);
         }
+        if (d.Mocks is not null)
+        {
+            foreach (var mk in d.Mocks)
+            {
+                var mm = new MutableMock(mk.Name, mk.KindId, mk.Protocol)
+                {
+                    AnalogIo = mk.AnalogIo,
+                    PreloadPath = mk.PreloadPath,
+                    ScriptSource = mk.ScriptSource
+                };
+                foreach (var kv in mk.Parameters) mm.Parameters[kv.Key] = kv.Value;
+                mm.Ports.AddRange(mk.Ports);
+                _mocks.Add(mm);
+            }
+        }
     }
 
     // -------------------- Host Snapshot Finalizer --------------------
@@ -888,9 +1038,14 @@ public sealed class NetlistScriptBuilder
             _diags.Add(new FlagshipDiagnostic("error", "unclosed_rtl", $"RTL block '{_activeRtl.Name}' was never closed with net.end_rtl()."));
             return null;
         }
-        if (_circuit.Parts.Count == 0 && _circuit.Uses.Count == 0)
+        if (_activeMock is not null)
         {
-            _diags.Add(new FlagshipDiagnostic("error", "empty_circuit", "Cameo netlist script produced no parts or module instances in the top-level circuit."));
+            _diags.Add(new FlagshipDiagnostic("error", "unclosed_mock", $"Mock block '{_activeMock.Name}' was never closed with net.end_mock()."));
+            return null;
+        }
+        if (_circuit.Parts.Count == 0 && _circuit.Uses.Count == 0 && _mocks.Count == 0)
+        {
+            _diags.Add(new FlagshipDiagnostic("error", "empty_circuit", "Cameo netlist script produced no parts, module instances, or behavioral mocks in the top-level circuit."));
             return null;
         }
 
@@ -916,7 +1071,8 @@ public sealed class NetlistScriptBuilder
             Models: _models.ToList(),
             Layout: layout,
             Pcb: pcb,
-            Verifications: _verifications.Count > 0 ? _verifications.ToList() : null));
+            Verifications: _verifications.Count > 0 ? _verifications.ToList() : null,
+            Mocks: _mocks.Count > 0 ? _mocks.Select(m => m.Freeze()).ToList() : null));
     }
 
     private void AddTwoPinPart(
