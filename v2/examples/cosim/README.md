@@ -4,7 +4,7 @@ These examples demonstrate how to declare behavioral mock models **once** in `Ca
 
 1. **Spice V2** — Live C++20 mixed-signal PDN rail-droop transient co-simulation via [`SpiceCosimBridge`](../../dotnet/Spice.Cameo/SpiceCosimBridge.cs).
 2. **VeloSim** — RTL ingestion package (`ExportVeloSimNetlistJson` / `ImportVeloSimNetlistJson`) preserving all `mock` declarations and `analog_io` profiles.
-3. **SharpTestBench** — Verilator, VeloSim, or IEEE 1800 VPI testbenches consuming [`Cameo.Cosim`](../../dotnet/Cameo.Cosim/CosimContracts.cs) with zero dependency on Spice internals.
+3. **SharpTestBench** — Verilator, VeloSim, or IEEE 1800 VPI testbenches consuming [`Cameo.Cosim`](../../external/Cameo-script/src/Cameo.Cosim/CosimContracts.cs) with zero dependency on Spice internals.
 4. **External Out-of-Process Tools** — Live newline-delimited JSON (NDJSON) streaming via `TcpCosimEventServer` (or `NdjsonStreamCosimListener`).
 
 ## Included Examples

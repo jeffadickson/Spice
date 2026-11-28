@@ -286,7 +286,7 @@ public static class SchematicExporter
         }
 
         var sb = new StringBuilder();
-        sb.AppendLine($"-- Spice V2 Cameo (.cameo) netlist & simulation script exported from schematic '{document.Name}'");
+        sb.AppendLine($"// Spice V2 Cameo (.cameo) netlist & simulation script exported from schematic '{document.Name}'");
         sb.AppendLine($"net.design(\"{document.Name}\")");
         sb.AppendLine();
 
@@ -335,7 +335,7 @@ public static class SchematicExporter
         }
 
         sb.AppendLine();
-        sb.AppendLine("-- Run DC operating point via Spice V2 C++20 engine:");
+        sb.AppendLine("// Run DC operating point via Spice V2 C++20 engine:");
         sb.AppendLine("let ok = sim.op()");
         sb.AppendLine("sim.assert_true(\"op_converged\", ok)");
         return sb.ToString();

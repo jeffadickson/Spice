@@ -1,17 +1,17 @@
--- Parametric DRAM + PDN Co-Simulation Example in Cameo (.cameo)
--- Uses ISO 80000 physical units (SharpUnits) to build both the analog PDN
--- and the target-agnostic behavioral DRAM + custom watchdog mocks.
+// Parametric DRAM + PDN Co-Simulation Example in Cameo (.cameo)
+// Uses ISO 80000 physical units (SharpUnits) to build both the analog PDN
+// and the target-agnostic behavioral DRAM + custom watchdog mocks.
 
 net.design("cameo_dram_pdn_cosim")
 
--- Analog 1.8V PDN with package parasitic inductance/resistance and decoupling cap
+// Analog 1.8V PDN with package parasitic inductance/resistance and decoupling cap
 net.vsrc("Vdd", "vrm", "0", units.qty(1.8, "V"))
 net.inductor("L_pkg", "vrm", "pkg_mid", units.qty(2.0, "nH"))
 net.resistor("R_pkg", "pkg_mid", "vdd_rail", units.qty(120.0, "mOhm"))
 net.capacitor("C_decap", "vdd_rail", "decap_esr", units.qty(47.0, "nF"))
 net.resistor("R_esr", "decap_esr", "0", units.qty(40.0, "mOhm"))
 
--- Declarative behavioral DRAM mock (shared by Spice V2, VeloSim, SharpTestBench)
+// Declarative behavioral DRAM mock (shared by Spice V2, VeloSim, SharpTestBench)
 net.mock("U_DRAM", "cameo.dram.sdram", "sdram")
 net.mock_param("banks", 4)
 net.mock_param("rows", 64)
@@ -37,7 +37,7 @@ net.mock_analog_io(
 )
 net.end_mock()
 
--- Custom Cameo-scripted bus-activity watchdog mock (runs on CameoScriptMockModel)
+// Custom Cameo-scripted bus-activity watchdog mock (runs on CameoScriptMockModel)
 net.mock("U_WDOG", "cameo.mock.script", "custom")
 net.mock_param("threshold", 3)
 net.mock_port("req", "input", 1)
@@ -50,7 +50,7 @@ net.mock_analog_io(
     units.qty(1.0, "mA"),
     units.qty(8.0, "mA")
 )
-net.mock_script([[
+net.mock_script("""
 fn on_eval(t_ns) {
   let req = mock.get_in("req", 0)
   if req > 0 {
@@ -67,5 +67,5 @@ fn on_eval(t_ns) {
     mock.set_out("trip", 0, 1)
   }
 }
-]])
+""")
 net.end_mock()

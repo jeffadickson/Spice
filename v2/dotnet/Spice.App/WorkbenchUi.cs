@@ -2758,7 +2758,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
 
     // ---- CAMEO STUDIO ----
     const CAMEO_PRESETS = {
-      rc_units: `-- First-order RC low-pass filter with ISO 80000 SharpUnits
+      rc_units: `// First-order RC low-pass filter with ISO 80000 SharpUnits
 net.design("cameo_rc_filter")
 net.vsrc("V1", "in", "GND", units.qty(5.0, "V"), units.qty(1.0, "V"))
 net.resistor("R1", "in", "out", units.qty(1.0, "kOhm"), "0603")
@@ -2776,7 +2776,7 @@ sim.assert_near("cutoff_1kHz", fc, 1000.0, 15.0, 0.02)
 let tr_ok = sim.tran(units.qty(5.0, "us"), units.qty(1.0, "ms"), true)
 sim.assert_true("tran_converged", tr_ok)
 print($"Measured -3 dB cutoff: {fc} Hz")`,
-      velosim_pcb: `-- Mixed-signal VeloSim RTL + PCB geometry + DRC check
+      velosim_pcb: `// Mixed-signal VeloSim RTL + PCB geometry + DRC check
 net.design("mixed_signal_board")
 net.vsrc("V1", "in", "GND", units.qty(3.3, "V"))
 net.resistor("R1", "in", "out", units.qty(2.2, "kOhm"), "0603")
@@ -2792,20 +2792,20 @@ net.pcb_board(units.qty(40.0, "mm"), units.qty(25.0, "mm"), 4)
 net.pcb_rule("in", units.qty(0.2, "mm"), units.qty(0.25, "mm"))
 net.pcb_place("R1", units.qty(12.0, "mm"), units.qty(12.0, "mm"), "top", 0, "0603")
 net.pcb_place("C1", units.qty(20.0, "mm"), units.qty(12.0, "mm"), "top", 90, "0603")
-net.pcb_trace("in", "top", units.qty(0.25, "mm"), { 6.0, 12.0, 11.2, 12.0 })
+net.pcb_trace("in", "top", units.qty(0.25, "mm"), [6.0, 12.0, 11.2, 12.0])
 net.pcb_via("GND", units.qty(20.0, "mm"), units.qty(16.0, "mm"), units.qty(0.3, "mm"), units.qty(0.6, "mm"))
 
 let drc = net.pcb_drc()
-sim.assert_true("pcb_drc_clean", #drc == 0)
+sim.assert_true("pcb_drc_clean", drc.len() == 0)
 sim.op()
 sim.assert_near("v_out_3v3", sim.v("out"), 3.3, 1e-6, 1e-4)`,
-      corner_sweep: `-- Deterministic 4-corner parallel sweep on Spice V2 C++20 engine
+      corner_sweep: `// Deterministic 4-corner parallel sweep on Spice V2 C++20 engine
 net.design("cameo_divider_sweep")
 net.vsrc("V1", "in", "GND", units.qty(10.0, "V"))
 net.resistor("R1", "in", "out", units.qty(1.0, "kOhm"), "0603")
 net.resistor("R2", "out", "GND", units.qty(1.0, "kOhm"), "0603")
 
-let corners = { 1000.0, 3000.0, 9000.0, 19000.0 }
+let corners = [1000.0, 3000.0, 9000.0, 19000.0]
 let v_outs = sim.sweep_op("R2", "ohms", corners, "out", 4)
 sim.assert_near("corner_1k_5V", v_outs[1], 5.0, 1e-5, 1e-4)
 sim.assert_near("corner_3k_7p5V", v_outs[2], 7.5, 1e-5, 1e-4)

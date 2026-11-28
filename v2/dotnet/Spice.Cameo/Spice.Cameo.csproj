@@ -7,9 +7,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Cameo.Netlist/Cameo.Netlist.csproj" />
-    <ProjectReference Include="../Cameo.Cosim/Cameo.Cosim.csproj" />
-    <ProjectReference Include="../Cameo.Netlist.Scripting/Cameo.Netlist.Scripting.csproj" />
+    <ProjectReference Include="../../external/Cameo-script/src/Cameo.Netlist/Cameo.Netlist.csproj" />
+    <ProjectReference Include="../../external/Cameo-script/src/Cameo.Cosim/Cameo.Cosim.csproj" />
+    <ProjectReference Include="../../external/Cameo-script/src/Cameo.Netlist.Scripting/Cameo.Netlist.Scripting.csproj" />
     <ProjectReference Include="../Spice.Ir/Spice.Ir.csproj" />
     <ProjectReference Include="../Spice.Sdk/Spice.Sdk.csproj" />
     <ProjectReference Include="../Spice.Schematic/Spice.Schematic.csproj" />

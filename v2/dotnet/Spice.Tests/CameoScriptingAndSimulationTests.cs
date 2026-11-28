@@ -32,7 +32,7 @@ public sealed class CameoScriptingAndSimulationTests
     public void CameoNetlistScriptHost_GeneratesDeterministicParametricLadderWithSharpUnitsAndVeloSimMixedSignal()
     {
         const string script = """
-            -- Parametric 3-stage RC ladder + VeloSim mixed-signal controller using SharpUnits
+            // Parametric 3-stage RC ladder + VeloSim mixed-signal controller using SharpUnits
             net.design("cameo_rc_mixed_signal")
 
             let r_val = units.qty(2.2, "kOhm").in_unit("Ohm").value
@@ -58,7 +58,7 @@ public sealed class CameoScriptingAndSimulationTests
             net.end_rtl()
 
             net.vsrc("V1", "in", "GND", 3.3, 1.0)
-            for i = 0, 2 {
+            for i in List.range(0, 2) {
                 let stage_name = $"s{i}"
                 net.use(stage_name, "RcStage")
                 if i == 0 {
@@ -123,36 +123,36 @@ public sealed class CameoScriptingAndSimulationTests
             net.resistor("R1", "in", "out", r_ohm, "0603")
             net.capacitor("C1", "out", "GND", c_f, "0603")
 
-            -- 1. Operating Point
+            // 1. Operating Point
             let op_ok = sim.op()
             sim.assert_true("op_ok", op_ok)
             sim.assert_near("dc_pass_vout", sim.v("out"), 5.0, 1e-6, 1e-4)
 
-            -- 2. AC Sweep and -3 dB cutoff verification (analytical fc = 1000 Hz)
+            // 2. AC Sweep and -3 dB cutoff verification (analytical fc = 1000 Hz)
             let ac_ok = sim.ac(10.0, 100000.0, 40)
             sim.assert_true("ac_ok", ac_ok)
             let fc = sim.cutoff_hz("v(out)", -3.0)
             sim.assert_near("rc_cutoff_1khz", fc, 1000.0, 15.0, 0.02)
             let phases = sim.phase_deg("v(out)")
-            sim.assert_true("has_phase_points", #phases > 100)
+            sim.assert_true("has_phase_points", phases.len() > 100)
 
-            -- 3. DC Sweep
+            // 3. DC Sweep
             let dc_ok = sim.dc("V1", 0.0, 10.0, 2.5)
             sim.assert_true("dc_ok", dc_ok)
             sim.assert_near("dc_sweep_final", sim.final("v(out)"), 10.0, 1e-5, 1e-4)
 
-            -- 4. Transient step response with UIC (C starts at 0V, charges toward 5V with tau = 159.15 us)
+            // 4. Transient step response with UIC (C starts at 0V, charges toward 5V with tau = 159.15 us)
             let tr_ok = sim.tran(5e-6, 1.0e-3, true)
             sim.assert_true("tran_ok", tr_ok)
             sim.assert_near("tran_settled", sim.final("v(out)"), 5.0, 0.05, 0.02)
             sim.assert_true("tran_monotonic_max", sim.max("v(out)") > 4.9)
 
-            -- 5. Export canonical artifacts directly from Cameo
+            // 5. Export canonical artifacts directly from Cameo
             let sn = sim.spicenet()
             let vj = sim.velosim()
             let cj = sim.circuit_json()
             let deck = sim.spice_deck("op")
-            sim.assert_true("exported_artifacts", #sn > 20 and #vj > 20 and #cj > 20 and #deck > 20)
+            sim.assert_true("exported_artifacts", sn.len() > 20 && vj.len() > 20 && cj.len() > 20 && deck.len() > 20)
             print($"fc={fc}")
             """;
 
@@ -175,7 +175,7 @@ public sealed class CameoScriptingAndSimulationTests
             net.resistor("R1", "in", "out", 1000.0)
             net.resistor("R2", "out", "GND", 1000.0)
 
-            let r2_corners = { 1000.0, 3000.0, 9000.0, 19000.0 }
+            let r2_corners = [1000.0, 3000.0, 9000.0, 19000.0]
             let v_outs = sim.sweep_op("R2", "ohms", r2_corners, "out", 4)
             sim.assert_near("c1_5v", v_outs[1], 5.0, 1e-6, 1e-4)
             sim.assert_near("c2_7p5v", v_outs[2], 7.5, 1e-6, 1e-4)
@@ -399,7 +399,7 @@ public sealed class CameoScriptingAndSimulationTests
             net.pmos("M2", "n2", "g1", "vdd", "vdd", 4e-6, 65e-9, "PM")
             net.bjt("Q1", "n2", "g1", "GND", "QMOD", 1.0)
             net.use_expr("u1", "Cell", { r_p = "2.2k" })
-            net.wire("g1", { "u1.p", "u1.n" })
+            net.wire("g1", ["u1.p", "u1.n"])
             net.model("DMOD", ".MODEL DMOD D(IS=1e-14)", "SpiceModelCard")
             net.layout(20.0, "dots")
             net.place("V1", 80.0, 120.0, 0, false, false)
@@ -446,11 +446,11 @@ public sealed class CameoScriptingAndSimulationTests
             sim.assert_true("status_succeeded", sim.status() == "Succeeded")
             sim.assert_true("run_count_1", sim.run_count() == 1)
             let sigs = sim.signals()
-            sim.assert_true("has_signals", #sigs >= 2)
+            sim.assert_true("has_signals", sigs.len() >= 2)
             sim.assert_near("v_out", sim.v("out"), 5.0, 1e-6, 1e-4)
             sim.assert_near("i_v1", sim.i("V1"), -5e-3, 1e-6, 1e-3)
             let t = sim.times()
-            sim.assert_true("axis_len", #t == 1)
+            sim.assert_true("axis_len", t.len() == 1)
             sim.assert_near("min_eq_max", sim.min("v(out)"), sim.max("v(out)"), 1e-9, 1e-9)
             """;
 
@@ -549,7 +549,7 @@ public sealed class CameoScriptingAndSimulationTests
             net.pcb_place("Q1", units.qty(30.0, "mm"), units.qty(18.0, "mm"), "top", 0, "SOT-23")
             net.pcb_place("U1", units.qty(42.0, "mm"), units.qty(20.0, "mm"), "top", 0, "DIP-8")
             net.pcb_place("M1", units.qty(50.0, "mm"), units.qty(28.0, "mm"), "top", 0, "TO-220")
-            net.pcb_trace("in", "top", units.qty(0.3, "mm"), { 6.0, 18.0, 11.2, 18.0 })
+            net.pcb_trace("in", "top", units.qty(0.3, "mm"), [6.0, 18.0, 11.2, 18.0])
             net.pcb_via("GND", units.qty(20.0, "mm"), units.qty(22.0, "mm"), units.qty(0.3, "mm"), units.qty(0.6, "mm"), "top", "bottom")
             """;
 
@@ -647,10 +647,10 @@ public sealed class CameoScriptingAndSimulationTests
                 net.pcb_rule("in", units.qty(0.2, "mm"), units.qty(0.25, "mm"))
                 net.pcb_place("R1", units.qty(12.0, "mm"), units.qty(12.0, "mm"), "top", 0, "0603")
                 net.pcb_place("C1", units.qty(20.0, "mm"), units.qty(12.0, "mm"), "top", 90, "0603")
-                net.pcb_trace("in", "top", units.qty(0.25, "mm"), { 6.0, 12.0, 11.2, 12.0 })
+                net.pcb_trace("in", "top", units.qty(0.25, "mm"), [6.0, 12.0, 11.2, 12.0])
                 net.pcb_via("GND", units.qty(20.0, "mm"), units.qty(16.0, "mm"), units.qty(0.3, "mm"), units.qty(0.6, "mm"))
                 let drc = net.pcb_drc()
-                sim.assert_true("pcb_drc_clean", #drc == 0)
+                sim.assert_true("pcb_drc_clean", drc.len() == 0)
                 sim.op()
                 sim.assert_near("v_out_3v3", sim.v("out"), 3.3, 1e-6, 1e-4)
                 """;

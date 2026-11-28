@@ -1,7 +1,7 @@
 <Solution>
-  <Project Path="Cameo.Netlist/Cameo.Netlist.csproj" />
-  <Project Path="Cameo.Cosim/Cameo.Cosim.csproj" />
-  <Project Path="Cameo.Netlist.Scripting/Cameo.Netlist.Scripting.csproj" />
+  <Project Path="../external/Cameo-script/src/Cameo.Netlist/Cameo.Netlist.csproj" />
+  <Project Path="../external/Cameo-script/src/Cameo.Cosim/Cameo.Cosim.csproj" />
+  <Project Path="../external/Cameo-script/src/Cameo.Netlist.Scripting/Cameo.Netlist.Scripting.csproj" />
   <Project Path="Spice.Ir/Spice.Ir.csproj" />
   <Project Path="Spice.Sdk/Spice.Sdk.csproj" />
   <Project Path="Spice.Schematic/Spice.Schematic.csproj" />

@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Cameo.Netlist/Cameo.Netlist.csproj" />
+    <ProjectReference Include="../../external/Cameo-script/src/Cameo.Netlist/Cameo.Netlist.csproj" />
     <ProjectReference Include="../Spice.Ir/Spice.Ir.csproj" />
   </ItemGroup>
 </Project>

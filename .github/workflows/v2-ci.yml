@@ -55,7 +55,6 @@ jobs:
           SPICE_V2_CAPI_LIB: ${{ github.workspace }}/build-gcc/libspice_capi.so
         run: |
           dotnet test SpiceV2.slnx -c Release --verbosity normal
-          dotnet pack Cameo.Netlist.slnx -c Release -o /tmp/cameo-nupkg
           INFO_JSON=$(dotnet run --project Spice.App -c Release --no-build -- info)
           echo "$INFO_JSON"
           echo "$INFO_JSON" | grep -q '"klu_available": true'
