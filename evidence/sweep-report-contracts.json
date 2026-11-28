@@ -1,0 +1,63 @@
+{
+  "mutants": [
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "8C4F064BCA7E670BBA680F4ACB67EBE8649440B8D8D5215F8532336DA5722364",
+      "replay": "CaughtMutant",
+      "name": "src/sweep.rs:158:77: replace == with != in measurement_rows"
+    },
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "18E0C890BFDD6615C1889D1BD119C15D5F3E36482C79330FDCFA90CE575810C4",
+      "replay": "CaughtMutant",
+      "name": "src/sweep.rs:196:67: replace += with -= in assertion_summary"
+    },
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "8B6828AB0954662827B33590905BC040EEACCBD177F2D4480018F1A5D987AF76",
+      "replay": "CaughtMutant",
+      "name": "src/sweep.rs:196:67: replace += with *= in assertion_summary"
+    }
+  ],
+  "review": {
+    "scope": "No production or numerical-policy change; no external review claimed",
+    "kind": "Inline source/diff review of test-only checkpoint"
+  },
+  "production_changed": false,
+  "checks": {
+    "intel_routine_tests": 15,
+    "library_passed": 59,
+    "integration_passed": 748,
+    "seed": 2026112805,
+    "intel_probe_seed": 18117,
+    "property_cases": 64,
+    "strictdoc_uids": 684,
+    "ignored": 7,
+    "coverage_environment_seed": "88320261103",
+    "strictdoc_documents": 139
+  },
+  "coverage": {
+    "branch_coverage": null,
+    "lines_covered": 45,
+    "lines_valid": 250,
+    "module": "src/sweep.rs",
+    "scope": "Only named sweep-report integration test; vendor and test source excluded"
+  },
+  "commands": [
+    "cargo-mutants27.1.0: --file src/sweep.rs --re src/sweep.rs:(158|196): --profile mutants --baseline run --timeout120 --build-timeout360 --test sweep_report_contracts",
+    "Measure-RustIntegrationCoverage.ps1 -Test sweep_report_contracts -Features mutation-suite",
+    "cargo test --locked --offline --features mutation-suite --lib --test mutation_suite",
+    "Test-IntelCircuits.ps1 and Run-ParallelProbe.ps1 -Probe Intel"
+  ],
+  "native_source_sha256": "84c4fa67e7ac7886c6e0be647eda4dad79a80293f433a3d6d7a2d327bed9416f",
+  "base": "a9a15fa54e8a52e5ef74986dd50c772be749d252",
+  "limits": [
+    "Fixtures use a real divider manifest but deliberately scripted measurements/assertions; no measurement-physics qualification",
+    "No new original deck, performance, Linux or full SPICE qualification",
+    "Frozen raw outcomes/config/source remain unchanged"
+  ],
+  "test_sha256": "81729081AD0D14FA826CB2874CEBA8BC95DFDCE503815AB7C5419039D237E180",
+  "artifact": "E:/Artifacts/Spice-sweep-report-survivors-20261128T231310Z",
+  "new_original_survivors_caught": 3,
+  "requirement": "SWEEP-REPORT-IDENTITY-001"
+}

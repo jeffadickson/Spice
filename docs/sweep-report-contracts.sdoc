@@ -1,0 +1,20 @@
+[DOCUMENT]
+TITLE: Sweep result reporting contracts
+
+[REQUIREMENT]
+UID: SWEEP-REPORT-IDENTITY-001
+STATUS: Draft
+TITLE: Preserve measurement identity and disjoint assertion accounting
+STATEMENT: >>>
+Sweep measurement rows shall select the exact requested measurement identity,
+preserve units, values, input ordering and point indices, and report missing
+results explicitly without zero substitution. Assertion summaries shall count
+passing, failing, indeterminate and missing results separately; their counts
+shall partition the points. An absent identity shall never become passing.
+<<<
+COMMENT: >>>
+Verification: tests/sweep_report_contracts.rs and its aggregate registration.
+The fixture inserts explicitly scripted records into a real divider manifest;
+this qualifies report selection/accounting, not measurement physics. Maintained
+Proptest checks use 64 cases, replay seed2026112805. Three exact-diff original survivors are caught; 59 library and 748 aggregate integration tests pass, seven optional tests ignored. Scoped sweep coverage is45/250lines; Rust branches unavailable. StrictDoc139documents/684UIDs and Intel15routine/probe checks passed. See evidence/sweep-report-contracts.json; the requirement remains Draft outside this bounded report scope.
+<<<

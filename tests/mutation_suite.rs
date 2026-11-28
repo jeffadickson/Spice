@@ -229,3 +229,6 @@ mod suite_bias_matrix_contracts;
 
 #[path = "sampling_boundary_contracts.rs"]
 mod suite_sampling_boundary_contracts;
+
+#[path = "sweep_report_contracts.rs"]
+mod suite_sweep_report_contracts;
