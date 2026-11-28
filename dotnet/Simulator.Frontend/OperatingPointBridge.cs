@@ -34,6 +34,7 @@ public sealed record BridgeResult(SimulationRequest? Request,ImmutableDictionary
     public int ExplicitAcSources { get; init; }
     /// <summary>Evaluated waveform fields, without an implicit transient analysis or guessed timing defaults.</summary>
     public ImmutableArray<PreparedSourceWaveform> SourceWaveforms {get;init;}=[];
+    internal ImmutableArray<PreparedTimeSource> TimeSources {get;init;}=[];
     /// <summary>Evaluated winding initial currents by wire ID, used only for requested UIC startup.</summary>
     public ImmutableDictionary<string,double> InductorInitialCurrents {get;init;}=ImmutableDictionary<string,double>.Empty;
     /// <summary>All active cards fit the requested bounded operating-point preparation profile.</summary>
@@ -74,6 +75,7 @@ public static class OperatingPointBridge
         var nodes=new List<string>{"0"};var elements=new List<Element>();var origins=new List<ElementOrigin>();
         var acResistances=ImmutableDictionary.CreateBuilder<string,double>();
         var acSources=new List<AcSourcePhasor>();var explicitAcSources=0;var sourceWaveforms=new List<PreparedSourceWaveform>();
+        var timeSources=new List<PreparedTimeSource>();
         var roots=ImmutableDictionary.CreateBuilder<string,string>(StringComparer.OrdinalIgnoreCase);
         var internalNodes=ImmutableDictionary.CreateBuilder<string,string>(StringComparer.OrdinalIgnoreCase);
         var bound=InstanceBinder.Bind(catalog).Instances.ToLookup(i=>i.Header.ScopeId);
@@ -125,7 +127,7 @@ public static class OperatingPointBridge
                 : hasJfet ? new OperatingPointNewton(new NewtonOptions(MaxIterations:200,Continuation:new(InitialStep:1)))
                 : new OperatingPoint();
             return new(new("frontend_op",new(nodes.ToArray(),elements.ToArray()),analysis,backend),roots.ToImmutable(),origins.ToImmutableArray(),[])
-            {InductorInitialCurrents=initialCurrents.ToImmutable(),ModelScalars=modelScalars.ToImmutable(),EarlyEffects=earlyEffects.ToImmutable(),InternalNodes=internalNodes.ToImmutable(),AcSources=acSources.ToImmutableArray(),AcResistances=acResistances.ToImmutable(),ExplicitAcSources=explicitAcSources,SourceWaveforms=sourceWaveforms.ToImmutableArray(),GroundAliases=selected?groundBinding!.Policy:GroundAliasPolicy.Disabled};
+            {InductorInitialCurrents=initialCurrents.ToImmutable(),ModelScalars=modelScalars.ToImmutable(),EarlyEffects=earlyEffects.ToImmutable(),InternalNodes=internalNodes.ToImmutable(),AcSources=acSources.ToImmutableArray(),AcResistances=acResistances.ToImmutable(),ExplicitAcSources=explicitAcSources,SourceWaveforms=sourceWaveforms.ToImmutableArray(),TimeSources=timeSources.ToImmutableArray(),GroundAliases=selected?groundBinding!.Policy:GroundAliasPolicy.Disabled};
         }
         catch(BridgeFailure e){return Failure(e.Code,e.Range);}
         void CollectGlobals(int scope,HashSet<int> seen,int depth)
@@ -386,6 +388,16 @@ public static class OperatingPointBridge
                             elements.Add(source.Quantity==BehavioralQuantity.Current?new Current(id,p,n,currentForm.Offset):new Voltage(id,currentPrevious,n,currentForm.Offset));
                             origins.Add(new(id,source.Name+"$offset",path,source.Range));acSources.Add(new(id,0,0));
                         }
+                        continue;
+                    }
+                    if(source.TimeExpression is {} timeExpression)
+                    {
+                        if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",source.Range);
+                        var id="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        elements.Add(source.Quantity==BehavioralQuantity.Voltage
+                            ?new Voltage(id,p,n,source.Offset):new Current(id,p,n,source.Offset));
+                        origins.Add(new(id,source.Name,path,source.Range){NativeBranchName=source.Quantity==BehavioralQuantity.Voltage?source.Name:null});
+                        timeSources.Add(new(id,timeExpression));acSources.Add(new(id,0,0));
                         continue;
                     }
                     if(source.Runtime is {} runtime)

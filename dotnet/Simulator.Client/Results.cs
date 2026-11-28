@@ -38,6 +38,7 @@ public sealed record MeasurementValue(string Id, string Signal, string Unit, str
 /// <summary>Bound-check outcome linked to a measurement, with an explicit failure/unavailable reason.</summary>
 public sealed record AssertionValue(string Id, string Measurement, string Outcome, string? Reason);
 /// <summary>Accepted/rejected integration work and factor reuse; MaxAcceptedError is the controller's scaled error. Optional InitialNewton retains actual nonlinear time-zero recovery evidence separately from transient step work.</summary>
+/// <remarks>BackwardEulerRestarts records accepted subinterval endpoints for nonlinear startup/corners and opted-in linear storage restarts. Consumers must use those actual methods when reconstructing currents or auditing histories.</remarks>
 public sealed record IntegrationInfo(string Method, string Initialization, int AcceptedSteps, int RejectedSteps,
     int Attempts, double MaxAcceptedError, int LinearSolves, int PreparedFactors, int PreparedReuses, NewtonInfo? InitialNewton = null,
     double[]? BackwardEulerRestarts = null, double? EffectiveCurrentAbsoluteTolerance = null,

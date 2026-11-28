@@ -202,7 +202,7 @@ fn transient_config(method: Method, breakpoint: bool) -> TransientConfig {
             vec![]
         },
         adaptive: None,
-        accepted_times_s: None,
+        accepted_times_s:None, linear_trapezoidal_restarts:false, retain_adaptive_midpoints:false,
     }
 }
 

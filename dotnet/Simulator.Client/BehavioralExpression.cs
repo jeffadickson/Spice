@@ -6,7 +6,7 @@ public sealed record BehavioralVoltage(string Id,int P,int N,int Cp,int Cn,Bound
 /// <summary>Memoryless I(P to N)=(V(P)-V(N))/Expression(V(Cp)-V(Cn)); resistance is in ohms, control is high impedance.</summary>
 public sealed record BehavioralResistor(string Id,int P,int N,int Cp,int Cn,BoundedExpression Expression):Element(Id,P,N);
 
-/// <summary>Finite bounded scalar model tree. Input is the SI numeric differential control voltage; this is not executable script text.</summary>
+/// <summary>Finite bounded scalar model tree, not executable script text. Input is differential volts for a behavioral element or seconds for a TimeExpression waveform.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName="op")]
 [JsonDerivedType(typeof(ExpressionConstant),"constant")]
 [JsonDerivedType(typeof(ExpressionInput),"input")]
@@ -29,7 +29,7 @@ public sealed record BehavioralResistor(string Id,int P,int N,int Cp,int Cn,Boun
 public abstract record BoundedExpression;
 /// <summary>One finite scalar constant.</summary>
 public sealed record ExpressionConstant(double Value):BoundedExpression;
-/// <summary>The source's differential control voltage.</summary>
+/// <summary>The surrounding typed model's scalar input: differential volts for a behavioral element, seconds for a TimeExpression waveform.</summary>
 public sealed record ExpressionInput:BoundedExpression;
 /// <summary>Sum of two scalar subexpressions.</summary>
 public sealed record ExpressionAdd(BoundedExpression Left,BoundedExpression Right):BoundedExpression;

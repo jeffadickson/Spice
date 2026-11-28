@@ -1,0 +1,35 @@
+[DOCUMENT]
+TITLE: Native accepted-coordinate transient conformance
+
+[REQUIREMENT]
+UID: FRONTEND-TRANSIENT-REFERENCE-GRID-001
+STATUS: Draft
+TITLE: Compare every actual oracle sample without fabricating oracle startup values
+STATEMENT: >>>
+Transient qualification shall compare every recorded native accepted coordinate
+and every admitted original observable at unchanged SI absolute/relative bounds.
+It shall interpolate only the engine's retained trajectory, with existing actual
+states bracketing every reference coordinate, no extrapolation and no invented
+TSTART state. The complete original native reporting grid, units, identities,
+start/stop coverage and all engine row shapes/finiteness shall be validated.
+For UIC or a positive reporting start, the first native row shall occur no
+later than one authored reporting interval after that start, capped at TSTOP.
+Retain all raw engine states, including pre-reporting-window states, even when
+the oracle has no sample at an internal engine time. Nontransient requested
+coordinate checks shall remain unchanged. Report a versioned coordinate policy
+and do not represent finite native-coordinate agreement as a continuous/global
+waveform proof. Comparison-only reclassifications shall be reported separately
+from newly executing originals and product-fix transitions.
+<<<
+COMMENT: >>>
+The legacy checker interpolated coarse oracle samples onto engine times. A
+native t=0 OP and the first post-startup sample can straddle a derivative jump:
+linear interpolation then fabricates false reference voltages. TEMPIND exposed
+eight such comparisons after its actual solver startup was fixed. The reverse
+problem also matters: comparing only engine times can omit an actual native
+interior peak. Tests require both cases, retained TSTART brackets, malformed or
+nonfinite unpaired engine rows, and unchanged complete original observables.
+This is a comparison-policy revision, not permission to weaken tolerances,
+remove oracle points, alter original controls or count previous passing files.
+Implemented; 127 selected managed tests pass, including a red/green late-native-start rejection and UIC coverage guards. A retained 202-original baseline has 48 prior agreements; the final replay has those same 48 plus two newly executing TIME-source originals. See evidence/time-source-transient-checkpoint.json. All 14 selected coupled-coil regressions still disagree; no comparison-only deck gain is credited.
+<<<

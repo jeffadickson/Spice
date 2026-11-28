@@ -72,7 +72,7 @@ public sealed class BehavioralVoltageTests
     [Theory]
     [InlineData("ln(v(in)+v(other))","unsupported_behavior_control_count")]
     [InlineData("unknown_math(v(in))","unsupported_behavior_function")]
-    [InlineData("ln(time)","unsupported_behavior_runtime")]
+    [InlineData("ln(time)","invalid_time_source_initial")]
     public void Unimplemented_model_semantics_publish_no_partial_plan(string expression,string diagnostic)
     {
         var syntax=DeckParser.Parse($"refuse\nV1 in 0 2.7\nV2 other 0 1\nB1 out 0 V={expression}\n.op\n.end\n",collectDeclarations:true);

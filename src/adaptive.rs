@@ -46,7 +46,7 @@ impl AdaptiveOptions {
         fine: &[f64],
         order: i32,
     ) -> SimResult<f64> {
-        self.error_selected(plan,coarse,fine,order,1.)
+        self.error_selected(plan,coarse,fine,order,1.,1.)
     }
     /// A first-order restart also establishes endpoint derivative currents.
     /// Control their coarse/fine discrepancy once, preventing an initial
@@ -54,9 +54,16 @@ impl AdaptiveOptions {
     pub(crate) fn restart_error(&self,plan:&CompiledCircuit,coarse:&[f64],fine:&[f64],order:i32)->SimResult<f64> {
         // Reserve three quarters of the current-error budget for subsequent
         // trapezoidal work: its derivative recurrence retains startup error.
-        self.error_selected(plan,coarse,fine,order,0.25)
+        self.error_selected(plan,coarse,fine,order,0.25,1.)
     }
-    fn error_selected(&self,plan:&CompiledCircuit,coarse:&[f64],fine:&[f64],order:i32,current_budget:f64)->SimResult<f64> {
+    /// A current-driven inductor exposes its derivative as a node voltage,
+    /// just as a voltage-driven capacitor exposes one as branch current.
+    /// Reserve startup accuracy in both SI dimensions so the undamped TRAP
+    /// derivative recurrence cannot consume the next interval's entire budget.
+    pub(crate) fn linear_restart_error(&self,plan:&CompiledCircuit,coarse:&[f64],fine:&[f64],order:i32)->SimResult<f64> {
+        self.error_selected(plan,coarse,fine,order,0.25,0.25)
+    }
+    fn error_selected(&self,plan:&CompiledCircuit,coarse:&[f64],fine:&[f64],order:i32,current_budget:f64,voltage_budget:f64)->SimResult<f64> {
         if coarse.len()!=plan.unknown_count() || fine.len()!=plan.unknown_count() {
             return Err(SimError::invalid("adaptive state shape mismatch"));
         }
@@ -72,7 +79,7 @@ impl AdaptiveOptions {
             };
             let relative=if i<plan.circuit.nodes.len()-1 {self.relative} else {self.current_relative.unwrap_or(self.relative)};
             let scale = (absolute + relative * a.abs().max(b.abs())) *
-                if i < plan.circuit.nodes.len()-1 {1.} else {current_budget};
+                if i < plan.circuit.nodes.len()-1 {voltage_budget} else {current_budget};
             let value = (a - b).abs() / divisor / scale;
             if !scale.is_finite() || !value.is_finite() {
                 return Err(SimError::invalid("adaptive error overflow"));
@@ -165,7 +172,7 @@ mod survivor_contracts {
         for bad in [f64::NAN,f64::INFINITY,f64::NEG_INFINITY] {
             for (coarse,fine) in [(bad,1.),(1.,bad),(bad,bad)] {
                 for order in [1,2] {
-                    let error=options.error_selected(&plan,&[coarse],&[fine],order,1.).unwrap_err();
+                    let error=options.error_selected(&plan,&[coarse],&[fine],order,1.,1.).unwrap_err();
                     assert_eq!(error.code,crate::error::ErrorCode::InvalidInput);
                 }
             }

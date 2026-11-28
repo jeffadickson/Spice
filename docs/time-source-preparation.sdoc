@@ -1,0 +1,31 @@
+[DOCUMENT]
+TITLE: Independent time expression sources
+
+[REQUIREMENT]
+UID: FRONTEND-TIME-SOURCE-001
+STATUS: Draft
+TITLE: Evaluate bounded independent time laws at actual trial times
+STATEMENT: >>>
+Requested B voltage and current sources depending only on TIME, finite resolved
+parameters and supported pure scalar functions shall retain a typed bounded
+expression. TIME denotes seconds. OP, DC and AC bias shall use TIME=0, and an
+independent time law shall supply zero small-signal AC excitation. Transient
+execution shall evaluate the law directly at each actual trial time through the
+existing source override boundary, without pre-sampling, output interpolation,
+fictitious control nodes or executable netlist text. Domain errors and nonfinite
+values or derivatives shall fail explicitly without zero substitution. Voltage,
+branch-current, frequency and temperature runtime dependencies, unknown functions
+and discontinuities lacking a breakpoint contract shall refuse atomically.
+<<<
+COMMENT: >>>
+Design: reuse the generated scalar compiler with an explicit independent-time
+input mode, the existing typed expression tree and source-override runtime.
+Extend the waveform union rather than encoding time in a synthetic MNA voltage;
+the latter would introduce an avoidable dimensional/scaling convergence error.
+Keep the strict affine-voltage API unchanged. RSpice's RuntimeSpecialQuantity
+and model evaluation context distinguish TIME from static parameters; that is
+guidance, not a claim of complete behavioral parity. Pure time sources precede
+mixed V/I/time expressions. Existing hand-written waveform types remain intact.
+Verification: TimeSourceTests and tests/time_expression_waveform.rs; implementation
+and evidence/time-source-transient-checkpoint.json. Two original TEMPIND decks agree with ngspice on CPU LU and Faer. Mixed-runtime expressions remain open. Frontend admission currently checks the initial value, while native validation also checks its derivative: sqrt(time) and asin(1-time) can prepare and then refuse natively. Full admission parity remains open; this Draft is not closed.
+<<<

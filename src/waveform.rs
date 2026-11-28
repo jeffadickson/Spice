@@ -9,6 +9,9 @@ pub struct Point {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Waveform {
+    /// Independent source law evaluated at actual seconds. No pre-sampling,
+    /// circuit-voltage surrogate or unreported discontinuity is introduced.
+    TimeExpression { expression: crate::expression::Expr },
     /// Delayed FM with explicit hertz/radian parameters; zero through the delay.
     FrequencyModulated {
         offset: f64,
@@ -75,6 +78,25 @@ pub enum Waveform {
 impl Waveform {
     pub fn validate(&self) -> SimResult<()> {
         match self {
+            Self::TimeExpression { expression } => {
+                expression.validate()?;
+                fn smooth(e: &crate::expression::Expr) -> SimResult<()> {
+                    use crate::expression::Expr;
+                    match e {
+                        Expr::Abs(_) | Expr::Floor(_) | Expr::Ceil(_) | Expr::Truncate(_) =>
+                            Err(SimError::invalid("time expression discontinuity requires a breakpoint contract")),
+                        Expr::Add(a,b) | Expr::Multiply(a,b) | Expr::Divide(a,b) => { smooth(a)?; smooth(b) },
+                        Expr::Exp(a) | Expr::Log(a) | Expr::Asin(a) | Expr::Acos(a) |
+                        Expr::Sin(a) | Expr::Cos(a) | Expr::Tan(a) | Expr::Atan(a) | Expr::Sqrt(a) => smooth(a),
+                        Expr::Constant(_) | Expr::Input => Ok(()),
+                    }
+                }
+                // The prior structure check bounds this walk's recursion. The
+                // actual zero-time bias must also have a finite value/slope.
+                smooth(expression)?;
+                expression.evaluate(0.0)?;
+                Ok(())
+            }
             Self::FrequencyModulated {
                 offset,
                 amplitude,
@@ -237,6 +259,7 @@ impl Waveform {
             return Err(SimError::invalid("invalid source time"));
         }
         let value = match self {
+            Self::TimeExpression { expression } => expression.evaluate(time)?.0,
             Self::FrequencyModulated {
                 offset,
                 amplitude,

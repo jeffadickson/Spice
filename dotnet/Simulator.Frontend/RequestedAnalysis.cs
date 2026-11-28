@@ -295,10 +295,13 @@ public static partial class RequestedAnalysis
               options.Sources is {Length:>0}&&transientRequest.Circuit.Elements.Any(e=>e is Capacitor or Inductor)){
        // A coarse step across a driven storage ramp can give a large charge error.
        // Retain the deck's step ceiling and bound rejected work independently.
+       // BE history establishment can need more than six decades below that
+       // ceiling (e.g. mH coils behind kOhm loads). This is our numerical retry
+       // floor, not an authored minimum step; do not forbid an accurate startup.
        options=options with{
         Method="trapezoidal",
         Adaptive=new AdaptiveOptions(1e-7,1e-9,1e-9,
-            Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps)
+            Math.Max(double.Epsilon,options.MaxStepS/1e9),4*options.MaxSteps)
        };
       }
       options=options with{CurrentAbsoluteTolerance=abstol};

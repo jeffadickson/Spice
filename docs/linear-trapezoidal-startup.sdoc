@@ -1,0 +1,38 @@
+[DOCUMENT]
+TITLE: Explicit SPICE-compatible linear trapezoidal restart policy
+
+[REQUIREMENT]
+UID: SOLVER-LINEAR-TRAP-STARTUP-001
+STATUS: Draft
+TITLE: Establish linear derivative history before second-order integration
+STATEMENT: >>>
+An explicit linear_trapezoidal_restarts request option shall enable backward
+Euler on the first accepted interval and after physical source corners for a
+linear storage circuit requested with trapezoidal integration. Coarse and fine
+adaptive trials shall use that actual method and its first-order error policy.
+Rejected trials shall publish no state or method history. Factor caches shall
+remain specific to plan and method, even when step sizes coincide. Accepted
+subinterval endpoints, including retained midpoints, shall identify BE restarts
+for public current reconstruction and physical audits. Solver/factor reuse
+counters shall include work in both method caches. Memoryless linear systems
+shall not acquire fictitious storage restarts. Omitted/false preserves existing
+pure linear trapezoidal behavior. Requested SPICE transient preparation shall
+set the option explicitly; existing nonlinear restart behavior remains intact.
+Linear startup shall reserve three quarters of both voltage and current error
+budgets for later TRAP derivative recurrence. A current-driven coil exposes a
+derivative as voltage; current-only startup control cannot protect that case.
+<<<
+COMMENT: >>>
+Original TEMPIND time-source decks exposed an index-two startup condition:
+I(t)=10t initially implies a right-limit inductor voltage L*10, although the
+stored time-zero OP has zero voltage. Pure TRAP coarse/fine voltages alternate
+independently of h and cannot meet LTE by shrinking the step. Reusing existing
+BE startup is the correct history establishment, not a relaxed tolerance.
+RSpice transient/truncation.rs explicitly keeps order one through its first
+accepted transient step. This requirement keeps the mathematical API default
+distinct from imported-SPICE policy. Affects requested preparation, DTO/wire,
+configured controller, immutable-method Stepper caches, counters, integration
+history and api.rs physical audit/current reconstruction consumers together.
+Verification: tests/linear_trapezoidal_startup.rs and original TEMPIND oracles.
+Implemented and checked by 825 native tests (7 explicitly ignored), four targeted startup/cache mutations, scoped LLVM coverage and the two TEMPIND oracles. See evidence/time-source-transient-checkpoint.json. Arbitrary coupled-coil/default-oracle conformance remains open.
+<<<

@@ -10273,6 +10273,403 @@
                               "carrier_phase_rad"
                             ],
                             "additionalProperties": false
+                          },
+                          {
+                            "properties": {
+                              "kind": {
+                                "const": "time_expression",
+                                "not": {
+                                  "type": "null"
+                                }
+                              },
+                              "expression": {
+                                "type": "object",
+                                "required": [
+                                  "op"
+                                ],
+                                "anyOf": [
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "constant",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "value": {
+                                        "type": "number",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "value"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "input",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "add",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "left": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "right": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "left",
+                                      "right"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "multiply",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "left": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "right": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "left",
+                                      "right"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "divide",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "left": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "right": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "left",
+                                      "right"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "exp",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "log",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "abs",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "asin",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "acos",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "sin",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "cos",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument/anyOf/11/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "tan",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument/anyOf/11/properties/argument/anyOf/12/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "atan",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument/anyOf/11/properties/argument/anyOf/12/properties/argument/anyOf/13/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "sqrt",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument/anyOf/11/properties/argument/anyOf/12/properties/argument/anyOf/13/properties/argument/anyOf/14/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "floor",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument/anyOf/11/properties/argument/anyOf/12/properties/argument/anyOf/13/properties/argument/anyOf/14/properties/argument/anyOf/15/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "ceil",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument/anyOf/11/properties/argument/anyOf/12/properties/argument/anyOf/13/properties/argument/anyOf/14/properties/argument/anyOf/15/properties/argument/anyOf/16/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "properties": {
+                                      "op": {
+                                        "const": "truncate",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "argument": {
+                                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/7/properties/expression/anyOf/2/properties/left/anyOf/2/properties/right/anyOf/3/properties/left/anyOf/3/properties/right/anyOf/4/properties/left/anyOf/4/properties/right/anyOf/5/properties/argument/anyOf/6/properties/argument/anyOf/7/properties/argument/anyOf/8/properties/argument/anyOf/9/properties/argument/anyOf/10/properties/argument/anyOf/11/properties/argument/anyOf/12/properties/argument/anyOf/13/properties/argument/anyOf/14/properties/argument/anyOf/15/properties/argument/anyOf/16/properties/argument/anyOf/17/properties/argument",
+                                        "not": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "argument"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ],
+                                "not": {
+                                  "type": "null"
+                                }
+                              }
+                            },
+                            "required": [
+                              "expression"
+                            ],
+                            "additionalProperties": false
                           }
                         ],
                         "not": {
@@ -10430,6 +10827,18 @@
                     "type": "null"
                   },
                   "additionalProperties": false
+                },
+                "linear_trapezoidal_restarts": {
+                  "type": "boolean",
+                  "not": {
+                    "type": "null"
+                  }
+                },
+                "retain_adaptive_midpoints": {
+                  "type": "boolean",
+                  "not": {
+                    "type": "null"
+                  }
                 },
                 "current_absolute_tolerance": {
                   "type": [

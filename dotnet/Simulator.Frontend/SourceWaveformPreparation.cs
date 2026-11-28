@@ -3,6 +3,9 @@ using Simulator.Syntax;
 namespace Simulator.Frontend;
 /// <summary>Finite evaluated waveform syntax retained for an explicit later transient selection. Timing defaults are not guessed during DC preparation.</summary>
 public sealed record PreparedSourceWaveform(string WireId,SourceWaveformKind Kind,ImmutableArray<double> Parameters,SourceRange Range);
+// Independent time laws retain the exact typed tree. Bias is already evaluated
+// at zero; transient selection binds seconds directly through source overrides.
+internal sealed record PreparedTimeSource(string WireId,Simulator.Client.BoundedExpression Expression);
 internal static class SourceWaveformPreparation
 {
  // ngspice vsrc/isrc load uses time zero when DC is not explicitly given.

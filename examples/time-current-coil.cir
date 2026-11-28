@@ -1,0 +1,14 @@
+Independent smooth time source driving a model-backed coil
+* TIME is seconds; current flows from ground into the series branch.
+* Expected current is 10*t*exp(-5*t) A. Effective L is 20mH/2=10mH.
+* For t>0, V(out)=0.1*exp(-5*t)*(1-5*t) V.
+* The stored t=0 operating point is separate from that right-hand derivative.
+Bdrive 0 in I={10*time*exp(-5*time)}
+Vmonitor in series 0
+Rsense series out 1m
+Lcoil out 0 coil M=2
+.model coil L(IND=20m TC1=.01 TNOM=27)
+.op
+.tran 10u 2m
+.print tran i(Vmonitor) v(out)
+.end

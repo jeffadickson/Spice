@@ -1,0 +1,27 @@
+[DOCUMENT]
+TITLE: Accepted adaptive state publication
+
+[REQUIREMENT]
+UID: API-TRANSIENT-ACCEPTED-MIDPOINTS-001
+STATUS: Draft
+TITLE: Publish accepted fine-step states without interpolation
+STATEMENT: >>>
+An explicit retain_adaptive_midpoints option shall publish the actual accepted
+half-step states retained by adaptive step doubling, in strictly increasing time
+order, through the normal response signal contract. Derived branch currents and
+physical audits shall traverse those actual intervals with the actual integration
+method. Rejected trial states shall never be published. The existing state budget
+shall bound the combined retained states. Omitting the option shall preserve the
+endpoint-only response grid. Requested deck execution shall enable the option so
+qualification can bracket native sample times using the accepted fine trajectory.
+<<<
+COMMENT: >>>
+Producer: configured integrator's bounded midpoint_history. Adapter: api::run
+flattens accepted states before independent audits and derived charge/current
+reconstruction, clearing the consumed parallel history to avoid double stepping.
+Consumers: public response, requested transient comparison and UI waveforms.
+No solver step, tolerance or original deck is changed by publication. Metadata
+accepted_steps still counts macro steps; retained_midpoints counts fine states.
+Verification: linear_trapezoidal_startup public midpoint test and unchanged
+endpoint-only compatibility test; full native regression and the 202-original replay are recorded in evidence/time-source-transient-checkpoint.json. Finite-grid agreement does not prove a complete continuous trajectory.
+<<<

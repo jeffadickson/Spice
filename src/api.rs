@@ -159,6 +159,24 @@ pub fn run_with_registry(
             result.samples
         }
     };
+    // Fine half steps are the trajectory actually accepted by step doubling.
+    // Publish them only on explicit request, then let audits and derived charge
+    // currents traverse exactly those intervals. No values are interpolated and
+    // rejected trials never enter this history. The integrator's existing state
+    // budget already accounts for endpoints plus these retained states.
+    let published_midpoints=matches!(&request.analysis,Analysis::TransientConfigured{options}
+        if options.retain_adaptive_midpoints) && midpoint_history.iter().any(Option::is_some);
+    if published_midpoints {
+        let mut expanded=Vec::with_capacity(samples.len()+midpoint_history.iter().filter(|s|s.is_some()).count());
+        for (index,sample) in samples.into_iter().enumerate() {
+            if let Some(mid)=index.checked_sub(1).and_then(|i|midpoint_history.get_mut(i)).and_then(Option::take) {
+                expanded.push(mid);
+            }
+            expanded.push(sample);
+        }
+        samples=expanded;
+        midpoint_history.clear();
+    }
     let (mut ac_samples, ac_bias) = match &request.analysis {
         Analysis::Ac {
             frequencies_hz,
@@ -229,7 +247,7 @@ pub fn run_with_registry(
                 } else { vec![(&pair[0],&pair[1])] };
                 for (before,after) in intervals {
                 let mut actual_config = config.clone();
-                if midpoint.is_some() { actual_config.adaptive=None; }
+                if midpoint.is_some() || published_midpoints { actual_config.adaptive=None; }
                 if integration.as_ref().is_some_and(|r: &crate::configured::IntegrationReport|
                     r.backward_euler_restarts.binary_search_by(|t|t.total_cmp(&after.time_s)).is_ok()) {
                     actual_config.method = crate::configured::Method::BackwardEuler;

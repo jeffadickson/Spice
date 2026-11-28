@@ -46,6 +46,14 @@ pub struct TransientConfig {
     /// source-corner steps may silently change this caller-owned sequence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepted_times_s: Option<Vec<f64>>,
+    /// Opt into SPICE-style BE history establishment for linear storage
+    /// circuits requested with TRAP. False preserves the pure linear method.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub linear_trapezoidal_restarts: bool,
+    /// Publish the accepted fine-step states already retained for charge/current
+    /// reconstruction. False preserves existing endpoint-only response grids.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retain_adaptive_midpoints: bool,
 }
 impl Default for TransientConfig {
     fn default() -> Self {
@@ -61,6 +69,8 @@ impl Default for TransientConfig {
             sources: Vec::new(),
             adaptive: None,
             accepted_times_s: None,
+            linear_trapezoidal_restarts: false,
+            retain_adaptive_midpoints: false,
         }
     }
 }
@@ -114,9 +124,10 @@ pub struct IntegrationReport {
     pub method: Method,
     /// Explicit-grid physics replay is distinct from adaptive qualification.
     pub time_control: &'static str,
-    /// Accepted nonlinear trapezoidal subintervals restarted with BE after
+    /// Accepted trapezoidal subintervals restarted with BE after
     /// startup or a source corner, including adaptive half steps. Endpoints permit independent
-    /// audits and junction-current reconstruction to use the actual method.
+    /// audits and current reconstruction to use the actual method. Linear
+    /// storage restarts require the explicit linear_trapezoidal_restarts option.
     pub backward_euler_restarts: Vec<f64>,
     /// Actual step-Newton bound after applying the requested upper bound and
     /// the stricter default physical-consistency floor. Input remains unchanged.
@@ -298,6 +309,10 @@ pub fn run_observed(
     }];
     observer(&samples[0])?;
     let mut stepper = crate::integrator::Stepper::new(plan, solver, options.method);
+    // Each cache owns one immutable method. A BE restart and a TRAP interval
+    // with identical h must never share factors; both caches remain bounded.
+    let mut restart_stepper = crate::integrator::Stepper::new(plan, solver, Method::BackwardEuler);
+    let has_linear_storage=plan.charge_sparse().values().iter().any(|value|*value!=0.);
     let (mut time, mut proposed) = (0., options.max_step_s);
     let mut fixed_index = 1usize;
     let (mut steps, mut rejected, mut attempts) = (0, 0, 0);
@@ -372,16 +387,18 @@ pub fn run_observed(
         }
         let h = next - time;
         let new_rhs = sources.rhs(next)?;
-        let nonlinear_method = if restart && options.method == Method::Trapezoidal {
+        let trial_method = if restart && options.method == Method::Trapezoidal
+            && (plan.has_nonlinear_devices() || options.linear_trapezoidal_restarts && has_linear_storage) {
             Method::BackwardEuler
         } else { options.method };
+        let linear_trial_stepper=if trial_method!=options.method {&mut restart_stepper}else{&mut stepper};
         attempts += 1;
         // Numerical failure of a trial is recoverable only inside an explicit
         // adaptive budget. Shrink the whole interval, retaining its committed
         // state/RHS/restart flag. Invalid inputs and cancellation stay terminal.
         macro_rules! nonlinear_trial {
             ($old:expr,$step:expr,$rhs:expr,$before_rhs:expr) => {{
-                match nonlinear_step(plan,&trial_provider,step_policy,$old,$step,$rhs,$before_rhs,nonlinear_method) {
+                match nonlinear_step(plan,&trial_provider,step_policy,$old,$step,$rhs,$before_rhs,trial_method) {
                     Ok(value)=>value,
                     Err(error)=>{
                         if let Some(adaptive)=&options.adaptive {
@@ -402,7 +419,7 @@ pub fn run_observed(
             (values, report.linear_solves)
         } else {
             (
-                stepper.advance(
+                linear_trial_stepper.advance(
                     &state,
                     h,
                     crate::integrator::RhsPair {
@@ -428,7 +445,7 @@ pub fn run_observed(
                 (values, report.linear_solves)
             } else {
                 (
-                    stepper.advance(
+                    linear_trial_stepper.advance(
                         &state,
                         h / 2.,
                         crate::integrator::RhsPair {
@@ -444,7 +461,7 @@ pub fn run_observed(
                 (values, report.linear_solves)
             } else {
                 (
-                    stepper.advance(
+                    linear_trial_stepper.advance(
                         &half,
                         next - mid,
                         crate::integrator::RhsPair {
@@ -455,17 +472,18 @@ pub fn run_observed(
                     0,
                 )
             };
-            let order = if options.method == Method::BackwardEuler ||
-                plan.has_nonlinear_devices() && nonlinear_method == Method::BackwardEuler {
+            let order = if trial_method == Method::BackwardEuler {
                 1
             } else {
                 2
             };
-            let error = if restart && plan.has_nonlinear_devices() && options.method==Method::Trapezoidal {
-                adaptive.restart_error(plan,&coarse,&fine,order)?
+            let error = if restart && trial_method==Method::BackwardEuler && options.method==Method::Trapezoidal {
+                if plan.has_nonlinear_devices() {adaptive.restart_error(plan,&coarse,&fine,order)?}
+                else {adaptive.linear_restart_error(plan,&coarse,&fine,order)?}
             } else {adaptive.error(plan, &coarse, &fine, order)?};
             if error > 1. {
                 rejected += 1;
+                tracing::debug!(time_s=time,step_s=h,error,minimum_step_s=adaptive.min_step_s,restart,method=?trial_method,"adaptive_local_error_rejected");
                 if h <= adaptive.min_step_s * (1. + 1e-12) {
                     return Err(SimError::new(
                         ErrorCode::NumericalFailure,
@@ -488,10 +506,11 @@ pub fn run_observed(
             coarse
         };
         // Only accepted states, RHS values and times become visible to future steps.
-        if plan.has_nonlinear_devices() && nonlinear_method == Method::BackwardEuler
+        if trial_method == Method::BackwardEuler
             && options.method == Method::Trapezoidal {
             if let Some(mid) = &accepted_midpoint { backward_euler_restarts.push(mid.time_s); }
             backward_euler_restarts.push(next);
+            tracing::debug!(time_s=time,end_s=next,midpoint=accepted_midpoint.is_some(),nonlinear=plan.has_nonlinear_devices(),"trapezoidal_history_restarted");
         }
         if accepted_midpoint.is_some() { midpoint_count += 1; }
         midpoint_history.push(accepted_midpoint);
@@ -527,9 +546,9 @@ pub fn run_observed(
             rejected_steps: rejected,
             attempts,
             max_accepted_error: max_error,
-            linear_solves: stepper.solve_calls + trial_provider.calls.load(std::sync::atomic::Ordering::Relaxed) + initialization_solves,
-            prepared_factors: stepper.prepared_factors,
-            prepared_reuses: stepper.prepared_reuses,
+            linear_solves: stepper.solve_calls + restart_stepper.solve_calls + trial_provider.calls.load(std::sync::atomic::Ordering::Relaxed) + initialization_solves,
+            prepared_factors: stepper.prepared_factors + restart_stepper.prepared_factors,
+            prepared_reuses: stepper.prepared_reuses + restart_stepper.prepared_reuses,
         },
     })
 }

@@ -139,6 +139,12 @@ public sealed record TransientConfiguration(double StopS, double MaxStepS, int M
     string Method = "backward_euler", double[]? InitialState = null, SourceOverride[]? Sources = null, AdaptiveOptions? Adaptive = null,
     NewtonOptions? InitialNewton = null)
 {
+    /// <summary>Opt into backward-Euler startup/source-corner history for linear storage requested with TRAP. False retains the pure linear method; nonlinear restart behavior is unchanged.</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LinearTrapezoidalRestarts {get;init;}
+    /// <summary>Return accepted adaptive half-step states, with the same derived signals and audits as endpoints. False preserves the endpoint-only public grid.</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RetainAdaptiveMidpoints {get;init;}
     /// <summary>Requested upper bound on nonlinear current convergence error in amperes.
     /// The engine retains its stricter physical-consistency floor and reports the effective bound.</summary>
     public double? CurrentAbsoluteTolerance { get; init; }
@@ -168,7 +174,10 @@ public sealed record Point(double TimeS, double Value);
 [JsonDerivedType(typeof(Exponential), "exponential")]
 [JsonDerivedType(typeof(FrequencyModulated), "frequency_modulated")]
 [JsonDerivedType(typeof(AmplitudeModulated), "amplitude_modulated")]
+[JsonDerivedType(typeof(TimeExpression), "time_expression")]
 public abstract record Waveform;
+/// <summary>Independent smooth source law evaluated at actual seconds through the bounded scalar tree. Domain/nonfinite failures are explicit; unmodeled discontinuities are refused.</summary>
+public sealed record TimeExpression(BoundedExpression Expression):Waveform;
 /// <summary>Time-independent source value in its SI unit.</summary>
 public sealed record Constant(double Value) : Waveform;
 /// <summary>Piecewise-linear source samples with engine-validated time ordering.</summary>

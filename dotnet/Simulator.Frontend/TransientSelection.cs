@@ -24,7 +24,7 @@ public static class TransientSelection
   if(!double.IsFinite(stopS)||stopS<=0||!double.IsFinite(maxStepS)||maxStepS<=0||maxStepS>stopS||maxSteps is <1 or >100000)return Fail("invalid_transient_selection",null);
   if(Math.Ceiling(stopS/maxStepS)>maxSteps)return Fail("transient_step_budget",null);
   var selected=preparedCircuit??OperatingPointSelection.Select(syntax,limits,backend);if(!selected.Success)return new(selected.Prepared,[]);
-  var prepared=selected.Prepared;if(prepared.SourceWaveforms.Length>128)return Fail("transient_source_budget",null);
+  var prepared=selected.Prepared;if(prepared.SourceWaveforms.Length+prepared.TimeSources.Length>128)return Fail("transient_source_budget",null);
   // For requested memoryless linear SIN, PULSE and PWL, ngspice starts from
   // the waveform value while a separate OP uses the declared DC source.
   var memorylessRequested=preparedCircuit!=null&&prepared.Request!.Circuit.Elements.All(e=>
@@ -113,6 +113,7 @@ public static class TransientSelection
    }
    sources.Add(new(source.WireId,waveform));
   }
+  foreach(var timed in prepared.TimeSources)sources.Add(new(timed.WireId,new TimeExpression(timed.Expression)));
   // Nonlinear requested transients explicitly recover a physical time-zero
   // bias using existing bounded continuation. MOS latches can cross a static
   // source-scaling bifurcation; retain full sources and remove temporary Gmin
@@ -121,7 +122,8 @@ public static class TransientSelection
   var nonlinear=prepared.Request!.Circuit.Elements.Any(e=>e is Diode or DiodeWithCapacitance or SpiceDiode or JunctionStorage or Mos1Channel or Bsim330 or PspiceSwitch);
   var request=prepared.Request with{CaseId="frontend_transient",Analysis=new TransientConfigured(new(stopS,maxStepS,maxSteps,Sources:sources.ToArray(),
       InitialNewton:nonlinear?(prepared.Request.Circuit.Elements.Any(e=>e is Mos1Channel)
-        ?new NewtonOptions(GminContinuation:new()):new NewtonOptions(Continuation:new())):null))};
+        ?new NewtonOptions(GminContinuation:new()):new NewtonOptions(Continuation:new())):null)
+        {LinearTrapezoidalRestarts=preparedCircuit!=null,RetainAdaptiveMidpoints=preparedCircuit!=null})};
   var omissions=selected.Omissions.Where(o=>o.Kind!="source_transient").Select(o=>o.Reason=="analysis_replaced_by_explicit_op"?o with{Reason="analysis_not_selected"}:o).ToImmutableArray();
   return new(prepared with{Request=request},omissions);
  }

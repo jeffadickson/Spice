@@ -10,6 +10,8 @@ public sealed record PreparedAffineBehavioralSource(string Name,SourceSyntax P,S
     internal SourceSyntax? BranchCurrentReference {get;init;}
     internal AffineBranchCurrentForm? BranchCurrentForm {get;init;}
     internal PreparedBehavioralVoltage? Runtime { get; init; }
+    // Independent-time laws use source overrides, never a fictitious control node.
+    internal BoundedExpression? TimeExpression { get; init; }
     internal ImmutableArray<AffineVoltageProduct> Products { get; init; } = [];
 }
 internal sealed record PreparedBehavioralVoltage(SourceSyntax Cp,SourceSyntax Cn,BoundedExpression Expression);
@@ -44,6 +46,17 @@ public static class BehavioralSourceLowering
         var affine=AffineVoltageExpressionEvaluator.Evaluate(catalog,environment,source.Expression);
         if(affine.Form is not {} form)
         {
+            if(requested&&source.Parameters.IsEmpty&&source.CurrentMultiplier is null)
+            {
+                var factory=new NativeExpressionFactory();
+                var timed=SingleControlVoltageCompiler.CompileTime(catalog,environment,source.Expression,factory);
+                if(timed.Success)
+                {
+                    if(!FitsNativeBudget(timed.Expression!))return new(null,[new("expression_budget",source.Range)]);
+                    if(!factory.TryEvaluateAt(timed.Expression!,0,out var initial))return new(null,[new("invalid_time_source_initial",source.Range)]);
+                    return new(new(source.Name,source.P,source.N,source.Quantity,[],initial,source.Range){TimeExpression=timed.Expression},[]);
+                }
+            }
             if(requested&&source.Parameters.IsEmpty&&source.CurrentMultiplier is null)
             {
                 var currents=AffineVoltageExpressionEvaluator.EvaluateBranchCurrents(catalog,environment,source.Expression);
@@ -155,13 +168,15 @@ public static class BehavioralSourceLowering
         public BoundedExpression Floor(BoundedExpression argument)=>new ExpressionFloor(argument);
         public BoundedExpression Ceil(BoundedExpression argument)=>new ExpressionCeil(argument);
         public BoundedExpression Truncate(BoundedExpression argument)=>new ExpressionTruncate(argument);
-        public bool TryConstant(BoundedExpression expression,out double value) {
+        public bool TryConstant(BoundedExpression expression,out double value)=>TryRead(expression,null,out value);
+        internal bool TryEvaluateAt(BoundedExpression expression,double input,out double value)=>TryRead(expression,input,out value);
+        private static bool TryRead(BoundedExpression expression,double? input,out double value) {
             var visited=0;
             double Read(BoundedExpression e,int depth) {
                 if(++visited>1024||depth>64)return double.NaN;
                 double F(BoundedExpression child)=>Read(child,depth+1);
                 return e switch {
-                    ExpressionConstant c=>c.Value,ExpressionAdd a=>F(a.Left)+F(a.Right),
+                    ExpressionConstant c=>c.Value,ExpressionInput=>input??double.NaN,ExpressionAdd a=>F(a.Left)+F(a.Right),
                     ExpressionMultiply m=>F(m.Left)*F(m.Right),ExpressionDivide d=>F(d.Left)/F(d.Right),
                     ExpressionExp u=>Math.Exp(F(u.Argument)),ExpressionLog u=>Math.Log(F(u.Argument)),
                     ExpressionAbs u=>Math.Abs(F(u.Argument)),ExpressionAsin u=>Math.Asin(F(u.Argument)),ExpressionAcos u=>Math.Acos(F(u.Argument)),

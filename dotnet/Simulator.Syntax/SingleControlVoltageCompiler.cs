@@ -8,7 +8,7 @@ public interface IBoundedScalarExpressionFactory<T> where T:class
 {
     /// <summary>Construct a finite literal.</summary>
     T Constant(double value);
-    /// <summary>Construct the one differential voltage input.</summary>
+    /// <summary>Construct the scalar input: differential volts for Compile, seconds for CompileTime.</summary>
     T Input();
     /// <summary>Construct an ordered sum.</summary>
     T Add(T left,T right);
@@ -53,12 +53,31 @@ public sealed record SingleControlVoltageExpression<T>(T? Expression,SourceSynta
     public bool Success=>Expression!=null&&ControlP!=null&&ControlN!=null&&Diagnostics.IsEmpty;
 }
 
-/// <summary>Generated-expression compiler for stateless single-control scalar voltage models.</summary>
+/// <summary>A bounded independent-time expression; its input is seconds, not a circuit voltage.</summary>
+public sealed record TimeScalarExpression<T>(T? Expression,ImmutableArray<ParameterDiagnostic> Diagnostics) where T:class
+{
+    /// <summary>True only when the complete expression has an actual time dependency and no circuit/runtime dependencies.</summary>
+    public bool Success=>Expression!=null&&Diagnostics.IsEmpty;
+}
+
+/// <summary>Generated-expression compiler for stateless scalar voltage models and independent time laws, with explicitly separate input modes.</summary>
 public static class SingleControlVoltageCompiler
 {
     /// <summary>Preserves voltage dependence in a typed tree; only actual parameter leaves are evaluated during preparation.</summary>
     public static SingleControlVoltageExpression<T> Compile<T>(DeclarationCatalog catalog,ParameterEvaluation environment,
         SourceSyntax source,IBoundedScalarExpressionFactory<T> factory) where T:class
+        =>CompileCore(catalog,environment,source,factory,false);
+
+    /// <summary>Uses the same generated AST and lexical function binding for a smooth independent TIME law.</summary>
+    public static TimeScalarExpression<T> CompileTime<T>(DeclarationCatalog catalog,ParameterEvaluation environment,
+        SourceSyntax source,IBoundedScalarExpressionFactory<T> factory) where T:class
+    {
+        var result=CompileCore(catalog,environment,source,factory,true);
+        return new(result.Expression,result.Diagnostics);
+    }
+
+    private static SingleControlVoltageExpression<T> CompileCore<T>(DeclarationCatalog catalog,ParameterEvaluation environment,
+        SourceSyntax source,IBoundedScalarExpressionFactory<T> factory,bool timeInput) where T:class
     {
         ArgumentNullException.ThrowIfNull(catalog);ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(source);ArgumentNullException.ThrowIfNull(factory);
@@ -67,13 +86,15 @@ public static class SingleControlVoltageCompiler
         var identity=ParameterEvaluator.EvaluateValue(catalog,environment,new("0",source.Range));
         if(identity.Value==null)return new(null,null,null,identity.Diagnostics);
         const string prefix="Behavior expression\n.param __behavior={";
-        SourceSyntax? cp=null,cn=null;var visited=0;var activeCalls=0;
+        SourceSyntax? cp=null,cn=null;var visited=0;var activeCalls=0;var usesTime=false;
         var parsedBodies=new Dictionary<ScalarFunctionSyntax,SpiceParser.ExpressionContext>();
         var empty=ImmutableDictionary.Create<string,Lazy<T>>(StringComparer.OrdinalIgnoreCase);
         try
         {
             var expression=Eval(Parse(source),0,source,environment.ScopeId,empty);
-            return cp==null?Fail("unsupported_behavior_control_count"):new(expression,cp,cn,[]);
+            return timeInput
+                ?usesTime?new(expression,null,null,[]):Fail("no_time_dependency")
+                :cp==null?Fail("unsupported_behavior_control_count"):new(expression,cp,cn,[]);
         }
         catch(CompileFailure error){return Fail(error.Code);}
 
@@ -97,6 +118,7 @@ public static class SingleControlVoltageCompiler
             T Child(int index)=>Eval(children[index],depth+1,origin,lookupScope,bindings);
             if(node.voltageReference() is {} reference)
             {
+                if(timeInput)throw new CompileFailure("unsupported_time_circuit_dependency");
                 var terminals=reference.referenceNode();
                 if(terminals.Any(n=>n.WORD()==null))throw new CompileFailure("unsupported_behavior_node");
                 var p=Capture(terminals[0],origin);var n=terminals.Length==2?Capture(terminals[1],origin):new SourceSyntax("0",p.Range);
@@ -135,6 +157,10 @@ public static class SingleControlVoltageCompiler
                     finally{activeCalls--;}
                 }
                 if(children.Length!=1)throw new CompileFailure("unsupported_behavior_function");
+                // Piecewise operators need a separate breakpoint contract. Do
+                // not conceal their corners in a supposedly smooth source law.
+                if(timeInput&&name.ToLowerInvariant() is "abs" or "floor" or "ceil" or "int")
+                    throw new CompileFailure("unsupported_time_discontinuity");
                 var argumentValue=Child(0);
                 return name.ToLowerInvariant() switch
                 {
@@ -156,6 +182,7 @@ public static class SingleControlVoltageCompiler
             {
                 var name=node.identifier()?.GetText();
                 if(name!=null&&bindings.TryGetValue(name,out var bound))return bound.Value;
+                if(timeInput&&name?.Equals("time",StringComparison.OrdinalIgnoreCase)==true){usesTime=true;return factory.Input();}
                 if(name?.ToLowerInvariant() is "time" or "temper" or "hertz")throw new CompileFailure("unsupported_behavior_runtime");
                 var value=ParameterEvaluator.EvaluateValue(catalog,environment,Capture(node,origin));
                 if(value.Value is not {} scalar)throw new CompileFailure(value.Diagnostics[0].Code);

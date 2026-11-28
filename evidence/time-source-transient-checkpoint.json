@@ -1,0 +1,299 @@
+{
+  "base_commit": "05016d51aa833917b8c11a730ef054d41535e37c",
+  "tested_dirty_overlay": true,
+  "requirements": [
+    "FRONTEND-TIME-SOURCE-001",
+    "SOLVER-LINEAR-TRAP-STARTUP-001",
+    "API-TRANSIENT-ACCEPTED-MIDPOINTS-001",
+    "FRONTEND-TRANSIENT-REFERENCE-GRID-001"
+  ],
+  "artifacts": "E:/Artifacts/Spice-next-fifty-20261119T233347Z/time",
+  "source_manifest_sha256": "A5AD4DDDD4A21898E72B833CBCACA1204AD268E07C256FC421730254D0D3E579",
+  "engine_sha256": "A49331BD578DD2CDAD27AFF5F0392BD2F11E7CBF1D5EEBF3D6AE92DB45695D05",
+  "profile": "release",
+  "features": [
+    "intel-opencl"
+  ],
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "dotnet": "10.0.404",
+  "corpus_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+  "corpus_summary_sha256": "E8286F4E60CD62698AB99BD21F67B6A3D0C97BE8103CB0EA85DA511053E44A39",
+  "corpus": {
+    "preparation_refused": 107,
+    "provenance_valid": true,
+    "new_agreeing": 2,
+    "execution_failed": 3,
+    "previous_agreeing": 48,
+    "elapsed_seconds": 306.9646701,
+    "files": 202,
+    "current_agreeing": 50,
+    "executed_not_fully_qualified": 42,
+    "remaining_requested": 48
+  },
+  "new_originals": [
+    {
+      "analyses": [
+        {
+          "agreed": true,
+          "kind": "tran",
+          "native_points": 208,
+          "comparison": {
+            "status": "agreed",
+            "observables": [
+              {
+                "engine_signal": "v(n1)",
+                "native_signal": "v(1)",
+                "unit": "V",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 1.0178380770164974E-06,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n2)",
+                "native_signal": "v(2)",
+                "unit": "V",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 1.0178380770164974E-06,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n3)",
+                "native_signal": "v(3)",
+                "unit": "V",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 1.0178381074088527E-06,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e0)",
+                "native_signal": "i(VMON)",
+                "unit": "A",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 3.054633303072041E-08,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e2)",
+                "native_signal": "i(L1)",
+                "unit": "A",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 3.054633303072041E-08,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              }
+            ],
+            "gaps": [],
+            "excluded_startup_samples": 0,
+            "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+            "engine_samples_retained": 431,
+            "analytical_reference": null,
+            "agreed": true
+          }
+        }
+      ],
+      "path": "tests/xyce/Netlists/TEMPIND/tempind.cir",
+      "sha256": "eba40c7dc17464fb214868ce9facf332c229607e625b537030116178aa0a3069"
+    },
+    {
+      "analyses": [
+        {
+          "agreed": true,
+          "kind": "tran",
+          "native_points": 208,
+          "comparison": {
+            "status": "agreed",
+            "observables": [
+              {
+                "engine_signal": "v(n1)",
+                "native_signal": "v(1)",
+                "unit": "V",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 1.0178380770164974E-06,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n2)",
+                "native_signal": "v(2)",
+                "unit": "V",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 1.0178380770164974E-06,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n3)",
+                "native_signal": "v(3)",
+                "unit": "V",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 1.0178381074088527E-06,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e0)",
+                "native_signal": "i(VMON)",
+                "unit": "A",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 3.054633303072041E-08,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e2)",
+                "native_signal": "i(L1)",
+                "unit": "A",
+                "points": 208,
+                "failed": 0,
+                "maximum_absolute_error": 3.054633303072041E-08,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              }
+            ],
+            "gaps": [],
+            "excluded_startup_samples": 0,
+            "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+            "engine_samples_retained": 431,
+            "analytical_reference": null,
+            "agreed": true
+          }
+        }
+      ],
+      "path": "tests/xyce/Netlists/TEMPIND/tempind_instance.cir",
+      "sha256": "48c54ad200651b4f00aae33c19db2e46e14069cc12c0f9e533f1b7cc37a2317a"
+    }
+  ],
+  "tests": {
+    "managed": {
+      "failed": 0,
+      "passed": 127,
+      "skipped": 0
+    },
+    "time_waveform_property": {
+      "cases": 64,
+      "seed": 2026112804,
+      "tests": 6
+    },
+    "native": {
+      "ignored": 7,
+      "failed": 0,
+      "targets": 107,
+      "passed": 825
+    },
+    "known_failed_attempts": [
+      "native-tests.log: stale library fingerprint; invalidated owned package and rebuilt",
+      "managed-coverage.log: missing collector; reran with explicit pinned adapter",
+      "native-startup-coverage: helper lacked tracing_subscriber; qualified retry uses AdditionalCrates",
+      "reference-start-red-20261128: late native reporting start incorrectly accepted before fix"
+    ]
+  },
+  "mutations": {
+    "compile_invalid": 0,
+    "names": [
+      "src/configured.rs:391:13: replace && with || in run_observed",
+      "src/configured.rs:391:46: replace || with && in run_observed",
+      "src/configured.rs:391:85: replace && with || in run_observed",
+      "src/configured.rs:394:49: replace != with == in run_observed"
+    ],
+    "caught": 4,
+    "missed": 0,
+    "scope": "Current startup/cache operators only; no change to frozen 4411 outcomes",
+    "timeout": 0,
+    "profile": "mutants",
+    "tool": "cargo-mutants 27.1.0"
+  },
+  "coverage": {
+    "rust": {
+      "scope": "Owned library paths exercised by linear_trapezoidal_startup; not whole-project coverage",
+      "branches": null,
+      "files": [
+        {
+          "sha256": "bb47cd02b9ce42f841c8a6b9b5c5d48e9f66984cdc20a9fa72cb065abc46d106",
+          "lines": {
+            "count": 57,
+            "covered": 49,
+            "percent": 85.96491228070175
+          },
+          "file": "src/adaptive.rs"
+        },
+        {
+          "sha256": "6834ba481b2ea8daba255a5469b3888d1a392d0ffe8af979d6b48e76e63354c9",
+          "lines": {
+            "count": 407,
+            "covered": 137,
+            "percent": 33.660933660933665
+          },
+          "file": "src/api.rs"
+        },
+        {
+          "sha256": "25167749a374b403d4d793110b4083ac10ae5c82b36610dca46ab12469e5be02",
+          "lines": {
+            "count": 406,
+            "covered": 263,
+            "percent": 64.77832512315271
+          },
+          "file": "src/configured.rs"
+        },
+        {
+          "sha256": "441c2f34f2454601f13ed63fe0ab5e09ec3c8d27c811d0dfc4d0c232241ad898",
+          "lines": {
+            "count": 290,
+            "covered": 70,
+            "percent": 24.137931034482758
+          },
+          "file": "src/waveform.rs"
+        }
+      ]
+    },
+    "managed": {
+      "branches_valid": 508,
+      "branches_covered": 293,
+      "scope": "Filtered scalar compiler, behavioral lowering, expression factory and requested comparison classes; excludes other product code",
+      "lines_covered": 232,
+      "lines_valid": 291
+    }
+  },
+  "intel": {
+    "probe_device": "Intel UHD Graphics 630",
+    "routine_tests": 15,
+    "new_decks_failed": 2,
+    "new_decks_agreeing": 0,
+    "probe_driver": "31.0.101.2141",
+    "status": "whole-deck execution failed; no CPU fallback claimed",
+    "probe_seed": 18117
+  },
+  "strictdoc": {
+    "documents": 137,
+    "parser": "StrictDoc SDReader",
+    "unique_uids": 682
+  },
+  "limits": [
+    "Only two new original decks; fifty-new-deck task remains open",
+    "No tolerance relaxation, altered physical controls or omitted requested analysis credited",
+    "Native accepted-coordinate comparison is a finite grid check, not a continuous waveform proof",
+    "Mixed voltage/current/time expressions remain unsupported",
+    "RSpice execution/timings were not repeated in this checkpoint; no speedup claim",
+    "Rust branches, Linux and optional ignored native-model tests unmeasured",
+    "Reporting/plot UI effects remain separately recorded omissions",
+    "Frontend checks the initial value, while native validation also checks derivatives; sqrt(time) or asin(1-time) may prepare and then be rejected by native validation. Admission parity remains open."
+  ],
+  "review": {
+    "kind": "Internal separate code-review agent; source inspection only",
+    "blocking_findings": 0,
+    "open_finding": "Initial-value versus derivative-domain admission mismatch retained explicitly",
+    "verification_independently_reproduced": false
+  }
+}
