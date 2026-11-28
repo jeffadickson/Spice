@@ -288,7 +288,7 @@ TEST_CASE("PULSE and PWL transient waveforms hit exact source breakpoints", "[m2
     Circuit ckt{};
     ckt.name = "pwl_breakpoints";
     const NodeId n0{0}, n_in = ckt.get_or_add_node("in"), n_out = ckt.get_or_add_node("out");
-    PwlWaveform pwl{{{0.0, 0.0}, {1.3e-4, 3.0}, {2.7e-4, 1.0}, {5.0e-4, 1.0}}};
+    PwlWaveform pwl{{{0.0, 0.0}, {1.3e-4, 3.0}, {2.7e-4, 1.0}, {5.0e-4, 1.0}}, 0.0, std::nullopt};
     ckt.elements.push_back(VoltageSourceSpec{"V1", n_in, n0, 0.0, {0.0, 0.0}, pwl});
     ckt.elements.push_back(ResistorSpec{"R1", n_in, n_out, 1000.0});
     ckt.elements.push_back(CapacitorSpec{"C1", n_out, n0, 1.0e-7, std::nullopt});

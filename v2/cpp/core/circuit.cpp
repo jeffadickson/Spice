@@ -78,6 +78,10 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
                     return Diagnostic::error(
                         StatusCode::InvalidArgument, "PWL waveform must have at least one point", subject);
                 }
+                if (!std::isfinite(w.delay_s) || w.delay_s < 0.0) {
+                    return Diagnostic::error(
+                        StatusCode::InvalidArgument, "invalid PWL TD delay", subject);
+                }
                 for (std::size_t i = 0; i < w.points.size(); ++i) {
                     if (!std::isfinite(w.points[i].time_s) || !std::isfinite(w.points[i].value)) {
                         return Diagnostic::error(
@@ -86,6 +90,13 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
                     if (i > 0 && w.points[i].time_s < w.points[i - 1].time_s) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "PWL times must be non-decreasing", subject);
+                    }
+                }
+                if (w.repeat_from_s.has_value()) {
+                    const double r = *w.repeat_from_s;
+                    if (!std::isfinite(r) || r < w.points.front().time_s || r >= w.points.back().time_s) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "invalid PWL repeat time R", subject);
                     }
                 }
                 return Diagnostic::success();
@@ -105,6 +116,15 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
                     w.carrier_hz < 0.0 || w.signal_hz < 0.0) {
                     return Diagnostic::error(
                         StatusCode::InvalidArgument, "invalid SFFM waveform parameters", subject);
+                }
+                return Diagnostic::success();
+            },
+            [&](const AmWaveform& w) -> Diagnostic {
+                if (!std::isfinite(w.sa) || !std::isfinite(w.oc) || !std::isfinite(w.fm_hz) ||
+                    !std::isfinite(w.fc_hz) || !std::isfinite(w.delay_s) ||
+                    w.fm_hz < 0.0 || w.fc_hz < 0.0 || w.delay_s < 0.0) {
+                    return Diagnostic::error(
+                        StatusCode::InvalidArgument, "invalid AM waveform parameters", subject);
                 }
                 return Diagnostic::success();
             },
@@ -153,15 +173,28 @@ double evaluate_waveform(const Waveform& wf, double time_s) noexcept {
             },
             [time_s](const PwlWaveform& w) noexcept -> double {
                 if (w.points.empty()) return 0.0;
-                if (time_s <= w.points.front().time_s) return w.points.front().value;
-                if (time_s >= w.points.back().time_s) return w.points.back().value;
+                double t = time_s - w.delay_s;
+                if (t <= w.points.front().time_s) return w.points.front().value;
+                if (t > w.points.back().time_s) {
+                    if (w.repeat_from_s.has_value()) {
+                        const double r = *w.repeat_from_s;
+                        const double period = w.points.back().time_s - r;
+                        if (period > 0.0) {
+                            t = r + std::fmod(t - r, period);
+                        } else {
+                            return w.points.back().value;
+                        }
+                    } else {
+                        return w.points.back().value;
+                    }
+                }
                 for (std::size_t i = 1; i < w.points.size(); ++i) {
                     const auto& a = w.points[i - 1];
                     const auto& b = w.points[i];
-                    if (time_s <= b.time_s) {
+                    if (t <= b.time_s) {
                         const double dt = b.time_s - a.time_s;
                         if (dt <= 0.0) return b.value;
-                        return a.value + (b.value - a.value) * ((time_s - a.time_s) / dt);
+                        return a.value + (b.value - a.value) * ((t - a.time_s) / dt);
                     }
                 }
                 return w.points.back().value;
@@ -178,6 +211,12 @@ double evaluate_waveform(const Waveform& wf, double time_s) noexcept {
                 return w.offset +
                        w.amplitude * std::sin(twopi * w.carrier_hz * time_s +
                                               w.mod_index * std::sin(twopi * w.signal_hz * time_s));
+            },
+            [time_s](const AmWaveform& w) noexcept -> double {
+                if (time_s < w.delay_s) return 0.0;
+                const double dt = time_s - w.delay_s;
+                const double twopi = 2.0 * std::numbers::pi;
+                return w.sa * (w.oc + std::sin(twopi * w.fm_hz * dt)) * std::sin(twopi * w.fc_hz * dt);
             },
             [time_s](const TrNoiseWaveform& w) noexcept -> double {
                 if (time_s <= 0.0 || w.nt_s <= 0.0 || (w.na_rms == 0.0 && w.namp == 0.0)) {
@@ -247,13 +286,33 @@ void collect_waveform_breakpoints(
                 if (w.delay_s > 0.0) push_if_in_range(w.delay_s);
             },
             [&](const PwlWaveform& w) {
-                for (const auto& pt : w.points) push_if_in_range(pt.time_s);
+                for (const auto& pt : w.points) push_if_in_range(w.delay_s + pt.time_s);
+                if (w.repeat_from_s.has_value() && !w.points.empty()) {
+                    const double r = *w.repeat_from_s;
+                    const double period = w.points.back().time_s - r;
+                    if (period > 0.0) {
+                        std::size_t added = 0;
+                        for (std::size_t rep = 1; added < kMaxBreakpointsPerSource; ++rep) {
+                            const double base = w.delay_s + r + static_cast<double>(rep) * period;
+                            if (base >= t_stop) break;
+                            for (const auto& pt : w.points) {
+                                if (pt.time_s >= r) {
+                                    push_if_in_range(base + (pt.time_s - r));
+                                    ++added;
+                                }
+                            }
+                        }
+                    }
+                }
             },
             [&](const ExpWaveform& w) {
                 if (w.td1_s > 0.0) push_if_in_range(w.td1_s);
                 if (w.td2_s > w.td1_s) push_if_in_range(w.td2_s);
             },
             [](const SffmWaveform&) {},
+            [&](const AmWaveform& w) {
+                if (w.delay_s > 0.0) push_if_in_range(w.delay_s);
+            },
             [&](const TrNoiseWaveform& w) {
                 if (w.nt_s <= 0.0) return;
                 std::size_t added = 0;

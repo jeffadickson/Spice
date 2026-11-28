@@ -1,15 +1,15 @@
 // Parametric DRAM + PDN Co-Simulation Example in Cameo (.cameo)
-// Uses ISO 80000 physical units (SharpUnits) to build both the analog PDN
-// and the target-agnostic behavioral DRAM + custom watchdog mocks.
+// Uses native Cameo 1.0 ISO 80000 physical unit literals (SharpUnits) to build
+// both the analog PDN and the target-agnostic behavioral DRAM + custom watchdog mocks.
 
 net.design("cameo_dram_pdn_cosim")
 
 // Analog 1.8V PDN with package parasitic inductance/resistance and decoupling cap
-net.vsrc("Vdd", "vrm", "0", units.qty(1.8, "V"))
-net.inductor("L_pkg", "vrm", "pkg_mid", units.qty(2.0, "nH"))
-net.resistor("R_pkg", "pkg_mid", "vdd_rail", units.qty(120.0, "mOhm"))
-net.capacitor("C_decap", "vdd_rail", "decap_esr", units.qty(47.0, "nF"))
-net.resistor("R_esr", "decap_esr", "0", units.qty(40.0, "mOhm"))
+net.vsrc("Vdd", "vrm", "0", 1.8V)
+net.inductor("L_pkg", "vrm", "pkg_mid", 2.0nH)
+net.resistor("R_pkg", "pkg_mid", "vdd_rail", 120.0mOhm)
+net.capacitor("C_decap", "vdd_rail", "decap_esr", 47.0nF)
+net.resistor("R_esr", "decap_esr", "0", 40.0mOhm)
 
 // Declarative behavioral DRAM mock (shared by Spice V2, VeloSim, SharpTestBench)
 net.mock("U_DRAM", "cameo.dram.sdram", "sdram")
@@ -27,14 +27,7 @@ net.mock_port("addr", "input", 32)
 net.mock_port("wdata", "input", 32)
 net.mock_port("rdata", "output", 32)
 net.mock_port("ready", "output", 1)
-net.mock_analog_io(
-    units.qty(0.0, "V"),
-    units.qty(1.8, "V"),
-    units.qty(40.0, "Ohm"),
-    units.qty(3.0, "pF"),
-    units.qty(15.0, "mA"),
-    units.qty(350.0, "mA")
-)
+net.mock_analog_io(0.0V, 1.8V, 40.0Ohm, 3.0pF, 15.0mA, 350.0mA)
 net.end_mock()
 
 // Custom Cameo-scripted bus-activity watchdog mock (runs on CameoScriptMockModel)
@@ -42,14 +35,7 @@ net.mock("U_WDOG", "cameo.mock.script", "custom")
 net.mock_param("threshold", 3)
 net.mock_port("req", "input", 1)
 net.mock_port("trip", "output", 1)
-net.mock_analog_io(
-    units.qty(0.0, "V"),
-    units.qty(1.8, "V"),
-    units.qty(50.0, "Ohm"),
-    units.qty(2.0, "pF"),
-    units.qty(1.0, "mA"),
-    units.qty(8.0, "mA")
-)
+net.mock_analog_io(0.0V, 1.8V, 50.0Ohm, 2.0pF, 1.0mA, 8.0mA)
 net.mock_script("""
 fn on_eval(t_ns) {
   let req = mock.get_in("req", 0)

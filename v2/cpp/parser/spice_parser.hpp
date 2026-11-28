@@ -176,13 +176,30 @@ using AnalysisCommand = std::variant<
     PxfCommand,
     PnoiseCommand>;
 
-/* Declarative post-processing measurement (.MEAS TRAN|DC|AC|OP <name> MAX|MIN|AVG|PP|FIND <signal> [AT=<t>]). */
+/* Declarative post-processing measurement:
+ *   .MEAS TRAN|DC|AC|OP <name> MAX|MIN|AVG|RMS|INTEG|PP <sig> [FROM=<x0>] [TO=<x1>]
+ *   .MEAS TRAN|DC|AC|OP <name> FIND|DERIV <sig> AT=<x>
+ *   .MEAS TRAN|DC|AC    <name> WHEN <sig>=<val> [RISE=<n>|FALL=<n>|CROSS=<n>|LAST]
+ *   .MEAS TRAN|DC|AC    <name> TRIG <sig1> VAL=<v1> [RISE=|FALL=|CROSS=] TARG <sig2> VAL=<v2> [RISE=|FALL=|CROSS=]
+ *   .MEAS TRAN|DC|AC|OP <name> PARAM='<expr>'
+ */
 struct MeasCommand {
     std::string domain;   /* "tran", "dc", "ac", "op" */
     std::string name;     /* Measurement identifier */
-    std::string func;     /* "max", "min", "avg", "pp", "find" */
-    std::string signal;   /* e.g. "v(out)" */
+    std::string func;     /* "max", "min", "avg", "rms", "integ", "pp", "find", "deriv", "when", "trig_targ", "param" */
+    std::string signal;   /* Primary signal e.g. "v(out)" or param expression */
     std::optional<double> at_x;
+    std::optional<double> from_x;
+    std::optional<double> to_x;
+    /* WHEN / TRIG crossing criteria */
+    std::optional<double> target_val;
+    std::string edge_mode{"cross"}; /* "cross", "rise", "fall" */
+    int edge_occurrence{1};         /* 1-based; -1 = LAST */
+    /* Optional TARG crossing criteria (for TRIG ... TARG ... delay/rise/fall time) */
+    std::string targ_signal;
+    std::optional<double> targ_val;
+    std::string targ_edge_mode{"cross"};
+    int targ_edge_occurrence{1};
 };
 
 struct DeckOptions {

@@ -116,10 +116,10 @@ public sealed class CameoScriptingAndSimulationTests
         const string script = """
             net.design("rc_filter_qualification")
 
-            let r_ohm = units.qty(1.0, "kOhm").in_unit("Ohm").value
+            let r_ohm = (1.0kOhm).in_unit("Ohm").value
             let c_f = 1.0 / (2.0 * 3.141592653589793 * 1000.0 * r_ohm)
 
-            net.vsrc("V1", "in", "GND", 5.0, 1.0)
+            net.vsrc("V1", "in", "GND", 5.0V, 1.0V)
             net.resistor("R1", "in", "out", r_ohm, "0603")
             net.capacitor("C1", "out", "GND", c_f, "0603")
 
@@ -129,7 +129,7 @@ public sealed class CameoScriptingAndSimulationTests
             sim.assert_near("dc_pass_vout", sim.v("out"), 5.0, 1e-6, 1e-4)
 
             // 2. AC Sweep and -3 dB cutoff verification (analytical fc = 1000 Hz)
-            let ac_ok = sim.ac(10.0, 100000.0, 40)
+            let ac_ok = sim.ac(10.0Hz, 100.0kHz, 40)
             sim.assert_true("ac_ok", ac_ok)
             let fc = sim.cutoff_hz("v(out)", -3.0)
             sim.assert_near("rc_cutoff_1khz", fc, 1000.0, 15.0, 0.02)
@@ -137,12 +137,12 @@ public sealed class CameoScriptingAndSimulationTests
             sim.assert_true("has_phase_points", phases.len() > 100)
 
             // 3. DC Sweep
-            let dc_ok = sim.dc("V1", 0.0, 10.0, 2.5)
+            let dc_ok = sim.dc("V1", 0.0V, 10.0V, 2.5V)
             sim.assert_true("dc_ok", dc_ok)
             sim.assert_near("dc_sweep_final", sim.final("v(out)"), 10.0, 1e-5, 1e-4)
 
             // 4. Transient step response with UIC (C starts at 0V, charges toward 5V with tau = 159.15 us)
-            let tr_ok = sim.tran(5e-6, 1.0e-3, true)
+            let tr_ok = sim.tran(5.0us, 1.0ms, true)
             sim.assert_true("tran_ok", tr_ok)
             sim.assert_near("tran_settled", sim.final("v(out)"), 5.0, 0.05, 0.02)
             sim.assert_true("tran_monotonic_max", sim.max("v(out)") > 4.9)

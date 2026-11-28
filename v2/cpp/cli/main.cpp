@@ -1,7 +1,9 @@
 #include "analysis/analyses.hpp"
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
+#include "devices/expr_vm.hpp"
 #include "devices/linear_devices.hpp"
+#include "linalg/solver.hpp"
 #include "parser/spice_parser.hpp"
 
 #include <algorithm>
@@ -15,11 +17,13 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace {
 
 constexpr int kExitOk = 0;
+constexpr int kExitVerifyFail = 1;
 constexpr int kExitUsage = 2;
 constexpr int kExitParseOrValidate = 3;
 constexpr int kExitSolverError = 4;
@@ -83,11 +87,44 @@ std::string find_pz_input_source(
     return {};
 }
 
+bool parse_csv_rows(const std::string& text, std::vector<std::string>& header, std::vector<std::vector<double>>& rows) {
+    std::istringstream iss(text);
+    std::string line;
+    bool first = true;
+    while (std::getline(iss, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+        if (line.empty()) continue;
+        std::vector<std::string> cols;
+        std::stringstream ss(line);
+        std::string cell;
+        while (std::getline(ss, cell, ',')) cols.push_back(cell);
+        if (first) {
+            header = std::move(cols);
+            first = false;
+            continue;
+        }
+        std::vector<double> vals;
+        vals.reserve(cols.size());
+        for (const auto& c : cols) {
+            char* endp = nullptr;
+            const double v = std::strtod(c.c_str(), &endp);
+            if (endp == c.c_str() || !std::isfinite(v)) return false;
+            vals.push_back(v);
+        }
+        rows.push_back(std::move(vals));
+    }
+    return !header.empty() && !rows.empty();
+}
+
 void print_usage() {
     std::cerr
         << "Usage:\n"
         << "  spice_v2_cli version\n"
+        << "  spice_v2_cli info\n"
+        << "  spice_v2_cli capabilities\n"
+        << "  spice_v2_cli health\n"
         << "  spice_v2_cli models\n"
+        << "  spice_v2_cli compare <a.csv> <b.csv> [--rtol 1e-3] [--atol 1e-6]\n"
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
@@ -104,12 +141,107 @@ int main(int argc, char** argv) {
 
     const std::string cmd = argv[1];
     if (cmd == "version") {
-        std::cout << "spice_v2_cli 0.2.1 (C++20 DAE + SparseLu + BSIM3/4 + BJT + JFET + LTRA/TXL/CPL + TRNOISE + Spectre/SPEF + OSDI 0.3/0.4 + M2c/M3 RF)\n";
+        std::cout << "spice_v2_cli 0.2.2 (C++20 DAE + SparseLu + BSIM3/4 + BJT + JFET + LTRA/TXL/CPL + AM/PWL-FILE/TRNOISE + E/G/F/H VALUE/TABLE/POLY + Spectre/SPEF + OSDI 0.3/0.4 + M2c/M3 RF)\n";
         return kExitOk;
+    }
+    if (cmd == "info") {
+        const bool klu_ok = spice::linalg::klu_is_linked();
+        std::cout << "{\n"
+                  << "  \"tool\": \"spice_v2_cli\",\n"
+                  << "  \"version\": \"0.2.2\",\n"
+                  << "  \"abi\": \"2.1\",\n"
+                  << "  \"klu_available\": " << (klu_ok ? "true" : "false") << ",\n"
+                  << "  \"osdi_available\": true,\n"
+                  << "  \"audits_available\": true\n"
+                  << "}\n";
+        return kExitOk;
+    }
+    if (cmd == "capabilities") {
+        std::cout << "{\n"
+                  << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\"],\n"
+                  << "  \"waveforms\": [\"dc\",\"pulse\",\"sin\",\"pwl\",\"pwl_file\",\"pwl_repeat\",\"exp\",\"sffm\",\"am\",\"trnoise\"],\n"
+                  << "  \"behavioral\": [\"B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"R_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
+                  << "  \"measurements\": [\"max\",\"min\",\"avg\",\"rms\",\"integ\",\"pp\",\"find\",\"deriv\",\"when\",\"trig_targ\",\"param\"],\n"
+                  << "  \"dialects\": [\"auto\",\"ngspice\",\"xyce\",\"best\",\"spectre\"],\n"
+                  << "  \"exports\": [\"json\",\"csv\",\"raw_ascii\",\"vcd\",\"touchstone\"]\n"
+                  << "}\n";
+        return kExitOk;
+    }
+    if (cmd == "health") {
+        const std::string probe = "health\nV1 in 0 10\nR1 in out 1k\nR2 out 0 1k\n.OP\n.END\n";
+        spice::parser::ParsedDeck d;
+        spice::devices::CompiledPlan p;
+        spice::analysis::OpResult r;
+        if (!spice::parser::parse_spice_deck(probe, d).ok() ||
+            !spice::devices::compile_circuit(d.circuit, p).ok() ||
+            !spice::analysis::run_op(p, {}, r).ok()) {
+            std::cout << "{\"healthy\": false}\n";
+            return kExitSolverError;
+        }
+        const auto idx = find_signal_index(p, "v(out)");
+        const bool ok = idx.has_value() && std::abs(r.values[*idx] - 5.0) < 1e-9;
+        std::cout << "{\"healthy\": " << (ok ? "true" : "false") << ", \"probe_v_out\": " << (idx ? r.values[*idx] : 0.0) << "}\n";
+        return ok ? kExitOk : kExitVerifyFail;
+    }
+    if (cmd == "compare") {
+        if (argc < 4) {
+            std::cerr << "error: compare requires <a.csv> <b.csv> [--rtol <r>] [--atol <a>]\n";
+            return kExitUsage;
+        }
+        const std::string path_a = argv[2];
+        const std::string path_b = argv[3];
+        double rtol = 1e-3, atol = 1e-6;
+        for (int i = 4; i < argc; ++i) {
+            const std::string a = argv[i];
+            if (a == "--rtol" && i + 1 < argc) rtol = std::stod(argv[++i]);
+            else if (a == "--atol" && i + 1 < argc) atol = std::stod(argv[++i]);
+            else {
+                std::cerr << "error: unrecognized compare option '" << a << "'\n";
+                return kExitUsage;
+            }
+        }
+        std::string txt_a, txt_b;
+        if (!read_file(path_a, txt_a) || !read_file(path_b, txt_b)) {
+            std::cerr << "error: failed to read CSV file(s) for compare\n";
+            return kExitParseOrValidate;
+        }
+        std::vector<std::string> ha, hb;
+        std::vector<std::vector<double>> ra, rb;
+        if (!parse_csv_rows(txt_a, ha, ra) || !parse_csv_rows(txt_b, hb, rb)) {
+            std::cerr << "error: malformed CSV input\n";
+            return kExitParseOrValidate;
+        }
+        if (ha.size() != hb.size() || ra.size() != rb.size()) {
+            std::cout << "{\"passed\": false, \"reason\": \"shape_mismatch\"}\n";
+            return kExitVerifyFail;
+        }
+        double max_abs_err = 0.0;
+        double max_rel_err = 0.0;
+        bool passed = true;
+        for (std::size_t r = 0; r < ra.size(); ++r) {
+            if (ra[r].size() != rb[r].size()) {
+                passed = false;
+                break;
+            }
+            for (std::size_t c = 0; c < ra[r].size(); ++c) {
+                const double diff = std::abs(ra[r][c] - rb[r][c]);
+                const double scale = std::max(std::abs(ra[r][c]), std::abs(rb[r][c]));
+                const double tol = atol + rtol * scale;
+                max_abs_err = std::max(max_abs_err, diff);
+                if (scale > 0.0) max_rel_err = std::max(max_rel_err, diff / scale);
+                if (diff > tol) passed = false;
+            }
+        }
+        std::cout << std::setprecision(12)
+                  << "{\"passed\": " << (passed ? "true" : "false")
+                  << ", \"rows\": " << ra.size()
+                  << ", \"max_abs_err\": " << max_abs_err
+                  << ", \"max_rel_err\": " << max_rel_err << "}\n";
+        return passed ? kExitOk : kExitVerifyFail;
     }
     if (cmd == "models") {
         std::cout
-            << "Built-in Primitives: R, C, L, K, V, I (DC/AC/PULSE/SIN/PWL/EXP/SFFM/TRNOISE), E, F, G, H, B (autodiff), S (SW/VSWITCH w/ hysteresis), W (CSW/ISWITCH), T (lossless), O/Y (LTRA/TXL lossy), P (CPL coupled), L+CORE (Jiles-Atherton saturable core)\n"
+            << "Built-in Primitives: R (TC1/TC2/M/MODEL/R={expr}), C (IC/TC1/TC2/M/MODEL), L (IC/TC1/TC2/M/MODEL), K, V, I (DC/AC/PULSE/SIN/PWL/PWL-FILE/PWL-R/EXP/SFFM/AM/TRNOISE), E/G (gain/VALUE/TABLE/POLY), F/H (gain/POLY), B (autodiff IF/LIMIT/TABLE), S (SW/VSWITCH w/ hysteresis), W (CSW/ISWITCH), T (lossless), O/Y (LTRA/TXL lossy), P (CPL coupled), L+CORE (Jiles-Atherton saturable core)\n"
             << "Built-in Semiconductors:\n"
             << "  D  - Diode (Shockley + Zener BV/IBV + Rs + ISR/IKF + depletion/transit charge + temp scaling)\n"
             << "  M  - MOSFET LEVEL=1 (Shichman-Hodges), LEVEL=49 (BSIM3v3 core), LEVEL=54 (BSIM4 core), VDMOS (Power MOSFET w/ nonlinear Miller Cgd & body diode)\n"
@@ -118,7 +250,7 @@ int main(int argc, char** argv) {
             << "  Z  - MESFET Statz LEVEL=1 / Curtice LEVEL=2 (NMF/PMF w/ RD/RS & Schottky gate)\n"
             << "External Compiled Verilog-A:\n"
             << "  .OSDI + .MODEL <name> OSDI(lib=... model=...) -> usable from X, M, Q, J cards (OSDI 0.3/0.4 ABI)\n"
-            << "Dialects & Scripting: SPICE3f5/ngspice/Xyce/Spectre subset, .FUNC, .IF/.ELSEIF/.ELSE/.ENDIF, .STEP, IEEE 1481 SPEF\n"
+            << "Dialects & Scripting: SPICE3f5/ngspice/Xyce/Spectre subset, .PARAM/.CSPARAM, .FUNC, .IF/.ELSEIF/.ELSE/.ENDIF, .STEP, multi-.TEMP, full .MEAS, IEEE 1481 SPEF\n"
             << "Analyses: .OP, .DC (1D/2D), .AC, .TRAN, .TF, .NOISE, .SENS, .DCMATCH, .SP, .STB, .PZ, .FOUR, .FFT, .MC, .HB, .PSS, .PAC, .PXF, .PNOISE\n";
         return kExitOk;
     }
@@ -677,70 +809,203 @@ int main(int argc, char** argv) {
 
     json << "\n  ]";
 
-    /* Evaluate .MEAS declarative measurements if present. */
+    /* Evaluate .MEAS declarative measurements if present (full RSpice parity). */
     if (!deck.measurements.empty()) {
         json << ",\n  \"measurements\": {";
         bool first_m = true;
-        for (const auto& m : deck.measurements) {
-            const auto sig_idx = find_signal_index(plan, m.signal);
-            if (!sig_idx.has_value()) continue;
-            std::optional<double> val;
+        std::unordered_map<std::string, double> meas_results;
 
-            auto eval_series = [&](const std::vector<double>& xs, const std::vector<double>& ys) {
-                if (ys.empty()) return;
-                if (m.func == "max") {
-                    val = *std::max_element(ys.begin(), ys.end());
-                } else if (m.func == "min") {
-                    val = *std::min_element(ys.begin(), ys.end());
-                } else if (m.func == "pp") {
-                    const auto [mn, mx] = std::minmax_element(ys.begin(), ys.end());
-                    val = *mx - *mn;
-                } else if (m.func == "avg") {
-                    double sum = 0.0;
-                    for (double y : ys) sum += y;
-                    val = sum / static_cast<double>(ys.size());
-                } else if (m.func == "find" && m.at_x.has_value()) {
-                    double best_d = std::numeric_limits<double>::infinity();
-                    double best_y = ys.front();
-                    for (std::size_t i = 0; i < xs.size(); ++i) {
-                        const double d = std::abs(xs[i] - *m.at_x);
-                        if (d < best_d) {
-                            best_d = d;
-                            best_y = ys[i];
-                        }
-                    }
-                    val = best_y;
-                }
-            };
-
-            if (m.domain == "tran" && last_tran.has_value()) {
-                std::vector<double> xs, ys;
+        auto extract_series = [&](const std::string& domain, const std::string& sig_name,
+                                  std::vector<double>& xs, std::vector<double>& ys) -> bool {
+            const auto sig_idx = find_signal_index(plan, sig_name);
+            if (!sig_idx.has_value()) return false;
+            xs.clear();
+            ys.clear();
+            if (domain == "tran" && last_tran.has_value()) {
                 xs.reserve(last_tran->samples.size());
                 ys.reserve(last_tran->samples.size());
                 for (const auto& s : last_tran->samples) {
                     xs.push_back(s.time_s);
                     ys.push_back(s.values[*sig_idx]);
                 }
-                eval_series(xs, ys);
-            } else if (m.domain == "dc" && last_dc.has_value()) {
-                std::vector<double> xs, ys;
+                return !xs.empty();
+            }
+            if (domain == "dc" && last_dc.has_value()) {
                 for (const auto& p : last_dc->points) {
                     xs.push_back(p.sweep_value);
                     ys.push_back(p.values[*sig_idx]);
                 }
-                eval_series(xs, ys);
-            } else if (m.domain == "ac" && last_ac.has_value()) {
-                std::vector<double> xs, ys;
+                return !xs.empty();
+            }
+            if (domain == "ac" && last_ac.has_value()) {
                 for (const auto& p : last_ac->points) {
                     xs.push_back(p.frequency_hz);
                     ys.push_back(std::abs(p.values[*sig_idx]));
                 }
-                eval_series(xs, ys);
+                return !xs.empty();
+            }
+            return false;
+        };
+
+        auto find_crossing = [](const std::vector<double>& xs, const std::vector<double>& ys,
+                                double target, const std::string& edge_mode, int occ,
+                                std::optional<double> from_x, std::optional<double> to_x) -> std::optional<double> {
+            std::optional<double> last_hit;
+            int count = 0;
+            for (std::size_t i = 1; i < xs.size(); ++i) {
+                if (from_x.has_value() && xs[i] < *from_x) continue;
+                if (to_x.has_value() && xs[i - 1] > *to_x) break;
+                const double y0 = ys[i - 1] - target;
+                const double y1 = ys[i] - target;
+                const bool rising = (y0 <= 0.0 && y1 > 0.0) || (y0 < 0.0 && y1 >= 0.0);
+                const bool falling = (y0 >= 0.0 && y1 < 0.0) || (y0 > 0.0 && y1 <= 0.0);
+                const bool matched = (edge_mode == "rise") ? rising
+                                   : (edge_mode == "fall") ? falling
+                                                           : (rising || falling);
+                if (!matched) continue;
+                const double dy = ys[i] - ys[i - 1];
+                const double frac = (std::abs(dy) > 0.0) ? ((target - ys[i - 1]) / dy) : 0.0;
+                const double x_cross = xs[i - 1] + std::clamp(frac, 0.0, 1.0) * (xs[i] - xs[i - 1]);
+                if (from_x.has_value() && x_cross < *from_x) continue;
+                if (to_x.has_value() && x_cross > *to_x) continue;
+                ++count;
+                last_hit = x_cross;
+                if (occ > 0 && count == occ) return x_cross;
+            }
+            return (occ < 0) ? last_hit : std::nullopt;
+        };
+
+        auto eval_param_expr = [&](const std::string& raw_expr) -> std::optional<double> {
+            /* Substitute previously computed .MEAS names (case-insensitive) and evaluate via CompiledExpr. */
+            std::string expr;
+            expr.reserve(raw_expr.size() + 32u);
+            for (std::size_t i = 0; i < raw_expr.size();) {
+                const bool prev_id = (i > 0u) && (std::isalnum(static_cast<unsigned char>(raw_expr[i - 1u])) ||
+                                                  raw_expr[i - 1u] == '_' || raw_expr[i - 1u] == '.');
+                if (!prev_id && (std::isalpha(static_cast<unsigned char>(raw_expr[i])) || raw_expr[i] == '_')) {
+                    std::size_t j = i + 1u;
+                    while (j < raw_expr.size() &&
+                           (std::isalnum(static_cast<unsigned char>(raw_expr[j])) || raw_expr[j] == '_')) {
+                        ++j;
+                    }
+                    const std::string ident = raw_expr.substr(i, j - i);
+                    const auto it = meas_results.find(to_lower_str(ident));
+                    if (it != meas_results.end()) {
+                        std::ostringstream oss;
+                        oss << std::setprecision(17) << "(" << it->second << ")";
+                        expr += oss.str();
+                        i = j;
+                        continue;
+                    }
+                    expr += ident;
+                    i = j;
+                    continue;
+                }
+                expr.push_back(raw_expr[i++]);
+            }
+            spice::devices::CompiledExpr ce;
+            const auto no_node = [](const std::string&, std::int32_t&) { return false; };
+            const auto no_br = [](const std::string&, std::uint32_t&) { return false; };
+            if (!spice::devices::CompiledExpr::compile(expr, no_node, no_br, ce).ok()) return std::nullopt;
+            spice::devices::ExprEvalResult er;
+            if (!ce.evaluate({}, 0.0, er).ok()) return std::nullopt;
+            return er.value;
+        };
+
+        for (const auto& m : deck.measurements) {
+            std::optional<double> val;
+
+            if (m.func == "param") {
+                val = eval_param_expr(m.signal);
+            } else if (m.func == "trig_targ") {
+                std::vector<double> xs1, ys1, xs2, ys2;
+                if (m.target_val.has_value() && m.targ_val.has_value() &&
+                    extract_series(m.domain, m.signal, xs1, ys1) &&
+                    extract_series(m.domain, m.targ_signal, xs2, ys2)) {
+                    const auto t1 = find_crossing(xs1, ys1, *m.target_val, m.edge_mode, m.edge_occurrence, m.from_x, m.to_x);
+                    const auto t2 = find_crossing(xs2, ys2, *m.targ_val, m.targ_edge_mode, m.targ_edge_occurrence, m.from_x, m.to_x);
+                    if (t1.has_value() && t2.has_value()) val = *t2 - *t1;
+                }
             } else if (m.domain == "op" && last_op.has_value()) {
-                val = last_op->values[*sig_idx];
+                const auto sig_idx = find_signal_index(plan, m.signal);
+                if (sig_idx.has_value()) val = last_op->values[*sig_idx];
+            } else {
+                std::vector<double> raw_xs, raw_ys;
+                if (extract_series(m.domain, m.signal, raw_xs, raw_ys)) {
+                    if (m.func == "when" && m.target_val.has_value()) {
+                        val = find_crossing(raw_xs, raw_ys, *m.target_val, m.edge_mode, m.edge_occurrence, m.from_x, m.to_x);
+                    } else if ((m.func == "find" || m.func == "deriv") && m.at_x.has_value()) {
+                        const double target_x = *m.at_x;
+                        if (raw_xs.size() == 1u) {
+                            val = (m.func == "find") ? raw_ys.front() : 0.0;
+                        } else {
+                            /* Find bracketing interval [i-1, i] for linear interpolation / derivative. */
+                            std::size_t idx = 1u;
+                            while (idx + 1u < raw_xs.size() && raw_xs[idx] < target_x) ++idx;
+                            const double dx = raw_xs[idx] - raw_xs[idx - 1u];
+                            const double dy = raw_ys[idx] - raw_ys[idx - 1u];
+                            if (m.func == "deriv") {
+                                val = (std::abs(dx) > 0.0) ? (dy / dx) : 0.0;
+                            } else {
+                                const double frac = (std::abs(dx) > 0.0)
+                                    ? std::clamp((target_x - raw_xs[idx - 1u]) / dx, 0.0, 1.0)
+                                    : 0.0;
+                                val = raw_ys[idx - 1u] + frac * dy;
+                            }
+                        }
+                    } else {
+                        /* Apply optional [FROM, TO] windowing. */
+                        std::vector<double> xs, ys;
+                        for (std::size_t i = 0; i < raw_xs.size(); ++i) {
+                            if (m.from_x.has_value() && raw_xs[i] < *m.from_x) continue;
+                            if (m.to_x.has_value() && raw_xs[i] > *m.to_x) continue;
+                            xs.push_back(raw_xs[i]);
+                            ys.push_back(raw_ys[i]);
+                        }
+                        if (!ys.empty()) {
+                            if (m.func == "max") {
+                                val = *std::max_element(ys.begin(), ys.end());
+                            } else if (m.func == "min") {
+                                val = *std::min_element(ys.begin(), ys.end());
+                            } else if (m.func == "pp") {
+                                const auto [mn, mx] = std::minmax_element(ys.begin(), ys.end());
+                                val = *mx - *mn;
+                            } else if (m.func == "integ" || m.func == "avg" || m.func == "rms") {
+                                double integ = 0.0;
+                                double integ_sq = 0.0;
+                                for (std::size_t i = 1; i < xs.size(); ++i) {
+                                    const double dt = xs[i] - xs[i - 1u];
+                                    integ += 0.5 * (ys[i - 1u] + ys[i]) * dt;
+                                    integ_sq += 0.5 * (ys[i - 1u] * ys[i - 1u] + ys[i] * ys[i]) * dt;
+                                }
+                                const double span = xs.back() - xs.front();
+                                if (m.func == "integ") {
+                                    val = integ;
+                                } else if (m.func == "avg") {
+                                    if (span > 0.0) {
+                                        val = integ / span;
+                                    } else {
+                                        double sum = 0.0;
+                                        for (double y : ys) sum += y;
+                                        val = sum / static_cast<double>(ys.size());
+                                    }
+                                } else if (m.func == "rms") {
+                                    if (span > 0.0) {
+                                        val = std::sqrt(std::max(0.0, integ_sq / span));
+                                    } else {
+                                        double sum2 = 0.0;
+                                        for (double y : ys) sum2 += y * y;
+                                        val = std::sqrt(sum2 / static_cast<double>(ys.size()));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if (val.has_value()) {
+                meas_results[to_lower_str(m.name)] = *val;
                 if (!first_m) json << ", ";
                 json << "\"" << json_escape(m.name) << "\": " << *val;
                 first_m = false;

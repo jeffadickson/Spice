@@ -1080,4 +1080,45 @@ public sealed class M1PlatformTests
             if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task NativeCppBackend_ExecutesRSpiceBehavioralOpAmpTablePolyAndTempScaledDeck()
+    {
+        const string deck = """
+            RSpice Behavioral Macromodel & Passive Temp Scaling
+            .CSPARAM GAIN=100
+            .PARAM VRAIL=5.0
+            .MODEL RPOLY R(TC1=0.004 TC2=1e-5 TNOM=27)
+
+            .SUBCKT CLAMP_AMP inp inn out PARAMS: G=50
+            E1 out 0 VALUE = { limit(G * V(inp, inn), -VRAIL, VRAIL) }
+            .ENDS
+
+            Vin1 p1 0 0.025
+            X1 p1 0 out_lin CLAMP_AMP G=GAIN
+            Vin2 p2 0 0.25
+            X2 p2 0 out_sat CLAMP_AMP G=GAIN
+
+            Vtab nt 0 1.5
+            Gtab 0 out_tab TABLE {V(nt)} = (0,0) (1,1m) (2,5m)
+            Rtab out_tab 0 1k
+
+            V1 in 0 10.0
+            R1 in n_tc RPOLY 1k
+            R2 n_tc 0 1.5k
+
+            .TEMP 127
+            .END
+            """;
+
+        using var backend = new NativeCppBackend(enableAudits: true);
+        var res = await backend.RunSpiceDeckAsync("rspice_macromodel_op", deck, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, res.Status);
+        Assert.NotNull(res.RealData);
+        var sigs = res.RealData!.SignalValues;
+        Assert.InRange(sigs["v(out_lin)"][0], 2.499, 2.501);
+        Assert.InRange(sigs["v(out_sat)"][0], 4.999, 5.001);
+        Assert.InRange(sigs["v(out_tab)"][0], 2.999, 3.001);
+        Assert.InRange(sigs["v(n_tc)"][0], 4.999, 5.001);
+    }
 }

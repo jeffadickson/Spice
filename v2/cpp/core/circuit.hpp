@@ -45,6 +45,8 @@ struct PwlPoint {
 
 struct PwlWaveform {
     std::vector<PwlPoint> points;
+    double delay_s{0.0};
+    std::optional<double> repeat_from_s; /* SPICE PWL ... R=<time> periodic repeat */
 };
 
 struct ExpWaveform {
@@ -62,6 +64,15 @@ struct SffmWaveform {
     double carrier_hz{0.0};
     double mod_index{0.0};
     double signal_hz{0.0};
+};
+
+/* SPICE3f5 / ngspice Amplitude Modulation waveform: AM(SA OC FM FC [TD]). */
+struct AmWaveform {
+    double sa{0.0};
+    double oc{0.0};
+    double fm_hz{0.0};
+    double fc_hz{0.0};
+    double delay_s{0.0};
 };
 
 /*
@@ -84,6 +95,7 @@ using Waveform = std::variant<
     PwlWaveform,
     ExpWaveform,
     SffmWaveform,
+    AmWaveform,
     TrNoiseWaveform>;
 
 [[nodiscard]] Diagnostic validate_waveform(const Waveform& wf, const std::string& subject);

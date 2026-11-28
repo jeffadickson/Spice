@@ -273,6 +273,47 @@ Z1 d g 0 ZN
     r12_ng = run_ngspice(d12_ng)
     check("Statz MESFET (Z) OP v(d)", v2_op_signal(r12_v2, "v(d)"), parse_ngspice_scalar(r12_ng, "v(d)"), 5e-2, 2e-2)
 
+    # 13. RSpice Compat: Resistor TC1/TC2 + .TEMP 127 (placed after elements)
+    d13_v2 = """Resistor TC1/TC2 Temp 127C
+V1 in 0 DC 10
+R1 in out 1k TC1=0.004 TC2=1e-5
+R2 out 0 1.5k
+.TEMP 127
+.OP
+.END
+"""
+    d13_ng = d13_v2.replace(".OP", ".control\nop\nprint v(out)\n.endc")
+    r13_v2, _ = run_spice_v2(cli_path, d13_v2)
+    r13_ng = run_ngspice(d13_ng)
+    check("Resistor TC1/TC2 .TEMP 127C OP v(out)", v2_op_signal(r13_v2, "v(out)"), parse_ngspice_scalar(r13_ng, "v(out)"), 1e-6)
+
+    # 14. RSpice Compat: E POLY(2) bilinear multiplier + B-source IF/LIMIT
+    d14_v2 = """E POLY(2) and Behavioral Clamp
+Va a 0 DC 2.0
+Vb b 0 DC 3.0
+Epoly p2 0 POLY(2) a 0 b 0 0.5 2.0 3.0 0.0 4.0
+Rload p2 0 1k
+.OP
+.END
+"""
+    d14_ng = d14_v2.replace(".OP", ".control\nop\nprint v(p2)\n.endc")
+    r14_v2, _ = run_spice_v2(cli_path, d14_v2)
+    r14_ng = run_ngspice(d14_ng)
+    check("E POLY(2) Bilinear OP v(p2)", v2_op_signal(r14_v2, "v(p2)"), parse_ngspice_scalar(r14_ng, "v(p2)"), 1e-6)
+
+    # 15. RSpice Compat: AM(SA OC FM FC TD) transient waveform
+    d15_v2 = """AM Waveform Transient
+Vam out 0 AM(2.0 1.5 10k 100k 5u)
+Rload out 0 1k
+.TRAN 1u 12u
+.END
+"""
+    d15_ng = d15_v2.replace(".TRAN 1u 12u", ".control\ntran 1u 12u\nlet vend = v(out)[length(v(out))-1]\nprint vend\n.endc")
+    _, rows15 = run_spice_v2(cli_path, d15_v2)
+    r15_ng = run_ngspice(d15_ng)
+    v2_am_end = float(rows15[-1]["v(out)"])
+    check("AM Waveform TRAN v(out, 12us)", v2_am_end, parse_ngspice_scalar(r15_ng, "vend"), 1e-3)
+
     print("ALL differential checks vs. ngspice PASSED!")
     return 0
 

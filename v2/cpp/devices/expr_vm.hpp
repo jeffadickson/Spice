@@ -7,6 +7,7 @@
 #include <functional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace spice::devices {
@@ -15,15 +16,19 @@ namespace spice::devices {
  * Compiled Behavioral Expression VM with Forward-Mode Automatic Differentiation
  * (ARCH-DSL-002, ARCH-CAP-004).
  *
- * Parses SPICE-style behavioral formulas once at compile time into a compact
- * stack bytecode program. Never invokes an external script interpreter in the
- * Newton/device hot loop.
+ * Parses SPICE/RSpice/PSpice/ngspice behavioral formulas once at compile time into
+ * a compact stack bytecode program. Never invokes an external script interpreter in
+ * the Newton/device hot loop.
  *
  * Supported syntax:
- * - Numeric literals with SPICE engineering suffixes (f, p, n, u, m, k, meg, g, t)
- * - Operators: +, -, *, /, ^ (right-associative power), unary +, -
- * - Functions: sin, cos, tan, exp, log, ln, sqrt, abs, tanh, pow(a,b), min(a,b), max(a,b)
- * - Signals: v(node), v(p, n), i(branch_id), time
+ * - Numeric literals with SPICE engineering prefixes & optional trailing units
+ *   (f, p, n, u, m, k, meg, g, t; e.g. 2.2kOhm, 10ms, 50uA, 100meg)
+ * - Operators: +, -, *, /, ^ and ** (right-associative power), unary +, -, !,
+ *   comparisons (<, <=, >, >=, ==, !=), logical (&&, ||), ternary (c ? a : b)
+ * - Functions: sin, cos, tan, asin, acos, atan, atan2, sinh, cosh, tanh, exp, log,
+ *   ln, log10, sqrt, abs, sgn, u/stp, uramp, pow, pwr, pwrs, hypot, min, max,
+ *   limit/clamp, if(c,a,b), floor, ceil, round/int, table(x, x0, y0, ...)
+ * - Signals & constants: v(node), v(p, n), i(branch_id), time, pi, e
  */
 
 struct ExprEvalResult {
@@ -39,21 +44,49 @@ public:
         PushTime,
         PushUnknown, /* operand = index into referenced_unknowns_ */
         Neg,
+        Not,
         Add,
         Sub,
         Mul,
         Div,
         Pow,
+        Pwr,
+        Pwrs,
+        Lt,
+        Le,
+        Gt,
+        Ge,
+        Eq,
+        Ne,
+        And,
+        Or,
+        Select,
         Sin,
         Cos,
         Tan,
+        Asin,
+        Acos,
+        Atan,
+        Atan2,
+        Sinh,
+        Cosh,
+        Tanh,
         Exp,
         Log,
+        Log10,
         Sqrt,
         Abs,
-        Tanh,
+        Sgn,
+        Step,
+        Uramp,
+        Floor,
+        Ceil,
+        Round,
+        Hypot,
         Min,
-        Max
+        Max,
+        Limit,
+        Table /* operand = index into tables_ */
     };
 
     struct Instruction {
@@ -84,6 +117,7 @@ public:
 private:
     std::vector<Instruction> code_;
     std::vector<core::UnknownId> referenced_unknowns_;
+    std::vector<std::vector<std::pair<double, double>>> tables_;
 };
 
 }  // namespace spice::devices

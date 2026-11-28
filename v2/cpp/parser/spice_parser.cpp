@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <functional>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -647,8 +648,20 @@ struct CplModelParams {
     std::size_t nsegs{16};
 };
 
+struct PassiveModelParams {
+    double tc1{0.0};
+    double tc2{0.0};
+    double tnom_c{27.0};
+    double rsh{0.0};
+    double defw{10e-6};
+    double narrow{0.0};
+};
+
 struct ModelDef {
-    enum class Kind { Diode, Switch, CurrentSwitch, Mosfet, Vdmos, Bjt, Jfet, Mesfet, Core, Osdi, Ltra, Cpl };
+    enum class Kind {
+        Diode, Switch, CurrentSwitch, Mosfet, Vdmos, Bjt, Jfet, Mesfet, Core, Osdi, Ltra, Cpl,
+        Resistor, Capacitor, Inductor
+    };
     Kind kind{Kind::Diode};
     core::DiodeSpec diode_template{};
     core::SwitchSpec switch_template{};
@@ -661,6 +674,7 @@ struct ModelDef {
     core::SaturableCoreSpec core_template{};
     LtraModelParams ltra_params{};
     CplModelParams cpl_params{};
+    PassiveModelParams passive_params{};
     std::string osdi_library_path;
     std::string osdi_model_name;
     std::vector<std::pair<std::string, double>> osdi_model_params;
@@ -712,19 +726,21 @@ struct ElaboratorState {
         return scope_prefix.empty() ? raw_id : (scope_prefix + "." + raw_id);
     }
 
-    /* Rewrite v(node), v(a,b), i(src) inside a behavioral expression for subcircuit scope. */
+    /* Rewrite v(node), v(a,b), i(src) for subcircuit scope AND substitute .PARAM symbols + temp. */
     std::string rewrite_behavioral_expr(
         const std::string& expr,
         const std::string& scope_prefix,
-        const std::unordered_map<std::string, NodeId>& port_map) {
-        if (scope_prefix.empty()) return expr;
+        const std::unordered_map<std::string, NodeId>& port_map,
+        const ParamMap* params = nullptr) {
         std::string out;
-        out.reserve(expr.size() + 16u);
+        out.reserve(expr.size() + 32u);
         std::size_t i = 0;
         const std::size_t n = expr.size();
         while (i < n) {
-            if ((expr[i] == 'v' || expr[i] == 'V' || expr[i] == 'i' || expr[i] == 'I') &&
-                (i == 0u || (!std::isalnum(static_cast<unsigned char>(expr[i - 1u])) && expr[i - 1u] != '_'))) {
+            const bool prev_is_ident_or_num =
+                (i > 0u) && (std::isalnum(static_cast<unsigned char>(expr[i - 1u])) ||
+                             expr[i - 1u] == '_' || expr[i - 1u] == '.');
+            if ((expr[i] == 'v' || expr[i] == 'V' || expr[i] == 'i' || expr[i] == 'I') && !prev_is_ident_or_num) {
                 std::size_t j = i + 1u;
                 while (j < n && std::isspace(static_cast<unsigned char>(expr[j]))) ++j;
                 if (j < n && expr[j] == '(') {
@@ -755,6 +771,38 @@ struct ElaboratorState {
                     }
                 }
             }
+            /* Substitute standalone .PARAM identifiers (not function calls, not numeric suffixes). */
+            if (!prev_is_ident_or_num && (std::isalpha(static_cast<unsigned char>(expr[i])) || expr[i] == '_')) {
+                std::size_t j = i + 1u;
+                while (j < n && (std::isalnum(static_cast<unsigned char>(expr[j])) || expr[j] == '_')) ++j;
+                std::size_t k = j;
+                while (k < n && std::isspace(static_cast<unsigned char>(expr[k]))) ++k;
+                const bool is_call = (k < n && expr[k] == '(');
+                const std::string ident = expr.substr(i, j - i);
+                const std::string low = to_lower(ident);
+                if (!is_call && low != "time" && low != "pi" && low != "e") {
+                    if (params != nullptr) {
+                        const auto pit = params->find(low);
+                        if (pit != params->end()) {
+                            std::ostringstream oss;
+                            oss << std::setprecision(17) << "(" << pit->second << ")";
+                            out += oss.str();
+                            i = j;
+                            continue;
+                        }
+                    }
+                    if (low == "temp") {
+                        std::ostringstream oss;
+                        oss << std::setprecision(17) << "(" << options.temperature_c << ")";
+                        out += oss.str();
+                        i = j;
+                        continue;
+                    }
+                }
+                out += ident;
+                i = j;
+                continue;
+            }
             out.push_back(expr[i++]);
         }
         return out;
@@ -782,13 +830,100 @@ Diagnostic parse_param_assignments(
     return Diagnostic::success();
 }
 
-/* Parse PULSE(...), SIN(...), or PWL(...) waveform token(s). */
+/* Parse PULSE(...), SIN(...), PWL(...), EXP(...), SFFM(...), AM(...), or TRNOISE(...) waveform token(s). */
 Diagnostic parse_waveform_spec(
     std::size_t line_no,
     const std::string& wf_kind_low,
     const std::vector<std::string>& args,
     const ParamMap& params,
+    const std::string& base_dir,
     core::Waveform& out_wf) {
+    if (wf_kind_low == "pwl") {
+        core::PwlWaveform pwl{};
+        std::vector<double> vals;
+        vals.reserve(args.size());
+        std::string pwl_file;
+
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            const std::string& tok = args[i];
+            const std::string low = to_lower(tok);
+            const std::size_t eq = tok.find('=');
+            if (eq != std::string::npos) {
+                const std::string k = to_lower(tok.substr(0, eq));
+                const std::string v = tok.substr(eq + 1u);
+                if (k == "r") {
+                    double rv = 0.0;
+                    if (auto d = eval_value(line_no, v, params, rv); !d.ok()) return d;
+                    pwl.repeat_from_s = rv;
+                    continue;
+                }
+                if (k == "td") {
+                    double td = 0.0;
+                    if (auto d = eval_value(line_no, v, params, td); !d.ok()) return d;
+                    pwl.delay_s = td;
+                    continue;
+                }
+                if (k == "file") {
+                    pwl_file = unquote(v);
+                    continue;
+                }
+            }
+            if (low == "file" && i + 1u < args.size()) {
+                pwl_file = unquote(args[++i]);
+                continue;
+            }
+            if (low == "r" && i + 1u < args.size()) {
+                double rv = 0.0;
+                if (auto d = eval_value(line_no, args[++i], params, rv); !d.ok()) return d;
+                pwl.repeat_from_s = rv;
+                continue;
+            }
+            if (low == "td" && i + 1u < args.size()) {
+                double td = 0.0;
+                if (auto d = eval_value(line_no, args[++i], params, td); !d.ok()) return d;
+                pwl.delay_s = td;
+                continue;
+            }
+            double val = 0.0;
+            if (auto d = eval_value(line_no, tok, params, val); !d.ok()) return d;
+            vals.push_back(val);
+        }
+
+        if (!pwl_file.empty()) {
+            std::filesystem::path fpath(pwl_file);
+            if (fpath.is_relative() && !base_dir.empty()) {
+                fpath = std::filesystem::path(base_dir) / fpath;
+            }
+            std::ifstream ifs(fpath);
+            if (!ifs) {
+                return line_err(line_no, StatusCode::InvalidArgument, "failed to open PWL FILE '" + fpath.string() + "'");
+            }
+            std::string fline;
+            while (std::getline(ifs, fline)) {
+                const std::string t = trim(fline);
+                if (t.empty() || t[0] == '*' || t[0] == '#' || t[0] == ';') continue;
+                const auto ftoks = tokenize_spice_line(t);
+                for (const auto& ft : ftoks) {
+                    double v = 0.0;
+                    if (auto d = eval_value(line_no, ft, params, v); !d.ok()) return d;
+                    vals.push_back(v);
+                    if (vals.size() > 200'000u) {
+                        return line_err(line_no, StatusCode::ResourceExhausted, "PWL FILE exceeds 100,000 point limit");
+                    }
+                }
+            }
+        }
+
+        if (vals.size() < 2u || (vals.size() % 2u) != 0u) {
+            return line_err(line_no, StatusCode::InvalidArgument, "PWL requires an even number of (time, value) pairs");
+        }
+        for (std::size_t i = 0; i < vals.size(); i += 2u) {
+            pwl.points.push_back(core::PwlPoint{vals[i], vals[i + 1u]});
+        }
+        out_wf = std::move(pwl);
+        return Diagnostic::success();
+    }
+
     std::vector<double> vals;
     vals.reserve(args.size());
     for (const auto& a : args) {
@@ -826,17 +961,6 @@ Diagnostic parse_waveform_spec(
         out_wf = s;
         return Diagnostic::success();
     }
-    if (wf_kind_low == "pwl") {
-        if (vals.size() < 2u || (vals.size() % 2u) != 0u) {
-            return line_err(line_no, StatusCode::InvalidArgument, "PWL requires an even number of (time, value) pairs");
-        }
-        core::PwlWaveform pwl{};
-        for (std::size_t i = 0; i < vals.size(); i += 2u) {
-            pwl.points.push_back(core::PwlPoint{vals[i], vals[i + 1u]});
-        }
-        out_wf = std::move(pwl);
-        return Diagnostic::success();
-    }
     if (wf_kind_low == "exp") {
         if (vals.size() < 2u || vals.size() > 6u) {
             return line_err(line_no, StatusCode::InvalidArgument, "EXP requires 2..6 parameters");
@@ -866,6 +990,19 @@ Diagnostic parse_waveform_spec(
         out_wf = s;
         return Diagnostic::success();
     }
+    if (wf_kind_low == "am") {
+        if (vals.size() < 4u || vals.size() > 5u) {
+            return line_err(line_no, StatusCode::InvalidArgument, "AM requires 4..5 parameters (SA OC FM FC [TD])");
+        }
+        core::AmWaveform am{};
+        am.sa = vals[0];
+        am.oc = vals[1];
+        am.fm_hz = vals[2];
+        am.fc_hz = vals[3];
+        if (vals.size() > 4u) am.delay_s = vals[4];
+        out_wf = am;
+        return Diagnostic::success();
+    }
     if (wf_kind_low == "trnoise") {
         if (vals.size() < 2u || vals.size() > 8u) {
             return line_err(line_no, StatusCode::InvalidArgument, "TRNOISE requires 2..8 parameters (NA NT [NALPHA NAMP [RTSAM RTSCAPT RTSEMT [SEED]]])");
@@ -892,6 +1029,7 @@ Diagnostic parse_independent_source_tail(
     const std::vector<std::string>& tokens,
     std::size_t start_idx,
     const ParamMap& params,
+    const std::string& base_dir,
     double& out_dc,
     std::complex<double>& out_ac,
     std::optional<core::Waveform>& out_wf) {
@@ -934,11 +1072,11 @@ Diagnostic parse_independent_source_tail(
             continue;
         }
 
-        /* Check waveform: PULSE(...), SIN(...), PWL(...), EXP(...), SFFM(...), TRNOISE(...) */
+        /* Check waveform: PULSE(...), SIN(...), PWL(...), EXP(...), SFFM(...), AM(...), TRNOISE(...) */
         const std::size_t lp = tok.find('(');
         std::string wf_name = (lp == std::string::npos) ? low : to_lower(tok.substr(0, lp));
         if (wf_name == "pulse" || wf_name == "sin" || wf_name == "pwl" || wf_name == "exp" ||
-            wf_name == "sffm" || wf_name == "trnoise") {
+            wf_name == "sffm" || wf_name == "am" || wf_name == "trnoise") {
             std::string arg_str;
             if (lp != std::string::npos) {
                 if (tok.back() != ')') {
@@ -963,9 +1101,26 @@ Diagnostic parse_independent_source_tail(
                     arg_str += tokens[i++];
                 }
             }
+            /* Allow trailing PWL modifiers (R=..., TD=...) immediately after PWL(...) */
+            if (wf_name == "pwl") {
+                while (i < tokens.size()) {
+                    const std::string nxt = to_lower(tokens[i]);
+                    if (nxt.rfind("r=", 0) == 0 || nxt.rfind("td=", 0) == 0 || nxt.rfind("file=", 0) == 0) {
+                        if (!arg_str.empty()) arg_str.push_back(' ');
+                        arg_str += tokens[i++];
+                    } else if ((nxt == "r" || nxt == "td" || nxt == "file") && i + 1u < tokens.size()) {
+                        if (!arg_str.empty()) arg_str.push_back(' ');
+                        arg_str += tokens[i++];
+                        arg_str.push_back(' ');
+                        arg_str += tokens[i++];
+                    } else {
+                        break;
+                    }
+                }
+            }
             const auto args = tokenize_spice_line(arg_str);
             core::Waveform wf;
-            if (auto d = parse_waveform_spec(line_no, wf_name, args, params, wf); !d.ok()) return d;
+            if (auto d = parse_waveform_spec(line_no, wf_name, args, params, base_dir, wf); !d.ok()) return d;
             out_wf = std::move(wf);
             continue;
         }
@@ -1568,6 +1723,33 @@ Diagnostic parse_model_directive(
         state.models[model_name] = std::move(def);
         return Diagnostic::success();
     }
+    if (type_low == "r" || type_low == "res" || type_low == "c" || type_low == "cap" || type_low == "l" || type_low == "ind") {
+        ModelDef def{};
+        if (type_low == "r" || type_low == "res") def.kind = ModelDef::Kind::Resistor;
+        else if (type_low == "c" || type_low == "cap") def.kind = ModelDef::Kind::Capacitor;
+        else def.kind = ModelDef::Kind::Inductor;
+
+        for (const auto& kv : kv_tokens) {
+            const std::size_t eq = kv.find('=');
+            if (eq == std::string::npos) {
+                return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in passive .MODEL, got '" + kv + "'");
+            }
+            const std::string k = to_lower(kv.substr(0, eq));
+            double v = 0.0;
+            if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
+            if (k == "tc1" || k == "tc") def.passive_params.tc1 = v;
+            else if (k == "tc2") def.passive_params.tc2 = v;
+            else if (k == "tnom") def.passive_params.tnom_c = v;
+            else if (k == "rsh") def.passive_params.rsh = v;
+            else if (k == "defw") def.passive_params.defw = v;
+            else if (k == "narrow") def.passive_params.narrow = v;
+            else {
+                return line_err(line_no, StatusCode::InvalidArgument, "unsupported passive .MODEL parameter '" + k + "'");
+            }
+        }
+        state.models[model_name] = std::move(def);
+        return Diagnostic::success();
+    }
 
     return line_err(line_no, StatusCode::Unsupported, "unsupported .MODEL type '" + type_tok + "'");
 }
@@ -1578,6 +1760,236 @@ Diagnostic elaborate_lines(
     const std::unordered_map<std::string, NodeId>& port_map,
     ParamMap local_params,
     ElaboratorState& state);
+
+/* Generate exact SPICE2G6/ngspice POLY(n) multi-variable polynomial expression string. */
+std::string build_poly_expr(
+    const std::vector<std::string>& vars,
+    const std::vector<double>& coeffs) {
+    if (coeffs.empty()) return "0";
+    const std::size_t n = vars.size();
+    std::ostringstream oss;
+    oss << std::setprecision(17);
+    bool first_term = true;
+    std::size_t cidx = 0;
+
+    std::function<void(std::size_t, int, std::vector<int>&)> emit_deg =
+        [&](std::size_t var_idx, int remaining, std::vector<int>& exps) {
+            if (cidx >= coeffs.size()) return;
+            if (var_idx + 1u == n) {
+                exps[var_idx] = remaining;
+                const double c = coeffs[cidx++];
+                if (c != 0.0) {
+                    if (!first_term) oss << " + ";
+                    oss << "(" << c << ")";
+                    for (std::size_t v = 0; v < n; ++v) {
+                        for (int p = 0; p < exps[v]; ++p) {
+                            oss << "*(" << vars[v] << ")";
+                        }
+                    }
+                    first_term = false;
+                }
+                return;
+            }
+            for (int p = remaining; p >= 0 && cidx < coeffs.size(); --p) {
+                exps[var_idx] = p;
+                emit_deg(var_idx + 1u, remaining - p, exps);
+            }
+        };
+
+    std::vector<int> exps(n, 0);
+    for (int deg = 0; cidx < coeffs.size(); ++deg) {
+        emit_deg(0u, deg, exps);
+    }
+    return first_term ? std::string("0") : oss.str();
+}
+
+/* Strip optional enclosing braces '{ ... }' or quotes from a SPICE expression token. */
+std::string strip_braces(std::string s) {
+    s = trim(s);
+    if (s.size() >= 2u && ((s.front() == '{' && s.back() == '}') || (s.front() == '\'' && s.back() == '\''))) {
+        return trim(s.substr(1u, s.size() - 2u));
+    }
+    return s;
+}
+
+/* Lower E/G VALUE/VOL/CUR, TABLE, or POLY(n), and F/H POLY(n) to compiled autodiff BehavioralSourceSpec. */
+Diagnostic try_elaborate_behavioral_controlled_source(
+    char prefix,
+    const std::string& elem_id,
+    std::size_t line_no,
+    const std::vector<std::string>& tokens,
+    const std::string& scope_prefix,
+    const std::unordered_map<std::string, NodeId>& port_map,
+    const ParamMap& params,
+    ElaboratorState& state,
+    bool& handled) {
+    handled = false;
+    if (tokens.size() < 4u) return Diagnostic::success();
+    const bool is_voltage = (prefix == 'E' || prefix == 'H');
+    const bool is_current_ctrl = (prefix == 'F' || prefix == 'H');
+    const std::string t3_low = to_lower(tokens[3]);
+
+    /* 1. POLY(n) or POLY (n) */
+    if (!is_current_ctrl || t3_low.rfind("poly", 0) == 0) {
+        if (t3_low.rfind("poly", 0) == 0) {
+            handled = true;
+            int dim = 1;
+            std::size_t idx = 4u;
+            const std::size_t lp = t3_low.find('(');
+            if (lp != std::string::npos) {
+                const std::size_t rp = t3_low.find(')', lp + 1u);
+                if (rp == std::string::npos) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "unterminated POLY(n)");
+                }
+                double dv = 1.0;
+                if (auto d = eval_value(line_no, tokens[3].substr(lp + 1u, rp - lp - 1u), params, dv); !d.ok()) return d;
+                dim = static_cast<int>(std::llround(dv));
+            } else if (idx < tokens.size() && !tokens[idx].empty() && tokens[idx].front() == '(' && tokens[idx].back() == ')') {
+                double dv = 1.0;
+                if (auto d = eval_value(line_no, tokens[idx].substr(1u, tokens[idx].size() - 2u), params, dv); !d.ok()) return d;
+                dim = static_cast<int>(std::llround(dv));
+                ++idx;
+            }
+            if (dim < 1 || dim > 8) {
+                return line_err(line_no, StatusCode::InvalidArgument, "POLY dimension must be in 1..8");
+            }
+            std::vector<std::string> vars;
+            vars.reserve(static_cast<std::size_t>(dim));
+            if (is_current_ctrl) {
+                if (idx + static_cast<std::size_t>(dim) > tokens.size()) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "POLY missing controlling voltage source(s)");
+                }
+                for (int k = 0; k < dim; ++k) {
+                    vars.push_back("i(" + ElaboratorState::scoped_id(tokens[idx++], scope_prefix) + ")");
+                }
+            } else {
+                if (idx + static_cast<std::size_t>(dim) * 2u > tokens.size()) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "POLY missing controlling node pair(s)");
+                }
+                for (int k = 0; k < dim; ++k) {
+                    const NodeId cp = state.resolve_node(tokens[idx++], scope_prefix, port_map);
+                    const NodeId cn = state.resolve_node(tokens[idx++], scope_prefix, port_map);
+                    vars.push_back("v(" + state.circuit.nodes[cp.value] + "," + state.circuit.nodes[cn.value] + ")");
+                }
+            }
+            std::vector<double> coeffs;
+            while (idx < tokens.size()) {
+                double c = 0.0;
+                if (auto d = eval_value(line_no, tokens[idx++], params, c); !d.ok()) return d;
+                coeffs.push_back(c);
+            }
+            if (coeffs.empty()) {
+                return line_err(line_no, StatusCode::InvalidArgument, "POLY requires at least one coefficient");
+            }
+            state.circuit.elements.push_back(core::BehavioralSourceSpec{
+                elem_id,
+                state.resolve_node(tokens[1], scope_prefix, port_map),
+                state.resolve_node(tokens[2], scope_prefix, port_map),
+                is_voltage,
+                build_poly_expr(vars, coeffs)});
+            return Diagnostic::success();
+        }
+    }
+
+    if (is_current_ctrl) return Diagnostic::success();
+
+    /* Rejoin tail tokens from index 3 for VALUE={...} / VOL={...} / CUR={...} / TABLE ... */
+    std::string tail;
+    for (std::size_t i = 3u; i < tokens.size(); ++i) {
+        if (i > 3u) tail.push_back(' ');
+        tail += tokens[i];
+    }
+    const std::string tail_low = to_lower(tail);
+
+    /* 2. VALUE = {expr} / VOL = {expr} / CUR = {expr} */
+    auto match_value_kw = [&](const std::string& kw, std::string& out_rhs) -> bool {
+        if (tail_low.rfind(kw, 0) != 0) return false;
+        std::size_t pos = kw.size();
+        while (pos < tail.size() && std::isspace(static_cast<unsigned char>(tail[pos]))) ++pos;
+        if (pos < tail.size() && tail[pos] == '=') {
+            ++pos;
+            out_rhs = strip_braces(tail.substr(pos));
+            return true;
+        }
+        if (pos < tail.size() && tail[pos] == '{') {
+            out_rhs = strip_braces(tail.substr(pos));
+            return true;
+        }
+        return false;
+    };
+
+    std::string rhs;
+    if (match_value_kw("value", rhs) || match_value_kw("vol", rhs) || match_value_kw("cur", rhs)) {
+        handled = true;
+        if (rhs.empty()) {
+            return line_err(line_no, StatusCode::InvalidArgument, "empty VALUE expression on controlled source");
+        }
+        rhs = state.rewrite_behavioral_expr(rhs, scope_prefix, port_map, &params);
+        state.circuit.elements.push_back(core::BehavioralSourceSpec{
+            elem_id,
+            state.resolve_node(tokens[1], scope_prefix, port_map),
+            state.resolve_node(tokens[2], scope_prefix, port_map),
+            is_voltage,
+            std::move(rhs)});
+        return Diagnostic::success();
+    }
+
+    /* 3. TABLE {expr} = (x0,y0) (x1,y1) ...  OR  nc+ nc- TABLE = (x0,y0) ... */
+    if (t3_low == "table" || t3_low.rfind("table=", 0) == 0 ||
+        (tokens.size() >= 6u && (to_lower(tokens[5]) == "table" || to_lower(tokens[5]).rfind("table=", 0) == 0))) {
+        handled = true;
+        std::string ctrl_expr;
+        std::string pts_raw;
+        if (tokens.size() >= 6u && (to_lower(tokens[5]) == "table" || to_lower(tokens[5]).rfind("table=", 0) == 0)) {
+            /* Form: E1 out 0 nc+ nc- TABLE = (x0,y0) (x1,y1) ... */
+            const NodeId cp = state.resolve_node(tokens[3], scope_prefix, port_map);
+            const NodeId cn = state.resolve_node(tokens[4], scope_prefix, port_map);
+            ctrl_expr = "v(" + state.circuit.nodes[cp.value] + "," + state.circuit.nodes[cn.value] + ")";
+            std::string rest;
+            for (std::size_t i = 5u; i < tokens.size(); ++i) {
+                if (i > 5u) rest.push_back(' ');
+                rest += tokens[i];
+            }
+            const std::size_t eq = rest.find('=');
+            pts_raw = (eq != std::string::npos) ? rest.substr(eq + 1u) : rest.substr(5u);
+        } else {
+            /* Form: E1 out 0 TABLE {expr} = (x0,y0) (x1,y1) ... */
+            const std::size_t eq = tail.find('=');
+            if (eq == std::string::npos) {
+                return line_err(line_no, StatusCode::InvalidArgument, "TABLE source requires '=' before (x,y) pairs");
+            }
+            ctrl_expr = strip_braces(tail.substr(5u, eq - 5u));
+            ctrl_expr = state.rewrite_behavioral_expr(ctrl_expr, scope_prefix, port_map, &params);
+            pts_raw = tail.substr(eq + 1u);
+        }
+        /* Parse (x,y) pairs from pts_raw, evaluating any .PARAM expressions. */
+        std::string cleaned = pts_raw;
+        for (char& ch : cleaned) {
+            if (ch == '(' || ch == ')' || ch == ',') ch = ' ';
+        }
+        const auto ptoks = tokenize_spice_line(cleaned);
+        if (ptoks.size() < 2u || (ptoks.size() % 2u) != 0u) {
+            return line_err(line_no, StatusCode::InvalidArgument, "TABLE requires an even number of (x,y) coordinate values");
+        }
+        std::ostringstream oss;
+        oss << std::setprecision(17) << "table(" << ctrl_expr;
+        for (const auto& pt : ptoks) {
+            double v = 0.0;
+            if (auto d = eval_value(line_no, pt, params, v); !d.ok()) return d;
+            oss << ", " << v;
+        }
+        oss << ")";
+        state.circuit.elements.push_back(core::BehavioralSourceSpec{
+            elem_id,
+            state.resolve_node(tokens[1], scope_prefix, port_map),
+            state.resolve_node(tokens[2], scope_prefix, port_map),
+            is_voltage,
+            oss.str()});
+        return Diagnostic::success();
+    }
+
+    return Diagnostic::success();
+}
 
 Diagnostic elaborate_element_line(
     const LogicalLine& line,
@@ -1601,35 +2013,172 @@ Diagnostic elaborate_element_line(
     switch (prefix) {
         case 'R': {
             if (auto d = req_tokens(4u, "Resistor"); !d.ok()) return d;
+            const NodeId np = state.resolve_node(tokens[1], scope_prefix, port_map);
+            const NodeId nn = state.resolve_node(tokens[2], scope_prefix, port_map);
+
+            /* Behavioral resistor form: R1 a b R={expr} */
+            std::string tail_r;
+            for (std::size_t i = 3u; i < tokens.size(); ++i) {
+                if (i > 3u) tail_r.push_back(' ');
+                tail_r += tokens[i];
+            }
+            const std::string tail_r_low = to_lower(trim(tail_r));
+            if (tail_r_low.rfind("r=", 0) == 0) {
+                std::string rexpr = strip_braces(tail_r.substr(2u));
+                /* If constant expression, evaluate directly as linear resistor; otherwise lower to autodiff B-source. */
+                double const_r = 0.0;
+                if (eval_value(line.line_no, rexpr, params, const_r).ok()) {
+                    state.circuit.elements.push_back(core::ResistorSpec{elem_id, np, nn, const_r});
+                    return Diagnostic::success();
+                }
+                rexpr = state.rewrite_behavioral_expr(rexpr, scope_prefix, port_map, &params);
+                const std::string b_expr =
+                    "(v(" + state.circuit.nodes[np.value] + "," + state.circuit.nodes[nn.value] + "))/(" + rexpr + ")";
+                state.circuit.elements.push_back(core::BehavioralSourceSpec{elem_id, np, nn, false, b_expr});
+                return Diagnostic::success();
+            }
+
+            /* Standard resistor with optional model, TC1/TC2/TNOM/TEMP, M, SCALE, L/W */
+            PassiveModelParams mp{};
+            bool has_model = false;
+            std::size_t opt_idx = 4u;
             double ohms = 0.0;
-            if (auto d = eval_value(line.line_no, tokens[3], params, ohms); !d.ok()) return d;
-            state.circuit.elements.push_back(core::ResistorSpec{
-                elem_id,
-                state.resolve_node(tokens[1], scope_prefix, port_map),
-                state.resolve_node(tokens[2], scope_prefix, port_map),
-                ohms});
+            bool has_ohms = false;
+
+            const auto mit3 = state.models.find(to_lower(tokens[3]));
+            if (mit3 != state.models.end() && mit3->second.kind == ModelDef::Kind::Resistor) {
+                mp = mit3->second.passive_params;
+                has_model = true;
+                opt_idx = 4u;
+            } else {
+                if (auto d = eval_value(line.line_no, tokens[3], params, ohms); !d.ok()) return d;
+                has_ohms = true;
+                opt_idx = 4u;
+                if (opt_idx < tokens.size()) {
+                    const auto mit4 = state.models.find(to_lower(tokens[opt_idx]));
+                    if (mit4 != state.models.end() && mit4->second.kind == ModelDef::Kind::Resistor) {
+                        mp = mit4->second.passive_params;
+                        has_model = true;
+                        ++opt_idx;
+                    }
+                }
+            }
+
+            double tc1 = mp.tc1, tc2 = mp.tc2, tnom_c = mp.tnom_c;
+            double temp_c = state.options.temperature_c;
+            double mult = 1.0, scale = 1.0;
+            double geom_l = 0.0, geom_w = mp.defw;
+            for (std::size_t i = opt_idx; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq == std::string::npos) {
+                    if (has_model && !has_ohms) {
+                        if (auto d = eval_value(line.line_no, tokens[i], params, ohms); !d.ok()) return d;
+                        has_ohms = true;
+                        continue;
+                    }
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected resistor option '" + tokens[i] + "'");
+                }
+                const std::string k = to_lower(tokens[i].substr(0, eq));
+                const std::string vstr = tokens[i].substr(eq + 1u);
+                if (k == "tc") {
+                    const std::size_t comma = vstr.find(',');
+                    if (comma == std::string::npos) {
+                        if (auto d = eval_value(line.line_no, vstr, params, tc1); !d.ok()) return d;
+                    } else {
+                        if (auto d = eval_value(line.line_no, vstr.substr(0, comma), params, tc1); !d.ok()) return d;
+                        if (auto d = eval_value(line.line_no, vstr.substr(comma + 1u), params, tc2); !d.ok()) return d;
+                    }
+                    continue;
+                }
+                double v = 0.0;
+                if (auto d = eval_value(line.line_no, vstr, params, v); !d.ok()) return d;
+                if (k == "tc1") tc1 = v;
+                else if (k == "tc2") tc2 = v;
+                else if (k == "tnom") tnom_c = v;
+                else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
+                else if (k == "m") mult = v;
+                else if (k == "scale") scale = v;
+                else if (k == "l") geom_l = v;
+                else if (k == "w") geom_w = v;
+                else if (k == "r") { ohms = v; has_ohms = true; }
+                else if (k == "ac" || k == "noisy") { /* accepted for SPICE3f5 compatibility */ }
+                else {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected resistor option '" + tokens[i] + "'");
+                }
+            }
+            if (!has_ohms) {
+                if (has_model && mp.rsh > 0.0 && geom_l > 0.0 && (geom_w - mp.narrow) > 0.0) {
+                    ohms = mp.rsh * geom_l / (geom_w - mp.narrow);
+                } else {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "resistor '" + raw_name + "' missing resistance value");
+                }
+            }
+            if (mult <= 0.0 || scale <= 0.0) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, "resistor m and scale must be > 0");
+            }
+            const double dt = temp_c - tnom_c;
+            const double tfactor = 1.0 + tc1 * dt + tc2 * dt * dt;
+            if (tfactor <= 0.0) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, "resistor temperature scaling produced non-positive resistance");
+            }
+            const double eff_ohms = (ohms * scale * tfactor) / mult;
+            state.circuit.elements.push_back(core::ResistorSpec{elem_id, np, nn, eff_ohms});
             return Diagnostic::success();
         }
         case 'C': {
             if (auto d = req_tokens(4u, "Capacitor"); !d.ok()) return d;
+            PassiveModelParams mp{};
+            std::size_t opt_idx = 4u;
             double f = 0.0;
-            if (auto d = eval_value(line.line_no, tokens[3], params, f); !d.ok()) return d;
+            const auto mit3 = state.models.find(to_lower(tokens[3]));
+            if (mit3 != state.models.end() && mit3->second.kind == ModelDef::Kind::Capacitor) {
+                mp = mit3->second.passive_params;
+                if (auto d = req_tokens(5u, "Capacitor"); !d.ok()) return d;
+                if (auto d = eval_value(line.line_no, tokens[4], params, f); !d.ok()) return d;
+                opt_idx = 5u;
+            } else {
+                if (auto d = eval_value(line.line_no, tokens[3], params, f); !d.ok()) return d;
+                if (opt_idx < tokens.size()) {
+                    const auto mit4 = state.models.find(to_lower(tokens[opt_idx]));
+                    if (mit4 != state.models.end() && mit4->second.kind == ModelDef::Kind::Capacitor) {
+                        mp = mit4->second.passive_params;
+                        ++opt_idx;
+                    }
+                }
+            }
             std::optional<double> ic;
-            for (std::size_t i = 4u; i < tokens.size(); ++i) {
-                const std::string low = to_lower(tokens[i]);
-                if (low.rfind("ic=", 0) == 0) {
-                    double v = 0.0;
-                    if (auto d = eval_value(line.line_no, tokens[i].substr(3u), params, v); !d.ok()) return d;
-                    ic = v;
-                } else {
+            double tc1 = mp.tc1, tc2 = mp.tc2, tnom_c = mp.tnom_c;
+            double temp_c = state.options.temperature_c;
+            double mult = 1.0, scale = 1.0;
+            for (std::size_t i = opt_idx; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq == std::string::npos) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected capacitor option '" + tokens[i] + "'");
+                }
+                const std::string k = to_lower(tokens[i].substr(0, eq));
+                double v = 0.0;
+                if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
+                if (k == "ic") ic = v;
+                else if (k == "tc1" || k == "tc") tc1 = v;
+                else if (k == "tc2") tc2 = v;
+                else if (k == "tnom") tnom_c = v;
+                else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
+                else if (k == "m") mult = v;
+                else if (k == "scale") scale = v;
+                else {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected capacitor option '" + tokens[i] + "'");
                 }
             }
+            if (mult <= 0.0 || scale <= 0.0) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, "capacitor m and scale must be > 0");
+            }
+            const double dt = temp_c - tnom_c;
+            const double eff_f = f * scale * (1.0 + tc1 * dt + tc2 * dt * dt) * mult;
             state.circuit.elements.push_back(core::CapacitorSpec{
                 elem_id,
                 state.resolve_node(tokens[1], scope_prefix, port_map),
                 state.resolve_node(tokens[2], scope_prefix, port_map),
-                f,
+                eff_f,
                 ic});
             return Diagnostic::success();
         }
@@ -1678,24 +2227,58 @@ Diagnostic elaborate_element_line(
                 state.circuit.elements.push_back(std::move(spec));
                 return Diagnostic::success();
             }
+            PassiveModelParams mp{};
+            std::size_t opt_idx = 4u;
             double h = 0.0;
-            if (auto d = eval_value(line.line_no, tokens[3], params, h); !d.ok()) return d;
+            const auto mit3 = state.models.find(to_lower(tokens[3]));
+            if (mit3 != state.models.end() && mit3->second.kind == ModelDef::Kind::Inductor) {
+                mp = mit3->second.passive_params;
+                if (auto d = req_tokens(5u, "Inductor"); !d.ok()) return d;
+                if (auto d = eval_value(line.line_no, tokens[4], params, h); !d.ok()) return d;
+                opt_idx = 5u;
+            } else {
+                if (auto d = eval_value(line.line_no, tokens[3], params, h); !d.ok()) return d;
+                if (opt_idx < tokens.size()) {
+                    const auto mit4 = state.models.find(to_lower(tokens[opt_idx]));
+                    if (mit4 != state.models.end() && mit4->second.kind == ModelDef::Kind::Inductor) {
+                        mp = mit4->second.passive_params;
+                        ++opt_idx;
+                    }
+                }
+            }
             std::optional<double> ic;
-            for (std::size_t i = 4u; i < tokens.size(); ++i) {
-                const std::string low = to_lower(tokens[i]);
-                if (low.rfind("ic=", 0) == 0) {
-                    double v = 0.0;
-                    if (auto d = eval_value(line.line_no, tokens[i].substr(3u), params, v); !d.ok()) return d;
-                    ic = v;
-                } else {
+            double tc1 = mp.tc1, tc2 = mp.tc2, tnom_c = mp.tnom_c;
+            double temp_c = state.options.temperature_c;
+            double mult = 1.0, scale = 1.0;
+            for (std::size_t i = opt_idx; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq == std::string::npos) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected inductor option '" + tokens[i] + "'");
+                }
+                const std::string k = to_lower(tokens[i].substr(0, eq));
+                double v = 0.0;
+                if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
+                if (k == "ic") ic = v;
+                else if (k == "tc1" || k == "tc") tc1 = v;
+                else if (k == "tc2") tc2 = v;
+                else if (k == "tnom") tnom_c = v;
+                else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
+                else if (k == "m") mult = v;
+                else if (k == "scale") scale = v;
+                else {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected inductor option '" + tokens[i] + "'");
                 }
             }
+            if (mult <= 0.0 || scale <= 0.0) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, "inductor m and scale must be > 0");
+            }
+            const double dt = temp_c - tnom_c;
+            const double eff_h = (h * scale * (1.0 + tc1 * dt + tc2 * dt * dt)) / mult;
             state.circuit.elements.push_back(core::InductorSpec{
                 elem_id,
                 state.resolve_node(tokens[1], scope_prefix, port_map),
                 state.resolve_node(tokens[2], scope_prefix, port_map),
-                h,
+                eff_h,
                 ic});
             return Diagnostic::success();
         }
@@ -1715,7 +2298,9 @@ Diagnostic elaborate_element_line(
             double dc = 0.0;
             std::complex<double> ac{0.0, 0.0};
             std::optional<core::Waveform> wf;
-            if (auto d = parse_independent_source_tail(line.line_no, tokens, 3u, params, dc, ac, wf); !d.ok()) {
+            if (auto d = parse_independent_source_tail(
+                    line.line_no, tokens, 3u, params, state.parse_opts.base_dir, dc, ac, wf);
+                !d.ok()) {
                 return d;
             }
             state.circuit.elements.push_back(core::VoltageSourceSpec{
@@ -1732,7 +2317,9 @@ Diagnostic elaborate_element_line(
             double dc = 0.0;
             std::complex<double> ac{0.0, 0.0};
             std::optional<core::Waveform> wf;
-            if (auto d = parse_independent_source_tail(line.line_no, tokens, 3u, params, dc, ac, wf); !d.ok()) {
+            if (auto d = parse_independent_source_tail(
+                    line.line_no, tokens, 3u, params, state.parse_opts.base_dir, dc, ac, wf);
+                !d.ok()) {
                 return d;
             }
             state.circuit.elements.push_back(core::CurrentSourceSpec{
@@ -1745,6 +2332,12 @@ Diagnostic elaborate_element_line(
             return Diagnostic::success();
         }
         case 'G': {
+            bool handled = false;
+            if (auto d = try_elaborate_behavioral_controlled_source(
+                    'G', elem_id, line.line_no, tokens, scope_prefix, port_map, params, state, handled);
+                !d.ok() || handled) {
+                return d;
+            }
             if (auto d = req_tokens(6u, "VCCS"); !d.ok()) return d;
             double gm = 0.0;
             if (auto d = eval_value(line.line_no, tokens[5], params, gm); !d.ok()) return d;
@@ -1758,6 +2351,12 @@ Diagnostic elaborate_element_line(
             return Diagnostic::success();
         }
         case 'E': {
+            bool handled = false;
+            if (auto d = try_elaborate_behavioral_controlled_source(
+                    'E', elem_id, line.line_no, tokens, scope_prefix, port_map, params, state, handled);
+                !d.ok() || handled) {
+                return d;
+            }
             if (auto d = req_tokens(6u, "VCVS"); !d.ok()) return d;
             double gain = 0.0;
             if (auto d = eval_value(line.line_no, tokens[5], params, gain); !d.ok()) return d;
@@ -1771,6 +2370,12 @@ Diagnostic elaborate_element_line(
             return Diagnostic::success();
         }
         case 'F': {
+            bool handled = false;
+            if (auto d = try_elaborate_behavioral_controlled_source(
+                    'F', elem_id, line.line_no, tokens, scope_prefix, port_map, params, state, handled);
+                !d.ok() || handled) {
+                return d;
+            }
             if (auto d = req_tokens(5u, "CCCS"); !d.ok()) return d;
             double gain = 0.0;
             if (auto d = eval_value(line.line_no, tokens[4], params, gain); !d.ok()) return d;
@@ -1783,6 +2388,12 @@ Diagnostic elaborate_element_line(
             return Diagnostic::success();
         }
         case 'H': {
+            bool handled = false;
+            if (auto d = try_elaborate_behavioral_controlled_source(
+                    'H', elem_id, line.line_no, tokens, scope_prefix, port_map, params, state, handled);
+                !d.ok() || handled) {
+                return d;
+            }
             if (auto d = req_tokens(5u, "CCVS"); !d.ok()) return d;
             double rm = 0.0;
             if (auto d = eval_value(line.line_no, tokens[4], params, rm); !d.ok()) return d;
@@ -1879,7 +2490,7 @@ Diagnostic elaborate_element_line(
             if (rhs_expr.size() >= 2u && rhs_expr.front() == '{' && rhs_expr.back() == '}') {
                 rhs_expr = rhs_expr.substr(1u, rhs_expr.size() - 2u);
             }
-            rhs_expr = state.rewrite_behavioral_expr(rhs_expr, scope_prefix, port_map);
+            rhs_expr = state.rewrite_behavioral_expr(rhs_expr, scope_prefix, port_map, &params);
             state.circuit.elements.push_back(core::BehavioralSourceSpec{
                 elem_id,
                 state.resolve_node(tokens[1], scope_prefix, port_map),
@@ -2811,7 +3422,7 @@ Diagnostic elaborate_lines(
                 }
                 continue;
             }
-            if (cmd == ".param") {
+            if (cmd == ".param" || cmd == ".csparam") {
                 if (auto d = parse_param_assignments(line.line_no, tokens, 1u, local_params); !d.ok()) return d;
                 if (scope_prefix.empty()) {
                     /* Preserve explicit top-level parameter overrides (e.g., from .STEP PARAM). */
@@ -2821,6 +3432,14 @@ Diagnostic elaborate_lines(
                     for (const auto& [k, v] : local_params) state.global_params[k] = v;
                 }
                 continue;
+            }
+            if (cmd == ".temp" && scope_prefix.empty() && !state.parse_opts.temp_override_c.has_value() && tokens.size() >= 2u) {
+                double t0 = state.options.temperature_c;
+                if (eval_value(line.line_no, tokens[1], local_params, t0).ok()) {
+                    state.options.temperature_c = t0;
+                    local_params["temp"] = t0;
+                    state.global_params["temp"] = t0;
+                }
             }
             if (cmd == ".osdi") {
                 if (tokens.size() < 2u) {
@@ -3176,7 +3795,24 @@ Diagnostic elaborate_lines(
             if (tokens.size() < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".TEMP requires temperature in Celsius");
             }
-            if (auto d = eval_value(line.line_no, tokens[1], local_params, state.options.temperature_c); !d.ok()) return d;
+            std::vector<double> temps;
+            temps.reserve(tokens.size() - 1u);
+            for (std::size_t i = 1u; i < tokens.size(); ++i) {
+                double tc = 27.0;
+                if (auto d = eval_value(line.line_no, tokens[i], local_params, tc); !d.ok()) return d;
+                temps.push_back(tc);
+            }
+            if (!state.parse_opts.temp_override_c.has_value()) {
+                state.options.temperature_c = temps.front();
+            }
+            if (temps.size() > 1u && scope_prefix.empty()) {
+                StepSpec st{};
+                st.kind = StepKind::Temp;
+                st.sweep_type = StepSweepType::List;
+                st.target_name = "temp";
+                st.list_values = std::move(temps);
+                state.steps.push_back(std::move(st));
+            }
         } else if (cmd == ".ic" || cmd == ".nodeset") {
             for (std::size_t i = 1u; i < tokens.size(); ++i) {
                 const std::size_t eq = tokens[i].find('=');
@@ -3193,20 +3829,133 @@ Diagnostic elaborate_lines(
                 state.options.saved_signals.push_back(to_lower(tokens[i]));
             }
         } else if (cmd == ".meas" || cmd == ".measure") {
-            if (tokens.size() < 5u) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS requires <domain> <name> <MAX|MIN|AVG|PP|FIND> <signal> [AT=<x>]");
+            if (tokens.size() < 4u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument,
+                                ".MEAS requires <domain> <name> <MAX|MIN|AVG|RMS|INTEG|PP|FIND|DERIV|WHEN|TRIG|PARAM> ...");
             }
             MeasCommand mc{};
             mc.domain = to_lower(tokens[1]);
             mc.name = tokens[2];
-            mc.func = to_lower(tokens[3]);
-            mc.signal = to_lower(tokens[4]);
-            for (std::size_t i = 5u; i < tokens.size(); ++i) {
-                const std::size_t eq = tokens[i].find('=');
-                if (eq != std::string::npos && to_lower(tokens[i].substr(0, eq)) == "at") {
-                    double at_val = 0.0;
-                    if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, at_val); !d.ok()) return d;
-                    mc.at_x = at_val;
+            const std::string fn_tok = to_lower(tokens[3]);
+
+            auto parse_edge_mod = [&](const std::string& tok, std::string& mode, int& occ) -> bool {
+                const std::size_t eq = tok.find('=');
+                if (eq == std::string::npos) return false;
+                const std::string k = to_lower(tok.substr(0, eq));
+                const std::string v = to_lower(tok.substr(eq + 1u));
+                if (k == "rise" || k == "fall" || k == "cross") {
+                    mode = k;
+                    if (v == "last") {
+                        occ = -1;
+                    } else {
+                        double num = 1.0;
+                        if (eval_value(line.line_no, tok.substr(eq + 1u), local_params, num).ok()) {
+                            occ = std::max(1, static_cast<int>(std::llround(num)));
+                        }
+                    }
+                    return true;
+                }
+                return false;
+            };
+
+            if (fn_tok.rfind("param=", 0) == 0 || fn_tok == "param") {
+                mc.func = "param";
+                std::string pexpr;
+                if (fn_tok.rfind("param=", 0) == 0) {
+                    pexpr = tokens[3].substr(6u);
+                    for (std::size_t i = 4u; i < tokens.size(); ++i) {
+                        if (!pexpr.empty()) pexpr.push_back(' ');
+                        pexpr += tokens[i];
+                    }
+                } else {
+                    for (std::size_t i = 4u; i < tokens.size(); ++i) {
+                        if (i == 4u && tokens[i] == "=") continue;
+                        if (!pexpr.empty()) pexpr.push_back(' ');
+                        pexpr += tokens[i];
+                    }
+                }
+                mc.signal = strip_braces(unquote(pexpr));
+            } else if (fn_tok == "trig") {
+                mc.func = "trig_targ";
+                if (tokens.size() < 7u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS TRIG requires signal, VAL, and TARG clause");
+                }
+                mc.signal = to_lower(tokens[4]);
+                bool in_targ = false;
+                for (std::size_t i = 5u; i < tokens.size(); ++i) {
+                    const std::string tl = to_lower(tokens[i]);
+                    if (tl == "targ") {
+                        in_targ = true;
+                        if (i + 1u < tokens.size()) mc.targ_signal = to_lower(tokens[++i]);
+                        continue;
+                    }
+                    const std::size_t eq = tokens[i].find('=');
+                    if (eq != std::string::npos) {
+                        const std::string k = to_lower(tokens[i].substr(0, eq));
+                        const std::string vstr = tokens[i].substr(eq + 1u);
+                        if (k == "val") {
+                            double v = 0.0;
+                            if (auto d = eval_value(line.line_no, vstr, local_params, v); !d.ok()) return d;
+                            if (!in_targ) mc.target_val = v;
+                            else mc.targ_val = v;
+                        } else if (!in_targ) {
+                            parse_edge_mod(tokens[i], mc.edge_mode, mc.edge_occurrence);
+                        } else {
+                            parse_edge_mod(tokens[i], mc.targ_edge_mode, mc.targ_edge_occurrence);
+                        }
+                    }
+                }
+            } else if (fn_tok == "when") {
+                mc.func = "when";
+                if (tokens.size() < 5u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS WHEN requires <signal>=<value>");
+                }
+                const std::size_t eq0 = tokens[4].find('=');
+                std::size_t opt_start = 5u;
+                if (eq0 != std::string::npos) {
+                    mc.signal = to_lower(tokens[4].substr(0, eq0));
+                    double tv = 0.0;
+                    if (auto d = eval_value(line.line_no, tokens[4].substr(eq0 + 1u), local_params, tv); !d.ok()) return d;
+                    mc.target_val = tv;
+                } else if (tokens.size() >= 7u && tokens[5] == "=") {
+                    mc.signal = to_lower(tokens[4]);
+                    double tv = 0.0;
+                    if (auto d = eval_value(line.line_no, tokens[6], local_params, tv); !d.ok()) return d;
+                    mc.target_val = tv;
+                    opt_start = 7u;
+                } else {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS WHEN requires <signal>=<value>");
+                }
+                for (std::size_t i = opt_start; i < tokens.size(); ++i) {
+                    const std::size_t eq = tokens[i].find('=');
+                    if (eq != std::string::npos) {
+                        const std::string k = to_lower(tokens[i].substr(0, eq));
+                        if (k == "from" || k == "to") {
+                            double b = 0.0;
+                            if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, b); !d.ok()) return d;
+                            if (k == "from") mc.from_x = b;
+                            else mc.to_x = b;
+                        } else {
+                            parse_edge_mod(tokens[i], mc.edge_mode, mc.edge_occurrence);
+                        }
+                    }
+                }
+            } else {
+                if (tokens.size() < 5u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument,
+                                    ".MEAS requires <domain> <name> <MAX|MIN|AVG|RMS|INTEG|PP|FIND|DERIV> <signal> [AT=<x>] [FROM=<x0>] [TO=<x1>]");
+                }
+                mc.func = fn_tok;
+                mc.signal = to_lower(tokens[4]);
+                for (std::size_t i = 5u; i < tokens.size(); ++i) {
+                    const std::size_t eq = tokens[i].find('=');
+                    if (eq == std::string::npos) continue;
+                    const std::string k = to_lower(tokens[i].substr(0, eq));
+                    double v = 0.0;
+                    if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, v); !d.ok()) return d;
+                    if (k == "at") mc.at_x = v;
+                    else if (k == "from") mc.from_x = v;
+                    else if (k == "to") mc.to_x = v;
                 }
             }
             state.measurements.push_back(std::move(mc));
