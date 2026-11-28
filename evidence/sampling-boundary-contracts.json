@@ -1,0 +1,121 @@
+{
+  "property_cases": 64,
+  "base": "05016d51aa833917b8c11a730ef054d41535e37c",
+  "intel_probe_seed": 18117,
+  "coverage": {
+    "sampling_lines_total": 81,
+    "branches": null,
+    "sampling_lines_covered": 60
+  },
+  "integration_passed": 746,
+  "publication_base": "0926feb",
+  "library_passed": 59,
+  "rows": [
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "3F97C1C690BF9DC473061C86AAFA234DA7F59C2CF44F39B1D4AEE688CE3C8569",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:50:13: replace || with && in LogUniformRange::validate"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "A774E7D47EC0BDF651B9957E780DF07298F0BD32CFB38B91FCED94913E37DFCF",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:50:16: delete ! in LogUniformRange::validate"
+    },
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "CA0F7239F58715089EBCD6151125C1D32AAEAE84298AB8597EF7DA9CB00E29D6",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:42: replace + with - in SeededSequence::uniform"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "7DBAD93C76CE91884EB3415BF6E5E95D589BB89D74F4FCC2AD0AC0BD2FD8299F",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:42: replace + with * in SeededSequence::uniform"
+    },
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "7BD724A4D1FEE5CBAC0895F11867D0FDA475A241305D7FC0FF63BB6F18D1B08A",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:23: replace * with + in SeededSequence::uniform"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "C222241B7D449B344FAC70D6AE3160E574CF2263C650910FC53D354F1E147141",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:23: replace * with / in SeededSequence::uniform"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "C47ECA505C9571DEAC8CF869E27D39C191A2D8AA292CFDF945F52A796B7CB177",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:30: replace - with + in SeededSequence::uniform"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "19BAC081D6AD1BB1A413A43D47900AD613F47D5E2E16E3F6473337FCAB85F8C0",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:30: replace - with / in SeededSequence::uniform"
+    },
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "DB386A0854171D1935E8748762755B83E5C39F69B80A72CF29A5CBCA0100C08F",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:55: replace * with + in SeededSequence::uniform"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "511F5DE392922AC993B9D0A051908FF2C7D7B94F470145A78540A5BF789BD9B8",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:93:55: replace * with / in SeededSequence::uniform"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "96E94366A03E1977D9CBE731554388784058AE776A51D1F84A5A59615BC63EEE",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:101:19: replace || with && in uniform_values"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "EB03606D3B023BAADCBFC179FA2F56787F97216F7FB23854797E0A564C9B6C54",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:101:14: replace == with != in uniform_values"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "0023BB870326B201137238FF7EB45AB33955DED86F153D22C262CC18FA51C828",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:101:28: replace > with == in uniform_values"
+    },
+    {
+      "original": "CaughtMutant",
+      "diff_sha256": "B40FE3A42B274367A2DE9C53773E275F01C8F2EFB25E94CF327915ECCA819F6F",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:101:28: replace > with < in uniform_values"
+    },
+    {
+      "original": "MissedMutant",
+      "diff_sha256": "C5E4283FD37DDA59EB2D769B1A3AF747FF6818808E74BF2E6B0D94B09B0B6667",
+      "replay": "CaughtMutant",
+      "name": "src/sampling.rs:101:28: replace > with >= in uniform_values"
+    }
+  ],
+  "new_survivors_caught": 5,
+  "seed": 2026112803,
+  "already_caught_rechecks": 10,
+  "ignored": 7,
+  "intel_routine_tests": 15,
+  "limits": [
+    "Isolated qualification snapshot; later deck changes verified separately",
+    "No statistical generator quality or correct-rounding claim",
+    "Frozen raw counts unchanged"
+  ],
+  "strictdoc": {
+    "documents": 134,
+    "uids": 679
+  },
+  "production_changed": false,
+  "artifact": "E:/Artifacts/Spice-sampling-survivors-20261128T191052Z"
+}

@@ -1,0 +1,27 @@
+[DOCUMENT]
+TITLE: Deterministic sampling recipe validation
+
+[REQUIREMENT]
+UID: SAMPLING-RECIPE-BOUNDARY-001
+STATUS: Draft
+TITLE: Preserve independent range validation and the inclusive sample budget
+STATEMENT: >>>
+Sampling recipes shall accept counts 1 through 64 inclusive and reject zero or
+larger counts. Log-uniform range validation shall independently reject either
+nonfinite endpoint, nonpositive lower endpoints and unordered or equal bounds.
+Uniform mapping over opposite finite extreme endpoints shall remain finite,
+preserve the half-open interval and agree with the recorded 53-bit affine mapping
+within a stated floating-point reference bound, even when high-low overflows.
+The mapping and seed contract shall not imply cryptographic or statistical RNG
+quality or qualification of every downstream physical sweep.
+<<<
+COMMENT: >>>
+Implementation: src/sampling.rs. Verification:
+tests/sampling_boundary_contracts.rs, registered in tests/mutation_suite.rs.
+The overflow oracle uses M*(2*f-1), independent of the implementation's weighted
+sum; the comparison allowance is 4*binary64 epsilon*M. Four fixed seeds and 64
+Proptest seed cases (2026112803) exercise the bounded fallback.
+Source/diff-specific replay and scoped coverage pending. See also
+SAMPLING-HALF-OPEN-001; this requirement does not close general log-exp endpoint
+rounding or statistical-distribution analysis.
+<<<

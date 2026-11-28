@@ -226,3 +226,6 @@ mod suite_power_report_contracts;
 
 #[path = "bias_matrix_contracts.rs"]
 mod suite_bias_matrix_contracts;
+
+#[path = "sampling_boundary_contracts.rs"]
+mod suite_sampling_boundary_contracts;
