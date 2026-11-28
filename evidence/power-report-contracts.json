@@ -1,0 +1,260 @@
+{
+  "requirement": "POWER-REPORT-BOUNDARY-001",
+  "qualification_base_commit": "f373f9bbf0b835d8bd708ff902f04e6a509922a0",
+  "frozen_cohort_commit": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+  "product_source_changed": false,
+  "power_source_sha256": "ac25369c845b434d6efb599da77e050a374ac167b868edf765c3268923093406",
+  "test_source_sha256": "cc637e6f8c39888e384b545ab8adeb076a494d5695e13b3e2343cad55012b41f",
+  "aggregate_source_sha256": "38f08a3dedaebf5ea664c4aeb7fd938ce645478481d1f2f82d13d1db1a8e1d45",
+  "qualification_overlay": [
+    "tests/power_report_contracts.rs",
+    "tests/mutation_suite.rs",
+    "docs/power-report-contracts.sdoc"
+  ],
+  "artifact_root": "E:/Artifacts/Spice-power-survivors-20261128T160813Z",
+  "positive_tests": {
+    "aggregate_ignored": 7,
+    "aggregate_failed": 0,
+    "focused": 5,
+    "property_seed": "2026112801",
+    "aggregate_integration_passed": 738,
+    "property_cases": 64,
+    "aggregate_unit_passed": 59
+  },
+  "mutations": {
+    "timed_out": 0,
+    "previous_raw_survivors_caught": 9,
+    "invalid": 0,
+    "caught": 18,
+    "missed": 0,
+    "other_selected_operators": 9,
+    "native_report_sha256": "cc3256b4f6801a89630a4b9e8b3c315d11f4bbf344740e806c0758f7160bb17c",
+    "mappings": [
+      {
+        "diff_sha256": "1f6a387553fa0ece05201ec033fcb5d9fb584ff67c6609957f6633145bb74cda",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T090625Z-99b9cb81\\rust\\mutants.out\\diff\\src__power.rs_line_20_col_40.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_20_col_40.diff",
+        "name": "src/power.rs:20:40: replace || with && in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "3435157d7777d9c84d8aea7d12377d0b7d2c528709048b501e33868792212d4a",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T090625Z-99b9cb81\\rust\\mutants.out\\diff\\src__power.rs_line_20_col_16.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_20_col_16.diff",
+        "name": "src/power.rs:20:16: replace != with == in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "b2b36e27ebb5cb206f201cae02901178565e8c42fc30b10b6990416d3dc6b070",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T090625Z-99b9cb81\\rust\\mutants.out\\diff\\src__power.rs_line_20_col_60.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_20_col_60.diff",
+        "name": "src/power.rs:20:60: delete ! in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "d317d8ba5f9fbbf27d8a01e950d668a01150a5509089fa8e49023752e82bf9a7",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T090625Z-99b9cb81\\rust\\mutants.out\\diff\\src__power.rs_line_79_col_44.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_79_col_44.diff",
+        "name": "src/power.rs:79:44: replace - with + in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "5427994450e93ab98b98a2f9987aa6efbecdd11674809effaff2eb0ab39ca41f",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T090625Z-99b9cb81\\rust\\mutants.out\\diff\\src__power.rs_line_79_col_44_001.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_79_col_44_001.diff",
+        "name": "src/power.rs:79:44: replace - with / in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "a329c6289bf5d8c3ceb24f6e7397743f209be3cd0a2e6c998164a57d2f87baf7",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T090625Z-99b9cb81\\rust\\mutants.out\\diff\\src__power.rs_line_83_col_80.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_83_col_80.diff",
+        "name": "src/power.rs:83:80: replace - with + in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "1440e1d8ce9b23676244309a907aacb935c75bba155955da9c5d08e7041e16ab",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T090625Z-99b9cb81\\rust\\mutants.out\\diff\\src__power.rs_line_83_col_80_001.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_83_col_80_001.diff",
+        "name": "src/power.rs:83:80: replace - with / in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "ae4d3ced23f956b04f2b51248e36343e3301c86542d4460f818f25d046e507c9",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_88_col_26.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_88_col_26.diff",
+        "name": "src/power.rs:88:26: replace * with + in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "83484c39bdc56b00562ba4cce7e8dd01ae97e8e9fbad5d87cd9618587081b61b",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_88_col_26_001.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_88_col_26_001.diff",
+        "name": "src/power.rs:88:26: replace * with / in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "aeea4bb6f5c1cd445048024ea4d286affae6459e7a4ad4aef64b9434326ce827",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_88_col_42.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_88_col_42.diff",
+        "name": "src/power.rs:88:42: replace - with + in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "e498af368f14606af0a80534718cbdca8fe99dc16cfd5c521562ebb3f0932bcf",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_88_col_42_001.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_88_col_42_001.diff",
+        "name": "src/power.rs:88:42: replace - with / in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "034e746978ca31c0d85bfc55dfe05d06f55c4ac47eb558f26b69de372a261d97",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_91_col_132.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_91_col_132.diff",
+        "name": "src/power.rs:91:132: replace - with + in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "445a0356e7d1b4cee4e12299464193afcb7247bb3e78a194b50812fbfefc9f0d",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_91_col_132_001.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_91_col_132_001.diff",
+        "name": "src/power.rs:91:132: replace - with / in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "c0be66f2bb6b0df22e20cab88b6d4435b2811b2b6e231a3f95086e946a2b6062",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_132_col_13.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_132_col_13.diff",
+        "name": "src/power.rs:132:13: replace += with -= in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "63fe3b091659c44822f449a6ad995e37e9daf1ede16791e68a7bbd8e8c0db236",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_132_col_13_001.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_132_col_13_001.diff",
+        "name": "src/power.rs:132:13: replace += with *= in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "b885504253f1d4abf38cb3bffe242b05427ab4051bedd438f2fb52bd76de7bf0",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_139_col_25.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_139_col_25.diff",
+        "name": "src/power.rs:139:25: replace || with && in dc_power",
+        "prior_frozen_outcome": "MissedMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "f146fb46dc6b9aa12bdb6feb95ad0a9069a4e8088afbcae59b5c75e4299842bc",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_139_col_8.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_139_col_8.diff",
+        "name": "src/power.rs:139:8: delete ! in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      },
+      {
+        "diff_sha256": "f98c13e7b82b400e8ab426ccd8d39679d97423ad90315ec6fb3aa295b28226e9",
+        "targeted_outcome": "CaughtMutant",
+        "frozen_diff": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T092712Z-562656ee\\rust\\mutants.out\\diff\\src__power.rs_line_139_col_28.diff",
+        "replay_diff": "E:\\Artifacts\\Spice-power-survivors-20261128T160813Z\\mutation\\mutants.out\\diff\\src__power.rs_line_139_col_28.diff",
+        "name": "src/power.rs:139:28: delete ! in dc_power",
+        "prior_frozen_outcome": "CaughtMutant",
+        "diff_identity_matches": true
+      }
+    ],
+    "tool": "cargo-mutants 27.1.0",
+    "selected": 18
+  },
+  "unreplayed_frozen_power_survivors": [
+    "src/power.rs:35:33: replace * with / in dc_power",
+    "src/power.rs:35:33: replace * with + in dc_power",
+    "src/power.rs:37:17: replace += with -= in dc_power",
+    "src/power.rs:37:17: replace += with *= in dc_power",
+    "src/power.rs:38:22: replace += with -= in dc_power",
+    "src/power.rs:38:22: replace += with *= in dc_power"
+  ],
+  "coverage": {
+    "lines": {
+      "count": 108,
+      "covered": 61,
+      "percent": 56.481481481481474
+    },
+    "scope": "Only src/power.rs exercised by the named five-test integration suite; not whole project",
+    "tool": "cargo rustc + rustc instrument-coverage + matching LLVM",
+    "limitation": "Stable Rust branch coverage unmeasured; native MOS provider power remains outside this slice",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "branches": null
+  },
+  "intel": {
+    "failed": 0,
+    "qualified_test_log": "E:/Artifacts/Spice-power-survivors-20261128T160813Z/Spice-intel-circuit-tests-73d7b0df801546a8804d929d6a2f7450/tests.log",
+    "probe_scope": "FP64 numerical/corruption/NaN/shape checks; no new full-deck GPU or speed qualification",
+    "driver": "31.0.101.2141",
+    "device": "Intel(R) UHD Graphics 630",
+    "probe_seed": 18117,
+    "provider_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+    "routine_checks_passed": 15
+  },
+  "strictdoc": {
+    "unique_uids": 677,
+    "scope": "Committed baseline plus new requirement; final staged-document parsing recorded separately",
+    "documents": 132
+  },
+  "commands": [
+    "cargo test --offline --locked --features mutation-suite --lib --test mutation_suite",
+    "cargo test --offline --locked --features mutation-suite --profile mutants --test power_report_contracts",
+    "cargo-mutants mutants --in-place --file src/power.rs --re src/power.rs:(20|79|83|88|91|132|139): --features mutation-suite --profile mutants --baseline run --timeout 120 --build-timeout 360 --cargo-arg=--test --cargo-arg=power_report_contracts"
+  ],
+  "failed_or_unqualified_attempts": [
+    "Initial coverage/Intel calls shared a source path subsequently mutated; source correspondence not qualified.",
+    "First separate-source coverage reused an instrumented library with the older source map and correctly failed No exact owned source maps.",
+    "Final coverage and Intel checks invalidated the owned package and used separate unmutated qualification sources; earlier artifacts retained."
+  ],
+  "review": {
+    "findings": [
+      "Balanced and deliberately unbalanced states distinguish report totals from conservation audits.",
+      "Two asymmetric control biases distinguish subtraction from addition and division.",
+      "Finite device powers with cancelling signed totals expose absolute accumulation overflow.",
+      "Registered in the maintained mutation_suite; frozen historical cohort unchanged."
+    ],
+    "kind": "Inline read-only review; no external reviewer claimed",
+    "product_behavior_changes": "none"
+  },
+  "limitations": [
+    "Nine targeted catches do not rerun or rescore all 4411 frozen candidates.",
+    "Six raw native-MOS power survivors were not replayed here.",
+    "No new Linux, arbitrary-input fuzz campaign, original corpus, whole-deck GPU or performance qualification.",
+    "All pre-existing uncommitted deck changes were excluded from the tested source and preserved."
+  ]
+}

@@ -220,3 +220,6 @@ mod suite_experiment_boundary_contracts;
 
 #[path = "lookup_response_contracts.rs"]
 mod suite_lookup_response_contracts;
+
+#[path = "power_report_contracts.rs"]
+mod suite_power_report_contracts;

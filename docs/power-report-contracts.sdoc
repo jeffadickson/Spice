@@ -1,0 +1,30 @@
+[DOCUMENT]
+TITLE: Standalone DC power report boundary
+
+[REQUIREMENT]
+UID: POWER-REPORT-BOUNDARY-001
+STATUS: Draft
+TITLE: Preserve passive signs, differential controls and finite totals
+STATEMENT: >>>
+The standalone DC power report shall reject incorrect state-vector lengths and
+nonfinite entries with a typed error, without panic. Element powers shall use
+P-to-N terminal voltage and current, including differential control voltages and
+complete controlling branch currents. Signed and absolute totals shall include
+every reported device. Nonfinite device power or either accumulated total shall
+be rejected, including absolute overflow masked by signed cancellation. Common
+mode voltage translation shall preserve terminal power for finite representable
+inputs. Report validation alone shall not imply KCL, convergence or a valid
+physical operating point.
+<<<
+COMMENT: >>>
+Implementation: src/power.rs::dc_power. Verification:
+tests/power_report_contracts.rs, independent resistor/current/controlled-source
+laws, malformed and cancellation-overflow cases, and 64 Proptest cases with
+fixed seed 2026112801, registered in tests/mutation_suite.rs. This report contract
+is distinct from CONS-004's independent physical audit and Gmin accounting.
+Evidence: evidence/power-report-contracts.json. Eighteen selected operators were
+caught, including nine byte-identical diffs of frozen historical survivors.
+Scoped power-report coverage is 61/108 lines; branch coverage is unavailable.
+Six native-MOS power survivors remain outside this verified slice. No whole-cohort
+rescore or general model-power qualification follows from these targeted tests.
+<<<
