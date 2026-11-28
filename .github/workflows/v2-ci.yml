@@ -2,9 +2,9 @@ name: Spice V2 CI (Linux KLU + ngspice + .NET 11 + Fuzz + StrictDoc + Windows MS
 
 on:
   push:
-    branches: [v2]
+    branches: [main, v2]
   pull_request:
-    branches: [v2]
+    branches: [main, v2]
   workflow_dispatch:
 
 concurrency:
