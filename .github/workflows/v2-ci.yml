@@ -31,8 +31,7 @@ jobs:
         run: |
           curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
           chmod +x /tmp/dotnet-install.sh
-          /tmp/dotnet-install.sh --channel 11.0 --quality daily --install-dir "$HOME/.dotnet" || \
-            /tmp/dotnet-install.sh --channel 11.0 --install-dir "$HOME/.dotnet"
+          /tmp/dotnet-install.sh --channel 11.0 --install-dir "$HOME/.dotnet"
           echo "$HOME/.dotnet" >> "$GITHUB_PATH"
           "$HOME/.dotnet/dotnet" --info
 
@@ -56,6 +55,7 @@ jobs:
           SPICE_V2_CAPI_LIB: ${{ github.workspace }}/build-gcc/libspice_capi.so
         run: |
           dotnet test SpiceV2.slnx -c Release --verbosity normal
+          dotnet pack Cameo.Netlist.slnx -c Release -o /tmp/cameo-nupkg
           INFO_JSON=$(dotnet run --project Spice.App -c Release --no-build -- info)
           echo "$INFO_JSON"
           echo "$INFO_JSON" | grep -q '"klu_available": true'
@@ -118,11 +118,7 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri https://dot.net/v1/dotnet-install.ps1 -OutFile $env:TEMP\dotnet-install.ps1
-          try {
-            & $env:TEMP\dotnet-install.ps1 -Channel 11.0 -Quality daily -InstallDir "$env:USERPROFILE\.dotnet"
-          } catch {
-            & $env:TEMP\dotnet-install.ps1 -Channel 11.0 -InstallDir "$env:USERPROFILE\.dotnet"
-          }
+          & $env:TEMP\dotnet-install.ps1 -Channel 11.0 -InstallDir "$env:USERPROFILE\.dotnet"
           "$env:USERPROFILE\.dotnet" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           & "$env:USERPROFILE\.dotnet\dotnet.exe" --info
 
