@@ -83,6 +83,7 @@ endif()
 # 4. Generic OSDI 0.3/0.4 dynamic model loader (ARCH-MOD-001, ARCH-MOD-002).
 add_library(spice_osdi STATIC
     cpp/osdi/osdi_loader.cpp
+    cpp/osdi/model_pack.cpp
 )
 target_include_directories(spice_osdi PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp>
@@ -145,6 +146,7 @@ target_link_libraries(spice_analysis
 # 8b. M4a Mixed-Signal Event-Driven Co-Simulation Kernel (decoupled from analog DAE hot loop).
 add_library(spice_mixed STATIC
     cpp/mixed/mixed_signal.cpp
+    cpp/mixed/mixed_parser.cpp
 )
 target_include_directories(spice_mixed PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp>
@@ -523,6 +525,30 @@ if(SPICE_V2_BUILD_TESTS)
         target_compile_definitions(spice_v2_m2c_completion_tests PRIVATE SPICE_V2_USE_CATCH2=1)
     endif()
     add_test(NAME spice_v2_m2c_completion_tests COMMAND spice_v2_m2c_completion_tests)
+
+    add_executable(spice_v2_m4_extensions_tests
+        tests/m4_extensions_tests.cpp
+    )
+    target_include_directories(spice_v2_m4_extensions_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    )
+    target_compile_definitions(spice_v2_m4_extensions_tests PRIVATE
+        SPICE_TEST_OSDI_V04_PATH="$<TARGET_FILE:test_osdi_v04_full>"
+    )
+    target_link_libraries(spice_v2_m4_extensions_tests PRIVATE
+        spice_parser
+        spice_mixed
+        spice_osdi
+        spice_v2_warnings
+    )
+    add_dependencies(spice_v2_m4_extensions_tests test_osdi_v04_full)
+    if(Catch2_FOUND)
+        target_link_libraries(spice_v2_m4_extensions_tests PRIVATE Catch2::Catch2WithMain)
+        target_compile_definitions(spice_v2_m4_extensions_tests PRIVATE SPICE_V2_USE_CATCH2=1)
+    endif()
+    add_test(NAME spice_v2_m4_extensions_tests COMMAND spice_v2_m4_extensions_tests)
 endif()
 
 if(SPICE_V2_BUILD_FUZZER)
