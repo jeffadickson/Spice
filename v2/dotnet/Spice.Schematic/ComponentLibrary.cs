@@ -1271,6 +1271,140 @@ public sealed class ComponentLibraryStore
                   K3 Ls1 Ls2 0.995
                 .ENDS CENTER_TAP_XFMR
                 """),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.diode.tvs_smaj5v0",
+            Name: "SMAJ5.0A 5V TVS Diode",
+            Category: "Foundation Diodes",
+            Description: "Unidirectional 400W transient voltage suppressor (BV=6.4V, RS=0.25 Ohm, CJO=600pF).",
+            BaseDeviceKindId: "spice.diode",
+            SpicePrefix: "D",
+            SymbolStyle: "zener",
+            Pins: [new CustomPinDefinition("p", -32, 0, "anode"), new CustomPinDefinition("n", 32, 0, "cathode")],
+            DefaultParameters: new Dictionary<string, double> { ["is_amps"] = 1e-11, ["n_emission"] = 1.08, ["bv_volts"] = 6.4, ["ibv_amps"] = 1e-3, ["rs_ohms"] = 0.25, ["cjo_farads"] = 600e-12 },
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.SpiceModelCard,
+                "SMAJ5V0A",
+                ".MODEL SMAJ5V0A D(IS=1e-11 N=1.08 RS=0.25 BV=6.4 IBV=1m CJO=600p VJ=0.75 M=0.45 TT=50n)"),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.bjt.mmbt2222a",
+            Name: "MMBT2222A SMD NPN",
+            Category: "Foundation BJTs",
+            Description: "SOT-23 high-speed NPN switching transistor with full Gummel-Poon parasitics and bias-dependent TF.",
+            BaseDeviceKindId: "spice.bjt",
+            SpicePrefix: "Q",
+            SymbolStyle: "npn",
+            Pins: [new CustomPinDefinition("c", 20, -28, "collector"), new CustomPinDefinition("b", -32, 0, "base"), new CustomPinDefinition("e", 20, 28, "emitter")],
+            DefaultParameters: new Dictionary<string, double> { ["is_amps"] = 1.43e-14, ["bf"] = 255.0, ["vaf_volts"] = 74.0 },
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.SpiceModelCard,
+                "MMBT2222A",
+                ".MODEL MMBT2222A NPN(IS=1.43e-14 BF=255 NF=1.0 VAF=74 IKF=0.285 RB=10 RC=0.3 RE=0.2 CJE=22p CJC=7.3p TF=411p XTF=3 VTF=1.7 ITF=0.6 TR=46n XTB=1.5)"),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.vdmos.si2302",
+            Name: "Si2302 Logic-Level NMOS",
+            Category: "Foundation MOSFETs",
+            Description: "20V 2.8A SOT-23 logic-level N-channel power VDMOS (VTO=0.85V, Rds(on)~45mOhm).",
+            BaseDeviceKindId: "spice.vdmos",
+            SpicePrefix: "M",
+            SymbolStyle: "nmos",
+            Pins: [new CustomPinDefinition("d", 20, -28, "drain"), new CustomPinDefinition("g", -32, 0, "gate"), new CustomPinDefinition("s", 20, 28, "source")],
+            DefaultParameters: new Dictionary<string, double> { ["vto_volts"] = 0.85, ["kp_a_per_v2"] = 12.0, ["rd_ohms"] = 0.035, ["rs_ohms"] = 0.01 },
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.SpiceModelCard,
+                "SI2302",
+                ".MODEL SI2302 VDMOS(VTO=0.85 KP=12.0 LAMBDA=0.02 RD=0.035 RS=0.01 RG=3.0 CGS=240p CGDMAX=220p CGDMIN=35p A=0.8 IS=1e-12 CJO=180p BV=22)"),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.subckt.tl431",
+            Name: "TL431 Precision Shunt Ref",
+            Category: "Foundation Subcircuits",
+            Description: "Programmable 2.495V precision shunt regulator macromodel (ref, anode, cathode).",
+            BaseDeviceKindId: "spice.subckt",
+            SpicePrefix: "X",
+            SymbolStyle: "ic_box",
+            Pins:
+            [
+                new CustomPinDefinition("ref", -40, 0, "input"),
+                new CustomPinDefinition("anode", 0, 20, "ground"),
+                new CustomPinDefinition("cathode", 40, 0, "output")
+            ],
+            DefaultParameters: new Dictionary<string, double>(),
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.Subcircuit,
+                "TL431_MACRO",
+                """
+                .SUBCKT TL431_MACRO ref anode cathode
+                  Vref vref_int anode DC 2.495
+                  Rin ref anode 1Meg
+                  Gshunt cathode anode VALUE={LIMIT(0.5*(V(ref,anode)-2.495), 0, 0.1)}
+                  Rleak cathode anode 100k
+                .ENDS TL431_MACRO
+                """),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.subckt.ne5532",
+            Name: "NE5532 Audio Op-Amp",
+            Category: "Foundation Subcircuits",
+            Description: "Low-noise bipolar audio operational amplifier macromodel (Aol=100dB, GBW=10MHz, Rout=25 Ohm).",
+            BaseDeviceKindId: "spice.subckt",
+            SpicePrefix: "X",
+            SymbolStyle: "opamp",
+            Pins:
+            [
+                new CustomPinDefinition("inp", -40, -20, "input_pos"),
+                new CustomPinDefinition("inn", -40, 20, "input_neg"),
+                new CustomPinDefinition("out", 40, 0, "output")
+            ],
+            DefaultParameters: new Dictionary<string, double>(),
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.Subcircuit,
+                "NE5532_MACRO",
+                """
+                .SUBCKT NE5532_MACRO inp inn out
+                  Rin inp inn 300k
+                  E1 int 0 inp inn 100000
+                  Rp int pole 10k
+                  Cp pole 0 15.915n
+                  Ebuf drv 0 pole 0 1.0
+                  Rout drv out 25
+                .ENDS NE5532_MACRO
+                """),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.subckt.lm317",
+            Name: "LM317 Adjustable Regulator",
+            Category: "Foundation Subcircuits",
+            Description: "1.25V-reference adjustable positive linear voltage regulator macromodel (vin, adj, vout).",
+            BaseDeviceKindId: "spice.subckt",
+            SpicePrefix: "X",
+            SymbolStyle: "ic_box",
+            Pins:
+            [
+                new CustomPinDefinition("vin", -40, 0, "input"),
+                new CustomPinDefinition("adj", 0, 20, "control"),
+                new CustomPinDefinition("vout", 40, 0, "output")
+            ],
+            DefaultParameters: new Dictionary<string, double>(),
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.Subcircuit,
+                "LM317_MACRO",
+                """
+                .SUBCKT LM317_MACRO vin adj vout
+                  Rin vin adj 100k
+                  Vref ref_hi adj DC 1.25
+                  Ereg drv 0 ref_hi 0 1.0
+                  Rout drv vout 0.05
+                .ENDS LM317_MACRO
+                """),
             IsBuiltIn: true)
     ];
 }

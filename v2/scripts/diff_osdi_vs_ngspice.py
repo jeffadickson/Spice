@@ -262,7 +262,7 @@ print v(d)
         check("OSDI MOS .NOISE onoise_rms", on8_v2, parse_ngspice_scalar(r8_ng, "onoise_total"), 1e-12, 1e-2)
 
         # 9. Tiny Tapeout IHP SG13G2 style: multi-OSDI .control pre_osdi + implicit .MODEL + N-prefix + m=2 ($mfactor)
-        d9_v2 = f"""IHP SG13G2 Style Multi-OSDI N-Device
+        d9_ihp_v2 = f"""IHP SG13G2 Style Multi-OSDI N-Device
 .control
 pre_osdi "{diode_osdi}"
 pre_osdi "{mos_osdi}"
@@ -276,7 +276,7 @@ N1 d g 0 0 sg13_lv_nmos m=2
 .OP
 .END
 """
-        d9_ng = """ngspice MOSFET Level-1 m=2 Reference
+        d9_ihp_ng = """ngspice MOSFET Level-1 m=2 Reference
 .MODEL MREF NMOS(LEVEL=1 VTO=0.7 KP=1e-4 LAMBDA=0.02)
 Vdd vdd 0 DC 5
 Vg g 0 DC 2.0
@@ -288,9 +288,144 @@ print v(d)
 .endc
 .END
 """
+        r9_ihp_v2, _ = run_spice_v2(cli_path, d9_ihp_v2)
+        r9_ihp_ng = run_ngspice(d9_ihp_ng)
+        check("OSDI IHP SG13G2 pre_osdi N-dev m=2 OP", v2_op_signal(r9_ihp_v2, "v(d)"), parse_ngspice_scalar(r9_ihp_ng, "v(d)"), 5e-4, 2e-3)
+
+        # 10. va_bjt_gp.osdi: 4-terminal Gummel-Poon BJT (3-way node collapse + uncollapsed OP, AC, .NOISE vs. ngspice)
+        bjt_osdi = td_path / "va_bjt_gp.osdi"
+        ekv_osdi = td_path / "va_ekv.osdi"
+        run_openvaf(openvaf_bin, va_dir / "va_bjt_gp.va", bjt_osdi)
+        run_openvaf(openvaf_bin, va_dir / "va_ekv.va", ekv_osdi)
+        print(f"  [OK] Compiled {bjt_osdi.name} and {ekv_osdi.name} with OpenVAF-Reloaded")
+
+        d9_v2 = f"""OpenVAF BJT GP Collapsed (rb=rc=re=0)
+.OSDI "{bjt_osdi}"
+.MODEL QVA OSDI(model=va_bjt_gp is=1e-15 bf=120 vaf=100 rb=0 rc=0 re=0)
+Vcc vcc 0 DC 12
+Vb  b   0 DC 1.6 AC 1
+Rc  vcc c 2k
+Re  e   0 1k
+Q1  c b e 0 QVA
+.OP
+.END
+"""
+        d9_ng = """ngspice BJT GP (rb=rc=re=0)
+.MODEL QREF NPN(IS=1e-15 BF=120 VAF=100 RB=0 RC=0 RE=0)
+Vcc vcc 0 DC 12
+Vb  b   0 DC 1.6 AC 1
+Rc  vcc c 2k
+Re  e   0 1k
+Q1  c b e 0 QREF
+.control
+op
+print v(c) v(e)
+.endc
+.END
+"""
         r9_v2, _ = run_spice_v2(cli_path, d9_v2)
+        if any(tok in s.lower() for s in r9_v2["signals"] for tok in ("q1:bi", "q1:ci", "q1:ei")):
+            raise AssertionError(f"Expected 3-way BJT node collapse (rb=rc=re=0), got {r9_v2['signals']}")
         r9_ng = run_ngspice(d9_ng)
-        check("OSDI IHP SG13G2 pre_osdi N-dev m=2 OP", v2_op_signal(r9_v2, "v(d)"), parse_ngspice_scalar(r9_ng, "v(d)"), 5e-4, 2e-3)
+        check("OSDI BJT (rb=rc=re=0) OP v(c)", v2_op_signal(r9_v2, "v(c)"), parse_ngspice_scalar(r9_ng, "v(c)"), 5e-4, 2e-3)
+        check("OSDI BJT (rb=rc=re=0) OP v(e)", v2_op_signal(r9_v2, "v(e)"), parse_ngspice_scalar(r9_ng, "v(e)"), 5e-4, 2e-3)
+
+        d10_v2 = f"""OpenVAF BJT GP Uncollapsed (rb=50,rc=20,re=5)
+.OSDI "{bjt_osdi}"
+.MODEL QVA OSDI(model=va_bjt_gp is=1e-15 bf=120 vaf=100 rb=50 rc=20 re=5 cje=2p cjc=1p tf=0.3n)
+Vcc vcc 0 DC 12
+Vb  b   0 DC 1.6 AC 1
+Rc  vcc c 2k
+Re  e   0 1k
+Q1  c b e 0 QVA
+.OP
+.END
+"""
+        d10_ng = """ngspice BJT GP Uncollapsed
+.MODEL QREF NPN(IS=1e-15 BF=120 VAF=100 RB=50 RC=20 RE=5 CJE=2p CJC=1p TF=0.3n)
+Vcc vcc 0 DC 12
+Vb  b   0 DC 1.6 AC 1
+Rc  vcc c 2k
+Re  e   0 1k
+Q1  c b e 0 QREF
+.control
+op
+print v(c) v(e)
+.endc
+.END
+"""
+        r10_v2, _ = run_spice_v2(cli_path, d10_v2)
+        for node_tok in ("q1:bi", "q1:ci", "q1:ei"):
+            if not any(node_tok in s.lower() for s in r10_v2["signals"]):
+                raise AssertionError(f"Expected uncollapsed {node_tok}, got {r10_v2['signals']}")
+        r10_ng = run_ngspice(d10_ng)
+        check("OSDI BJT (rb/rc/re) OP v(c)", v2_op_signal(r10_v2, "v(c)"), parse_ngspice_scalar(r10_ng, "v(c)"), 5e-4, 2e-3)
+
+        d10_ac_v2 = d10_v2.replace(".OP", ".AC LIN 1 1e6 1e6")
+        d10_ac_ng = d10_ng.replace(".control\nop\nprint v(c) v(e)\n.endc",
+                                   ".control\nac lin 1 1e6 1e6\nlet m = mag(v(c))\nprint m\n.endc")
+        _, rows10 = run_spice_v2(cli_path, d10_ac_v2)
+        r10_ac_ng = run_ngspice(d10_ac_ng)
+        v2_mag10 = math.hypot(float(rows10[0]["v(c)_re"]), float(rows10[0]["v(c)_im"]))
+        check("OSDI BJT AC |v(c)| 1MHz", v2_mag10, parse_ngspice_scalar(r10_ac_ng, "m"), 5e-3, 1e-2)
+
+        d10_n_v2 = d10_v2.replace(".OP", ".NOISE V(c) Vb DEC 10 1e3 1e5")
+        d10_n_ng = d10_ng.replace(".control\nop\nprint v(c) v(e)\n.endc",
+                                  ".control\nnoise v(c) Vb dec 10 1e3 1e5\nsetplot noise2\nprint onoise_total\n.endc")
+        r10_n_v2, _ = run_spice_v2(cli_path, d10_n_v2)
+        r10_n_ng = run_ngspice(d10_n_ng)
+        on10_v2, _ = v2_noise_rms(r10_n_v2)
+        check("OSDI BJT .NOISE onoise_rms", on10_v2, parse_ngspice_scalar(r10_n_ng, "onoise_total"), 1e-12, 2e-2)
+
+        # 9. va_ekv.osdi: EKV 2.6 continuous all-region MOSFET (weak/moderate/strong inversion + node collapse + noise)
+        def ekv_analytic_ids(vg: float, vd: float, vs: float = 0.0, vto: float = 0.5, kp: float = 1.5e-4,
+                             gamma: float = 0.5, phi: float = 0.7, lam: float = 0.05, w: float = 10e-6,
+                             l: float = 1e-6, temp_k: float = 300.15) -> float:
+            vt = 1.38064852e-23 * temp_k / 1.6021766208e-19
+            vg_p = vg - vto + phi + gamma * math.sqrt(phi)
+            vp = (vg_p - phi - gamma * (math.sqrt(vg_p + 0.25 * gamma * gamma) - 0.5 * gamma)) if vg_p > 0.0 else -phi
+            n_s = 1.0 + gamma / (2.0 * math.sqrt(max(vp + phi, 0.05)))
+            ispec = 2.0 * n_s * kp * (w / l) * vt * vt
+            uf = (vp - vs) / (2.0 * vt)
+            ur = (vp - vd) / (2.0 * vt)
+            qf = uf if uf > 35.0 else (math.exp(uf) if uf < -35.0 else math.log1p(math.exp(uf)))
+            qr = ur if ur > 35.0 else (math.exp(ur) if ur < -35.0 else math.log1p(math.exp(ur)))
+            return ispec * ((qf * qf + qf) - (qr * qr + qr)) * (1.0 + lam * abs(vd - vs))
+
+        for label, vg_bias in (("weak-inv Vg=0.35V", 0.35), ("moderate-inv Vg=0.60V", 0.60), ("strong-inv Vg=1.50V", 1.50)):
+            d_ekv = f"""OpenVAF EKV 2.6 {label}
+.OSDI "{ekv_osdi}"
+.MODEL MEKV OSDI(model=va_ekv vto=0.5 kp=1.5e-4 gamma=0.5 phi=0.7 lambda=0.05 w=10u l=1u rd=0 rs=0)
+Vdd d 0 DC 1.8
+Vg  g 0 DC {vg_bias}
+M1  d g 0 0 MEKV
+.OP
+.END
+"""
+            r_ekv, _ = run_spice_v2(cli_path, d_ekv)
+            if any("m1:di" in s.lower() or "m1:si" in s.lower() for s in r_ekv["signals"]):
+                raise AssertionError(f"Expected EKV rd=rs=0 collapse, got {r_ekv['signals']}")
+            ids_v2 = -v2_op_signal(r_ekv, "i(vdd)")
+            ids_ref = ekv_analytic_ids(vg_bias, 1.8)
+            check(f"OSDI EKV {label} Ids", ids_v2, ids_ref, 1e-10, 1e-4)
+
+        d_ekv_n = f"""OpenVAF EKV 2.6 Uncollapsed Noise
+.OSDI "{ekv_osdi}"
+.MODEL MEKV OSDI(model=va_ekv vto=0.5 kp=1.5e-4 gamma=0.5 phi=0.7 lambda=0.05 w=10u l=1u rd=25 rs=15)
+Vdd vdd 0 DC 3.3
+Vg  g   0 DC 1.5 AC 1
+Rd  vdd d 1k
+M1  d g 0 0 MEKV
+.NOISE V(d) Vg DEC 10 1e3 1e5
+.END
+"""
+        r_ekv_n, _ = run_spice_v2(cli_path, d_ekv_n)
+        if not (any("m1:di" in s.lower() for s in r_ekv_n["signals"]) and any("m1:si" in s.lower() for s in r_ekv_n["signals"])):
+            raise AssertionError(f"Expected EKV uncollapsed m1:di and m1:si, got {r_ekv_n['signals']}")
+        on_ekv, in_ekv = v2_noise_rms(r_ekv_n)
+        if not (math.isfinite(on_ekv) and on_ekv > 1e-7 and math.isfinite(in_ekv) and in_ekv > 1e-7):
+            raise AssertionError(f"Unexpected EKV noise RMS: on={on_ekv}, in={in_ekv}")
+        print(f"  [PASS] {'OSDI EKV (rd=25,rs=15) .NOISE':38s}  onoise={on_ekv:.6e}  inoise={in_ekv:.6e}")
 
     print("ALL OpenVAF OSDI 0.4 differential checks vs. ngspice PASSED!")
     return 0

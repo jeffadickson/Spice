@@ -1,0 +1,158 @@
+`include "disciplines.vams"
+`include "constants.vams"
+
+// Qualification Verilog-A 4-Terminal Gummel-Poon NPN BJT for Spice V2 OSDI 0.4 differential testing vs. ngspice.
+// Exercises: 3-way node collapsing (rc/rb/re -> ci/bi/ei), dual $limit("pnjlim"),
+// Early voltage (vaf/var), high-injection knee (ikf), depletion & diffusion ddt(Q),
+// $simparam("gmin"), thermal (rb/rc/re) + shot (ic/ib) white_noise, and flicker_noise.
+module va_bjt_gp(c, b, e, s);
+  inout c, b, e, s;
+  electrical c, b, e, s, ci, bi, ei;
+
+  parameter real is  = 1.0e-16 from (0:inf);
+  parameter real bf  = 100.0   from (0:inf);
+  parameter real br  = 1.0     from (0:inf);
+  parameter real nf  = 1.0     from (0:inf);
+  parameter real nr  = 1.0     from (0:inf);
+  parameter real vaf = 0.0     from [0:inf);
+  parameter real var = 0.0     from [0:inf);
+  parameter real ikf = 0.0     from [0:inf);
+  parameter real ikr = 0.0     from [0:inf);
+  parameter real rb  = 0.0     from [0:inf);
+  parameter real rc  = 0.0     from [0:inf);
+  parameter real re  = 0.0     from [0:inf);
+  parameter real cje = 0.0     from [0:inf);
+  parameter real vje = 0.75    from (0:inf);
+  parameter real mje = 0.33    from [0:1);
+  parameter real tf  = 0.0     from [0:inf);
+  parameter real cjc = 0.0     from [0:inf);
+  parameter real vjc = 0.75    from (0:inf);
+  parameter real mjc = 0.33    from [0:1);
+  parameter real tr  = 0.0     from [0:inf);
+  parameter real cjs = 0.0     from [0:inf);
+  parameter real vjs = 0.75    from (0:inf);
+  parameter real mjs = 0.0     from [0:1);
+  parameter real kf  = 0.0     from [0:inf);
+  parameter real af  = 1.0     from (0:inf);
+
+  real vt, nfvt, nrvt, vcrit_f, vcrit_r, gmin;
+  real vbe, vbc, vcs, argf, argr, ifwd, irev;
+  real q1_inv, q1, q2, qb, ict, ibf, ibr, ib_tot;
+  real qbe, qbc, qcs;
+
+  analog begin
+    vt   = $vt;
+    nfvt = nf * vt;
+    nrvt = nr * vt;
+    gmin = $simparam("gmin", 1.0e-12);
+
+    vcrit_f = nfvt * ln(nfvt / (1.4142135623730951 * is));
+    vcrit_r = nrvt * ln(nrvt / (1.4142135623730951 * is));
+    vbe = $limit(V(bi, ei), "pnjlim", nfvt, vcrit_f);
+    vbc = $limit(V(bi, ci), "pnjlim", nrvt, vcrit_r);
+    vcs = V(ci, s);
+
+    argf = vbe / nfvt;
+    if (argf > 40.0)
+      ifwd = is * (exp(40.0) * (1.0 + argf - 40.0) - 1.0);
+    else if (argf < -80.0)
+      ifwd = -is;
+    else
+      ifwd = is * (exp(argf) - 1.0);
+
+    argr = vbc / nrvt;
+    if (argr > 40.0)
+      irev = is * (exp(40.0) * (1.0 + argr - 40.0) - 1.0);
+    else if (argr < -80.0)
+      irev = -is;
+    else
+      irev = is * (exp(argr) - 1.0);
+
+    // Gummel-Poon base charge factor qb (Early effect + high-level injection)
+    q1_inv = 1.0;
+    if (vaf > 0.0) q1_inv = q1_inv - vbc / vaf;
+    if (var > 0.0) q1_inv = q1_inv - vbe / var;
+    if (q1_inv < 0.05) q1_inv = 0.05;
+    q1 = 1.0 / q1_inv;
+
+    q2 = 0.0;
+    if (ikf > 0.0) q2 = q2 + ifwd / ikf;
+    if (ikr > 0.0) q2 = q2 + irev / ikr;
+
+    if (q2 > 0.0)
+      qb = 0.5 * q1 * (1.0 + sqrt(1.0 + 4.0 * q2));
+    else
+      qb = q1;
+
+    ict = (ifwd - irev) / qb;
+    ibf = ifwd / bf;
+    ibr = irev / br;
+    ib_tot = ibf + ibr;
+
+    I(ci, ei) <+ ict;
+    I(bi, ei) <+ ibf + gmin * vbe;
+    I(bi, ci) <+ ibr + gmin * vbc;
+    I(ci, s)  <+ gmin * vcs;
+
+    // Depletion and diffusion charges
+    if (cje > 0.0 || tf > 0.0) begin
+      if (vbe < 0.5 * vje)
+        qbe = cje * vje / (1.0 - mje) * (1.0 - pow(1.0 - vbe / vje, 1.0 - mje)) + tf * ifwd;
+      else
+        qbe = cje * vje / (1.0 - mje) * (1.0 - pow(0.5, 1.0 - mje))
+              + cje * pow(0.5, -mje) * (vbe - 0.5 * vje)
+              + 0.5 * cje * mje / vje * pow(0.5, -mje - 1.0) * (vbe - 0.5 * vje) * (vbe - 0.5 * vje)
+              + tf * ifwd;
+      I(bi, ei) <+ ddt(qbe);
+    end
+
+    if (cjc > 0.0 || tr > 0.0) begin
+      if (vbc < 0.5 * vjc)
+        qbc = cjc * vjc / (1.0 - mjc) * (1.0 - pow(1.0 - vbc / vjc, 1.0 - mjc)) + tr * irev;
+      else
+        qbc = cjc * vjc / (1.0 - mjc) * (1.0 - pow(0.5, 1.0 - mjc))
+              + cjc * pow(0.5, -mjc) * (vbc - 0.5 * vjc)
+              + 0.5 * cjc * mjc / vjc * pow(0.5, -mjc - 1.0) * (vbc - 0.5 * vjc) * (vbc - 0.5 * vjc)
+              + tr * irev;
+      I(bi, ci) <+ ddt(qbc);
+    end
+
+    if (cjs > 0.0) begin
+      if (mjs == 0.0)
+        qcs = cjs * vcs;
+      else if (-vcs < 0.5 * vjs)
+        qcs = -cjs * vjs / (1.0 - mjs) * (1.0 - pow(1.0 + vcs / vjs, 1.0 - mjs));
+      else
+        qcs = cjs * vcs;
+      I(ci, s) <+ ddt(qcs);
+    end
+
+    // Collapsible parasitic terminal resistances
+    if (rb > 0.0) begin
+      I(b, bi) <+ V(b, bi) / rb;
+      I(b, bi) <+ white_noise(4.0 * `P_K * $temperature / rb, "thermal_rb");
+    end else begin
+      V(b, bi) <+ 0.0;
+    end
+
+    if (rc > 0.0) begin
+      I(c, ci) <+ V(c, ci) / rc;
+      I(c, ci) <+ white_noise(4.0 * `P_K * $temperature / rc, "thermal_rc");
+    end else begin
+      V(c, ci) <+ 0.0;
+    end
+
+    if (re > 0.0) begin
+      I(e, ei) <+ V(e, ei) / re;
+      I(e, ei) <+ white_noise(4.0 * `P_K * $temperature / re, "thermal_re");
+    end else begin
+      V(e, ei) <+ 0.0;
+    end
+
+    // Shot and flicker noise
+    I(ci, ei) <+ white_noise(2.0 * `P_Q * abs(ict), "shot_ic");
+    I(bi, ei) <+ white_noise(2.0 * `P_Q * abs(ib_tot), "shot_ib");
+    if (kf > 0.0)
+      I(bi, ei) <+ flicker_noise(kf * pow(abs(ib_tot), af), 1.0, "flicker_ib");
+  end
+endmodule

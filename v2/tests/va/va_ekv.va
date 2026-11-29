@@ -1,0 +1,91 @@
+`include "disciplines.vams"
+`include "constants.vams"
+
+// Qualification Verilog-A EKV 2.6 Continuous Charge-Based NMOS for Spice V2 OSDI 0.4.
+// Exercises: all-region C-infinity weak/moderate/strong inversion, body-referenced Vp,
+// collapsible rd/rs nodes, overlap Cgs/Cgd, $simparam("gmin"), and EKV channel thermal noise.
+module va_ekv(d, g, s, b);
+  inout d, g, s, b;
+  electrical d, g, s, b, di, si;
+
+  parameter real vto    = 0.5     from (-inf:inf);
+  parameter real kp     = 1.5e-4  from (0:inf);
+  parameter real gamma  = 0.5     from [0:inf);
+  parameter real phi    = 0.7     from (0.1:inf);
+  parameter real lambda = 0.05    from [0:inf);
+  parameter real w      = 10.0e-6 from (0:inf);
+  parameter real l      = 1.0e-6  from (0:inf);
+  parameter real rd     = 0.0     from [0:inf);
+  parameter real rs     = 0.0     from [0:inf);
+  parameter real cgs    = 0.0     from [0:inf);
+  parameter real cgd    = 0.0     from [0:inf);
+
+  real vt, vg, vd, vs, vg_prime, vp, n_slope, ispec;
+  real uf, ur, qf, qr, if_norm, ir_norm, ids, gmin, g_noise;
+
+  analog begin
+    vt   = $vt;
+    gmin = $simparam("gmin", 1.0e-12);
+
+    vg = V(g, b);
+    vd = V(di, b);
+    vs = V(si, b);
+
+    // Smooth body-referenced pinch-off voltage Vp (EKV 2.6 Eq. 20)
+    vg_prime = vg - vto + phi + gamma * sqrt(phi);
+    if (vg_prime > 0.0)
+      vp = vg_prime - phi - gamma * (sqrt(vg_prime + 0.25 * gamma * gamma) - 0.5 * gamma);
+    else
+      vp = -phi;
+
+    n_slope = 1.0 + gamma / (2.0 * sqrt(max(vp + phi, 0.05)));
+    ispec   = 2.0 * n_slope * kp * (w / l) * vt * vt;
+
+    // Continuous normalized forward & reverse inversion charges via softplus ln(1 + exp(u))
+    uf = (vp - vs) / (2.0 * vt);
+    if (uf > 35.0)
+      qf = uf;
+    else if (uf < -35.0)
+      qf = exp(uf);
+    else
+      qf = ln(1.0 + exp(uf));
+
+    ur = (vp - vd) / (2.0 * vt);
+    if (ur > 35.0)
+      qr = ur;
+    else if (ur < -35.0)
+      qr = exp(ur);
+    else
+      qr = ln(1.0 + exp(ur));
+
+    if_norm = qf * qf + qf;
+    ir_norm = qr * qr + qr;
+
+    ids = ispec * (if_norm - ir_norm) * (1.0 + lambda * abs(vd - vs));
+
+    I(di, si) <+ ids + gmin * (vd - vs);
+    I(di, b)  <+ gmin * vd;
+    I(si, b)  <+ gmin * vs;
+
+    if (cgs > 0.0) I(g, si) <+ ddt(cgs * V(g, si));
+    if (cgd > 0.0) I(g, di) <+ ddt(cgd * V(g, di));
+
+    if (rd > 0.0) begin
+      I(d, di) <+ V(d, di) / rd;
+      I(d, di) <+ white_noise(4.0 * `P_K * $temperature / rd, "thermal_rd");
+    end else begin
+      V(d, di) <+ 0.0;
+    end
+
+    if (rs > 0.0) begin
+      I(s, si) <+ V(s, si) / rs;
+      I(s, si) <+ white_noise(4.0 * `P_K * $temperature / rs, "thermal_rs");
+    end else begin
+      V(s, si) <+ 0.0;
+    end
+
+    // EKV charge-based channel thermal noise conductance: beta * |Q_inv| -> (2/3) * n * ispec / vt * (qf + qr)
+    g_noise = (2.0 / 3.0) * (ispec / vt) * (qf + qr);
+    I(di, si) <+ white_noise(4.0 * `P_K * $temperature * g_noise, "thermal_ekv");
+  end
+endmodule

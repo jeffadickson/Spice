@@ -55,8 +55,8 @@ public sealed class SliceCLibraryAndModelPacksTests
         var store = new ComponentLibraryStore();
         var all = store.ListAll();
 
-        // Expanded curated foundation packs across all 6 categories (34+ built-in parts).
-        Assert.True(all.Count >= 34, $"Expected at least 34 built-in foundation parts, got {all.Count}.");
+        // Expanded curated foundation packs across all 6 categories (40+ built-in parts).
+        Assert.True(all.Count >= 40, $"Expected at least 40 built-in foundation parts, got {all.Count}.");
 
         // Backward compatibility: all original 9 foundation IDs remain present.
         string[] legacyIds =
@@ -375,6 +375,46 @@ public sealed class SliceCLibraryAndModelPacksTests
         var s1Sample = xfmrRes.ComplexData!.SignalValues["v(s1)"][0];
         var vs1 = double.Hypot(s1Sample.Real, s1Sample.Imaginary);
         Assert.InRange(vs1, 9.0, 10.1);
+
+        // 9. LM317 adjustable regulator (R1=240 Ohm, R2=480 Ohm => Vout = 1.25 * (1 + 480/240) = 3.75 V)
+        var lm317Doc = new SchematicDocument(
+            "2.1", "lm317_3v75",
+            new SchematicSheet(
+                "root", "LM317 3.75V",
+                [
+                    new PlacedComponent("Vin", "spice.vsrc", 60, 140, 90, new Dictionary<string, double> { ["dc_volts"] = 10.0 }),
+                    new PlacedComponent("U1", "spice.subckt", 220, 140, 0, new Dictionary<string, double>(), LibraryPartId: "foundation.subckt.lm317"),
+                    new PlacedComponent("R1", "spice.resistor", 320, 180, 90, new Dictionary<string, double> { ["ohms"] = 240.0 }),
+                    new PlacedComponent("R2", "spice.resistor", 320, 260, 90, new Dictionary<string, double> { ["ohms"] = 480.0 })
+                ],
+                [
+                    new WireNet("vin", [new PinRef("Vin", "p"), new PinRef("U1", "vin")]),
+                    new WireNet("vout", [new PinRef("U1", "vout"), new PinRef("R1", "p")]),
+                    new WireNet("adj", [new PinRef("U1", "adj"), new PinRef("R1", "n"), new PinRef("R2", "p")]),
+                    new WireNet("GND", [new PinRef("Vin", "n"), new PinRef("R2", "n")], IsGlobalGround: true)
+                ]));
+        var lm317Res = await SimulateSchematicDeckAsync(backend, lib, lm317Doc);
+        Assert.Equal(RunTerminalStatus.Succeeded, lm317Res.Status);
+        Assert.InRange(lm317Res.RealData!.SignalValues["v(vout)"][0], 3.70, 3.80);
+
+        // 10. TL431 precision 2.495V shunt reference (ref tied to cathode)
+        var tl431Doc = new SchematicDocument(
+            "2.1", "tl431_2v5",
+            new SchematicSheet(
+                "root", "TL431 2.5V Shunt",
+                [
+                    new PlacedComponent("Vin", "spice.vsrc", 60, 140, 90, new Dictionary<string, double> { ["dc_volts"] = 10.0 }),
+                    new PlacedComponent("Rbias", "spice.resistor", 160, 140, 0, new Dictionary<string, double> { ["ohms"] = 1000.0 }),
+                    new PlacedComponent("U1", "spice.subckt", 280, 140, 0, new Dictionary<string, double>(), LibraryPartId: "foundation.subckt.tl431")
+                ],
+                [
+                    new WireNet("vin", [new PinRef("Vin", "p"), new PinRef("Rbias", "p")]),
+                    new WireNet("vref", [new PinRef("Rbias", "n"), new PinRef("U1", "ref"), new PinRef("U1", "cathode")]),
+                    new WireNet("GND", [new PinRef("Vin", "n"), new PinRef("U1", "anode")], IsGlobalGround: true)
+                ]));
+        var tl431Res = await SimulateSchematicDeckAsync(backend, lib, tl431Doc);
+        Assert.Equal(RunTerminalStatus.Succeeded, tl431Res.Status);
+        Assert.InRange(tl431Res.RealData!.SignalValues["v(vref)"][0], 2.48, 2.55);
     }
 
     [Fact]
