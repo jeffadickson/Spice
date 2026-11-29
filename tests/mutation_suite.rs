@@ -247,3 +247,6 @@ mod suite_configured_source_budget;
 
 #[path = "configured_interval_contracts.rs"]
 mod suite_configured_interval_contracts;
+
+#[path = "nonlinear_audit_displacement.rs"]
+mod suite_nonlinear_audit_displacement;

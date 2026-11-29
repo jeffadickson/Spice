@@ -1,0 +1,38 @@
+[DOCUMENT]
+TITLE: Nonlinear trapezoidal displacement-current audit contracts
+
+[REQUIREMENT]
+UID: AUDIT-TRAP-DISPLACEMENT-001
+STATUS: Draft
+TITLE: Differential endpoint charge across separate and integrated storage
+STATEMENT: >>>
+The independent nonlinear trapezoidal audit shall reconstruct constant-capacitance
+displacement as C times the change in differential terminal voltage divided by
+elapsed seconds. Explicit capacitors and diode-integrated capacitance shall both
+contribute that current in addition to endpoint-averaged diode conduction.
+<<<
+COMMENT: >>>
+Implementation: src/audit_configured.rs, nonlinear_trapezoidal.
+Verification: tests/nonlinear_audit_displacement.rs, independent Q=Cv and Shockley
+endpoint fixtures at nonzero positive/negative common mode, 64 Proptest cases
+seed 2026112908, exact mapped native mutations. No solver Jacobian/residual is
+used as the expected current. Evidence: docs/nonlinear-audit-displacement.md and
+evidence/nonlinear-audit-displacement.json.
+<<<
+
+[REQUIREMENT]
+UID: AUDIT-TRAP-DISPLACEMENT-002
+STATUS: Draft
+TITLE: Preserve checked KCL and unavailable nonlinear energy separately
+STATEMENT: >>>
+For the qualified supported nonlinear fixture, the audit shall report checked
+ampere-valued KCL at both physical terminals and reference node, detect a
+corrupted source current, and retain an explicit NotChecked nonlinear energy
+balance rather than implying complete energy qualification from successful KCL.
+<<<
+COMMENT: >>>
+Verification: separate/integrated capacitance positive controls, source-current
+perturbations, explicit reference-node identities and unavailable-energy status.
+Native/Meyer models, general nonlinear stored energy and arbitrary circuits are
+outside this finite qualification profile.
+<<<

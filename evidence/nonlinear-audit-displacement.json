@@ -1,0 +1,398 @@
+{
+  "checkpoint": "Nonlinear trapezoidal displacement-current audit",
+  "source_base": "e42db9ebee9951cf9a2844f5c61a053763ca262b",
+  "original_verification_base": "7fd8d746aa20ae90fc7d5b7c7587db15a913b814",
+  "original_artifact": "E:/Artifacts/Spice-nonlinear-audit-charge-20261129T123148Z",
+  "current_review_artifact": "E:\\Artifacts\\Spice-nonlinear-audit-review-20261129T145227Z",
+  "production_changed": false,
+  "audit_source_sha256": "07a822a30108b4942444805a2a9d02816cf3efdcdc5a498772ff9510f6c5ab62",
+  "test_sha256": "b82761079f13b3af9034abe82016cc03f371d9fe4bea68600fa180bff583abfd",
+  "frozen_audit_source_sha256": "c9d51444f48cc1bca2201ca5edbe2915bf9f8ad4cfbf715dc85216faee37d6ad",
+  "selected_prefix_equal": true,
+  "prefix_sha256": "840b326f9ee7751af6c89e5c9637df0304b073c9631de7619bb4a0307db37650",
+  "whole_diff_context_equal": false,
+  "context_limit": "Unselected SpiceDiode/JunctionStorage charge arm adds Result error propagation below selected prefix; all native mutation spans, source lines, replacements and changed diff lines match, whole diff context does not.",
+  "replay": {
+    "timeout": 0,
+    "missed": 0,
+    "originals": [
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED",
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED"
+        ],
+        "original_log_sha256": "b74068b283e7f08247412674dab5cd1853c3b33fd0132d027237dc4ff7d17aab",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_184_col_39.log",
+        "original_diff_sha256": "2caf51196e215853591a3460340d04b150755a67d06f096de1f8d05af55bc334",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_184_col_39.log",
+        "name": "src/audit_configured.rs:184:39: replace - with + in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "e6eb43432ed1edb9cf5f9dd37d59062a3b45094eb55837f5034c8c6f706d9cd4",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "3bd98803f451711138e210bbb2a50fdf974e89fc5b880810458672e58395246c"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED",
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED"
+        ],
+        "original_log_sha256": "7959cc68deb64e84ccb57dc22d3e7842c75deda55ec475e3f99945e3b3187cca",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_185_col_44.log",
+        "original_diff_sha256": "4fbe62918c793be6520ead40901070cf3aa88a3d36cf1091e14492661f8d1dd6",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_185_col_44.log",
+        "name": "src/audit_configured.rs:185:44: replace - with + in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "5c80afd9b1bf1ee2e9e94eae5ecdc234b5b417e5b638743506a51a23b8fb08b7",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "66455319ed755809f6bf1694777249a374393fe107889a88ba29ae14da114c0f"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED",
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED"
+        ],
+        "original_log_sha256": "ce6ef4f6e5912167dc6e4f18916f381be32628b0ef39e5aedd0fa860cd300047",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_187_col_13.log",
+        "original_diff_sha256": "10fbbf24be509b12e74ceea61687766de61a7ca385a9bb7a9b91c403e7c6bc2f",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_187_col_13.log",
+        "name": "src/audit_configured.rs:187:13: delete match arm Element::Capacitor{farads, ..} in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "6742486e4d7260b1b52a04608fec80625709c76967c4b4b15aee7423f1c3b3d4",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "b84585ba639939e5c04f07276585e9da4acb4e06b56e133b6638e95206c2228c"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED",
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED"
+        ],
+        "original_log_sha256": "683ae4d0bc68908c5c8b08c3b4a18ad6f0dc1011ac5ba7d125861914a6137342",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_187_col_61_001.log",
+        "original_diff_sha256": "3ff7e0dcb20a19caeca58454a7a9e8bcd5b4f0f18d2b6f7ddaf1228c59156f4a",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_187_col_61_001.log",
+        "name": "src/audit_configured.rs:187:61: replace * with / in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "b3571f7562f6ff160e3808a15d157cd443d8389c1eaeee8643d5d67f687dc4ab",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "76a3e7d225ac201caa988bc720a78bd26fab8282917c517df9ec8d3fecabcb3e"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED",
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED"
+        ],
+        "original_log_sha256": "d082e4c00e63cc042cb55b33b4dd601161dc939cb3be16b12b7f241fe41cea8c",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_187_col_61.log",
+        "original_diff_sha256": "1a3f867e1def4711a298f11ebda4f68dec92c3d867d2ef84f745219bb465e36f",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_187_col_61.log",
+        "name": "src/audit_configured.rs:187:61: replace * with + in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "893788b6d86d56ade2df56a41837dbefdf66395d659a795a8f24296bc87ab41b",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "eeb0eddead950acef952ec547e7ba2c184742171d6869326081a605bb1a5e3f6"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "c45439aa86182ee581fe4a2d2b45f3671cf2a0b39876b7de578f4cc2e341b36c",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_187_col_64_001.log",
+        "original_diff_sha256": "0b6ddd7787ea9d4573c90824ca447b10874ac6a41d95b7e87630c96ffbe9eba2",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_187_col_64_001.log",
+        "name": "src/audit_configured.rs:187:64: replace - with / in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "343bb78ca15aaffe406c63966c894f174460c687e73fb8efbf5084853f53cd91",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "d4492f2b9b2f5c50ca2208438b567021414d75edb87f44c0613d54b17eb9445f"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "c12d9bdc96d61f9be0eff000c214bde9a5eea46a0969049d49456fe8bd92f6b2",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_187_col_64.log",
+        "original_diff_sha256": "90b4b9d0107bf46cfc46c5e439591da74caf86b7d5fdf94c677fbf3d359c3a7b",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_187_col_64.log",
+        "name": "src/audit_configured.rs:187:64: replace - with + in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "b41a50282be25ceb0f8478073f6edea145c79efff1dbe0d3d889c3fabeb7a9ad",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "ba68c4ebed328bb77c0dff5a057cb29e74fc7080c97bd8852cb5cb7d0ad23446"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED",
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED"
+        ],
+        "original_log_sha256": "ee147cf27f7414e7024c1d30150f15a3f39eccea39a0db8b2c2b46a85213722e",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_187_col_69_001.log",
+        "original_diff_sha256": "dd82f5caa3489cb2d06869fdb34c2d7324ee2715e91e74928be61d197647cab3",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_187_col_69_001.log",
+        "name": "src/audit_configured.rs:187:69: replace / with * in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "5b34ec476eb6d8ca73b21e4bb17b7af0781ba29dd928c973eb436600a125c09b",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "53a52aea75d2016a53f993305a7b86a5d9cfc2e5c47dcd76263775dd7e49461a"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "9f12e0a2cbf8f38d386c49d4068ab2904a3683b12ca95026fe734c2453c47ae7",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_187_col_69.log",
+        "original_diff_sha256": "b3e426c57073a87037cef778ecf8a737df9ba76328e0fbea20b9f15f4142b6e9",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_187_col_69.log",
+        "name": "src/audit_configured.rs:187:69: replace / with % in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "64b00d2a21615ae9d31b8f8f3252cf7911faf5ee23c297f7b4073cdb4707e462",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "2000c00529b1b1d59d726a3464ef82dd1def47c980e482777df82dad157a67c6"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "f876670eecd93b59f1ee28bb368250351616a6436bd59a13b93f3668907f48a4",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_13.log",
+        "original_diff_sha256": "34af2ae4bed4b6d27aaee065960385f1cdc66a15e99b6d6c01f557c1762875ca",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_13.log",
+        "name": "src/audit_configured.rs:188:13: delete match arm Element::DiodeWithCapacitance{farads, ..} in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "6cc5a9bc535db17c5201d8130316cfbbaa9b00a1578d4dcb0a5e05d6e24b6c1f",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "42286ebef9b0f52876e19ef5b8c124abc5963aadcbf874e4eea555b328c752b7"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "4df3d0b31c5911e330a4cb8ba2345fc2a69f6890a91b07c67ada747683a53286",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_65.log",
+        "original_diff_sha256": "388138ea0cdc5033ba9355959955924145d7263d2001ab5423a5318e69aa82cf",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_65.log",
+        "name": "src/audit_configured.rs:188:65: replace += with -= in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "88313930fa1a120c359402c197cf83abe02762293aa60dcfde7e47dff0b21409",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "330fd8649c96f4b8d811e3806a1e4ac8a9f5f7692f9d34787bd53586177f397a"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "5768a0906e6fbd90b0f88e4f3a9f3e6146ee7ede7500c9da2756b5afc5219d01",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_65_001.log",
+        "original_diff_sha256": "538808377bf7c0ff1cedcf60517a949554603af3572c2bf0508451f68fd7a452",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_65_001.log",
+        "name": "src/audit_configured.rs:188:65: replace += with *= in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "7a67d9b6d2fa6ecd6bc961f889b506caba1bd9d6085d56fbe8ac00bda12d1d23",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "9e55f178c233d3239fc8b26a3e1ea158b355b3755cd558d031c39a1f08dff836"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "a5e644fa942f342b5542c246fa849db6bfd3fc4355e3cb846edb4f9c255e473c",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_73_001.log",
+        "original_diff_sha256": "5717c686c151854c15ab658f9b9ac92df192355a3aa0724d3b79d854e92da01d",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_73_001.log",
+        "name": "src/audit_configured.rs:188:73: replace * with / in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "800ba1cf5a3194c3a191faca67ee3bfc60016e4c30903a0b67c1da2066f66c4c",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "99b2dec3cb7b152085ebacc8dc53e2b80b9c62c197415e3ef602b2f5dde11082"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "83ed2042df1e60a2a7158ed05f83b93ff15563ae511920a4b6990cc40e53f719",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_73.log",
+        "original_diff_sha256": "4bda9016b4c11e00735949dab04a7b1e998ffab5ca6a12ae7872d984af16f0eb",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_73.log",
+        "name": "src/audit_configured.rs:188:73: replace * with + in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "d0a2cbcf10bf3588fba2e11904587094283cc0c2380a4c03bd0a31996a568caf",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "a07e0c99988077c57d226fb3f3e2c3023a0cffa4210bd938a51af96139fcf489"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "60dea52c68e580b54a9c0683bce3d18ad1f5bd8d6fa1a68bddebf514dd8a3814",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_76.log",
+        "original_diff_sha256": "cb8775f3503b47035c853485a6bc9e0064cd0b7c138b7812d81f938fdfda1cc0",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_76.log",
+        "name": "src/audit_configured.rs:188:76: replace - with + in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "9cf19b44044ba46cc872572b30df4e55681a2ad0feb3abaa875485548771b595",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "cb3e6057430d0bb5499356c18ee67673a339b477e58315d93a728080cef17134"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "51eb243ecf8adb16250bc51873e702d7468a39c11fef4659e3715855af4aeebf",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_81_001.log",
+        "original_diff_sha256": "88a14c8da9353c3811b8b76100237b40f8ce0352baa5a660c35221b9681b4027",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_81_001.log",
+        "name": "src/audit_configured.rs:188:81: replace / with * in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "181be4f994c64acc25822e6b0ae632d7381a424731815000ec8b860616178d1f",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "1ed04567a0fd527f7fc8dcc1e3049aa43ea7281e4b3da482ed199a3c138ca484"
+      },
+      {
+        "build_success": true,
+        "failed_tests": [
+          "test separate_and_integrated_charge_preserve_differential_bias_and_endpoint_kcl ... FAILED",
+          "test seeded_common_mode_and_charge_scales_obey_the_independent_endpoint_law ... FAILED"
+        ],
+        "original_log_sha256": "d772aa1e5c697cdaf4a47eacc2a8eb1bfb63f9b95495216072e0fff2d1cd2513",
+        "replay_log": "E:\\Artifacts\\Spice-nonlinear-audit-charge-20261129T123148Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_188_col_81.log",
+        "original_diff_sha256": "01030095c24c9ceb89efa6925a6207708cdbf938756068b7a2fd53368e40df28",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_188_col_81.log",
+        "name": "src/audit_configured.rs:188:81: replace / with % in nonlinear_trapezoidal",
+        "original_status": "MissedMutant",
+        "replay_log_sha256": "52ebe61f704d183954191a5721b2050520c9f1d02779e247ee74f9ce7e0af236",
+        "current_status": "CaughtMutant",
+        "replay_diff_sha256": "b63d6a8c8cd054b82fa40deca7ffa5d4eff39e43504f1959c7cf3707c51e8541"
+      }
+    ],
+    "unviable": 0,
+    "supplementary": 0,
+    "features": [
+      "mutation-suite"
+    ],
+    "caught": 17,
+    "framework": "cargo-mutants 27.1.0",
+    "test": "nonlinear_audit_displacement",
+    "original_missed": 17,
+    "profile": "mutants"
+  },
+  "baseline": {
+    "focused_pass": 3,
+    "property_cases": 64,
+    "historical_aggregate_pass": 768,
+    "current_library_pass": 63,
+    "historical_library_pass": 59,
+    "ignored": 7,
+    "current_aggregate_pass": 771,
+    "original_environment_seed": "2026112905",
+    "current_environment_seed": "2026112923",
+    "executables": [
+      {
+        "sha256": "3DF221D62D3E9FDEFC02B97E923E7452CD99182DF279912BD62C9B68C988BD21",
+        "source_root": "E:\\Artifacts\\Spice-nonlinear-audit-review-20261129T145227Z\\source",
+        "source_base": "e42db9ebee9951cf9a2844f5c61a053763ca262b",
+        "profile": "dev",
+        "features": [
+          "mutation-suite",
+          "intel-opencl"
+        ],
+        "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-20784408f2f066b6.exe",
+        "retained_copy": "E:\\Artifacts\\Spice-nonlinear-audit-review-20261129T145227Z\\baseline-binaries\\circuit_simulator-20784408f2f066b6.exe"
+      },
+      {
+        "sha256": "32F2E8FD0AF7403CF223832BA88E023A5700163E17BDC89C416726B0E4242B90",
+        "source_root": "E:\\Artifacts\\Spice-nonlinear-audit-review-20261129T145227Z\\source",
+        "source_base": "e42db9ebee9951cf9a2844f5c61a053763ca262b",
+        "profile": "dev",
+        "features": [
+          "mutation-suite",
+          "intel-opencl"
+        ],
+        "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-48b20f2cec339174.exe",
+        "retained_copy": "E:\\Artifacts\\Spice-nonlinear-audit-review-20261129T145227Z\\baseline-binaries\\mutation_suite-48b20f2cec339174.exe"
+      },
+      {
+        "sha256": "675C565FDBDCA29E649CD8A776BB67222B6CC795AE738420C62AF96BAD2B7C8B",
+        "source_root": "E:\\Artifacts\\Spice-nonlinear-audit-review-20261129T145227Z\\source",
+        "source_base": "e42db9ebee9951cf9a2844f5c61a053763ca262b",
+        "profile": "dev",
+        "features": [
+          "mutation-suite",
+          "intel-opencl"
+        ],
+        "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\nonlinear_audit_displacement-4ea37fcb90a070ec.exe",
+        "retained_copy": "E:\\Artifacts\\Spice-nonlinear-audit-review-20261129T145227Z\\baseline-binaries\\nonlinear_audit_displacement-4ea37fcb90a070ec.exe"
+      }
+    ],
+    "property_seed": "2026112908"
+  },
+  "coverage": {
+    "main_and_vendor": "unmeasured",
+    "lines_total": 170,
+    "percent": 54.70588235294118,
+    "lines_hit": 93,
+    "scope": "Only the independent displacement-current fixture; not cumulative coverage",
+    "branches": null,
+    "file": "src/audit_configured.rs"
+  },
+  "intel": {
+    "separate_UHD630_FP64_probe": "passed",
+    "original_routine": "passed",
+    "current_aggregate": "Actual Intel circuit and lifecycle tests included and passed",
+    "original_routine_tests": 15,
+    "provider_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+    "scope": "Routine provider/known-circuit evidence, not whole nonlinear fixture GPU qualification"
+  },
+  "strictdoc": {
+    "version": "0.30.4",
+    "documents": 150,
+    "unique_uids": 705
+  },
+  "frozen_epoch": {
+    "timeout": 12,
+    "total": 4411,
+    "missed": 684,
+    "disposition_index_gaps_before": 293,
+    "unviable": 55,
+    "source_and_293_inputs": "revalidated",
+    "pending": 0,
+    "configured_index_gaps_after": 21,
+    "caught": 3660,
+    "disposition_index_gaps_after": 276,
+    "unchanged": true
+  },
+  "limits": [
+    "Independent constructed endpoint states, not a new simulated deck",
+    "No new ngspice/default-deck agreement or performance claim",
+    "No production equation/tolerance/predicate change",
+    "No generalized nonlinear-energy/native/Meyer charge qualification",
+    "No formal IEEE/Dafny proof",
+    "No new long fuzz campaign; maintained property and negative checks executed",
+    "Peak/per-mutant binaries unavailable for the historical replay; native outcome/diff/log hashes retained",
+    "Original executable hashes captured before cleaning; current baseline copies also retained"
+  ]
+}

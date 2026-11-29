@@ -14,10 +14,7 @@ LOG execute but remain default-reference disagreements despite exact constitutiv
 checks on engine samples. SQRT now executes on LU/Faer with dependency-ordered graph seeding and explicit zero-boundary slope, but remains a default-reference disagreement. Read evidence/behavioral-source-graph-20261129.json. FD provider availability/setup remains open;
 incomplete SOI diagnostics are not passes. See raw E:/Artifacts/
 Spice-fifty-decks-20261129T124453Z and ignored work/fifty-deck-current.json.
-All bulk outputs stay on E:. Preserve main and the unrelated pending audit
-qualification files. The earlier nonlinear-audit mutation verification is
-completed_needs_review in its separate bookmark; do not mix its source or counts
-with this checkpoint. Frozen4411 outcomes remain unchanged.
+All bulk outputs stay on E:. Preserve main. The separate nonlinear-audit displacement checkpoint is documented in docs/nonlinear-audit-displacement.md and evidence/nonlinear-audit-displacement.json: seventeen mapped raw identities caught, independently reviewed with current-source baseline verification. It adds no new deck agreement; keep its counts separate. Frozen4411 outcomes remain unchanged.
 
 ---
 # Configured interval checkpoint — 2026-11-29
