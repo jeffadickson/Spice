@@ -46,6 +46,22 @@ fn effective(
     Ok(result)
 }
 
+/// Independently reconstruct flux-linkage change in volt-seconds.
+/// All incident signed mutual terms contribute, regardless of partner order
+/// or parallel nonlinear devices. No assembled charge matrix/residual is read.
+fn winding_flux_change(
+    circuit: &Circuit, previous: &[f64], state: &[f64], id: &str, henries: f64,
+) -> SimResult<f64> {
+    let mut flux_change = henries * (branch_current(circuit, state, id)?
+        - branch_current(circuit, previous, id)?);
+    for (first, second, mutual) in crate::mutual_inductance::pairs(circuit)? {
+        let other = if first == id { second } else if second == id { first } else { continue };
+        flux_change += mutual * (branch_current(circuit, state, other)?
+            - branch_current(circuit, previous, other)?);
+    }
+    Ok(flux_change)
+}
+
 /// Audit one accepted configured interval. BE includes numerical dissipation;
 /// linear trapezoidal uses midpoint voltage/current and exact quadratic storage
 /// differences. Source overrides are sampled at the same endpoints as the
@@ -123,13 +139,7 @@ pub fn configured_step(
                 farads * v * delta
             }
             Element::Inductor { henries, .. } => {
-                let di = branch_current(&effective, &state.values, e.id())?
-                    - branch_current(&effective, &previous.values, e.id())?;
-                let mut flux_change=henries*di;
-                for (first,second,m) in crate::mutual_inductance::pairs(&effective)? {
-                    let other=if first==e.id(){second}else if second==e.id(){first}else{continue};
-                    flux_change+=m*(branch_current(&effective,&state.values,other)?-branch_current(&effective,&previous.values,other)?);
-                }
+                let flux_change = winding_flux_change(&effective, &previous.values, &state.values, e.id(), *henries)?;
                 let expected = flux_change / h;
                 checks.retain(|c| c.id != format!("constraint:{}", e.id()));
                 checks.push(Check::measured(
@@ -189,8 +199,7 @@ fn nonlinear_trapezoidal(
             Element::SpiceDiode{model,..}|Element::JunctionStorage{model,..} =>
                 *current+=(independent_element_charge(element,*model,&state.values)?-independent_element_charge(element,*model,&previous.values)?)/h,
             Element::Inductor{henries,..} => {
-                let expected=henries*(branch_current(circuit,&state.values,element.id())?-
-                    branch_current(circuit,&previous.values,element.id())?)/h;
+                let expected=winding_flux_change(circuit,&previous.values,&state.values,element.id(),*henries)?/h;
                 checks.retain(|c|c.id!=format!("constraint:{}",element.id()));
                 let actual=0.5*v+0.5*old;
                 checks.push(Check::measured(format!("constraint:{}",element.id()),actual-expected,

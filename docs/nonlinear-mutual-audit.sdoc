@@ -1,0 +1,16 @@
+[DOCUMENT]
+TITLE: Coupled winding constraints in nonlinear trapezoidal auditing
+
+[REQUIREMENT]
+UID: AUDIT-TRAP-MUTUAL-001
+STATUS: Draft
+TITLE: Independently include every incident mutual flux change
+STATEMENT: >>>
+For supported fixed-step trapezoidal circuits containing ideal coupled windings and qualified nonlinear conduction, each winding voltage constraint shall compare mean endpoint differential volts with its complete flux-linkage change divided by elapsed seconds. Flux linkage shall include the winding's self term and every incident signed mutual term, independent of relation partner order and additive duplicate relationships. The independent audit shall not reuse the production residual or assembled charge matrix, shall retain existing dimensional tolerances, and shall reject a self-only contradictory voltage state even when every node satisfies KCL. Successful constraints shall not promote unavailable nonlinear stored-energy auditing into passing evidence.
+<<<
+COMMENT: >>>
+Implementation: audit_configured.rs winding_flux_change shared by the linear and nonlinear trapezoidal paths. Five compiled pre-fix tests in nonlinear_mutual_audit.rs fail, including both the correct physical state's false rejection and a contradictory state's false acceptance. The public LU/Faer current-ramp test initially fails specifically at the independent winding audit. Verification also exercises signed dyadic coupling and time scales, Proptest64 seed2026112910. Reviewed bounded evidence: ../evidence/nonlinear-mutual-audit.json and nonlinear-mutual-audit.md; all12selected new-helper mutations are caught, without changing frozen-original dispositions. Draft remains intentional for untested broader combinations. This is an audit correction, not an additional model family or original corpus-deck agreement.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: MODEL-MUTUAL-001

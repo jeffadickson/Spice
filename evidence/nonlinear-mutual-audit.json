@@ -1,0 +1,177 @@
+{
+  "artifact_root": "E:\\Artifacts\\Spice-mutual-flux-fix-20261129T175317Z",
+  "coverage": {
+    "scope": "Owned library via focused integration, not cumulative; main/vendor excluded",
+    "percent": 76,
+    "eligible": 175,
+    "covered": 133,
+    "file": "src/audit_configured.rs",
+    "branches": null
+  },
+  "audit_sha256": "a610c730cdc150c3a9276e19b607dae097c092df0736a65de2496efe851b4935",
+  "native": {
+    "bounds": {
+      "voltage_absolute": 1E-06,
+      "relative": 0.0001,
+      "current_absolute": 1E-09
+    },
+    "native_raw_sha256": "253c1a86e32c045e1db4d53782b9bf07f218aea3c92fea867761275dc5907d99",
+    "reference": "Authored equivalent Shockley law via native B source, VT1V. Not named diode conformance or original corpus gain",
+    "axis": "All native accepted coordinates; bracketed engine interpolation, no extrapolation or startup omission",
+    "state": "verified",
+    "rows": [
+      {
+        "failed": 0,
+        "backend": "lu",
+        "signals": [
+          "v(a)",
+          "v(b)",
+          "i(va)",
+          "i(vb)",
+          "i(l1)",
+          "i(l2)"
+        ],
+        "engine_samples": 21,
+        "compared": 198,
+        "maximum_absolute_difference": 2.3314683517128287E-15,
+        "native_coordinates": 33
+      },
+      {
+        "failed": 0,
+        "backend": "faer",
+        "signals": [
+          "v(a)",
+          "v(b)",
+          "i(va)",
+          "i(vb)",
+          "i(l1)",
+          "i(l2)"
+        ],
+        "engine_samples": 21,
+        "compared": 198,
+        "maximum_absolute_difference": 2.220446049250313E-15,
+        "native_coordinates": 33
+      }
+    ],
+    "excluded_attempts": [
+      "Read called with filename rather than contents",
+      "Read-only PowerShell Error variable collision; excluded-native-comparison-helper.json is invalid, not evidence"
+    ]
+  },
+  "baseline_executables": {
+    "engine_sha256": "59f2f4547ad361ac67f1d8a9931798d147e67c3ea8240f6173535e20303839e6",
+    "features": [
+      "mutation-suite",
+      "intel-opencl"
+    ],
+    "executables": [
+      {
+        "copy": "E:\\Artifacts\\Spice-mutual-flux-fix-20261129T175317Z/baseline-0.exe",
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-20784408f2f066b6.exe",
+        "sha256": "3a392baefb5c3a6909a80e3abc9200833c5575b733fec43295bb185d8e219f15"
+      },
+      {
+        "copy": "E:\\Artifacts\\Spice-mutual-flux-fix-20261129T175317Z/baseline-1.exe",
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-48b20f2cec339174.exe",
+        "sha256": "cdee1e1542e8b030c964054eadad579d1e156c36a88d708133eeefa5557183ce"
+      },
+      {
+        "copy": "E:\\Artifacts\\Spice-mutual-flux-fix-20261129T175317Z/baseline-2.exe",
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutual_inductance-10acd49f3f31f513.exe",
+        "sha256": "814cc8334b5520de4c007aaab4cbde9259faae166cef0ae16aca1701f682fadd"
+      },
+      {
+        "copy": "E:\\Artifacts\\Spice-mutual-flux-fix-20261129T175317Z/baseline-3.exe",
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\nonlinear_mutual_audit-a8604b74a829d418.exe",
+        "sha256": "dd597d0366504423e6508dd9e0412009880c68c68584aa2c1a930a7777564047"
+      }
+    ],
+    "profile": "dev",
+    "source_audit_sha256": "a610c730cdc150c3a9276e19b607dae097c092df0736a65de2496efe851b4935"
+  },
+  "mutation": {
+    "baseline": "Success",
+    "supplementary": 0,
+    "tool": "cargo-mutants27.1.0",
+    "timeout": 0,
+    "unviable": 0,
+    "profile": "mutants",
+    "scope": "New helper only; frozen-original dispositions unchanged",
+    "missed": 0,
+    "names": [
+      "src/audit_configured.rs:55:35: replace * with + in winding_flux_change",
+      "src/audit_configured.rs:55:35: replace * with / in winding_flux_change",
+      "src/audit_configured.rs:56:9: replace - with + in winding_flux_change",
+      "src/audit_configured.rs:56:9: replace - with / in winding_flux_change",
+      "src/audit_configured.rs:58:30: replace == with != in winding_flux_change",
+      "src/audit_configured.rs:58:62: replace == with != in winding_flux_change",
+      "src/audit_configured.rs:59:21: replace += with -= in winding_flux_change",
+      "src/audit_configured.rs:59:21: replace += with *= in winding_flux_change",
+      "src/audit_configured.rs:59:31: replace * with + in winding_flux_change",
+      "src/audit_configured.rs:59:31: replace * with / in winding_flux_change",
+      "src/audit_configured.rs:60:13: replace - with + in winding_flux_change",
+      "src/audit_configured.rs:60:13: replace - with / in winding_flux_change"
+    ],
+    "caught": 12,
+    "memory": "Two point observations, no caps/interventions. Peak and per-mutant executable hashes unavailable."
+  },
+  "red": {
+    "compiled_tests_failed": 5,
+    "compile_attempts_excluded": 2,
+    "production_sha256": "07a822a30108b4942444805a2a9d02816cf3efdcdc5a498772ff9510f6c5ab62",
+    "artifact": "E:/Artifacts/Spice-nonlinear-mutual-audit-20261129T165706Z",
+    "cause": "Mutual cross-flux omitted in nonlinear audit; correct state rejected and contradictory self-only state accepted"
+  },
+  "frozen": {
+    "matched_inputs": 293,
+    "config_inventory": {
+      "config.json": "f22206deb98fb9cc6b4f349b64b442660473697ccf6ad8540c3721c45b705e39",
+      "inventory.json": "508d6d350c84f6ae1ca832fdb97b36ae0f7292fb1f8d3005a61c3204583b8f52"
+    },
+    "source_clean": true,
+    "source_pin": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+    "framework_helper_sha256": "62c93a3b0a1adc5452e9b515ff606260729bbe117df6bc78b0bfd148f6ecde61",
+    "frozen_counts": "3660 caught / 684 missed / 12 timeout / 55 Unviable / 0 pending; unchanged"
+  },
+  "report_sha256": {
+    "helper-mutants/mutants.out/outcomes.json": "9e64e9f925f0afce7e55cdb6d757f67ea20c4199b92adb69b240c0c1b73e8e9f",
+    "baseline-executables.json": "d8f6658be69e33b636248e3cd2f390499fa4affef256b7941ef18181577b2bbd",
+    "helper-selected.json": "78fa6a2122ebe9436bf37611318074e45848c22bca0aa1c925d4031a5758bfbf",
+    "frozen-revalidation.json": "2fa9e56245c1a2da92dc96cf14174205376593fe592c3704179d008d7743fb44",
+    "tests.log": "7616bce13fd67a5fa9f3885d3e07ac93734e08c799603f520c04dcb621c05692",
+    "coverage/summary.json": "45aace918751992d8b67ebc25bd809a3ba56a8fea3a059d7789c468af9176576",
+    "native-comparison.json": "d08ee85d931609745d60589851a5b0cf623f33b310e4639549b9b05973c7c7fc"
+  },
+  "limits": [
+    "Nonlinear energy remains not_checked; no general model/convergence/Linux/performance/formal/GPU claim.",
+    "Initial native-helper filename/reserved-variable errors excluded; invalid JSON report is not evidence.",
+    "No Stryker or long fuzz campaign. New helper catches do not alter raw684MissedMutant."
+  ],
+  "green": {
+    "library_pass": 63,
+    "environment_seed": 2026112926,
+    "property_cases": 64,
+    "ignored": 7,
+    "aggregate_pass": 780,
+    "property_seed": 2026112910,
+    "existing_mutual_pass": 5,
+    "focused_pass": 5
+  },
+  "source_base": "c8b9bcc3631be0912323b32d5daffa0e126b4145",
+  "raw_disposition_gaps": 255,
+  "intel": {
+    "driver": "31.0.101.2141",
+    "routine_pass": 15,
+    "device": "UHD630",
+    "fp64_cases": 6,
+    "provider_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+    "seed": 18117,
+    "scope": "Routine real/complex/divider/lifecycle plus SpMV; not this whole nonlinear fixture"
+  },
+  "new_originals": 0,
+  "strictdoc": {
+    "documents": 152,
+    "unique_uids": 709,
+    "tool": "actual SDReader"
+  }
+}

@@ -1,3 +1,28 @@
+# Mutual-flux audit fix — 2026-11-29
+
+Read docs/nonlinear-mutual-audit.md/.sdoc and evidence/nonlinear-mutual-audit.json.
+The mixed coupled-winding/diode concern is confirmed and corrected: five compiled
+pre-fix tests fail, including false rejection of a correct state and false pass
+of balanced-KCL self-only voltages. Shared winding_flux_change now includes all
+incident signed mutual terms in both trapezoidal audit paths. Energy remains
+NotChecked for nonlinear profiles; product/reference bounds are unchanged.
+63 library +780 aggregate pass (7ignored), plus5existing mutual and5focused.
+Proptest64 seed2026112910; broad environment2026112926. Twelve new-helper native
+mutations caught, zero miss/timeout/unviable/supplementary; these are NOT further
+frozen-original catches. Scoped audit coverage133/175 lines76%, branches unknown.
+Before/after paired CLI requests fail/pass on LU/Faer. All6signals at33native
+coordinates agree in an authored equivalent-Shockley fixture (not a new original
+corpus gain). Baseline executable copies/hashes retained before coverage clean.
+Intel15routine +six UHD630FP64 cases pass; whole nonlinear GPU fixture untested.
+Raw E:/Artifacts/Spice-mutual-flux-fix-20261129T175317Z. Native comparison helper's
+filename/reserved-variable mistakes and invalid report are explicitly excluded.
+Frozen pin/config/inventory/helper/293inputs unchanged; disposition gaps255 and
+raw684MissedMutant unchanged. Continue remaining raw survivor groups from the
+live ledger; do not repeat this physical-audit concern or count new helper tests
+as original kills. Separate additional50 qualification is in c8b9bcc; old blocker
+implementation remains2/50 with48open. No new original-deck gain from this fix.
+
+---
 # Additional fifty-input qualification — 2026-11-29
 
 Read docs/additional-fifty-20261129.md and evidence/additional-fifty-20261129.json.

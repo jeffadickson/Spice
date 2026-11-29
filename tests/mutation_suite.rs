@@ -253,3 +253,6 @@ mod suite_nonlinear_audit_displacement;
 
 #[path = "nonlinear_audit_inductor_admission.rs"]
 mod suite_nonlinear_audit_inductor_admission;
+
+#[path = "nonlinear_mutual_audit.rs"]
+mod suite_nonlinear_mutual_audit;
