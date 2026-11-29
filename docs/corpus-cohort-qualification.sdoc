@@ -11,3 +11,17 @@ A newly selected compatibility cohort shall freeze unique original input identit
 COMMENT: >>>
 Selection and baseline evidence: thirty-decks-plan.md, ../compat/ngspice/thirty-decks-inventory.json, ../evidence/thirty-decks-baseline.json and ../evidence/thirty-decks-burndown.svg. Thirty original files are currently preparation-blocked; no implementation or numerical closure is asserted. RequestedCorpus retains executable/DLL/input hashes and source correspondence. Full behavior and performance gates remain open.
 <<<
+
+[REQUIREMENT]
+UID: QUAL-CORPUS-COHORT-002
+STATUS: Draft
+TITLE: Positive qualification must distinguish negative fixtures and implementation gains
+STATEMENT: >>>
+A numerical qualification report shall identify intentionally invalid input or output fixtures and shall not promote agreement of their projected physical circuit into a positive full-input compatibility count. Reports shall distinguish additional evidence for existing capabilities from repaired blockers, and byte-distinct related variants from additional physical model families. Superseded or incomplete scouting attempts and missing reference dependencies shall remain separately identifiable.
+<<<
+COMMENT: >>>
+Inferred reporting requirement from the additional-fifty-20261129 review. Manual review excludes BUG_718_SON/invalidNodes and BUG_971_SON/invalid_parameter, retaining their original screen outcomes. Fifty valid replacements/retained originals qualify numerically without changing the earlier 2/50 implementation count. Evidence: additional-fifty-20261129.md and ../evidence/additional-fifty-20261129.json. Automatic fixture-intent admission and complete reporting-output validation remain open; Draft is intentional.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: QUAL-CORPUS-COHORT-001

@@ -1,3 +1,25 @@
+# Additional fifty-input qualification — 2026-11-29
+
+Read docs/additional-fifty-20261129.md and evidence/additional-fifty-20261129.json.
+Fifty additional valid original byte identities qualify on LU/Faer:54 OP/DC/AC
+analyses,206 mapped signals,6338 signal-coordinate comparisons per backend.
+This is coverage of existing behavior, not fifty repaired blockers or model
+families. Earlier implementation cohort remains2/50 with48open in issue65.
+Two intentional invalid-output fixtures were excluded and replaced, retaining
+all original reports. RSpice48pass,1four-mismatch DC case,1unavailable reference;
+four missing-dependency mirror retries pass. Five originals agree on Intel GPU;
+UHD630 FP64 probe passes. No new transient/model/production code or coverage,
+mutation/property/fuzz run claimed. StrictDoc151documents708UIDs. Six timing
+cases retained: twelve-point BSRC DC pipeline353.42ms versus ngspice40.92ms;
+one native child per point is an important batching follow-up. RSpice timings
+include its fresh native comparison and are not a solver-speed ranking.
+Raw E:/Artifacts/Spice-next50-20261129T170449Z. The larger330-case scout was
+stopped deliberately; do not treat its running partial report as completed.
+Preserve pending nonlinear_mutual_audit tests and the frozen4411epoch. Continue
+shared behavioral/model blockers from issue65 without recounting these new
+coverage identities as implementation gains. Main and unrelated work preserved.
+
+---
 # Fifty-deck execution work — 2026-11-29
 
 Current user priority: get fifty additional original circuits running and agreeing.

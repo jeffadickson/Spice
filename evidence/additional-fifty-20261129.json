@@ -1,0 +1,1681 @@
+{
+  "cohort": "50 additional byte-distinct original inputs absent from prior 202 selection and bounded repository evidence; not 50 repaired blockers or model families",
+  "engine": {
+    "path": "E:/Artifacts/Spice-fifty-decks-20261129T124453Z/engine-seeded.exe",
+    "sha256": "f02d268183c8d44736b0e4f04a61d697222aefee0e5d0c9226d6c75011acccb1",
+    "build": "No new product build or production modification in this qualification-only checkpoint",
+    "profile": "Reused release, opt-level=3, intel-opencl; production src/dotnet unchanged from e42db9e"
+  },
+  "tested_commit": "4dc02f48eea66c4ae0c018ad015b226ef5641d59",
+  "intel": {
+    "driver": "31.0.101.2141",
+    "device": "UHD Graphics 630",
+    "probe": "FP64 values/corruption/NaN/shape checks pass; seed18117, six size/batch cases",
+    "original_decks_agree": 5,
+    "scope": "Five actual original DC/AC decks only, not all fifty or arbitrary GPU acceleration"
+  },
+  "run_id": "Spice-next50-20261129T170449Z",
+  "negative_fixture_exclusions": [
+    "BUG_718_SON/invalidNodes.cir",
+    "BUG_971_SON/invalid_parameter.cir"
+  ],
+  "verification_limits": [
+    "OP/DC/AC only in final selected cohort; no additional transient closure.",
+    "Reporting projections omit declared observations/output formatting; not full original control/output compatibility.",
+    "No new product code, coverage collection, property, mutation or long fuzz run. Historical tests are not rerun claims.",
+    "Whole-drive history discovery bounded; conservatively exclude every hash in bounded repository evidence and discovered valid historical successes.",
+    "Broader 330-case scouting stopped deliberately and remains incomplete without final provenance gate.",
+    "Initial scanner file-sharing failure and timing-helper declaration flag error retained and excluded."
+  ],
+  "rows": [
+    {
+      "path": "tests/xyce/Netlists/ABM_DB/dbTest.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "compared_signal_points": 63.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "compared_signal_points": 63.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "83e0887bc711ebc9fdb6fdd141a9546f5a84cc7a5d8ab2755c68bd68ba0af08f"
+    },
+    {
+      "path": "tests/xyce/Netlists/ABM_NINT_FMOD/fmod.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 19,
+              "compared_signal_points": 38.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 19,
+              "compared_signal_points": 38.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "c668aacc6960d1e3b3d62f368eb0a77f522da5ecccc2b9d0a1f8f0ec13908671"
+    },
+    {
+      "path": "tests/xyce/Netlists/ACSENS/ac-sens-current-obj_FD.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 41,
+              "compared_signal_points": 410.0,
+              "observables": 10,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 41,
+              "compared_signal_points": 410.0,
+              "observables": 10,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "057f005db356b8d4f8e35b564d1610fffe32fd3d57c94984f324c66efe05259d"
+    },
+    {
+      "path": "tests/xyce/Netlists/BSRC/bsrc1_m_baseline.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "cc27224d2449033f30185c3c76583e54d95bf9323ebcc9c8912be7bcf85b07cc"
+    },
+    {
+      "path": "tests/xyce/Netlists/BSRC/bsrc2_m_baseline.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "8f02d28644cff69f9059aedfbc487fbc2e11dcb46d669ad5f253d41735f19c7e"
+    },
+    {
+      "path": "tests/xyce/Netlists/BSRC/bsrc3_m_baseline.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "2e0f10010e5efccde56928c4284cd6e402448c51be599863e9a128b395b4cac3"
+    },
+    {
+      "path": "tests/xyce/Netlists/BSRC/bsrc4_m_baseline.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 12,
+              "compared_signal_points": 48.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "73f87c48eabf274edbf8abbd192e639d5c8ba8f315a2edd555d92dbd917bbecc"
+    },
+    {
+      "path": "tests/xyce/Netlists/BUG_139/in_line_comment.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 7.0,
+              "observables": 7,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 7.0,
+              "observables": 7,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "1781f337fb2bf53b06d81b620ba766500bbac0a4361e70c2d0a1f700259630dc"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1011/sand23.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 11.0,
+              "observables": 11,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 11.0,
+              "observables": 11,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "422c89b2cb6a11d35b87d6a5fbcff4c334bdd84afb91cc376825b86da002b747"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1035_SON/RC_simple_baseline.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 9,
+              "compared_signal_points": 9.0,
+              "observables": 1,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 9,
+              "compared_signal_points": 9.0,
+              "observables": 1,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "5a57064e6f7b1a8553e9535b613af85f075071473ef6974c13d05331c41e4a9b"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1038_SON/top.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 5,
+              "compared_signal_points": 15.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 5,
+              "compared_signal_points": 15.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "879bfec57553177dd6e1fdf6982a27ab9d353958b6817b4bca1a4daa835e99b6"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1162_SON/baseline.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 2.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 2.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "12bc7de6ef07b585565a9195d857b98dcba0bdc2ff3c6c326f7848ef9db16c9a"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1358/bug_1358_braces.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 71,
+              "compared_signal_points": 142.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 71,
+              "compared_signal_points": 142.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "619aae6492c8a2e7a72600e0f0fcdb4e3809ad1d9c8271f85a41738a67d73e3c"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1358/bug_1358_quotes.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 71,
+              "compared_signal_points": 142.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 71,
+              "compared_signal_points": 142.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "d88b8111d4b505cf053029db495ac35fea386aeb687a35a456d3fb174e1fab45"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1416/bug_1416_dc.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 101,
+              "compared_signal_points": 202.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 101,
+              "compared_signal_points": 202.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "b2f783093a9549dc35b1b0f7cd464efc5599d69d670250d021b9a9072c8116c6"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1460/bug_1460.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "a199cbfcd28104b30bfbcf97d5103ee3f747d57833f461bd57c0ba5d0aa28f77"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1558/bug_1558_0.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "dd0b05d93ca006414649500f5d36f16542b0c6e8e17dcc1237b5ec8cc308b171"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1558/bug_1558_2.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "2e1d160e5954826980da75a7ee67b03e722302b348751e493a0a269ee159f33f"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_156_SON/tab_only_line.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "5110b51aad3e032ff3a7891f3dcecebfbc4cbe011fe807d19157f572072a2b09"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_159/bug_159_1.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 8.0,
+              "observables": 8,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 8.0,
+              "observables": 8,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "72129d4ad01c48962bf46a480e3e0c3eed4b86d6b136d8261a8d8cbbb3b6c7eb"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_159/bug_159_2.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 8.0,
+              "observables": 8,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 8.0,
+              "observables": 8,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "a91d7554af076293971a414b4be3c647274124c5955e57ad9f5dc61b3a9e613f"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1686/bug_1686_dup.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 3,
+              "compared_signal_points": 9.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 3,
+              "compared_signal_points": 9.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "67e86a3052c337793ff508720619b4749927671e11aafa38c9c7ce98cf3baebc"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1686/bug_1686a.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 3,
+              "compared_signal_points": 9.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 3,
+              "compared_signal_points": 9.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "49cb4e557a384e878c3fcf68a5b015c8a119509bb454e6d7e0212c80f0e1e6b8"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_21_SON/func_loop.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 11,
+              "compared_signal_points": 44.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 11,
+              "compared_signal_points": 44.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "4dc7a7ae6b88e59392851ba49a0334f7fd061865de5dae7902fb71eed79c2d8a"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_21_SON/func_param.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 11,
+              "compared_signal_points": 44.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 11,
+              "compared_signal_points": 44.0,
+              "observables": 4,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "f2f1785abc4819ef11260029728d505fe64331735113e9ddc704ba9041c86f71"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_225/bug_225.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "8ab3af82f60f8b2a64547d3b9350efa443fc4903459aaa57a5cfdf67b26177d6"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_28_SON/bug_28_son1.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 11,
+              "compared_signal_points": 22.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 11,
+              "compared_signal_points": 22.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "ab99b8e9d255991f5122301b56ff542b72ff6f09ba4a5478ef6fca8c403307d5"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_289/bug_289.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 2.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 2.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "aba9946a9af1c5726929aaee2ad553e41e12e122e814d44c11a3ceb1dc0b48f5"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_347/diode.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 5.0,
+              "observables": 5,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 5.0,
+              "observables": 5,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "478d5209a194e390388b81b2da010a402aae761a34ad69d9fe249a93814c7c64"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_386/diode.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 5.0,
+              "observables": 5,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 5.0,
+              "observables": 5,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "fc3379a4885a7869e5a3f6646fe090f83d329ed7638321bdfa669958383277c0"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_387/pnp.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 12.0,
+              "observables": 12,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 12.0,
+              "observables": 12,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "3c78a1670ecf8e33cf8101ab10bc5de24c0a230e0e9b4e9df1c80ededd09fb2a"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_39_SON/bug39_int.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 1.0,
+              "observables": 1,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 1.0,
+              "observables": 1,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "c918a3995339f46aa69d4ad8675e849ce38a285fd061122b6c82c26429dc2a6c"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_39_SON/bug39_pow.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 1.0,
+              "observables": 1,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 1.0,
+              "observables": 1,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "9cceeb5e6e059073a737e24059d5b6d688612a3bd868733248e3a54c0c638aed"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_401_SON/bug_401.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 51,
+              "compared_signal_points": 153.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 51,
+              "compared_signal_points": 153.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "fbe7c6c972cf4856a3a1fd8f0c420f288857909dd7a70c68dbf53efa5d149bb5"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_407_SON/bug_407_ac.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 51,
+              "compared_signal_points": 153.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 51,
+              "compared_signal_points": 153.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "2cd3c40423046e8d3c4ceae01c9efe13baeed9965c5a27b0403f1cc4cdc060aa"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_407_SON/bug_407_dc.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 101,
+              "compared_signal_points": 303.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 101,
+              "compared_signal_points": 303.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "0b55de5bde3ebcd61a5478ef3b21d2be77cb1979a5fa8c65d95779c5af417768"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_428/bug428.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "8c1917a54b664be478436800e7cfcd45ebed15024910840cc7437db54d94f831"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_646_SON/bug_646_ac.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 17,
+              "compared_signal_points": 119.0,
+              "observables": 7,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 17,
+              "compared_signal_points": 119.0,
+              "observables": 7,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "2e64b2bbd3531b730fab21d9f9bcf3bea9a9a3137646443c2120d036819784e5"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_689/dos-diode.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 5.0,
+              "observables": 5,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 5.0,
+              "observables": 5,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "7ce387d21f72b26b05c3ed74dc22a2349e1d1f7981bb4104204ed07abbb3383f"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_701_SON/ac_files_csv.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "c81e98b68d4c9eb862d0132ef64d2e35cb456ef4bd6dc196492daf39ea6e43b6"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_701_SON/ac_files_fallback_csv.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "7570f8e590f7dd0df37ba7fc38c2205ad47b18b96235d60129003ba99d6f343a"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_701_SON/ac_files_fallback.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "af7a64fde4ddb420364f3b11a9a894437f734620ad7c2009a23bbbef4080fab6"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_701_SON/ac_files.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "op",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            },
+            {
+              "kind": "ac",
+              "native_points": 26,
+              "compared_signal_points": 78.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "ce637b8f66073e1e9613cf6993a3ff8de4cd11e9e049b53b0207739122ed4ce9"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_792/bug_792.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 3,
+              "compared_signal_points": 9.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 3,
+              "compared_signal_points": 9.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "38ff5a12f7cdf3e13ce5f95e46e5913e7b734a2c833cf78ebc2f54419ecfe5fa"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_907_SON/test2_nolib.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 181,
+              "compared_signal_points": 1086.0,
+              "observables": 6,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 181,
+              "compared_signal_points": 1086.0,
+              "observables": 6,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "ad23ec0f44242ae5db108e6d6c723b4ef598874174ae9a46a97b6de4d7ba2d1f"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_907_SON/test2.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 181,
+              "compared_signal_points": 1086.0,
+              "observables": 6,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 181,
+              "compared_signal_points": 1086.0,
+              "observables": 6,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "7603160467bb3310461122f23eb734d400864243af44d081d1edebfad4ef6960"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_913_SON/bug913son.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 6,
+              "compared_signal_points": 12.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "69dbd96c8bf572b996f038e0e7c6445d099c603fc756270634701198082a0c58"
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUGS_ISSUE_54/multiSubcktParRef.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 1,
+              "compared_signal_points": 3.0,
+              "observables": 3,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "2be694901999c6b750ed19f594b22eebb515ddcb6bf5a43cf2f62bc46b76f041"
+    },
+    {
+      "path": "tests/xyce/Netlists/EXPPRINT/expPrint.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 71,
+              "compared_signal_points": 142.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "dc",
+              "native_points": 71,
+              "compared_signal_points": 142.0,
+              "observables": 2,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "f06a9fc3d682fd0ee15ffbf1ca87200015d68b10f3b51baf52744bc407961bc6"
+    },
+    {
+      "path": "tests/xyce/Netlists/GenCoupAPI/rlc_series_vccs_AC_nogenext.cir",
+      "cpu": {
+        "faer": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 211,
+              "compared_signal_points": 1477.0,
+              "observables": 7,
+              "excluded_startup_samples": 0
+            }
+          ]
+        },
+        "lu": {
+          "status": "all_individual_requested_analyses_agreed",
+          "analyses": [
+            {
+              "kind": "ac",
+              "native_points": 211,
+              "compared_signal_points": 1477.0,
+              "observables": 7,
+              "excluded_startup_samples": 0
+            }
+          ]
+        }
+      },
+      "input_sha256": "311928cd6732cdb7c14693de714376ac8ecec6699f421115d28f290cfa4acfaf"
+    }
+  ],
+  "backends": [
+    "lu",
+    "faer"
+  ],
+  "previous_blocker_campaign": {
+    "new_agreeing": 2,
+    "remaining": 48,
+    "issue": 65,
+    "target": 50,
+    "unchanged": true
+  },
+  "bounds": {
+    "relative": 0.0001,
+    "current_absolute_a": 1E-09,
+    "voltage_absolute_v": 1E-06
+  },
+  "artifact_root": "E:\\Artifacts\\Spice-next50-20261129T170449Z",
+  "counts": {
+    "analyses": 54,
+    "decks": 50,
+    "observables": 206.0,
+    "signal_points": 6338.0
+  },
+  "rspice": {
+    "failure_path": "tests/xyce/Netlists/Certification_Tests/BUG_407_SON/bug_407_dc.cir",
+    "setup": "Four missing mirror dependency attempts retained; isolated retries after copying original loaded sources all pass",
+    "limits": "Different upstream observable/analysis comparator; debug reference executable. Timings include independent oracle generation, not comparable solver-only speed.",
+    "final_cohort_upstream_pass": 48,
+    "unavailable_comparable_table": 1,
+    "genuine_reference_mismatch": 1,
+    "unavailable_path": "tests/xyce/Netlists/Certification_Tests/BUGS_ISSUE_54/multiSubcktParRef.cir"
+  },
+  "timing_rows": [
+    {
+      "rspice_including_oracle_single_ms": 642.4413,
+      "ours_median_ms": 34.8627,
+      "path": "tests/xyce/Netlists/ABM_DB/dbTest.cir",
+      "ngspice_median_ms": 35.9858
+    },
+    {
+      "rspice_including_oracle_single_ms": 271.5308,
+      "ours_median_ms": 353.4236,
+      "path": "tests/xyce/Netlists/BSRC/bsrc1_m_baseline.cir",
+      "ngspice_median_ms": 40.924299999999995
+    },
+    {
+      "rspice_including_oracle_single_ms": 481.7032,
+      "ours_median_ms": 31.2698,
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_1035_SON/RC_simple_baseline.cir",
+      "ngspice_median_ms": 36.3324
+    },
+    {
+      "rspice_including_oracle_single_ms": 230.4202,
+      "ours_median_ms": 30.0808,
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_347/diode.cir",
+      "ngspice_median_ms": 33.135999999999996
+    },
+    {
+      "rspice_including_oracle_single_ms": 338.0032,
+      "ours_median_ms": 36.9355,
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_387/pnp.cir",
+      "ngspice_median_ms": 32.8865
+    },
+    {
+      "rspice_including_oracle_single_ms": 546.7378000000001,
+      "ours_median_ms": 32.657,
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_407_SON/bug_407_ac.cir",
+      "ngspice_median_ms": 40.275400000000005
+    }
+  ],
+  "timing_scope": "Ours warmed managed public pipeline plus release children; native original cold CLI, three samples after one warmup. RSpice debug upstream comparison includes fresh ngspice generation, one observation, not comparable solver timing. Rejected helper attempt excluded.",
+  "strictdoc": {
+    "unique_uids": 708,
+    "state": "parsed with actual SDReader",
+    "log_sha256": "a9c54ab27c0117adf1c14d6d18bb1364c6e7b8a9e61948b9b8e069d906a9ada6",
+    "documents": 151
+  },
+  "report_sha256": {
+    "fifty-faer/summary.json": "c578454ec6a97ab43ed5d1f876110b7f762d7c4cf3ef93e44dcdd639094c3b34",
+    "fifty-lu/summary.json": "e5c16fa69aad3c7e19a08e284c3ab95cada18a95c84559970dc6706a24acda08",
+    "intel-five/summary.json": "c8d401835f28be211dff9c8cccdb1ab1748f68da4d5316cad12c645afdd0beeb",
+    "final-inventory.json": "585c840b0d7944cf4f46823a973eacbbb14106781a6b6cc250fda58f66f69ffe",
+    "exclusions-review.json": "c24e631538d4b5dbc0482b6960a4a7a9cf2dc039bc50d2bf6db5a21d45a9eaa4",
+    "replacement-lu/summary.json": "cb1ff08d2e0430e21bf6e64731a5e81d9cbf27d6124820961c8464011d5ce5c8",
+    "replacement-faer/summary.json": "788525b5a933e11c9f354f22c3437b4b362c590c1b954edd9439837097fa9e86",
+    "baseline-faer/summary.json": "cc10646c174a1712e2b873f2f3cbffd212162afad7cfaa9715af8db488e9a386",
+    "rspice-replacement/summary.json": "6f56d8bc6092e00d6a65015e2748741ba5ae767d88e6dafde82db551e7810959",
+    "scout-interruption.json": "d6c34e4b6dc3e0565a58e522ced29fa5938e7b46ffd160d0ca27a1e18fb2f33b",
+    "timings.json": "38b6beaef440561e3c657ab33fca32f2eadc2ae1abeeb2d848fedd48ebd4ca13",
+    "rspice/summary.json": "277b26841a0e66c41cba0dff5019e885066cfd292661b8ad42396e48fb374a3e",
+    "rspice-resource-retry.json": "880eb3aee56e5f8c8c7d9b4ca5f4e57e4907811b62150411594d7a7ddda8f6e5"
+  },
+  "issue": "https://github.com/jeffadickson/Spice/issues/66"
+}
