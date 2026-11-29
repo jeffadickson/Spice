@@ -1,0 +1,615 @@
+{
+  "publication_parent": "c9e0b9da16c9ac6a868c6af67376b68827ec0cd8",
+  "frozen": {
+    "missed_index_gaps_before": 239,
+    "source_clean": true,
+    "raw_counts_unchanged": true,
+    "source": "C:\\dev\\spm-30a5a9a",
+    "map_verified": 13,
+    "helper_sha256": "62c93a3b0a1adc5452e9b515ff606260729bbe117df6bc78b0bfd148f6ecde61",
+    "inventory_sha256": "508d6d350c84f6ae1ca832fdb97b36ae0f7292fb1f8d3005a61c3204583b8f52",
+    "source_commit": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+    "config_sha256": "f22206deb98fb9cc6b4f349b64b442660473697ccf6ad8540c3721c45b705e39",
+    "input_hashes_verified": 293,
+    "pending": 0,
+    "outcome_counts": [
+      {
+        "Name": "CaughtMutant",
+        "Count": 3660
+      },
+      {
+        "Name": "MissedMutant",
+        "Count": 684
+      },
+      {
+        "Name": "Timeout",
+        "Count": 12
+      },
+      {
+        "Name": "Unviable",
+        "Count": 55
+      }
+    ]
+  },
+  "unmutated_baseline": {
+    "summary": "Success",
+    "tests": 6
+  },
+  "artifact_root": "E:\\Artifacts\\Spice-meyer-companion-20261129T200143Z",
+  "base_commit": "d6dfa5e9c57711210a7bf0478434cb94058cf288",
+  "mutations": {
+    "timeout": 0,
+    "missed": 0,
+    "unviable": 0,
+    "caught": 13,
+    "selected": 13,
+    "native_mutants": 13,
+    "rows": [
+      {
+        "original_diff_sha256": "cb920e9503833c08db4db4d6d1f3346363d76a8d8dbb0f410ad45eb6771c06e0",
+        "native_diff_sha256": "cb920e9503833c08db4db4d6d1f3346363d76a8d8dbb0f410ad45eb6771c06e0",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:317:94: replace != with == in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:317:94: replace != with == in linearize_with_rhs_gmin",
+        "native_log_sha256": "1f899d0a587f7598de7369334b12df229a9b1c8a92c41514b46172a332eba1a7",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "24aeef8484327d3cc571343bcbe637e0876bddcae66bfbf00e2da571d807393e",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "f32c6cceb1b1a5de863471a776f6cac01a4aab311cad958225bcfa29343c12b9",
+        "native_diff_sha256": "f32c6cceb1b1a5de863471a776f6cac01a4aab311cad958225bcfa29343c12b9",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:40: replace * with / in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:40: replace * with / in linearize_with_rhs_gmin",
+        "native_log_sha256": "d6d7f022eadcbc7cf5071a9444b6afdc85b73f1b909b14f77db4c5deb6f65cf4",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "54c73576681746af7ea24e4238d6b7e2be40554bb8e22563124a6d437f37a10f",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "ebbbf375234620cd1828bad947bcf8099ca3302c5cc7291f252ace068f955584",
+        "native_diff_sha256": "ebbbf375234620cd1828bad947bcf8099ca3302c5cc7291f252ace068f955584",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:40: replace * with + in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:40: replace * with + in linearize_with_rhs_gmin",
+        "native_log_sha256": "1ca8fc2145597489551458031a084e1987ea2f700b4ceac26c31ec6340a59db2",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "a47f645006918d5763a6bbe8a0fae9f64dd24de9d95e1f95561e4ba81c852622",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "b907d36c473cc8cb279b3e6214532f6d968a47192ba97d35df5c6f13277d419d",
+        "native_diff_sha256": "b907d36c473cc8cb279b3e6214532f6d968a47192ba97d35df5c6f13277d419d",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:49: replace + with - in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:49: replace + with - in linearize_with_rhs_gmin",
+        "native_log_sha256": "76d69e1c8e9aa560df6041a130788d4f7c68739e0091e0bea4d2df45d5ef6caa",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "9163141f4332d4652c62b6b8c9dce777f68d2d9781e50c27036a8ecd89cf8f04",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "a5b1902f687d06a910764ee65f709abbda3a11e1074628b3586e1151b1140396",
+        "native_diff_sha256": "a5b1902f687d06a910764ee65f709abbda3a11e1074628b3586e1151b1140396",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:49: replace + with * in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:49: replace + with * in linearize_with_rhs_gmin",
+        "native_log_sha256": "74d39dde588720c1f1cf8470e7040275b1b8fe30db1677a7c1da4ba1d9def065",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "26856166882827054adecbd3d9a38bb6cb077b4d202d7c6b0bdd1b7e040bd24c",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "bc7f3a1e198f6cf566f1be05fc48ea5f7108df17b7a5dea069ad137f8118d8d6",
+        "native_diff_sha256": "bc7f3a1e198f6cf566f1be05fc48ea5f7108df17b7a5dea069ad137f8118d8d6",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:55: replace * with / in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:55: replace * with / in linearize_with_rhs_gmin",
+        "native_log_sha256": "c47c642146d919944e9f3662ab0893ec0699d44971fd5836b847cc365c60a275",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "668e6eee36b8ddd8c20cfc6312aa04d6c6fd5f44876851bc4deb6197ad8e123d",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "b30d2a2f8d3f00a60d06ce494a675eeaefd3f38bd3c2e08d861ad12535701300",
+        "native_diff_sha256": "b30d2a2f8d3f00a60d06ce494a675eeaefd3f38bd3c2e08d861ad12535701300",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:55: replace * with + in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:55: replace * with + in linearize_with_rhs_gmin",
+        "native_log_sha256": "8b851672b4eca914f06509e42922625b0f0aafa4a9746faebbcef8f3b3e94ff0",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "0353e22b62a985f1fd691ed546452b098d946a02d9966d1cd2f32b13b1faadcc",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "f9dc281e425af512248b19ce188b9c3fb1e71aa90098301185fce8465ce76a11",
+        "native_diff_sha256": "f9dc281e425af512248b19ce188b9c3fb1e71aa90098301185fce8465ce76a11",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:69: replace / with * in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:69: replace / with * in linearize_with_rhs_gmin",
+        "native_log_sha256": "32dacf327d584ce8bfc7a01627e7048ecb7db42943281aef29e18a7eed014e2e",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "47b681d96d68b56d24a1081544f4acba1d39636ec0fb2197ee7767fee4335a32",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "52fad1f10989c9ed24cafee218b63d87f1c0139f314d5ffa5c65b333aebc264a",
+        "native_diff_sha256": "52fad1f10989c9ed24cafee218b63d87f1c0139f314d5ffa5c65b333aebc264a",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:324:69: replace / with % in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:324:69: replace / with % in linearize_with_rhs_gmin",
+        "native_log_sha256": "70a98921360ee44b6eabf3996e2d38170604894223197a04ae64ba1007f61ecb",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "48de04b797faa6c134a13e8ba383f66f4614a3f5311d24ab5a8ad3b389b5c316",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "59c1594abf4d40f4e9c0abece2b31b2960eb6eaff23401cf93a5faa231f20c9a",
+        "native_diff_sha256": "59c1594abf4d40f4e9c0abece2b31b2960eb6eaff23401cf93a5faa231f20c9a",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:326:21: replace - with / in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:326:21: replace - with / in linearize_with_rhs_gmin",
+        "native_log_sha256": "95be70aa3031dda938eebde7033f75ae76835ea03dc6c9c2172b8fb676605a55",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "c7c81b446256c722661c85a2e16fb4e639660d952efd0b3475f15016147deda7",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "c58727467dc89317efa011df3e19e689d63dbe4193bac2fd50e4405516250685",
+        "native_diff_sha256": "c58727467dc89317efa011df3e19e689d63dbe4193bac2fd50e4405516250685",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:326:21: replace - with + in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:326:21: replace - with + in linearize_with_rhs_gmin",
+        "native_log_sha256": "ee6227f04b6f3507ebd9e49fbff4ef479be10ad7af7f81be0296fcee72dac4b5",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "bd488792f6aa6ad829828fe6a2a01de543b96674e4f57d8a0175b247d3117987",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "8d3042ee2222dc7efb5341cde2b0e6fea6fbc0ae9e752e2a8fe1d110efa2b1d6",
+        "native_diff_sha256": "8d3042ee2222dc7efb5341cde2b0e6fea6fbc0ae9e752e2a8fe1d110efa2b1d6",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:327:81: replace * with / in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:327:81: replace * with / in linearize_with_rhs_gmin",
+        "native_log_sha256": "88edf8d13cc4fcdcc87c34dece55d7fe235aa34a16202a2d915879809693bbeb",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "1cbdd6bb973aad08913e548ee34b16f06b54e9aad76150ce7b69883b35d3d1a5",
+        "function_body_equal": true
+      },
+      {
+        "original_diff_sha256": "e4fd9b3ff4f87df258bf16e8cad3a25fa32dc00837be4a95d2573362b3281204",
+        "native_diff_sha256": "e4fd9b3ff4f87df258bf16e8cad3a25fa32dc00837be4a95d2573362b3281204",
+        "summary": "CaughtMutant",
+        "current": "src/newton.rs:327:81: replace * with + in linearize_with_rhs_gmin",
+        "original": "src/newton.rs:327:81: replace * with + in linearize_with_rhs_gmin",
+        "native_log_sha256": "551faeb97c29c67f981fb8f08a286126521e70c569bfea19b0dae915c5b22561",
+        "failed_tests": [
+          "accumulation_companion_preserves_polarity_body_motion_and_all_matrix_entries",
+          "depletion_displacement_matches_an_independent_capacitance_integral",
+          "dyadic_accumulation_profiles_preserve_charge_units_and_gauge_invariance",
+          "public_transient_preserves_a_physically_initialized_accumulation_ramp",
+          "stationary_history_keeps_dynamic_conductance_while_zero_oxide_stays_static"
+        ],
+        "changed_lines_equal": true,
+        "original_log_sha256": "5be46b7f57440422ac35a454303350966dc5b153dfa770ec10194aa2ed7118b3",
+        "function_body_equal": true
+      }
+    ]
+  },
+  "coverage": {
+    "scope": "Owned library exercised by six named integration tests; not cumulative with prior file scopes",
+    "excluded": [
+      "main",
+      "vendor",
+      "test source",
+      "C# helpers",
+      "other unexecuted paths"
+    ],
+    "lines": {
+      "count": 1142,
+      "covered": 486,
+      "percent": 42.556917688266196
+    },
+    "file": "src/newton.rs",
+    "branches": null
+  },
+  "excluded_attempts": [
+    "Private Matrix.at integration fixture compile error; no tests executed",
+    "Eight-versus-nine-observable fixture shape assumption; corrected before passing baseline",
+    "PowerShell comparison parser error; no numerical report produced"
+  ],
+  "tests": {
+    "property_cases": 64,
+    "focused": 6,
+    "aggregate_ignored": 7,
+    "property_seed": 2026112913,
+    "library": 63,
+    "scope": "Six new definitions repeat in aggregate/focused runs; not independent totals",
+    "coverage_seed": 88320261103,
+    "aggregate_pass": 790,
+    "mutation_environment_seed": 2026112928
+  },
+  "executables": {
+    "profile": "dev",
+    "engine_sha256": "cc22c2a6fcd82e5481cab0bc53a58e9aa77cd6e81c4252b6acd236f8fea93db7",
+    "tests": [
+      {
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-20784408f2f066b6.exe",
+        "sha256": "32bc28188fd65ba35562cf8f9a212267a679a6ebf5b00904575487436032590f",
+        "copy": "E:\\Artifacts\\Spice-meyer-companion-20261129T200143Z/baseline-0.exe"
+      },
+      {
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\meyer_companion_contracts-088c2425aee9e9ed.exe",
+        "sha256": "74bcef10a3580aa4fd88faeec25d105f1a005bb7494430c198855bc718e9f150",
+        "copy": "E:\\Artifacts\\Spice-meyer-companion-20261129T200143Z/baseline-1.exe"
+      },
+      {
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-48b20f2cec339174.exe",
+        "sha256": "57b218e4d0ca824d6d5828b434347128244156c242b7760f98950fa3b78556ba",
+        "copy": "E:\\Artifacts\\Spice-meyer-companion-20261129T200143Z/baseline-2.exe"
+      }
+    ],
+    "features": [
+      "mutation-suite",
+      "intel-opencl"
+    ]
+  },
+  "production_source_changed": false,
+  "native_comparison": {
+    "scope": "Authored deep accumulation, explicit physically initialized transient history. Eight mapped native terminal signals and separately analytical zero channel-conduction observable. No missing-data substitution, coordinate omissions or extrapolation; original-deck gain zero.",
+    "rows": [
+      {
+        "status": "agreed",
+        "derived_channel_cutoff_checks": 3,
+        "retained_samples": 3,
+        "failed": 0,
+        "native_points": 3,
+        "backend": "lu",
+        "checks": 24,
+        "kind": "ac",
+        "maximum_complex_or_scalar_error": 3.3881317890172014E-21
+      },
+      {
+        "status": "agreed",
+        "derived_channel_cutoff_checks": 3,
+        "retained_samples": 3,
+        "failed": 0,
+        "native_points": 3,
+        "backend": "faer",
+        "checks": 24,
+        "kind": "ac",
+        "maximum_complex_or_scalar_error": 3.3881317890172014E-21
+      },
+      {
+        "native_points": 3,
+        "detail": {
+          "code": "numerical_failure",
+          "message": "GPU original backward-error gate: row=1 error=1 residual=397144358912 scale=397144358912 solution=0,-697399609655295,0,0,0,397144358912,0,-476096757760,0,0,0,0,0,-1773760937656320,0,1773760937656320,"
+        },
+        "status": "engine_failed",
+        "kind": "ac",
+        "backend": "intel"
+      },
+      {
+        "status": "agreed",
+        "derived_channel_cutoff_checks": 5,
+        "retained_samples": 5,
+        "failed": 0,
+        "native_points": 20,
+        "backend": "lu",
+        "checks": 160,
+        "kind": "transient",
+        "maximum_complex_or_scalar_error": 1.0143111394203541E-12
+      },
+      {
+        "status": "agreed",
+        "derived_channel_cutoff_checks": 5,
+        "retained_samples": 5,
+        "failed": 0,
+        "native_points": 20,
+        "backend": "faer",
+        "checks": 160,
+        "kind": "transient",
+        "maximum_complex_or_scalar_error": 1.0143111394203541E-12
+      },
+      {
+        "status": "agreed",
+        "derived_channel_cutoff_checks": 5,
+        "retained_samples": 5,
+        "failed": 0,
+        "native_points": 20,
+        "backend": "intel",
+        "checks": 160,
+        "kind": "transient",
+        "maximum_complex_or_scalar_error": 1.0143111394203541E-12
+      }
+    ]
+  },
+  "gpu": {
+    "device": "Intel UHD Graphics 630",
+    "routine_tests_passed": 15,
+    "repeat": {
+      "process_id": 42508,
+      "exited": true,
+      "exit_code": 2,
+      "elapsed_seconds": 3.7297624,
+      "stdout": "{\"complete\":false,\"error\":{\"code\":\"numerical_failure\",\"message\":\"GPU original backward-error gate: row=1 error=1 residual=397144358912 scale=397144358912 solution=0,-697399609655295,0,0,0,397144358912,0,-476096757760,0,0,0,0,0,-1773760937656320,0,1773760937656320,\"},\"schema_version\":\"1\",\"status\":\"failed\"}\r\n",
+      "stderr": "{\"timestamp\":\"2026-11-29T20:58:52.614086Z\",\"level\":\"ERROR\",\"fields\":{\"message\":\"request_failed\",\"error_code\":\"NumericalFailure\"},\"target\":\"circuit_simulator\"}\r\n",
+      "clipped": false
+    },
+    "ac_original_fixture": "Failed twice with numerical_failure at original backward-error guard; not CPU fallback or passing coverage",
+    "driver": "31.0.101.2141",
+    "fp64_probe": "Six cases, shape/corruption/NaN checks passed",
+    "host_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+    "linear_capacitor_reduction": {
+      "conclusion": "Reproduces the rejected complex solution without any semiconductor. Root cause is still unconfirmed; do not change MOS1 physics to mask it.",
+      "cpu_reference": "Original authored MOS1 cutoff AC, eight physical signals, all frequencies",
+      "intel": {
+        "process_id": 28384,
+        "exited": true,
+        "exit_code": 2,
+        "elapsed_seconds": 4.0567869,
+        "stdout": "{\"complete\":false,\"error\":{\"code\":\"numerical_failure\",\"message\":\"GPU original backward-error gate: row=1 error=1 residual=397144358912 scale=397144358912 solution=0,-697399609655295,0,0,0,397144358912,0,-476096757760,0,0,0,0,0,-1773760937656320,0,1773760937656320,\"},\"schema_version\":\"1\",\"status\":\"failed\"}\r\n",
+        "stderr": "{\"timestamp\":\"2026-11-29T21:03:04.145472Z\",\"level\":\"ERROR\",\"fields\":{\"message\":\"request_failed\",\"error_code\":\"NumericalFailure\"},\"target\":\"circuit_simulator\"}\r\n",
+        "clipped": false
+      },
+      "cpu_checks": 48,
+      "request": "compat/ngspice/meyer-accumulation-linear-capacitor.request.json"
+    }
+  },
+  "limits": [
+    "No production device equation, source admission or tolerance changed.",
+    "Authored deep accumulation/cutoff and one linear off-channel depletion path; not general MOS1/BSIM/SOI model or global energy proof.",
+    "Transient has explicit physically derived MNA history/current, not default startup qualification or an additional original deck.",
+    "Quasi-Newton variable-capacitance Jacobian is not claimed as an exact general charge derivative.",
+    "No new long-fuzz or Stryker campaign; Windows only; no release performance/formal qualification.",
+    "Mutation memory peak/observations and per-mutant executable hashes unavailable; no memory caps or interventions.",
+    "Whole Intel AC fixture failed despite small routine gates; preserve this failure and prioritize investigation."
+  ],
+  "index": {
+    "indexed_after": 458,
+    "before": 239,
+    "after": 226,
+    "kind": "Raw missed review-index gaps; not full current mutation score or fixed bugs"
+  },
+  "source_mapping": {
+    "current_sha256": "220af4e3a37d9d372700bd1711b30f42ba4262269ebf7edcab446a0154c6228e",
+    "selected_function_equal": true,
+    "scope": "Selected linearization function only; full file differs through behavioral startup seeding",
+    "frozen_sha256": "dead8da1e5d13c108032cedf06fc174e5260a71172710a0f6564fe48753d43bf"
+  },
+  "tools": {
+    "cargo_mutants_sha256": "03abe0bd3d3b5e000311a75d294fedbb22e8cb2c863814775c782bf04a0fce4b",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo_mutants": "cargo-mutants 27.1.0"
+  },
+  "current_qualification_correspondence": {
+    "byte_equal_files": 182,
+    "eol_only_files": 27,
+    "eol_differences": [
+      {
+        "path": "src/backend.rs",
+        "snapshot_sha256": "925DCDB0C3EC576B51CF7CB0AC32A3B2BB0DDC3CAC0E68404DAC2B837572DD31",
+        "working_sha256": "06EE42B3D955F562C43B2B1A243726AFCE4B8C22EDABBAB9FD288BBCFC006A63"
+      },
+      {
+        "path": "src/backend_faer.rs",
+        "snapshot_sha256": "2B52650B40232F5D80EBD5AF011E211B616140CEC9FA08D0DCA6D29C301D9A87",
+        "working_sha256": "EC515A20991FA8E8F221EFED1C2D449507C14311BA904D7339777181AAD807FD"
+      },
+      {
+        "path": "src/expression.rs",
+        "snapshot_sha256": "AFA85FE9AD9489C9CA8CC1103A017A02603E7392CF08810457197E52A7D08B27",
+        "working_sha256": "4C6983C09BE29694B8225A29BF8AB79F15278592DACDA68BFD61834A8E8F3FDA"
+      },
+      {
+        "path": "src/lib.rs",
+        "snapshot_sha256": "DF345E71B3647B1558B0489A0D3FAFC7815F0161BDBE6CE796C90CB73066E617",
+        "working_sha256": "E9BBCB570437C56A33D14F2A16C6A95B713D59ACC9B71FAA1B3225134D878077"
+      },
+      {
+        "path": "src/mutual_inductance.rs",
+        "snapshot_sha256": "A3270B96758B57B8CE4055C4EF6FE387833B06214AAEC3EA8090D652E23C6F69",
+        "working_sha256": "9B8D373524CFFA2AA8093A9DB67BB6645B40864B8FD0047BF08C68D7E8994514"
+      },
+      {
+        "path": "tests/backlog_survivors_20261118.rs",
+        "snapshot_sha256": "B4D570072FCE88BADED4552B0A9A2F36BF350D2C786A9884B9AD53FB7862DC49",
+        "working_sha256": "2F493D78D8B667F0105299031DFE0E81AE38378E22C99F60257A57E412CE61C4"
+      },
+      {
+        "path": "tests/behavioral_transient.rs",
+        "snapshot_sha256": "78A9460DC5F8820C3C60F1AE09B137B867DA8102CC596335F0F0C292D10138BA",
+        "working_sha256": "A3A68BF82CE9983C6E35C77E43A319F2E9C639D92A2AF460190096F2BF262400"
+      },
+      {
+        "path": "tests/behavioral_unary.rs",
+        "snapshot_sha256": "37C62368385ED8CE1B8FF20D4E5369DD317E0B503B63375CEDFCE57F3C1E3EF8",
+        "working_sha256": "9DE6CDA3CC738A3E6E27F9A46D25AB8DDF296B717D10C6E61843C9D7041545B7"
+      },
+      {
+        "path": "tests/behavioral_voltage.rs",
+        "snapshot_sha256": "20F995CE593FD8F4306BA9F1B62112FD74DB827F68CD251D7DA98D86414953A6",
+        "working_sha256": "EDB357B334C4F704FC76862B6F5129D10BF1FF3DDFDA2CE1329A22957D361D00"
+      },
+      {
+        "path": "tests/bias_matrix_contracts.rs",
+        "snapshot_sha256": "F6DE5896594DE3D6B603E8E981FD9552BD1D6162BA39143DD064FB0B0E73F6B1",
+        "working_sha256": "2BA53480D6573A86556F7EF183383F72B1BE5C08E44A2CD1640B14A353AB6E05"
+      },
+      {
+        "path": "tests/configured_relative.rs",
+        "snapshot_sha256": "0D63D17A43F5FC82E281F7F16D674AADFB025C4D7FFE18781E353010FFDD5B18",
+        "working_sha256": "D93E8188B8FDA509E88040687431ED41B92102D48EAF56E438D2814B6B8B6C0C"
+      },
+      {
+        "path": "tests/expression_operators.rs",
+        "snapshot_sha256": "5E56F33FA7A5BE939D406DEFC350D002448F22933323CC4BE94867817C247E39",
+        "working_sha256": "678E263C0C8A45C5ADEA7760C0E2F44B4D482F8143163E186CA990265772B1C8"
+      },
+      {
+        "path": "tests/faer_real_refinement.rs",
+        "snapshot_sha256": "92E322773651BCBF8A7C85EBB572C8F19DF10539E48F31303A09D3FDAA233E25",
+        "working_sha256": "2F2B359BD3241DB7760C98C4BF14A1282CB60488AAB3A8330EBD9A4AE8E9851E"
+      },
+      {
+        "path": "tests/fixtures/lu-rca3040-sensor-system.json",
+        "snapshot_sha256": "FC2DF1D85B271E770AF8A9088B1541234CA7A7D34C0D4A28C89B732B4B24D242",
+        "working_sha256": "6211C15DF6B01177FFE2B3790C5EE0CD1541D2C955BABC2813931B36F4CDDD42"
+      },
+      {
+        "path": "tests/fixtures/mosmem_initial_gmin.json",
+        "snapshot_sha256": "095E13D62289DAB51525388238A73DF6676CC74F725EA496711F9DE7DBF6C641",
+        "working_sha256": "DE26ABE1D2CEAA10341102455AB426FE0D8806A958D1377E9C8005A222F53A23"
+      },
+      {
+        "path": "tests/imported_transient_contract.rs",
+        "snapshot_sha256": "F78E2B0255E9D634D3114E1AB4B599F5E62A6E62A48BE32E4FBFA4737E272903",
+        "working_sha256": "E5F68A3E396D153999F98D0A1EC3F6B267D540CD38964C35DC7087482EE782DE"
+      },
+      {
+        "path": "tests/lu_tiny_sensors.rs",
+        "snapshot_sha256": "C55B6310641D310AFA61D5208925739532B5560443819F0DE8BAF6D78337DAE9",
+        "working_sha256": "D08397E430AA6933BF0F9703E7E137EC64AFEA6F08EB6970E6625676F1A50EC1"
+      },
+      {
+        "path": "tests/lu_zero_constraints.rs",
+        "snapshot_sha256": "47ECB08C3178F665F4F00D322A5098C3DD0F55AEA57C811657ABEDC266BC1829",
+        "working_sha256": "DD1E73ABC169E95AA4F042B5DCA38EB0A944CD8CC03ACCE0089A4463BBC478C1"
+      },
+      {
+        "path": "tests/mutual_inductance.rs",
+        "snapshot_sha256": "8DE78B9FA9551AAE5E84676D585CD2E03B6E0C3A6B75D5997258E9E387ECDD79",
+        "working_sha256": "D6D6336F5E200C8BCA55F48F51593EF79A189DA1ED4511DCBFD95BD6A7C3821E"
+      },
+      {
+        "path": "tests/newton_dynamic_boundary_contracts.rs",
+        "snapshot_sha256": "4A8622AF4C9D72A991F8313FE2940AA35A3C4566A7A122CBFB333E37CD966D80",
+        "working_sha256": "E6488C159A34A1549D95C2BD4807E43EE98BB365FCAEC49B779AF4EA751F3D37"
+      },
+      {
+        "path": "tests/nonlinear_audit_inductor_admission.rs",
+        "snapshot_sha256": "F8CBA9BD8AA6741C34FF6B4D6620792558F24BE1B97B5FFFC40E825BF4FAC8CC",
+        "working_sha256": "9423F762BDE711714B0EB5EA8052921678ABDC1A62CB86D681D00A0F0355501C"
+      },
+      {
+        "path": "tests/nonlinear_mutual_audit.rs",
+        "snapshot_sha256": "065012BB5EF1ED7EA3B490FDCF95403B1A3936002ECC8D42AAAF7456B5459CA5",
+        "working_sha256": "B45E15D4DCDCA8203510F197463C9AC79C63F4C3614BEDB2ADD7DB3B1509B6DB"
+      },
+      {
+        "path": "tests/nonlinear_trapezoidal.rs",
+        "snapshot_sha256": "7BD6F44DF75B900188F1BFCEF45735758FCBA039364EE7E2CFE510D3AF8FD400",
+        "working_sha256": "02C14894A62D4B9D5F80FEA834CBCCD426A0211034142792BEB66FAF21BD77B0"
+      },
+      {
+        "path": "tests/sampling.rs",
+        "snapshot_sha256": "36895B6A2F3A5A4C7CADA979D95833F73B50C4E4D3660E2EB8F9FEACE934D0E5",
+        "working_sha256": "F5D4C7408179F184A04C760A7E705B5DB505585D201BF30291C335C11636724C"
+      },
+      {
+        "path": "tests/sampling_boundary_contracts.rs",
+        "snapshot_sha256": "A8BD9EE8E5F555E966B02F76D9A884D7B6222D01E3A8BEE147B4E8F3956E4BCA",
+        "working_sha256": "4E7F098F6605949F7D18EE6612155E91AB636C60C527C5A4011F112BBC5A65F2"
+      },
+      {
+        "path": "tests/soak_tail_contracts.rs",
+        "snapshot_sha256": "42FB9F7FE22D7358DFB85E456C56D17E1F6BEC742CC34356628CC8EF59EB5D3E",
+        "working_sha256": "2D492B3DD56E914DE03340AE3E7D16ABD032F0945C3BF717BF4385A57C2541DE"
+      },
+      {
+        "path": "tests/voltage_scaled_cccs.rs",
+        "snapshot_sha256": "1CA5F9B2609D146D077B4310003E28AE1F292A232213AD70BEB32E33C131BB2D",
+        "working_sha256": "8719046DE225152E46F6FE7A4631CDFFD13C52FFA109CA41ECEBD7DC921F272A"
+      }
+    ],
+    "checked_files": 209,
+    "scope": "Git archive LF versus working-copy CRLF; actual compiled snapshot hashes retained. No general byte-equality claim."
+  },
+  "strictdoc": "154 documents; 711 unique UIDs; parsed"
+}

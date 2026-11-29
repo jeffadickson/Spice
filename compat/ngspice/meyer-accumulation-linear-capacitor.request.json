@@ -1,0 +1,81 @@
+{
+  "case_id": "meyer-ac-linear-capacitor-reduction",
+  "backend": "lu",
+  "schema_version": "1",
+  "circuit": {
+    "nodes": [
+      "0",
+      "d",
+      "g",
+      "s",
+      "b"
+    ],
+    "elements": [
+      {
+        "n": 4,
+        "kind": "capacitor",
+        "p": 2,
+        "farads": 1E-09,
+        "id": "CGBOX"
+      },
+      {
+        "p": 1,
+        "n": 0,
+        "id": "VD",
+        "kind": "voltage",
+        "volts": 1.75
+      },
+      {
+        "p": 2,
+        "n": 0,
+        "id": "VG",
+        "kind": "voltage",
+        "volts": -1.75
+      },
+      {
+        "p": 3,
+        "n": 0,
+        "id": "VS",
+        "kind": "voltage",
+        "volts": 0.75
+      },
+      {
+        "p": 4,
+        "n": 0,
+        "id": "VB",
+        "kind": "voltage",
+        "volts": 0.75
+      }
+    ]
+  },
+  "analysis": {
+    "source_phasors": [
+      {
+        "imag": 0,
+        "real": 0,
+        "id": "VD"
+      },
+      {
+        "imag": 0,
+        "real": 1,
+        "id": "VG"
+      },
+      {
+        "imag": 0,
+        "real": 0,
+        "id": "VS"
+      },
+      {
+        "imag": 0,
+        "real": 0,
+        "id": "VB"
+      }
+    ],
+    "frequencies_hz": [
+      1000,
+      2000,
+      3000
+    ],
+    "kind": "ac"
+  }
+}

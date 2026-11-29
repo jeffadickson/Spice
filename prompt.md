@@ -2077,3 +2077,24 @@ seven unrelated sheet-resistor/WIP files and all historical/raw evidence. CI off
 Manual two-deck checkpoint (hourly automation remains paused): original ac-resistance now agrees for OP/AC/PZ and original assertions. Read docs/ordered-control-results.md and evidence/ordered-control-ac-resistance.json. Next finish original general/mosmem.cir startup and full transient comparison, without altered inputs or weaker tolerances. Preserve canonical main; local commits only; E: artifacts.
 
 2026-11-14 ten-deck checkpoint: docs/scalar-functions-results.md and evidence/scalar-functions-decks.json record ten additional retained Xyce originals agreeing with stock ngspice on LU/Faer/Intel. Four quoted B current laws and six scalar-function parameter programs; zero increment to historical tests/ngspice. Preserve explicit dynamic-function/model and Stryker instrumentation gaps. Bulk artifacts remain under E:/Artifacts/Spice-ten-more-20261115T045430Z. Canonical main and unknown sheet-resistor work remain untouched.
+
+# Meyer companion checkpoint — 2026-11-29
+
+Read docs/meyer-companion-contracts.md/.sdoc and evidence/meyer-companion-contracts.json.
+Thirteen exact frozen-original Newton companion identities now catch on intended
+physical-contract assertions after a clean baseline. Selected function body and
+changed lines match; whole newton.rs files differ elsewhere. Production code is
+unchanged. Do not repeat these13dispositions. Raw missed index gaps226;458indexed;
+frozen3660caught/684missed/12timeout/55Unviable unchanged. Six definitions repeat
+in focused/aggregate runs:63library+790aggregate pass,7ignored; Proptest64seed2026112913.
+Scoped newton486/1142lines42.56%, branches/main/vendor unmeasured, not cumulative.
+Authored CPU AC and explicit-history transient agree with ngspice on all mapped
+signals; derived cutoff channel conduction is separately checked, not total drain
+current. Actual Intel transient agrees; actual Intel AC fails twice at the original
+backward-error guard despite15routine/six-probe passes. This reproducible complex
+GPU failure is OPEN in issue63: preserve requests/logs and investigate next, without
+fallback/tolerance weakening. Raw E:/Artifacts/Spice-meyer-companion-20261129T200143Z.
+No original-deck, general charge/energy, speedup, Linux or full model closure.
+Pending mutation memory peak/per-mutant executable hashes remain unavailable.
+Separate c9e0b9d qualifies50additional existing-capability numerical inputs, not50
+repairs; issue67 records them and the original implementation cohort stays2/50.

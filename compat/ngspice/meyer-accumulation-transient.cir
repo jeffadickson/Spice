@@ -1,0 +1,16 @@
+MOS1 deep accumulation ramp with explicit accepted history
+VD d 0 1.75
+VG g 0 DC -1.75 PWL(0 -1.75 1u -1.25)
+VS s 0 .75
+VB b 0 .75
+M1 d g s b NM W=1m L=1m IC=1,-2.5,0
+.model NM NMOS(LEVEL=1 VTO=.75 KP=1m GAMMA=0 PHI=.5 TOX=3.45314379969e-8)
+.ic V(d)=1.75 V(g)=-1.75 V(s)=.75 V(b)=.75
+.tran 250n 1u 0 250n uic
+.control
+set filetype=ascii
+run
+write transient.raw all
+quit
+.endc
+.end

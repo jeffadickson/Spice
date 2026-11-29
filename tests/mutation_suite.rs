@@ -259,3 +259,6 @@ mod suite_nonlinear_mutual_audit;
 
 #[path = "periodic_waveform_contracts.rs"]
 mod suite_periodic_waveform_contracts;
+
+#[path = "meyer_companion_contracts.rs"]
+mod suite_meyer_companion_contracts;

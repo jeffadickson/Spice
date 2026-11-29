@@ -1,0 +1,98 @@
+{
+  "analysis": {
+    "kind": "transient_configured",
+    "options": {
+      "max_steps": 100,
+      "sources": [
+        {
+          "id": "VG",
+          "waveform": {
+            "kind": "pwl",
+            "points": [
+              {
+                "time_s": 0,
+                "value": -1.75
+              },
+              {
+                "time_s": 1E-06,
+                "value": -1.25
+              }
+            ]
+          }
+        }
+      ],
+      "initial_state": [
+        1.75,
+        -1.75,
+        0.75,
+        0.75,
+        0,
+        -0.0005,
+        0,
+        0.0005
+      ],
+      "method": "backward_euler",
+      "max_step_s": 2.5E-07,
+      "stop_s": 1E-06
+    }
+  },
+  "circuit": {
+    "nodes": [
+      "0",
+      "d",
+      "g",
+      "s",
+      "b"
+    ],
+    "elements": [
+      {
+        "p": 1,
+        "kind": "mos1_channel",
+        "model": {
+          "oxide_farads": 1E-09,
+          "surface_potential_volts": 0.5,
+          "p_channel": false,
+          "beta_amps_per_volt_squared": 0.001,
+          "body_effect_sqrt_volts": 0,
+          "threshold_volts": 0.75,
+          "channel_length_modulation_per_volt": 0
+        },
+        "id": "M",
+        "gate": 2,
+        "bulk": 4,
+        "n": 3
+      },
+      {
+        "p": 1,
+        "n": 0,
+        "id": "VD",
+        "kind": "voltage",
+        "volts": 1.75
+      },
+      {
+        "p": 2,
+        "n": 0,
+        "id": "VG",
+        "kind": "voltage",
+        "volts": -1.75
+      },
+      {
+        "p": 3,
+        "n": 0,
+        "id": "VS",
+        "kind": "voltage",
+        "volts": 0.75
+      },
+      {
+        "p": 4,
+        "n": 0,
+        "id": "VB",
+        "kind": "voltage",
+        "volts": 0.75
+      }
+    ]
+  },
+  "schema_version": "1",
+  "backend": "lu",
+  "case_id": "meyer-accumulation-transient"
+}

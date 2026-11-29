@@ -1,0 +1,15 @@
+MOS1 deep accumulation small signal capacitance
+VD d 0 1.75 AC 0
+VG g 0 -1.75 AC 1
+VS s 0 .75 AC 0
+VB b 0 .75 AC 0
+M1 d g s b NM W=1m L=1m
+.model NM NMOS(LEVEL=1 VTO=.75 KP=1m GAMMA=0 PHI=.5 TOX=3.45314379969e-8)
+.ac lin 3 1k 3k
+.control
+set filetype=ascii
+run
+write ac.raw all
+quit
+.endc
+.end

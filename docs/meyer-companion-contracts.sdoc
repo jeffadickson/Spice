@@ -1,0 +1,16 @@
+[DOCUMENT]
+TITLE: MOS1 intrinsic companion assembly contracts
+
+[REQUIREMENT]
+UID: NEWTON-MEYER-COMPANION-001
+STATUS: Draft
+TITLE: Retain intrinsic displacement units, terminal signs and accepted history
+STATEMENT: >>>
+For the qualified off-channel deep-accumulation MOS1 subset, backward-Euler assembly shall add gate-to-bulk displacement Cox times the accepted-to-trial differential-voltage change divided by elapsed seconds, with equal and opposite gate/bulk currents and the corresponding symmetric Cox/h terminal-pair Jacobian. Absolute common-mode movement and channel polarity shall not replace the differential voltage law. Zero oxide or absent dynamic history shall not introduce intrinsic displacement; stationary charged history shall retain its dynamic conductance despite zero displacement. On the qualified off-channel depletion path with linear Cgb, endpoint-mean displacement shall agree with the independently integrated capacitance law. Invalid history/step inputs shall refuse without changing committed history. These checks shall not describe the general quasi-Newton derivative as an exact nonlinear charge derivative.
+<<<
+COMMENT: >>>
+Verification: meyer_companion_contracts.rs checks the public backward-Euler assembly on separate NMOS/PMOS profiles, every entry of the constant-capacitance four-terminal Jacobian, body/common-mode movement, zero oxide, stationary history, static controls, malformed history/step inputs and64Proptest profiles, seed2026112913. A public transient request carries an explicitly derived physical initial current, checks every state/source signal and separately identifies the channel-conduction observable. This is bounded verification of the existing Meyer branch-displacement contract, not a globally integrable charge/energy model or new corpus-deck implementation. Broader regimes and native-reference coverage are recorded separately in the execution evidence.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SEMI-MOS1-MEYER-001

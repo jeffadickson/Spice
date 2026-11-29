@@ -46,3 +46,24 @@
 Let Windows manage memory and paging. Do not impose general process-tree or aggregate memory caps on builds, ordinary tests, benchmarks or development jobs, and never use free/available RAM as an admission or termination gate. Monitor mutation workers for actual runaway growth; intervene only against positively identified runaway mutant trees and record observed growth, identities, action and incomplete outcomes. Historical blanket watchdog requirements are superseded. Retain sensible bounded concurrency, timeouts/deadlines, cancellation, source/lock provenance, cache isolation and E: artifacts.
 
 - Qualification must bind the actual executable path/hash, build profile and enabled features to tested source. An output directory named release or an unchanged-source gate alone is insufficient. Invoke the existing Run-RequestedCorpus entrypoint with explicit engine arguments; avoid selecting executables by path-string replacement.
+
+# Meyer companion checkpoint — 2026-11-29
+
+Read docs/meyer-companion-contracts.md/.sdoc and evidence/meyer-companion-contracts.json.
+Thirteen exact frozen-original Newton companion identities now catch on intended
+physical-contract assertions after a clean baseline. Selected function body and
+changed lines match; whole newton.rs files differ elsewhere. Production code is
+unchanged. Do not repeat these13dispositions. Raw missed index gaps226;458indexed;
+frozen3660caught/684missed/12timeout/55Unviable unchanged. Six definitions repeat
+in focused/aggregate runs:63library+790aggregate pass,7ignored; Proptest64seed2026112913.
+Scoped newton486/1142lines42.56%, branches/main/vendor unmeasured, not cumulative.
+Authored CPU AC and explicit-history transient agree with ngspice on all mapped
+signals; derived cutoff channel conduction is separately checked, not total drain
+current. Actual Intel transient agrees; actual Intel AC fails twice at the original
+backward-error guard despite15routine/six-probe passes. This reproducible complex
+GPU failure is OPEN in issue63: preserve requests/logs and investigate next, without
+fallback/tolerance weakening. Raw E:/Artifacts/Spice-meyer-companion-20261129T200143Z.
+No original-deck, general charge/energy, speedup, Linux or full model closure.
+Pending mutation memory peak/per-mutant executable hashes remain unavailable.
+Separate c9e0b9d qualifies50additional existing-capability numerical inputs, not50
+repairs; issue67 records them and the original implementation cohort stays2/50.
