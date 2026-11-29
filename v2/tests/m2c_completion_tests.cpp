@@ -311,6 +311,14 @@ Rload swout 0 1k
 
     /* CLI end-to-end: --arrow, --checkpoint-save, --checkpoint-load, and .ALTER/.DATA */
 #ifdef SPICE_V2_CLI_PATH
+    auto run_shell_cmd = [](const std::string& cmd) -> int {
+#ifdef _WIN32
+        const std::string wrapped = "\"" + cmd + "\"";
+        return std::system(wrapped.c_str());
+#else
+        return std::system(cmd.c_str());
+#endif
+    };
     const fs::path cli_deck = tmp_dir / "cli_laplace.cir";
     {
         std::ofstream ofs(cli_deck);
@@ -328,7 +336,7 @@ Rload swout 0 1k
                              "\" --arrow \"" + cli_arrow.string() +
                              "\" --checkpoint-save \"" + cli_cp.string() +
                              "\" --json \"" + cli_json.string() + "\"";
-    check(std::system(cmd1.c_str()) == 0, "CLI run --arrow --checkpoint-save succeeded");
+    check(run_shell_cmd(cmd1) == 0, "CLI run --arrow --checkpoint-save succeeded");
     ArrowTable cli_decoded{};
     check(read_arrow_ipc_file(cli_arrow.string(), cli_decoded).ok() && cli_decoded.num_rows() >= 10u,
           "CLI --arrow output readable and populated");
@@ -348,7 +356,7 @@ Rload swout 0 1k
                              "\" --checkpoint-load \"" + cli_cp.string() +
                              "\" --arrow \"" + cli_arrow2.string() +
                              "\" --json \"" + cli_json.string() + "\"";
-    check(std::system(cmd2.c_str()) == 0, "CLI run --checkpoint-load resumed cleanly");
+    check(run_shell_cmd(cmd2) == 0, "CLI run --checkpoint-load resumed cleanly");
     ArrowTable cli_decoded2{};
     check(read_arrow_ipc_file(cli_arrow2.string(), cli_decoded2).ok() &&
               std::abs(cli_decoded2.columns[0].values.front() - 0.5e-3) < 1.0e-9 &&
