@@ -1,0 +1,72 @@
+{
+  "records": [
+    {
+      "raw_outcome": "MissedMutant",
+      "log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T080528Z-7584719d\\rust\\mutants.out\\log\\src__newton.rs_line_1070_col_39_001.log",
+      "diff": "--- src/newton.rs\n+++ replace > with < in solve_from_rhs\n@@ -1062,17 +1062,17 @@\n             if candidate_merit < merit || candidate_residual <= 1. {\n                 let update = candidate\n                     .iter()\n                     .zip(&values)\n                     .map(|(candidate, previous)| candidate - previous)\n                     .collect::<Vec<_>>();\n                 accepted = Some((\n                     candidate,\n-                    damped || attempt > 0,\n+                    damped || attempt < /* ~ changed by cargo-mutants ~ */ 0,\n                     scaled_update_norm(plan, &update, &values, options)?,\n                 ));\n                 break;\n             }\n         }\n         let Some((candidate, damped, update)) = accepted else {\n             return Err(SimError::new(\n                 ErrorCode::NumericalFailure,\n",
+      "log_sha256": "5ABEC4ACE4143D371872C8D06E5C9215DF9C5902830A41349BC8165889CA3409",
+      "diff_sha256": "36D1CAADE0A22588CA2250BC35F1E2283FCA0A7FF392D662116CAC8753616C41",
+      "name": "src/newton.rs:1070:39: replace > with < in solve_from_rhs"
+    },
+    {
+      "raw_outcome": "MissedMutant",
+      "log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261128T084628Z-5688e035\\rust\\mutants.out\\log\\src__newton.rs_line_1438_col_63_001.log",
+      "diff": "--- src/newton.rs\n+++ replace > with < in solve_dynamic_step\n@@ -1430,17 +1430,17 @@\n             };\n             if candidate_merit < merit || candidate_residual <= 1. {\n                 let update_values = candidate\n                     .iter()\n                     .zip(&values)\n                     .map(|(candidate, previous)| candidate - previous)\n                     .collect::<Vec<_>>();\n                 let update_norm = scaled_update_norm(plan, &update_values, &values, options)?;\n-                accepted = Some((candidate, damped || attempt > 0, update_norm));\n+                accepted = Some((candidate, damped || attempt < /* ~ changed by cargo-mutants ~ */ 0, update_norm));\n                 break;\n             }\n         }\n         let Some((candidate, damped, update_norm)) = accepted else {\n             return Err(SimError::new(\n                 ErrorCode::NumericalFailure,\n                 \"nonlinear transient Newton line search failed\",\n             ));\n",
+      "log_sha256": "11E9BB86F73648EB7590980C28812E5FFA45B177961A365AFF63D3182BA5CF7E",
+      "diff_sha256": "B2AC95F8AE579FE5CE0C047DAA7D2B14894E73F83508446DADEA115FE7EFF912",
+      "name": "src/newton.rs:1438:63: replace > with < in solve_dynamic_step"
+    }
+  ],
+  "artifact": "E:/Artifacts/Spice-damping-equivalence-20261129T062017Z",
+  "source_mapping": "Full normalized limited_candidate,solve_from_rhs,solve_dynamic_step function bodies match frozen/current exactly; no whole-file/prefix claim",
+  "new_kills": 0,
+  "limits_of_evidence": [
+    "Source-invariant runtime flag equivalence, not formal floating-point proof or arbitrary future-limiter equivalence.",
+    "192finite C# checks and an unreachable limit2 control are not native mutation replay, broad fuzz/property coverage or new test kills.",
+    "Historical native logs650passed6ignored per selected identity; not a fresh native test run.",
+    "No new production code coverage, Intel/GPU,Linux,ngspice,deck or performance qualification. Evidence helper line/branch coverage unmeasured.",
+    "Different || to && and += to *= damping mutants remain open; do not extend this disposition to them."
+  ],
+  "kind": "reviewed_equivalent_in_current_limiter_domain_not_caught",
+  "checks_sha256": "C1EE055A27D7CED9B844D559F10EDE6EBC29A6A38EF67D050E6DEE73B6D89AF5",
+  "helper_sha256": "956DA70A48EB17B77DE844BBE978D6ECA21B214189AFA0102DB6D61D2787496D",
+  "backtrack_bound": 24,
+  "raw_outcomes_unchanged": true,
+  "invalid_limit_counterexample": {
+    "attempt": 1,
+    "limit": 2.0,
+    "original": true,
+    "mutant": false
+  },
+  "functions": {
+    "solve_dynamic_step": {
+      "characters": 5175,
+      "sha256": "C15FF060BEC81C35795F100869E22C84F070884FF9BB2F727B1BE7C8DBA6D37E"
+    },
+    "solve_from_rhs": {
+      "characters": 4278,
+      "sha256": "50452AF1AAA8B98CB1D33B65A92474B2A819D0215678A2BEE6EEDC0CD6C5F896"
+    },
+    "limited_candidate": {
+      "characters": 2075,
+      "sha256": "668C2978D99D8454D69F53FB6DE4E6369553D2A07910A206861D2758FFC2ADC2"
+    }
+  },
+  "production_changed": false,
+  "frozen_source": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+  "current_source": "c3685ea2cac56db794cdb64a9d00e9eeb5ad6df6",
+  "limits": [
+    0.0,
+    "negative zero",
+    "minimum subnormal",
+    "minimum normal",
+    0.5,
+    0.75,
+    "predecessor of1",
+    1.0
+  ],
+  "rejected_preparation": "A whole-production-prefix check stopped at an early cfg(test) import and was rejected as insufficient. Exact complete function matches replaced it; no production changes.",
+  "helper": "scripts/evidence/DampingPredicateReview.cs",
+  "finite_checks": 192,
+  "reason": "limit starts1 and every update is min with current limit, so limit never exceeds1 or becomesNaN. attempt>0 gives dyadic alpha<=0.5 and scale<1, hence damped=true. At attempt0 both comparison expressions arefalse. OR flag is unchanged. The mutated <0 predicate is alwaysfalse for usize."
+}

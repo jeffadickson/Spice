@@ -33,7 +33,7 @@ was established, and no product Default implementation or filter was added.
 
 Continue current-source survivor and timeout triage from the ignored bookmark;
 all55native-Unviable and all12native-Timeout review markers are now filled.
-311rawsurvivors remain outside processed_names. Timeout causes:11CSC cursor
+309rawsurvivors remain outside processed_names after two source-invariant damping-flag equivalence dispositions; see docs/newton-damping-equivalence.md. Timeout causes:11CSC cursor
 progress edits and1self-root loop; no native kills or production fix claimed.
 Read docs/timeout-mutation-review.md; aggregate termination remains open. Some
 have preliminary notes. Preserve exact source/diff mappings, canonical main,
