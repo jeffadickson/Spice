@@ -1,0 +1,335 @@
+{
+  "roundoff_witness": {
+    "compilation": "Managed Add-Type, not NativeAOT or formal proof",
+    "witness": {
+      "seed": 2026112912,
+      "sample": 10,
+      "delay": 0.0022493039261022602,
+      "period": 0.05712670944671924,
+      "fall": 0.057126709446719236,
+      "n": 13,
+      "after": 0.7448965267334524,
+      "cycle": 13.0,
+      "tail": 0.8020232361801717,
+      "following": 0.8020232361801716,
+      "delta": 1.1102230246251565E-16
+    },
+    "source_sha256": "0fcb1a73dda21bc8e58d2cd3b032c45518df948c7aa8c5ad70a1a390df4931b8",
+    "runtime": ".NET 10.0.14"
+  },
+  "frozen_counts_unchanged": {
+    "missed": 684,
+    "unviable": 55,
+    "caught": 3660,
+    "pending": 0,
+    "timeout": 12
+  },
+  "mutations": {
+    "missed": 1,
+    "unviable": 0,
+    "exit_meaning": "Completed with one native miss, separately reviewed scoped-equivalent",
+    "caught": 15,
+    "supplementary": 0,
+    "baseline": "Success",
+    "selected": 16,
+    "exit": 2,
+    "tool": "cargo-mutants27.1.0",
+    "rows": [
+      {
+        "current": "src/waveform.rs:428:28: replace - with + in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "7c35e647806a292951568b25e4aa7157e66c6b83051bc165c95784cb8db4747e",
+        "original_log_sha256": "e679ba254e973896a3e079e1b299b8fb3e02b4f82fa4f31bd64aed8180b79ea5",
+        "original": "src/waveform.rs:405:28: replace - with + in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:428:37: replace / with * in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "e6d7a83b8fed34547701518019c157564d0cc3d5c85ecabd16ab8d00b739b94d",
+        "original_log_sha256": "15bbd679a8ef4d9fec6f810d58037e8f3d03fbd039c72c18d7586c39e6e92273",
+        "original": "src/waveform.rs:405:37: replace / with * in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:428:37: replace / with % in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "5957c34b85ae49be82a32575194e02c6040e0dfdbc9f8b177a4df21d028a0333",
+        "original_log_sha256": "46fa74fb814f4f4074df59e0e9dd49330214f47cd23f0212b97f32c9a5a3b8cd",
+        "original": "src/waveform.rs:405:37: replace / with % in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:430:34: replace + with - in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "4aa1a22bc3a4d310fb310ad16d60265676855bca9c8cc7b00de170f8960c2791",
+        "original_log_sha256": "0a9fedc49d172f3ea0c4309784648c2faa78212bd590efa8db4ce00c082b689f",
+        "original": "src/waveform.rs:407:34: replace + with - in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:430:34: replace + with * in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "88d554cef9e2f006f0d65a670f510e809a9f7adaab6f5914fb30f8720c6bedbe",
+        "original_log_sha256": "4e1575ac34b07d0227911a1a197e6828e6c55ec58b8ba2e7f1b710d1deffc309",
+        "original": "src/waveform.rs:407:34: replace + with * in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:431:31: replace + with - in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "89c5e966ec033b2727fbe472f655058f52540374a1f5f3cc2edf88cc2f5cdaed",
+        "original_log_sha256": "64ef9903bd33329c4686f45a7df1d6c9560e7e6b7c53a1f21fb0a86f7bd8dd80",
+        "original": "src/waveform.rs:408:31: replace + with - in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:431:31: replace + with * in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "904d200f7bf8c5e423a1dc3dcb43c271c26c351be792539a939d4b5604bced72",
+        "original_log_sha256": "86528ef8b70feac3c401af2a100986f32b853c44ee29d5144e2a8995d3562f02",
+        "original": "src/waveform.rs:408:31: replace + with * in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:431:37: replace * with / in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "4a2c6f49f64ed566f26613f7ff46b1f933f9263d065f68fdd7351c44cfa8de5d",
+        "original_log_sha256": "85e21934f7b8ab22c44a30debb72e9edd7856e57f69ca319dc2fae27a2891a47",
+        "original": "src/waveform.rs:408:37: replace * with / in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:432:60: replace + with - in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "9f5daff04134267cb97884e34c5f4406946c434e446866c5a706673a6b8e7570",
+        "original_log_sha256": "3b88c7ff3d2b9e98ad3c963d69fe5ec04105cf1a9cf3e6aa41ffe1f51e18f309",
+        "original": "src/waveform.rs:409:60: replace + with - in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:432:60: replace + with * in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "81b1822b6b164d2eb3b0d6c21827133548775951edb4e280aa9e4845f81f28e5",
+        "original_log_sha256": "06fac4cb7830cf3395dbddc7c015a8b4256aad2835e292d76ef3c8e5a82081e0",
+        "original": "src/waveform.rs:409:60: replace + with * in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:432:68: replace + with - in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "1b9b9d458105da451987a64da0bfbc096881be78f086dd550afc7b8371a3b54d",
+        "original_log_sha256": "b26cbdf7e00e5bd031d6b1c933fb4b7acd0ec2785648e47f3451792bef310e9a",
+        "original": "src/waveform.rs:409:68: replace + with - in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:432:68: replace + with * in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "40e968bea8a8cef65b720438bebe42a2350912297a4745c1f173b20583c75e13",
+        "original_log_sha256": "1e4652f40a77f3d74f366adf4bbcf8a4d8db954da4c030f444c51f133c2f3813",
+        "original": "src/waveform.rs:409:68: replace + with * in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:436:34: replace + with - in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "335ac520f978e35d63849193864dbb0ec8dc8681add6d31e5cd13e0c1e77b0e5",
+        "original_log_sha256": "a0c4a1a07c5a60f2a967cb79cfbee2e297b522fd1c659a4fee1657cc20c5516a",
+        "original": "src/waveform.rs:413:34: replace + with - in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:437:100: replace < with <= in Waveform::next_periodic_breakpoint",
+        "disposition": "scoped_equivalent_under_admitted_configured_caller",
+        "changed_lines_equal": true,
+        "native": "MissedMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "0102fd0568a70c8c835727368d918cf8fea5327f23a292935efa29d64136c821",
+        "original_log_sha256": "2d6c3fcf6d14bb1678a39bc9dfed9a4372c6be3e11af6068d63fa0d9a79abe7a",
+        "original": "src/waveform.rs:414:100: replace < with <= in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:437:100: replace < with == in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "1cb3703272461a7d35147ceaf1d0663f8ac5da690ae46f6e84768250ee92ddc0",
+        "original_log_sha256": "dbced38112436eeca1a9f4825dc52d51818289d9665d35032f06523656eee563",
+        "original": "src/waveform.rs:414:100: replace < with == in Waveform::next_periodic_breakpoint"
+      },
+      {
+        "current": "src/waveform.rs:437:100: replace < with > in Waveform::next_periodic_breakpoint",
+        "disposition": "causal_current_source_catch",
+        "changed_lines_equal": true,
+        "native": "CaughtMutant",
+        "line_offset": 23,
+        "original_diff_sha256": "b0ecfd2229245cc6db55a4d31adb24fe01d726131f3f394667808153ddd004d6",
+        "original_log_sha256": "94f9b90d43c762985950617f8e0b1a27f90fcce41e265d2140a52c454cdbaa1c",
+        "original": "src/waveform.rs:414:100: replace < with > in Waveform::next_periodic_breakpoint"
+      }
+    ],
+    "profile": "mutants",
+    "timeout": 0
+  },
+  "source_mapping": {
+    "function_equal": true,
+    "current_sha256": "441c2f34f2454601f13ed63fe0ab5e09ec3c8d27c811d0dfc4d0c232241ad898",
+    "scope": "Function tail including impl closure; enclosing source differs with independent-time support",
+    "frozen_sha256": "e3322998ebe3c4e8e8987809575744f450e9a4e118eddb76f5d703bdb9dc6007"
+  },
+  "native": {
+    "scope": "Authored delayed PULSE/two-ohm load, positive rise and fall; no new original deck or discontinuous interpolation qualification",
+    "coordinate_policy": "All native accepted coordinates, bracketed engine interpolation, no extrapolation/startup omissions",
+    "native_raw_sha256": "9b1eda6a1c0c58381f8ee2d66d161a4a1ee10f7f8e6d62cafd93b56d3639ca9a",
+    "bounds": {
+      "relative": 0.0001,
+      "current_absolute": 1E-09,
+      "voltage_absolute": 1E-06
+    },
+    "rows": [
+      {
+        "engine_samples": 18,
+        "backend": "lu",
+        "signals": [
+          "v(out)",
+          "i(v)"
+        ],
+        "max_absolute_difference": 8.881784197001252E-16,
+        "compared": 174,
+        "failed": 0,
+        "native_coordinates": 87
+      },
+      {
+        "engine_samples": 18,
+        "backend": "faer",
+        "signals": [
+          "v(out)",
+          "i(v)"
+        ],
+        "max_absolute_difference": 8.881784197001252E-16,
+        "compared": 174,
+        "failed": 0,
+        "native_coordinates": 87
+      }
+    ],
+    "excluded_helper_attempt": "PowerShell comma-precedence expression produced Object[] multiplication and terminated before any comparison report"
+  },
+  "report_sha256": {
+    "replay/mutants.out/outcomes.json": "dd4ffcd59e4a544ef7835f5d62f1d95f7ef5e90be683aff72a170b3db1cb9959",
+    "original-current-mapping.json": "e98e6efe836da1e9cc8f33d5936409f133fc0966e2fa486c5e951dbb8d30eeda",
+    "intel-authored-comparison.json": "e82d9a75efd394beb53c5c93146ab106c682c48b35d6e3ab0efcfc2fe8bc0c41",
+    "baseline-executables.json": "51df864fd3638a51cee81a5aa7e1a01b8ec3ba3e83b5039550cef14f3b262c0c",
+    "qualified-roundoff-witness.json": "3ddb7f62f7425c5c1e36625fc30f973a3b1ce65d35dc4fd69dab5e759cdd83ad",
+    "native-comparison.json": "f76dc60d89a765f657a3d680220e09548bb68bb500ee10051dcfb64390babdde",
+    "full-tests.log": "96c2cedb92b0d0d12d5fe91526b6633390d9a9133315d5a471f3b976d3bc8bb2",
+    "coverage/summary.json": "0d9a66bcfcb15ab4b28faaf8c7c4fa083be770b0a1e79ad885eb2a62780b1027"
+  },
+  "production_waveform_sha256": "441c2f34f2454601f13ed63fe0ab5e09ec3c8d27c811d0dfc4d0c232241ad898",
+  "coverage": {
+    "eligible": 290,
+    "file": "src/waveform.rs",
+    "scope": "Focused owned-library integration; main/vendor and other waveform profiles excluded",
+    "branches": null,
+    "covered": 69,
+    "percent": 23.79310344827586,
+    "helper_csharp_line_branch": null
+  },
+  "source_base": "076b2ee15dd75ea43b2c72beb516583a78f1c982",
+  "artifact_root": "E:\\Artifacts\\Spice-periodic-source-contracts-20261129T185640Z",
+  "limitations": [
+    "Scoped equivalence is not a universal arbitrary-caller library proof.",
+    "Two memory observations, no caps/interventions; peak/per-mutant executable hashes unavailable.",
+    "No dedicated long fuzz/Stryker/Linux/formal/performance/full-SPICE claim.",
+    "Initial comparison precedence failure excluded; corrected comparison consumes retained valid native/engine data."
+  ],
+  "disposition_index": {
+    "after": 239,
+    "before": 255,
+    "new_original_catches": 15,
+    "new_scoped_equivalents": 1
+  },
+  "new_original_deck_gains": 0,
+  "intel_authored": {
+    "compared": 174,
+    "native_coordinates": 87,
+    "failed": 0,
+    "samples": 18,
+    "backend": "intel",
+    "scope": "One authored memoryless delayed PULSE fixture, experimental Intel backend; not arbitrary GPU or performance qualification",
+    "provider_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+    "max_absolute_difference": 8.881784197001252E-16
+  },
+  "green": {
+    "library_pass": 63,
+    "environment_seed": 2026112927,
+    "property_cases": 64,
+    "aggregate_pass": 784,
+    "ignored": 7,
+    "property_seed": 2026112911,
+    "focused_pass": 4
+  },
+  "intel_routines": {
+    "passed": 15,
+    "fp64_cases": 6,
+    "driver": "31.0.101.2141",
+    "seed": 18117,
+    "device": "UHD630"
+  },
+  "production_changed": false,
+  "frozen_revalidation": {
+    "matched_inputs": 293,
+    "config_inventory_sha256": {
+      "config.json": "f22206deb98fb9cc6b4f349b64b442660473697ccf6ad8540c3721c45b705e39",
+      "inventory.json": "508d6d350c84f6ae1ca832fdb97b36ae0f7292fb1f8d3005a61c3204583b8f52"
+    },
+    "canonical_repository": "C:\\Users\\jeffd\\Documents\\Codex\\2026-10-24\\how\\outputs\\rust-circuit-simulator",
+    "canonical_origin": "https://github.com/jeffadickson/Spice.git",
+    "source_pin": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+    "source_clean": true,
+    "framework_helper_sha256": "62c93a3b0a1adc5452e9b515ff606260729bbe117df6bc78b0bfd148f6ecde61"
+  },
+  "strictdoc": {
+    "reader": "actual SDReader",
+    "documents": 153,
+    "unique_uids": 710
+  },
+  "scoped_equivalence": {
+    "assumptions": [
+      "Admitted configured caller has finite nonnegative committed time",
+      "Retained guard requires finite corner strictly greater than committed time"
+    ],
+    "limits": "Source-invariant reasoning, not formal or arbitrary-external-caller equivalence",
+    "original": "src/waveform.rs:414:100: replace < with <= in Waveform::next_periodic_breakpoint",
+    "reason": "Only equality differs; selected corner is positive finite and equal positive finite binary64 values have identical representation, so reassignment changes no result or other state",
+    "current": "src/waveform.rs:437:100: replace < with <= in Waveform::next_periodic_breakpoint",
+    "native_outcome": "MissedMutant"
+  }
+}

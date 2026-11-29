@@ -256,3 +256,6 @@ mod suite_nonlinear_audit_inductor_admission;
 
 #[path = "nonlinear_mutual_audit.rs"]
 mod suite_nonlinear_mutual_audit;
+
+#[path = "periodic_waveform_contracts.rs"]
+mod suite_periodic_waveform_contracts;

@@ -8,6 +8,8 @@
 
 # Project instructions
 
+- Do not infer periodic-corner iteration order from real-arithmetic phase order. Floating-point reassociation can make the following cycle's base precede the current tail by one ULP. Retain an executed non-dyadic witness before classifying first-eligible selection equivalent to a minimum search.
+
 - When a device changes which audit path executes, test shared storage laws on both paths. For coupled windings, retain an independently balanced-KCL contradictory voltage state: KCL alone cannot detect omitted mutual flux, and passing linear-path tests do not qualify the nonlinear path.
 
 - Memoryless coarse/fine endpoint agreement does not establish interpolation accuracy. Retain independent off-grid curve tests and explicit exclusion of nonlinear storage when changing output-resolution policy. Keep point-Newton bounds distinct from integration-error bounds; validate the actual representable endpoint decreases before retrying a minimum step at a large absolute time.

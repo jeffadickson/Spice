@@ -1,0 +1,16 @@
+[DOCUMENT]
+TITLE: Periodic source corner execution contracts
+
+[REQUIREMENT]
+UID: TRANSIENT-PULSE-CORNERS-001
+STATUS: Draft
+TITLE: Preserve future PULSE corners and committed-time progress
+STATEMENT: >>>
+Completed qualified fixed-step transient execution shall retain every finite representable periodic PULSE corner within the requested horizon even when the nominal maximum step exceeds the source period. A corner equal to committed time shall not produce a duplicate or zero-length step, while a corner equal to the interval end shall remain admissible. Candidate selection shall choose the earliest representable future corner rather than assume that reassociated floating-point expressions preserve mathematical cycle ordering. Zero-duration source phases and duplicate corner coordinates shall preserve progress. Source admission limits and numerical tolerances shall remain unchanged.
+<<<
+COMMENT: >>>
+Verification: periodic_waveform_contracts.rs exercises the public typed API on LU/Faer, independently enumerated dyadic physical corners and levels, zero-edge/full-period boundaries, a one-ULP non-associative corner witness and64Proptest profiles with seed2026112911. C# witness search seed2026112912 case10 supplies finite parameters where the following base precedes the current tail by one ULP. Current/frozen next_periodic_breakpoint function bodies match; whole waveform files differ through independent-time support. Native original-to-current mutation mappings and executed evidence remain separately recorded. Draft does not establish arbitrary extreme-time accuracy or universal waveform compatibility.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NGC-007

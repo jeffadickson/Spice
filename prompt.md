@@ -1,3 +1,32 @@
+# Periodic source timing checkpoint — 2026-11-29
+
+Read docs/periodic-source-contracts.md/.sdoc and evidence/periodic-source-contracts.json.
+Sixteen exact frozen waveform periodic-corner identities were mapped to current
+source (body equal, line offset23, exact columns/replacements/changed lines).
+Standalone replay16=15caught+1nativeMissed, no timeout/unviable/supplementary.
+The remaining min <to<= is reviewed scoped-equivalent under admitted configured
+nonnegative committed time: finite candidate>after is positive, so equality
+reassignment retains identical binary64 value. It is NOT a kill or universal
+arbitrary-caller proof. The <to== min edit is NOT equivalent: a one-ULP reordered
+next-cycle base escapes dyadic tests but fails the new public API roundoff test.
+C# bounded witness seed2026112912 case10, managed Add-Type .NET10.0.14; no helper
+coverage/NativeAOT/formal claim. Production waveform SHA441c2f34f2454601f13ed63fe0ab5e09ec3c8d27c811d0dfc4d0c232241ad898 unchanged.
+Four new public fixed-step BE tests pass; Proptest64 seed2026112911. Full63library
++784aggregate pass/7ignored, plus4focused. Baseline binaries copied/hashed before
+coverage. Focused waveform69/290lines23.79%, Rust branches/main/vendor and C#
+helper unmeasured. Authored positive-edge PULSE agrees at87native times with
+LU/Faer/Intel:174comparisons each,18engine samples, no exclusions/extrapolation,
+unchanged bounds. Intel15routine+six UHD630FP64 cases pass; no arbitrary GPU or
+speedup claim. Initial native comparison helper precedence error is excluded.
+Raw E:/Artifacts/Spice-periodic-source-contracts-20261129T185640Z. StrictDoc153docs
+710UIDs. Frozen pin/config/inventory/helper/all293inputs revalidated unchanged.
+Disposition index gaps now239 (waveform27); raw684MissedMutant stays unchanged.
+Do not repeat these16reviews or treat equivalence as a kill. Query live remaining
+Newton/MOS/waveform/AC/netlist groups. This is test qualification, not a source
+physics fix or new original-deck gain. Older fifty-blocker task stays2/50;
+c8b9bcc additional50numerical qualifications remain a separate evidence scope.
+
+---
 # Mutual-flux audit fix — 2026-11-29
 
 Read docs/nonlinear-mutual-audit.md/.sdoc and evidence/nonlinear-mutual-audit.json.
