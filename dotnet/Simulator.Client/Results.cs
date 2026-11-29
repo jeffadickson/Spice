@@ -42,7 +42,15 @@ public sealed record AssertionValue(string Id, string Measurement, string Outcom
 public sealed record IntegrationInfo(string Method, string Initialization, int AcceptedSteps, int RejectedSteps,
     int Attempts, double MaxAcceptedError, int LinearSolves, int PreparedFactors, int PreparedReuses, NewtonInfo? InitialNewton = null,
     double[]? BackwardEulerRestarts = null, double? EffectiveCurrentAbsoluteTolerance = null,
-    int? RetainedMidpoints = null, int? FailedNonlinearTrials = null);
+    int? RetainedMidpoints = null, int? FailedNonlinearTrials = null)
+{
+    /// <summary>Effective step-Newton voltage bound in volts; absent in older engine payloads.</summary>
+    public double? EffectiveVoltageAbsoluteTolerance {get;init;}
+    /// <summary>Whether the qualified memoryless midpoint interpolation estimate was active.</summary>
+    public bool? MemorylessInterpolationControl {get;init;}
+    /// <summary>Effective relative step-Newton bound, independently of integration-error control.</summary>
+    public double? EffectiveRelativeTolerance {get;init;}
+}
 /// <summary>Selected provider capabilities and version, without implying full numerical qualification.</summary>
 public sealed record BackendInfo(string Id, string Placement, int MaxUnknowns, bool Sparse, bool Gpu,
     bool Complex, bool PreparedReal, string ProviderVersion);

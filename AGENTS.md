@@ -8,6 +8,8 @@
 
 # Project instructions
 
+- Memoryless coarse/fine endpoint agreement does not establish interpolation accuracy. Retain independent off-grid curve tests and explicit exclusion of nonlinear storage when changing output-resolution policy. Keep point-Newton bounds distinct from integration-error bounds; validate the actual representable endpoint decreases before retrying a minimum step at a large absolute time.
+
 - cargo-mutants native `Unviable` is not automatically a compiler-invalid mutation. Inspect the native diagnostics: OS/file-lock and build I/O failures are infrastructure evidence gaps. Retain raw source/diff/log identities and record any isolated retry separately without rewriting frozen outcomes. Leave an unidentified locking owner unknown; do not add `Default` implementations or widen filters merely to improve a score.
 
 - Stryker.NET mutate spans such as `File.cs{start..end}` use source character offsets, not line numbers. Derive offsets from the exact frozen source, retain its hash/configuration, and inspect the native report to confirm that the intended candidates were actually tested. A run with every candidate ignored or compile-invalid supplies no mutation score.

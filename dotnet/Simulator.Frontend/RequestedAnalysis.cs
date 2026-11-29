@@ -104,12 +104,15 @@ public static partial class RequestedAnalysis
   if(abstolCards.Length>1)return Fail("ambiguous_transient_abstol",abstolCards[1].Range);
   if(abstolCards.Length!=0&&control.Directives.Any(d=>d.Analysis.Kind!="tran"))
    return Fail("unsupported_mixed_abstol_analyses",abstolCards[0].Range);
+  var voltageTolerance=RequestedVoltageTolerance.Prepare(catalog,hasTransient,
+      control.Directives.All(d=>d.Analysis.Kind=="tran"),limits.TemperatureCelsius);
+  if(voltageTolerance.Error is {} voltageError)return Fail(voltageError.Code,voltageError.Range);
   var timeint=RequestedTimeintPreparation.Prepare(catalog,hasTransient&&control.Directives.All(d=>d.Analysis.Kind=="tran"),abstolCards.Length!=0,limits.TemperatureCelsius);
   if(timeint.Error is {} timeintError)return Fail(timeintError.Code,timeintError.Range);
   var excessPhase=RequestedExcessPhasePreparation.Prepare(catalog);
   if(excessPhase.Error is {} phaseError)return Fail(phaseError.Code,phaseError.Range);
   var handledPhysicalStarts=
-      temperature.Handled.Union(timeint.Handled).Union(excessPhase.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
+      temperature.Handled.Union(timeint.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
   var selected=OperatingPointSelection.SelectRequested(syntax,limits,backend,handledPhysicalStarts);
   if(!selected.Success)return new([],selected.Prepared.Diagnostics);
   var prepared=selected.Prepared;var baseRequest=prepared.Request!;
@@ -131,6 +134,7 @@ public static partial class RequestedAnalysis
   if(clobber!=null)return Fail("unsupported_control_observable_assignment",clobber.Range);
   var environment=ParameterEvaluator.EvaluateAtTemperature(catalog,limits.TemperatureCelsius);
   double? abstol=timeint.Amps;
+  double? vntol=voltageTolerance.Volts;
   if(abstolCards.SingleOrDefault()?.TransientAbstolOption is {} tolerance)
   {
    var value=ParameterEvaluator.EvaluateValue(catalog,environment,tolerance);
@@ -304,7 +308,7 @@ public static partial class RequestedAnalysis
             Math.Max(double.Epsilon,options.MaxStepS/1e9),4*options.MaxSteps)
        };
       }
-      options=options with{CurrentAbsoluteTolerance=abstol};
+      options=options with{CurrentAbsoluteTolerance=abstol,VoltageAbsoluteTolerance=vntol};
       options=options with{RelativeTolerance=timeint.Relative};
       // Native MOS decks default to trapezoidal. The runtime records source-
       // corner BE restarts and reconstructs junction current with that method.
@@ -317,6 +321,10 @@ public static partial class RequestedAnalysis
            Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps,CurrentRelative:1e-4)};
       if(abstol is {} amps&&!usesUic&&initialization!=null&&options.InitialNewton!=null)
        initialization=initialization with{Analysis=new OperatingPointNewton(new NewtonOptions(CurrentAbsoluteTolerance:amps))};
+      if(vntol is {} volts&&!usesUic&&initialization!=null&&options.InitialNewton!=null){
+       var biasPolicy=initialization.Analysis is OperatingPointNewton biased ? biased.Options : new NewtonOptions();
+       initialization=initialization with{Analysis=new OperatingPointNewton(biasPolicy with{VoltageAbsoluteTolerance=volts})};
+      }
       // Sharp switch transitions need rejected Newton trials to shrink within
       // an explicit policy. Reuse native rollback and step-doubling history;
       // this changes neither equations nor the authored maximum step.
@@ -324,6 +332,7 @@ public static partial class RequestedAnalysis
           &&transientRequest.Circuit.Elements.Any(e=>e is PspiceSwitch))
        options=options with{Adaptive=new AdaptiveOptions(1e-7,1e-9,1e-9,
            Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps)};
+      if(!timeint.Fixed)options=RequestedSourceResolution.Prepare(options,transientRequest.Circuit);
       if(timeint.Fixed)options=options with{Adaptive=null};
       requests.Add(transientRequest with{Analysis=new TransientConfigured(options)});break;
      default:throw new PreparationFailure("unsupported_requested_analysis:"+card.Kind,card.Range);

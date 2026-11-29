@@ -1,0 +1,35 @@
+[DOCUMENT]
+TITLE: Requested transient voltage convergence tolerance
+
+[REQUIREMENT]
+UID: TRAN-VNTOL-001
+STATUS: Draft
+TITLE: Atomic voltage-tolerance preparation
+STATEMENT: >>>
+For a root transient-only program, the generated syntax adapter shall retain a single positive finite VNTOL expression in volts from .OPT, .OPTION or .OPTIONS, including qualified reporting, ABSTOL and integration-method companions. Duplicate settings, unknown physical companions, invalid expressions and mixed nontransient analyses shall refuse preparation atomically.
+<<<
+COMMENT: >>>
+Implementation: DeclarationExtraction, PrimitiveSyntax, RequestedVoltageTolerance and RequestedAnalysis. Verification: TransientVntolTests, including dimensionally distinct randomized voltage/current settings, stable diagnostics and unused-subcircuit scope rejection. This bounded profile does not implement arbitrary numerical option combinations or nontransient VNTOL semantics.
+<<<
+
+[REQUIREMENT]
+UID: TRAN-VNTOL-002
+STATUS: Draft
+TITLE: Native voltage-bound execution and evidence
+STATEMENT: >>>
+The public transient request shall preserve the authored voltage convergence upper bound. The runtime shall validate it and apply the tighter of that bound and the selected Newton voltage tolerance to both nonlinear initial bias and step solves. The default step-Newton bound shall not be relaxed; an explicitly supplied initial Newton policy retains its selected bound unless the authored VNTOL is tighter. The integration report shall publish the effective step-Newton voltage bound in volts.
+<<<
+COMMENT: >>>
+Implementation: Simulator.Client Requests/Results and src/configured.rs. Verification: tests/transient_voltage_tolerance.rs. VNTOL is a Newton voltage criterion; this requirement does not equate it with an integration truncation-error setting, change physical equations, or establish default-ngspice deck agreement.
+<<<
+
+[REQUIREMENT]
+UID: TRAN-METADATA-COMPAT-001
+STATUS: Draft
+TITLE: Preserve legacy result construction and absent evidence
+STATEMENT: >>>
+Adding optional numerical evidence to IntegrationInfo shall preserve its existing fourteen-parameter public constructor and deconstruction contract. Source-generated serialization shall retain present voltage/relative/interpolation evidence, while older payloads shall leave absent evidence null rather than inventing zero or false.
+<<<
+COMMENT: >>>
+Implementation: Simulator.Client/Results.cs optional init properties. Verification: IntegrationMetadataCompatibility checks constructor/deconstruction shape, new-field round trip and old-payload absence. This preserves the specified DTO contracts; it is not a promise of a stable Rust binary ABI.
+<<<

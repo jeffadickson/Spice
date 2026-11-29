@@ -1,0 +1,357 @@
+{
+  "rows": [
+    {
+      "result": {
+        "Sha256": "5e015727e335554102057dd12ec5698a2c0f9c74cb264c8c52d400cfbf388320"
+      },
+      "path": "tests/ngspice/bsim2/test.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "4f643e3713c281dd2dbd6bb20c04a3fef222e71933a12bb17961c11b7b8ef811"
+      },
+      "path": "tests/ngspice/bsim3soidd/RampVg2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ac9247ea918e926fe9f73f09c1657c6efff58e6ae3d125736c37c882ece2de2f"
+      },
+      "path": "tests/ngspice/bsim3soidd/inv2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "a6454f2a8e4b4ebfc62f3a36281511c6c3cd0afcd87ee104d2cc39f55befffec"
+      },
+      "path": "tests/ngspice/bsim3soidd/ring51.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "6e7f4e3f55c8d170d5b4b5c567a98a875f0dbf2858f9532a9a15561b2a5c0dc2"
+      },
+      "path": "tests/ngspice/bsim3soidd/t3.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "fba9c84b125716c4e350c212afd4c3dba7aa1b2ae22b0a57c785cbca3a6e8c5d"
+      },
+      "path": "tests/ngspice/bsim3soidd/t4.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "2f221e9cb679bf334b79a7384bbf76cb73175562bb6e240f4322da7bb6c42405"
+      },
+      "path": "tests/ngspice/bsim3soidd/t5.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "0888a132d3f49da851aab48ba0e2cd2b450cf5187c6bbd295f60a3f74874eb9c"
+      },
+      "path": "tests/ngspice/bsim3soifd/RampVg2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ec70f44c3bc8ec1480c313b705f2666d2f5619a8b44bf48cd5740d65725e2ce9"
+      },
+      "path": "tests/ngspice/bsim3soifd/inv2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "d1210b755c144f5239a4ea447dacd5c334480c6edca51a2c1466fe0e48974cf4"
+      },
+      "path": "tests/ngspice/bsim3soifd/ring51.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ba942a356ddc2b433d1827201daef0ae6867bc2625ac1b1041c2993e397a69ec"
+      },
+      "path": "tests/ngspice/bsim3soifd/t3.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5a1f425ef344eeff8173cf160602fd86e159f02f60919970dcc734fc8be740d5"
+      },
+      "path": "tests/ngspice/bsim3soifd/t4.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "f24e04dcfd22162e5a306db13d83036c0db41eb055f4d2b934c731b8785bfb1e"
+      },
+      "path": "tests/ngspice/bsim3soifd/t5.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "b4661597a246c63fcd653b756c65f3409b8ae92e357d096a2055f2dcfc882997"
+      },
+      "path": "tests/ngspice/bsim3soipd/RampVg2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ec489d492fe87fe812f10cd7d75350774f9e10c2ed3b41a9e1639dee91205e20"
+      },
+      "path": "tests/ngspice/bsim3soipd/inv2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "02fad30229aa1cd78bf9e02f758c21c28a9c566006f476c94b4712dca7e8462b"
+      },
+      "path": "tests/ngspice/bsim3soipd/ring51.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "3381b87227034cd842de1e1111437d2e789dc26f5d16a31357a2d72a7f74e658"
+      },
+      "path": "tests/ngspice/bsim3soipd/t3.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "d9d9357a286b8dcb8b26ad882e37a784d3b48c5f8455321ad5f29fbb2420761c"
+      },
+      "path": "tests/ngspice/bsim3soipd/t4.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "aa5066b667efb6032da43f782933ba10195e1bc477259792f89e41df3cc77544"
+      },
+      "path": "tests/ngspice/bsim3soipd/t5.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "7b8130123cb74140ac247ca8b9b0f50aee0389b397ac9a4505493cda225bb76b"
+      },
+      "path": "tests/ngspice/general/diffpair.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f"
+      },
+      "path": "tests/ngspice/general/fourbitadder.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "f26d811bb675fe56674e16c5c63a7ddbd48b7f5a6399285940ead9f3295c63b1"
+      },
+      "path": "tests/ngspice/general/mosamp.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "6d5bd5a8e00f1f51f1c1c465bf8f80851cbc7c731623f11a4db1052389c39667"
+      },
+      "path": "tests/ngspice/general/mosmem.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5b2301eb21382bfe972aad0959661352f9faed1b2c933378f2ff9e5c104872ce"
+      },
+      "path": "tests/ngspice/general/rc.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "afda521a320d08b678add26141315731e6c03ae06df0983020156c703ec31586"
+      },
+      "path": "tests/ngspice/general/rca3040.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "efb524624f7c96d1f8b05ac8428afd4f0462c65791801f1b5cd8019e5e9471f4"
+      },
+      "path": "tests/ngspice/general/rtlinv.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "717ed64c128733509d96238d4a997d1d6408420ba1f02baeaa9349127096e297"
+      },
+      "path": "tests/ngspice/general/schmitt.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "808d3aad58dcfeeceb5d2e6fb46cc1774c1e86e0c23c2870638f96f77547054b"
+      },
+      "path": "tests/ngspice/hfet/id_vgs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "0ae45b8c481a3df68dc0c4fbf5476b78f825914c82175a95c5568293d63f9ca7"
+      },
+      "path": "tests/ngspice/hfet/inverter.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "1b091823aefe52c8b3b2ee7f57974847c57a909e255d08fac3d62f562f2da739"
+      },
+      "path": "tests/ngspice/jfet/jfet_vds-vgs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ec1019076c9bd44da3d7c0901e08c8c6fd84015b332f63fe465f5fd827cceef0"
+      },
+      "path": "tests/ngspice/mes/subth.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5bc119c20bef02c681707a5f7e00236bcd584fa1c769742a72828f620425dcfb"
+      },
+      "path": "tests/ngspice/mesa/mesa-12.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "91f0e9b69c2701abecf32abb6d3f0f3a4e21c7f46cccb56deb9825b3f6ef6966"
+      },
+      "path": "tests/ngspice/mesa/mesa.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "c1bc999bc9190918c99da1ea7396ef3c91a8565194dcbee412f23059c1364d15"
+      },
+      "path": "tests/ngspice/mesa/mesa11.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "b42179e157cab598c6ba084614f678f86c0242d436f1d51f9f82a1f09a53c73b"
+      },
+      "path": "tests/ngspice/mesa/mesa12.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "f6ba019bf4e1b7e09edb2291de1ada2812e6ce3b322d94f427bc34143fae5cd1"
+      },
+      "path": "tests/ngspice/mesa/mesa13.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "91fe9953361d8f1859401abaf67db29950b5564df5e71dc9e5a9e99f4b786d30"
+      },
+      "path": "tests/ngspice/mesa/mesa14.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "87edf6af3eff62b263162a683b583881f1fa8ce6829ed5780803cb311497ec71"
+      },
+      "path": "tests/ngspice/mesa/mesa15.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ec35a1ec86d9e7c6fa8da894c3849dfb1fef5ac78faeb4d0f102cf8cbe8577a0"
+      },
+      "path": "tests/ngspice/mesa/mesa21.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "34b923f1ae2a679c05eb5c87bd03deb93df42d102e8964c8372773a71507841f"
+      },
+      "path": "tests/ngspice/mesa/mesgout.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "21f1fe1e3758aa88411def61437b13a04d8d7485c2c83255b0817d8b776d3583"
+      },
+      "path": "tests/ngspice/mesa/mesinv.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "9ca90c0a19ba7e542acf762673d1587761ca99ba0dfe1748a23d818b83d1be0b"
+      },
+      "path": "tests/ngspice/mesa/mesosc.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "04758449c721d354579718c8d171b5a15895e422698f2a4ed6f2e29be334b5a3"
+      },
+      "path": "tests/ngspice/mos6/mos6inv.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5653baaee3012a38881b296ffb9e85c9d2e785963b81af94137efb9610aa5aa7"
+      },
+      "path": "tests/ngspice/mos6/simpleinv.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "4f72853df47fce2e54f6ede06339293267dffe47d507db5f233ff02565316dc7"
+      },
+      "path": "tests/ngspice/regression/misc/resume-1.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "272ef83f052cefdf2d9780e30a2df75eb5518e20335578f4a4a55ba8a2660eb8"
+      },
+      "path": "tests/ngspice/regression/misc/test-noise-2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "618fc4d2f3f3752777327ee685c16da060744017421a7f0ac7d442f80f823ede"
+      },
+      "scope": "ngspice",
+      "path": "tests/ngspice/resistance/res_array.cir"
+    },
+    {
+      "result": {
+        "Sha256": "7752b7dfd988080d26d82d653917beac819adc3c203400a6613788f664124ca3"
+      },
+      "scope": "ngspice",
+      "path": "tests/xyce/Netlists/ABM_ATAN_TAN/atan_tan.cir"
+    },
+    {
+      "result": {
+        "Sha256": "291af6ff5af5a2a5222116501134dbadda827ea2e4d5be4060a7a61ea7281073"
+      },
+      "scope": "ngspice",
+      "path": "tests/xyce/Netlists/ABM_EXPLN/exp_ln.cir"
+    },
+    {
+      "result": {
+        "Sha256": "a381a1c91db36d38e1ac27ccfc7ee95643efa4bc8df6c98fc6c36128e52e6e36"
+      },
+      "scope": "ngspice",
+      "path": "tests/xyce/Netlists/ABM_LOG/log.cir"
+    }
+  ],
+  "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+  "target_new_agreeing": 50,
+  "selection": "Previously nonagreeing circuit cases; already-passing inputs excluded. Empty/non-numerical fixtures remain in full202 but do not earn numerical progress."
+}

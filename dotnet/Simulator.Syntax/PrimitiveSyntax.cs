@@ -79,6 +79,8 @@ public sealed record ScopedCard(int ScopeId,string Kind,SourceRange Range)
     public string? TransientMethodOption { get; init; }
     /// <summary>Current convergence tolerance in amperes, retained as a deck expression.</summary>
     public SourceSyntax? TransientAbstolOption { get; init; }
+    /// <summary>Voltage convergence upper bound from a whole qualified transient option card, in volts.</summary>
+    public SourceSyntax? TransientVntolOption { get; init; }
     /// <summary>Whole recognized TIMEINT card, without the namespace marker; values remain unevaluated.</summary>
     public ImmutableArray<ParameterSyntax> TimeintOptions { get; init; } = [];
     /// <summary>Root scalar exports to the control namespace, separate from physical parameters.</summary>

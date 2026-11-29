@@ -1,0 +1,69 @@
+{
+  "run_id": "Spice-fifty-decks-20261129T124453Z",
+  "source_base": "7fd8d746aa20ae90fc7d5b7c7587db15a913b814",
+  "source_overlay": "verified-source-overlay.json",
+  "raw_artifact_root": "E:/Artifacts/Spice-fifty-decks-20261129T124453Z",
+  "full_report": "full-abi-final-faer/summary.json",
+  "full_report_sha256": "8c13faacdadd3f9b4360ac49a27757e0016d97ad4d6f8cef0d30f4604bd15385",
+  "provenance_valid": true,
+  "elapsed_seconds": 174.2092455,
+  "full_counts": {
+    "all_individual_requested_analyses_agreed": 52,
+    "requested_executed_not_fully_qualified": 42,
+    "requested_execution_failed": 3,
+    "requested_preparation_refused": 105
+  },
+  "prior_agreements_lost": 0,
+  "target_new_decks": 50,
+  "new_agreeing": [
+    "tests/ngspice/resistance/res_array.cir",
+    "tests/xyce/Netlists/ABM_ATAN_TAN/atan_tan.cir"
+  ],
+  "remaining": 48,
+  "verification": {
+    "client_passed": 95,
+    "property_replays": [
+      "3841,20261129",
+      "3841,2026112921"
+    ],
+    "client_skipped": 0,
+    "rust_memoryless": 5,
+    "frontend_skipped": 45,
+    "frontend_passed": 1229,
+    "stryker_survivor_disposition": "Scoped-equivalent under finite-or-missing producer; source analysis, not formal proof",
+    "rust_library": 63,
+    "stryker_selected_killed": 18,
+    "rust_aggregate": 767,
+    "strictdoc_unique_uids": 702,
+    "stryker_raw_survivors": 1,
+    "strictdoc_documents": 148,
+    "intel_tests": 15,
+    "rust_ignored": 7,
+    "native_selected_mutants_caught": 11,
+    "native_selected_mutants_missed": 0,
+    "rust_voltage": 3
+  },
+  "coverage": {
+    "source_resolution_branches": "33/38",
+    "declaration_branches": "238/464",
+    "native_lines_total": 433,
+    "voltage_preparation_lines": "13/13",
+    "scope": "Focused tests only",
+    "voltage_preparation_branches": "16/16",
+    "source_resolution_lines": "14/15",
+    "declaration_lines": "187/265",
+    "native_branches": null,
+    "native_lines_hit": 310
+  },
+  "limits": [
+    "48 requested new agreements remain open",
+    "Ordinary analyses, not full input-control program parity",
+    "No new long fuzz campaign",
+    "GPU routine tests do not qualify the new whole decks on GPU",
+    "No Linux or production qualification",
+    "Default-ngspice EXP/LOG disagreements remain unqualified",
+    "Two enabled FD provider sweeps stopped incomplete",
+    "Frozen 4411-mutant epoch unchanged",
+    "First full Coverlet run contained no eligible lines; excluded"
+  ]
+}

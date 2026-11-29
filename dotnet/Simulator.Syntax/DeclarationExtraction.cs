@@ -167,10 +167,18 @@ internal sealed class DeclarationExtraction
         // Admit the whole option card only when every companion has defined semantics.
         var abstolTerms = optionCard ? directiveParameters.Where(p =>
             string.Equals(p.assignment()?.referenceName()?.GetText(),"abstol",StringComparison.OrdinalIgnoreCase)).ToArray() : [];
-        var methodTerms = directiveParameters.Except(abstolTerms).ToArray();
+        var vntolTerms = optionCard ? directiveParameters.Where(p =>
+            string.Equals(p.assignment()?.referenceName()?.GetText(),"vntol",StringComparison.OrdinalIgnoreCase)).ToArray() : [];
+        var methodTerms = directiveParameters.Except(abstolTerms).Except(vntolTerms).ToArray();
         var method = optionCard ? IntegrationMethod(methodTerms) : null;
-        var abstol = abstolTerms is [var term] && (method != null || methodTerms.All(IsReportingOption))
+        // A repeated tolerance or any unknown physical companion invalidates the
+        // whole card. Neither a recognized sibling nor METHOD may hide it.
+        var toleranceCard = abstolTerms.Length <= 1 && vntolTerms.Length <= 1
+            && (method != null || methodTerms.All(IsReportingOption));
+        var abstol = toleranceCard && abstolTerms is [var term]
             ? term.assignment()?.value() : null;
+        var vntol = toleranceCard && vntolTerms is [var voltageTerm]
+            ? voltageTerm.assignment()?.value() : null;
         var exports = directiveName==".csparam" && owner==0 && directiveParameters.Length>0
             && directiveParameters.All(p=>p.assignment()?.referenceName()?.identifier()!=null)
             ? directiveParameters.Select(p=>Parameter(p.assignment())).ToImmutableArray()
@@ -193,8 +201,9 @@ internal sealed class DeclarationExtraction
                 && directiveParameters[1].assignment()?.value()?.GetText() is "0" or "1",
             TimeintOptions = timeint ? directiveParameters.Skip(1).Select(p=>Parameter(p.assignment())).ToImmutableArray() : [],
             BsimSoiFdStaticOptions = optionCard && owner == 0 && IsBsimSoiFdStaticOptions(directiveParameters),
-            TransientMethodOption = abstolTerms.Length==0 || abstol!=null ? method : null,
+            TransientMethodOption = toleranceCard ? method : null,
             TransientAbstolOption = abstol==null ? null : Capture(abstol),
+            TransientVntolOption = vntol==null ? null : Capture(vntol),
             ControlConstants = exports,
             DefaultTemperature = (optionCard && !reportingOnly
                 && directiveParameters.All(p => IsReportingOption(p) || IsDefaultTemperatureOption(p)))

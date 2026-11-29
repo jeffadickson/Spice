@@ -33,6 +33,10 @@ pub struct TransientConfig {
     /// runtime may solve more tightly to retain its independent audit floor.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_absolute_tolerance: Option<f64>,
+    /// Requested voltage convergence upper bound in volts. A loose authored
+    /// value never relaxes the independent runtime's stricter physical floor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voltage_absolute_tolerance: Option<f64>,
     /// Requested upper bound for relative Newton convergence and adaptive
     /// error. Existing stricter physical floors are retained and reported.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -65,6 +69,7 @@ impl Default for TransientConfig {
             initial_state: None,
             initial_newton: None,
             current_absolute_tolerance: None,
+            voltage_absolute_tolerance: None,
             relative_tolerance: None,
             sources: Vec::new(),
             adaptive: None,
@@ -80,6 +85,9 @@ impl TransientConfig {
         positive(self.max_step_s, "max_step_s")?;
         if let Some(tolerance) = self.current_absolute_tolerance {
             positive(tolerance, "current_absolute_tolerance")?;
+        }
+        if let Some(tolerance) = self.voltage_absolute_tolerance {
+            positive(tolerance, "voltage_absolute_tolerance")?;
         }
         if let Some(tolerance) = self.relative_tolerance {
             positive(tolerance, "relative_tolerance")?;
@@ -132,6 +140,12 @@ pub struct IntegrationReport {
     /// Actual step-Newton bound after applying the requested upper bound and
     /// the stricter default physical-consistency floor. Input remains unchanged.
     pub effective_current_absolute_tolerance: f64,
+    /// Actual voltage Newton bound, in volts, after retaining stricter defaults.
+    pub effective_voltage_absolute_tolerance: f64,
+    /// Memoryless linear adaptive trials also bound their midpoint departure
+    /// from endpoint interpolation. This is a local estimate, not a global proof.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub memoryless_interpolation_control: bool,
     /// Actual relative step-Newton bound, separate from integration error bounds.
     pub effective_relative_tolerance: f64,
     /// Number of accepted fine-step midpoints retained for audits/observers.
@@ -257,6 +271,9 @@ pub fn run_observed(
         if let Some(tolerance) = options.current_absolute_tolerance {
             policy.current_absolute_tolerance = policy.current_absolute_tolerance.min(tolerance);
         }
+        if let Some(tolerance) = options.voltage_absolute_tolerance {
+            policy.voltage_absolute_tolerance = policy.voltage_absolute_tolerance.min(tolerance);
+        }
         // A loose deck ABSTOL must not turn an approximate bias into an output
         // that fails the independent 100-pA KCL gate. Tighter authored bounds
         // remain effective; the actual stricter policy is reported explicitly.
@@ -264,7 +281,7 @@ pub fn run_observed(
             .min(crate::newton::NewtonOptions::default().current_absolute_tolerance);
         policy
     };
-    let step_policy = with_current_tolerance(crate::newton::NewtonOptions::default());
+    let mut step_policy = with_current_tolerance(crate::newton::NewtonOptions::default());
     let (mut state, initialization_solves, initial_newton) =
         if plan.has_nonlinear_devices() && options.initial_state.is_none() {
             let policy = with_current_tolerance(options.initial_newton.unwrap_or_default());
@@ -313,6 +330,22 @@ pub fn run_observed(
     // with identical h must never share factors; both caches remain bounded.
     let mut restart_stepper = crate::integrator::Stepper::new(plan, solver, Method::BackwardEuler);
     let has_linear_storage=plan.charge_sparse().values().iter().any(|value|*value!=0.);
+    // The qualified behavioral-voltage subset has algebraic constitutive rows
+    // and no hidden device charge. Do not infer this for arbitrary nonlinear
+    // devices merely because their linear charge matrix happens to be empty.
+    let memoryless_output=!has_linear_storage && (!plan.has_nonlinear_devices() ||
+        plan.circuit.elements.iter().all(|e|matches!(e,
+            crate::circuit::Element::Resistor{..}|crate::circuit::Element::Voltage{..}|
+            crate::circuit::Element::Current{..}|crate::circuit::Element::BehavioralVoltage{..})));
+    if memoryless_output && options.adaptive.is_some() && !plan.behaviors.is_empty() {
+        // A near-zero behavioral output may be driven by a roughly one-volt
+        // source. A loose relative point criterion can retain the preceding
+        // source value and manufacture a staircase larger than the output's
+        // absolute interpolation budget. Tighten point solves independently
+        // of the caller's separate integration-error relative tolerance.
+        step_policy.relative_tolerance=step_policy.relative_tolerance.min(1e-12);
+        step_policy.voltage_absolute_tolerance=step_policy.voltage_absolute_tolerance.min(1e-12);
+    }
     let (mut time, mut proposed) = (0., options.max_step_s);
     let mut fixed_index = 1usize;
     let (mut steps, mut rejected, mut attempts) = (0, 0, 0);
@@ -402,7 +435,8 @@ pub fn run_observed(
                     Ok(value)=>value,
                     Err(error)=>{
                         if let Some(adaptive)=&options.adaptive {
-                            if matches!(error.code,ErrorCode::NumericalFailure|ErrorCode::SingularMatrix) && h>adaptive.min_step_s {
+                            if matches!(error.code,ErrorCode::NumericalFailure|ErrorCode::SingularMatrix) && h>adaptive.min_step_s
+                                && time+(h/2.).max(adaptive.min_step_s)<next {
                                 rejected+=1;failed_nonlinear_trials+=1;
                                 proposed=(h/2.).max(adaptive.min_step_s);
                                 tracing::debug!(time_s=time,step_s=h,next_step_s=proposed,reason=%error,"adaptive_newton_trial_rejected");
@@ -477,20 +511,31 @@ pub fn run_observed(
             } else {
                 2
             };
-            let error = if restart && trial_method==Method::BackwardEuler && options.method==Method::Trapezoidal {
+            let mut error = if restart && trial_method==Method::BackwardEuler && options.method==Method::Trapezoidal {
                 if plan.has_nonlinear_devices() {adaptive.restart_error(plan,&coarse,&fine,order)?}
                 else {adaptive.linear_restart_error(plan,&coarse,&fine,order)?}
             } else {adaptive.error(plan, &coarse, &fine, order)?};
+            if memoryless_output {
+                // Coarse and fine endpoints agree identically in a memoryless
+                // network. Its independently solved midpoint can still expose
+                // a curved output that endpoint interpolation would miss.
+                let interpolated:Vec<f64>=state.iter().zip(&fine).map(|(a,b)|0.5*a+0.5*b).collect();
+                error=error.max(adaptive.error(plan,&interpolated,&half,1)?);
+            }
             if error > 1. {
                 rejected += 1;
                 tracing::debug!(time_s=time,step_s=h,error,minimum_step_s=adaptive.min_step_s,restart,method=?trial_method,"adaptive_local_error_rejected");
-                if h <= adaptive.min_step_s * (1. + 1e-12) {
+                let reduced=(h/2.).max(adaptive.min_step_s);
+                // At a large absolute time, adding MINSTEP may round to the
+                // same endpoint even when the subtracted h is slightly larger
+                // than MINSTEP. Such a retry makes no numerical progress.
+                if h <= adaptive.min_step_s * (1. + 1e-12) || time+reduced>=next {
                     return Err(SimError::new(
                         ErrorCode::NumericalFailure,
                         "local error exceeds tolerance at minimum step",
                     ));
                 }
-                proposed = (h / 2.).max(adaptive.min_step_s);
+                proposed = reduced;
                 continue;
             }
             max_error = max_error.max(error);
@@ -533,6 +578,8 @@ pub fn run_observed(
             time_control: if options.accepted_times_s.is_some() {"accepted_time_grid"} else if options.adaptive.is_some() {"adaptive"} else {"fixed_step"},
             backward_euler_restarts,
             effective_current_absolute_tolerance: step_policy.current_absolute_tolerance,
+            effective_voltage_absolute_tolerance: step_policy.voltage_absolute_tolerance,
+            memoryless_interpolation_control: options.adaptive.is_some() && memoryless_output,
             effective_relative_tolerance: step_policy.relative_tolerance,
             retained_midpoints: midpoint_count,
             failed_nonlinear_trials,

@@ -1,0 +1,35 @@
+[DOCUMENT]
+TITLE: Memoryless transient output resolution
+
+[REQUIREMENT]
+UID: TRAN-MEMORYLESS-OUTPUT-001
+STATUS: Draft
+TITLE: Independent midpoint curve estimate
+STATEMENT: >>>
+For adaptive linear transient networks with no nonzero charge matrix, and the separately qualified memoryless R/V/I/behavioral-voltage subset, the runtime shall assess the independently solved midpoint against the linear interpolation of interval endpoints using voltage and current dimensions. A zero coarse-versus-fine endpoint discrepancy shall not bypass this estimate. Rejected intervals shall publish no samples. The integration report shall explicitly identify this local interpolation control. An empty linear charge matrix alone shall not classify arbitrary nonlinear models as memoryless.
+<<<
+COMMENT: >>>
+Implementation: src/configured.rs. Verification: tests/memoryless_interpolation.rs compares independently selected off-grid times against exact sine voltage and resistor current on LU and Faer. This finite midpoint estimate is not a proof of global or arbitrary-bandwidth waveform accuracy.
+<<<
+
+[REQUIREMENT]
+UID: TRAN-MEMORYLESS-OUTPUT-002
+STATUS: Draft
+TITLE: Requested sinusoidal memoryless output policy
+STATEMENT: >>>
+For requested linear memoryless R/V/I/E/G/F/H networks with a nonzero-amplitude positive-frequency sine source and no previously selected adaptive policy, preparation shall select local interpolation control and an effective maximum step no greater than either the authored ceiling or one eighth of the smallest source period. The qualified grounded behavioral-voltage subset driven by declared sources shall also select local output control, with explicit tighter point-Newton voltage and relative bounds, independently of integration-error relative control. Explicit fixed TIMEINT control shall remain authoritative. Original input text, requested analyses and reference controls shall not be rewritten to establish agreement.
+<<<
+COMMENT: >>>
+Implementation: RequestedSourceResolution and RequestedAnalysis. Verification: MemorylessSourceResolutionTests includes fixed-control negatives and 64 FsCheck frequency cases. Storage networks, other nonlinear devices, general behavioral topologies, arbitrary modulation and universal anti-alias guarantees are outside this preparation subset. Independent voltage/current controller bounds are declared separately; no load impedance is silently assumed to convert SI dimensions.
+<<<
+
+[REQUIREMENT]
+UID: TRAN-RETRY-PROGRESS-001
+STATUS: Draft
+TITLE: Rejected retries must reduce the representable endpoint
+STATEMENT: >>>
+Adaptive local-error and nonlinear-failure retries shall not repeat an unchanged representable endpoint when minimum-step addition rounds to the previous candidate. The runtime shall terminate with a numerical or original trial failure rather than consume the entire attempt budget on identical retries. Source clipping, cancellation and successful accepted state publication shall retain their existing semantics.
+<<<
+COMMENT: >>>
+Implementation: src/configured.rs rejection and nonlinear_trial paths. Verification: minimum_step_roundoff_cannot_repeat_a_trial_until_attempt_budget_exhaustion uses a delayed waveform at three seconds with a 100-picosecond minimum step. The pre-fix run returned ResourceExhausted after repeated endpoints; the repaired run returns NumericalFailure. This bounded case does not prove universal convergence.
+<<<
