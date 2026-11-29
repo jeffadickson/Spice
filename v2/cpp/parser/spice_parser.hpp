@@ -206,6 +206,8 @@ struct DeckOptions {
     std::string method; /* "", "trap", "be", "bdf2" */
     std::optional<double> reltol;
     double temperature_c{27.0};
+    double tnom_c{27.0}; /* Nominal model reference temperature (.OPTION TNOM=...) */
+    double scale{1.0};   /* Global geometry scale factor (.OPTION SCALE=1e-6 for SKY130/GF180) */
     std::vector<std::pair<core::NodeId, double>> initial_conditions; /* .IC */
     std::vector<std::pair<core::NodeId, double>> nodesets;           /* .NODESET */
     std::vector<std::string> saved_signals;                          /* .SAVE / .PROBE / .PRINT */

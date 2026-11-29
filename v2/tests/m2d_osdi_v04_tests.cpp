@@ -164,6 +164,40 @@ TEST_CASE("OSDI 0.4 pnjlim + lim_rhs converges robustly under extreme overdrive 
     REQUIRE(approx(nres.points[0].onoise_v_per_sqrt_hz, expected_onoise, 1.0e-15, 1.0e-5));
 }
 
+TEST_CASE("OSDI 0.4 Tiny Tapeout IHP SG13G2 flow: .control pre_osdi, implicit .MODEL type, N-prefix, and $mfactor", "[m2d][osdi][tinytapeout]") {
+    /* Mirrors unmodified IHP SG13G2 decks:
+     *   .control / pre_osdi <lib.osdi> / .endc
+     *   .MODEL sg13_diode osdi_v04_diode (level=103 is=1e-14 n=1.0 rs=10)
+     *   N1 out1 0 sg13_diode m=1
+     *   N2 out2 0 sg13_diode mult=2 */
+    const std::string deck =
+        "* IHP SG13G2 OSDI pre_osdi + N-prefix + $mfactor test\n"
+        ".control\n"
+        "pre_osdi \"" SPICE_TEST_OSDI_V04_PATH "\"\n"
+        "op\n"
+        ".endc\n"
+        ".MODEL sg13_diode osdi_v04_diode (level=103 version=103.6 is=1e-14 n=1.0 rs=10.0 cjo=10p)\n"
+        "V1 in1 0 DC 0.72\n"
+        "N1 in1 0 sg13_diode m=1\n"
+        "V2 in2 0 DC 0.72\n"
+        "N2 in2 0 sg13_diode mult=2\n"
+        ".OP\n"
+        ".END\n";
+
+    parser::ParsedDeck parsed;
+    REQUIRE(parser::parse_spice_deck(deck, parsed).ok());
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(parsed.circuit, plan).ok());
+    REQUIRE(plan.has_osdi);
+
+    analysis::OpResult op{};
+    REQUIRE(analysis::run_op(plan, {}, op).ok());
+    const double i1 = -op.values[find_signal(plan, "i(V1)")];
+    const double i2 = -op.values[find_signal(plan, "i(V2)")];
+    REQUIRE(i1 > 1.0e-4);
+    REQUIRE(approx(i2, 2.0 * i1, 1.0e-12, 1.0e-9));
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

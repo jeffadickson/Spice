@@ -330,6 +330,42 @@ R2 out2 0 1k
     check("E VALUE={**+sinh} OP v(out1)", v2_op_signal(r16_v2, "v(out1)"), parse_ngspice_scalar(r16_ng, "v(out1)"), 1e-5)
     check("B Ternary (?:) OP v(out2)", v2_op_signal(r16_v2, "v(out2)"), parse_ngspice_scalar(r16_ng, "v(out2)"), 1e-6)
 
+    # 17. Tiny Tapeout PDK: Behavioral capacitor C='1n*(1+0.5*v(out))' AC response at 31.62278 kHz
+    d17_v2 = """Behavioral C AC Test
+Vin in 0 AC 1 DC 2.0
+R1 in out 1k
+C1 out 0 C='1n * (1 + 0.5 * v(out))'
+.AC LIN 1 31622.7766 31622.7766
+.END
+"""
+    d17_ng = d17_v2.replace(
+        ".AC LIN 1 31622.7766 31622.7766",
+        ".control\nac lin 1 31622.7766 31622.7766\nlet m = mag(v(out))\nprint m\n.endc",
+    )
+    _, rows17 = run_spice_v2(cli_path, d17_v2)
+    r17_ng = run_ngspice(d17_ng)
+    v2_c_mag = math.hypot(float(rows17[0]["v(out)_re"]), float(rows17[0]["v(out)_im"]))
+    check("Behavioral C='expr' AC |v(out)|", v2_c_mag, parse_ngspice_scalar(r17_ng, "m"), 1e-6)
+
+    # 18. Tiny Tapeout SKY130 PDK: .OPTION SCALE=1e-6, agauss(), dependent .SUBCKT defaults & .MODEL R(rsh)
+    d18_v2 = """SKY130 Scale and Poly Subckt OP
+.OPTION SCALE=1e-6 TNOM=27
+.PARAM r_shift='agauss(0, 1.0, 3)'
+.MODEL rpoly R(RSH=100 TC1=0.002 TNOM=27)
+.SUBCKT sky_res a b w=1 l=1 r_tot='100 * l / w + r_shift'
+Rbody a b rpoly l='l' w='w'
+.ENDS
+V1 in 0 DC 10.0
+X1 in out sky_res w=2 l=10
+Rload out 0 500
+.OP
+.END
+"""
+    d18_ng = d18_v2.replace(".OP", ".control\nop\nprint v(out)\n.endc")
+    r18_v2, _ = run_spice_v2(cli_path, d18_v2)
+    r18_ng = run_ngspice(d18_ng)
+    check("SKY130 SCALE+agauss+R(RSH) OP v(out)", v2_op_signal(r18_v2, "v(out)"), parse_ngspice_scalar(r18_ng, "v(out)"), 1e-6)
+
     print("ALL differential checks vs. ngspice PASSED!")
     return 0
 

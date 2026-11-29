@@ -78,6 +78,7 @@ struct PreparedOsdiInstance {
     std::uint32_t num_terminals{0};
     std::uint32_t num_nodes{0};
     double setup_temperature_k{300.15};
+    double m_mult{1.0}; /* Parallel device multiplicity ($mfactor / m / mult) when not consumed by Verilog-A param */
     std::vector<std::uint8_t> model_data;
     std::vector<std::uint8_t> instance_data;
     /* Union-Find canonical node index for each OSDI node (UINT32_MAX = collapsed to ground). */

@@ -261,6 +261,37 @@ print v(d)
         on8_v2, _ = v2_noise_rms(r8_v2)
         check("OSDI MOS .NOISE onoise_rms", on8_v2, parse_ngspice_scalar(r8_ng, "onoise_total"), 1e-12, 1e-2)
 
+        # 9. Tiny Tapeout IHP SG13G2 style: multi-OSDI .control pre_osdi + implicit .MODEL + N-prefix + m=2 ($mfactor)
+        d9_v2 = f"""IHP SG13G2 Style Multi-OSDI N-Device
+.control
+pre_osdi "{diode_osdi}"
+pre_osdi "{mos_osdi}"
+op
+.endc
+.MODEL sg13_lv_nmos va_mos_sh (level=103 vto=0.7 kp=1e-4 lambda=0.02 w=20u l=1u rd=0 rs=0)
+Vdd vdd 0 DC 5
+Vg g 0 DC 2.0
+Rd vdd d 2k
+N1 d g 0 0 sg13_lv_nmos m=2
+.OP
+.END
+"""
+        d9_ng = """ngspice MOSFET Level-1 m=2 Reference
+.MODEL MREF NMOS(LEVEL=1 VTO=0.7 KP=1e-4 LAMBDA=0.02)
+Vdd vdd 0 DC 5
+Vg g 0 DC 2.0
+Rd vdd d 2k
+M1 d g 0 0 MREF W=20u L=1u M=2
+.control
+op
+print v(d)
+.endc
+.END
+"""
+        r9_v2, _ = run_spice_v2(cli_path, d9_v2)
+        r9_ng = run_ngspice(d9_ng)
+        check("OSDI IHP SG13G2 pre_osdi N-dev m=2 OP", v2_op_signal(r9_v2, "v(d)"), parse_ngspice_scalar(r9_ng, "v(d)"), 5e-4, 2e-3)
+
     print("ALL OpenVAF OSDI 0.4 differential checks vs. ngspice PASSED!")
     return 0
 

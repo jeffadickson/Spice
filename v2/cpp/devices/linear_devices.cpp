@@ -896,10 +896,26 @@ public:
         std::optional<UnknownId> n,
         std::optional<UnknownId> br,
         bool is_voltage,
-        CompiledExpr expr)
-        : p_(p), n_(n), br_(br), is_voltage_(is_voltage), expr_(std::move(expr)) {
-        desc_.kind_id = is_voltage ? "spice.bsrc_v" : "spice.bsrc_i";
-        desc_.display_name = is_voltage ? "Behavioral Voltage Source" : "Behavioral Current Source";
+        CompiledExpr expr,
+        bool is_charge = false,
+        bool is_capacitance = false)
+        : p_(p),
+          n_(n),
+          br_(br),
+          is_voltage_(is_voltage),
+          is_charge_(is_charge),
+          is_capacitance_(is_capacitance),
+          expr_(std::move(expr)) {
+        if (is_charge_) {
+            desc_.kind_id = "spice.bcap_q";
+            desc_.display_name = "Behavioral Charge Capacitor";
+        } else if (is_capacitance_) {
+            desc_.kind_id = "spice.bcap_c";
+            desc_.display_name = "Behavioral Nonlinear Capacitor";
+        } else {
+            desc_.kind_id = is_voltage ? "spice.bsrc_v" : "spice.bsrc_i";
+            desc_.display_name = is_voltage ? "Behavioral Voltage Source" : "Behavioral Current Source";
+        }
         desc_.pins = {{"p", "positive"}, {"n", "negative"}};
     }
 
@@ -909,8 +925,24 @@ public:
         std::optional<UnknownId> n,
         std::optional<UnknownId> br,
         bool is_voltage,
-        const CompiledExpr& expr) {
-        if (is_voltage) {
+        const CompiledExpr& expr,
+        bool is_charge = false,
+        bool is_capacitance = false) {
+        if (is_capacitance) {
+            add_if_present(coords, p, p);
+            add_if_present(coords, p, n);
+            add_if_present(coords, n, p);
+            add_if_present(coords, n, n);
+            for (UnknownId u : expr.referenced_unknowns()) {
+                add_if_present(coords, p, u);
+                add_if_present(coords, n, u);
+            }
+        } else if (is_charge) {
+            for (UnknownId u : expr.referenced_unknowns()) {
+                add_if_present(coords, p, u);
+                add_if_present(coords, n, u);
+            }
+        } else if (is_voltage) {
             add_if_present(coords, p, br);
             add_if_present(coords, n, br);
             add_if_present(coords, br, p);
@@ -930,7 +962,29 @@ public:
 
     Diagnostic bind_slots(const CscPattern& pat) override {
         const auto& refs = expr_.referenced_unknowns();
-        if (is_voltage_) {
+        if (is_capacitance_) {
+            if (!bind_optional(pat, p_, p_, pp_) || !bind_optional(pat, p_, n_, pn_) ||
+                !bind_optional(pat, n_, p_, np_) || !bind_optional(pat, n_, n_, nn_)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing behavioral C CSC slot");
+            }
+            p_ref_slots_.resize(refs.size());
+            n_ref_slots_.resize(refs.size());
+            for (std::size_t k = 0; k < refs.size(); ++k) {
+                if (!bind_optional(pat, p_, refs[k], p_ref_slots_[k]) ||
+                    !bind_optional(pat, n_, refs[k], n_ref_slots_[k])) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing behavioral C ref CSC slot");
+                }
+            }
+        } else if (is_charge_) {
+            p_ref_slots_.resize(refs.size());
+            n_ref_slots_.resize(refs.size());
+            for (std::size_t k = 0; k < refs.size(); ++k) {
+                if (!bind_optional(pat, p_, refs[k], p_ref_slots_[k]) ||
+                    !bind_optional(pat, n_, refs[k], n_ref_slots_[k])) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing behavioral Q CSC slot");
+                }
+            }
+        } else if (is_voltage_) {
             if (!bind_optional(pat, p_, br_, p_br_) || !bind_optional(pat, n_, br_, n_br_) ||
                 !bind_optional(pat, br_, p_, br_p_) || !bind_optional(pat, br_, n_, br_n_)) {
                 return Diagnostic::error(StatusCode::InvalidArgument, "missing B_v CSC slot");
@@ -958,7 +1012,28 @@ public:
         ExprEvalResult eval{};
         if (auto d = expr_.evaluate(ctx.x, ctx.time_s, eval); !d.ok()) return d;
 
-        if (is_voltage_) {
+        if (is_capacitance_) {
+            /* ngspice / SKY130 / IHP SG13G2 C='expr': incremental capacitance C(x) in AC/TRAN. */
+            const double c_val = eval.value;
+            const double v_pn = node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_);
+            const double q = c_val * v_pn;
+            if (!stamp_q_opt(t, p_, q) || !stamp_q_opt(t, n_, -q) ||
+                !stamp_dq_opt(t, pp_, c_val) || !stamp_dq_opt(t, pn_, -c_val) ||
+                !stamp_dq_opt(t, np_, -c_val) || !stamp_dq_opt(t, nn_, c_val)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "behavioral C stamp failed");
+            }
+        } else if (is_charge_) {
+            /* Charge-conserving Q={expr}: exact autodiff dQ/dx. */
+            if (!stamp_q_opt(t, p_, eval.value) || !stamp_q_opt(t, n_, -eval.value)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "behavioral Q stamp failed");
+            }
+            for (std::size_t k = 0; k < eval.partials.size(); ++k) {
+                if (!stamp_dq_opt(t, p_ref_slots_[k], eval.partials[k]) ||
+                    !stamp_dq_opt(t, n_ref_slots_[k], -eval.partials[k])) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "behavioral Q Jacobian stamp failed");
+                }
+            }
+        } else if (is_voltage_) {
             const double i_b = ctx.x[br_->value];
             const double f_br = (node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_)) - eval.value;
             if (!stamp_f_opt(t, p_, i_b) || !stamp_f_opt(t, n_, -i_b) || !t.add_f(*br_, f_br) ||
@@ -992,8 +1067,11 @@ private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_, br_;
     bool is_voltage_;
+    bool is_charge_;
+    bool is_capacitance_;
     CompiledExpr expr_;
     std::optional<SlotId> p_br_, n_br_, br_p_, br_n_;
+    std::optional<SlotId> pp_, pn_, np_, nn_;
     std::vector<std::optional<SlotId>> br_ref_slots_;
     std::vector<std::optional<SlotId>> p_ref_slots_;
     std::vector<std::optional<SlotId>> n_ref_slots_;
@@ -1863,16 +1941,47 @@ Diagnostic compile_circuit(
         } else if (const auto* o = std::get_if<core::OsdiInstanceSpec>(&elem)) {
             plan.has_nonlinear = true;
             plan.has_osdi = true;
-            auto it = loaded_libs.find(o->library_path);
-            if (it == loaded_libs.end()) {
+            std::shared_ptr<osdi::OsdiLibrary> matched_lib;
+            auto get_or_load = [&](const std::string& p, std::shared_ptr<osdi::OsdiLibrary>& out_l) -> Diagnostic {
+                auto it = loaded_libs.find(p);
+                if (it != loaded_libs.end()) {
+                    out_l = it->second;
+                    return Diagnostic::success();
+                }
                 std::shared_ptr<osdi::OsdiLibrary> lib;
-                if (auto d = osdi::OsdiLibrary::load(o->library_path, lib); !d.ok()) return d;
-                it = loaded_libs.emplace(o->library_path, std::move(lib)).first;
+                if (auto d = osdi::OsdiLibrary::load(p, lib); !d.ok()) return d;
+                out_l = loaded_libs.emplace(p, std::move(lib)).first->second;
+                return Diagnostic::success();
+            };
+
+            if (!o->candidate_library_paths.empty()) {
+                Diagnostic last_err = Diagnostic::success();
+                for (const auto& cand_path : o->candidate_library_paths) {
+                    std::shared_ptr<osdi::OsdiLibrary> lib;
+                    if (auto d = get_or_load(cand_path, lib); !d.ok()) {
+                        last_err = d;
+                        continue;
+                    }
+                    if (lib->find_descriptor(o->model_name) != nullptr) {
+                        matched_lib = std::move(lib);
+                        break;
+                    }
+                }
+                if (!matched_lib) {
+                    if (!last_err.ok()) return last_err;
+                    return Diagnostic::error(
+                        StatusCode::InvalidArgument,
+                        "OSDI model '" + o->model_name + "' not found in any registered .OSDI/pre_osdi library",
+                        o->id);
+                }
+            } else {
+                if (auto d = get_or_load(o->library_path, matched_lib); !d.ok()) return d;
             }
+
             osdi::PreparedOsdiInstance prep{};
             if (auto d = osdi::prepare_osdi_instance(
                     o->id,
-                    it->second,
+                    matched_lib,
                     o->model_name,
                     static_cast<std::uint32_t>(o->terminals.size()),
                     o->model_params,
@@ -2068,9 +2177,10 @@ Diagnostic compile_circuit(
             auto n = CompiledPlan::node_unknown(b->n);
             std::optional<UnknownId> br;
             if (b->is_voltage) br = plan.branch_unknowns.at(b->id);
-            BehavioralSourceDevice::record_stencil(coords, p, n, br, b->is_voltage, expr);
-            plan.devices.push_back(
-                std::make_unique<BehavioralSourceDevice>(p, n, br, b->is_voltage, std::move(expr)));
+            BehavioralSourceDevice::record_stencil(
+                coords, p, n, br, b->is_voltage, expr, b->is_charge, b->is_capacitance);
+            plan.devices.push_back(std::make_unique<BehavioralSourceDevice>(
+                p, n, br, b->is_voltage, std::move(expr), b->is_charge, b->is_capacitance));
         } else if (const auto* sw = std::get_if<core::SwitchSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(sw->p);
             auto n = CompiledPlan::node_unknown(sw->n);

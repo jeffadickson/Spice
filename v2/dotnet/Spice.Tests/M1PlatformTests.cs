@@ -1121,4 +1121,44 @@ public sealed class M1PlatformTests
         Assert.InRange(sigs["v(out_tab)"][0], 2.999, 3.001);
         Assert.InRange(sigs["v(n_tc)"][0], 4.999, 5.001);
     }
+
+    [Fact]
+    public async Task NativeCppBackend_ExecutesTinyTapeoutSky130BinnedBsim4AndBehavioralCapDeck()
+    {
+        const string deck = """
+            Tiny Tapeout SKY130 Analog PDK Live .NET Test
+            .OPTION SCALE=1e-6 TNOM=27
+            .PARAM vth_mc='agauss(0, 0.015, 3)'
+
+            .MODEL sky130_nfet.0 NMOS (LEVEL=54 VERSION=4.5 BINUNIT=1
+            + LMIN=0.15e-6 LMAX=0.5e-6 WMIN=0.42e-6 WMAX=10e-6
+            + VTH0='0.50 + vth_mc' LVTH0=0.01 TOXE=4.148e-9 U0=430 MOBMOD=0 CAPMOD=2 RDSMOD=0)
+            .MODEL sky130_nfet.1 NMOS (LEVEL=54 VERSION=4.5 BINUNIT=1
+            + LMIN=0.5e-6 LMAX=20e-6 WMIN=0.42e-6 WMAX=10e-6
+            + VTH0='0.40 + vth_mc' TOXE=4.148e-9 U0=480 MOBMOD=0 CAPMOD=2 RDSMOD=0)
+            .MODEL sky130_rpoly R (RSH=50 TC1=0.0 TNOM=27)
+
+            .SUBCKT sky130_fd_pr__nfet_01v8 d g s b w=1 l=0.15 nf=1 mult=1 ad='int((nf+1)/2)*w/nf*0.29'
+            M1 d g s b sky130_nfet w='w' l='l' nf='nf' mult='mult' ad='ad'
+            .ENDS
+
+            Vdd vdd 0 DC 1.8
+            Vg g 0 DC 1.1
+            Rd1 vdd d1 1k
+            X1 d1 g 0 0 sky130_fd_pr__nfet_01v8 w=2 l=0.25 nf=2 mult=1
+            Rpoly vdd rmid sky130_rpoly l=10 w=2
+            Rload rmid 0 250
+            Cvar rmid 0 C='1n * (1 + 0.5 * v(rmid))'
+            .END
+            """;
+
+        using var backend = new NativeCppBackend(enableAudits: true);
+        var res = await backend.RunSpiceDeckAsync("tinytapeout_sky130_op", deck, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, res.Status);
+        Assert.NotNull(res.RealData);
+        var sigs = res.RealData!.SignalValues;
+        Assert.InRange(sigs["v(d1)"][0], 0.1, 1.75);
+        // Rpoly = 50 * 10u / 2u = 250 Ohm; Rload = 250 Ohm -> v(rmid) = 0.9 V
+        Assert.InRange(sigs["v(rmid)"][0], 0.899, 0.901);
+    }
 }

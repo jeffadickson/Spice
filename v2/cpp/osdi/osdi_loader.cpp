@@ -255,7 +255,8 @@ Diagnostic apply_osdi_params(
     void* model_ptr,
     const std::vector<std::pair<std::string, double>>& kv_list,
     bool is_instance_list,
-    const std::string& instance_id) {
+    const std::string& instance_id,
+    double* out_m_mult = nullptr) {
     for (const auto& [pname, pval] : kv_list) {
         if (!std::isfinite(pval)) {
             return Diagnostic::error(
@@ -305,6 +306,24 @@ Diagnostic apply_osdi_params(
             break;
         }
         if (!matched) {
+            /* Standard SPICE/ngspice/IHP SG13G2 parallel multiplicity ($mfactor) on N/M/X instances. */
+            if (is_instance_list && out_m_mult != nullptr &&
+                (iequals(pname.c_str(), "m") || iequals(pname.c_str(), "mult") || iequals(pname.c_str(), "mfactor"))) {
+                if (pval <= 0.0) {
+                    return Diagnostic::error(
+                        StatusCode::InvalidArgument, "OSDI m/mult/mfactor must be > 0", instance_id);
+                }
+                *out_m_mult *= pval;
+                continue;
+            }
+            /* Standard SPICE .MODEL metadata keys present in foundry PDKs (e.g. IHP SG13G2 level=103). */
+            if (!is_instance_list &&
+                (iequals(pname.c_str(), "level") || iequals(pname.c_str(), "version") ||
+                 iequals(pname.c_str(), "lmin") || iequals(pname.c_str(), "lmax") ||
+                 iequals(pname.c_str(), "wmin") || iequals(pname.c_str(), "wmax") ||
+                 iequals(pname.c_str(), "binunit"))) {
+                continue;
+            }
             return Diagnostic::error(
                 StatusCode::InvalidArgument,
                 "unknown OSDI " + std::string(is_instance_list ? "instance" : "model") +
@@ -325,7 +344,8 @@ public:
         std::vector<std::optional<UnknownId>> node_unknowns,
         std::vector<std::uint8_t> model_data,
         std::vector<std::uint8_t> instance_data,
-        double setup_temp_k)
+        double setup_temp_k,
+        double m_mult = 1.0)
         : instance_id_(std::move(instance_id)),
           lib_(std::move(lib)),
           desc_(desc),
@@ -336,7 +356,8 @@ public:
           prev_state_(desc->num_states, 0.0),
           next_state_(desc->num_states, 0.0),
           accepted_state_(desc->num_states, 0.0),
-          setup_temp_k_(setup_temp_k) {
+          setup_temp_k_(setup_temp_k),
+          m_mult_(m_mult) {
         device_desc_.kind_id = std::string("osdi.") + (desc->name != nullptr ? desc->name : "unknown");
         device_desc_.display_name = desc->name != nullptr ? desc->name : "OSDI Device";
         for (std::uint32_t i = 0; i < desc->num_terminals; ++i) {
@@ -516,12 +537,13 @@ public:
         for (std::size_t k = 0; k < unique_unknowns_.size(); ++k) {
             const UnknownId unk = unique_unknowns_[k];
             const std::size_t loc = k + 1u;
-            if (!target.add_f(unk, f_local_[loc]) || !target.add_q(unk, q_local_[loc])) {
+            if (!target.add_f(unk, m_mult_ * f_local_[loc]) || !target.add_q(unk, m_mult_ * q_local_[loc])) {
                 return Diagnostic::error(
                     StatusCode::NumericalFailure, "nonfinite OSDI residual contribution", instance_id_);
             }
             if (load_lim) {
-                if (!target.add_f_lim(unk, flim_local_[loc]) || !target.add_q_lim(unk, qlim_local_[loc])) {
+                if (!target.add_f_lim(unk, m_mult_ * flim_local_[loc]) ||
+                    !target.add_q_lim(unk, m_mult_ * qlim_local_[loc])) {
                     return Diagnostic::error(
                         StatusCode::NumericalFailure, "nonfinite OSDI limiting RHS contribution", instance_id_);
                 }
@@ -542,13 +564,13 @@ public:
             if (!jac_slots_[j].has_value()) continue;
             const auto flags = desc_->jacobian_entries[j].flags;
             if ((flags & SPICE_OSDI_JACOBIAN_ENTRY_RESIST) != 0u) {
-                if (!target.add_df(*jac_slots_[j], jac_resist_buf_[j])) {
+                if (!target.add_df(*jac_slots_[j], m_mult_ * jac_resist_buf_[j])) {
                     return Diagnostic::error(
                         StatusCode::NumericalFailure, "nonfinite OSDI resist Jacobian", instance_id_);
                 }
             }
             if ((flags & SPICE_OSDI_JACOBIAN_ENTRY_REACT) != 0u) {
-                if (!target.add_dq(*jac_slots_[j], jac_react_buf_[j])) {
+                if (!target.add_dq(*jac_slots_[j], m_mult_ * jac_react_buf_[j])) {
                     return Diagnostic::error(
                         StatusCode::NumericalFailure, "nonfinite OSDI react Jacobian", instance_id_);
                 }
@@ -603,7 +625,7 @@ public:
             noise_dens.data());
 
         for (std::uint32_t k = 0; k < desc_->num_noise_src; ++k) {
-            const double psd = noise_dens[k];
+            const double psd = m_mult_ * noise_dens[k];
             if (!std::isfinite(psd) || psd <= 0.0) continue;
             const auto& ns = desc_->noise_sources[k];
             const std::optional<UnknownId> n1 =
@@ -724,6 +746,7 @@ private:
     std::vector<double> jac_react_buf_;
     std::vector<std::optional<SlotId>> jac_slots_;
     double setup_temp_k_{300.15};
+    double m_mult_{1.0};
     bool bound_{false};
 };
 
@@ -874,11 +897,13 @@ Diagnostic prepare_osdi_instance(
     std::vector<std::uint8_t> model_data(desc->model_size, 0u);
     std::vector<std::uint8_t> instance_data(desc->instance_size, 0u);
 
+    double m_mult = 1.0;
     if (auto d = apply_osdi_params(desc, instance_data.data(), model_data.data(), model_params, false, instance_id);
         !d.ok()) {
         return d;
     }
-    if (auto d = apply_osdi_params(desc, instance_data.data(), model_data.data(), instance_params, true, instance_id);
+    if (auto d = apply_osdi_params(
+            desc, instance_data.data(), model_data.data(), instance_params, true, instance_id, &m_mult);
         !d.ok()) {
         return d;
     }
@@ -957,6 +982,7 @@ Diagnostic prepare_osdi_instance(
     out_prepared.num_terminals = desc->num_terminals;
     out_prepared.num_nodes = desc->num_nodes;
     out_prepared.setup_temperature_k = temperature_k;
+    out_prepared.m_mult = m_mult;
     out_prepared.model_data = std::move(model_data);
     out_prepared.instance_data = std::move(instance_data);
     out_prepared.canonical_node.resize(desc->num_nodes);
@@ -1034,7 +1060,8 @@ Diagnostic finalize_osdi_instance(
         std::move(final_node_unknowns),
         std::move(prepared.model_data),
         std::move(prepared.instance_data),
-        prepared.setup_temperature_k);
+        prepared.setup_temperature_k,
+        prepared.m_mult);
     return Diagnostic::success();
 }
 

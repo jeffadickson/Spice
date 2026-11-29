@@ -443,6 +443,131 @@ TEST_CASE("M2e: spice_v2_cli full .MEAS (RMS/INTEG/AVG/FIND/DERIV/WHEN/TRIG-TARG
 }
 #endif
 
+TEST_CASE("M2e: Tiny Tapeout SKY130/GF180MCU PDK (binned BSIM4.5, .OPTION SCALE=1e-6, agauss/gauss, behavioral C/Q & bare R)") {
+    const std::string deck_str = R"(Tiny Tapeout SKY130 Analog PDK Deck
+.OPTION SCALE=1e-6 TNOM=27
+.PARAM mc_mm_switch=0
+.PARAM vth_shift='agauss(0, 0.015, 3)' u0_mult='1.0 + gauss(0, 0.05, 3)' r_var='unif(1.0, 0.1) + aunif(0.0, 0.05)'
+
+* Binned SKY130-style BSIM4.5 models (short-L bin .0 and long-L bin .1) with full foundry BSIM4 parameters
+.MODEL sky130_nfet__model.0 NMOS (LEVEL=54 VERSION=4.5 BINUNIT=1
++ LMIN=0.15e-6 LMAX=0.5e-6 WMIN=0.42e-6 WMAX=10e-6
++ VTH0='0.52 + vth_shift' LVTH0=0.015 WVTH0=-0.005 PVTH0=0.0
++ TOXE=4.148e-9 TOXP=3.9e-9 U0='430 * u0_mult' VSAT=1.2e5
++ MOBMOD=0 CAPMOD=2 IGCMOD=1 IGBMOD=0 RDSMOD=0 RBODYMOD=0 RGATEMOD=0 GEOMOD=0 PERMOD=1
++ WINT=5e-9 LINT=1e-8 DVT0=2.2 DVT1=0.53 DVT2=-0.032 CDSC=2.4e-4 NFACTOR=1.1
++ RDSW=180 PCLM=1.2 ETA0=0.06 VOFF=-0.08 K1=0.55 K2=0.01
++ CJ=1.2e-3 CJSW=2.5e-10 MJ=0.5 PB=0.8 XPART=0.5 NOIMOD=1 KF=1e-26 AF=1.0)
+
+.MODEL sky130_nfet__model.1 NMOS (LEVEL=54 VERSION=4.5 BINUNIT=1
++ LMIN=0.5e-6 LMAX=20e-6 WMIN=0.42e-6 WMAX=10e-6
++ VTH0='0.40 + vth_shift' TOXE=4.148e-9 U0='480 * u0_mult' VSAT=1.2e5
++ MOBMOD=0 CAPMOD=2 RDSMOD=0 RDSW=150 PCLM=0.8 ETA0=0.02 VOFF=-0.07)
+
+.MODEL sky130_res_poly R (RSH=48.2 TC1=0.001 TNOM=27 DEFW=0.35e-6)
+.MODEL sky130_cap_mim C (CJ=2.0e-3 CJSW=1.0e-10 TC1=0.0 TNOM=27)
+
+* SKY130-style parametric wrapper subcircuit with dependent default expressions (ad/as depend on caller w & nf)
+.SUBCKT sky130_fd_pr__nfet_01v8 d g s b w=1 l=0.15 nf=1 mult=1
++ ad='int((nf+1)/2) * w/nf * 0.29' as='int((nf+2)/2) * w/nf * 0.29'
++ pd='2 * (int((nf+1)/2) * (w/nf + 0.29))' ps='2 * (int((nf+2)/2) * (w/nf + 0.29))'
+M1 d g s b sky130_nfet__model w='w' l='l' nf='nf' mult='mult' ad='ad' as='as' pd='pd' ps='ps' sa=0.265 sb=0.265
+.ENDS
+
+Vdd vdd 0 DC 1.8
+Vg g 0 DC 1.1
+
+* Short-channel FET -> selects .0 bin (VTH0 = 0.52 + 0.015/0.25 - 0.005/2.0 = 0.5775 V)
+Rd1 vdd d1 1k
+X1 d1 g 0 0 sky130_fd_pr__nfet_01v8 w=2.0 l=0.25 nf=2 mult=1
+
+* Long-channel FET -> selects .1 bin (VTH0 = 0.40 V, m_mult=2)
+Rd2 vdd d2 1k
+X2 d2 g 0 0 sky130_fd_pr__nfet_01v8 w=2.0 l=2.0 nf=1 mult=2
+
+* Geometry poly resistor scaled by .OPTION SCALE=1e-6: RSH=48.2, L=10u, W=2u => 241 Ohm
+Vref vref 0 DC 2.41
+Rpoly vref nr sky130_res_poly l=10 w=2
+Rref nr 0 241
+
+* Bare quoted behavioral resistor (no R= prefix): 1k*(1+0.5*abs(v(nb))) in series with 1k from 10V -> 3 + sqrt(29)
+V10 v10 0 DC 10.0
+Rser v10 nb 1k
+Rnl nb 0 '1k * (1 + 0.5 * abs(v(nb)))'
+
+* MIM capacitor from .MODEL C(CJ/CJSW) with .OPTION SCALE=1e-6: L=10u, W=10u => 2e-3*1e-10 + 1e-10*40e-6 = 2.04e-13 F
+Cmim nr 0 sky130_cap_mim l=10 w=10
+
+* Behavioral varactor C='1n*(1+0.5*v(vc))' and charge-conserving Q='1n*v(vq)+0.25n*v(vq)**2' biased at 2V DC + 1V AC
+Vac vin_ac 0 DC 2.0 AC 1.0
+Rc1 vin_ac vc 1k
+Cvar vc 0 C='1n * (1 + 0.5 * v(vc))'
+Rc2 vin_ac vq 1k
+Cq vq 0 Q='1n * v(vq) + 0.25n * v(vq)**2'
+
+.OP
+.END
+)";
+
+    ParsedDeck deck;
+    REQUIRE(parse_spice_deck(deck_str, deck).ok());
+    REQUIRE_CLOSE(deck.options.scale, 1.0e-6, 1e-15);
+
+    /* Inspect elaborated elements to verify exact geometry bin selection, BINUNIT delta, and MIM cap formula. */
+    bool checked_x1 = false, checked_x2 = false, checked_cmim = false;
+    for (const auto& elem : deck.circuit.elements) {
+        if (const auto* m = std::get_if<MosfetSpec>(&elem)) {
+            if (m->id == "X1.M1") {
+                checked_x1 = true;
+                REQUIRE(m->level == 54);
+                REQUIRE_CLOSE(m->w_m, 2.0e-6, 1e-12);
+                REQUIRE_CLOSE(m->l_m, 0.25e-6, 1e-12);
+                REQUIRE_CLOSE(m->m_mult, 1.0, 1e-12);
+                /* VTH0 = 0.52 + 0.015/0.25 - 0.005/2.0 = 0.5775 V */
+                REQUIRE_CLOSE(m->vth0_volts, 0.5775, 1e-9);
+            } else if (m->id == "X2.M1") {
+                checked_x2 = true;
+                REQUIRE(m->level == 54);
+                REQUIRE_CLOSE(m->w_m, 2.0e-6, 1e-12);
+                REQUIRE_CLOSE(m->l_m, 2.0e-6, 1e-12);
+                REQUIRE_CLOSE(m->m_mult, 2.0, 1e-12);
+                REQUIRE_CLOSE(m->vth0_volts, 0.40, 1e-9);
+            }
+        } else if (const auto* c = std::get_if<CapacitorSpec>(&elem)) {
+            if (c->id == "Cmim") {
+                checked_cmim = true;
+                REQUIRE_CLOSE(c->farads, 2.04e-13, 1e-18);
+            }
+        }
+    }
+    REQUIRE(checked_x1);
+    REQUIRE(checked_x2);
+    REQUIRE(checked_cmim);
+
+    CompiledPlan plan;
+    REQUIRE(compile_circuit(deck.circuit, plan).ok());
+
+    /* Verify DC OP across SKY130 FETs, poly resistor divider, bare quoted behavioral resistor, and varactors. */
+    OpResult op;
+    REQUIRE(run_op(plan, {}, op).ok());
+    REQUIRE(op.values[find_sig(plan, "v(d1)")] > 0.1 && op.values[find_sig(plan, "v(d1)")] < 1.75);
+    REQUIRE(op.values[find_sig(plan, "v(d2)")] > 0.1 && op.values[find_sig(plan, "v(d2)")] < 1.75);
+    REQUIRE_CLOSE(op.values[find_sig(plan, "v(nr)")], 1.205, 1e-6);
+    REQUIRE_CLOSE(op.values[find_sig(plan, "v(nb)")], 3.0 + std::sqrt(29.0), 1e-6);
+    REQUIRE_CLOSE(op.values[find_sig(plan, "v(vc)")], 2.0, 1e-9);
+    REQUIRE_CLOSE(op.values[find_sig(plan, "v(vq)")], 2.0, 1e-9);
+
+    /* Verify AC small-signal response of both C='1n*(1+0.5*v(vc))' and Q='1n*v(vq)+0.25n*v(vq)**2' at 31.62278 kHz:
+     * At V_dc = 2.0V, both have exact C_eff = 2.0 nF -> |H(jf)| = 1/sqrt(1 + (2*pi*f*1k*2n)^2) = 0.9293128 */
+    AcOptions ac_opts{};
+    ac_opts.frequencies_hz = {31622.7766};
+    AcResult ac_res{};
+    REQUIRE(run_ac(plan, ac_opts, ac_res).ok());
+    const double expected_mag = 1.0 / std::sqrt(1.0 + std::pow(2.0 * std::numbers::pi * 31622.7766 * 1000.0 * 2.0e-9, 2.0));
+    REQUIRE_CLOSE(std::abs(ac_res.points[0].values[find_sig(plan, "v(vc)")]), expected_mag, 1e-6);
+    REQUIRE_CLOSE(std::abs(ac_res.points[0].values[find_sig(plan, "v(vq)")]), expected_mag, 1e-6);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

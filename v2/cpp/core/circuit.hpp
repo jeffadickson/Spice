@@ -231,13 +231,15 @@ struct DiodeSpec {
     bool vt_explicit{false};      /* True if VT was explicitly fixed instead of scaling with T */
 };
 
-/* Compiled behavioral voltage (B_v) or current (B_i) source with autodiff Jacobians. */
+/* Compiled behavioral voltage (B_v), current (B_i), charge (Q={expr}), or capacitance (C={expr}) device with autodiff Jacobians. */
 struct BehavioralSourceSpec {
     std::string id;
     NodeId p;
     NodeId n;
-    bool is_voltage{false}; /* true: V(p)-V(n)=expr; false: I(p->n)=expr */
+    bool is_voltage{false};     /* true: V(p)-V(n)=expr; false: I(p->n)=expr (or Q/C when reactive) */
     std::string expression;
+    bool is_charge{false};      /* true: Q(p->n)=expr(x), i = dQ/dt with exact autodiff dQ/dx */
+    bool is_capacitance{false}; /* true: C(x)=expr(x), Q = C(x)*(V(p)-V(n)), AC dQ/dV = C(x) */
 };
 
 /* Voltage-controlled switch (S element): supports both smooth C-infinity log-conductance
@@ -498,6 +500,8 @@ struct OsdiInstanceSpec {
     std::vector<NodeId> terminals;
     std::vector<std::pair<std::string, double>> model_params;
     std::vector<std::pair<std::string, double>> instance_params;
+    /* Optional candidate .osdi paths registered via .OSDI / pre_osdi for automatic model dispatch. */
+    std::vector<std::string> candidate_library_paths;
 };
 
 using ElementSpec = std::variant<
