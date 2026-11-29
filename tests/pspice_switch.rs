@@ -192,8 +192,13 @@ fn invalid_parameters_and_nonfinite_inputs_are_explicit_errors() {
     };
     assert!(m.linearize(f64::NAN, 0.).is_err());
     assert!(m.linearize(1., f64::INFINITY).is_err());
-    let low=SwitchModel{ron:1e-3,roff:1e12,von:0.2,voff:0.};
-    assert!(low.linearize(f64::MAX,0.2).is_err());
+    let low = SwitchModel {
+        ron: 1e-3,
+        roff: 1e12,
+        von: 0.2,
+        voff: 0.,
+    };
+    assert!(low.linearize(f64::MAX, 0.2).is_err());
     let mut c = divider(0.1, false);
     if let Element::PspiceSwitch { cp, .. } = &mut c.elements[2] {
         *cp = N(99);

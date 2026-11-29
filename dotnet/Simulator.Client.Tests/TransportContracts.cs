@@ -34,7 +34,13 @@ public sealed class TransportContracts
             await Assert.ThrowsAnyAsync<JsonException>(() => run.WaitAsync(TimeSpan.FromSeconds(7)));
             if (syntheticFailure) Assert.False(File.Exists(marker), "Failure unexpectedly acknowledged readiness.");
             else Assert.Equal("occupied", await File.ReadAllTextAsync(marker));
-            if (owned is not null) Assert.True(owned.HasExited, "Startup failure left its descendant alive.");
+            if (owned is not null)
+            {
+                // On Linux, Process.HasExited for a non-child handle obtained via GetProcessById
+                // does not observe exit until WaitForExitAsync polls it.
+                await owned.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2));
+                Assert.True(owned.HasExited, "Startup failure left its descendant alive.");
+            }
         }
         finally
         {

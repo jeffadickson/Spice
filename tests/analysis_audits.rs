@@ -67,7 +67,8 @@ fn configured_rlc_checks_signed_flux_and_midpoint_stored_energy() {
             max_step_s: 1e-5,
             max_steps: 200,
             method,
-            initial_newton:None, initial_state: Some(vec![1., 1., 0., 0., 0.]),
+            initial_newton: None,
+            initial_state: Some(vec![1., 1., 0., 0., 0.]),
             sources: vec![],
             adaptive: None,
         };
@@ -149,7 +150,8 @@ fn config(method: Method) -> TransientConfig {
         stop_s: 0.004,
         max_step_s: 0.0001,
         max_steps: 100,
-        initial_newton:None, initial_state: Some(vec![1., 0., -0.001]),
+        initial_newton: None,
+        initial_state: Some(vec![1., 0., -0.001]),
         sources: vec![SourceOverride {
             id: "V1".into(),
             waveform: Waveform::Sine {
@@ -327,7 +329,8 @@ fn configured_nonlinear_be_constant_charge_matches_independent_energy() {
         max_step_s: 0.0001,
         max_steps: 100,
         method: Method::BackwardEuler,
-        initial_newton:None, initial_state: Some(vec![0., 0.]),
+        initial_newton: None,
+        initial_state: Some(vec![0., 0.]),
         adaptive: None,
         sources: vec![SourceOverride {
             id: "V1".into(),

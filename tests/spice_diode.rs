@@ -111,11 +111,8 @@ proptest::proptest! {
 }
 #[test]
 fn unknown_wire_parameters_and_unqualified_history_policies_refuse() {
-    for element in [
-        serde_json::json!({"kind":"spice_diode","id":"D1","p":1,"n":0,"model":{"saturation_amps":1e-14,"thermal_volts":0.02585,"junction_farads":2e-12,"junction_volts":0.8,"grading":0.5,"forward_coefficient":0.5,"transit_seconds":1e-9,"rs":1.}}),
-    ] {
-        assert!(serde_json::from_value::<circuit_simulator::circuit::Element>(element).is_err());
-    }
+    let element = serde_json::json!({"kind":"spice_diode","id":"D1","p":1,"n":0,"model":{"saturation_amps":1e-14,"thermal_volts":0.02585,"junction_farads":2e-12,"junction_volts":0.8,"grading":0.5,"forward_coefficient":0.5,"transit_seconds":1e-9,"rs":1.}});
+    assert!(serde_json::from_value::<circuit_simulator::circuit::Element>(element).is_err());
     let json = serde_json::json!({"schema_version":"1","case_id":"invalid-history","backend":"lu","circuit":{"nodes":["0","in"],"elements":[{"kind":"voltage","id":"V1","p":1,"n":0,"volts":0.5},{"kind":"spice_diode","id":"D1","p":1,"n":0,"model":model()}]},"analysis":{"kind":"transient_configured","options":{"stop_s":1e-9,"max_step_s":1e-10,"max_steps":10,"initial_state":[0.5,0.]}}});
     let request = serde_json::from_value(json).unwrap();
     assert_eq!(

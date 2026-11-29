@@ -91,28 +91,59 @@ proptest::proptest! {
  }
 }
 
-fn fixture() -> Request { serde_json::from_value(serde_json::json!({"schema_version":"1","case_id":"mos1-channel","backend":"lu","circuit":{"nodes":["0","d","g","b"],"elements":[{"kind":"voltage","id":"VD","p":1,"n":0,"volts":0.5},{"kind":"voltage","id":"VG","p":2,"n":0,"volts":1.5},{"kind":"voltage","id":"VB","p":3,"n":0,"volts":-0.2},{"kind":"mos1_channel","id":"M1","p":1,"n":0,"gate":2,"bulk":3,"model":{"p_channel":false,"threshold_volts":0.7,"beta_amps_per_volt_squared":0.0002,"body_effect_sqrt_volts":0.4,"surface_potential_volts":0.6,"channel_length_modulation_per_volt":0.03}}]},"analysis":{"kind":"operating_point"}})).unwrap() }
+fn fixture() -> Request {
+    serde_json::from_value(serde_json::json!({"schema_version":"1","case_id":"mos1-channel","backend":"lu","circuit":{"nodes":["0","d","g","b"],"elements":[{"kind":"voltage","id":"VD","p":1,"n":0,"volts":0.5},{"kind":"voltage","id":"VG","p":2,"n":0,"volts":1.5},{"kind":"voltage","id":"VB","p":3,"n":0,"volts":-0.2},{"kind":"mos1_channel","id":"M1","p":1,"n":0,"gate":2,"bulk":3,"model":{"p_channel":false,"threshold_volts":0.7,"beta_amps_per_volt_squared":0.0002,"body_effect_sqrt_volts":0.4,"surface_potential_volts":0.6,"channel_length_modulation_per_volt":0.03}}]},"analysis":{"kind":"operating_point"}})).unwrap()
+}
 #[test]
 fn pure_channel_ac_has_correct_partials_and_explicit_unavailable_bias_audit() {
-    let mut request=fixture();
+    let mut request = fixture();
     request.analysis=serde_json::from_value(serde_json::json!({"kind":"ac","frequencies_hz":[1e6],"source_phasors":[{"id":"VG","real":1.,"imag":0.},{"id":"VD","real":0.,"imag":0.},{"id":"VB","real":0.,"imag":0.}]})).unwrap();
-    let result=run(&request).unwrap();
-    let index=result.signals.iter().position(|s|s.id=="i_channel(M1)").unwrap();
-    let expected=model().linearize([0.5,1.5,0.,-0.2]).unwrap().partials_siemens[1];
-    assert!((result.ac_samples[0].values[index].real-expected).abs()<1e-12);
-    assert!(result.ac_samples[0].values[index].imag.abs()<1e-12);
-    assert!(result.consistency.checks.iter().any(|c|c.id=="independent_physical_audit"&&matches!(c.status,circuit_simulator::audit::CheckStatus::NotChecked)));
-}#[test]
+    let result = run(&request).unwrap();
+    let index = result
+        .signals
+        .iter()
+        .position(|s| s.id == "i_channel(M1)")
+        .unwrap();
+    let expected = model()
+        .linearize([0.5, 1.5, 0., -0.2])
+        .unwrap()
+        .partials_siemens[1];
+    assert!((result.ac_samples[0].values[index].real - expected).abs() < 1e-12);
+    assert!(result.ac_samples[0].values[index].imag.abs() < 1e-12);
+    assert!(
+        result
+            .consistency
+            .checks
+            .iter()
+            .any(|c| c.id == "independent_physical_audit"
+                && matches!(c.status, circuit_simulator::audit::CheckStatus::NotChecked))
+    );
+}
+#[test]
 fn direct_audit_refuses_channel_states_outside_the_declared_body_domain() {
-    let request=fixture();
-    let state=[0.5,1.5,0.1,0.,0.,0.];
-    assert!(circuit_simulator::audit::dc(&request.circuit,&state,Default::default(),None).is_err());
+    let request = fixture();
+    let state = [0.5, 1.5, 0.1, 0., 0., 0.];
+    assert!(
+        circuit_simulator::audit::dc(&request.circuit, &state, Default::default(), None).is_err()
+    );
 }
 #[test]
 fn direct_audit_never_masks_nonfinite_mos_intermediates_as_cutoff() {
-    let mut m=model();m.body_effect_sqrt_volts=0.;m.channel_length_modulation_per_volt=0.;
-    let state=[1e308,1e308,1e308,-1e308];
+    let mut m = model();
+    m.body_effect_sqrt_volts = 0.;
+    m.channel_length_modulation_per_volt = 0.;
+    let state = [1e308, 1e308, 1e308, -1e308];
     assert!(m.linearize(state).is_err());
-    let circuit=circuit_simulator::circuit::Circuit {nodes:vec!["0".into(),"d".into(),"g".into(),"s".into(),"b".into()],elements:vec![circuit_simulator::circuit::Element::Mos1Channel {id:"M".into(),p:circuit_simulator::ids::NodeId(1),n:circuit_simulator::ids::NodeId(3),gate:circuit_simulator::ids::NodeId(2),bulk:circuit_simulator::ids::NodeId(4),model:m}]};
-    assert!(circuit_simulator::audit::dc(&circuit,&state,Default::default(),None).is_err());
+    let circuit = circuit_simulator::circuit::Circuit {
+        nodes: vec!["0".into(), "d".into(), "g".into(), "s".into(), "b".into()],
+        elements: vec![circuit_simulator::circuit::Element::Mos1Channel {
+            id: "M".into(),
+            p: circuit_simulator::ids::NodeId(1),
+            n: circuit_simulator::ids::NodeId(3),
+            gate: circuit_simulator::ids::NodeId(2),
+            bulk: circuit_simulator::ids::NodeId(4),
+            model: m,
+        }],
+    };
+    assert!(circuit_simulator::audit::dc(&circuit, &state, Default::default(), None).is_err());
 }

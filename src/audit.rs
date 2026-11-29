@@ -545,7 +545,9 @@ fn independent_mos1_current(m: crate::mos1::Mos1Model, v: [f64; 4]) -> SimResult
         return Err(SimError::invalid("nonfinite MOS1 audit voltage difference"));
     }
     if m.body_effect_sqrt_volts > 0. && body > 0. {
-        return Err(SimError::invalid("MOS1 audit state exceeds the qualified body-bias domain"));
+        return Err(SimError::invalid(
+            "MOS1 audit state exceeds the qualified body-bias domain",
+        ));
     }
     let threshold = polarity * m.threshold_volts
         + m.body_effect_sqrt_volts
@@ -553,7 +555,9 @@ fn independent_mos1_current(m: crate::mos1::Mos1Model, v: [f64; 4]) -> SimResult
                 - m.surface_potential_volts.sqrt());
     let overdrive = polarity * v[1] - low - threshold;
     if !threshold.is_finite() || !overdrive.is_finite() {
-        return Err(SimError::invalid("nonfinite MOS1 audit threshold or overdrive"));
+        return Err(SimError::invalid(
+            "nonfinite MOS1 audit threshold or overdrive",
+        ));
     }
     let over = overdrive.max(0.);
     let active = span.min(over);
@@ -561,5 +565,10 @@ fn independent_mos1_current(m: crate::mos1::Mos1Model, v: [f64; 4]) -> SimResult
         * (1. + m.channel_length_modulation_per_volt * span)
         * active
         * (over - 0.5 * active);
-    Ok(polarity * if drain >= source { magnitude } else { -magnitude })
+    Ok(polarity
+        * if drain >= source {
+            magnitude
+        } else {
+            -magnitude
+        })
 }

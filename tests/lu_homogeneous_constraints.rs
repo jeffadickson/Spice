@@ -24,12 +24,12 @@ fn grounded_source_constraint_is_exact_without_relaxing_any_original_equation() 
     let matrix = Matrix { n, values };
     let solution = DenseLu.solve(&matrix, &rhs).unwrap();
     assert_eq!(solution[1], 0.0);
-    for row in 0..n {
+    for (row, &rhs_val) in rhs.iter().enumerate().take(n) {
         let products: Vec<_> = (0..n)
             .map(|column| matrix.values[row * n + column] * solution[column])
             .collect();
-        let residual = (products.iter().sum::<f64>() - rhs[row]).abs();
-        let scale = products.iter().map(|p| p.abs()).sum::<f64>() + rhs[row].abs();
+        let residual = (products.iter().sum::<f64>() - rhs_val).abs();
+        let scale = products.iter().map(|p| p.abs()).sum::<f64>() + rhs_val.abs();
         assert!(residual <= 1e-10 * scale.max(f64::MIN_POSITIVE));
     }
 }

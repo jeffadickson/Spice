@@ -289,18 +289,22 @@ fn measurements_outside_either_endpoint_preserve_the_typed_error_contract() {
 }
 #[test]
 fn gmin_accepts_the_inclusive_upper_limit_and_rejects_larger_values() {
-    assert!(NewtonOptions {
-        gmin_siemens: Some(1.),
-        ..Default::default()
-    }
-    .validate()
-    .is_ok());
-    assert!(NewtonOptions {
-        gmin_siemens: Some(1.0001),
-        ..Default::default()
-    }
-    .validate()
-    .is_err());
+    assert!(
+        NewtonOptions {
+            gmin_siemens: Some(1.),
+            ..Default::default()
+        }
+        .validate()
+        .is_ok()
+    );
+    assert!(
+        NewtonOptions {
+            gmin_siemens: Some(1.0001),
+            ..Default::default()
+        }
+        .validate()
+        .is_err()
+    );
 }
 
 #[test]
@@ -321,16 +325,18 @@ fn pulse_delay_rise_and_fall_fields_are_validated_independently() {
         (0., 0., f64::NAN),
         (0., 0., f64::INFINITY),
     ] {
-        assert!(Waveform::Pulse {
-            low: 0.,
-            high: 1.,
-            delay_s,
-            rise_s,
-            fall_s,
-            width_s: 0.1,
-            period_s: 1.
-        }
-        .validate()
-        .is_err());
+        assert!(
+            Waveform::Pulse {
+                low: 0.,
+                high: 1.,
+                delay_s,
+                rise_s,
+                fall_s,
+                width_s: 0.1,
+                period_s: 1.
+            }
+            .validate()
+            .is_err()
+        );
     }
 }

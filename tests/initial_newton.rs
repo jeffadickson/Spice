@@ -14,11 +14,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 // numerical provider can satisfy these accounting assertions unnoticed.
 struct RecordingLu(AtomicUsize);
 impl circuit_simulator::linalg::LinearSolver for RecordingLu {
-    fn name(&self) -> &'static str { "initial_bias_recording_lu" }
-    fn solve(&self, matrix:&circuit_simulator::linalg::Matrix, rhs:&[f64])
-        -> circuit_simulator::error::SimResult<Vec<f64>> {
-        self.0.fetch_add(1,Ordering::SeqCst);
-        circuit_simulator::linalg::LinearSolver::solve(&DenseLu,matrix,rhs)
+    fn name(&self) -> &'static str {
+        "initial_bias_recording_lu"
+    }
+    fn solve(
+        &self,
+        matrix: &circuit_simulator::linalg::Matrix,
+        rhs: &[f64],
+    ) -> circuit_simulator::error::SimResult<Vec<f64>> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        circuit_simulator::linalg::LinearSolver::solve(&DenseLu, matrix, rhs)
     }
 }
 
@@ -76,10 +81,13 @@ fn source_initialization_recovers_nominal_bias_with_an_unchanged_step_budget() {
         }),
         ..Default::default()
     };
-    let provider=RecordingLu(AtomicUsize::new(0));
+    let provider = RecordingLu(AtomicUsize::new(0));
     let result = run(&plan, &provider, &configuration(policy), &false.into()).unwrap();
-    assert_eq!(provider.0.load(Ordering::SeqCst),result.report.linear_solves);
-    assert!(result.report.initial_newton.as_ref().unwrap().linear_solves>1);
+    assert_eq!(
+        provider.0.load(Ordering::SeqCst),
+        result.report.linear_solves
+    );
+    assert!(result.report.initial_newton.as_ref().unwrap().linear_solves > 1);
     assert_eq!(result.samples.len(), 2);
     assert_eq!(result.report.accepted_steps, 1);
     let evidence = serde_json::to_value(&result.report).unwrap();
@@ -96,24 +104,60 @@ fn source_initialization_recovers_nominal_bias_with_an_unchanged_step_budget() {
 
 #[test]
 fn one_iteration_initial_policy_does_not_leak_into_changing_source_steps() {
-    use circuit_simulator::{sources::SourceOverride,waveform::{Point,Waveform}};
-    let mut circuit=diode();
-    circuit.elements[0]=Element::Current {id:"I1".into(),p:NodeId(0),n:NodeId(1),amps:0.};
-    let plan=compile(&circuit).unwrap();
-    let mut options=configuration(NewtonOptions {max_iterations:1,..Default::default()});
-    options.stop_s=2e-6;
-    options.sources=vec![SourceOverride {id:"I1".into(),waveform:Waveform::Pwl {points:vec![
-        Point{time_s:0.,value:0.},Point{time_s:1e-6,value:1e-6},Point{time_s:2e-6,value:2e-6}
-    ]}}];
-    let provider=RecordingLu(AtomicUsize::new(0));
-    let result=run(&plan,&provider,&options,&false.into()).unwrap();
-    assert_eq!(result.report.accepted_steps,2);
-    assert_eq!(result.report.initial_newton.as_ref().unwrap().linear_solves,0);
-    assert!(provider.0.load(Ordering::SeqCst)>2,"Later steps require multiple Newton corrections");
-    assert_eq!(provider.0.load(Ordering::SeqCst),result.report.linear_solves);
-    for (index,sample) in result.samples.iter().enumerate() {
-        let expected=0.02585*(1.0+index as f64*1e-6/1e-15).ln();
-        assert!((sample.values[0]-expected).abs()<2e-7);
+    use circuit_simulator::{
+        sources::SourceOverride,
+        waveform::{Point, Waveform},
+    };
+    let mut circuit = diode();
+    circuit.elements[0] = Element::Current {
+        id: "I1".into(),
+        p: NodeId(0),
+        n: NodeId(1),
+        amps: 0.,
+    };
+    let plan = compile(&circuit).unwrap();
+    let mut options = configuration(NewtonOptions {
+        max_iterations: 1,
+        ..Default::default()
+    });
+    options.stop_s = 2e-6;
+    options.sources = vec![SourceOverride {
+        id: "I1".into(),
+        waveform: Waveform::Pwl {
+            points: vec![
+                Point {
+                    time_s: 0.,
+                    value: 0.,
+                },
+                Point {
+                    time_s: 1e-6,
+                    value: 1e-6,
+                },
+                Point {
+                    time_s: 2e-6,
+                    value: 2e-6,
+                },
+            ],
+        },
+    }];
+    let provider = RecordingLu(AtomicUsize::new(0));
+    let result = run(&plan, &provider, &options, &false.into()).unwrap();
+    assert_eq!(result.report.accepted_steps, 2);
+    assert_eq!(
+        result.report.initial_newton.as_ref().unwrap().linear_solves,
+        0
+    );
+    assert!(
+        provider.0.load(Ordering::SeqCst) > 2,
+        "Later steps require multiple Newton corrections"
+    );
+    assert_eq!(
+        provider.0.load(Ordering::SeqCst),
+        result.report.linear_solves
+    );
+    for (index, sample) in result.samples.iter().enumerate() {
+        let expected = 0.02585 * (1.0 + index as f64 * 1e-6 / 1e-15).ln();
+        assert!((sample.values[0] - expected).abs() < 2e-7);
     }
 }
 
@@ -162,8 +206,10 @@ fn linear_initialization_refuses_an_inapplicable_nonlinear_policy() {
 
 #[test]
 fn malformed_initial_policies_are_rejected() {
-    let mut policy = NewtonOptions::default();
-    policy.max_iterations = 0;
+    let policy = NewtonOptions {
+        max_iterations: 0,
+        ..Default::default()
+    };
     assert!(configuration(policy).validate().is_err());
     assert!(
         serde_json::from_value::<TransientConfig>(serde_json::json!({
@@ -183,7 +229,13 @@ fn staged_gmin_initialization_removes_the_shunt_before_storing_state() {
     };
     let result = run(&plan, &DenseLu, &configuration(policy), &false.into()).unwrap();
     let report = result.report.initial_newton.as_ref().unwrap();
-    assert!(report.gmin_continuation.as_ref().unwrap().final_unregularized);
+    assert!(
+        report
+            .gmin_continuation
+            .as_ref()
+            .unwrap()
+            .final_unregularized
+    );
     assert!(report.gmin_siemens.is_none());
     let expected = 0.02585_f64 * (1.0_f64 + 1e-6 / 1e-15).ln();
     for sample in &result.samples {
