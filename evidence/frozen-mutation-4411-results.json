@@ -1,0 +1,180 @@
+{
+  "status": "completed_needs_findings_review",
+  "recent_current_source_checkpoints": [
+    {
+      "commit": "0eac608",
+      "topic": "power reporting",
+      "former_raw_survivors_caught": 9
+    },
+    {
+      "commit": "05016d5",
+      "topic": "bias/RHS admission",
+      "former_raw_survivors_caught": 2
+    },
+    {
+      "commit": "a9a15fa",
+      "topic": "sampling boundaries",
+      "former_raw_survivors_caught": 5
+    },
+    {
+      "commit": "93fbaa2",
+      "topic": "sweep report identities/counts",
+      "former_raw_survivors_caught": 3
+    },
+    {
+      "commit": "0c9009c",
+      "topic": "switch admission",
+      "former_raw_survivors_caught": 5
+    }
+  ],
+  "helper_sha256": "62c93a3b0a1adc5452e9b515ff606260729bbe117df6bc78b0bfd148f6ecde61",
+  "configuration_sha256": "f22206deb98fb9cc6b4f349b64b442660473697ccf6ad8540c3721c45b705e39",
+  "consistent_duplicate_native_rows": 18,
+  "inventory_sha256": "508d6d350c84f6ae1ca832fdb97b36ae0f7292fb1f8d3005a61c3204583b8f52",
+  "coverage": "No coverage run for this docs-only ledger audit. Per-checkpoint scoped line coverage is in linked evidence; Rust branches unavailable. Terminal candidate coverage is not code coverage.",
+  "audit_artifact": "E:/Artifacts/Spice-4411-final-audit-20261129T022052Z",
+  "validated_inputs": 293,
+  "counts": {
+    "caught": 3660,
+    "compile_invalid": 55,
+    "raw_survivors": 684,
+    "timeouts": 12,
+    "pending": 0
+  },
+  "limitations": [
+    "Frozen scores are historical and never reduced by later targeted catches/equivalence reviews",
+    "All-terminal is not all-caught, passing SPICE, or closed findings",
+    "18 consistent repeated native rows are retained but deduplicated by exact candidate name",
+    "Timeouts and compile-invalid candidates do not establish passing numerical behavior",
+    "No full current-source4411 rerun, Linux, arbitrary GPU, full SPICE or production qualification"
+  ],
+  "frozen_source_clean": true,
+  "review": {
+    "unbookmarked_raw_survivors": 311,
+    "survivor_groups": [
+      {
+        "count": 55,
+        "file": "src/newton.rs"
+      },
+      {
+        "count": 50,
+        "file": "src/audit_configured.rs"
+      },
+      {
+        "count": 46,
+        "file": "src/mos1.rs"
+      },
+      {
+        "count": 43,
+        "file": "src/waveform.rs"
+      },
+      {
+        "count": 23,
+        "file": "src/netlist.rs"
+      },
+      {
+        "count": 18,
+        "file": "src/audit_ac.rs"
+      },
+      {
+        "count": 16,
+        "file": "src/configured.rs"
+      },
+      {
+        "count": 10,
+        "file": "src/mutual_inductance.rs"
+      },
+      {
+        "count": 7,
+        "file": "src/backend.rs"
+      },
+      {
+        "count": 7,
+        "file": "src/solver_contract.rs"
+      },
+      {
+        "count": 6,
+        "file": "src/power.rs"
+      },
+      {
+        "count": 5,
+        "file": "src/backend_faer.rs"
+      },
+      {
+        "count": 5,
+        "file": "src/spice_diode.rs"
+      },
+      {
+        "count": 5,
+        "file": "src/sweep.rs"
+      },
+      {
+        "count": 4,
+        "file": "src/pspice_switch.rs"
+      },
+      {
+        "count": 3,
+        "file": "src/variation.rs"
+      },
+      {
+        "count": 3,
+        "file": "src/transient.rs"
+      },
+      {
+        "count": 1,
+        "file": "src/measurement.rs"
+      },
+      {
+        "count": 1,
+        "file": "src/model.rs"
+      },
+      {
+        "count": 1,
+        "file": "src/bsim330.rs"
+      },
+      {
+        "count": 1,
+        "file": "src/sparse.rs"
+      },
+      {
+        "count": 1,
+        "file": "src/compile.rs"
+      }
+    ],
+    "mixed_dispositions_are_not_kills": true,
+    "timeouts_without_first_bookmark": 11,
+    "state": "open",
+    "compile_invalid_without_first_bookmark": 20,
+    "counter_meaning": "Names absent from processed/review-name indexes; may include preliminary open notes, not an assertion of zero prior inspection."
+  },
+  "native_unique": 4411,
+  "last_invocation": {
+    "campaign_wall_time_includes_idle_periods": true,
+    "seconds": 32623.6626387,
+    "finished_utc": "2026-11-28T17:30:52.5102955-08:00",
+    "scope": "Resumed session only, not total active time for all4411",
+    "started_utc": "2026-11-28T08:27:08.847707-08:00"
+  },
+  "native_summary_conflicts": 0,
+  "frozen_source": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+  "audit_sha256": "2065E03E0A0128D375B1B48383A8D01D1F173B16AC5D2B8DD3BDF42368BAE0F7",
+  "execution_profile": {
+    "features": [
+      "mutation-suite"
+    ],
+    "rustc": "1.99.1",
+    "profile": "mutants",
+    "compiler_workers": 2,
+    "tool": "cargo-mutants27.1.0",
+    "test_workers": 2,
+    "concurrent_mutants": 1,
+    "targets": [
+      "lib",
+      "mutation_suite"
+    ],
+    "seed": 2026111901
+  },
+  "inventory_unique": 4411,
+  "native_reports_checked": 140,
+  "summary_sha256": "BF0EE705530A7EF431FC9F52C8A9B781E63BC6295E8368215E3F3ABACCE2BB34"
+}
