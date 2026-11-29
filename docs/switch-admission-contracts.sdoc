@@ -1,0 +1,26 @@
+[DOCUMENT]
+TITLE: Bounded smooth switch model admission
+
+[REQUIREMENT]
+UID: PSPICE-SWITCH-ADMISSION-BOUNDARY-001
+STATUS: Draft
+TITLE: Preserve inclusive model-profile endpoints and both control orientations
+STATEMENT: >>>
+The bounded smooth VSWITCH profile shall admit finite model parameters with
+1mOhm <= RON <= ROFF <= 1TOhm and finite abs(VON-VOFF) >= 1e-12 volts,
+including equal endpoint resistances and either threshold orientation. Nearest
+representable values outside these bounds, nonfinite fields, zero threshold
+span and overflow of the finite threshold difference shall be rejected.
+<<<
+COMMENT: >>>
+This records the existing public bounded profile rather than universal PSpice
+model compatibility. Tests/switch_admission_contracts.rs checks exact endpoints,
+nearest outside values, individual nonfinite fields and 64 maintained Proptest
+cases with dyadic symmetric thresholds, replay seed 2026112901.
+Five exact-diff original survivors are caught; 59 library and 751 integration
+tests pass, with seven optional ignores. Scoped module coverage is 16/42 lines;
+Rust branches are unavailable. StrictDoc parses 140 documents / 685 unique UIDs.
+Intel's 15 routine tests and separate probe pass. See
+ evidence/switch-admission-contracts.json. Admission alone does
+not qualify nonlinear circuit convergence, AC derivatives or transient behavior.
+<<<

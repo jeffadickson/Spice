@@ -232,3 +232,6 @@ mod suite_sampling_boundary_contracts;
 
 #[path = "sweep_report_contracts.rs"]
 mod suite_sweep_report_contracts;
+
+#[path = "switch_admission_contracts.rs"]
+mod suite_switch_admission_contracts;

@@ -1,0 +1,76 @@
+{
+  "test_sha256": "1085719FB92BF3B57CD24298E92E06D03B14E715A705750E8B6AFFDBBEED2CFA",
+  "new_original_survivors_caught": 5,
+  "source_sha256": "efaad82ab310566224209a59f92fcfe0429f5c451f1717cc08d3e7128d7c49b9",
+  "review": {
+    "scope": "No production math, tolerance, provider or API changed; no external review claim",
+    "kind": "Inline read-only review of test-only checkpoint"
+  },
+  "limits": [
+    "Qualifies the existing bounded admission profile, not arbitrary PSpice models or switch-circuit convergence",
+    "Four separately reviewed sign-operator equivalents remain raw missed and are not counted as catches",
+    "No new decks, performance, Linux, Stryker.NET or whole-deck GPU qualification",
+    "Frozen raw outcomes/source/config remain unchanged"
+  ],
+  "commands": [
+    "cargo-mutants27.1.0 with exact five source/operator selections, profile mutants, fresh baseline, timeout120/build-timeout360, --test switch_admission_contracts",
+    "Measure-RustIntegrationCoverage.ps1 -Test switch_admission_contracts -Features mutation-suite",
+    "cargo test --locked --offline --features mutation-suite --lib --test mutation_suite",
+    "Test-IntelCircuits.ps1 plus Run-ParallelProbe.ps1 -Probe Intel"
+  ],
+  "base": "93fbaa281c879b69f1ff3de662818cddd48291d1",
+  "checks": {
+    "library_passed": 59,
+    "ignored": 7,
+    "coverage_environment_seed": "88320261103",
+    "property_cases": 64,
+    "intel_routine_tests": 15,
+    "strictdoc_documents": 140,
+    "integration_passed": 751,
+    "seed": 2026112901,
+    "strictdoc_uids": 685,
+    "intel_probe_seed": 18117
+  },
+  "requirement": "PSPICE-SWITCH-ADMISSION-BOUNDARY-001",
+  "artifact": "E:/Artifacts/Spice-switch-admission-survivors-20261129T011708Z",
+  "production_changed": false,
+  "mutants": [
+    {
+      "name": "src/pspice_switch.rs:22:29: replace - with + in SwitchModel::validate",
+      "original": "MissedMutant",
+      "diff_sha256": "8E813EAB8AE7EB612746096B054A9C1DDC181F8E5EE006671035C6B4DD2067D6",
+      "replay": "CaughtMutant"
+    },
+    {
+      "name": "src/pspice_switch.rs:26:25: replace < with <= in SwitchModel::validate",
+      "original": "MissedMutant",
+      "diff_sha256": "360C36B5B91F519B01AA53197148D137B3595919FF5097D47EFD35E46D86464C",
+      "replay": "CaughtMutant"
+    },
+    {
+      "name": "src/pspice_switch.rs:27:26: replace < with <= in SwitchModel::validate",
+      "original": "MissedMutant",
+      "diff_sha256": "7A7AFE90E5F40630F18C6A97859FC97B3B106BBA2DD545FAC08FC81D2605BAE4",
+      "replay": "CaughtMutant"
+    },
+    {
+      "name": "src/pspice_switch.rs:28:26: replace > with >= in SwitchModel::validate",
+      "original": "MissedMutant",
+      "diff_sha256": "86A9125F78118331F115A3F4C0E529709F9C6648D16D1C9D211544C871B0A594",
+      "replay": "CaughtMutant"
+    },
+    {
+      "name": "src/pspice_switch.rs:29:27: replace < with <= in SwitchModel::validate",
+      "original": "MissedMutant",
+      "diff_sha256": "721C4267E80E6496CEE7998E8A54305F593ED9D9EAE7DD646AC0747068148285",
+      "replay": "CaughtMutant"
+    }
+  ],
+  "coverage": {
+    "branch_coverage": null,
+    "module": "src/pspice_switch.rs",
+    "scope": "Named admission integration test only; linearize and circuit behavior not exercised by these new tests",
+    "lines_covered": 16,
+    "lines_valid": 42
+  }
+}
