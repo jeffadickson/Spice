@@ -11,7 +11,9 @@ public sealed class MemorylessSourceResolutionTests
     {
         var plan=RequestedAnalysis.Prepare(DeckParser.Parse("behavior\nV1 in 0 PWL(0 0.3 1u 1.2)\nB1 out 0 V={exp(V(in))}\nR1 out 0 1k\n.tran 100n 1u\n.end\n",collectDeclarations:true));
         Assert.True(plan.Success,string.Join(',',plan.Diagnostics.Select(d=>d.Code)));
-        Assert.NotNull(Assert.IsType<TransientConfigured>(Assert.Single(Assert.Single(plan.Operations).Requests).Analysis).Options.Adaptive);
+        var adaptive=Assert.IsType<TransientConfigured>(Assert.Single(Assert.Single(plan.Operations).Requests).Analysis).Options.Adaptive;
+        Assert.NotNull(adaptive);
+        Assert.Equal(double.Epsilon,adaptive.MinStepS);
     }
     [Theory]
     [InlineData("SIN(0 1 100MEG 1n 0)")]
@@ -49,3 +51,4 @@ public sealed class MemorylessSourceResolutionTests
         Assert.InRange(options.MaxStepS,double.Epsilon,Math.Min(1e-8,1.0/frequency/8));
     }
 }
+

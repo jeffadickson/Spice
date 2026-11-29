@@ -1322,6 +1322,34 @@ pub(crate) fn require_trapezoidal_models(plan: &CompiledCircuit) -> SimResult<()
     Ok(())
 }
 
+// Seed the admitted grounded memoryless graph in dependency order. Cycles or
+// duplicate drivers use the normal path. A verified CSC solve computes currents;
+// the caller still checks the original nonlinear equations and counts the solve.
+fn grounded_behavior_seed(plan:&CompiledCircuit, solver:&dyn LinearSolver, rhs:&[f64]) -> SimResult<Option<Vec<f64>>> {
+    if plan.behaviors.is_empty() || !plan.memoryless_behavioral_profile() {return Ok(None);}
+    let mut known=vec![None;plan.circuit.nodes.len()];known[0]=Some(0.);
+    for element in &plan.circuit.elements {
+        if let crate::circuit::Element::Voltage{id,p,n,..}=element {
+            let (node,sign)=if n.0==0 {(*p,1.)} else if p.0==0 {(*n,-1.)} else {continue};
+            if known[node.0].is_some(){return Ok(None);}
+            known[node.0]=Some(sign*rhs[plan.branch_index(id).ok_or_else(||SimError::invalid("missing source branch"))?]);
+        }
+    }
+    let mut excitation=rhs.to_vec();let mut pending:Vec<_>=plan.behaviors.iter().collect();
+    while !pending.is_empty() {
+        let before=pending.len();let mut deferred=Vec::new();
+        for source in pending {
+            let (Some(cp),Some(cn))=(known[source.cp.0],known[source.cn.0]) else {deferred.push(source);continue};
+            let (node,sign)=if source.n.0==0 {(source.p,1.)} else {(source.n,-1.)};
+            if known[node.0].is_some(){return Ok(None);}
+            let value=source.expression.evaluate(cp-cn)?.0;
+            excitation[source.branch]+=value;known[node.0]=Some(sign*excitation[source.branch]);
+        }
+        if deferred.len()==before {return Ok(None);}
+        pending=deferred;
+    }
+    Ok(Some(crate::dc::solve_csc_verified(plan.conductance_sparse(),&excitation,solver)?.0))
+}
 fn solve_dynamic_step(
     plan: &CompiledCircuit,
     solver: &dyn LinearSolver,
@@ -1341,7 +1369,13 @@ fn solve_dynamic_step(
             "continuation and Gmin regularization are limited to DC operating points",
         ));
     }
-    let mut values = previous.to_vec();
+    require_finite_mna_state(plan,previous,"invalid transient history")?;
+    if rhs.len()!=plan.unknown_count() || rhs.iter().any(|value|!value.is_finite()) {
+        return Err(SimError::invalid("invalid transient excitation"));
+    }
+    let seed=if old_conduction.is_none() {grounded_behavior_seed(plan,solver,rhs)?} else {None};
+    let seed_solves=usize::from(seed.is_some());
+    let mut values = seed.unwrap_or_else(||previous.to_vec());
     // BE contributes (Q-Qold)/h. Halving h and adding Fold gives the
     // trapezoidal identity Fnew+Fold+2*(Q-Qold)/h=0, including source/inductor
     // rows and each nonlinear junction charge derivative.
@@ -1371,7 +1405,7 @@ fn solve_dynamic_step(
                     residual_inf: residual,
                     update_inf: if iteration == 0 { 0. } else { last_update },
                     damped_steps,
-                    linear_solves: iteration,
+                    linear_solves: iteration+seed_solves,
                     gmin_siemens: None,
                     continuation: None,
                     gmin_continuation: None,

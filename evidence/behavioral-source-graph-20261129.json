@@ -1,0 +1,90 @@
+{
+  "run_id": "Spice-fifty-decks-20261129T124453Z",
+  "phase": "grounded_behavioral_source_graph",
+  "source_base": "5e38aad36d1960a4afe670226f40ade61b61ceec",
+  "tested_source_hashes": {
+    "src/newton.rs": "220af4e3a37d9d372700bd1711b30f42ba4262269ebf7edcab446a0154c6228e",
+    "src/expression.rs": "4c6983c09be29694b8225a29bf8ab79f15278592dacda68bfd61834a8e8f3fda",
+    "dotnet/Simulator.Frontend/RequestedSourceResolution.cs": "adf8f4a76fe5c31e7b56e92190e6a1ce9be376ab28bf9c93837415c61a6d9562",
+    "tests/behavioral_boundary_seed.rs": "9ea198836520c44649157b96eda59c2d3dc0b81907804cf946af9b12e3ccbfe2",
+    "tests/expression_operators.rs": "678e263c0c8a45c5adea7760c0e2f44b4d482f8143163e186ca990265772b1c8",
+    "dotnet/Simulator.Frontend.Tests/MemorylessSourceResolutionTests.cs": "348b94ff3be108ad9bde8c16ceb4938f36245edafbb1da86f81fae56520a2657"
+  },
+  "artifact_root": "E:/Artifacts/Spice-fifty-decks-20261129T124453Z",
+  "full_report": "full-seeded-faer/summary.json",
+  "report_sha256": "1b944f7cb3c785d5a6e9d7281af438b6e943a7eb3846f8c6de6e50296a69ddbe",
+  "provenance_valid": true,
+  "full_counts": {
+    "all_individual_requested_analyses_agreed": 52,
+    "requested_executed_not_fully_qualified": 43,
+    "requested_execution_failed": 2,
+    "requested_preparation_refused": 105
+  },
+  "elapsed_seconds": 299.0353062,
+  "timing_limit": "Concurrent verification; not a solver-speed comparison",
+  "request_new_agreements": 2,
+  "request_remaining": 48,
+  "supplemental_deck": {
+    "before": "execution_failure",
+    "input_sha256": "eb167445082534e733fddfd92890ae835e70a24cf58bc20da489bf9c806a7230",
+    "path": "tests/xyce/Netlists/ABM_SQRT/sqrt.cir",
+    "after": "executes_both_CPU_providers_without_strict_agreement",
+    "engine_own_relation_failures": 0,
+    "rspice_upstream_comparison": "passed; scope differs from full mapped observers",
+    "engine_samples": 7457,
+    "squared_output_failed_coordinates": 9,
+    "native_own_square_failures": 22,
+    "native_coordinates": 90,
+    "mapped_signals": 6,
+    "sqrt_failed_coordinates": 10,
+    "native_own_sqrt_failures": 10
+  },
+  "engine_sha256": "f02d268183c8d44736b0e4f04a61d697222aefee0e5d0c9226d6c75011acccb1",
+  "verification": {
+    "rust_graph_final_pass": 3,
+    "rust_branches": null,
+    "rust_aggregate_ignored": 7,
+    "strictdoc_documents": 149,
+    "rust_memoryless_pass": 5,
+    "frontend_pass": 1229,
+    "strictdoc_uids": 703,
+    "rust_aggregate_pass": 768,
+    "coverage_environment_seed": "88320261103",
+    "coverage_source_resolution_lines": "15/16",
+    "intel_routine_pass": 15,
+    "rust_library_pass": 63,
+    "coverage_graph_lines": "254/1142",
+    "coverage_source_resolution_branches": "33/40",
+    "coverage_expression_lines": "72/112",
+    "full_regression_seed": "2026112922",
+    "frontend_skipped": 45,
+    "rust_scalar_pass": 7,
+    "rust_voltage_pass": 3
+  },
+  "mutations": {
+    "final_tested": 13,
+    "frozen_4411_epoch": "unchanged",
+    "final_timeout": 0,
+    "framework": "cargo-mutants 27.1.0",
+    "first_timeout": 1,
+    "final_unviable": 0,
+    "excluded_attempts": [
+      "Broad snapshot copy cancelled before baseline",
+      "Replay without owned-profile refresh failed baseline; no mutants counted"
+    ],
+    "first_missed": 5,
+    "final_missed": 0,
+    "first_caught": 7,
+    "report": "graph-native-qualified-mutations/mutants.out/outcomes.json",
+    "final_caught": 13
+  },
+  "limitations": [
+    "48 requested additional agreements remain open",
+    "SQRT numerical disagreement is not waived by supplementary diagnostics",
+    "RSpice runner scopes differ; its pass is not our strict conformance",
+    "Focused file coverage only; no measured Rust branches or vendor-model coverage",
+    "No new long fuzz campaign; existing malformed/property regressions run",
+    "No arbitrary GPU-deck, Linux or production qualification",
+    "Pending unrelated audit files excluded; main preserved"
+  ]
+}

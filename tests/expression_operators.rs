@@ -27,7 +27,7 @@ fn rounding_is_piecewise_constant_and_retains_signed_semantics() {
 }
 #[test]
 fn undefined_domains_and_unknown_wire_fields_do_not_invent_values() {
- let sqrt=unary("sqrt",input());for x in [-1.,0.] {assert!(sqrt.evaluate(x).is_err());}
+ let sqrt=unary("sqrt",input());for x in [-1.,-f64::from_bits(1)] {assert!(sqrt.evaluate(x).is_err());}
  assert!(sqrt.evaluate(f64::NAN).is_err());
  assert!(serde_json::from_value::<Expr>(serde_json::json!({"op":"sin","argument":input(),"unknown":true})).is_err());
  let mut deep=input();for _ in 0..65 {deep=serde_json::json!({"op":"sin","argument":deep});}
@@ -59,4 +59,13 @@ fn sqrt_chain_preserves_a_representable_subnormal_scaled_derivative() {
 fn sqrt_chain_preserves_a_finite_large_derivative_without_intermediate_overflow() {
  let e=unary("sqrt",serde_json::json!({"op":"add","left":{"op":"constant","value":1e-300},"right":{"op":"multiply","left":{"op":"constant","value":2e158},"right":input()}}));
  let (_,d)=e.evaluate(0.).unwrap();assert!((d/1e308-1.).abs()<1e-14);
+}
+
+#[test]
+fn sqrt_zero_uses_an_explicit_finite_newton_slope_without_clamping_negative_values() {
+ let expr=unary("sqrt",input());
+ for zero in [0.0,-0.0] {assert_eq!(expr.evaluate(zero).unwrap(),(0.0,0.0));}
+ let constant=unary("sqrt",serde_json::json!({"op":"constant","value":0.0}));
+ assert_eq!(constant.evaluate(19.0).unwrap(),(0.0,0.0));
+ assert!(expr.evaluate(-f64::from_bits(1)).is_err());
 }

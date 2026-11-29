@@ -78,7 +78,11 @@ impl Expr {
                     // hypot avoids overflowing x*x for large finite inputs.
                     Self::Atan(_)=>{let h=x.hypot(1.);(x.atan(),dx/h/h)},
                     Self::Sqrt(_)=>{
-                        if x<=0. {return Err(SimError::invalid("sqrt derivative domain"));}
+                        if x<0. {return Err(SimError::invalid("sqrt real domain"));}
+                        // The value at zero is defined; its classical derivative is not.
+                        // Select an explicit zero Newton slope, as for the other
+                        // piecewise boundaries. Negative arguments still fail.
+                        if x==0. {return Ok((0.,0.));}
                         // Twice sqrt(x) is finite and nonzero for every finite positive f64.
                         let root=x.sqrt();(root,dx/(2.*root))
                     },
@@ -171,3 +175,4 @@ impl From<Expr> for WireExpr {
         }
     }
 }
+

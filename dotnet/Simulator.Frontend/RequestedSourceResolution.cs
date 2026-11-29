@@ -21,8 +21,12 @@ internal static class RequestedSourceResolution
         // conversion between amperes and volts through an assumed load.
         var voltage=options.VoltageAbsoluteTolerance;
         if(circuit.Elements.Any(e=>e is BehavioralVoltage))voltage=Math.Min(voltage??1e-12,1e-12);
+        // A real SQRT boundary can need arbitrarily small initial intervals.
+        // Let bounded attempts and representable-progress checks decide the
+        // attainable floor, rather than imposing a nominal-step ratio.
+        var minimum=circuit.Elements.Any(e=>e is BehavioralVoltage)?double.Epsilon:Math.Max(double.Epsilon,ceiling/1e9);
         return options with{MaxStepS=ceiling,RetainAdaptiveMidpoints=true,VoltageAbsoluteTolerance=voltage,
             Adaptive=new AdaptiveOptions(1e-5,1e-7,1e-10,
-                Math.Max(double.Epsilon,ceiling/1e9),4*options.MaxSteps)};
+                minimum,4*options.MaxSteps)};
     }
 }

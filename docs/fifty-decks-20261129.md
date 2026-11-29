@@ -1,8 +1,8 @@
 # Fifty-deck execution checkpoint — 2026-11-29
 
 **Two additional original decks agree; this fifty-deck request is not complete.**
-The full 202-original regression now has **52 agreements, 42 executions without
-complete agreement, three execution failures and 105 preparation refusals**.
+The full 202-original regression now has **52 agreements, 43 executions without
+complete agreement, two execution failures and 105 preparation refusals**.
 All 50 previous agreements are preserved. Nothing unattempted or reference-
 rejected is counted as passing. The current fifty-circuit cohort is recorded in
 `compat/ngspice/fifty-20261129-inventory.json`; already agreeing originals are
@@ -69,12 +69,12 @@ The existing provider reproduces a roughly 1.38–1.50 second cold-process path
 per single point. The complete upstream SOI comparator passes after copying its
 model dependency; an earlier missing-include mirror attempt is unavailable
 evidence, not an RSpice defect. Provider setup reuse and complete FD sweeps remain
-open. The third full-corpus execution failure is the SQRT original.
+open. The SQRT original now executes its full transient on LU and Faer, but remains outside default-ngspice agreement bounds.
 
 ## Verification and limits
 
-Final-source Rust verification passed 63 library, 767 aggregate integration,
-five interpolation/retry and three voltage-bound tests; seven optional tests
+Final-source Rust verification passed 63 library, 768 aggregate integration,
+five interpolation/retry, three voltage-bound and three graph-boundary tests; seven optional tests
 remain ignored. The .NET frontend passed 1,229 tests with 45 prerequisite skips;
 19 focused contracts pass, including 64 FsCheck cases for each of the voltage
 and frequency properties. Replay pairs are `3841,20261129` and
@@ -95,11 +95,11 @@ finite nonpositive/positive cases are unchanged. This is source reasoning, not
 a formal proof. An ignored duplicate and broad pre-filter compiler errors are
 retained and are not part of that score. Earlier whole-method instrumentations
 did not produce a useful selected score and are not passing mutation evidence.
-Final-source native mutation replay caught all 11 selected candidates; none survived or timed out.
+The earlier interpolation checkpoint caught all 11 selected native candidates. The later graph helper has its own frozen input/replay evidence; these are different scopes.
 The historical frozen 4,411-mutant campaign is unchanged.
 
-Focused fresh Coverlet collection measures source-resolution preparation at
-14/15 lines and 33/38 branches, VNTOL preparation at 13/13 and 16/16, and the
+Latest six-case Coverlet collection measures source-resolution preparation at
+15/16 lines and 33/40 branches. Earlier focused collection measures VNTOL preparation at 13/13 and 16/16, and the
 broader declaration extractor at 187/265 and 238/464. The first full-run collector
 contained zero eligible lines and is unavailable coverage. The separate native
 five-test coverage measures `configured.rs` at 310/433 lines (71.59%); native
@@ -107,7 +107,7 @@ branches, vendor C/model internals and unexercised code remain unmeasured.
 
 Intel routine verification passed 15 tests and the separate UHD Graphics 630
 FP64/shape/corruption probe (driver 31.0.101.2141). This does not qualify these
-whole decks on GPU. StrictDoc 0.30.4 parses 148 documents/702 unique UIDs in the
+whole decks on GPU. StrictDoc 0.30.4 parses 149 documents/703 unique UIDs in the
 isolated checkpoint, excluding unrelated pending work. Requirements remain Draft.
 
 All raw inputs, tool logs, failures, manifests, source overlays and executable
@@ -117,4 +117,40 @@ with explicit engine/backend/oracle paths. The ordinary source checkout remains
 on its existing drive. No CI, main merge, dependency upgrade or full SPICE/GPU/
 Linux/production qualification is claimed.
 
-Bounded evidence: `evidence/fifty-decks-20261129.json`. Final full replay: `full-abi-final-faer/summary.json` (174.209 seconds). Burndown: [current request](assessments/fifty-20261129-burndown.svg).
+Bounded evidence: `evidence/fifty-decks-20261129.json`. Latest full replay: `full-seeded-faer/summary.json` (299.035 seconds under concurrent verification; not a comparative speed result). Burndown: [current request](assessments/fifty-20261129-burndown.svg).
+
+## Follow-up: square-root source graph
+
+SQRT(0) now returns zero with an explicitly selected zero Newton slope; negative
+real inputs still refuse. This is a solver boundary convention, not a classical
+derivative. Grounded memoryless source graphs are seeded in dependency order,
+then solved with the selected real provider and checked against the original
+nonlinear equations. Source order and terminal orientation are tested. Cycles
+fall back to the existing Newton path, with a bounded child-process liveness
+regression. Storage and other model families do not acquire this seed.
+
+The original SQRT transient retains 7,457 engine samples and compares all six
+mapped signals at 90 native coordinates. It executes, but ten root samples and
+nine squared-output samples exceed the established comparison bounds. At its
+own coordinates the engine has zero SQRT/square constitutive failures; the
+native raw file has ten SQRT and 22 square-relation failures at the same bounds.
+These diagnostics do not establish the cause or override strict disagreement.
+This extra execution is not a third agreement in the fifty-deck request.
+
+The final graph fixture checks a signed identity follower as well as the square,
+so an incorrect internal sign cannot hide behind an even function. It checks
+physical currents and one counted seed solve with no corrective Newton iteration
+on its analytic fixtures. Initial tests checked only the corrected final answer,
+allowing several seed defects to survive. The raw first mutation run and later
+replay are kept separately: the first run caught seven, missed five and timed out once; the final replay caught all thirteen with no timeout. A replay attempted without the required owned Cargo
+profile refresh reused stale artifacts and failed its baseline; it is excluded.
+The clean rebuild and actual final replay are recorded in
+`evidence/behavioral-source-graph-20261129.json`.
+
+Focused graph tests cover 254/1,142 lines of the whole `newton.rs` file (22.24%);
+seven scalar tests cover 72/112 lines of `expression.rs` (64.29%). These are
+focused file scopes, not a product-wide percentage; Rust branches are unmeasured.
+Full native/managed checks and the Intel divider/solver/lifecycle checks pass.
+The prior native attempt without the configured Intel provider is retained as a
+bootstrap failure. No new long fuzz campaign or arbitrary GPU-deck qualification
+is claimed. Forty-eight new agreements remain open in issue #65.

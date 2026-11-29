@@ -1,0 +1,13 @@
+[DOCUMENT]
+TITLE: Grounded memoryless behavioral source graph seeding
+
+[REQUIREMENT]
+UID: TRAN-BEH-GRAPH-SEED-001
+STATUS: Draft
+TITLE: Dependency-ordered seed with original-equation verification
+STATEMENT: >>>
+Backward-Euler trial solves for the qualified grounded R/V/I/behavioral-voltage memoryless subset shall resolve independent voltage drives and acyclic behavioral dependencies before domain-sensitive Newton iteration. Source ordering shall not affect the result. A real provider solve shall recover branch currents and be included in work accounting. Duplicate drivers and unresolved cycles shall retain the existing Newton path; storage and other device families shall not acquire this seed. Original nonlinear residual acceptance and independent endpoint audits shall remain authoritative. Invalid histories, excitation dimensions and genuinely negative square-root arguments shall fail explicitly without publishing a partial state.
+<<<
+COMMENT: >>>
+Implementation: newton.rs grounded_behavior_seed and solve_dynamic_step. Tests: behavioral_boundary_seed.rs and expression_operators.rs. Signed identity followers prevent even-function masking; analytic fixtures require one counted seed solve and no Newton correction. The cycle probe has a three-second owned-child liveness bound and an explicit completion marker. RSpice behavioral_derivative.rs selects zero square-root slope at zero; our subset retains negative-real rejection. A finite Newton slope at zero is a solver convention, not a classical derivative or proof of differentiability. Full deck agreement requires separate original input/reference evidence.
+<<<

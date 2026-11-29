@@ -4,14 +4,14 @@ Current user priority: get fifty additional original circuits running and agreei
 Read docs/fifty-decks-20261129.md, both new transient .sdoc documents and
 evidence/fifty-decks-20261129.json. This request is in progress: two new strict
 agreements (res_array OP/TRAN/AC and atan_tan TRAN), both LU/Faer. Full202 Faer:
-52agree,42executed-unqualified,3execution failures,105preparation refusals;
+52agree,43executed-unqualified,2execution failures,105preparation refusals;
 all previous50 agreements preserved. No altered input/native controls or bounds.
 Continue shared circuit/model blockers; do not recount existing agreements.
 
 Memoryless midpoint output control and a representable-endpoint retry guard are
 implemented; VNTOL is dimensional and whole-card validated. EXP/LN and natural
 LOG execute but remain default-reference disagreements despite exact constitutive
-checks on engine samples. FD provider availability/setup and SQRT remain open;
+checks on engine samples. SQRT now executes on LU/Faer with dependency-ordered graph seeding and explicit zero-boundary slope, but remains a default-reference disagreement. Read evidence/behavioral-source-graph-20261129.json. FD provider availability/setup remains open;
 incomplete SOI diagnostics are not passes. See raw E:/Artifacts/
 Spice-fifty-decks-20261129T124453Z and ignored work/fifty-deck-current.json.
 All bulk outputs stay on E:. Preserve main and the unrelated pending audit
