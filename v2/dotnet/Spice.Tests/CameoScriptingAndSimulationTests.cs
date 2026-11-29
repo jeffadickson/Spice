@@ -177,10 +177,10 @@ public sealed class CameoScriptingAndSimulationTests
 
             let r2_corners = [1000.0, 3000.0, 9000.0, 19000.0]
             let v_outs = sim.sweep_op("R2", "ohms", r2_corners, "out", 4)
-            sim.assert_near("c1_5v", v_outs[1], 5.0, 1e-6, 1e-4)
-            sim.assert_near("c2_7p5v", v_outs[2], 7.5, 1e-6, 1e-4)
-            sim.assert_near("c3_9v", v_outs[3], 9.0, 1e-6, 1e-4)
-            sim.assert_near("c4_9p5v", v_outs[4], 9.5, 1e-6, 1e-4)
+            sim.assert_near("c1_5v", v_outs[0], 5.0, 1e-6, 1e-4)
+            sim.assert_near("c2_7p5v", v_outs[1], 7.5, 1e-6, 1e-4)
+            sim.assert_near("c3_9v", v_outs[2], 9.0, 1e-6, 1e-4)
+            sim.assert_near("c4_9p5v", v_outs[3], 9.5, 1e-6, 1e-4)
             """;
 
         using var backend = new NativeCppBackend(enableAudits: true);
@@ -640,15 +640,15 @@ public sealed class CameoScriptingAndSimulationTests
             // Verify mixed-signal VeloSim + PCB + DRC script executes live via /api/cameo/run
             const string mixedPcbScript = """
                 net.design("mixed_signal_board")
-                net.vsrc("V1", "in", "GND", units.qty(3.3, "V"))
-                net.resistor("R1", "in", "out", units.qty(2.2, "kOhm"), "0603")
-                net.capacitor("C1", "out", "GND", units.qty(47.0, "nF"), "0603")
-                net.pcb_board(units.qty(40.0, "mm"), units.qty(25.0, "mm"), 4)
-                net.pcb_rule("in", units.qty(0.2, "mm"), units.qty(0.25, "mm"))
-                net.pcb_place("R1", units.qty(12.0, "mm"), units.qty(12.0, "mm"), "top", 0, "0603")
-                net.pcb_place("C1", units.qty(20.0, "mm"), units.qty(12.0, "mm"), "top", 90, "0603")
-                net.pcb_trace("in", "top", units.qty(0.25, "mm"), [6.0, 12.0, 11.2, 12.0])
-                net.pcb_via("GND", units.qty(20.0, "mm"), units.qty(16.0, "mm"), units.qty(0.3, "mm"), units.qty(0.6, "mm"))
+                net.vsrc("V1", "in", "GND", 3.3V)
+                net.resistor("R1", "in", "out", 2.2kOhm, "0603")
+                net.capacitor("C1", "out", "GND", 47.0nF, "0603")
+                net.pcb_board(40.0mm, 25.0mm, 4)
+                net.pcb_rule("in", 0.2mm, 0.25mm)
+                net.pcb_place("R1", 12.0mm, 12.0mm, "top", 0, "0603")
+                net.pcb_place("C1", 20.0mm, 12.0mm, "top", 90, "0603")
+                net.pcb_trace("in", "top", 0.25mm, [6.0, 12.0, 11.2, 12.0])
+                net.pcb_via("GND", 20.0mm, 16.0mm, 0.3mm, 0.6mm)
                 let drc = net.pcb_drc()
                 sim.assert_true("pcb_drc_clean", drc.len() == 0)
                 sim.op()

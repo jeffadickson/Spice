@@ -2758,29 +2758,29 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
 
     // ---- CAMEO STUDIO ----
     const CAMEO_PRESETS = {
-      rc_units: `// First-order RC low-pass filter with ISO 80000 SharpUnits
+      rc_units: `// First-order RC low-pass filter with native Cameo physical unit literals
 net.design("cameo_rc_filter")
-net.vsrc("V1", "in", "GND", units.qty(5.0, "V"), units.qty(1.0, "V"))
-net.resistor("R1", "in", "out", units.qty(1.0, "kOhm"), "0603")
-net.capacitor("C1", "out", "GND", units.qty(159.155, "nF"), "0603")
+net.vsrc("V1", "in", "GND", 5.0V, 1.0V)
+net.resistor("R1", "in", "out", 1.0kOhm, "0603")
+net.capacitor("C1", "out", "GND", 159.155nF, "0603")
 
 let op_ok = sim.op()
 sim.assert_true("op_converged", op_ok)
 sim.assert_near("dc_pass", sim.v("out"), 5.0, 1e-6, 1e-4)
 
-let ac_ok = sim.ac(units.qty(10.0, "Hz"), units.qty(100.0, "kHz"), 40)
+let ac_ok = sim.ac(10.0Hz, 100.0kHz, 40)
 sim.assert_true("ac_converged", ac_ok)
 let fc = sim.cutoff_hz("v(out)", -3.0)
 sim.assert_near("cutoff_1kHz", fc, 1000.0, 15.0, 0.02)
 
-let tr_ok = sim.tran(units.qty(5.0, "us"), units.qty(1.0, "ms"), true)
+let tr_ok = sim.tran(5.0us, 1.0ms, true)
 sim.assert_true("tran_converged", tr_ok)
 print($"Measured -3 dB cutoff: {fc} Hz")`,
       velosim_pcb: `// Mixed-signal VeloSim RTL + PCB geometry + DRC check
 net.design("mixed_signal_board")
-net.vsrc("V1", "in", "GND", units.qty(3.3, "V"))
-net.resistor("R1", "in", "out", units.qty(2.2, "kOhm"), "0603")
-net.capacitor("C1", "out", "GND", units.qty(47.0, "nF"), "0603")
+net.vsrc("V1", "in", "GND", 3.3V)
+net.resistor("R1", "in", "out", 2.2kOhm, "0603")
+net.capacitor("C1", "out", "GND", 47.0nF, "0603")
 
 net.rtl("pwm_ctrl", "clk", "velosim.rtl.v1")
 net.rtl_port("clk", "input", 1)
@@ -2788,12 +2788,12 @@ net.rtl_port("pwm_out", "output", 1)
 net.bridge("b_dac", "dac", "pwm_out", "in", 0.0, 3.3, 1.65, 0.05, 50.0)
 net.end_rtl()
 
-net.pcb_board(units.qty(40.0, "mm"), units.qty(25.0, "mm"), 4)
-net.pcb_rule("in", units.qty(0.2, "mm"), units.qty(0.25, "mm"))
-net.pcb_place("R1", units.qty(12.0, "mm"), units.qty(12.0, "mm"), "top", 0, "0603")
-net.pcb_place("C1", units.qty(20.0, "mm"), units.qty(12.0, "mm"), "top", 90, "0603")
-net.pcb_trace("in", "top", units.qty(0.25, "mm"), [6.0, 12.0, 11.2, 12.0])
-net.pcb_via("GND", units.qty(20.0, "mm"), units.qty(16.0, "mm"), units.qty(0.3, "mm"), units.qty(0.6, "mm"))
+net.pcb_board(40.0mm, 25.0mm, 4)
+net.pcb_rule("in", 0.2mm, 0.25mm)
+net.pcb_place("R1", 12.0mm, 12.0mm, "top", 0, "0603")
+net.pcb_place("C1", 20.0mm, 12.0mm, "top", 90, "0603")
+net.pcb_trace("in", "top", 0.25mm, [6.0, 12.0, 11.2, 12.0])
+net.pcb_via("GND", 20.0mm, 16.0mm, 0.3mm, 0.6mm)
 
 let drc = net.pcb_drc()
 sim.assert_true("pcb_drc_clean", drc.len() == 0)
@@ -2801,17 +2801,17 @@ sim.op()
 sim.assert_near("v_out_3v3", sim.v("out"), 3.3, 1e-6, 1e-4)`,
       corner_sweep: `// Deterministic 4-corner parallel sweep on Spice V2 C++20 engine
 net.design("cameo_divider_sweep")
-net.vsrc("V1", "in", "GND", units.qty(10.0, "V"))
-net.resistor("R1", "in", "out", units.qty(1.0, "kOhm"), "0603")
-net.resistor("R2", "out", "GND", units.qty(1.0, "kOhm"), "0603")
+net.vsrc("V1", "in", "GND", 10.0V)
+net.resistor("R1", "in", "out", 1.0kOhm, "0603")
+net.resistor("R2", "out", "GND", 1.0kOhm, "0603")
 
 let corners = [1000.0, 3000.0, 9000.0, 19000.0]
 let v_outs = sim.sweep_op("R2", "ohms", corners, "out", 4)
-sim.assert_near("corner_1k_5V", v_outs[1], 5.0, 1e-5, 1e-4)
-sim.assert_near("corner_3k_7p5V", v_outs[2], 7.5, 1e-5, 1e-4)
-sim.assert_near("corner_9k_9V", v_outs[3], 9.0, 1e-5, 1e-4)
-sim.assert_near("corner_19k_9p5V", v_outs[4], 9.5, 1e-5, 1e-4)
-print($"Corners: {v_outs[1]}, {v_outs[2]}, {v_outs[3]}, {v_outs[4]} V")`
+sim.assert_near("corner_1k_5V", v_outs[0], 5.0, 1e-5, 1e-4)
+sim.assert_near("corner_3k_7p5V", v_outs[1], 7.5, 1e-5, 1e-4)
+sim.assert_near("corner_9k_9V", v_outs[2], 9.0, 1e-5, 1e-4)
+sim.assert_near("corner_19k_9p5V", v_outs[3], 9.5, 1e-5, 1e-4)
+print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
     };
 
     let lastCameoResult = null;
