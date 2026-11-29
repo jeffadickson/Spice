@@ -1,3 +1,25 @@
+# Current mutation handoff — 2026-11-29
+
+The frozen 4,411-candidate epoch is terminal and must not be resumed or replaced.
+Raw totals remain 3,660 caught / 684 missed / 12 timeout / 55 native Unviable.
+The Unviable label is not synonymous with compiler-invalid: all 55 native logs
+were reviewed, yielding 51 generated-code compiler failures and four historical
+Windows executable-removal access-denied failures. All four infrastructure
+cases were caught in isolated current-source replays; two supplementary field
+rechecks were already caught and are not new gains. Raw frozen totals stay fixed.
+Read docs/unviable-mutation-review.md and its bounded evidence. No locking owner
+was established, and no product Default implementation or filter was added.
+
+Continue current-source survivor and timeout triage from the ignored bookmark;
+all native-Unviable review markers are now filled, while 311 raw survivors lie
+outside processed_names and 11 timeout review-name markers remain open. Some
+have preliminary notes. Preserve exact source/diff mappings, canonical main,
+frozen inputs and unknown work. Verified changes belong only on
+fix/deck-blocker-implementation with skip-ci. Raw artifacts stay on E:.
+The separate fifty-deck task remains at two new gains, not fifty completed.
+Git history and actual files are authoritative; the older notes below are history.
+
+---
 # Active epoch: public response admission and measurement lookup
 
 Read docs/lookup-response-results.md and StrictDoc/evidence pair.

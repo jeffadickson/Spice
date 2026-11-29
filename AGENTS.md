@@ -1,5 +1,7 @@
 # Project instructions
 
+- cargo-mutants native `Unviable` is not automatically a compiler-invalid mutation. Inspect the native diagnostics: OS/file-lock and build I/O failures are infrastructure evidence gaps. Retain raw source/diff/log identities and record any isolated retry separately without rewriting frozen outcomes. Leave an unidentified locking owner unknown; do not add `Default` implementations or widen filters merely to improve a score.
+
 - Stryker.NET mutate spans such as `File.cs{start..end}` use source character offsets, not line numbers. Derive offsets from the exact frozen source, retain its hash/configuration, and inspect the native report to confirm that the intended candidates were actually tested. A run with every candidate ignored or compile-invalid supplies no mutation score.
 
 - Keep Cargo mutation snapshots and normal qualification builds in separate mutable target directories. Restoring source text does not establish that a cached library/executable is unmutated. After an accidentally shared cache, invalidate the owned package with Cargo, rebuild, and run negative contracts against the final linked executable before collecting evidence. Retain failed/cache-contaminated attempts as unavailable source-correspondence evidence rather than passing qualification.

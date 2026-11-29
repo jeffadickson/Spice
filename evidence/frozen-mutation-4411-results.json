@@ -36,10 +36,10 @@
   "validated_inputs": 293,
   "counts": {
     "caught": 3660,
-    "compile_invalid": 55,
     "raw_survivors": 684,
     "timeouts": 12,
-    "pending": 0
+    "pending": 0,
+    "native_unviable": 55
   },
   "limitations": [
     "Frozen scores are historical and never reduced by later targeted catches/equivalence reviews",
@@ -176,5 +176,10 @@
   },
   "inventory_unique": 4411,
   "native_reports_checked": 140,
-  "summary_sha256": "BF0EE705530A7EF431FC9F52C8A9B781E63BC6295E8368215E3F3ABACCE2BB34"
+  "summary_sha256": "BF0EE705530A7EF431FC9F52C8A9B781E63BC6295E8368215E3F3ABACCE2BB34",
+  "unviable_cause_breakdown": {
+    "build_infrastructure": 4,
+    "evidence": "evidence/unviable-mutation-review.json",
+    "compiler_invalid": 51
+  }
 }

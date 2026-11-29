@@ -12,3 +12,26 @@ COMMENT: >>>
 Implementation: scripts/FrameworkMutations.cs and Run-FrameworkMutations.ps1, Cargo.toml opt-in mutation-suite feature/profile, tests/mutation_suite.rs. Verification: tests/MutationSuite.Tests.ps1 inventory contract; real aggregate baseline and cargo-mutants native reports. Historical mapping with no current match requires explicit disposition rather than omission. A library-first tier may detect candidates before the full integration replay; misses from that tier require explicit full-suite confirmation and must not be represented as full-suite survivors or kills. The opt-in profile disables incremental compilation because exFAT cannot hard-link its cache; codegen-units16 is a measured experiment setting, not a proven whole-campaign speedup. Conditional dispositions must bind the actual native diff/span and source hashes. A proof for a neighboring operator does not dispose the reported candidate; hand-counted line positions or whole-fragment presence alone are insufficient identity checks. Native survived status must remain separate from any conditional-equivalence argument. Whole-deck compatibility and other mutation shards remain separate qualification.
 <<<
 
+[REQUIREMENT]
+UID: MUTATION-BUILD-CAUSE-001
+STATUS: Draft
+TITLE: Separate compiler rejection from unavailable build infrastructure
+STATEMENT: >>>
+Mutation qualification evidence shall preserve native outcomes and distinguish
+generated-code compiler errors from OS, file-lock and other operational build
+failures using retained native diagnostics. A native Unviable classification
+alone shall not justify calling a candidate compiler-invalid. Infrastructure
+retries shall retain the original outcome and exact source/diff mapping, tested
+source, targets, profile, seed and results separately; they shall not overwrite
+frozen scores. An unidentified locking owner shall remain explicitly unknown.
+<<<
+COMMENT: >>>
+Manual audit: evidence/unviable-mutation-review.json and
+docs/unviable-mutation-review.md. The frozen cohort's 55 Unviable outcomes split
+into 51 compiler-invalid and four executable-removal access-denied failures.
+All four infrastructure cases were caught in an isolated current-source replay;
+two supplementary transient-field rechecks are reported separately.
+FrameworkMutations.cs still exports the generic native Invalid count; automated
+cause extraction is not implemented by this documentation-only checkpoint.
+<<<
+

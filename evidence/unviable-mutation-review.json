@@ -1,0 +1,797 @@
+{
+  "frozen_source": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+  "raw_native_unviable": 55,
+  "review_artifact": "E:/Artifacts/Spice-unviable-review-20261129T032242Z",
+  "confirmed_compiler_invalid": 51,
+  "compiler_groups": {
+    "rust_type_or_exhaustiveness": 49,
+    "rust_parser_ambiguity": 2
+  },
+  "reviewed_native_records": [
+    {
+      "log_sha256": "2D5A4AB13ABE79EE4638E0AFE3AAC59D1A678FD56F690E21CE07D05868B6FF15",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/api.rs:163:9: delete match arm Analysis::Ac{frequencies_hz, source_phasors,} in run_with_registry",
+      "compiler_codes": [
+        "E0282"
+      ],
+      "first_diagnostic": [
+        "error[E0282]: type annotations needed for `&_`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "60277589D4E393F9FD9DCBFB79F5E419ECA70837CFFF637CF46148918FBC358A"
+    },
+    {
+      "log_sha256": "5EB180747D20D6554FF4D9EAA35AAF16169A47944CC0113C34EB7065F77D8754",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/artifact.rs:23:5: replace io -> SimError with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `error::SimError: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "50A409707A0F7A80EEB4A424559EA4084AC0FCDBF08E0A0A53FB2A9BBF32AD4D"
+    },
+    {
+      "log_sha256": "7D4A92B38C2E40C3737123EE8FA2AAE5F7A77AC72A164CEA6598D48B0B6C579F",
+      "classification": "rust_parser_ambiguity",
+      "name": "src/artifact.rs:33:32: replace > with < in <impl Write for LimitedFile>::write",
+      "compiler_codes": [],
+      "first_diagnostic": [
+        "error: `<` is interpreted as a start of generic arguments for `u64`, not a comparison"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "E9856845B2B9F7E3D9768AA3A9A9AECA1E03D27A570FB458E15FF8C20DD118FC"
+    },
+    {
+      "log_sha256": "07A8E3F5D69EC69C6276A9269FF5EB710A83502E707B278EBE14EB5E93C08293",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/assertion.rs:11:5: replace within -> Outcome with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `Outcome: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "FDC2463BC77553EC34538072DC9A599DDF52CECA7AE64F0C94669239D820C839"
+    },
+    {
+      "log_sha256": "04206CCEFA334A39C4BCE52D339B65F8E85F881C7ADF854D3291401A751AB893",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/audit.rs:40:9: replace Check::measured -> Self with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `audit::Check: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "A2ECBE39386A77EC8631297ECEC55B7435696AB5915F292C20A47F6E2ECF3D4A"
+    },
+    {
+      "log_sha256": "40692901A0066D9444AE404641A5FC057891FF0992E3AE196E34D0A57B7CEA5B",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/audit.rs:56:9: replace Check::not_checked -> Self with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `audit::Check: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "48E57224067B31C1ECA780C4329E7CAB39D712AB8268C99CD08F56ABE34D77C5"
+    },
+    {
+      "log_sha256": "29B7F937A8B5E417D853BFE366658EA99C2E3B7FF7DD460D7FE39303DACE43B0",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend_faer.rs:29:50: delete ! in require_numeric_support",
+      "compiler_codes": [
+        "E0308"
+      ],
+      "first_diagnostic": [
+        "error[E0308]: mismatched types"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "AD6C5D758C9FE80E2FD12E7BDD0BA8624D78ECE3841C6679A635B66B615C79C3"
+    },
+    {
+      "log_sha256": "E06E0A4BE58E17538267CAA6F27A4FCFD794E3A1C64BB144F149FE5E53A0EBE4",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend_faer.rs:347:9: replace <impl LinearSolver for FaerSparseLu>::capabilities -> BackendCapabilities with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "23D9DFD8E32BD2E3BE8B2461B5B9D8E9F5052B4F5A193E5BB3966A9E80A92995"
+    },
+    {
+      "log_sha256": "8CFC457D29D8085C30D7058A092D4379466A77BA06A4AF118530E22EF3CCB968",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend_faer.rs:49:9: replace <impl SparseLinearBackend for FaerSparseLu>::sparse_capabilities -> BackendCapabilities with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "1F0D9E04D19F82C6F7F2C876638FCA912ED4B8F72EF74D448E76691164E6FFEC"
+    },
+    {
+      "log_sha256": "590AFFFEC917F2936C7BBC3CFCCDCC34782B9B0B1C99DF8221F08C36D46CE3A5",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:13:5: replace real_dense -> Matrix with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `linalg::Matrix: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "4A7AAD3C0C359FACDE5ADD3158F99CD80E517BC7CE33D8F1B6EE5765A0FB0100"
+    },
+    {
+      "log_sha256": "77DD9BC1E90C4473CC0F98B748FEE0B009DB316B3F3ADB58AE01506BBE0F060A",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:180:28: replace - with / in solve_refined_real_lu",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: cannot divide `&nalgebra::Matrix<f64, Dyn, nalgebra::Const<1>, VecStorage<f64, Dyn, nalgebra::Const<1>>>` by `&nalgebra::Matrix<f64, Dyn, Dyn, VecStorage<f64, Dyn, Dyn>>`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "20977BA6ABDC8C0AD67E8277F476E8F543A2323552EDA7BA005ED7EAB6E51750"
+    },
+    {
+      "log_sha256": "A5E1C0E9C6F28C6816457925DB450B81952B1D38A8FF20E9691E7E617BC27576",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:180:37: replace * with / in solve_refined_real_lu",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: cannot divide `&nalgebra::Matrix<f64, Dyn, Dyn, VecStorage<f64, Dyn, Dyn>>` by `&nalgebra::Matrix<f64, Dyn, nalgebra::Const<1>, VecStorage<f64, Dyn, nalgebra::Const<1>>>`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "11EB93B5BF562B3CA98FFDE15733CAD65BE1ACCF21509BCF63E67CF97D2B12D9"
+    },
+    {
+      "log_sha256": "2C2C4CD8B229A4E544D4BC2C79BC4CC1212124797C2786BB0DBD09337650EE61",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:23:5: replace complex_dense -> (Matrix, Matrix) with (Default::default(), Default::default())",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `linalg::Matrix: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "137FECBA0EB7F0EFFDDEEC113C3930ADF9CC5311F25AE5967DC8B427A6731D02"
+    },
+    {
+      "log_sha256": "B30D7239C2DD6020F0FD9FDC6FA75E3626FC969D6708BB1EEF8BE8CA5753F96F",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:283:9: replace <impl LinearSolver for DenseQr>::capabilities -> crate::linalg::BackendCapabilities with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "B4E3E4B36BAE04F33C749E771C25F54A033063CA5E088A3A6447EB1D40244175"
+    },
+    {
+      "log_sha256": "AB2E4D88E1C1A524C216EF2DC4805A92A7CBA088AE5A152BE69AA168199FA207",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:311:33: replace - with / in <impl LinearSolver for DenseQr>::solve",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: cannot divide `&nalgebra::Matrix<f64, Dyn, nalgebra::Const<1>, VecStorage<f64, Dyn, nalgebra::Const<1>>>` by `&nalgebra::Matrix<f64, Dyn, Dyn, VecStorage<f64, Dyn, Dyn>>`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "7F5282CFE22B2373C27966C61BC3758DE42773A82D24E07E2EFB7FBEB1902B00"
+    },
+    {
+      "log_sha256": "274279F147D6D6A746DD86D26EBB8E8E0E1377F221DF3CE700DD27B21D92B8C7",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:311:43: replace * with / in <impl LinearSolver for DenseQr>::solve",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: cannot divide `&nalgebra::Matrix<f64, Dyn, Dyn, VecStorage<f64, Dyn, Dyn>>` by `&nalgebra::Matrix<f64, Dyn, nalgebra::Const<1>, VecStorage<f64, Dyn, nalgebra::Const<1>>>`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "1D3A0A86DFDDF1EE089023BC6A4BAC176E5F734E10C665474ED88F0B749D73A0"
+    },
+    {
+      "log_sha256": "74B4ECDB7CDBE0A648697074B2A681C76AA98BC0FA1A5F1408CD6DA9BB91F098",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:41:9: replace <impl SparseLinearBackend for DenseLu>::sparse_capabilities -> crate::linalg::BackendCapabilities with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "2BFEDA2C668E57AFA1EEB55BB237ECB729E27AFE5394C03E254A223B00041C16"
+    },
+    {
+      "log_sha256": "50A7A4FA59A685183D6D09F096AEC6548B2A74EE21B3AC65ED12FD17FC7001E0",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/backend.rs:84:9: replace <impl LinearSolver for DenseLu>::capabilities -> crate::linalg::BackendCapabilities with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "76A36BB992CBF7654E617668F669E00F27FA24F8D30D35D96D1D432BC9C83A49"
+    },
+    {
+      "log_sha256": "632117A382CA2040F1FC5C83B910E1DAD8D988388F7448FA84632FD9C4E9F78F",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/circuit.rs:198:9: replace Element::native_mos -> Option<([NodeId; 4], crate::bsim330::NativeModel)> with Some(([Default::default(); 4], Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `NodeId: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "2C2C0EE46F5B64E92858FB4E54D24DD742AD69BB67B2EBF6775C5FD75659798B"
+    },
+    {
+      "log_sha256": "FAB222D764F6552DE44EAA232E62A4CC7FF5BAD61EDCE697F12147EDCF1072E6",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/circuit.rs:220:9: replace Element::terminals -> (NodeId, NodeId) with (Default::default(), Default::default())",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `NodeId: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "D91A453A58F85C7EF72E0B75CD2F9D75D4FD602990CB43F311439A56373BBF24"
+    },
+    {
+      "log_sha256": "694099FF588D7D29C4A90C4084B625F3688B877AC4A94BD280C5DDAA259D857A",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/compile.rs:117:9: replace CompiledCircuit::circuit -> &Circuit with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `circuit::Circuit: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "C9BF2304D587360F244F0AFCD50063207B7A6A0060422E24705AE498B99D470B"
+    },
+    {
+      "log_sha256": "DC1AB8C80B0E8961BA20171432ABD2AAF23ADFE42D1A3831E20E53ACE369263C",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/compile.rs:124:9: replace CompiledCircuit::conductance_sparse -> &CscMatrix with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `CscMatrix: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "8ABF8E5F86A8DE1D0774B1CD323EAAD61B9555D52B62AD491F260D41B7690BA2"
+    },
+    {
+      "log_sha256": "3C252A3B302FFE1DA1E72184ABBFB8C7D1B2FAB0CB28BFCE60C71A7015B575CB",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/compile.rs:128:9: replace CompiledCircuit::charge_sparse -> &CscMatrix with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `CscMatrix: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "1E0DF20AE0871D31AFF970986E7A0DBA94F26EC82FFC8F53642436EEC5A4A4D4"
+    },
+    {
+      "log_sha256": "AC25B68E0A0BE9ABAB3C1C6AD8B247DBED873FADD1730CAC7CF837AB1B9CA374",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/compile.rs:136:9: replace CompiledCircuit::conductance_reference -> &Matrix with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `linalg::Matrix: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "BB51CE0D009DCFB143D4D482C278D627C8882398B9FF8049EBE800D5D6FBBAF0"
+    },
+    {
+      "log_sha256": "6D6CCD9C345EFB5505A2D1EBA4ECA902AA0ED5B6DAF9AC96B03235991E0FF79F",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/compile.rs:415:85: delete - in compile",
+      "compiler_codes": [
+        "E0308"
+      ],
+      "first_diagnostic": [
+        "error[E0308]: mismatched types"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "3144EE0BF8252623BDF4A2212EB9EE5735FA726BDDED5C377E2A1D936D13C54C"
+    },
+    {
+      "log_sha256": "B94252B77806A0CC92E51E7552A9A23ED7701EBC3763F01D5FE90AEA9E96FB93",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/error.rs:28:9: replace SimError::invalid -> Self with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `error::SimError: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "9DF036258F391E69811968742C0788259CFD2D789CE056339B2A6F7ADA563789"
+    },
+    {
+      "log_sha256": "66E5A4C33F4301A18614C6B45AAFB9BDFBBF222D4AD9BC3CFAA911209ECFD0C4",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/expression.rs:134:42: replace <impl From<WireExpr> for Expr>::from::b -> Box<Expr> with Box::new(Default::default())",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `Expr: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "DB654D7D7D87792D8A7A98B2BB0E2E2ADC020602B2FD47E7CF499421FEDFBB90"
+    },
+    {
+      "log_sha256": "03EC2BFD6328119E88CEE301B465E30FFCB0FDB5526B8D1CF7EF7E96B23A2328",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/expression.rs:134:9: replace <impl From<WireExpr> for Expr>::from -> Self with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `Expr: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "661B235D6A2E3366E9AE14773107FA5BF6C2770407B10BEFE55995B2B15C71DB"
+    },
+    {
+      "log_sha256": "42AD0403F426A6AB57E3A8475BDF4869F83EB02D8F62438FD8D473F1D5624268",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/expression.rs:155:42: replace <impl From<Expr> for WireExpr>::from::b -> Box<WireExpr> with Box::new(Default::default())",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `WireExpr: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "9E795E35E4D58D1644AB273E387CC4F35245A34542AAA8B0D5483BFEEF7DDA8F"
+    },
+    {
+      "log_sha256": "F941F9DFEC424703467DCDB8FA78DAE8037A88BE359ED8C7A65F803EBD4C1047",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/expression.rs:155:9: replace <impl From<Expr> for WireExpr>::from -> Self with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `WireExpr: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "89FFA4B7342CADE7ACD93E52E0A5DBF6B5DB1ACCCA001A484B3E622ED81A2BDF"
+    },
+    {
+      "log_sha256": "3D38DEE9CD35864B3391A7ACC909B77BD74BE6E74277C335993B21A1D471F122",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/linalg.rs:108:9: replace LinearSolver::capabilities -> BackendCapabilities with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "AA7FD255CCA1FA3DA368177A04AC557BCAE8FC3CE646EB96FE8AE783E6D6F0F5"
+    },
+    {
+      "log_sha256": "7658954C22F572914DCCF5ECDA799A41DD0C604C7A0E92BD9A56317CE426A02F",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/linalg.rs:188:9: replace PreparedSparseReal::matrix -> &CscMatrix with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `CscMatrix: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "FEF6CCFAD7F833AF6FC1CCF02043ADB8536C4FE60DB6E9543A39E35E5BA2A69E"
+    },
+    {
+      "log_sha256": "969AF0D43517828059111313BB6CA93A841AB6D7858E35670D131EC3F38F37C5",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/linalg.rs:213:9: replace PreparedReal::matrix -> &Matrix with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `linalg::Matrix: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "FBD4CF1CD0F5A10BED61F53D7678223B6E2A25C9F5C9D4223D24019DAAC86E92"
+    },
+    {
+      "log_sha256": "A3418525DAD33903E371575EDBFD6C9DA73E1B8DDE0D566F127DC41263C67766",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/model.rs:92:9: replace DiodeProfile::reference_junction -> DiodeModel with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `DiodeModel: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "9A0A0F620EF0E34EAC3291683930EECBE539BEFDA42B3DF22A88D557843AA237"
+    },
+    {
+      "log_sha256": "5D145336077EA7AEFF409BF3D7CFE9A54B7018B17DF27CF2C8058E3B292852AC",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/mutual_inductance.rs:17:56: delete match arm Element::Inductor{id, henries, ..} in validate",
+      "compiler_codes": [
+        "E0282",
+        "E0689"
+      ],
+      "first_diagnostic": [
+        "error[E0282]: type annotations needed for `&_`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "9BF7942B4A0D1F0E697AF35008836E52F610257D6A15BF72086814961D51C692"
+    },
+    {
+      "log_sha256": "602F035EB11A2A59FF50C10C63FA16BC2DA7E8080A952DB9DB27DBF858715DB9",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/netlist.rs:1139:9: delete match arm other in import_ngspice_request",
+      "compiler_codes": [
+        "E0004"
+      ],
+      "first_diagnostic": [
+        "error[E0004]: non-exhaustive patterns: `Analysis::OperatingPoint`, `Analysis::OperatingPointNewton { .. }` and `Analysis::Transient { .. }` not covered"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "7000883DEE2A3C58E60AB3DDC0326577D1A0A7397057ABE2380C457A5B884859"
+    },
+    {
+      "log_sha256": "26255BC49FE2645B9A8EF0773C93632787926FBB0300710B0F581200051EDB11",
+      "classification": "build_infrastructure_access_denied",
+      "name": "src/netlist.rs:14:19: replace > with >= in parse",
+      "compiler_codes": [],
+      "first_diagnostic": [
+        "error: failed to remove file `E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\rust-target\\mutants\\circuit-simulator.exe`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "BA54B93598E097247BA71679F5FDC00BB1E32D456715989D87B4C8E32C11222C"
+    },
+    {
+      "log_sha256": "6FFAD14245BEBB8BE256016524B3F8F704F044D5ED22D5B60DC3F89978E178CB",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/newton.rs:1021:75: delete - in solve_from_rhs",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: a value of type `Vec<f64>` cannot be built from an iterator over elements of type `&f64`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "E8A37F2B4E2F62201090F42F7EC5D1E9A1BDFBD8959E4BF84DE72158F0D50777"
+    },
+    {
+      "log_sha256": "6E2A24DD6F56D4309847844C8CD0FF8D10FF616FAB26649355CB65EE970D9FE0",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/newton.rs:1389:30: delete - in solve_dynamic_step",
+      "compiler_codes": [
+        "E0308"
+      ],
+      "first_diagnostic": [
+        "error[E0308]: mismatched types"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "23EF3DE71F8AC90A20BD8A33A561A7D28FE624A781954D694CBD22FBC2562A72"
+    },
+    {
+      "log_sha256": "5BFF5F19547DFAF5288A4E84777FA6B017C71456039CC8590DADB5CB0F7B2FC4",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/registry.rs:41:9: replace BackendRegistry::capabilities -> Vec<(String, crate::linalg::BackendCapabilities)> with vec![(\"xyzzy\".into(), Default::default())]",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "D6BC6BB3C80DA5C119F3A6CAEEAF70B5753141E74B24DD414C93572A968551DD"
+    },
+    {
+      "log_sha256": "14D3E382C7E7A16E8059C49D8FE557B179642DC4DBE2EADC04233A61DE5B0639",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/registry.rs:41:9: replace BackendRegistry::capabilities -> Vec<(String, crate::linalg::BackendCapabilities)> with vec![(String::new(), Default::default())]",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `BackendCapabilities: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "392851A83E6865A8CAE4E8AE441AAC0C9AB5F45A415306DA40D5372574B165D5"
+    },
+    {
+      "log_sha256": "149AD30A9CBFDAD73E9BAB2306926298733AE9A19F7F19ACD5FF30A9B04A35D9",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/sampling.rs:136:9: replace UniformSweepPlan::provenance -> SamplingProvenance with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `SamplingProvenance: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "D585382175A6A63C3B23B711C282436C6C7536227CF314C9BAF7B9125E3CDB50"
+    },
+    {
+      "log_sha256": "A379CCC94A2C661845176016E15A651976F4A813183A0743C35C6C8705DA48AC",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/sampling.rs:15:9: replace SamplingProvenance::splitmix64 -> Self with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `SamplingProvenance: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "E9DBDE292D4D727AA9BC875A0B5CDCCDB6FC9066B49C181E98E167E6EC9D7B95"
+    },
+    {
+      "log_sha256": "B78196D3219D6DEC037D6BF015E0B1822A034FBB4282A17C85FE6E9F1B9F4356",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/sampling.rs:160:9: replace LogUniformSweepPlan::provenance -> SamplingProvenance with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `SamplingProvenance: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "E138679E139F271B2D49D8F5B8FE8F55A2D0B864F1F28E21782546CDEFE2DA5F"
+    },
+    {
+      "log_sha256": "9F6DBEC95B476EDDC651814BB642965B050B46B287C1DD5261643C4BDB1D47CE",
+      "classification": "build_infrastructure_access_denied",
+      "name": "src/solver_contract.rs:199:40: delete ! in complex_backward_error",
+      "compiler_codes": [],
+      "first_diagnostic": [
+        "error: failed to remove file `E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\rust-target\\mutants\\circuit-simulator.exe`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "3FBCF64B504C9BC651F2FC8A03628B930CE0933E11AE2F91AA8980951E4F94AE"
+    },
+    {
+      "log_sha256": "8B561465E10E53D033A96F79110A65C083A4928540301B4B3079BCC91C707CDE",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/solver_contract.rs:29:9: replace SparseRealSystem::pattern -> &CscPattern with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `CscPattern: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "995CD9DDF897571CA8772EF3D1C4A409994C27A51BC7611FC64389DD9C86B13E"
+    },
+    {
+      "log_sha256": "BA4AE6FF4ECE853CE0DCBE4F8FEFE23BA707D1516BA4FAE652F6EAB2973D8DE6",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/solver_contract.rs:84:9: replace SparseComplexSystem::pattern -> &CscPattern with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `CscPattern: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "C1395B89ED7FFF3095CF658F2CCA6DBA5EC37B426BF86783E288C7F1D258B7A8"
+    },
+    {
+      "log_sha256": "5ABF51794F50E643DEACD960EE86FFE079ADC1B8A270780EE714A61A0E115C87",
+      "classification": "build_infrastructure_access_denied",
+      "name": "src/sparse.rs:101:9: replace CscPattern::slots -> impl Iterator<Item =(usize, usize)>+'_ with ::std::iter::once((0, 0))",
+      "compiler_codes": [],
+      "first_diagnostic": [
+        "error: failed to remove file `E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\rust-target\\mutants\\circuit-simulator.exe`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "18A4018C5D52E0E687CB8FCDE6475169C9DE85746C37E4F0E71CCE0BF2503400"
+    },
+    {
+      "log_sha256": "474819DE7A35528BC66E709FF117F96900911D2B209BD245C362A47B786EFD09",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/sparse.rs:191:9: replace CscMatrix::pattern -> &CscPattern with Box::leak(Box::new(Default::default()))",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `CscPattern: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "801EF960F92E6DC9271A55C7A88041BACEB1C17B85DD93371104E5F28F4E1083"
+    },
+    {
+      "log_sha256": "2EF317AE951851857BDA2FCC9084A4ED77E182C0DD9E2A16D4C0C50D635261F3",
+      "classification": "build_infrastructure_access_denied",
+      "name": "src/sparse.rs:206:39: delete ! in CscMatrix::combine_scaled",
+      "compiler_codes": [],
+      "first_diagnostic": [
+        "error: failed to remove file `E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\rust-target\\mutants\\circuit-simulator.exe`"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "3B3370BC7EE7E1232850296499C5EA21ABC01D7D8AA515F191384AD8EF9E0DA9"
+    },
+    {
+      "log_sha256": "0E6DAE40AA2AD98C0A0E74E7C9B69252932AA5E2E2BEE355B14ADFCD7D8E1137",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/spice_diode.rs:93:9: replace SpiceDiodeModel::conduction -> DiodeModel with Default::default()",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `DiodeModel: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "CAD7788CED71CCC0501AFD5E5A776AEAEECE07437B546F5E06AD9DAC08FD4F91"
+    },
+    {
+      "log_sha256": "34B73562E3A10032CF179DB080760AE2978B991EC6D8F2ECCD2C6E305943867A",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/sweep.rs:121:5: replace final_signal_rows -> Vec<SignalRow> with vec![Default::default()]",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `SignalRow: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "8635D72421AABD66A472F49288B71C6C913E5E5200F021B8EC045AA1E1418F93"
+    },
+    {
+      "log_sha256": "9336CAA82DF8C1F65264BC8AE8C071E8A28B3E8634966FDB4FF1F5A992CFCC2C",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/sweep.rs:152:5: replace measurement_rows -> Vec<MeasurementRow> with vec![Default::default()]",
+      "compiler_codes": [
+        "E0277"
+      ],
+      "first_diagnostic": [
+        "error[E0277]: the trait bound `MeasurementRow: Default` is not satisfied"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "107853790896F1ED8802051491EA6DFFF1C8AB3A9E4BF3189BD947F468D914C2"
+    },
+    {
+      "log_sha256": "D47506149C3EACAA4BD77A66FE753B7810F5A7C26B2FD6C7B8A5C8AA18B366C2",
+      "classification": "rust_type_or_exhaustiveness_error",
+      "name": "src/topology.rs:73:12: delete ! in inspect",
+      "compiler_codes": [
+        "E0308"
+      ],
+      "first_diagnostic": [
+        "error[E0308]: mismatched types"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "2C4D967B125845094BA5E51E641082265DFBFBE5AB84344C1042DB9D7BF80919"
+    },
+    {
+      "log_sha256": "D6E1721ABDC26284514C92FC2F1FAAE9240FD362B074956D714DDD9A7FA93EE9",
+      "classification": "rust_parser_ambiguity",
+      "name": "src/transient.rs:57:42: replace > with < in transient_controlled",
+      "compiler_codes": [],
+      "first_diagnostic": [
+        "error: `<` is interpreted as a start of generic arguments for `f64`, not a comparison"
+      ],
+      "raw_outcome": "Unviable",
+      "diff_sha256": "FDEFEFF32CF549FF53FBDE64F91B63C1DACB26D0D6042521E5F4876AC1AEE5F8"
+    }
+  ],
+  "limits": [
+    "Raw frozen Unviable counts, inventory, helper and source unchanged",
+    "File-lock owner was not identified; no antivirus, RAM or specific process attribution",
+    "Current-source catches do not retroactively change frozen outcomes or prove a full frozen-source replay",
+    "Supplementary fields were already caught and are not new coverage gains",
+    "Initial six-candidate listing rejection and working-tree/archive line-ending check failure admitted no mutations and are retained locally",
+    "No production code change, new code coverage measurement or fullSPICE/GPU/Linux qualification"
+  ],
+  "confirmed_build_infrastructure": 4,
+  "review_sha256": "C1BF734D10D769C18F9962D2FF776C5AF66FF22ABFD7E6A1B0A371B55C39E763",
+  "current_replay": {
+    "features": [
+      "mutation-suite"
+    ],
+    "original_infrastructure_candidates": 4,
+    "tool": "cargo-mutants27.1.0",
+    "base": "7f7ac6887abbddaf47fd7801a641b3e259e9d7b3",
+    "supplementary_rechecks": 2,
+    "unviable": 0,
+    "caught": 6,
+    "targets": [
+      "lib",
+      "mutation_suite"
+    ],
+    "mappings": [
+      {
+        "scope": "infrastructure retry",
+        "name": "src/netlist.rs:14:19: replace > with >= in parse",
+        "original": "Unviable",
+        "replay": "CaughtMutant",
+        "diff_sha256": "BA54B93598E097247BA71679F5FDC00BB1E32D456715989D87B4C8E32C11222C"
+      },
+      {
+        "scope": "supplementary already-caught recheck",
+        "name": "src/netlist.rs:676:17: delete field max_step_s from struct crate::configured::TransientConfig expression in import_ngspice_request",
+        "original": "CaughtMutant",
+        "replay": "CaughtMutant",
+        "diff_sha256": "93EBB10C10B1D00719B20CA62633382F9AE71AEE357F262E25C607C14ABFF3C4"
+      },
+      {
+        "scope": "supplementary already-caught recheck",
+        "name": "src/netlist.rs:677:17: delete field stop_s from struct crate::configured::TransientConfig expression in import_ngspice_request",
+        "original": "CaughtMutant",
+        "replay": "CaughtMutant",
+        "diff_sha256": "D20C1DCFA992F7B05EBB6D73ADED19D29E38B0254A305ECA79C0D444FCFE47E2"
+      },
+      {
+        "scope": "infrastructure retry",
+        "name": "src/solver_contract.rs:199:40: delete ! in complex_backward_error",
+        "original": "Unviable",
+        "replay": "CaughtMutant",
+        "diff_sha256": "3FBCF64B504C9BC651F2FC8A03628B930CE0933E11AE2F91AA8980951E4F94AE"
+      },
+      {
+        "scope": "infrastructure retry",
+        "name": "src/sparse.rs:101:9: replace CscPattern::slots -> impl Iterator<Item =(usize, usize)>+'_ with ::std::iter::once((0, 0))",
+        "original": "Unviable",
+        "replay": "CaughtMutant",
+        "diff_sha256": "18A4018C5D52E0E687CB8FCDE6475169C9DE85746C37E4F0E71CCE0BF2503400"
+      },
+      {
+        "scope": "infrastructure retry",
+        "name": "src/sparse.rs:206:39: delete ! in CscMatrix::combine_scaled",
+        "original": "Unviable",
+        "replay": "CaughtMutant",
+        "diff_sha256": "3B3370BC7EE7E1232850296499C5EA21ABC01D7D8AA515F191384AD8EF9E0DA9"
+      }
+    ],
+    "committed_archive_blobs_verified": true,
+    "source_restoration_verified": true,
+    "timeouts": 0,
+    "baseline": {
+      "library_passed": 59,
+      "ignored": 7,
+      "integration_passed": 751
+    },
+    "missed": 0,
+    "provenance_sha256": "9CBC43A19F97AC0F7EA655CB8E8568033BF5F7382BFF579DE03E1E3D50DD1303",
+    "profile": "mutants",
+    "seed": 2026112902
+  }
+}

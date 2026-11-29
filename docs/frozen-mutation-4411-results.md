@@ -9,10 +9,16 @@ outcomes. **Findings remain open; this is not a passing qualification.**
 | Caught | 3,660 |
 | Raw survivors | 684 |
 | Timeout | 12 |
-| Compile-invalid | 55 |
+| Native Unviable | 55 |
 | Pending | 0 |
 
 ![Terminal outcomes and remaining review](../evidence/frozen-mutation-4411-results.svg)
+
+A subsequent [native build-cause review](unviable-mutation-review.md) corrects
+the initial compiler-invalid label: those 55 native Unviable outcomes comprise
+51 generated-code compiler failures and four Windows executable-removal
+access-denied failures. All four infrastructure cases were caught in separate
+current-source replays. Frozen totals remain unchanged.
 
 The independent audit reconciled every candidate in the immutable inventory
 against 140 native outcomes reports and the cumulative summary. It retained
@@ -33,8 +39,8 @@ checkpoints do not establish GPU coverage of these 4,411 mutations.
 
 ## Findings and next work
 
-The ignored triage bookmark still has 311 raw survivor identities outside its
-processed-name index, plus 20 compile-invalid and 11 timeout identities outside
+At the terminal audit, the ignored triage bookmark had 311 raw survivor identities outside its
+processed-name index, plus 20 native-Unviable and 11 timeout identities outside
 their review-name indexes. Some have preliminary open notes; these counts do not
 mean nobody has inspected them. Bookmarked dispositions mix targeted catches, reviewed
 equivalents and other findings; they must not be summed as killed mutants.
