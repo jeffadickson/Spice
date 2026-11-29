@@ -758,6 +758,7 @@ struct ElaboratorState {
     std::vector<AnalysisCommand> analyses;
     std::vector<MeasCommand> measurements;
     std::vector<StepSpec> steps;
+    std::vector<DataTable> data_tables;
     DeckOptions options;
     SpefSummary spef_summary;
     ParamMap global_params;
@@ -2282,6 +2283,306 @@ Diagnostic try_elaborate_behavioral_controlled_source(
             state.resolve_node(tokens[2], scope_prefix, port_map),
             is_voltage,
             oss.str()});
+        return Diagnostic::success();
+    }
+
+    /* 4. LAPLACE {V(cp[,cn])} = {num(s)/den(s)}  OR  nc+ nc- LAPLACE {num(s)/den(s)} */
+    const bool lap_form_3 = (t3_low == "laplace" || t3_low.rfind("laplace=", 0) == 0);
+    const bool lap_form_5 =
+        (tokens.size() >= 6u && (to_lower(tokens[5]) == "laplace" || to_lower(tokens[5]).rfind("laplace=", 0) == 0));
+    if (lap_form_3 || lap_form_5) {
+        handled = true;
+        NodeId cp{0};
+        NodeId cn{0};
+        std::string tf_raw;
+        if (lap_form_5) {
+            cp = state.resolve_node(tokens[3], scope_prefix, port_map);
+            cn = state.resolve_node(tokens[4], scope_prefix, port_map);
+            std::string rest;
+            for (std::size_t i = 5u; i < tokens.size(); ++i) {
+                if (i > 5u) rest.push_back(' ');
+                rest += tokens[i];
+            }
+            const std::size_t eq = rest.find('=');
+            tf_raw = strip_braces(eq != std::string::npos ? rest.substr(eq + 1u) : rest.substr(7u));
+        } else {
+            /* Form: E1 out 0 LAPLACE {V(in[,ref])} = {num(s)/den(s)}  or  LAPLACE {V(in)} {num(s)/den(s)} */
+            std::string after = trim(tail.substr(7u));
+            std::string ctrl_str;
+            if (!after.empty() && after.front() == '{') {
+                int depth = 0;
+                std::size_t close_pos = std::string::npos;
+                for (std::size_t k = 0; k < after.size(); ++k) {
+                    if (after[k] == '{') ++depth;
+                    else if (after[k] == '}') {
+                        --depth;
+                        if (depth == 0) {
+                            close_pos = k;
+                            break;
+                        }
+                    }
+                }
+                if (close_pos == std::string::npos) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "unclosed '{' in LAPLACE control expression");
+                }
+                ctrl_str = trim(after.substr(1u, close_pos - 1u));
+                std::string rem = trim(after.substr(close_pos + 1u));
+                if (!rem.empty() && rem.front() == '=') rem = trim(rem.substr(1u));
+                tf_raw = strip_braces(rem);
+            } else {
+                const std::size_t eq = after.find('=');
+                if (eq == std::string::npos) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "LAPLACE requires {V(in)} = {H(s)}");
+                }
+                ctrl_str = strip_braces(after.substr(0, eq));
+                tf_raw = strip_braces(after.substr(eq + 1u));
+            }
+            /* Parse V(cp) or V(cp, cn) from ctrl_str */
+            const std::string cl = to_lower(ctrl_str);
+            const std::size_t lp = cl.find('(');
+            const std::size_t rp = cl.rfind(')');
+            if (cl.size() < 4u || cl[0] != 'v' || lp == std::string::npos || rp == std::string::npos || rp <= lp + 1u) {
+                return line_err(line_no, StatusCode::InvalidArgument, "LAPLACE control must be V(node) or V(np, nn)");
+            }
+            const std::string inner = ctrl_str.substr(lp + 1u, rp - lp - 1u);
+            const std::size_t comma = inner.find(',');
+            if (comma == std::string::npos) {
+                cp = state.resolve_node(trim(inner), scope_prefix, port_map);
+                cn = NodeId{0};
+            } else {
+                cp = state.resolve_node(trim(inner.substr(0, comma)), scope_prefix, port_map);
+                cn = state.resolve_node(trim(inner.substr(comma + 1u)), scope_prefix, port_map);
+            }
+        }
+
+        if (tf_raw.empty()) {
+            return line_err(line_no, StatusCode::InvalidArgument, "empty LAPLACE transfer function");
+        }
+
+        /* Recursive-descent rational polynomial evaluator in s: num(s) / den(s). */
+        struct RationalPoly {
+            std::vector<double> num;
+            std::vector<double> den;
+        };
+        auto trim_poly = [](std::vector<double>& p) {
+            while (p.size() > 1u && std::abs(p.back()) <= 1.0e-30) p.pop_back();
+            if (p.empty()) p.push_back(0.0);
+        };
+        auto poly_add = [&](const std::vector<double>& a, const std::vector<double>& b, double sgn) {
+            std::vector<double> r(std::max(a.size(), b.size()), 0.0);
+            for (std::size_t i = 0; i < a.size(); ++i) r[i] += a[i];
+            for (std::size_t i = 0; i < b.size(); ++i) r[i] += sgn * b[i];
+            trim_poly(r);
+            return r;
+        };
+        auto poly_mul = [&](const std::vector<double>& a, const std::vector<double>& b) {
+            std::vector<double> r(a.size() + b.size() - 1u, 0.0);
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                for (std::size_t j = 0; j < b.size(); ++j) {
+                    r[i + j] += a[i] * b[j];
+                }
+            }
+            trim_poly(r);
+            return r;
+        };
+        auto rat_norm = [&](RationalPoly& rp) {
+            trim_poly(rp.num);
+            trim_poly(rp.den);
+            const double lead = rp.den.back();
+            if (std::abs(lead) > 1.0e-30 && std::isfinite(lead)) {
+                for (double& x : rp.num) x /= lead;
+                for (double& x : rp.den) x /= lead;
+            }
+        };
+
+        std::size_t pos = 0;
+        const std::size_t len = tf_raw.size();
+        auto skip_ws = [&]() {
+            while (pos < len && std::isspace(static_cast<unsigned char>(tf_raw[pos]))) ++pos;
+        };
+        std::string parse_err;
+
+        std::function<bool(RationalPoly&)> parse_expr;
+        std::function<bool(RationalPoly&)> parse_term;
+        std::function<bool(RationalPoly&)> parse_power;
+        std::function<bool(RationalPoly&)> parse_unary;
+        std::function<bool(RationalPoly&)> parse_primary;
+
+        parse_primary = [&](RationalPoly& out) -> bool {
+            skip_ws();
+            if (pos >= len) {
+                parse_err = "unexpected end of LAPLACE expression";
+                return false;
+            }
+            if (tf_raw[pos] == '(') {
+                ++pos;
+                if (!parse_expr(out)) return false;
+                skip_ws();
+                if (pos >= len || tf_raw[pos] != ')') {
+                    parse_err = "missing ')' in LAPLACE expression";
+                    return false;
+                }
+                ++pos;
+                return true;
+            }
+            if (std::isdigit(static_cast<unsigned char>(tf_raw[pos])) || tf_raw[pos] == '.') {
+                const std::size_t start = pos;
+                while (pos < len &&
+                       (std::isalnum(static_cast<unsigned char>(tf_raw[pos])) || tf_raw[pos] == '.')) {
+                    if ((tf_raw[pos] == 'e' || tf_raw[pos] == 'E') && pos + 1u < len &&
+                        (tf_raw[pos + 1u] == '+' || tf_raw[pos + 1u] == '-')) {
+                        pos += 2u;
+                        continue;
+                    }
+                    ++pos;
+                }
+                double v = 0.0;
+                if (!eval_value(line_no, tf_raw.substr(start, pos - start), params, v).ok()) {
+                    parse_err = "invalid numeric literal in LAPLACE expression";
+                    return false;
+                }
+                out = RationalPoly{{v}, {1.0}};
+                return true;
+            }
+            if (std::isalpha(static_cast<unsigned char>(tf_raw[pos])) || tf_raw[pos] == '_') {
+                const std::size_t start = pos;
+                while (pos < len &&
+                       (std::isalnum(static_cast<unsigned char>(tf_raw[pos])) || tf_raw[pos] == '_')) {
+                    ++pos;
+                }
+                const std::string ident = to_lower(tf_raw.substr(start, pos - start));
+                if (ident == "s") {
+                    out = RationalPoly{{0.0, 1.0}, {1.0}};
+                    return true;
+                }
+                if (ident == "pi") {
+                    out = RationalPoly{{3.14159265358979323846}, {1.0}};
+                    return true;
+                }
+                if (auto it = params.find(ident); it != params.end()) {
+                    out = RationalPoly{{it->second}, {1.0}};
+                    return true;
+                }
+                parse_err = "unknown symbol '" + ident + "' in LAPLACE expression";
+                return false;
+            }
+            parse_err = std::string("unexpected character '") + tf_raw[pos] + "' in LAPLACE expression";
+            return false;
+        };
+
+        parse_unary = [&](RationalPoly& out) -> bool {
+            skip_ws();
+            if (pos < len && (tf_raw[pos] == '+' || tf_raw[pos] == '-')) {
+                const char op = tf_raw[pos++];
+                if (!parse_unary(out)) return false;
+                if (op == '-') {
+                    for (double& x : out.num) x = -x;
+                }
+                return true;
+            }
+            return parse_power(out);
+        };
+
+        parse_power = [&](RationalPoly& out) -> bool {
+            if (!parse_primary(out)) return false;
+            skip_ws();
+            if (pos < len && (tf_raw[pos] == '^' || (tf_raw[pos] == '*' && pos + 1u < len && tf_raw[pos + 1u] == '*'))) {
+                pos += (tf_raw[pos] == '^') ? 1u : 2u;
+                RationalPoly exp_rp{};
+                if (!parse_unary(exp_rp)) return false;
+                if (exp_rp.num.size() != 1u || exp_rp.den.size() != 1u || std::abs(exp_rp.den[0]) < 1.0e-30) {
+                    parse_err = "LAPLACE exponent must be a constant integer";
+                    return false;
+                }
+                const double e_val = exp_rp.num[0] / exp_rp.den[0];
+                const int e_int = static_cast<int>(std::llround(e_val));
+                if (std::abs(e_val - static_cast<double>(e_int)) > 1.0e-9 || e_int < 0 || e_int > 16) {
+                    parse_err = "LAPLACE exponent must be an integer in [0, 16]";
+                    return false;
+                }
+                RationalPoly acc{{1.0}, {1.0}};
+                for (int k = 0; k < e_int; ++k) {
+                    acc.num = poly_mul(acc.num, out.num);
+                    acc.den = poly_mul(acc.den, out.den);
+                }
+                rat_norm(acc);
+                out = std::move(acc);
+            }
+            return true;
+        };
+
+        parse_term = [&](RationalPoly& out) -> bool {
+            if (!parse_unary(out)) return false;
+            while (true) {
+                skip_ws();
+                if (pos >= len) break;
+                const char op = tf_raw[pos];
+                if (op != '*' && op != '/') break;
+                if (op == '*' && pos + 1u < len && tf_raw[pos + 1u] == '*') break;
+                ++pos;
+                RationalPoly rhs_rp{};
+                if (!parse_unary(rhs_rp)) return false;
+                if (op == '*') {
+                    out.num = poly_mul(out.num, rhs_rp.num);
+                    out.den = poly_mul(out.den, rhs_rp.den);
+                } else {
+                    if (rhs_rp.num.size() == 1u && std::abs(rhs_rp.num[0]) <= 1.0e-30) {
+                        parse_err = "division by zero in LAPLACE expression";
+                        return false;
+                    }
+                    out.num = poly_mul(out.num, rhs_rp.den);
+                    out.den = poly_mul(out.den, rhs_rp.num);
+                }
+                rat_norm(out);
+            }
+            return true;
+        };
+
+        parse_expr = [&](RationalPoly& out) -> bool {
+            if (!parse_term(out)) return false;
+            while (true) {
+                skip_ws();
+                if (pos >= len) break;
+                const char op = tf_raw[pos];
+                if (op != '+' && op != '-') break;
+                ++pos;
+                RationalPoly rhs_rp{};
+                if (!parse_term(rhs_rp)) return false;
+                const auto n1 = poly_mul(out.num, rhs_rp.den);
+                const auto n2 = poly_mul(rhs_rp.num, out.den);
+                out.num = poly_add(n1, n2, op == '+' ? 1.0 : -1.0);
+                out.den = poly_mul(out.den, rhs_rp.den);
+                rat_norm(out);
+            }
+            return true;
+        };
+
+        RationalPoly tf{};
+        if (!parse_expr(tf)) {
+            return line_err(line_no, StatusCode::InvalidArgument, parse_err);
+        }
+        skip_ws();
+        if (pos < len) {
+            return line_err(line_no, StatusCode::InvalidArgument, "unexpected trailing token in LAPLACE expression");
+        }
+        trim_poly(tf.num);
+        trim_poly(tf.den);
+        if (tf.num.size() > tf.den.size()) {
+            return line_err(line_no, StatusCode::InvalidArgument, "LAPLACE transfer function must be proper (deg(num) <= deg(den))");
+        }
+        if (std::abs(tf.den.back()) <= 1.0e-30) {
+            return line_err(line_no, StatusCode::InvalidArgument, "LAPLACE denominator polynomial is identically zero");
+        }
+
+        state.circuit.elements.push_back(core::LaplaceSourceSpec{
+            elem_id,
+            state.resolve_node(tokens[1], scope_prefix, port_map),
+            state.resolve_node(tokens[2], scope_prefix, port_map),
+            cp,
+            cn,
+            is_voltage,
+            std::move(tf.num),
+            std::move(tf.den)});
         return Diagnostic::success();
     }
 
@@ -4034,6 +4335,61 @@ Diagnostic elaborate_lines(
                 if (auto d = parse_model_directive(line.line_no, tokens, local_params, state); !d.ok()) return d;
                 continue;
             }
+            if (cmd == ".alter") {
+                /* Single-deck parse stops at first .ALTER; parse_spice_deck_with_alters expands all variants. */
+                break;
+            }
+            if (cmd == ".data") {
+                if (tokens.size() < 3u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".DATA requires <table_name> <col1> [col2 ...]");
+                }
+                DataTable dt{};
+                dt.name = to_lower(tokens[1]);
+                for (std::size_t i = 2u; i < tokens.size(); ++i) {
+                    dt.columns.push_back(to_lower(tokens[i]));
+                }
+                const std::size_t ncols = dt.columns.size();
+                bool found_enddata = false;
+                while (++idx < lines.size()) {
+                    const auto rtoks = tokenize_spice_line(lines[idx].text);
+                    if (rtoks.empty()) continue;
+                    const std::string rcmd = to_lower(rtoks[0]);
+                    if (rcmd == ".enddata") {
+                        found_enddata = true;
+                        break;
+                    }
+                    if (!rcmd.empty() && rcmd[0] == '.') {
+                        return line_err(lines[idx].line_no, StatusCode::InvalidArgument, ".DATA block missing .ENDDATA before '" + rtoks[0] + "'");
+                    }
+                    if (rtoks.size() % ncols != 0u) {
+                        return line_err(lines[idx].line_no, StatusCode::InvalidArgument, ".DATA row value count must be a multiple of column count");
+                    }
+                    for (std::size_t base = 0; base < rtoks.size(); base += ncols) {
+                        std::vector<double> row(ncols, 0.0);
+                        for (std::size_t c = 0; c < ncols; ++c) {
+                            if (auto d = eval_value(lines[idx].line_no, rtoks[base + c], local_params, row[c]); !d.ok()) return d;
+                        }
+                        dt.rows.push_back(std::move(row));
+                    }
+                }
+                if (!found_enddata) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "unterminated .DATA block (missing .ENDDATA)");
+                }
+                if (dt.rows.empty()) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".DATA table '" + dt.name + "' has no data rows");
+                }
+                /* Replace existing table with same name if redefined (e.g. via .ALTER). */
+                bool replaced = false;
+                for (auto& existing : state.data_tables) {
+                    if (existing.name == dt.name) {
+                        existing = std::move(dt);
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (!replaced) state.data_tables.push_back(std::move(dt));
+                continue;
+            }
             if (cmd == ".subckt") {
                 if (tokens.size() < 3u) {
                     return line_err(line.line_no, StatusCode::InvalidArgument, ".SUBCKT requires name and at least one port");
@@ -4133,15 +4489,59 @@ Diagnostic elaborate_lines(
             }
             state.analyses.push_back(std::move(dc));
         } else if (cmd == ".ac") {
-            if (tokens.size() != 5u) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".AC requires <LIN|DEC|OCT> <n> <fstart> <fstop>");
+            /* Support .AC DATA=<table_name> or .AC DATA <table_name> (ARCH-CAP-001, ARCH-CAP-005). */
+            std::string data_tbl_name;
+            if (tokens.size() == 2u && to_lower(tokens[1]).rfind("data=", 0) == 0) {
+                data_tbl_name = to_lower(tokens[1].substr(5u));
+            } else if (tokens.size() == 3u && to_lower(tokens[1]) == "data") {
+                data_tbl_name = to_lower(tokens[2]);
             }
-            AcCommand ac{};
-            if (auto d = parse_frequency_grid(line.line_no, tokens[1], tokens[2], tokens[3], tokens[4], local_params, ac.frequencies_hz);
-                !d.ok()) {
-                return d;
+            if (!data_tbl_name.empty()) {
+                const DataTable* found = nullptr;
+                for (const auto& dt : state.data_tables) {
+                    if (dt.name == data_tbl_name) {
+                        found = &dt;
+                        break;
+                    }
+                }
+                if (found == nullptr) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".AC DATA references unknown table '" + data_tbl_name + "'");
+                }
+                std::size_t freq_col = found->columns.size();
+                for (std::size_t c = 0; c < found->columns.size(); ++c) {
+                    if (found->columns[c] == "freq" || found->columns[c] == "f" || found->columns[c] == "frequency") {
+                        freq_col = c;
+                        break;
+                    }
+                }
+                if (freq_col == found->columns.size()) {
+                    if (found->columns.size() == 1u) {
+                        freq_col = 0u;
+                    } else {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, ".AC DATA table must have a 'freq'/'f'/'frequency' column");
+                    }
+                }
+                AcCommand ac{};
+                ac.frequencies_hz.reserve(found->rows.size());
+                for (const auto& row : found->rows) {
+                    const double f = row[freq_col];
+                    if (!std::isfinite(f) || f < 0.0) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, ".AC DATA frequency must be finite and >= 0");
+                    }
+                    ac.frequencies_hz.push_back(f);
+                }
+                state.analyses.push_back(std::move(ac));
+            } else {
+                if (tokens.size() != 5u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".AC requires <LIN|DEC|OCT> <n> <fstart> <fstop> or DATA=<name>");
+                }
+                AcCommand ac{};
+                if (auto d = parse_frequency_grid(line.line_no, tokens[1], tokens[2], tokens[3], tokens[4], local_params, ac.frequencies_hz);
+                    !d.ok()) {
+                    return d;
+                }
+                state.analyses.push_back(std::move(ac));
             }
-            state.analyses.push_back(std::move(ac));
         } else if (cmd == ".tran") {
             if (tokens.size() < 3u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".TRAN requires <tstep> <tstop> [tstart [tmax]] [UIC]");
@@ -4572,14 +4972,41 @@ Diagnostic elaborate_lines(
         } else if (cmd == ".step") {
             /*
              * Supported forms:
+             *   .STEP DATA=<table_name> | .STEP DATA <table_name>
              *   .STEP PARAM <name> <start> <stop> <step>
              *   .STEP PARAM <name> LIST <v1> [v2 ...]
              *   .STEP DEC|OCT PARAM <name> <start> <stop> <pts>
              *   .STEP TEMP <start> <stop> <step>
              *   .STEP TEMP LIST <t1> [t2 ...]
              */
+            if (tokens.size() == 2u && to_lower(tokens[1]).rfind("data=", 0) == 0) {
+                const std::string tbl = to_lower(tokens[1].substr(5u));
+                const bool exists = std::any_of(
+                    state.data_tables.begin(), state.data_tables.end(), [&](const DataTable& dt) { return dt.name == tbl; });
+                if (!exists) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".STEP DATA references unknown table '" + tbl + "'");
+                }
+                StepSpec st{};
+                st.kind = StepKind::Data;
+                st.target_name = tbl;
+                state.steps.push_back(std::move(st));
+                continue;
+            }
+            if (tokens.size() == 3u && to_lower(tokens[1]) == "data") {
+                const std::string tbl = to_lower(tokens[2]);
+                const bool exists = std::any_of(
+                    state.data_tables.begin(), state.data_tables.end(), [&](const DataTable& dt) { return dt.name == tbl; });
+                if (!exists) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".STEP DATA references unknown table '" + tbl + "'");
+                }
+                StepSpec st{};
+                st.kind = StepKind::Data;
+                st.target_name = tbl;
+                state.steps.push_back(std::move(st));
+                continue;
+            }
             if (tokens.size() < 4u) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".STEP requires PARAM|TEMP and sweep specification");
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".STEP requires PARAM|TEMP|DATA and sweep specification");
             }
             StepSpec st{};
             std::size_t idx_tok = 1u;
@@ -5217,10 +5644,136 @@ Diagnostic parse_spice_deck(
     result.analyses = std::move(state.analyses);
     result.measurements = std::move(state.measurements);
     result.steps = std::move(state.steps);
+    result.data_tables = std::move(state.data_tables);
     result.options = std::move(state.options);
     result.spef_summary = state.spef_summary;
     result.detected_dialect = detected;
     out_deck = std::move(result);
+    return Diagnostic::success();
+}
+
+Diagnostic parse_spice_deck_with_alters(
+    const std::string& netlist_text,
+    std::vector<AlterVariant>& out_variants,
+    const ParseOptions& opts) {
+    /* Split raw text into base lines and zero or more .ALTER [title] blocks. */
+    std::istringstream iss(netlist_text);
+    std::string raw_line;
+    std::string title_line;
+    bool have_title = false;
+    std::vector<std::string> base_lines;
+    struct RawAlterBlock {
+        std::string title;
+        std::vector<std::string> lines;
+    };
+    std::vector<RawAlterBlock> alter_blocks;
+    bool in_alter = false;
+
+    while (std::getline(iss, raw_line)) {
+        if (!raw_line.empty() && raw_line.back() == '\r') raw_line.pop_back();
+        if (!have_title) {
+            title_line = raw_line;
+            have_title = true;
+            continue;
+        }
+        const std::string tr = trim(raw_line);
+        const std::string low = to_lower(tr);
+        if (low == ".end") {
+            if (!in_alter) break;
+            /* Trailing .END terminates the final .ALTER block. */
+            break;
+        }
+        if (low == ".alter" || low.rfind(".alter ", 0) == 0 || low.rfind(".alter\t", 0) == 0) {
+            in_alter = true;
+            std::string alt_title = trim(tr.substr(6u));
+            if (alt_title.empty()) {
+                alt_title = "alter_" + std::to_string(alter_blocks.size() + 1u);
+            }
+            alter_blocks.push_back(RawAlterBlock{std::move(alt_title), {}});
+            continue;
+        }
+        if (in_alter) {
+            alter_blocks.back().lines.push_back(raw_line);
+        } else {
+            base_lines.push_back(raw_line);
+        }
+    }
+
+    auto join_deck = [&](const std::string& t, const std::vector<std::string>& body) {
+        std::ostringstream oss;
+        oss << t << "\n";
+        for (const auto& l : body) oss << l << "\n";
+        oss << ".END\n";
+        return oss.str();
+    };
+
+    std::vector<AlterVariant> variants;
+    variants.reserve(1u + alter_blocks.size());
+
+    /* Variant 0: base deck. */
+    {
+        ParsedDeck base_deck{};
+        if (auto d = parse_spice_deck(join_deck(title_line, base_lines), base_deck, opts); !d.ok()) {
+            return d;
+        }
+        std::string vtitle = base_deck.title.empty() ? "nominal" : base_deck.title;
+        variants.push_back(AlterVariant{std::move(vtitle), std::move(base_deck)});
+    }
+
+    /* Apply each .ALTER block cleanly over the base deck lines (replacing matching element IDs, .MODEL, .TEMP). */
+    auto first_token_lower = [](const std::string& s) -> std::string {
+        const auto toks = tokenize_spice_line(s);
+        return toks.empty() ? std::string{} : to_lower(toks[0]);
+    };
+    auto second_token_lower = [](const std::string& s) -> std::string {
+        const auto toks = tokenize_spice_line(s);
+        return toks.size() >= 2u ? to_lower(toks[1]) : std::string{};
+    };
+
+    for (const auto& blk : alter_blocks) {
+        std::vector<std::string> merged = base_lines;
+        for (const auto& al : blk.lines) {
+            const std::string t0 = first_token_lower(al);
+            if (t0.empty() || t0[0] == '*') continue;
+            bool replaced = false;
+            if (t0 == ".temp") {
+                for (auto& ml : merged) {
+                    if (first_token_lower(ml) == ".temp") {
+                        ml = al;
+                        replaced = true;
+                    }
+                }
+            } else if (t0 == ".model") {
+                const std::string mname = second_token_lower(al);
+                for (auto& ml : merged) {
+                    if (first_token_lower(ml) == ".model" && second_token_lower(ml) == mname) {
+                        ml = al;
+                        replaced = true;
+                        break;
+                    }
+                }
+            } else if (t0[0] != '.') {
+                /* Replace element with matching instance ID if present. */
+                for (auto& ml : merged) {
+                    if (first_token_lower(ml) == t0) {
+                        ml = al;
+                        replaced = true;
+                        break;
+                    }
+                }
+            }
+            if (!replaced) {
+                merged.push_back(al);
+            }
+        }
+        ParsedDeck alt_deck{};
+        if (auto d = parse_spice_deck(join_deck(blk.title, merged), alt_deck, opts); !d.ok()) {
+            return d;
+        }
+        variants.push_back(AlterVariant{blk.title, std::move(alt_deck)});
+    }
+
+    out_variants = std::move(variants);
     return Diagnostic::success();
 }
 

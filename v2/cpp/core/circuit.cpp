@@ -392,6 +392,14 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
         } else if (const auto* b = std::get_if<BehavioralSourceSpec>(&e); b != nullptr && b->is_voltage) {
             ++branch_count;
             branch_source_ids.insert(id);
+        } else if (const auto* lap = std::get_if<LaplaceSourceSpec>(&e)) {
+            if (lap->is_voltage) {
+                ++branch_count;
+                branch_source_ids.insert(id);
+            }
+            if (lap->den_coeffs.size() > 1u) {
+                branch_count += static_cast<std::uint64_t>(lap->den_coeffs.size() - 1u);
+            }
         } else if (std::holds_alternative<TransmissionLineSpec>(e)) {
             branch_count += 2u;
         }
@@ -759,6 +767,35 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (c.alpha_interdomain * c.ms_a_per_m >= 0.99 * 3.0 * c.a_a_per_m) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "saturable core alpha*Ms/(3*a) must be < 0.99", c.id);
+                    }
+                    return Diagnostic::success();
+                },
+                [&](const LaplaceSourceSpec& lap) -> Diagnostic {
+                    if (auto x = check_node(lap.p, lap.id); !x.ok()) return x;
+                    if (auto x = check_node(lap.n, lap.id); !x.ok()) return x;
+                    if (auto x = check_node(lap.cp, lap.id); !x.ok()) return x;
+                    if (auto x = check_node(lap.cn, lap.id); !x.ok()) return x;
+                    if (lap.p == lap.n || lap.num_coeffs.empty() || lap.den_coeffs.empty()) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "Laplace source requires valid terminals and non-empty polynomials", lap.id);
+                    }
+                    if (lap.num_coeffs.size() > lap.den_coeffs.size()) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "Laplace source must be proper (deg(num) <= deg(den))", lap.id);
+                    }
+                    for (double v : lap.num_coeffs) {
+                        if (!std::isfinite(v)) {
+                            return Diagnostic::error(StatusCode::InvalidArgument, "nonfinite Laplace numerator coeff", lap.id);
+                        }
+                    }
+                    for (double v : lap.den_coeffs) {
+                        if (!std::isfinite(v)) {
+                            return Diagnostic::error(StatusCode::InvalidArgument, "nonfinite Laplace denominator coeff", lap.id);
+                        }
+                    }
+                    if (std::abs(lap.den_coeffs.back()) <= 0.0) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "Laplace leading denominator coefficient must be non-zero", lap.id);
                     }
                     return Diagnostic::success();
                 },

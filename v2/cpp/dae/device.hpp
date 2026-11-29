@@ -161,6 +161,14 @@ public:
 
     /* Reset any transient history/hysteresis state before starting a fresh transient run. */
     virtual void reset_history() noexcept {}
+
+    /* Serialize accepted device internal state (e.g., switch hysteresis, core magnetization) for checkpointing. */
+    [[nodiscard]] virtual std::vector<double> serialize_state() const { return {}; }
+
+    /* Restore accepted device internal state from a checkpoint blob (returns false on size/value mismatch). */
+    [[nodiscard]] virtual bool deserialize_state(std::span<const double> state) noexcept {
+        return state.empty();
+    }
 };
 
 }  // namespace spice::dae

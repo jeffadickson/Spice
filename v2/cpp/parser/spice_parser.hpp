@@ -224,6 +224,7 @@ enum class Dialect : std::uint8_t {
 enum class StepKind : std::uint8_t {
     Param = 0,
     Temp = 1,
+    Data = 2,
 };
 
 enum class StepSweepType : std::uint8_t {
@@ -233,9 +234,15 @@ enum class StepSweepType : std::uint8_t {
     List = 3,
 };
 
+struct DataTable {
+    std::string name;
+    std::vector<std::string> columns;
+    std::vector<std::vector<double>> rows;
+};
+
 struct StepSpec {
     StepKind kind{StepKind::Param};
-    std::string target_name; /* lowercase parameter name for Param, "temp" for Temp */
+    std::string target_name; /* lowercase parameter name for Param, "temp" for Temp, table name for Data */
     StepSweepType sweep_type{StepSweepType::Linear};
     double start{0.0};
     double stop{0.0};
@@ -257,9 +264,15 @@ struct ParsedDeck {
     std::vector<AnalysisCommand> analyses;
     std::vector<MeasCommand> measurements;
     std::vector<StepSpec> steps;
+    std::vector<DataTable> data_tables;
     DeckOptions options;
     SpefSummary spef_summary;
     Dialect detected_dialect{Dialect::Best};
+};
+
+struct AlterVariant {
+    std::string title;
+    ParsedDeck deck;
 };
 
 struct ParseOptions {
@@ -284,6 +297,12 @@ struct ParseOptions {
 [[nodiscard]] core::Diagnostic parse_spice_deck(
     const std::string& netlist_text,
     ParsedDeck& out_deck,
+    const ParseOptions& opts = {});
+
+/* Parse a deck containing zero or more .ALTER blocks into base + altered ParsedDeck variants. */
+[[nodiscard]] core::Diagnostic parse_spice_deck_with_alters(
+    const std::string& netlist_text,
+    std::vector<AlterVariant>& out_variants,
     const ParseOptions& opts = {});
 
 }  // namespace spice::parser

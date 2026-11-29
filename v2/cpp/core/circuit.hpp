@@ -492,6 +492,20 @@ struct SaturableCoreSpec {
     std::optional<double> ic_amps;
 };
 
+/* Proper rational s-domain Laplace transfer-function source (E/G LAPLACE {V(cp,cn)} = {num(s)/den(s)}).
+ * Realized exactly in controllable-canonical state-space DAE form so OP, DC, AC, SP, STB, NOISE,
+ * PZ, TRAN (BE/Trap/BDF2 + rollback), HB, and PSS all share one exact linear formulation. */
+struct LaplaceSourceSpec {
+    std::string id;
+    NodeId p;
+    NodeId n;
+    NodeId cp;
+    NodeId cn;
+    bool is_voltage{true};            /* true: E (VCVS), false: G (VCCS) */
+    std::vector<double> num_coeffs;   /* ascending powers of s: b0 + b1*s + ... + bm*s^m */
+    std::vector<double> den_coeffs;   /* ascending powers of s: a0 + a1*s + ... + an*s^n, n >= m, an != 0 */
+};
+
 /* Dynamically loaded OSDI 0.3/0.4 compiled Verilog-A model instance (ARCH-MOD-001). */
 struct OsdiInstanceSpec {
     std::string id;
@@ -526,6 +540,7 @@ using ElementSpec = std::variant<
     JfetSpec,
     MesfetSpec,
     SaturableCoreSpec,
+    LaplaceSourceSpec,
     OsdiInstanceSpec>;
 
 struct SignalDescriptor {

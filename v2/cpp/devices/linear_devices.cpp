@@ -1184,6 +1184,17 @@ public:
         trial_on_ = initial_on_;
     }
 
+    [[nodiscard]] std::vector<double> serialize_state() const override {
+        return {accepted_on_ ? 1.0 : 0.0};
+    }
+
+    [[nodiscard]] bool deserialize_state(std::span<const double> state) noexcept override {
+        if (state.size() != 1u || !std::isfinite(state[0])) return false;
+        accepted_on_ = (state[0] >= 0.5);
+        trial_on_ = accepted_on_;
+        return true;
+    }
+
 private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_, cp_, cn_;
@@ -1296,6 +1307,17 @@ public:
     void reset_history() noexcept override {
         accepted_on_ = initial_on_;
         trial_on_ = initial_on_;
+    }
+
+    [[nodiscard]] std::vector<double> serialize_state() const override {
+        return {accepted_on_ ? 1.0 : 0.0};
+    }
+
+    [[nodiscard]] bool deserialize_state(std::span<const double> state) noexcept override {
+        if (state.size() != 1u || !std::isfinite(state[0])) return false;
+        accepted_on_ = (state[0] >= 0.5);
+        trial_on_ = accepted_on_;
+        return true;
     }
 
 private:
@@ -1526,6 +1548,23 @@ public:
         m_an_prev_ = 0.0;
     }
 
+    [[nodiscard]] std::vector<double> serialize_state() const override {
+        return {has_accepted_state_ ? 1.0 : 0.0, h0_prev_, m_prev_, m_an_prev_};
+    }
+
+    [[nodiscard]] bool deserialize_state(std::span<const double> state) noexcept override {
+        if (state.size() != 4u) return false;
+        for (double v : state) {
+            if (!std::isfinite(v)) return false;
+        }
+        has_accepted_state_ = (state[0] >= 0.5);
+        h0_prev_ = state[1];
+        m_prev_ = state[2];
+        m_an_prev_ = state[3];
+        has_trial_ = false;
+        return true;
+    }
+
 private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_;
@@ -1540,6 +1579,237 @@ private:
     double h0_trial_{0.0};
     double m_trial_{0.0};
     double m_an_trial_{0.0};
+};
+
+/*
+ * 13d. Exact Controllable-Canonical State-Space Laplace Transfer-Function Source (E/G LAPLACE):
+ * Realizes H(s) = (b0 + b1*s + ... + bm*s^m) / (a0 + a1*s + ... + an*s^n), n >= m, an != 0,
+ * via n auxiliary state unknowns z_0..z_{n-1} in the universal DAE F(x) + dQ(x)/dt = 0.
+ */
+class LaplaceSourceDevice final : public Device {
+public:
+    LaplaceSourceDevice(
+        std::optional<UnknownId> p,
+        std::optional<UnknownId> n,
+        std::optional<UnknownId> cp,
+        std::optional<UnknownId> cn,
+        std::optional<UnknownId> br,
+        std::vector<UnknownId> states,
+        const core::LaplaceSourceSpec& spec)
+        : desc_{
+              spec.is_voltage ? "spice.laplace_vcvs" : "spice.laplace_vccs",
+              spec.is_voltage ? "Laplace VCVS" : "Laplace VCCS",
+              {{"p", "positive"}, {"n", "negative"}, {"cp", "control_pos"}, {"cn", "control_neg"}},
+              true,
+              false,
+              true,
+              true},
+          p_(p),
+          n_(n),
+          cp_(cp),
+          cn_(cn),
+          br_(br),
+          states_(std::move(states)),
+          is_voltage_(spec.is_voltage) {
+        const std::size_t deg = spec.den_coeffs.size() - 1u;
+        const double a_n = spec.den_coeffs[deg];
+        a_.resize(deg, 0.0);
+        for (std::size_t k = 0; k < deg; ++k) a_[k] = spec.den_coeffs[k] / a_n;
+        d_gain_ = (spec.num_coeffs.size() > deg) ? (spec.num_coeffs[deg] / a_n) : 0.0;
+        r_.resize(deg, 0.0);
+        for (std::size_t k = 0; k < deg; ++k) {
+            const double bk = (k < spec.num_coeffs.size()) ? (spec.num_coeffs[k] / a_n) : 0.0;
+            r_[k] = bk - d_gain_ * a_[k];
+        }
+    }
+
+    [[nodiscard]] const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    static void record_stencil(
+        CoordList& coords,
+        std::optional<UnknownId> p,
+        std::optional<UnknownId> n,
+        std::optional<UnknownId> cp,
+        std::optional<UnknownId> cn,
+        std::optional<UnknownId> br,
+        bool is_voltage,
+        const std::vector<UnknownId>& states) {
+        const std::size_t deg = states.size();
+        for (std::size_t k = 0; k < deg; ++k) {
+            add_if_present(coords, states[k], states[k]); /* Q diagonal */
+            if (k + 1u < deg) {
+                add_if_present(coords, states[k], states[k + 1u]); /* -z_{k+1} */
+            }
+        }
+        if (deg > 0u) {
+            const UnknownId last = states[deg - 1u];
+            for (std::size_t j = 0; j < deg; ++j) add_if_present(coords, last, states[j]);
+            add_if_present(coords, last, cp);
+            add_if_present(coords, last, cn);
+        }
+        if (is_voltage && br.has_value()) {
+            add_if_present(coords, p, br);
+            add_if_present(coords, n, br);
+            add_if_present(coords, br, p);
+            add_if_present(coords, br, n);
+            add_if_present(coords, br, cp);
+            add_if_present(coords, br, cn);
+            for (UnknownId z : states) add_if_present(coords, br, z);
+        } else {
+            add_if_present(coords, p, cp);
+            add_if_present(coords, p, cn);
+            add_if_present(coords, n, cp);
+            add_if_present(coords, n, cn);
+            for (UnknownId z : states) {
+                add_if_present(coords, p, z);
+                add_if_present(coords, n, z);
+            }
+        }
+    }
+
+    [[nodiscard]] Diagnostic bind_slots(const CscPattern& pat) override {
+        const std::size_t deg = states_.size();
+        z_diag_.resize(deg);
+        z_next_.resize(deg);
+        last_z_.resize(deg);
+        auto fail_bind = []() {
+            return Diagnostic::error(StatusCode::InvalidArgument, "LaplaceSourceDevice CSC slot binding failed");
+        };
+        for (std::size_t k = 0; k < deg; ++k) {
+            if (!bind_optional(pat, states_[k], states_[k], z_diag_[k])) return fail_bind();
+            if (k + 1u < deg) {
+                if (!bind_optional(pat, states_[k], states_[k + 1u], z_next_[k])) return fail_bind();
+            }
+        }
+        if (deg > 0u) {
+            const UnknownId last = states_[deg - 1u];
+            for (std::size_t j = 0; j < deg; ++j) {
+                if (!bind_optional(pat, last, states_[j], last_z_[j])) return fail_bind();
+            }
+            if (!bind_optional(pat, last, cp_, last_cp_) ||
+                !bind_optional(pat, last, cn_, last_cn_)) {
+                return fail_bind();
+            }
+        }
+        if (is_voltage_ && br_.has_value()) {
+            br_z_.resize(deg);
+            if (!bind_optional(pat, p_, br_, p_br_) ||
+                !bind_optional(pat, n_, br_, n_br_) ||
+                !bind_optional(pat, br_, p_, br_p_) ||
+                !bind_optional(pat, br_, n_, br_n_) ||
+                !bind_optional(pat, br_, cp_, br_cp_) ||
+                !bind_optional(pat, br_, cn_, br_cn_)) {
+                return fail_bind();
+            }
+            for (std::size_t j = 0; j < deg; ++j) {
+                if (!bind_optional(pat, br_, states_[j], br_z_[j])) return fail_bind();
+            }
+        } else {
+            p_z_.resize(deg);
+            n_z_.resize(deg);
+            if (!bind_optional(pat, p_, cp_, p_cp_) ||
+                !bind_optional(pat, p_, cn_, p_cn_) ||
+                !bind_optional(pat, n_, cp_, n_cp_) ||
+                !bind_optional(pat, n_, cn_, n_cn_)) {
+                return fail_bind();
+            }
+            for (std::size_t j = 0; j < deg; ++j) {
+                if (!bind_optional(pat, p_, states_[j], p_z_[j]) ||
+                    !bind_optional(pat, n_, states_[j], n_z_[j])) {
+                    return fail_bind();
+                }
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    [[nodiscard]] Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double u = node_voltage(ctx.x, cp_) - node_voltage(ctx.x, cn_);
+        const std::size_t deg = states_.size();
+
+        for (std::size_t k = 0; k < deg; ++k) {
+            const double zk = ctx.x[states_[k].value];
+            if (!t.add_q(states_[k], zk) || !stamp_dq_opt(t, z_diag_[k], 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "Laplace state Q stamp failed");
+            }
+            if (k + 1u < deg) {
+                const double znext = ctx.x[states_[k + 1u].value];
+                if (!t.add_f(states_[k], -znext) || !stamp_df_opt(t, z_next_[k], -1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "Laplace chain F stamp failed");
+                }
+            }
+        }
+
+        if (deg > 0u) {
+            const UnknownId last = states_[deg - 1u];
+            double f_last = -u;
+            for (std::size_t j = 0; j < deg; ++j) {
+                f_last += a_[j] * ctx.x[states_[j].value];
+                if (!stamp_df_opt(t, last_z_[j], a_[j])) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "Laplace denom Jacobian stamp failed");
+                }
+            }
+            if (!t.add_f(last, f_last) ||
+                !stamp_df_opt(t, last_cp_, -1.0) ||
+                !stamp_df_opt(t, last_cn_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "Laplace input F stamp failed");
+            }
+        }
+
+        double y = d_gain_ * u;
+        for (std::size_t j = 0; j < deg; ++j) {
+            y += r_[j] * ctx.x[states_[j].value];
+        }
+
+        if (is_voltage_ && br_.has_value()) {
+            const double vp = node_voltage(ctx.x, p_);
+            const double vn = node_voltage(ctx.x, n_);
+            const double ib = ctx.x[br_->value];
+            if (!stamp_f_opt(t, p_, ib) || !stamp_f_opt(t, n_, -ib) ||
+                !t.add_f(*br_, (vp - vn) - y) ||
+                !stamp_df_opt(t, p_br_, 1.0) || !stamp_df_opt(t, n_br_, -1.0) ||
+                !stamp_df_opt(t, br_p_, 1.0) || !stamp_df_opt(t, br_n_, -1.0) ||
+                !stamp_df_opt(t, br_cp_, -d_gain_) || !stamp_df_opt(t, br_cn_, d_gain_)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "Laplace VCVS stamp failed");
+            }
+            for (std::size_t j = 0; j < deg; ++j) {
+                if (!stamp_df_opt(t, br_z_[j], -r_[j])) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "Laplace VCVS state Jacobian failed");
+                }
+            }
+        } else {
+            if (!stamp_f_opt(t, p_, y) || !stamp_f_opt(t, n_, -y) ||
+                !stamp_df_opt(t, p_cp_, d_gain_) || !stamp_df_opt(t, p_cn_, -d_gain_) ||
+                !stamp_df_opt(t, n_cp_, -d_gain_) || !stamp_df_opt(t, n_cn_, d_gain_)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "Laplace VCCS stamp failed");
+            }
+            for (std::size_t j = 0; j < deg; ++j) {
+                if (!stamp_df_opt(t, p_z_[j], r_[j]) || !stamp_df_opt(t, n_z_[j], -r_[j])) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "Laplace VCCS state Jacobian failed");
+                }
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> p_, n_, cp_, cn_, br_;
+    std::vector<UnknownId> states_;
+    bool is_voltage_{true};
+    double d_gain_{0.0};
+    std::vector<double> a_;
+    std::vector<double> r_;
+
+    std::vector<std::optional<SlotId>> z_diag_, z_next_, last_z_;
+    std::optional<SlotId> last_cp_, last_cn_;
+    std::optional<SlotId> p_br_, n_br_, br_p_, br_n_, br_cp_, br_cn_;
+    std::vector<std::optional<SlotId>> br_z_;
+    std::optional<SlotId> p_cp_, p_cn_, n_cp_, n_cn_;
+    std::vector<std::optional<SlotId>> p_z_, n_z_;
 };
 
 /*
@@ -2034,7 +2304,8 @@ Diagnostic compile_circuit(
     }
     plan.node_unknown_count = plan.signals.size();
 
-    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, and voltage B_v. */
+    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, voltage B_v, and Laplace states. */
+    std::unordered_map<std::string, std::vector<UnknownId>> laplace_state_unknowns;
     for (const auto& elem : circuit.elements) {
         bool has_branch = std::holds_alternative<core::VoltageSourceSpec>(elem) ||
                           std::holds_alternative<core::InductorSpec>(elem) ||
@@ -2049,6 +2320,21 @@ Diagnostic compile_circuit(
             const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
             plan.branch_unknowns.emplace(id, br);
             plan.signals.push_back(core::SignalDescriptor{"i(" + id + ")", "current", "A"});
+        } else if (const auto* lap = std::get_if<core::LaplaceSourceSpec>(&elem)) {
+            if (lap->is_voltage) {
+                const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+                plan.branch_unknowns.emplace(lap->id, br);
+                plan.signals.push_back(core::SignalDescriptor{"i(" + lap->id + ")", "current", "A"});
+            }
+            const std::size_t deg = lap->den_coeffs.size() > 0u ? (lap->den_coeffs.size() - 1u) : 0u;
+            std::vector<UnknownId> states;
+            states.reserve(deg);
+            for (std::size_t k = 0; k < deg; ++k) {
+                const auto zu = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+                states.push_back(zu);
+                plan.signals.push_back(core::SignalDescriptor{"s(" + lap->id + ":z" + std::to_string(k) + ")", "state", "1"});
+            }
+            laplace_state_unknowns.emplace(lap->id, std::move(states));
         } else if (const auto* tl = std::get_if<core::TransmissionLineSpec>(&elem)) {
             const auto br1 = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
             plan.branch_unknowns.emplace(tl->id + ":1", br1);
@@ -2240,6 +2526,16 @@ Diagnostic compile_circuit(
             const auto& tin = mesfet_int_nodes.at(z->id);
             record_mesfet_stencil(coords, zd, zg, zs, tin.n0, tin.n1);
             plan.devices.push_back(create_mesfet_device(zd, zg, zs, *z, tin.n0, tin.n1));
+        } else if (const auto* lap = std::get_if<core::LaplaceSourceSpec>(&elem)) {
+            auto p = CompiledPlan::node_unknown(lap->p);
+            auto n = CompiledPlan::node_unknown(lap->n);
+            auto cp = CompiledPlan::node_unknown(lap->cp);
+            auto cn = CompiledPlan::node_unknown(lap->cn);
+            std::optional<UnknownId> br;
+            if (lap->is_voltage) br = plan.branch_unknowns.at(lap->id);
+            const auto& states = laplace_state_unknowns.at(lap->id);
+            LaplaceSourceDevice::record_stencil(coords, p, n, cp, cn, br, lap->is_voltage, states);
+            plan.devices.push_back(std::make_unique<LaplaceSourceDevice>(p, n, cp, cn, br, states, *lap));
         } else if (const auto* o = std::get_if<core::OsdiInstanceSpec>(&elem)) {
             std::vector<std::optional<UnknownId>> term_unks;
             term_unks.reserve(o->terminals.size());

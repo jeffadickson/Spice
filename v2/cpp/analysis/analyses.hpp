@@ -82,6 +82,32 @@ enum class StartupMode {
     Uic
 };
 
+/*
+ * Complete accepted transient state checkpoint for exact stop/resume (ARCH-RUN-001, PLAN-V2-007).
+ * Captures structural circuit hash, multi-step BDF2/Trap/LTE history, and per-device accepted state
+ * (switch hysteresis, saturable core magnetization) with fail-closed validation on load.
+ */
+struct TransientCheckpoint {
+    std::uint32_t version{1};
+    std::uint64_t circuit_hash{0};
+    std::uint32_t unknown_count{0};
+    IntegrationMethod method{IntegrationMethod::Trapezoidal};
+    double time_s{0.0};
+    double t_prev2{0.0};
+    double t_prev3{0.0};
+    double h_desired{0.0};
+    std::size_t steps_since_restart{0};
+    std::size_t accepted_steps{0};
+    std::size_t rejected_steps{0};
+    std::vector<double> x_prev;
+    std::vector<double> x_prev2;
+    std::vector<double> x_prev3;
+    std::vector<double> f_prev;
+    std::vector<double> q_prev;
+    std::vector<double> q_prev2;
+    std::vector<std::vector<double>> device_states;
+};
+
 struct TransientOptions {
     double step_s{0.0};
     double stop_s{0.0};
@@ -94,6 +120,9 @@ struct TransientOptions {
     double max_step_s{0.0}; /* 0 => default to step_s */
     double lte_reltol{1.0e-3};
     double lte_abstol{1.0e-6};
+    /* Optional checkpoint resume input and final checkpoint capture output (ARCH-RUN-001). */
+    const TransientCheckpoint* resume_from{nullptr};
+    TransientCheckpoint* save_to{nullptr};
     AnalysisCommonOptions common{};
 };
 
@@ -114,6 +143,16 @@ struct TransientResult {
     double max_step_used_s{0.0};
     std::optional<audit::AuditReport> audit;
 };
+
+[[nodiscard]] std::uint64_t compute_plan_structural_hash(const devices::CompiledPlan& plan) noexcept;
+
+[[nodiscard]] core::Diagnostic save_transient_checkpoint(
+    const TransientCheckpoint& checkpoint,
+    const std::string& path);
+
+[[nodiscard]] core::Diagnostic load_transient_checkpoint(
+    const std::string& path,
+    TransientCheckpoint& out_checkpoint);
 
 [[nodiscard]] core::Diagnostic run_op(
     devices::CompiledPlan& plan,

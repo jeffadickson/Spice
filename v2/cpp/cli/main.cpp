@@ -1,4 +1,5 @@
 #include "analysis/analyses.hpp"
+#include "analysis/arrow_ipc.hpp"
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
 #include "devices/expr_vm.hpp"
@@ -128,6 +129,7 @@ void print_usage() {
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
+           "[--arrow <out.arrow>] [--checkpoint-save <file>] [--checkpoint-load <file>] "
            "[--no-audit] [--method trap|be|bdf2] [--adaptive]\n";
 }
 
@@ -141,14 +143,14 @@ int main(int argc, char** argv) {
 
     const std::string cmd = argv[1];
     if (cmd == "version") {
-        std::cout << "spice_v2_cli 0.2.2 (C++20 DAE + SparseLu + BSIM3/4 + BJT + JFET + LTRA/TXL/CPL + AM/PWL-FILE/TRNOISE + E/G/F/H VALUE/TABLE/POLY + Spectre/SPEF + OSDI 0.3/0.4 + M2c/M3 RF)\n";
+        std::cout << "spice_v2_cli 0.2.3 (C++20 DAE + KLU/SparseLu + BSIM3/4 + BJT + JFET + VDMOS + MESFET + Core + Laplace + Arrow IPC + Checkpoint/Resume + OSDI 0.3/0.4 + M2c/M3 RF)\n";
         return kExitOk;
     }
     if (cmd == "info") {
         const bool klu_ok = spice::linalg::klu_is_linked();
         std::cout << "{\n"
                   << "  \"tool\": \"spice_v2_cli\",\n"
-                  << "  \"version\": \"0.2.2\",\n"
+                  << "  \"version\": \"0.2.3\",\n"
                   << "  \"abi\": \"2.1\",\n"
                   << "  \"klu_available\": " << (klu_ok ? "true" : "false") << ",\n"
                   << "  \"osdi_available\": true,\n"
@@ -160,10 +162,12 @@ int main(int argc, char** argv) {
         std::cout << "{\n"
                   << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\"],\n"
                   << "  \"waveforms\": [\"dc\",\"pulse\",\"sin\",\"pwl\",\"pwl_file\",\"pwl_repeat\",\"exp\",\"sffm\",\"am\",\"trnoise\"],\n"
-                  << "  \"behavioral\": [\"B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"R_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
+                  << "  \"behavioral\": [\"B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"E_LAPLACE\",\"G_LAPLACE\",\"R_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
                   << "  \"measurements\": [\"max\",\"min\",\"avg\",\"rms\",\"integ\",\"pp\",\"find\",\"deriv\",\"when\",\"trig_targ\",\"param\"],\n"
                   << "  \"dialects\": [\"auto\",\"ngspice\",\"xyce\",\"best\",\"spectre\"],\n"
-                  << "  \"exports\": [\"json\",\"csv\",\"raw_ascii\",\"vcd\",\"touchstone\"]\n"
+                  << "  \"exports\": [\"json\",\"csv\",\"raw_ascii\",\"vcd\",\"touchstone\",\"arrow_ipc\"],\n"
+                  << "  \"checkpoint_resume\": true,\n"
+                  << "  \"alter_data\": true\n"
                   << "}\n";
         return kExitOk;
     }
@@ -273,6 +277,9 @@ int main(int argc, char** argv) {
     std::string raw_out_path;
     std::string vcd_out_path;
     std::string touchstone_out_path;
+    std::string arrow_out_path;
+    std::string checkpoint_save_path;
+    std::string checkpoint_load_path;
     std::string spef_in_path;
     bool enable_audits = true;
     bool adaptive = false;
@@ -295,6 +302,12 @@ int main(int argc, char** argv) {
             vcd_out_path = argv[++i];
         } else if (arg == "--touchstone" && i + 1 < argc) {
             touchstone_out_path = argv[++i];
+        } else if (arg == "--arrow" && i + 1 < argc) {
+            arrow_out_path = argv[++i];
+        } else if (arg == "--checkpoint-save" && i + 1 < argc) {
+            checkpoint_save_path = argv[++i];
+        } else if (arg == "--checkpoint-load" && i + 1 < argc) {
+            checkpoint_load_path = argv[++i];
         } else if (arg == "--spef" && i + 1 < argc) {
             spef_in_path = argv[++i];
         } else if (arg == "--dialect" && i + 1 < argc) {
@@ -516,6 +529,13 @@ int main(int argc, char** argv) {
                 }
                 csv_written = true;
             }
+            if (!arrow_out_path.empty()) {
+                const auto tbl = spice::analysis::ac_to_arrow_table(plan, res);
+                if (auto ad = spice::analysis::write_arrow_ipc_file(arrow_out_path, tbl); !ad.ok()) {
+                    std::cerr << "error: failed to write Arrow IPC output '" << arrow_out_path << "': " << ad.message << "\n";
+                    return kExitUsage;
+                }
+            }
             last_ac = std::move(res);
         } else if (const auto* tr = std::get_if<spice::parser::TranCommand>(&acmd)) {
             spice::analysis::TransientOptions opts{};
@@ -527,15 +547,40 @@ int main(int argc, char** argv) {
                                    : spice::analysis::StartupMode::OperatingPoint;
             opts.adaptive = adaptive;
             opts.common = common;
+            spice::analysis::TransientCheckpoint loaded_cp{};
+            spice::analysis::TransientCheckpoint saved_cp{};
+            if (!checkpoint_load_path.empty()) {
+                if (auto cd = spice::analysis::load_transient_checkpoint(checkpoint_load_path, loaded_cp); !cd.ok()) {
+                    std::cerr << "checkpoint load error: " << cd.message << "\n";
+                    return kExitParseOrValidate;
+                }
+                opts.resume_from = &loaded_cp;
+            }
+            if (!checkpoint_save_path.empty()) {
+                opts.save_to = &saved_cp;
+            }
             spice::analysis::TransientResult res;
             const auto d = spice::analysis::run_transient(plan, opts, res);
             if (!d.ok()) {
                 std::cerr << "TRAN error: " << d.message << "\n";
                 return (d.message.find("audit") != std::string::npos) ? kExitAuditError : kExitSolverError;
             }
+            if (!checkpoint_save_path.empty()) {
+                if (auto cd = spice::analysis::save_transient_checkpoint(saved_cp, checkpoint_save_path); !cd.ok()) {
+                    std::cerr << "checkpoint save error: " << cd.message << "\n";
+                    return kExitUsage;
+                }
+            }
             json << "    {\"kind\": \"tran\", \"samples\": " << res.samples.size()
                  << ", \"accepted_steps\": " << res.accepted_steps
                  << ", \"rejected_steps\": " << res.rejected_steps << "}";
+            if (!arrow_out_path.empty()) {
+                const auto tbl = spice::analysis::transient_to_arrow_table(plan, res);
+                if (auto ad = spice::analysis::write_arrow_ipc_file(arrow_out_path, tbl); !ad.ok()) {
+                    std::cerr << "error: failed to write Arrow IPC output '" << arrow_out_path << "': " << ad.message << "\n";
+                    return kExitUsage;
+                }
+            }
             if (!raw_out_path.empty()) {
                 std::ofstream rofs(raw_out_path);
                 if (!rofs) {
@@ -1015,46 +1060,126 @@ int main(int argc, char** argv) {
     }
     if (!deck.steps.empty()) {
         const auto& st = deck.steps.front();
-        std::vector<double> step_vals;
-        if (auto d = spice::parser::expand_step_values(st, step_vals); !d.ok()) {
-            std::cerr << "STEP error: " << d.message << "\n";
-            return kExitParseOrValidate;
-        }
-        json << ",\n  \"step_target\": \"" << json_escape(st.target_name) << "\",\n"
-             << "  \"steps\": [\n";
-        for (std::size_t si = 0; si < step_vals.size(); ++si) {
-            if (si > 0u) json << ",\n";
-            spice::parser::ParseOptions step_opts = parse_opts;
-            if (st.kind == spice::parser::StepKind::Temp) {
-                step_opts.temp_override_c = step_vals[si];
-            } else {
-                step_opts.param_overrides[st.target_name] = step_vals[si];
+        if (st.kind == spice::parser::StepKind::Data) {
+            const spice::parser::DataTable* found = nullptr;
+            for (const auto& dt : deck.data_tables) {
+                if (dt.name == st.target_name) {
+                    found = &dt;
+                    break;
+                }
             }
-            spice::parser::ParsedDeck sdeck;
-            if (auto d = spice::parser::parse_spice_deck(text, sdeck, step_opts); !d.ok()) {
-                std::cerr << "STEP parse error: " << d.message << "\n";
+            if (found == nullptr) {
+                std::cerr << "STEP DATA error: table '" << st.target_name << "' not found\n";
                 return kExitParseOrValidate;
             }
-            spice::devices::CompiledPlan splan;
-            if (auto d = spice::devices::compile_circuit(sdeck.circuit, splan); !d.ok()) {
-                std::cerr << "STEP compile error: " << d.message << "\n";
+            json << ",\n  \"step_target\": \"data:" << json_escape(st.target_name) << "\",\n"
+                 << "  \"steps\": [\n";
+            for (std::size_t ri = 0; ri < found->rows.size(); ++ri) {
+                if (ri > 0u) json << ",\n";
+                spice::parser::ParseOptions step_opts = parse_opts;
+                for (std::size_t ci = 0; ci < found->columns.size(); ++ci) {
+                    if (found->columns[ci] == "temp") {
+                        step_opts.temp_override_c = found->rows[ri][ci];
+                    } else {
+                        step_opts.param_overrides[found->columns[ci]] = found->rows[ri][ci];
+                    }
+                }
+                spice::parser::ParsedDeck sdeck;
+                if (auto d = spice::parser::parse_spice_deck(text, sdeck, step_opts); !d.ok()) {
+                    std::cerr << "STEP DATA parse error: " << d.message << "\n";
+                    return kExitParseOrValidate;
+                }
+                spice::devices::CompiledPlan splan;
+                if (auto d = spice::devices::compile_circuit(sdeck.circuit, splan); !d.ok()) {
+                    std::cerr << "STEP DATA compile error: " << d.message << "\n";
+                    return kExitParseOrValidate;
+                }
+                spice::analysis::AnalysisCommonOptions scommon = common;
+                scommon.temperature_k = sdeck.options.temperature_c + 273.15;
+                spice::analysis::OpResult sop;
+                if (auto d = spice::analysis::run_op(splan, scommon, sop); !d.ok()) {
+                    std::cerr << "STEP DATA OP error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                json << "    {\"row\": " << ri << ", \"op_values\": [";
+                for (std::size_t k = 0; k < sop.values.size(); ++k) {
+                    if (k > 0u) json << ", ";
+                    json << sop.values[k];
+                }
+                json << "]}";
+            }
+            json << "\n  ]";
+        } else {
+            std::vector<double> step_vals;
+            if (auto d = spice::parser::expand_step_values(st, step_vals); !d.ok()) {
+                std::cerr << "STEP error: " << d.message << "\n";
                 return kExitParseOrValidate;
             }
-            spice::analysis::AnalysisCommonOptions scommon = common;
-            scommon.temperature_k = sdeck.options.temperature_c + 273.15;
-            spice::analysis::OpResult sop;
-            if (auto d = spice::analysis::run_op(splan, scommon, sop); !d.ok()) {
-                std::cerr << "STEP OP error: " << d.message << "\n";
-                return kExitSolverError;
+            json << ",\n  \"step_target\": \"" << json_escape(st.target_name) << "\",\n"
+                 << "  \"steps\": [\n";
+            for (std::size_t si = 0; si < step_vals.size(); ++si) {
+                if (si > 0u) json << ",\n";
+                spice::parser::ParseOptions step_opts = parse_opts;
+                if (st.kind == spice::parser::StepKind::Temp) {
+                    step_opts.temp_override_c = step_vals[si];
+                } else {
+                    step_opts.param_overrides[st.target_name] = step_vals[si];
+                }
+                spice::parser::ParsedDeck sdeck;
+                if (auto d = spice::parser::parse_spice_deck(text, sdeck, step_opts); !d.ok()) {
+                    std::cerr << "STEP parse error: " << d.message << "\n";
+                    return kExitParseOrValidate;
+                }
+                spice::devices::CompiledPlan splan;
+                if (auto d = spice::devices::compile_circuit(sdeck.circuit, splan); !d.ok()) {
+                    std::cerr << "STEP compile error: " << d.message << "\n";
+                    return kExitParseOrValidate;
+                }
+                spice::analysis::AnalysisCommonOptions scommon = common;
+                scommon.temperature_k = sdeck.options.temperature_c + 273.15;
+                spice::analysis::OpResult sop;
+                if (auto d = spice::analysis::run_op(splan, scommon, sop); !d.ok()) {
+                    std::cerr << "STEP OP error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                json << "    {\"value\": " << step_vals[si] << ", \"op_values\": [";
+                for (std::size_t k = 0; k < sop.values.size(); ++k) {
+                    if (k > 0u) json << ", ";
+                    json << sop.values[k];
+                }
+                json << "]}";
             }
-            json << "    {\"value\": " << step_vals[si] << ", \"op_values\": [";
-            for (std::size_t k = 0; k < sop.values.size(); ++k) {
-                if (k > 0u) json << ", ";
-                json << sop.values[k];
-            }
-            json << "]}";
+            json << "\n  ]";
         }
-        json << "\n  ]";
+    }
+    {
+        std::vector<spice::parser::AlterVariant> alter_variants;
+        if (spice::parser::parse_spice_deck_with_alters(text, alter_variants, parse_opts).ok() &&
+            alter_variants.size() > 1u) {
+            json << ",\n  \"alters\": [\n";
+            for (std::size_t ai = 1u; ai < alter_variants.size(); ++ai) {
+                if (ai > 1u) json << ",\n";
+                spice::devices::CompiledPlan aplan;
+                if (auto d = spice::devices::compile_circuit(alter_variants[ai].deck.circuit, aplan); !d.ok()) {
+                    std::cerr << "ALTER compile error: " << d.message << "\n";
+                    return kExitParseOrValidate;
+                }
+                spice::analysis::AnalysisCommonOptions acommon = common;
+                acommon.temperature_k = alter_variants[ai].deck.options.temperature_c + 273.15;
+                spice::analysis::OpResult aop;
+                if (auto d = spice::analysis::run_op(aplan, acommon, aop); !d.ok()) {
+                    std::cerr << "ALTER OP error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                json << "    {\"title\": \"" << json_escape(alter_variants[ai].title) << "\", \"op_values\": [";
+                for (std::size_t k = 0; k < aop.values.size(); ++k) {
+                    if (k > 0u) json << ", ";
+                    json << aop.values[k];
+                }
+                json << "]}";
+            }
+            json << "\n  ]";
+        }
     }
     json << "\n}\n";
 

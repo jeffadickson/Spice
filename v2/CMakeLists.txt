@@ -130,6 +130,7 @@ target_link_libraries(spice_audit PUBLIC spice_devices PRIVATE spice_v2_warnings
 # 8. Analyses: OP, DC sweep, AC, Transient (BE/Trap/BDF2 + LTE), M2c, M3 RF (.HB/.PSS/.PAC/.PXF/.PNOISE).
 add_library(spice_analysis STATIC
     cpp/analysis/analyses.cpp
+    cpp/analysis/arrow_ipc.cpp
     cpp/analysis/m2c_analyses.cpp
     cpp/analysis/rf_steady_state.cpp
 )
@@ -499,6 +500,29 @@ if(SPICE_V2_BUILD_TESTS)
         target_compile_definitions(spice_v2_rspice_compat_tests PRIVATE SPICE_V2_USE_CATCH2=1)
     endif()
     add_test(NAME spice_v2_rspice_compat_tests COMMAND spice_v2_rspice_compat_tests)
+
+    add_executable(spice_v2_m2c_completion_tests
+        tests/m2c_completion_tests.cpp
+    )
+    target_include_directories(spice_v2_m2c_completion_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    )
+    target_compile_definitions(spice_v2_m2c_completion_tests PRIVATE
+        SPICE_V2_CLI_PATH="$<TARGET_FILE:spice_v2_cli>"
+    )
+    target_link_libraries(spice_v2_m2c_completion_tests PRIVATE
+        spice_parser
+        spice_analysis
+        spice_v2_warnings
+    )
+    add_dependencies(spice_v2_m2c_completion_tests spice_v2_cli)
+    if(Catch2_FOUND)
+        target_link_libraries(spice_v2_m2c_completion_tests PRIVATE Catch2::Catch2WithMain)
+        target_compile_definitions(spice_v2_m2c_completion_tests PRIVATE SPICE_V2_USE_CATCH2=1)
+    endif()
+    add_test(NAME spice_v2_m2c_completion_tests COMMAND spice_v2_m2c_completion_tests)
 endif()
 
 if(SPICE_V2_BUILD_FUZZER)
