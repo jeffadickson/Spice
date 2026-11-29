@@ -1,0 +1,531 @@
+{
+  "checkpoint": "Nonlinear uncoupled winding audit and Meyer admission",
+  "source_base": "bfc65c3b6e1fef190b6295445eb1b775ee9e3e90",
+  "production_changed": false,
+  "artifact_root": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z",
+  "audit_source_sha256": "07a822a30108b4942444805a2a9d02816cf3efdcdc5a498772ff9510f6c5ab62",
+  "test_sha256": "9423f762bde711714b0eb5ea8052921678abdc1a62cb86d681d00a0f0355501c",
+  "tool_identities": {
+    "provider_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo_mutants_sha256": "03abe0bd3d3b5e000311a75d294fedbb22e8cb2c863814775c782bf04a0fce4b",
+    "cargo_mutants": "cargo-mutants 27.1.0"
+  },
+  "mapping": {
+    "whole_diff_context_matches": 1,
+    "reason": "Unselected named junction-charge Result propagation appears in neighboring context; no whole-body identity claim",
+    "span_replacement_target_and_changed_lines_match": 21,
+    "whole_diff_context_differs": 20
+  },
+  "replay": {
+    "features": [
+      "mutation-suite"
+    ],
+    "test": "nonlinear_audit_inductor_admission",
+    "missed": 0,
+    "timeout": 0,
+    "original_missed": 21,
+    "profile": "mutants",
+    "originals": [
+      {
+        "replay_diff_sha256": "275f8cd86d83ce15e596a2cbb83c1654d13edc14a90b18e4c865050344618e00",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_168_col_63.log",
+        "original_diff_sha256": "275f8cd86d83ce15e596a2cbb83c1654d13edc14a90b18e4c865050344618e00",
+        "name": "src/audit_configured.rs:168:63: replace || with && in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T002054Z-52f4b59c\\rust\\mutants.out\\log\\src__audit_configured.rs_line_168_col_63.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "74a26c9ba69da4ff62efcd452121d68526913678be5b023126286351fe6f43e0",
+        "original_log_sha256": "7716c2e90a71ea9aeff18a4173985acf450518768db98b3af1f2b609347486f9",
+        "failed_tests": [
+          "test meyer_admission_does_not_turn_missing_charge_qualification_into_numeric_passes ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "be65a6f038ee582f5edcbf3d3b4f495ce4d2dc5e768ede2a8b418ec2625e55f5",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_191_col_13.log",
+        "original_diff_sha256": "ccf1a290f8478ac906822ddf52aff669555284ecceabf213e772b41373030e24",
+        "name": "src/audit_configured.rs:191:13: delete match arm Element::Inductor{henries, ..} in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T004322Z-4b6cec4a\\rust\\mutants.out\\log\\src__audit_configured.rs_line_191_col_13.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "bdb5f4f9ea18e2264e4b652def454d59c8f74c3c97a61c0a522b7dafc5a57a4a",
+        "original_log_sha256": "a9e9fdf2ddf316cb42073314d2d7cab3157a6198c55e994bb5cfa9a38c4c3640",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "72c5b9c63784a1c0463316ab8c27269325c0539f7f707144c88ae1b007b024a7",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_192_col_37_001.log",
+        "original_diff_sha256": "a54bad8e503b21e4d840f7be51f297e6ddc9d9653195b983905415a92d6b70a8",
+        "name": "src/audit_configured.rs:192:37: replace * with / in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_192_col_37_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "9edc90a95094a246d6b3ee192f35f53a373c7996add66acf52df76e4b2a46c87",
+        "original_log_sha256": "e64a043b247cdbc931028a3656b72b8ee09cc0b678059b18571f08c27c71d893",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "23a829d7e39cfde1a0ef57efdf3ddb4e2f72940abd4401fb48eedad638bd5b0e",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_192_col_37.log",
+        "original_diff_sha256": "f7af994694455a96cafc8caf4f10311139ecb249eecbcd519c5d9fd928930b22",
+        "name": "src/audit_configured.rs:192:37: replace * with + in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_192_col_37.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "5618d459092efa61ad1ea898e7e71b189a3c3d6056844493caba576cbb84a57f",
+        "original_log_sha256": "5c0fd8eba198e1ae886363deda1e91dba191a3cde5d04061b978558dfeee27c1",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "3f530efef40ea1a3f8033bb35898bbaa7527fd367acfcddf1a6b51f0c2f05d35",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_192_col_90_001.log",
+        "original_diff_sha256": "0f47b5a2a4d591abee89e6db46b260d7ca010fab6a84520cc34d985f7f95c95f",
+        "name": "src/audit_configured.rs:192:90: replace - with / in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_192_col_90_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "63a5de4b342f192461672f3a7701881d512f80cdb2e9741e7768aa1332fddc63",
+        "original_log_sha256": "94abef47457d132b74aeff68bda3216f9f7a1d940caf1d81d644a5d1409849d3",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "91fe231093723add2c2fdacdcbe308100b46508fae0b4d67fdc3165a133970ab",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_192_col_90.log",
+        "original_diff_sha256": "f10ef733ebffa809ed01c16f2218617c5596c6025eb6c89c3c72be2a7f778d35",
+        "name": "src/audit_configured.rs:192:90: replace - with + in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_192_col_90.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "1516a63fdc8ac97a381e28caf572ada29a9cc9e5cb1a25985febefb3548cc1bc",
+        "original_log_sha256": "74322e847904c37d360e2b191c6059d30296492b2603e284c1a704210bbab2f8",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "bb05e7ebf4968c42cce7669888074de92d4bd50cee5d795575477e6a7118537e",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_193_col_76_001.log",
+        "original_diff_sha256": "c7ac86486e68c0c06cd89c5ecc7932927671439615de2c82baf7103a36ed1700",
+        "name": "src/audit_configured.rs:193:76: replace / with * in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_193_col_76_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "e4013603f5fadbdc9e8b1d3fb5ab89dbd7dbb6a29371dc04325c4a4636d46b9a",
+        "original_log_sha256": "69bbf4e638aef4666250f9af8c27c3c7a0b910c758a91bc7d7ce3157b17e4160",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "10ab14a1d3aea5ef9b56a1a44187742e62d3a0471970fbfcbced029162a88226",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_193_col_76.log",
+        "original_diff_sha256": "eb76aa0b2c97f956b41c7824ad4daa8b713656606614943d0769814171759f3c",
+        "name": "src/audit_configured.rs:193:76: replace / with % in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_193_col_76.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "073e48180c3744c4509d81c4c64e9613b77fd0c14ec18db6d12940c2f8d7af67",
+        "original_log_sha256": "10e8eac23a25297915d86473e9502ea74b6bcb9909b08bb04c4ab2c96db88bfe",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "a6201b3955d75aa2de7d6ffe28a2f4ce70df2e30c1b31eadb341c30d08750f4f",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_194_col_38.log",
+        "original_diff_sha256": "b6d93b2e66c14b97a8bad9b1821efb756be5cbb5080b6c60efc11d2fc840adf7",
+        "name": "src/audit_configured.rs:194:38: replace != with == in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_194_col_38.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "0bfb8689a9ba7105b6c9ebba7f8e221ad84d51a0e0f18e54207486abee9207e6",
+        "original_log_sha256": "7e66dec3d6b6bcc763ca8b9c2413cd0d26797836c9100a59242edd9eaa004d79",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "cf1b552f363d60249a314a1ae57cef9c830a138e3b462ea51257d7b02f01f85f",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_195_col_31.log",
+        "original_diff_sha256": "85b9e748e33dc83dbb5eb348ee466d29442ecfdac934d15a2ec7fc96f657aca0",
+        "name": "src/audit_configured.rs:195:31: replace * with / in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_195_col_31_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "88cf12cda68d890af7f9f36992458aca3b31c6be934e78e8a98e92eb9a3563fa",
+        "original_log_sha256": "6d510479eee338b6a4b74bfb46fbb67d418eaa127ab47f9c3b3a8b75cade49d2",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "7d62c193e6cd94c09298e73b19f037f9c5993e4391ae06ee08e8373e2d3aa691",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_195_col_33.log",
+        "original_diff_sha256": "6464aa4150890ebd14689ac55f7deaf38c7bca39c5a33eef33b62c20af9c01ea",
+        "name": "src/audit_configured.rs:195:33: replace + with - in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_195_col_33.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "8b86c0076a88840913b4b057ad8e17b12236d05868bb177b9f6d28fc039c2b19",
+        "original_log_sha256": "99eccc3b4a92cb292042d2ba8d7670f5065a70044d6019ffe2bd410530ce40e4",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "b258fc092e0d5293046aee5a33c1e33f7173cecb11e355362ec824afb1566b14",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_195_col_33_001.log",
+        "original_diff_sha256": "76b52f52cfbc4c9323a1e8a30fbeadabeb056453c7f54b3ace347f0e21cd976a",
+        "name": "src/audit_configured.rs:195:33: replace + with * in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_195_col_33_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "14d80c2be237c1b78eb903d424b23a15aaa7c1841aa8908a6c7ddf7db11893ae",
+        "original_log_sha256": "41a3b5a675affb0436d623b1ec5e8e069ed4551deceb83c0a2404963fe9bba76",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "0d5482672de8623876e1d2b9535f7296eba129caffdea5b56f8736ae0bd88d38",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_195_col_37_001.log",
+        "original_diff_sha256": "5f8164c29d64deca75b7ba68569ef5206f645b1919bb11f0e28b338feb9ed36a",
+        "name": "src/audit_configured.rs:195:37: replace * with / in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_195_col_37_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "d2321a8a733518797cf87856f169e9f7e4c45dbe343aee5821fee9513910bc0c",
+        "original_log_sha256": "5cafb7726e7c45d5109d1d41f3687e4e27a106640323b3a277447e714d162072",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "c5adb027b12571e524c98aa658b37ca2078369b5f79d44408dd79a2d6a12e066",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_195_col_37.log",
+        "original_diff_sha256": "c83d75983707126d249afe2dab7e60269324617facc3dca5455a9760a9880fd0",
+        "name": "src/audit_configured.rs:195:37: replace * with + in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_195_col_37.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "eeb9062cbe56759324619476ab9a4da6ee8c13c26271e4aff6945296c6df5f60",
+        "original_log_sha256": "968daf6aa070efb0ed7c5e17b13503d29a0e20b57ef38ef2f951200c0423b803",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "4a412c1345a28c66f54d4484de550c4c3519d90f3a5c15070240f1d54c87b1d8",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_196_col_89_001.log",
+        "original_diff_sha256": "290bb91acc4d007fc9babffd224f1adf4a1a83e7e2151e0420c3b35992efdec7",
+        "name": "src/audit_configured.rs:196:89: replace - with / in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_196_col_89_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "cb1bcdf002614eeb7bb3759182c96bf9955bba60d7e668070b8ae1fb7cfe39f3",
+        "original_log_sha256": "709afdda808f02869966b63080f6d1254d223b21f98ca05f0fd2f80ab94e3074",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "cb1127d6123482bdbe455b55607d1ae07d448b0232a61c463e2f328f61c6a5d4",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_196_col_89.log",
+        "original_diff_sha256": "fa7c4329d3b601395278b9b84b172cdf424ef3d967d986f33bef53df24cafefc",
+        "name": "src/audit_configured.rs:196:89: replace - with + in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_196_col_89.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "7485297359caa6fab1e4c53563a188b5699b38be5da8517796917788f6b8aac6",
+        "original_log_sha256": "c820616500097d54c9285d8cd5cb44883e47ccdc49ab817ab12b140443f05888",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "b1b4127f9d94e46cfe18df723cadcaa4d82a89e7427d96461ce93884f0bf3c7b",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_197_col_47.log",
+        "original_diff_sha256": "4ba733ffa127c85f6e8528b66f77f7ecfa9ccefb47ffface5fc9665cb7389d6f",
+        "name": "src/audit_configured.rs:197:47: replace + with - in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_197_col_47.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "169429aacdc19180edfced3a0ed40d7cd22c1d2ea5dc1a50cb40cab16dc85851",
+        "original_log_sha256": "fd7e223db070b0fa6579611c98f7db9a120beaec30e75b0a8afce92e13b8f0f0",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "2401fbfbef81b0e50b24e27e9d7f2ab0c2dfefcec926ef86a4422de89856093c",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_197_col_47_001.log",
+        "original_diff_sha256": "3566268ae352aec6c21bffd635e494269a78d30b016863d0e8a53a18ec752861",
+        "name": "src/audit_configured.rs:197:47: replace + with * in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_197_col_47_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "3bb06304a6b42704bacb92aa1b034077685a7a7dac725460caf2747c18d4f872",
+        "original_log_sha256": "28af0b2efa7825ee210187c23beab75776a1ce82901ab14d0c8af26c2e5666bd",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "4a6ca65c534631a26dd56827d5f06c85be3c0c5c28e7886be35827d54076e1a2",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_197_col_64.log",
+        "original_diff_sha256": "ee2950ed0a65facf326c6fd52e31aa7084057c2e0481d2c5fa6cbabf8e061758",
+        "name": "src/audit_configured.rs:197:64: replace * with / in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_197_col_64_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "7123431dc8d54af5d99b9e30b80a1f7ef43a5225304eeb0c2e0e9a724a1bfef4",
+        "original_log_sha256": "e3b02226a12eef7972b276a86bdecbbd75c987250439fd6899dc47e28eb2ed6f",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "37cd689394de52ee45e7c40a8622e28130a62a5ad4ebbf5418de854d6bb3fb10",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_197_col_78.log",
+        "original_diff_sha256": "bb2bc65a27ad092530e413c6f84595a1af6179fabc213e5560e7dfc84882191e",
+        "name": "src/audit_configured.rs:197:78: replace + with - in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_197_col_78.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "35e964d07eccb9b9f2e21c6ddaaa1a23f03395f8e790dc6cfa22d91c8b3b70f8",
+        "original_log_sha256": "bf967369dad9df6f969648970eaa8c1c894149f88929238873ef45613e80b51e",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      },
+      {
+        "replay_diff_sha256": "36fb7b380a44de8ed4483d2d03d8c293bcbda973a9033074c8bf255e7bf79340",
+        "original_status": "MissedMutant",
+        "replay_log": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\replay\\mutants.out\\log\\src__audit_configured.rs_line_197_col_78_001.log",
+        "original_diff_sha256": "3362166c41f04fa782d14a75dd77e7a012987d27c7cc56661c2493f21c330a66",
+        "name": "src/audit_configured.rs:197:78: replace + with * in nonlinear_trapezoidal",
+        "build_success": true,
+        "replay_status": "CaughtMutant",
+        "original_log": "E:\\Artifacts\\Spice-mutation-epoch-30a5a9a-20261118T203254Z\\framework\\20261129T010637Z-e9a0394f\\rust\\mutants.out\\log\\src__audit_configured.rs_line_197_col_78_001.log",
+        "actual_diff_matches_selection": true,
+        "replay_log_sha256": "60563c9b913e7e16d86f07f0eaf41e3c94a3e4ef05e26aa166d9686bfd92d9b6",
+        "original_log_sha256": "13c8af22e6886dd1c83dfcc0e6e0a6f977ce9ccbe8116fbade514791971d95f7",
+        "failed_tests": [
+          "test a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step ... FAILED",
+          "test nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference ... FAILED",
+          "test seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage ... FAILED"
+        ]
+      }
+    ],
+    "caught": 21,
+    "unviable": 0,
+    "supplementary": 0
+  },
+  "verification": {
+    "aggregate_pass": 775,
+    "production_defaults": "unchanged",
+    "profile": "dev",
+    "ignored": 7,
+    "test_voltage_absolute_v": 1E-05,
+    "library_pass": 63,
+    "baseline_executables": [
+      {
+        "sha256": "FCCDEA08C4F4CB3BFF27DD87AA563060A43B9849A6DDF227C850DD3235336768",
+        "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-20784408f2f066b6.exe",
+        "features": [
+          "mutation-suite",
+          "intel-opencl"
+        ],
+        "retained": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\baseline-binaries\\circuit_simulator-20784408f2f066b6.exe",
+        "profile": "dev",
+        "source_base": "bfc65c3b6e1fef190b6295445eb1b775ee9e3e90",
+        "source_root": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\qualification-source"
+      },
+      {
+        "sha256": "69A45E88969989EAD33D15F1B09CAAC882C55D4E8CCFF7228B8A4691B05E59A5",
+        "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-48b20f2cec339174.exe",
+        "features": [
+          "mutation-suite",
+          "intel-opencl"
+        ],
+        "retained": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\baseline-binaries\\mutation_suite-48b20f2cec339174.exe",
+        "profile": "dev",
+        "source_base": "bfc65c3b6e1fef190b6295445eb1b775ee9e3e90",
+        "source_root": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\qualification-source"
+      },
+      {
+        "sha256": "785A15B57A4651003CB373D4834A249C9B9F52FB20A0C673AF42BE3278C71B12",
+        "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\nonlinear_audit_inductor_admission-34f8bf487815be93.exe",
+        "features": [
+          "mutation-suite",
+          "intel-opencl"
+        ],
+        "retained": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\baseline-binaries\\nonlinear_audit_inductor_admission-34f8bf487815be93.exe",
+        "profile": "dev",
+        "source_base": "bfc65c3b6e1fef190b6295445eb1b775ee9e3e90",
+        "source_root": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\qualification-source"
+      },
+      {
+        "sha256": "B66295DCC939D0219BAAB9A648D34FBD9381711F9BB560EDBA4C1D52A5EDB922",
+        "path": "E:\\Artifacts\\Spice-backlog-findings-20261118T195605Z\\target\\debug\\circuit-simulator.exe",
+        "features": [
+          "mutation-suite",
+          "intel-opencl"
+        ],
+        "retained": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\baseline-binaries\\circuit-simulator.exe",
+        "profile": "dev",
+        "source_base": "bfc65c3b6e1fef190b6295445eb1b775ee9e3e90",
+        "source_root": "E:\\Artifacts\\Spice-audit-winding-admission-20261129T155406Z\\qualification-source"
+      }
+    ],
+    "property_seed": "2026112909",
+    "test_relative": 0.0001,
+    "property_cases": 64,
+    "focused_pass": 4,
+    "features": [
+      "mutation-suite",
+      "intel-opencl"
+    ],
+    "environment_seed": "2026112924"
+  },
+  "coverage": {
+    "features": [],
+    "test": "nonlinear_audit_inductor_admission",
+    "lines_total": 170,
+    "branches": null,
+    "lines_covered": 102,
+    "scope": "Only the four named tests; not cumulative with earlier93/170 or73/170 scopes",
+    "percent": 60,
+    "file": "src/audit_configured.rs",
+    "main_and_vendor": "unmeasured"
+  },
+  "intel": {
+    "scope": "Routine circuit/provider/lifecycle and kernel evidence, not whole nonlinear fixture GPU qualification",
+    "separate_probe": "six FP64 SpMV cases passed with zero maximum absolute error",
+    "driver": "31.0.101.2141",
+    "device": "Intel(R) UHD Graphics 630",
+    "routine_result": "passed",
+    "routine_tests": 15
+  },
+  "strictdoc": {
+    "version": "0.30.4",
+    "documents": 151,
+    "unique_uids": 707
+  },
+  "frozen_epoch": {
+    "total": 4411,
+    "missed": 684,
+    "timeout": 12,
+    "disposition_index_gaps_after": 255,
+    "configured_index_gaps_after": 0,
+    "caught": 3660,
+    "unviable": 55,
+    "input_hashes_validated": 293,
+    "disposition_index_gaps_before": 276,
+    "unchanged": true,
+    "pending": 0
+  },
+  "open_followup": {
+    "suspected_issue": "Mixed nonlinear trapezoidal winding constraints may omit mutual cross-flux terms",
+    "raw_note": "suspected-coupled-winding-gap.json",
+    "next": "Execute independent coupled-winding plus diode positive and contradictory endpoint witnesses before changing production code",
+    "state": "Source-inspection concern; no executed counterexample yet",
+    "requirement": "MODEL-MUTUAL-001"
+  },
+  "limits": [
+    "No new original-deck/ngspice/performance claim; fifty-deck task stays2/50",
+    "Only uncoupled ideal windings and explicit Meyer availability tested",
+    "No native-model, generalized nonlinear-energy, Linux or production qualification",
+    "No formal IEEE/Dafny proof",
+    "No new long fuzz campaign; maintained property and negative cases executed",
+    "Two point memory observations without caps; peak and per-mutant binary data unavailable"
+  ]
+}

@@ -250,3 +250,6 @@ mod suite_configured_interval_contracts;
 
 #[path = "nonlinear_audit_displacement.rs"]
 mod suite_nonlinear_audit_displacement;
+
+#[path = "nonlinear_audit_inductor_admission.rs"]
+mod suite_nonlinear_audit_inductor_admission;

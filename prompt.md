@@ -16,6 +16,8 @@ incomplete SOI diagnostics are not passes. See raw E:/Artifacts/
 Spice-fifty-decks-20261129T124453Z and ignored work/fifty-deck-current.json.
 All bulk outputs stay on E:. Preserve main. The separate nonlinear-audit displacement checkpoint is documented in docs/nonlinear-audit-displacement.md and evidence/nonlinear-audit-displacement.json: seventeen mapped raw identities caught, independently reviewed with current-source baseline verification. It adds no new deck agreement; keep its counts separate. Frozen4411 outcomes remain unchanged.
 
+Background survivor checkpoint: docs/nonlinear-audit-inductor-admission.md and evidence/nonlinear-audit-inductor-admission.json record21 further mapped catches, no production physics change and255 raw identities outside the disposition index. Configured-audit indexed gaps are zero, not universal audit closure. Next execute the unverified mixed mutual-inductance/nonlinear-audit witness under MODEL-MUTUAL-001 before declaring that profile supported. Keep these test counts separate from the fifty-deck goal.
+
 ---
 # Configured interval checkpoint — 2026-11-29
 

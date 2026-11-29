@@ -1,0 +1,24 @@
+[DOCUMENT]
+TITLE: Nonlinear trapezoidal winding and model-admission audit contracts
+
+[REQUIREMENT]
+UID: AUDIT-TRAP-INDUCTOR-001
+STATUS: Draft
+TITLE: Independently reconstruct the winding endpoint law and SI bound
+STATEMENT: >>>
+For the qualified uncoupled ideal-winding subset, the nonlinear trapezoidal audit shall replace the DC inductor voltage constraint with mean endpoint differential voltage minus L times the change in winding branch current divided by elapsed seconds. It shall retain exactly one winding constraint, publish a volt-valued discrepancy and the existing absolute-plus-relative sum-of-physical-magnitudes bound, and detect an inconsistent winding current even when source currents still satisfy every node's KCL. Successful winding/KCL checks shall not imply a generalized nonlinear energy proof.
+<<<
+COMMENT: >>>
+Implementation: audit_configured.rs nonlinear_trapezoidal. Verification: nonlinear_audit_inductor_admission.rs uses a linear voltage ramp integral, independent Shockley endpoint currents, signed nonzero common mode, within/outside-bound perturbations and 64 Proptest cases, seed 2026112909. No production residual or Jacobian supplies the expected winding law. Evidence remains scoped to constructed endpoint states, not a newly executed original deck.
+<<<
+
+[REQUIREMENT]
+UID: AUDIT-TRAP-NONLINEAR-ADMISSION-001
+STATUS: Draft
+TITLE: Keep unavailable intrinsic-charge audit coverage explicit
+STATEMENT: >>>
+A positive-oxide MOS1 channel in the nonlinear trapezoidal audit shall return explicit unavailable independent-physical-audit status without manufactured numeric pass evidence. Supported zero-oxide MOS1 shall retain checked endpoint KCL. A mixed supported/unavailable profile shall remain unavailable, and malformed model parameters shall fail validation rather than become unavailable or passing evidence.
+<<<
+COMMENT: >>>
+Verification: isolated zero-oxide, positive-oxide and mixed profiles plus negative/nonfinite oxide cases in nonlinear_audit_inductor_admission.rs. This test selection discriminates the existing disjunctive admission predicate using the Meyer arm; it neither qualifies native-model parameters nor implements intrinsic-charge auditing.
+<<<
