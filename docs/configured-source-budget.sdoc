@@ -1,0 +1,22 @@
+[DOCUMENT]
+TITLE: Configured audit source-override cardinality
+
+[REQUIREMENT]
+UID: AUDIT-CONFIGURED-SOURCE-BUDGET-001
+STATUS: Draft
+TITLE: Inclusive 128-source boundary without partial mutation
+STATEMENT: >>>
+The independent configured transient audit shall admit zero through 128 valid
+source overrides, including exactly 128, and reject larger cardinalities. A
+failed audit shall leave the original circuit and configuration reusable. Source
+count alone shall not be confused with node count or numerical conditioning.
+<<<
+COMMENT: >>>
+Implementation: src/audit_configured.rs, effective; existing BoundSources policy
+uses the same inclusive 128-source boundary. Verification: configured_source_budget.rs,
+explicit 0/1/127/128 positives, 129/130/256 negatives and repaired-input controls,
+64 Proptest cases with seed 2026112906; actual two-unknown constant circuit on
+DenseLu and FaerSparseLu. Mutation evidence targets exact14:29 >to== and>= edits.
+Evidence: docs/configured-source-budget.md and evidence/configured-source-budget.json.
+Finite scenarios qualify only the specified cardinality and source profiles.
+<<<

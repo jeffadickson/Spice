@@ -1,3 +1,23 @@
+# Configured source-budget checkpoint — 2026-11-29
+
+Read docs/configured-source-budget.md and evidence/configured-source-budget.json.
+The two exact effective14:29 >to==/>= raw survivors are now caught: standalone
+file-filtered native replay2/2, no supplementary candidates or unrelated library
+logging failure. Direct public-audit positives0/1/127/128 and negatives129/130/256
+keep two MNA unknowns; repairing only excess descriptors preserves the circuit.
+Actual128-source constant transient passes DenseLu and FaerSparseLu. Proptest64
+count pairs seed2026112906; final59library+762integration passed/7ignored; focused
+3passed; audit_configured89/170lines, branches unavailable; Intel15+UHD630FP64
+passed; StrictDoc145documents694UIDs. Baseline executables bound before clean.
+297rawmissed identities remain outside processed_names,42configured. Next inspect
+configured_step interval guards69–72 and remaining nonlinear audit contracts.
+The unrelated logging-capture zero-event failure remains open; no fix claimed.
+No physics, source-limit, tolerance, original-deck, ngspice, Linux or performance
+change. Frozen4411 outcomes unchanged. All raw evidence E:/Artifacts/
+Spice-configured-source-budget-20261129T102458Z. Preserve main, frozen inputs,
+separate caches and prior replay scopes. Separate fifty-deck task remains2/50.
+
+---
 # Configured-audit metric checkpoint — 2026-11-29
 
 Read docs/configured-audit-metrics.md and evidence/configured-audit-metrics.json.

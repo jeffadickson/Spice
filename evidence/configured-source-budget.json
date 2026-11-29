@@ -1,0 +1,166 @@
+{
+  "native_correspondence": {
+    "scope": "Rust source text after CRLF normalization; raw hashes retained, not byte identity",
+    "report_sha256": "5B800FB04E01997CACE804D5A4421A7E3ECECED5D3B9EDE2C7922068FF89D283",
+    "newline_only_differences": [
+      "src\\backend_faer.rs",
+      "src\\backend.rs",
+      "src\\lib.rs",
+      "src\\mutual_inductance.rs",
+      "src\\newton.rs"
+    ],
+    "source_files": 52
+  },
+  "limitations": [
+    "No full current-source 4411 rerun; frozen outcomes unchanged",
+    "No new original decks, ngspice comparison, Linux, arbitrary-waveform/model/method or whole-deck GPU qualification",
+    "No standalone long fuzz or performance campaign; Rust branches/main/vendor unmeasured",
+    "Mutation scope excludes unrelated library logging-capture test; its previous zero-event failure remains unresolved",
+    "Raw byte hashes differ for five current/archived Rust files due only to CRLF normalization; both target scopes executed independently"
+  ],
+  "verification": {
+    "focused_passed": 3,
+    "proptest_cases": 64,
+    "proptest_seed": 2026112906,
+    "integration_passed": 762,
+    "intel_fp64_probe_passed": true,
+    "intel_routine_passed": 15,
+    "driver": "31.0.101.2141",
+    "strictdoc": {
+      "unique_uids": 694,
+      "parser": {
+        "documents": 145,
+        "parser": "StrictDoc SDReader",
+        "version": "0.30.4"
+      }
+    },
+    "integration_ignored": 7,
+    "library_passed": 59,
+    "cpu_fixture_providers": [
+      "DenseLu",
+      "FaerSparseLu"
+    ],
+    "coverage_environment_seed": "88320261103",
+    "device": "Intel UHD Graphics 630"
+  },
+  "original_current_source_catches": 2,
+  "artifact": "E:\\Artifacts\\Spice-configured-source-budget-20261129T102458Z",
+  "replay": {
+    "missed": 0,
+    "caught": 2,
+    "total": 2,
+    "supplementary": 0,
+    "unviable": 0,
+    "scope": "Exact file-filtered standalone configured_source_budget target",
+    "rows": [
+      {
+        "failed_tests": [
+          "test every_oversized_count_refuses_and_the_original_inputs_remain_reusable ... FAILED",
+          "test all_128_overrides_are_admitted_and_execute_on_both_cpu_providers ... FAILED",
+          "test seeded_counts_straddle_the_exact_inclusive_boundary ... FAILED"
+        ],
+        "log_sha256": "4D6EB5F873CCFAD3ED463ABB48BC28D7BD24E590D40E849A16E5A1A929E85808",
+        "test_status": {
+          "Failure": 101
+        },
+        "diff_sha256": "0DB5B6AB3D1354B4368C3B3EB1717F52E2E6781D09F78F69B068BF30BC16C9F9",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "name": "src/audit_configured.rs:14:29: replace > with == in effective"
+      },
+      {
+        "failed_tests": [
+          "test every_oversized_count_refuses_and_the_original_inputs_remain_reusable ... FAILED",
+          "test all_128_overrides_are_admitted_and_execute_on_both_cpu_providers ... FAILED"
+        ],
+        "log_sha256": "8DC5CC32353E8686BFE4D895018A035F2125056B31A950D1CFCEA5BECA2152C2",
+        "test_status": {
+          "Failure": 101
+        },
+        "diff_sha256": "B7B98658368E567B6C6C9A625BBE6B6674497153308440675C5FD591B7AD9A74",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "name": "src/audit_configured.rs:14:29: replace > with >= in effective"
+      }
+    ],
+    "timeout": 0
+  },
+  "exact_diff_mapping": [
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:14:29: replace > with == in effective"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:14:29: replace > with >= in effective"
+    }
+  ],
+  "base_commit": "4e0673515b4722bf21146310ede010ed3a9c41e9",
+  "frozen_gate": {
+    "frozen_clean": true,
+    "observed_utc": "2026-11-29T02:30:59.9263111-08:00",
+    "frozen_commit": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+    "canonical_origin": "https://github.com/jeffadickson/Spice.git"
+  },
+  "baseline_executables": [
+    {
+      "profile": "dev",
+      "features": [
+        "mutation-suite"
+      ],
+      "sha256": "AFE710D5E148A73E19928D7029F040B57BD5449992990ECE38759FBBA9E5DFB1",
+      "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-55b0a90147b3aa10.exe",
+      "source_root": "E:\\Artifacts\\Spice-configured-source-budget-20261129T102458Z/qualification-source"
+    },
+    {
+      "profile": "dev",
+      "features": [
+        "mutation-suite"
+      ],
+      "sha256": "F025916B3E11E2F756699A0EC736A0ACE99A6B03914C1CE4838C7CD72346ABFC",
+      "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-1671ec1c4f0ef519.exe",
+      "source_root": "E:\\Artifacts\\Spice-configured-source-budget-20261129T102458Z/qualification-source"
+    }
+  ],
+  "coverage": {
+    "scope": "Owned library exercised by named integration test; vendor/test source excluded",
+    "branches": null,
+    "audit_configured": {
+      "file": "src/audit_configured.rs",
+      "sha256": "07a822a30108b4942444805a2a9d02816cf3efdcdc5a498772ff9510f6c5ab62",
+      "lines": {
+        "count": 170,
+        "covered": 89,
+        "percent": 52.352941176470594
+      }
+    },
+    "features": []
+  },
+  "remaining_raw_missed_outside_processed": 297,
+  "remaining_configured": 42,
+  "tools": {
+    "mutator_sha256": "03ABE0BD3D3B5E000311A75D294FEDBB22E8CB2C863814775C782BF04A0FCE4B",
+    "cargo_mutants": "cargo-mutants 27.1.0",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "source_provenance": {
+    "prefix_sha256": "ECFEBEC98EFC0327F2EC0322697898075E00AE218D934A79C7BD44BA46FD1CE0",
+    "frozen_file_hash": "C9D51444F48CC1BCA2201CA5EDBE2915BF9F8AD4CFBF715DC85216FAEE37D6AD",
+    "current_file_hash": "07A822A30108B4942444805A2A9D02816CF3EFDCDC5A498772FF9510F6C5AB62",
+    "test_hash": "123D20608EAE8E844FFAF752A2A0587B87F1CCBEECDAA18590E9950D6E20BDEF",
+    "scope": "Complete effective function and imports, LF-normalized",
+    "test_aggregate_hash": "34517519418F0008FA44C7EDAA23E267E289738DD891E77A2EF81717D678C914",
+    "prefix_equal": true,
+    "base_commit": "4e0673515b4722bf21146310ede010ed3a9c41e9"
+  },
+  "production_source_changed": false,
+  "frozen_raw": {
+    "missed": 684,
+    "unviable": 55,
+    "pending": 0,
+    "timeout": 12,
+    "caught": 3660
+  }
+}

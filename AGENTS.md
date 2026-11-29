@@ -1,3 +1,5 @@
+- When testing source-override count limits, keep the node/MNA dimension fixed. Exercise the public independent audit directly as well as an admitted runtime control; the runtime's separate admission guard can otherwise mask a broken audit boundary.
+
 - A native CaughtMutant label is not causal qualification when its only failure is unrelated to the changed path. Inspect failed test names and retain the native result unchanged; isolate the intended contract. Cargo can stop after a library-test failure before the integration tests run, so verify that the new assertions actually executed.
 
 - For model-admission predicates over collections, qualify isolated positive and negative profiles before a mixed profile. A mixed MOS fixture can make both any(nonzero) and any(zero) true, masking an inverted guard even when line coverage reports execution.

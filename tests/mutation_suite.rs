@@ -241,3 +241,6 @@ mod suite_newton_dynamic_boundary_contracts;
 
 #[path = "configured_audit_metrics.rs"]
 mod suite_configured_audit_metrics;
+
+#[path = "configured_source_budget.rs"]
+mod suite_configured_source_budget;
