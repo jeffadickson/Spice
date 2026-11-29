@@ -1,8 +1,8 @@
 {
   "schema_version": "2.0",
   "authoritative_source": "v2/docs/requirements/implementation-plan.sdoc",
-  "generated_date": "2026-11-24",
-  "implementation_status": "Slice 0 + M2a/M2b/M2c + Slice A built-in models (15/15 ngspice diff) + Slice B production OSDI 0.3/0.4 hardening (OpenVAF-Reloaded v24.0.2mob 9/9 CI diff vs ngspice; 12 CTest binaries on GCC/Clang/MSVC -Werror) + Slice C Library Studio bulk .LIB/.MOD/.SUB importer & 34-part curated Foundation packs + standalone zero-dependency Cameo.Netlist package (spice.netlist.v3/.spicenet, polyglot .spice.svg, VeloSim velosim.netlist.v1/velosim.rtl.v1 ingestion, tscircuit Circuit JSON view) + M3 RF + M4a Mixed-Signal + C ABI v2.1 & .NET 11 NativeCppBackend (20/20 xUnit tests) verified on branch v2",
+  "generated_date": "2026-11-28",
+  "implementation_status": "Slice 0 + M2a/M2b/M2c (22/22 ngspice diff + Tiny Tapeout SKY130/IHP SG13G2/GF180MCU PDK support + Laplace DAE + .DATA/.ALTER + transient checkpoint/resume + Arrow IPC V5) + Slice B production OSDI 0.3/0.4 hardening (OpenVAF-Reloaded v24.0.2mob 19/19 diff vs ngspice incl. IHP SG13G2 pre_osdi, Gummel-Poon BJT & EKV 2.6) + Slice C Library Studio bulk .LIB/.MOD/.SUB importer & 40-part curated Foundation packs + M3 RF (.HB/.PSS/.PAC/.PXF/.PNOISE/.PSTB/.DISTO/Floquet-PPV/.ENVELOPE/2-tone .QPSS) + M4a Mixed-Signal (XSPICE code models, Verilog-AMS/SV-RNM digital & wreal parser, RFC 8032 Ed25519 signed OSDI model packs) + C ABI v2.1 & .NET 11 (74/74 xUnit tests; 15/15 CTest binaries on GCC/Clang -Werror + SuiteSparse KLU) verified on branch v2",
   "work_packages": [
     {
       "id": "PLAN-V2-001",
