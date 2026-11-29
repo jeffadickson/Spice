@@ -1,3 +1,27 @@
+# Configured-audit metric checkpoint — 2026-11-29
+
+Read docs/configured-audit-metrics.md and evidence/configured-audit-metrics.json.
+Six original configured-audit survivors now have causal current-source catches:
+four tolerance operators at138:67/78, energy sign145:16 and scale146:15.
+Initial native8caught included2supplementary old catches and1unrelated logging
+capture failure; five new assertions caught originals in that broad run. The
+scale candidate was then isolated with --file and standalone3test target,
+baseline3pass and1/1caught by the energy-bound assertion. Preserve both scopes.
+Final59library+759integration passed/7ignored; focused3pass with64Proptest cases
+seed2026112905; configured audit85/170lines, branches unmeasured; Intel15+
+UHD630FP64 pass; StrictDoc144documents693UIDs. Baseline executables freshly
+rebound after a required clean had removed the first baseline set. No physics,
+product tolerances, new decks, ngspice, Linux or performance claims.
+Remaining raw missed identities outside processed_names:299. Frozen4411 scores
+stay3660caught684missed12timeout55Unviable. Logging capture test
+adaptive::survivor_contracts::rejection_event_records_only_errors_strictly_above_one
+once captured zero events; cause remains open, not an audit-mutant catch.
+Next: exact source-budget128 witnesses for effective14:29 >to==/>= and remaining
+configured audit contracts. Separate fifty-deck task stays2/50. All raw evidence:
+E:/Artifacts/Spice-configured-audit-metrics-20261129T092624Z. Preserve main and
+frozen epoch; isolated mutable mutation/normal caches require owned clean.
+
+---
 # Fifty-deck continuation checkpoint — 2026-11-29
 
 Read docs/storage-temperature-pairs.md and evidence/storage-temperature-pairs.json.

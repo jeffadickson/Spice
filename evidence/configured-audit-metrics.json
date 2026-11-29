@@ -1,0 +1,304 @@
+{
+  "base_commit": "7376fb88255ebdca50c3e95a720eaf1da147a5b9",
+  "qualification_inputs": [
+    {
+      "path": "src/audit_configured.rs",
+      "sha256": "07A822A30108B4942444805A2A9D02816CF3EFDCDC5A498772FF9510F6C5AB62"
+    },
+    {
+      "path": "tests/configured_audit_metrics.rs",
+      "sha256": "BA13E631ED25B3A5FF1F847CFFB03E5A8201C4C2C29BDA927171FBAD4A9EBA2C"
+    },
+    {
+      "path": "tests/mutation_suite.rs",
+      "sha256": "9807B3C562F83C69150E8DB243AA26B10480F6E9AFAE536C7D0599DFF86528E5"
+    }
+  ],
+  "exact_diff_mapping": [
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/netlist.rs:676:17: delete field max_step_s from struct crate::configured::TransientConfig expression in import_ngspice_request"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/netlist.rs:677:17: delete field stop_s from struct crate::configured::TransientConfig expression in import_ngspice_request"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:138:67: replace * with + in configured_step"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:138:67: replace * with / in configured_step"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:138:78: replace + with - in configured_step"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:138:78: replace + with * in configured_step"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:145:16: replace += with -= in configured_step"
+    },
+    {
+      "exact_diff_equal": true,
+      "original_identity_present": true,
+      "name": "src/audit_configured.rs:146:15: replace += with *= in configured_step"
+    }
+  ],
+  "coverage": {
+    "scope": "Three focused integration tests; owned library only, vendor/test/main excluded",
+    "audit_configured": {
+      "lines": {
+        "count": 170,
+        "covered": 85,
+        "percent": 50
+      },
+      "sha256": "07a822a30108b4942444805a2a9d02816cf3efdcdc5a498772ff9510f6c5ab62",
+      "file": "src/audit_configured.rs"
+    },
+    "branches": null
+  },
+  "mutation_tool": {
+    "sha256": "03ABE0BD3D3B5E000311A75D294FEDBB22E8CB2C863814775C782BF04A0FCE4B",
+    "version": "cargo-mutants 27.1.0"
+  },
+  "current_original_survivors_verified": 6,
+  "baseline_executables": [
+    {
+      "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-55b0a90147b3aa10.exe",
+      "source_root": "E:\\Artifacts\\Spice-configured-audit-metrics-20261129T092624Z/qualification-source",
+      "sha256": "43673C6A4DAAA3FA8D0295E334BB4215B0CDC2DBA941B59B7ED6C6425045EE50",
+      "profile": "dev",
+      "bytes": 27807744,
+      "features": [
+        "mutation-suite"
+      ]
+    },
+    {
+      "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-1671ec1c4f0ef519.exe",
+      "source_root": "E:\\Artifacts\\Spice-configured-audit-metrics-20261129T092624Z/qualification-source",
+      "sha256": "901E7960AC7FB45F17E237E00E083F5E027212CEAC2C58869AE7E4BEF1E82E26",
+      "profile": "dev",
+      "bytes": 38174720,
+      "features": [
+        "mutation-suite"
+      ]
+    }
+  ],
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "artifact": "E:\\Artifacts\\Spice-configured-audit-metrics-20261129T092624Z",
+  "isolated_scale": {
+    "outcome": "CaughtMutant",
+    "scope": "Standalone three-test configured_audit_metrics target; no library logging-capture test, no supplementary netlist candidates",
+    "failed_tests": [
+      "test energy_reports_signed_unbalanced_work_and_sum_of_absolute_terms ... FAILED"
+    ],
+    "log_sha256": "5C153625310377647CE17EF6236042DEE020599C1044A648DDE476DCF12CA888",
+    "native_sha256": "B238C109732E2AE032CD34B9922A53BD56DACF56E019FDE6A5BF4A4EB48C10FE",
+    "raw_broad_status_unchanged": "CaughtMutant from unrelated logging-capture failure; excluded as causal evidence",
+    "name": "src/audit_configured.rs:146:15: replace += with *= in configured_step"
+  },
+  "broad_replay": {
+    "rows": [
+      {
+        "new_test_failures": [],
+        "diff_sha256": "93EBB10C10B1D00719B20CA62633382F9AE71AEE357F262E25C607C14ABFF3C4",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": true,
+        "other_failed_tests": [
+          "test suite_imported_transient_contract::imported_transient_step_and_stop_control_actual_constant_source_history ... FAILED",
+          "test suite_ngspice_analysis_cards::explicit_step_is_never_lost ... FAILED",
+          "test suite_ngspice_analysis_cards::zero_start_and_maximum_step_lower_explicitly ... FAILED",
+          "test suite_ngspice_compat::ngspice_tran_directive_lowers_to_typed_request ... FAILED",
+          "test suite_ngspice_inactive_ac::inactive_ac_metadata_preserves_voltage_and_current_dc_in_op_and_transient ... FAILED",
+          "test suite_overnight_survivors_20261102::imported_transient_keeps_the_requested_time_grid_instead_of_defaults ... FAILED",
+          "test suite_sparse_transient::original_rc_ramp_deck_import_matches_independent_continuous_response ... FAILED"
+        ],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "94AF70CB69DDABE716D5C65BCCAE9ADEFB96845410A25C9A2AAB49E8F08ED44C",
+        "name": "src/netlist.rs:676:17: delete field max_step_s from struct crate::configured::TransientConfig expression in import_ngspice_request"
+      },
+      {
+        "new_test_failures": [],
+        "diff_sha256": "D20C1DCFA992F7B05EBB6D73ADED19D29E38B0254A305ECA79C0D444FCFE47E2",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": true,
+        "other_failed_tests": [
+          "test suite_imported_transient_contract::imported_transient_step_and_stop_control_actual_constant_source_history ... FAILED",
+          "test suite_ngspice_analysis_cards::explicit_step_is_never_lost ... FAILED",
+          "test suite_ngspice_compat::ngspice_compact_pulse_current_source_preserves_polarity ... FAILED",
+          "test suite_ngspice_compat::ngspice_compact_sine_current_source_preserves_polarity ... FAILED",
+          "test suite_ngspice_compat::ngspice_tran_directive_lowers_to_typed_request ... FAILED",
+          "test suite_ngspice_inactive_ac::inactive_ac_metadata_preserves_voltage_and_current_dc_in_op_and_transient ... FAILED",
+          "test suite_overnight_survivors_20261102::imported_transient_keeps_the_requested_time_grid_instead_of_defaults ... FAILED"
+        ],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "E3F010C890E77E0C0D8F6C61674DBB534624F31EE6DF50B9AC8102277A625D8E",
+        "name": "src/netlist.rs:677:17: delete field stop_s from struct crate::configured::TransientConfig expression in import_ngspice_request"
+      },
+      {
+        "new_test_failures": [
+          "test suite_configured_audit_metrics::inductor_constraint_reports_the_dimensional_absolute_plus_relative_bound ... FAILED"
+        ],
+        "diff_sha256": "98D2F4172EEBD1259784CE21D318901726D88B67C842C69CEB42693DA8F9DC7B",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": false,
+        "other_failed_tests": [],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "19723709AC4F728E660B1B07C12B70837A823839D97C8773927AE6F3480BCBB7",
+        "name": "src/audit_configured.rs:138:67: replace * with + in configured_step"
+      },
+      {
+        "new_test_failures": [
+          "test suite_configured_audit_metrics::inductor_constraint_reports_the_dimensional_absolute_plus_relative_bound ... FAILED"
+        ],
+        "diff_sha256": "60DEF865296170D6E793E3D8442BAD0B064C4105873E8090709CEED800E79E02",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": false,
+        "other_failed_tests": [],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "58CD3D8CD1E8C8DB51AA052192C70A48435B7100749684A4C5131F9A00260D4C",
+        "name": "src/audit_configured.rs:138:67: replace * with / in configured_step"
+      },
+      {
+        "new_test_failures": [
+          "test suite_configured_audit_metrics::inductor_constraint_reports_the_dimensional_absolute_plus_relative_bound ... FAILED"
+        ],
+        "diff_sha256": "34B2F4F98DF69FD350BDE0264517D749AFF1EE8EDB188EFCCDBBA1ADBC06149A",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": false,
+        "other_failed_tests": [],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "BBC36509DB19901E8986B9D2133CC008AA1E465ADA02E16576BF819F492375EC",
+        "name": "src/audit_configured.rs:138:78: replace + with - in configured_step"
+      },
+      {
+        "new_test_failures": [
+          "test suite_configured_audit_metrics::inductor_constraint_reports_the_dimensional_absolute_plus_relative_bound ... FAILED"
+        ],
+        "diff_sha256": "FB806238C815329D00AF516B55D7CB368524A60DB7801303BD0B34C6D09C5189",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": false,
+        "other_failed_tests": [],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "89EE2A4DDAF6FFA23A90609C8FE252809B0B8E1F170144075AAEC5A24BC4F3B8",
+        "name": "src/audit_configured.rs:138:78: replace + with * in configured_step"
+      },
+      {
+        "new_test_failures": [
+          "test suite_configured_audit_metrics::energy_reports_signed_unbalanced_work_and_sum_of_absolute_terms ... FAILED",
+          "test suite_configured_audit_metrics::signed_source_work_matches_independent_dyadic_perturbations ... FAILED"
+        ],
+        "diff_sha256": "8DD080ADD4BAEED8CCF23C2C1B2C4EB36976196221BE4D02382E96F859985764",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": false,
+        "other_failed_tests": [],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "E775F68D1516B1693D28D61BDC9AC1E21052B9139412CC14D021B75E90C0F986",
+        "name": "src/audit_configured.rs:145:16: replace += with -= in configured_step"
+      },
+      {
+        "new_test_failures": [],
+        "diff_sha256": "9AC4D40F490F31D2EB8D65661B5013C085ACD4C5DB4A266A2E2111DC4272A4E5",
+        "build_status": "Success",
+        "outcome": "CaughtMutant",
+        "supplementary": false,
+        "other_failed_tests": [
+          "test adaptive::survivor_contracts::rejection_event_records_only_errors_strictly_above_one ... FAILED"
+        ],
+        "test_status": {
+          "Failure": 101
+        },
+        "log_sha256": "2DD9EE16F27644CCAD2BB2289C0CE57760D868E33AFB40E46C9D32A0882474C4",
+        "name": "src/audit_configured.rs:146:15: replace += with *= in configured_step"
+      }
+    ],
+    "native_missed": 0,
+    "causal_new_test_catches": 5,
+    "native_caught": 8,
+    "native_total": 8,
+    "native_unviable": 0,
+    "native_timeout": 0,
+    "noncausal_logging_failure": 1,
+    "supplementary_old_catches": 2
+  },
+  "frozen_raw": {
+    "unattempted": 0,
+    "unviable": 55,
+    "caught": 3660,
+    "timeout": 12,
+    "missed": 684
+  },
+  "production_source_changed": false,
+  "limitations": [
+    "Raw frozen outcomes unchanged; not a complete current-source 4411 rerun",
+    "Initial scale native catch came only from an unrelated empty logging-capture failure; causal isolation retained separately",
+    "Logging capture failure root cause remains open; final unmutated baseline passed",
+    "Initial baseline executable hashes unavailable after required clean; final repeated baseline rebuilt and bound, counts not summed",
+    "No new original-deck/ngspice/Linux/performance/whole-deck GPU qualification",
+    "No separate long fuzz run; Rust branch/main/vendor coverage unmeasured"
+  ],
+  "source_provenance": {
+    "current_file_hash": "07A822A30108B4942444805A2A9D02816CF3EFDCDC5A498772FF9510F6C5AB62",
+    "unrelated_change": "Nonlinear charge evaluator error propagation differs below selected functions",
+    "prefix_equal": true,
+    "frozen_file_hash": "C9D51444F48CC1BCA2201CA5EDBE2915BF9F8AD4CFBF715DC85216FAEE37D6AD",
+    "prefix_sha256": "4EAB05BA1BF7B3CD1A92BF9519C38AB7F2DBF028E81484F6057AC24693BE0AA3",
+    "test_hash": "BA13E631ED25B3A5FF1F847CFFB03E5A8201C4C2C29BDA927171FBAD4A9EBA2C",
+    "scope": "effective and configured_step complete source prefix, LF-normalized"
+  },
+  "remaining_raw_missed_outside_processed": 299,
+  "verification": {
+    "coverage_environment_seed": "88320261103",
+    "intel_routine_passed": 15,
+    "device": "Intel UHD Graphics 630",
+    "integration_ignored": 7,
+    "focused_passed": 3,
+    "library_passed": 59,
+    "intel_fp64_probe_passed": true,
+    "integration_passed": 759,
+    "proptest_cases": 64,
+    "proptest_seed": 2026112905,
+    "driver": "31.0.101.2141",
+    "strictdoc": {
+      "unique_uids": 693,
+      "parser": {
+        "documents": 144,
+        "parser": "StrictDoc SDReader",
+        "version": "0.30.4"
+      }
+    }
+  }
+}

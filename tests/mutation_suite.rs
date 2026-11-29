@@ -238,3 +238,6 @@ mod suite_switch_admission_contracts;
 
 #[path = "newton_dynamic_boundary_contracts.rs"]
 mod suite_newton_dynamic_boundary_contracts;
+
+#[path = "configured_audit_metrics.rs"]
+mod suite_configured_audit_metrics;

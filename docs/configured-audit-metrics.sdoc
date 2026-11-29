@@ -1,0 +1,34 @@
+[DOCUMENT]
+TITLE: Configured transient audit metric contracts
+
+[REQUIREMENT]
+UID: AUDIT-CONFIGURED-METRICS-001
+STATUS: Draft
+TITLE: Independent dimensional inductor tolerance
+STATEMENT: >>>
+The configured trapezoidal audit shall report its inductor voltage discrepancy
+and voltage-absolute plus relative sum-of-magnitudes tolerance in volts. Check
+status alone shall not replace verification of the returned discrepancy and bound.
+<<<
+COMMENT: >>>
+Implementation: src/audit_configured.rs, configured_step.
+Verification: tests/configured_audit_metrics.rs, manufactured L di/dt state with
+nonunit voltage magnitude sum; targeted native original mutations at 138:67/78.
+Evidence: docs/configured-audit-metrics.md; evidence/configured-audit-metrics.json.
+<<<
+
+[REQUIREMENT]
+UID: AUDIT-CONFIGURED-METRICS-002
+STATUS: Draft
+TITLE: Signed energy discrepancy and noncancelling relative scale
+STATEMENT: >>>
+The configured linear trapezoidal audit shall retain signed net work in joules
+and form its relative tolerance from the sum of absolute component work terms.
+Manufactured unbalanced states shall retain their discrepancy sign even when
+check status would be unchanged by a sign inversion.
+<<<
+COMMENT: >>>
+Verification: negative source-current controls and 64 seeded dyadic perturbations,
+seed 2026112905. Finite witnesses qualify those contracts, not global conservation,
+other integration methods, arbitrary models or solver speed.
+<<<
