@@ -1,0 +1,38 @@
+[DOCUMENT]
+TITLE: Configured audit interval admission and guard review
+
+[REQUIREMENT]
+UID: AUDIT-CONFIGURED-INTERVAL-001
+STATUS: Draft
+TITLE: Ordered finite audit timestamps within the configured domain
+STATEMENT: >>>
+After validating its configuration and MNA states, the independent configured
+audit shall admit only finite timestamps ordered as zero <= previous < current
+<= stop. Invalid chronology shall be rejected even when a steady memoryless
+circuit has no source overrides or secondary storage-step validation.
+<<<
+COMMENT: >>>
+Implementation: src/audit_configured.rs, configured_step.
+Verification: tests/configured_interval_contracts.rs; independent ordered-range
+specification with 64 Proptest cases, seed 2026112907; exact negative-start,
+zero/reversed-step, nonfinite and inclusive-stop controls.
+Evidence: docs/configured-interval-contracts.md and evidence/configured-interval-contracts.json.
+<<<
+
+[REQUIREMENT]
+UID: MUTATION-CONFIGURED-GUARD-REVIEW-001
+STATUS: Draft
+TITLE: Scope guard equivalence to retained predicate dependencies
+STATEMENT: >>>
+A reviewed guard-equivalence disposition shall retain the native mutation
+outcome, exact source mapping, numerical assumptions, sibling predicates on
+which the argument depends, and a witness demonstrating loss of equivalence
+when an essential assumption is removed. Finite checks shall not be reported
+as a formal floating-point proof.
+<<<
+COMMENT: >>>
+Verification: evaluation/ConfiguredIntervalWitness.cs checks the exact guard71
+transformation against an independently ordered time domain, a retained corner
+grid, conditional Boolean assignments and a removed-negative-start counterexample.
+The helper is managed qualification code. No Dafny or formal IEEE verifier ran.
+<<<

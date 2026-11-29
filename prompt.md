@@ -1,3 +1,28 @@
+# Configured interval checkpoint — 2026-11-29
+
+Read docs/configured-interval-contracts.md/.sdoc and evidence/configured-interval-contracts.json.
+Exact originals69/70/72 ORtoAND are caught;71 is nativeMissed and reviewed
+scoped-equivalent under retained sibling guards and standard binary64 semantics.
+Do not recount this as four kills. Four-candidate standalone replay3caught1miss,
+zero timeout/unviable/supplementary. Time-domain tests avoid masking waveform/
+storage validators; Proptest64 seed2026112907. C# helper checks2645corner/stop
+combinations and54conditional Boolean assignments, plus a removed-negative-guard
+counterexample. Managed, not NativeAOT/formal IEEE proof; helper coverage unmeasured.
+Final59library+765integration passed/7ignored; focused3passed; audit_configured
+73/170lines (not cumulative), branches unavailable; Intel15+UHD630FP64 passed;
+StrictDoc146documents696UIDs. Baseline/witness executable hashes retained.
+293raw missed identities remain outside processed_names,38configured. Next
+inspect nonlinear audit168/184/185/187 and remaining charge/current contracts.
+Logging failure remains unresolved:96adaptive-scope and16full-library fresh
+processes did not reproduce it in dev profile; original failure was mutants
+profile. No fix or absence proof. Initial bad fixture-title and C# compile
+attempts are retained/excluded. Source functions match frozen prefix/diffs;
+frozen config/inventory/helper and293input hashes were revalidated unchanged.
+No physics/tolerance/newdeck/ngspice/Linux/performance or whole-fixtureGPU claim.
+Raw E:/Artifacts/Spice-configured-interval-20261129T113400Z. Separate fifty-deck
+task remains2/50. Preserve main, frozen epoch, unknown work and separated caches.
+
+---
 # Configured source-budget checkpoint — 2026-11-29
 
 Read docs/configured-source-budget.md and evidence/configured-source-budget.json.

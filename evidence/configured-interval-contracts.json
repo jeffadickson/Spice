@@ -1,0 +1,343 @@
+{
+  "replay": {
+    "caught": 3,
+    "missed": 1,
+    "total": 4,
+    "rows": [
+      {
+        "failed_tests": [
+          "test malformed_chronology_refuses_without_secondary_model_or_source_guards ... FAILED",
+          "test independently_ordered_range_spec_matches_seeded_binary64_inputs ... FAILED"
+        ],
+        "review": "causal_caught",
+        "log_sha256": "54498C4D3A1C3099142A23030479E62C9C993ACD941F5B8AB4EEC8460B7FD351",
+        "raw_outcome": "CaughtMutant",
+        "name": "src/audit_configured.rs:72:9: replace || with && in configured_step",
+        "test_status": {
+          "Failure": 101
+        },
+        "build_status": "Success",
+        "diff_sha256": "CF5037396BF061B8967EF8884CD2065918706F70E263669C1B15E61FE3518ACE"
+      },
+      {
+        "failed_tests": [],
+        "review": "reviewed_equivalent_under_retained_guard_invariants",
+        "log_sha256": "AE1ECB7120D04E59B412A3CC1B57376FABCC1B7093A7F8587BFCD7BC50FBE489",
+        "raw_outcome": "MissedMutant",
+        "name": "src/audit_configured.rs:71:9: replace || with && in configured_step",
+        "test_status": "Success",
+        "build_status": "Success",
+        "diff_sha256": "EC57AC6B3549C96D76E06AA66F251061E639BA5E91AA4624C3260BA316B50404"
+      },
+      {
+        "failed_tests": [
+          "test malformed_chronology_refuses_without_secondary_model_or_source_guards ... FAILED",
+          "test independently_ordered_range_spec_matches_seeded_binary64_inputs ... FAILED"
+        ],
+        "review": "causal_caught",
+        "log_sha256": "2B3D0CD56DEC42CB7F5FDB0342C7952133ADF1A8495139D27D5712241398DFA7",
+        "raw_outcome": "CaughtMutant",
+        "name": "src/audit_configured.rs:70:9: replace || with && in configured_step",
+        "test_status": {
+          "Failure": 101
+        },
+        "build_status": "Success",
+        "diff_sha256": "6C3EE156663E66E4DE54CF0607E219FADCE3852A098CA18E69A8E30B91A6B4E8"
+      },
+      {
+        "failed_tests": [
+          "test malformed_chronology_refuses_without_secondary_model_or_source_guards ... FAILED",
+          "test independently_ordered_range_spec_matches_seeded_binary64_inputs ... FAILED"
+        ],
+        "review": "causal_caught",
+        "log_sha256": "0572AFC30BF58C136CCC1E60A7E358544B4897E6047B5834B92E60767E64978C",
+        "raw_outcome": "CaughtMutant",
+        "name": "src/audit_configured.rs:69:9: replace || with && in configured_step",
+        "test_status": {
+          "Failure": 101
+        },
+        "build_status": "Success",
+        "diff_sha256": "77E497809A82FF7A426339B222EFA91AF4190884AE27BF1F583AFB9618328FCB"
+      }
+    ],
+    "scope": "Exact file-filtered standalone configured_interval_contracts",
+    "timeout": 0,
+    "unviable": 0
+  },
+  "witness": {
+    "negative_cases": [
+      {
+        "case": "no-arguments",
+        "log_sha256": "A9C0185F20AEBF44A739F348E6EAEAE4C6F41D30DD63A271FB2225AFC9FE5CA1",
+        "exit": -532462766,
+        "argument_validation_observed": true
+      },
+      {
+        "case": "existing-output",
+        "log_sha256": "A9C0185F20AEBF44A739F348E6EAEAE4C6F41D30DD63A271FB2225AFC9FE5CA1",
+        "exit": -532462766,
+        "argument_validation_observed": true
+      },
+      {
+        "case": "missing-parent",
+        "log_sha256": "A9C0185F20AEBF44A739F348E6EAEAE4C6F41D30DD63A271FB2225AFC9FE5CA1",
+        "exit": -532462766,
+        "argument_validation_observed": true
+      }
+    ],
+    "executables": {
+      "files": [
+        {
+          "path": "E:\\Artifacts\\Spice-configured-interval-20261129T113400Z\\witness-build\\bin\\debug\\ConfiguredIntervalWitness.dll",
+          "sha256": "E63687057C9FFAB8EEB3AAA02C5EACC527DFF05FBB6F127E5D18B0311E51066B"
+        },
+        {
+          "path": "E:\\Artifacts\\Spice-configured-interval-20261129T113400Z\\witness-build\\bin\\debug\\ConfiguredIntervalWitness.exe",
+          "sha256": "71A8D299E3BF0DB05910E12B26CC679C0508F536C6759BF6A29A23976BB17EDB"
+        }
+      ],
+      "runtimeconfig_sha256": "44341D5560ABFFC2CA64FC81CE4AA43889BC580DD3581C40C8CBA55BCD70E7E7",
+      "managed": true,
+      "native_aot": false
+    },
+    "report_sha256": "C280B31BDBAE2C76447DEA3150CE563CAD01C25703F8C88CC6D96A84854DDF08",
+    "result": {
+      "state": "passed_bounded_witnesses",
+      "cases": 2645,
+      "abstract_cases": 54,
+      "corner_bits": [
+        "FFF8000000000000",
+        "7FF8000000000001",
+        "FFF0000000000000",
+        "7FF0000000000000",
+        "FFEFFFFFFFFFFFFF",
+        "FFDFFFFFFFFFFFFF",
+        "C000000000000000",
+        "BFF0000000000000",
+        "BFD0000000000000",
+        "8000000000000001",
+        "8000000000000000",
+        "0000000000000000",
+        "0000000000000001",
+        "000FFFFFFFFFFFFF",
+        "0010000000000000",
+        "3FD0000000000000",
+        "3FE0000000000000",
+        "3FEFFFFFFFFFFFFF",
+        "3FF0000000000000",
+        "3FF0000000000001",
+        "4000000000000000",
+        "7FDFFFFFFFFFFFFF",
+        "7FEFFFFFFFFFFFFF"
+      ],
+      "stop_bits": [
+        "0000000000000001",
+        "0010000000000000",
+        "3FF0000000000000",
+        "4000000000000000",
+        "7FEFFFFFFFFFFFFF"
+      ],
+      "guard_dependency_counterexample": {
+        "before": -1.7976931348623157E+308,
+        "after": 1.7976931348623157E+308,
+        "h_positive_infinity": true,
+        "original_without_negative_guard": true,
+        "mutant_without_negative_guard": false
+      },
+      "runtime": ".NET 10.0.15",
+      "source_sha256": "40060A56279011C0D27637A1D7FC7053560A67E001512A280B7F2073295FCE91",
+      "native_aot": false,
+      "formal_proof": false,
+      "limitations": [
+        "Finite corner witnesses and exhaustive Boolean assignments under explicit assumptions; no formal proof of binary64 arithmetic.",
+        "Review applies to exact guard71 with other guards unchanged; not a generic OR-to-AND equivalence or future-caller claim."
+      ]
+    }
+  },
+  "frozen_raw": {
+    "timeout": 12,
+    "caught": 3660,
+    "pending": 0,
+    "unviable": 55,
+    "missed": 684
+  },
+  "frozen_gate": {
+    "frozen_commit": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+    "canonical_origin": "https://github.com/jeffadickson/Spice.git",
+    "inventory_sha256": "508d6d350c84f6ae1ca832fdb97b36ae0f7292fb1f8d3005a61c3204583b8f52",
+    "qualified_helper_sha256": "62c93a3b0a1adc5452e9b515ff606260729bbe117df6bc78b0bfd148f6ecde61",
+    "config_sha256": "f22206deb98fb9cc6b4f349b64b442660473697ccf6ad8540c3721c45b705e39",
+    "frozen_clean": true,
+    "configured_inputs_verified": 293
+  },
+  "exact_diff_mapping": [
+    {
+      "name": "src/audit_configured.rs:72:9: replace || with && in configured_step",
+      "exact_diff_equal": true
+    },
+    {
+      "name": "src/audit_configured.rs:71:9: replace || with && in configured_step",
+      "exact_diff_equal": true
+    },
+    {
+      "name": "src/audit_configured.rs:70:9: replace || with && in configured_step",
+      "exact_diff_equal": true
+    },
+    {
+      "name": "src/audit_configured.rs:69:9: replace || with && in configured_step",
+      "exact_diff_equal": true
+    }
+  ],
+  "source_provenance": {
+    "prefix_sha256": "4EAB05BA1BF7B3CD1A92BF9519C38AB7F2DBF028E81484F6057AC24693BE0AA3",
+    "current_file_hash": "07A822A30108B4942444805A2A9D02816CF3EFDCDC5A498772FF9510F6C5AB62",
+    "witness_source_hash": "40060A56279011C0D27637A1D7FC7053560A67E001512A280B7F2073295FCE91",
+    "aggregate_hash": "D08F356A3ADDDAE8346D2F6805D3777DF04D35748C3E3A646AF16F7E3B819101",
+    "frozen_file_hash": "C9D51444F48CC1BCA2201CA5EDBE2915BF9F8AD4CFBF715DC85216FAEE37D6AD",
+    "prefix_equal": true,
+    "prefix_characters": 5901,
+    "base_commit": "b59eaea7bacc4d89532551ca635c7c4f48c31866",
+    "scope": "Complete effective/configured_step source prefix, LF-normalized",
+    "test_hash": "9F78F00A91B69DB9B98B8B2536B81A5002DC795427D6A9E23BBFB0C4CD7A5B60"
+  },
+  "verification": {
+    "baseline_environment_seed": "2026112905",
+    "focused_passed": 3,
+    "library_passed": 59,
+    "proptest_cases": 64,
+    "intel_routine_passed": 15,
+    "proptest_seed": 2026112907,
+    "intel_fp64_probe_passed": true,
+    "device": "Intel UHD Graphics 630",
+    "driver": "31.0.101.2141",
+    "integration_passed": 765,
+    "coverage_environment_seed": "88320261103",
+    "integration_ignored": 7,
+    "strictdoc": {
+      "parser": {
+        "documents": 146,
+        "parser": "StrictDoc SDReader",
+        "version": "0.30.4"
+      },
+      "unique_uids": 696
+    }
+  },
+  "remaining_raw_missed_outside_processed": 293,
+  "production_source_changed": false,
+  "limitations": [
+    "Guard71 reviewed equivalent only under unchanged sibling predicates and standard binary64 semantics; raw native miss retained",
+    "No formal IEEE/Dafny proof; C# helper managed and not NativeAOT",
+    "C# helper coverage/Stryker and Rust branch/main/vendor coverage not collected",
+    "No full current-source cohort rerun, new decks, ngspice, Linux, long fuzz, performance or whole-fixture GPU qualification",
+    "Logging failure not reproduced in 112 dev-profile processes; original mutants-profile failure remains unresolved",
+    "Per-mutant executable hashes/peak memory were not captured; normal baseline and witness executable hashes retained, no runaway termination performed"
+  ],
+  "correspondence": {
+    "newline_only_differences": [
+      "src\\backend_faer.rs",
+      "src\\backend.rs",
+      "src\\lib.rs",
+      "src\\mutual_inductance.rs",
+      "src\\newton.rs"
+    ],
+    "lf_normalized_source_files": 52
+  },
+  "tools": {
+    "cargo_mutants": "cargo-mutants 27.1.0",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "mutator_sha256": "03ABE0BD3D3B5E000311A75D294FEDBB22E8CB2C863814775C782BF04A0FCE4B"
+  },
+  "artifact": "E:\\Artifacts\\Spice-configured-interval-20261129T113400Z",
+  "base_commit": "b59eaea7bacc4d89532551ca635c7c4f48c31866",
+  "excluded_attempts": {
+    "fixture": {
+      "initial_baseline_semantic_qualification": "unavailable; excluded",
+      "reason": "Initial legacy-parser multiword title was not a supported title; failure occurred before audit admission. Changed only the authored test title to an explicit SPICE comment.",
+      "initial_source_sha256": "86EF7B91BEA067D125EB5F1C38CB3FE62A1F76E0B441E9F87D652DFEBEA8EEBA",
+      "final_source_sha256": "9F78F00A91B69DB9B98B8B2536B81A5002DC795427D6A9E23BBFB0C4CD7A5B60"
+    },
+    "witness_initial_compile_log_sha256": "B78B9CA44913B4309DB139A95E59DB7A618B17397CCDAD5AB22F9A22EA1FB7CF"
+  },
+  "logging_followup": {
+    "original_failure_profile": "mutants",
+    "adaptive_scope_summary": [
+      {
+        "mode": "adaptive-parallel",
+        "attempted": 64,
+        "zero_event_failures": 0,
+        "failed": 0
+      },
+      {
+        "mode": "adaptive-serial",
+        "attempted": 16,
+        "zero_event_failures": 0,
+        "failed": 0
+      },
+      {
+        "mode": "capture-alone",
+        "attempted": 16,
+        "zero_event_failures": 0,
+        "failed": 0
+      }
+    ],
+    "full_library_executable_sha256": "2CF6D616A73D284F7BB18F3760B844B12895DA1224A755A5533B898DF2E42078",
+    "scope": "Read-only diagnostic repetitions, not additional qualification pass counts or a fix",
+    "total_processes": 112,
+    "full_library_summary": [
+      {
+        "threads": 1,
+        "zero_event_failures": 0,
+        "failed": 0,
+        "timeouts": 0,
+        "attempted": 8
+      },
+      {
+        "threads": 2,
+        "zero_event_failures": 0,
+        "failed": 0,
+        "timeouts": 0,
+        "attempted": 8
+      }
+    ],
+    "failures": 0,
+    "timeouts": 0,
+    "diagnostic_profile": "dev",
+    "state": "observed_unresolved_not_reproduced_by_bounded_diagnostics"
+  },
+  "baseline_executables": [
+    {
+      "source_root": "E:\\Artifacts\\Spice-configured-interval-20261129T113400Z/qualification-source",
+      "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-55b0a90147b3aa10.exe",
+      "profile": "dev",
+      "sha256": "06BBAF9E2C4BCCF61E157502A3A1D4BB408F34C31A74CB320EB6F5E5C803FFF8",
+      "features": [
+        "mutation-suite"
+      ]
+    },
+    {
+      "source_root": "E:\\Artifacts\\Spice-configured-interval-20261129T113400Z/qualification-source",
+      "path": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-1671ec1c4f0ef519.exe",
+      "profile": "dev",
+      "sha256": "C7D3CCD3335642F7325F6C1912CAD571A8504F6F8EF96E428FC1D7131CBCAD7C",
+      "features": [
+        "mutation-suite"
+      ]
+    }
+  ],
+  "coverage": {
+    "managed_witness_branches": null,
+    "managed_witness_lines": null,
+    "scope": "Owned library exercised by named integration test; vendor/test source excluded",
+    "audit_configured": {
+      "lines": {
+        "count": 170,
+        "covered": 73,
+        "percent": 42.94117647058823
+      },
+      "sha256": "07a822a30108b4942444805a2a9d02816cf3efdcdc5a498772ff9510f6c5ab62",
+      "file": "src/audit_configured.rs"
+    },
+    "rust_branches": null
+  },
+  "remaining_configured": 38
+}

@@ -1,3 +1,5 @@
+- For compound time-admission predicates, isolate negative-start and zero/reversed-step witnesses without secondary waveform/storage validators. Review retained guard implications before classifying OR-to-AND survivors; current guard71 is scoped-equivalent because sibling negative-start/nonpositive-step checks cover the remaining nonfinite differences.
+
 - When testing source-override count limits, keep the node/MNA dimension fixed. Exercise the public independent audit directly as well as an admitted runtime control; the runtime's separate admission guard can otherwise mask a broken audit boundary.
 
 - A native CaughtMutant label is not causal qualification when its only failure is unrelated to the changed path. Inspect failed test names and retain the native result unchanged; isolate the intended contract. Cargo can stop after a library-test failure before the integration tests run, so verify that the new assertions actually executed.

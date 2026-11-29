@@ -244,3 +244,6 @@ mod suite_configured_audit_metrics;
 
 #[path = "configured_source_budget.rs"]
 mod suite_configured_source_budget;
+
+#[path = "configured_interval_contracts.rs"]
+mod suite_configured_interval_contracts;
