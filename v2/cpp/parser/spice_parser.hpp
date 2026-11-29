@@ -155,6 +155,34 @@ struct PnoiseCommand {
     int output_sideband{0};
 };
 
+struct PstbCommand {
+    std::string probe_source_id;
+    std::vector<double> frequencies_hz;
+};
+
+struct DistoCommand {
+    double freq1_hz{0.0};
+    std::optional<double> freq2_hz;
+    std::string input_source_id;
+    core::NodeId out_p{0};
+    core::NodeId out_n{0};
+    double input_amplitude{0.01};
+};
+
+struct EnvelopeCommand {
+    double carrier_hz{0.0};
+    std::size_t harmonics{5};
+    double step_s{0.0};
+    double stop_s{0.0};
+};
+
+struct QpssCommand {
+    double freq1_hz{0.0};
+    double freq2_hz{0.0};
+    std::size_t harmonics1{3};
+    std::size_t harmonics2{3};
+};
+
 using AnalysisCommand = std::variant<
     OpCommand,
     DcCommand,
@@ -174,7 +202,11 @@ using AnalysisCommand = std::variant<
     PssCommand,
     PacCommand,
     PxfCommand,
-    PnoiseCommand>;
+    PnoiseCommand,
+    PstbCommand,
+    DistoCommand,
+    EnvelopeCommand,
+    QpssCommand>;
 
 /* Declarative post-processing measurement:
  *   .MEAS TRAN|DC|AC|OP <name> MAX|MIN|AVG|RMS|INTEG|PP <sig> [FROM=<x0>] [TO=<x1>]

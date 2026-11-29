@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
     }
     if (cmd == "capabilities") {
         std::cout << "{\n"
-                  << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\"],\n"
+                  << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\",\"pstb\",\"disto\",\"envelope\",\"qpss\"],\n"
                   << "  \"waveforms\": [\"dc\",\"pulse\",\"sin\",\"pwl\",\"pwl_file\",\"pwl_repeat\",\"exp\",\"sffm\",\"am\",\"trnoise\"],\n"
                   << "  \"behavioral\": [\"B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"E_LAPLACE\",\"G_LAPLACE\",\"R_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
                   << "  \"measurements\": [\"max\",\"min\",\"avg\",\"rms\",\"integ\",\"pp\",\"find\",\"deriv\",\"when\",\"trig_targ\",\"param\"],\n"
@@ -255,7 +255,7 @@ int main(int argc, char** argv) {
             << "External Compiled Verilog-A:\n"
             << "  .OSDI + .MODEL <name> OSDI(lib=... model=...) -> usable from X, M, Q, J cards (OSDI 0.3/0.4 ABI)\n"
             << "Dialects & Scripting: SPICE3f5/ngspice/Xyce/Spectre subset, .PARAM/.CSPARAM, .FUNC, .IF/.ELSEIF/.ELSE/.ENDIF, .STEP, multi-.TEMP, full .MEAS, IEEE 1481 SPEF\n"
-            << "Analyses: .OP, .DC (1D/2D), .AC, .TRAN, .TF, .NOISE, .SENS, .DCMATCH, .SP, .STB, .PZ, .FOUR, .FFT, .MC, .HB, .PSS, .PAC, .PXF, .PNOISE\n";
+            << "Analyses: .OP, .DC (1D/2D), .AC, .TRAN, .TF, .NOISE, .SENS, .DCMATCH, .SP, .STB, .PZ, .FOUR, .FFT, .MC, .HB, .PSS, .PAC, .PXF, .PNOISE, .PSTB, .DISTO, .ENVELOPE, .QPSS\n";
         return kExitOk;
     }
 
@@ -849,6 +849,73 @@ int main(int argc, char** argv) {
                 return kExitSolverError;
             }
             json << "    {\"kind\": \"pnoise\", \"onoise_v_per_sqrt_hz\": " << res.onoise_v_per_sqrt_hz << "}";
+        } else if (const auto* pstb = std::get_if<spice::parser::PstbCommand>(&acmd)) {
+            if (!last_hb.has_value()) {
+                std::cerr << "PSTB error: .PSTB requires a preceding .HB analysis in the deck\n";
+                return kExitParseOrValidate;
+            }
+            spice::analysis::PstbOptions opts{};
+            opts.probe_source_id = pstb->probe_source_id;
+            opts.frequencies_hz = pstb->frequencies_hz;
+            opts.common = common;
+            spice::analysis::PstbResult res;
+            if (auto d = spice::analysis::run_pstb(plan, *last_hb, opts, res); !d.ok()) {
+                std::cerr << "PSTB error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"pstb\", \"points\": " << res.points.size();
+            if (res.unity_gain_freq_hz.has_value()) {
+                json << ", \"unity_gain_freq_hz\": " << *res.unity_gain_freq_hz;
+            }
+            if (res.phase_margin_deg.has_value()) {
+                json << ", \"phase_margin_deg\": " << *res.phase_margin_deg;
+            }
+            json << "}";
+        } else if (const auto* disto = std::get_if<spice::parser::DistoCommand>(&acmd)) {
+            spice::analysis::DistoOptions opts{};
+            opts.freq1_hz = disto->freq1_hz;
+            opts.freq2_hz = disto->freq2_hz;
+            opts.input_source_id = disto->input_source_id;
+            opts.out_p = disto->out_p;
+            opts.out_n = disto->out_n;
+            opts.input_amplitude = disto->input_amplitude;
+            opts.common = common;
+            spice::analysis::DistoResult res;
+            if (auto d = spice::analysis::run_disto(plan, opts, res); !d.ok()) {
+                std::cerr << "DISTO error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"disto\", \"freq1_hz\": " << res.freq1_hz
+                 << ", \"hd2_db\": " << res.hd2_db
+                 << ", \"hd3_db\": " << res.hd3_db << "}";
+        } else if (const auto* env = std::get_if<spice::parser::EnvelopeCommand>(&acmd)) {
+            spice::analysis::EnvelopeOptions opts{};
+            opts.carrier_hz = env->carrier_hz;
+            opts.harmonics = env->harmonics;
+            opts.step_s = env->step_s;
+            opts.stop_s = env->stop_s;
+            opts.common = common;
+            spice::analysis::EnvelopeResult res;
+            if (auto d = spice::analysis::run_envelope(plan, opts, res); !d.ok()) {
+                std::cerr << "ENVELOPE error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"envelope\", \"carrier_hz\": " << res.carrier_hz
+                 << ", \"points\": " << res.points.size() << "}";
+        } else if (const auto* qpss = std::get_if<spice::parser::QpssCommand>(&acmd)) {
+            spice::analysis::QpssOptions opts{};
+            opts.freq1_hz = qpss->freq1_hz;
+            opts.freq2_hz = qpss->freq2_hz;
+            opts.harmonics1 = qpss->harmonics1;
+            opts.harmonics2 = qpss->harmonics2;
+            opts.common = common;
+            spice::analysis::QpssResult res;
+            if (auto d = spice::analysis::run_qpss(plan, opts, res); !d.ok()) {
+                std::cerr << "QPSS error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"qpss\", \"iterations\": " << res.iterations
+                 << ", \"tones\": " << res.tones.size() << "}";
         }
     }
 

@@ -527,6 +527,260 @@ TEST_CASE("Autonomous Oscillator .PSS locks onto Van der Pol LC tank limit cycle
         v_peak = std::max(v_peak, std::abs(s.values[idx_v]));
     }
     REQUIRE(v_peak > 1.0 && v_peak < 1.35);
+    REQUIRE(res.monodromy.size() == plan.unknown_count() * plan.unknown_count());
+}
+
+TEST_CASE(".PSTB periodic Tian loop-gain matches stationary .STB identically (<1e-10)", "[m3][pstb]") {
+    const core::NodeId gnd{0};
+    /* Classic single-pole op-amp unity-gain feedback loop with 0V probe Vprobe:
+     *   open-loop gain A(s) = -100 / (1 + s / (2*pi*10kHz)) => loop gain T(s) = +100 / (1 + j*f/10kHz).
+     */
+    core::Circuit c;
+    c.name = "pstb_loop";
+    const auto n_fb = c.get_or_add_node("fb");
+    const auto n_err = c.get_or_add_node("err");
+    const auto n_int = c.get_or_add_node("int");
+    const auto n_out = c.get_or_add_node("out");
+    c.elements.push_back(core::VoltageSourceSpec{"Vprobe", n_err, n_fb, 0.0, {0.0, 0.0}, std::nullopt});
+    c.elements.push_back(core::VcvsSpec{"Eamp", n_int, gnd, n_err, gnd, -100.0});
+    c.elements.push_back(core::ResistorSpec{"Rpole", n_int, n_out, 1000.0});
+    c.elements.push_back(core::CapacitorSpec{"Cpole", n_out, gnd, 1.0 / (2.0 * std::numbers::pi * 1000.0 * 10.0e3), std::nullopt});
+    c.elements.push_back(core::ResistorSpec{"Rfb", n_out, n_fb, 1000.0});
+    c.elements.push_back(core::ResistorSpec{"Rin", n_err, gnd, 1.0e9});
+
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(c, plan).ok());
+
+    analysis::HbOptions hb_opts{};
+    hb_opts.fundamental_hz = 1.0e6;
+    hb_opts.harmonics = 2u;
+    analysis::HbResult hb;
+    REQUIRE(analysis::run_hb(plan, hb_opts, hb).ok());
+
+    const std::vector<double> freqs = {100.0, 1.0e4, 1.0e5, 1.0e6, 5.0e6};
+    analysis::StbOptions stb_opts{"Vprobe", freqs, {}};
+    analysis::StbResult stb;
+    REQUIRE(analysis::run_stb(plan, stb_opts, stb).ok());
+
+    analysis::PstbOptions pstb_opts{"Vprobe", freqs, {}};
+    analysis::PstbResult pstb;
+    REQUIRE(analysis::run_pstb(plan, hb, pstb_opts, pstb).ok());
+    REQUIRE(pstb.points.size() == stb.points.size());
+    for (std::size_t i = 0; i < freqs.size(); ++i) {
+        REQUIRE(std::abs(pstb.points[i].loop_gain - stb.points[i].loop_gain) < 1.0e-10);
+    }
+    REQUIRE(pstb.unity_gain_freq_hz.has_value());
+    REQUIRE(pstb.phase_margin_deg.has_value());
+    REQUIRE(*pstb.phase_margin_deg > 80.0 && *pstb.phase_margin_deg < 95.0);
+}
+
+TEST_CASE(".DISTO Volterra HD2/HD3/IM2/IM3 matches exact cubic polynomial and diode .HB", "[m3][disto]") {
+    const core::NodeId gnd{0};
+    /* Memoryless polynomial amplifier: V(out) = 10*V(in) + 2*V(in)^2 + 0.5*V(in)^3 */
+    core::Circuit c;
+    c.name = "disto_cubic";
+    const auto n_in = c.get_or_add_node("in");
+    const auto n_out = c.get_or_add_node("out");
+    c.elements.push_back(core::VoltageSourceSpec{"Vin", n_in, gnd, 0.0, {1.0, 0.0}, std::nullopt});
+    c.elements.push_back(core::BehavioralSourceSpec{
+        "Bamp", n_out, gnd, true, "10*v(in) + 2*v(in)*v(in) + 0.5*v(in)*v(in)*v(in)"});
+    c.elements.push_back(core::ResistorSpec{"Rload", n_out, gnd, 1000.0});
+
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(c, plan).ok());
+
+    constexpr double amp = 0.05;
+    analysis::DistoOptions dopts{};
+    dopts.freq1_hz = 1000.0;
+    dopts.freq2_hz = 1100.0;
+    dopts.input_source_id = "Vin";
+    dopts.out_p = n_out;
+    dopts.out_n = gnd;
+    dopts.input_amplitude = amp;
+
+    analysis::DistoResult dres;
+    REQUIRE(analysis::run_disto(plan, dopts, dres).ok());
+
+    /* Analytical: H1 = 10*A = 0.5, H2 = 0.5*2*A^2 = 0.0025, H3 = 0.25*0.5*A^3 = 1.5625e-5,
+       IM2 = 2*A^2 = 0.005, IM3 = 0.75*0.5*A^3 = 4.6875e-5 (3x H3). */
+    REQUIRE(approx(std::abs(dres.h1_fundamental), 10.0 * amp, 1.0e-9));
+    REQUIRE(approx(std::abs(dres.h2_second_harmonic), 0.5 * 2.0 * amp * amp, 1.0e-7));
+    REQUIRE(approx(std::abs(dres.h3_third_harmonic), 0.25 * 0.5 * amp * amp * amp, 1.0e-7));
+    REQUIRE(dres.im2_sum.has_value() && dres.im2_diff.has_value());
+    REQUIRE(dres.im3_lower.has_value() && dres.im3_upper.has_value());
+    REQUIRE(approx(std::abs(*dres.im2_sum), 2.0 * amp * amp, 1.0e-7));
+    REQUIRE(approx(std::abs(*dres.im2_diff), 2.0 * amp * amp, 1.0e-7));
+    REQUIRE(approx(std::abs(*dres.im3_lower), 0.75 * 0.5 * amp * amp * amp, 1.0e-7));
+    REQUIRE(approx(std::abs(*dres.im3_upper), 0.75 * 0.5 * amp * amp * amp, 1.0e-7));
+
+    /* Cross-check Volterra .DISTO vs full .HB on a forward-biased nonlinear diode. */
+    core::Circuit dc;
+    dc.name = "disto_diode";
+    const auto d_in = dc.get_or_add_node("in");
+    const auto d_out = dc.get_or_add_node("out");
+    constexpr double a_d = 0.01;
+    core::SineWaveform sw{1.0, a_d, 1000.0, 0.0, 0.0, 0.0};
+    dc.elements.push_back(core::VoltageSourceSpec{"V1", d_in, gnd, 1.0, {1.0, 0.0}, sw});
+    dc.elements.push_back(core::ResistorSpec{"R1", d_in, d_out, 500.0});
+    core::DiodeSpec dio{};
+    dio.id = "D1"; dio.p = d_out; dio.n = gnd; dio.is_amps = 1.0e-14; dio.n_emission = 1.0;
+    dc.elements.push_back(dio);
+
+    devices::CompiledPlan dplan;
+    REQUIRE(devices::compile_circuit(dc, dplan).ok());
+    analysis::DistoOptions dd_opts{1000.0, std::nullopt, "V1", d_out, gnd, a_d, {}};
+    analysis::DistoResult dd_res;
+    REQUIRE(analysis::run_disto(dplan, dd_opts, dd_res).ok());
+
+    analysis::HbOptions hb_opts{1000.0, 5u, 50u, 1.0e-11, 1.0e-11, {}};
+    analysis::HbResult hb_res;
+    REQUIRE(analysis::run_hb(dplan, hb_opts, hb_res).ok());
+    const std::size_t idx_do = find_signal(dplan, "v(out)");
+    REQUIRE(approx(std::abs(dd_res.h2_second_harmonic), std::abs(hb_res.phasors[idx_do][2]), 1.0e-6, 0.05));
+    REQUIRE(approx(std::abs(dd_res.h3_third_harmonic), std::abs(hb_res.phasors[idx_do][3]), 1.0e-6, 0.08));
+}
+
+TEST_CASE("Floquet/PPV oscillator phase noise matches Leeson RLC tank formula and -20 dB/dec slope", "[m3][pnoise][ppv]") {
+    const core::NodeId gnd{0};
+    constexpr double l_val = 10.0e-6;
+    constexpr double c_val = 10.0e-9;
+    constexpr double r_p = 1000.0; /* Parallel tank resistor (g_p = 1 mS) */
+    const double f_tank = 1.0 / (2.0 * std::numbers::pi * std::sqrt(l_val * c_val));
+
+    /* Parallel RLC tank + Van der Pol negative-R compensating R_p (net g_neg = 0.005 S, g_sat = 0.005 S/V^2). */
+    core::Circuit osc;
+    osc.name = "vdp_lc_pnoise";
+    const auto n_tank = osc.get_or_add_node("tank");
+    osc.elements.push_back(core::InductorSpec{"L1", n_tank, gnd, l_val, std::nullopt});
+    osc.elements.push_back(core::CapacitorSpec{"C1", n_tank, gnd, c_val, std::nullopt});
+    osc.elements.push_back(core::ResistorSpec{"Rp", n_tank, gnd, r_p});
+    osc.elements.push_back(core::BehavioralSourceSpec{
+        "Bneg", n_tank, gnd, false, "-0.006*v(tank) + 0.005*v(tank)*v(tank)*v(tank)"});
+
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(osc, plan).ok());
+    const std::size_t idx_v = find_signal(plan, "v(tank)");
+    const std::size_t idx_il = find_signal(plan, "i(L1)");
+
+    analysis::AutonomousPssOptions pss_opts{};
+    pss_opts.initial_freq_hz = f_tank * 0.95;
+    pss_opts.phase_unknown_index = idx_v;
+    pss_opts.phase_target_value = 0.0;
+    pss_opts.initial_state.assign(plan.unknown_count(), 0.0);
+    pss_opts.initial_state[idx_il] = 0.035;
+    pss_opts.steps_per_period = 64u;
+    pss_opts.periodic_tol = 1.0e-8;
+    pss_opts.method = analysis::IntegrationMethod::Trapezoidal;
+
+    analysis::AutonomousPssResult pss;
+    REQUIRE(analysis::run_autonomous_pss(plan, pss_opts, pss).ok());
+
+    double v_peak = 0.0;
+    for (const auto& s : pss.waveform) v_peak = std::max(v_peak, std::abs(s.values[idx_v]));
+
+    analysis::OscPnoiseOptions pn_opts{};
+    pn_opts.offset_freqs_hz = {1.0e3, 10.0e3, 100.0e3};
+    pn_opts.temperature_k = 300.15;
+    analysis::OscPnoiseResult pn;
+    REQUIRE(analysis::run_oscillator_pnoise(plan, pss, pn_opts, pn).ok());
+    REQUIRE(pn.phase_diffusion_c_s > 0.0);
+    REQUIRE(pn.points.size() == 3u);
+
+    /* Exact -20 dB/decade Lorentzian slope in 1/df^2 region (1 kHz -> 10 kHz -> 100 kHz). */
+    const double slope_1 = pn.points[1].ssb_phase_noise_dbc_hz - pn.points[0].ssb_phase_noise_dbc_hz;
+    const double slope_2 = pn.points[2].ssb_phase_noise_dbc_hz - pn.points[1].ssb_phase_noise_dbc_hz;
+    REQUIRE(std::abs(slope_1 + 20.0) < 0.05);
+    REQUIRE(std::abs(slope_2 + 20.0) < 0.05);
+
+    /* Compare against exact Leeson RLC tank thermal noise formula:
+     *   L(df) = k*T / (4*pi^2 * R_p * C^2 * A^2 * df^2) */
+    constexpr double k_b = 1.380649e-23;
+    const double df_10k = 10.0e3;
+    const double leeson_lin = (k_b * 300.15) / (4.0 * std::numbers::pi * std::numbers::pi * r_p * c_val * c_val * v_peak * v_peak * df_10k * df_10k);
+    const double leeson_dbc = 10.0 * std::log10(leeson_lin);
+    REQUIRE(std::abs(pn.points[1].ssb_phase_noise_dbc_hz - leeson_dbc) < 1.5);
+}
+
+TEST_CASE(".ENVELOPE tracks slow AM carrier modulation over 50 carrier cycles per macro-step", "[m3][envelope]") {
+    const core::NodeId gnd{0};
+    /* AM source: (1 + 0.5*sin(2*pi*1kHz*t)) * sin(2*pi*1MHz*t) driving an RC divider */
+    core::Circuit c;
+    c.name = "envelope_am";
+    const auto n_in = c.get_or_add_node("in");
+    const auto n_out = c.get_or_add_node("out");
+    core::AmWaveform am{0.5, 2.0, 1.0e3, 1.0e6, 0.0};
+    c.elements.push_back(core::VoltageSourceSpec{"Vam", n_in, gnd, 0.0, {0.0, 0.0}, am});
+    c.elements.push_back(core::ResistorSpec{"R1", n_in, n_out, 1000.0});
+    c.elements.push_back(core::ResistorSpec{"R2", n_out, gnd, 1000.0});
+
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(c, plan).ok());
+    const std::size_t idx_out = find_signal(plan, "v(out)");
+
+    analysis::EnvelopeOptions eopts{};
+    eopts.carrier_hz = 1.0e6;
+    eopts.harmonics = 2u;
+    eopts.step_s = 50.0e-6; /* 50 carrier cycles per macro-step! */
+    eopts.stop_s = 1.0e-3;  /* 1 full modulation period (1000 carrier cycles) in 20 steps */
+    analysis::EnvelopeResult eres;
+    REQUIRE(analysis::run_envelope(plan, eopts, eres).ok());
+    REQUIRE(eres.points.size() == 21u);
+
+    /* At t = 0: envelope = 0.5*(2 + 0) = 1.0 => |V(out, h=1)| = 0.5 V
+       At t = 0.25 ms (peak): envelope = 0.5*(2 + 1) = 1.5 => |V(out, h=1)| = 0.75 V
+       At t = 0.75 ms (trough): envelope = 0.5*(2 - 1) = 0.5 => |V(out, h=1)| = 0.25 V */
+    REQUIRE(approx(std::abs(eres.points[0].phasors[idx_out][1]), 0.50, 0.02));
+    REQUIRE(approx(std::abs(eres.points[5].phasors[idx_out][1]), 0.75, 0.02));
+    REQUIRE(approx(std::abs(eres.points[15].phasors[idx_out][1]), 0.25, 0.02));
+}
+
+TEST_CASE(".QPSS two-tone quasi-periodic HB recovers exact IM2 and IM3 mixer intermodulation tones", "[m3][qpss]") {
+    const core::NodeId gnd{0};
+    /* Two incommensurate tones f1 = 1.000 MHz, f2 = 1.013 MHz driving a quadratic+cubic mixer */
+    constexpr double f1 = 1.0e6;
+    constexpr double f2 = 1.013e6;
+    constexpr double a = 0.2;
+    core::Circuit c;
+    c.name = "qpss_mixer";
+    const auto n_m = c.get_or_add_node("m");
+    const auto n_in = c.get_or_add_node("in");
+    const auto n_out = c.get_or_add_node("out");
+    c.elements.push_back(core::VoltageSourceSpec{"V1", n_m, gnd, 0.0, {0.0, 0.0}, core::SineWaveform{0.0, a, f1, 0.0, 0.0, 0.0}});
+    c.elements.push_back(core::VoltageSourceSpec{"V2", n_in, n_m, 0.0, {0.0, 0.0}, core::SineWaveform{0.0, a, f2, 0.0, 0.0, 0.0}});
+    c.elements.push_back(core::BehavioralSourceSpec{
+        "Bmix", n_out, gnd, true, "v(in) + 0.5*v(in)*v(in) + 0.25*v(in)*v(in)*v(in)"});
+    c.elements.push_back(core::ResistorSpec{"Rload", n_out, gnd, 1000.0});
+
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(c, plan).ok());
+    const std::size_t idx_out = find_signal(plan, "v(out)");
+
+    analysis::QpssOptions qopts{};
+    qopts.freq1_hz = f1;
+    qopts.freq2_hz = f2;
+    qopts.harmonics1 = 3u;
+    qopts.harmonics2 = 3u;
+    analysis::QpssResult qres;
+    REQUIRE(analysis::run_qpss(plan, qopts, qres).ok());
+    REQUIRE(qres.converged);
+    REQUIRE(qres.final_residual_norm < 1.0e-10);
+
+    auto find_tone = [&](int k1, int k2) -> double {
+        for (const auto& t : qres.tones) {
+            if (t.k1 == k1 && t.k2 == k2) return std::abs(t.values[idx_out]);
+        }
+        return -1.0;
+    };
+
+    /* Exact analytical amplitudes for v = a*sin(w1*t) + a*sin(w2*t):
+     *   IM2 (1, +1) and (1, -1): 0.5 * a^2 = 0.02 V
+     *   IM3 (2, -1) and (1, -2): 0.75 * 0.25 * a^3 = 0.0015 V
+     *   HD3 (3, 0): 0.25 * 0.25 * a^3 = 0.0005 V */
+    REQUIRE(approx(find_tone(1, 1), 0.5 * a * a, 1.0e-10));
+    REQUIRE(approx(find_tone(1, -1), 0.5 * a * a, 1.0e-10));
+    REQUIRE(approx(find_tone(2, -1), 0.75 * 0.25 * a * a * a, 1.0e-10));
+    REQUIRE(approx(find_tone(1, -2), 0.75 * 0.25 * a * a * a, 1.0e-10));
+    REQUIRE(approx(find_tone(3, 0), 0.25 * 0.25 * a * a * a, 1.0e-10));
 }
 
 #if !defined(SPICE_V2_USE_CATCH2)
@@ -540,7 +794,7 @@ int main() {
         std::cerr << g_failed_checks << " check(s) failed.\n";
         return 1;
     }
-    std::cout << "All " << test_registry().size() << " M3 RF (.HB/.PSS/.PAC/.PXF/.PNOISE/Oscillator) tests passed.\n";
+    std::cout << "All " << test_registry().size() << " M3 RF (.HB/.PSS/.PAC/.PXF/.PNOISE/.PSTB/.DISTO/PPV/.ENVELOPE/.QPSS) tests passed.\n";
     return 0;
 }
 #endif

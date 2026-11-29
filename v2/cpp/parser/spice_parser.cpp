@@ -4773,6 +4773,85 @@ Diagnostic elaborate_lines(
                 pn.output_sideband = static_cast<int>(std::llround(sb_val));
             }
             state.analyses.push_back(std::move(pn));
+        } else if (cmd == ".pstb") {
+            if (tokens.size() != 6u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument,
+                                ".PSTB requires <probe_vsrc> <LIN|DEC|OCT> <n> <fstart> <fstop>");
+            }
+            PstbCommand pstb{};
+            pstb.probe_source_id = tokens[1];
+            if (auto d = parse_frequency_grid(line.line_no, tokens[2], tokens[3], tokens[4], tokens[5],
+                                              local_params, pstb.frequencies_hz);
+                !d.ok()) {
+                return d;
+            }
+            state.analyses.push_back(std::move(pstb));
+        } else if (cmd == ".disto") {
+            /* .DISTO <f1_hz> <input_src> v(out[,ref]) [F2=<f2_hz>] [AMP=<val>] */
+            if (tokens.size() < 4u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument,
+                                ".DISTO requires <f1_hz> <input_src> v(out[,ref]) [F2=<f2_hz>] [AMP=<val>]");
+            }
+            DistoCommand disto{};
+            if (auto d = eval_value(line.line_no, tokens[1], local_params, disto.freq1_hz); !d.ok()) return d;
+            disto.input_source_id = tokens[2];
+            if (auto d = parse_voltage_port_token(line.line_no, tokens[3], scope_prefix, port_map, state,
+                                                  disto.out_p, disto.out_n);
+                !d.ok()) {
+                return d;
+            }
+            for (std::size_t i = 4u; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq != std::string::npos) {
+                    const std::string k = to_lower(tokens[i].substr(0u, eq));
+                    const std::string vstr = tokens[i].substr(eq + 1u);
+                    double v = 0.0;
+                    if (auto d = eval_value(line.line_no, vstr, local_params, v); !d.ok()) return d;
+                    if (k == "f2") disto.freq2_hz = v;
+                    else if (k == "amp" || k == "a") disto.input_amplitude = v;
+                }
+            }
+            state.analyses.push_back(std::move(disto));
+        } else if (cmd == ".envelope" || cmd == ".env") {
+            /* .ENVELOPE <f_carrier_hz> <step_s> <stop_s> [H=5] */
+            if (tokens.size() < 4u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument,
+                                ".ENVELOPE requires <f_carrier_hz> <step_s> <stop_s> [H=5]");
+            }
+            EnvelopeCommand env{};
+            if (auto d = eval_value(line.line_no, tokens[1], local_params, env.carrier_hz); !d.ok()) return d;
+            if (auto d = eval_value(line.line_no, tokens[2], local_params, env.step_s); !d.ok()) return d;
+            if (auto d = eval_value(line.line_no, tokens[3], local_params, env.stop_s); !d.ok()) return d;
+            for (std::size_t i = 4u; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                const std::string vstr = (eq == std::string::npos) ? tokens[i] : tokens[i].substr(eq + 1u);
+                double h_val = 5.0;
+                if (auto d = eval_value(line.line_no, vstr, local_params, h_val); !d.ok()) return d;
+                env.harmonics = static_cast<std::size_t>(std::max(1.0, std::round(h_val)));
+            }
+            state.analyses.push_back(std::move(env));
+        } else if (cmd == ".qpss") {
+            /* .QPSS <f1_hz> <f2_hz> [H1=3] [H2=3] */
+            if (tokens.size() < 3u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument,
+                                ".QPSS requires <f1_hz> <f2_hz> [H1=3] [H2=3]");
+            }
+            QpssCommand qpss{};
+            if (auto d = eval_value(line.line_no, tokens[1], local_params, qpss.freq1_hz); !d.ok()) return d;
+            if (auto d = eval_value(line.line_no, tokens[2], local_params, qpss.freq2_hz); !d.ok()) return d;
+            for (std::size_t i = 3u; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq != std::string::npos) {
+                    const std::string k = to_lower(tokens[i].substr(0u, eq));
+                    const std::string vstr = tokens[i].substr(eq + 1u);
+                    double hv = 3.0;
+                    if (auto d = eval_value(line.line_no, vstr, local_params, hv); !d.ok()) return d;
+                    const std::size_t h_u = static_cast<std::size_t>(std::max(1.0, std::round(hv)));
+                    if (k == "h1") qpss.harmonics1 = h_u;
+                    else if (k == "h2") qpss.harmonics2 = h_u;
+                }
+            }
+            state.analyses.push_back(std::move(qpss));
         } else if (cmd == ".temp") {
             if (tokens.size() < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".TEMP requires temperature in Celsius");
