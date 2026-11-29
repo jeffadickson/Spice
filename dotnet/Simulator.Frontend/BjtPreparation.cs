@@ -114,6 +114,11 @@ internal static class BjtPreparation
     // Aliases represent the same parameter and must share duplicate detection.
     private static string CanonicalName(string name)=>name.ToUpperInvariant() switch
     {
+        // Legacy Berkeley aliases denote the same junction parameters and units.
+        "PE"=>"VJE",
+        "ME"=>"MJE",
+        "PC"=>"VJC",
+        "MC"=>"MJC",
         "CCS" or "CSUB"=>"CJS",
         "PS"=>"VJS",
         "VA"=>"VAF",

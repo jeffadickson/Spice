@@ -1,3 +1,24 @@
+# Current fifty-deck checkpoint — 2026-11-29
+
+Continue the fifty-original task inline: 2/50 newly agreeing, 48 open.
+Reconciled202-input replay:50agree43executed-not-qualified3execution-failed106prep-refused;0prior-agreement regressions. Retain120s exhausted first chunk and29-identity completed continuation; no new gain. Read
+legacy-bjt-junction-results.md and evidence/legacy-bjt-junction-review.json.
+RTL inverter now executes DC and transient on Faer, but both disagree (up to
+3.53mV DC, 0.337V transient); LU fails both operations. Schmitt still refuses
+Q1 OFF. RSpice upstream fails RTL DC with3 mismatches, passes Schmitt transient;
+its observer/comparator scope differs. Do not count either as agreeing.
+PE/ME/PC/MC aliases and literal obsolete LVLCOD omissions are implemented;
+physical companions and alias collisions remain atomic refusals. No model
+physics change or tolerance relaxation was made. Native authored LU/Faer
+NPN/PNP DC/AC/transient checks pass; those refined fixtures are not originals.
+Frontend1200pass45skip; syntax563pass1skip; focused46pass0skip; FsCheck64 replay
+3841,20261129; StrictDoc141/688. Eight alias-span Stryker mutants killed; broader
+pre-filter3192compile-error3633ignored retained, not a full-library score.
+Intel15routine+UHD630FP64 pass; affected whole decks/GPU remain unqualified.
+All raw artifacts E:/Artifacts/Spice-fifty-next-20261129T043637Z. Preserve the
+frozen terminal4411 epoch, canonical main and unrelated timeout evidence.
+
+---
 # Current mutation handoff — 2026-11-29
 
 The frozen 4,411-candidate epoch is terminal and must not be resumed or replaced.

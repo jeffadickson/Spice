@@ -1,0 +1,567 @@
+{
+  "coverage": [
+    {
+      "class": "Simulator.Syntax.DeclarationExtraction",
+      "file": "Simulator.Syntax/DeclarationExtraction.cs",
+      "total_lines": 258,
+      "covered_lines": 186,
+      "tool_line_rate": "0.7209",
+      "covered_branches": 232,
+      "total_branches": 446,
+      "tool_branch_rate": "0.5201"
+    },
+    {
+      "class": "Simulator.Frontend.PreparedBjt",
+      "file": "Simulator.Frontend/BjtPreparation.cs",
+      "total_lines": 41,
+      "covered_lines": 40,
+      "tool_line_rate": "0.9756",
+      "covered_branches": 57,
+      "total_branches": 64,
+      "tool_branch_rate": "0.8906000000000001"
+    },
+    {
+      "class": "Simulator.Frontend.BjtPreparation",
+      "file": "Simulator.Frontend/BjtPreparation.cs",
+      "total_lines": 57,
+      "covered_lines": 54,
+      "tool_line_rate": "0.9473",
+      "covered_branches": 128,
+      "total_branches": 146,
+      "tool_branch_rate": "0.8767"
+    }
+  ],
+  "lu": [
+    {
+      "status": "requested_execution_failed",
+      "path": "tests/ngspice/general/rtlinv.cir"
+    },
+    {
+      "status": "requested_preparation_refused",
+      "path": "tests/ngspice/general/schmitt.cir"
+    }
+  ],
+  "campaign_remaining": 48,
+  "mutation": {
+    "native_ignored": 3633,
+    "limitations": "Broad pre-filter compilation generated safe-mode compile errors outside the selected character span; not a full-library score. First bootstrap failed on missing pinned ANTLR jar; retained separately. No runaway intervention.",
+    "targeted_killed": 8,
+    "tool": "Stryker.NET 4.16.0",
+    "native_compile_error": 3192,
+    "killed": [
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 118,
+            "column": 9
+          },
+          "end": {
+            "line": 118,
+            "column": 13
+          }
+        },
+        "id": "574",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      },
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 118,
+            "column": 15
+          },
+          "end": {
+            "line": 118,
+            "column": 20
+          }
+        },
+        "id": "575",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      },
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 119,
+            "column": 9
+          },
+          "end": {
+            "line": 119,
+            "column": 13
+          }
+        },
+        "id": "576",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      },
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 119,
+            "column": 15
+          },
+          "end": {
+            "line": 119,
+            "column": 20
+          }
+        },
+        "id": "577",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      },
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 120,
+            "column": 9
+          },
+          "end": {
+            "line": 120,
+            "column": 13
+          }
+        },
+        "id": "578",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      },
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 120,
+            "column": 15
+          },
+          "end": {
+            "line": 120,
+            "column": 20
+          }
+        },
+        "id": "579",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      },
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 121,
+            "column": 9
+          },
+          "end": {
+            "line": 121,
+            "column": 13
+          }
+        },
+        "id": "580",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      },
+      {
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 121,
+            "column": 15
+          },
+          "end": {
+            "line": 121,
+            "column": 20
+          }
+        },
+        "id": "581",
+        "file": "E:\\Artifacts\\Spice-fifty-next-20261129T043637Z\\mutation-source\\dotnet\\Simulator.Frontend\\BjtPreparation.cs"
+      }
+    ],
+    "native_generated": 6833,
+    "mutation_source_sha256": "FBE908B6C20FCE192FA5F91D86AEF6EB215EFB83260B835518B5353D2DF97D7F",
+    "source_correspondence": "Equivalent after CRLF/LF and trailing-blank normalization; exact replay-source hash retained.",
+    "declaration_option_mutation_coverage": "LVLCOD classifier was exercised by positive/negative and regression tests, not a targeted mutation replay."
+  },
+  "base_commit": "54f23c9dc5053e52b818b7dc0c2365c181fbc61f",
+  "engine_features": [
+    "intel-opencl"
+  ],
+  "artifact": "E:/Artifacts/Spice-fifty-next-20261129T043637Z",
+  "campaign_target": 50,
+  "new_original_agreements": 0,
+  "requirements": [
+    "FRONTEND-BJT-JUNCTION-ALIASES-001",
+    "FRONTEND-LEGACY-LVLCOD-001"
+  ],
+  "rspice": [
+    {
+      "mismatches": 3,
+      "error": "3 reference mismatch(es)",
+      "scope": "ngspice",
+      "state": "failed",
+      "upstream_pass": false,
+      "analysis": "DC Sweep",
+      "process_elapsed_seconds": 1.0308981,
+      "reference": "fresh ngspice, original numerical controls; no grid locking",
+      "bounds": {
+        "relative": 0.0001,
+        "absolute": 1E-09
+      },
+      "input_sha256": "efb524624f7c96d1f8b05ac8428afd4f0462c65791801f1b5cd8019e5e9471f4",
+      "path": "tests/ngspice/general/rtlinv.cir",
+      "source_unchanged": true
+    },
+    {
+      "mismatches": 0,
+      "error": null,
+      "scope": "ngspice",
+      "state": "passed_upstream_comparison",
+      "upstream_pass": true,
+      "analysis": "Transient",
+      "process_elapsed_seconds": 0.5709425,
+      "reference": "fresh ngspice, original numerical controls; no grid locking",
+      "bounds": {
+        "relative": 0.0001,
+        "absolute": 1E-09
+      },
+      "input_sha256": "717ed64c128733509d96238d4a997d1d6408420ba1f02baeaa9349127096e297",
+      "path": "tests/ngspice/general/schmitt.cir",
+      "source_unchanged": true
+    }
+  ],
+  "faer": [
+    {
+      "operations": [
+        {
+          "comparison": {
+            "status": "numerical_disagreement",
+            "observables": [
+              {
+                "engine_signal": "v(n2)",
+                "native_signal": "v(1)",
+                "unit": "V",
+                "points": 101,
+                "failed": 0,
+                "maximum_absolute_error": 5.329070518200751E-15,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n3)",
+                "native_signal": "v(2)",
+                "unit": "V",
+                "points": 101,
+                "failed": 0,
+                "maximum_absolute_error": 3.6703885084143906E-05,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n4)",
+                "native_signal": "v(3)",
+                "unit": "V",
+                "points": 101,
+                "failed": 3,
+                "maximum_absolute_error": 0.00018009599146129318,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n5)",
+                "native_signal": "v(4)",
+                "unit": "V",
+                "points": 101,
+                "failed": 6,
+                "maximum_absolute_error": 0.0007122819887424026,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n6)",
+                "native_signal": "v(5)",
+                "unit": "V",
+                "points": 101,
+                "failed": 6,
+                "maximum_absolute_error": 0.0035293462287979693,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n1)",
+                "native_signal": "v(6)",
+                "unit": "V",
+                "points": 101,
+                "failed": 0,
+                "maximum_absolute_error": 0,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e0)",
+                "native_signal": "i(vcc)",
+                "unit": "A",
+                "points": 101,
+                "failed": 3,
+                "maximum_absolute_error": 3.5896408877265917E-06,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e1)",
+                "native_signal": "i(vin)",
+                "unit": "A",
+                "points": 101,
+                "failed": 2,
+                "maximum_absolute_error": 3.6703885083809267E-09,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              }
+            ],
+            "gaps": [],
+            "excluded_startup_samples": 0,
+            "coordinate_policy": "original_requested_coordinates_v1",
+            "engine_samples_retained": null,
+            "analytical_reference": null,
+            "agreed": false
+          },
+          "status": "numerical_disagreement",
+          "kind": "dc"
+        },
+        {
+          "comparison": {
+            "status": "numerical_disagreement",
+            "observables": [
+              {
+                "engine_signal": "v(n2)",
+                "native_signal": "v(1)",
+                "unit": "V",
+                "points": 125,
+                "failed": 0,
+                "maximum_absolute_error": 7.105427357601002E-15,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n3)",
+                "native_signal": "v(2)",
+                "unit": "V",
+                "points": 125,
+                "failed": 84,
+                "maximum_absolute_error": 0.21506429632527124,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n4)",
+                "native_signal": "v(3)",
+                "unit": "V",
+                "points": 125,
+                "failed": 115,
+                "maximum_absolute_error": 0.3368772138219285,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n5)",
+                "native_signal": "v(4)",
+                "unit": "V",
+                "points": 125,
+                "failed": 85,
+                "maximum_absolute_error": 0.012835020835728739,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n6)",
+                "native_signal": "v(5)",
+                "unit": "V",
+                "points": 125,
+                "failed": 111,
+                "maximum_absolute_error": 0.11344600114275716,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "v(n1)",
+                "native_signal": "v(6)",
+                "unit": "V",
+                "points": 125,
+                "failed": 0,
+                "maximum_absolute_error": 0,
+                "absolute_tolerance": 1E-06,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e0)",
+                "native_signal": "i(vcc)",
+                "unit": "A",
+                "points": 125,
+                "failed": 104,
+                "maximum_absolute_error": 0.0003362878955974107,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              },
+              {
+                "engine_signal": "i(e1)",
+                "native_signal": "i(vin)",
+                "unit": "A",
+                "points": 125,
+                "failed": 74,
+                "maximum_absolute_error": 2.1506429632527112E-05,
+                "absolute_tolerance": 1E-09,
+                "relative_tolerance": 0.0001
+              }
+            ],
+            "gaps": [],
+            "excluded_startup_samples": 0,
+            "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+            "engine_samples_retained": 101,
+            "analytical_reference": null,
+            "agreed": false
+          },
+          "status": "numerical_disagreement",
+          "kind": "tran"
+        }
+      ],
+      "path": "tests/ngspice/general/rtlinv.cir",
+      "status": "requested_executed_not_fully_qualified",
+      "input_sha256": "efb524624f7c96d1f8b05ac8428afd4f0462c65791801f1b5cd8019e5e9471f4",
+      "diagnostics": []
+    },
+    {
+      "operations": [],
+      "path": "tests/ngspice/general/schmitt.cir",
+      "status": "requested_preparation_refused",
+      "input_sha256": "717ed64c128733509d96238d4a997d1d6408420ba1f02baeaa9349127096e297",
+      "diagnostics": [
+        "unsupported_bjt_profile"
+      ]
+    }
+  ],
+  "timing": {
+    "rspice_includes_reference_and_comparison_seconds": [
+      1.0308981,
+      0.5709425
+    ],
+    "comparable_speed_claim": false,
+    "ours_qualification_two_decks_seconds": 9.051764
+  },
+  "limitations": [
+    "No fifty-deck completion; no new strict agreement.",
+    "Authored NPN/PNP fixtures use refined native controls, not stock-default original-deck qualification.",
+    "No new Rust line/branch coverage, Linux or whole-deck Intel qualification.",
+    "RTL inverter transient disagreement remains up to 0.337 V; LU fails both operations; Schmitt retains OFF preparation blocker.",
+    "Prior baseline contained two stale expected retry-floor assertions; corrected tests to documented 1e9 policy without changing runtime tolerances.",
+    "No new long fuzz campaign.",
+    "RSpice upstream comparator scope differs from the complete mapped-observer comparator."
+  ],
+  "engine_sha256": "A49331BD578DD2CDAD27AFF5F0392BD2F11E7CBF1D5EEBF3D6AE92DB45695D05",
+  "source_hashes": {
+    "dotnet/Simulator.Frontend.Tests/RequestedAnalysisTests.cs": "E9BFF9D9AEDCCF089B834A916F2BCCD43BEBC3528CB3CF22FBCF5BA15520D953",
+    "dotnet/Simulator.Frontend.Tests/BjtNativeOracleIntegration.cs": "E2EE5B8315381614E848B155567237CD3FA979C69A35DF43C5BDA7D28479E921",
+    "dotnet/Simulator.Syntax/DeclarationExtraction.cs": "BD91D3093695BF42029D070674655B2F413D77159813AA9CD5D8250CA0A21122",
+    "dotnet/Simulator.Frontend/BjtPreparation.cs": "7B60A9380B828FCAE4DBF8ABC60D522C5848BFB9B361BD9FFCDE0306EF950BCB",
+    "dotnet/Simulator.Frontend.Tests/LegacyBjtJunctionTests.cs": "F9A67EFA58C345D54708C614894691B1D8B6511E9F84346CAFB9A535FD30EDD1"
+  },
+  "new_original_executions": 1,
+  "native_source_matches_qualified_manifest": true,
+  "campaign_new_agreeing": 2,
+  "engine_profile": "release",
+  "verification": {
+    "intel": {
+      "whole_affected_decks_not_qualified": true,
+      "fp64_probe_passed": true,
+      "device": "Intel UHD Graphics 630",
+      "routine_passed": 15
+    },
+    "red": {
+      "failed": 5,
+      "passed": 12
+    },
+    "strictdoc": {
+      "unique_uids": 688,
+      "documents": 141
+    },
+    "frontend_regression": {
+      "skipped": 45,
+      "failed": 0,
+      "passed": 1200
+    },
+    "syntax_regression": {
+      "skipped": 1,
+      "failed": 0,
+      "passed": 563
+    },
+    "focused_final": {
+      "skipped": 0,
+      "failed": 0,
+      "property_replay": "3841,20261129",
+      "passed": 46,
+      "property_cases": 64
+    }
+  },
+  "runtime_hashes": {
+    "Simulator.Syntax": "A88826C7436DA4C249F65C8A05286325875EF4C06FF893FECA419FB1CCAE1D5E",
+    "Simulator.RequestedQualification": "75FA0E0BA6B5A076F3773438A452A9D62A3C79B644D65A622A354AED6CBDA4DB",
+    "Simulator.Frontend": "D391184FBCB5323297810BC5009C4D9A048970EBC805FECFD31ADB4DE5FBD77D",
+    "Simulator.Client": "3689F0FE0799CEFA9DBC8A0D7AFFB30D729ECCC63A3A6135F59346D4855C672F",
+    "Simulator.Frontend.Tests": "1071DCA38A40D92C8A2D17696B0A65FC318E919A757B66B92472A7FBDC918669"
+  },
+  "ngspice_sha256": "12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F",
+  "tested_dirty_overlay": true,
+  "raw_schmitt_blocker": {
+    "range": {
+      "Start": 360,
+      "Length": 17,
+      "Line": 20,
+      "Column": 1
+    },
+    "code": "unsupported_bjt_profile",
+    "line": "q1 3 2 4 qstd off"
+  },
+  "mutation_scope_verification": "Native report source normalizes to current source; all eight Killed mutants are on alias lines118-121; zero CompileError locations overlap those lines.",
+  "commands": [
+    "dotnet test dotnet/Simulator.Frontend.Tests --artifacts-path <run>/build --filter FullyQualifiedName~LegacyBjtJunctionTests (red, then green)",
+    "dotnet test dotnet/Simulator.Frontend.Tests --artifacts-path <run>/build --collect:\"XPlat Code Coverage\" --filter \"FullyQualifiedName~Legacy_junction_names|FullyQualifiedName~LegacyBjtJunctionTests|FullyQualifiedName~Signed_collector_and_base|FullyQualifiedName~AccountingOptionTests\"",
+    "dotnet test dotnet/Simulator.Frontend.Tests --artifacts-path <run>/build (full default regression)",
+    "dotnet test dotnet/Simulator.Syntax.Tests --artifacts-path <run>/build",
+    "dotnet <pinned4.16.0>/Stryker.CLI.dll --config-file aliases-stryker.json --test-project dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --output <run>/stryker-aliases-v2 (isolated snapshot)",
+    "scripts/Test-IntelCircuits.ps1 -Provider <trusted-native-v7>/spice_intel_opencl.dll -ArtifactRoot <run> -TargetDirectory <existing-qualified-target>",
+    "scripts/Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot <run>",
+    "<run>/Run-Affected.ps1 -Backend faer -Output affected-faer",
+    "<run>/Run-Affected.ps1 -Backend lu -Output affected-lu",
+    "scripts/Compare-RSpiceDecks.ps1 -Checkout <checkout> -Corpus <pinned-source> -Runner <pinned-runner> -Ngspice <oracle> -Inventory <run>/inventory.json -OutputDirectory <run>/rspice",
+    "StrictDoc SDReader: parse all141 docs/*.sdoc and assert688 distinct UIDs"
+  ],
+  "full_corpus": {
+    "regressions": [],
+    "input_count": 202,
+    "state": "completed_reconciled_chunks",
+    "chunks": {
+      "first": {
+        "state": "budget_exhausted",
+        "path": "E:/Artifacts/Spice-fifty-next-20261129T043637Z/full-faer/summary.json",
+        "sha256": "F9D6F4C9F16A783F74B97605C30BFDC3F8B50117C04F7789FCBA252C8214863C"
+      },
+      "second": {
+        "state": "completed_with_results",
+        "path": "E:/Artifacts/Spice-fifty-next-20261129T043637Z/full-faer-remaining-v2/summary.json",
+        "sha256": "CAFE205FFFC245A485BCFB509560A60EB157A1EB87F5E97DB73C009A3D3DBE98"
+      }
+    },
+    "counts": [
+      {
+        "count": 50,
+        "status": "all_individual_requested_analyses_agreed"
+      },
+      {
+        "count": 43,
+        "status": "requested_executed_not_fully_qualified"
+      },
+      {
+        "count": 3,
+        "status": "requested_execution_failed"
+      },
+      {
+        "count": 106,
+        "status": "requested_preparation_refused"
+      }
+    ],
+    "sha256": "D06D52215564094BC61D1DD42B9293809BE2210E37AC199BA4648A50AD2546A9",
+    "new_agreements": [],
+    "scope": "First chunk retained budget exhaustion; second supersedes only29 explicitly unfinished original identities including1 unfinished reference. Comparison is against unchanged prior202 identities and bounds."
+  }
+}

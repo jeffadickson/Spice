@@ -53,7 +53,7 @@ public sealed class RequestedAnalysisTests
   Assert.Equal(.1,options.MaxStepS);
   if(adaptive){
    var policy=Assert.IsType<AdaptiveOptions>(options.Adaptive);
-   Assert.Equal(new AdaptiveOptions(1e-7,1e-9,1e-9,.1/1e6,4*options.MaxSteps),policy);
+   Assert.Equal(new AdaptiveOptions(1e-7,1e-9,1e-9,.1/1e9,4*options.MaxSteps),policy);
   }else Assert.Null(options.Adaptive);
  }
  [Theory]

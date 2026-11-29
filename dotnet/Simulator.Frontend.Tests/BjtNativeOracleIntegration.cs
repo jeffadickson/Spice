@@ -10,7 +10,15 @@ public sealed class BjtNativeOracleIntegration
 {
  [BjtOracleTheory][InlineData("lu",false,false)][InlineData("faer",false,false)][InlineData("lu",true,false)][InlineData("faer",true,false)]
  [InlineData("lu",false,true)][InlineData("faer",false,true)][InlineData("lu",true,true)][InlineData("faer",true,true)]
- public async Task Generated_Ebers_Moll_NPN_and_PNP_match_independent_native_reference(string backend,bool substrateCharge,bool early)
+ public Task Generated_Ebers_Moll_NPN_and_PNP_match_independent_native_reference(string backend,bool substrateCharge,bool early)
+  => Verify(backend,substrateCharge,early,false);
+
+ [BjtOracleTheory][InlineData("lu")][InlineData("faer")]
+ public Task Legacy_junction_names_match_native_DC_AC_and_transient(string backend)
+  => Verify(backend,true,true,true);
+
+ // Alias cases retain the same independent numerical checks and physical loads.
+ private static async Task Verify(string backend,bool substrateCharge,bool early,bool aliases)
  {
   var engine=Environment.GetEnvironmentVariable("SPICE_SEMICONDUCTOR_ENGINE")!;var ng=Environment.GetEnvironmentVariable("SPICE_NGSPICE")!;
   var parent=Environment.GetEnvironmentVariable("SPICE_SEMICONDUCTOR_ARTIFACT_ROOT")!;Assert.True(Directory.Exists(parent));
@@ -25,6 +33,8 @@ public sealed class BjtNativeOracleIntegration
    var op=Read(prefix+"-op.txt");var ac=Read(prefix+"-ac.txt");var tr=Read(prefix+"-tran.txt");Assert.True(tr.Length>1000);
    // Each provider is a separate theory case so one provider failure cannot hide the other family.
    {
+    if(aliases)deck=deck.Replace("VJE=.75 MJE=.33","PE=.75 ME=.33").Replace("VJC=.75 MJC=.33","PC=.75 MC=.33");
+    if(aliases){Assert.Contains("PE=.75 ME=.33",deck);Assert.Contains("PC=.75 MC=.33",deck);}
     var prepared=OperatingPointSelection.Select(DeckParser.Parse(deck+".end\n",collectDeclarations:true),backend:backend).Prepared;
     Assert.True(prepared.Success,string.Join(',',prepared.Diagnostics.Select(d=>d.Code)));
     var q=prepared.Origins.Single(o=>o.LocalName=="Q1").WireId;double? coarseError=null;

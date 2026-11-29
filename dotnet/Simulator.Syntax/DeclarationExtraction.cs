@@ -44,6 +44,10 @@ internal sealed class DeclarationExtraction
         return assignment?.referenceName()?.GetText().ToLowerInvariant() switch
         {
             "filetype" => value?.ToLowerInvariant() is "ascii" or "binary",
+            // Obsolete Berkeley code-generation selector: ngspice exposes no
+            // IF_SET handler. Admit only the historical literal levels, as an
+            // explicit omission; expressions and physical companions still refuse.
+            "lvlcod" => value is "0" or "1" or "2",
             // NUMDGT is a display setting. Bound literal precision to the
             // useful round-trip range for binary64 decimal output.
             "numdgt" => int.TryParse(value,System.Globalization.NumberStyles.None,

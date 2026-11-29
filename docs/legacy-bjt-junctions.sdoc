@@ -1,0 +1,39 @@
+[DOCUMENT]
+TITLE: Legacy BJT junction names and obsolete code-generation option
+
+[REQUIREMENT]
+UID: FRONTEND-BJT-JUNCTION-ALIASES-001
+STATUS: Draft
+TITLE: Preserve Berkeley junction aliases through model preparation
+STATEMENT: >>>
+Requested analysis preparation shall map PE, ME, PC and MC to the corresponding
+VJE, MJE, VJC and MJC parameters, with the same units, physical validation and
+case-insensitive duplicate detection. Alias/canonical collisions shall refuse
+atomically. Depletion charge parameters shall reach the ordinary model bridge
+and existing DC, AC and transient execution without introducing another model.
+<<<
+COMMENT: >>>
+Implementation: dotnet/Simulator.Frontend/BjtPreparation.cs.
+Verification: LegacyBjtJunctionTests; BjtNativeOracleIntegration legacy cases;
+evidence/legacy-bjt-junction-review.json. Reference mappings are present in
+ngspice src/spicelib/devices/bjt/bjt.c. Authored reference fixtures do not count
+as newly agreeing original corpus decks. Full Gummel-Poon remains separate.
+<<<
+
+[REQUIREMENT]
+UID: FRONTEND-LEGACY-LVLCOD-001
+STATUS: Draft
+TITLE: Record the obsolete literal code-generation selector as an omission
+STATEMENT: >>>
+Requested selection shall accept literal LVLCOD values 0, 1 and 2 only as an
+explicit nonexecuted option omission. An expression, unsupported value or any
+unknown or unimplemented physical companion on the same card shall retain an
+atomic preparation refusal. Strict unselected lowering shall remain strict.
+<<<
+COMMENT: >>>
+Implementation: dotnet/Simulator.Syntax/DeclarationExtraction.cs.
+Verification: LegacyBjtJunctionTests, existing AccountingOptionTests;
+evidence/legacy-bjt-junction-review.json. ngspice cktsopt.c retains LVLCOD as
+an obsolete integer option without IF_SET; no machine-code generation is
+implemented or claimed. These literal values do not qualify other options.
+<<<
