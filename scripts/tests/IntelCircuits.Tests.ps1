@@ -16,7 +16,11 @@ Describe 'Intel circuit verification orchestration' {
         {& $launcher -Provider $provider -ArtifactRoot $TestDrive -TargetDirectory $target}|Should -Throw '*17*'
         $env:CARGO_TARGET_DIR|Should -Be $old
         $env:TEMP|Should -Be $oldTemp
-        Should -Invoke cargo -Times 1 -Exactly -ParameterFilter {($args -join ' ') -match '--features intel-opencl' -and ($args -join ' ') -match '--test intel_backend'}
+        Should -Invoke cargo -Times 1 -Exactly -ParameterFilter {
+            ($args -join ' ') -match '--features intel-opencl' -and
+            ($args -join ' ') -match '--test intel_backend' -and
+            ($args -join ' ') -match '--test intel_capacitive_ac'
+        }
         $summary=Get-ChildItem -LiteralPath $TestDrive -Directory -Filter 'Spice-intel-circuit-tests-*'|ForEach-Object {Get-Content -LiteralPath (Join-Path $_.FullName 'summary.json') -Raw|ConvertFrom-Json}
         @($summary|Where-Object exit_code -eq 17).Count|Should -Be 1
     }

@@ -28,6 +28,11 @@ std::mutex gate;
 std::string device_identity;
 bool context_ready=false;
 thread_local std::string last_error;
+// Only rejected numerical candidates permit another GPU Krylov formulation.
+// Admission, allocation and OpenCL API failures retain their original failures.
+struct numerical_solve_failure : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
 // Opt-in native lifecycle tracing goes only to stderr, never protocol stdout.
 void phase(const char* label) {if(std::getenv("SPICE_INTEL_TRACE")){std::fprintf(stderr,"intel_opencl phase=%s\n",label);std::fflush(stderr);}}
 
@@ -95,7 +100,7 @@ void check_residual(unsigned n,const double* a,const double* b,const double* x, 
             std::ostringstream detail; detail.precision(17);
             detail<<"GPU original backward-error gate: row="<<i<<" error="<<error<<" residual="<<residual<<" scale="<<scale<<" solution=";
             for(unsigned j=0;j<n;++j) detail<<x[j]<<",";
-            throw std::runtime_error(detail.str());
+            throw numerical_solve_failure(detail.str());
         }
     }
 }
@@ -162,21 +167,31 @@ EXPORT int spice_intel_solve(unsigned n,const double* a,const double* b,double* 
         viennacl::compressed_matrix<double> matrix(n,n,context);
         viennacl::vector<double> load(n,context),solution(n,context);
         viennacl::copy(entries,matrix); viennacl::copy(rhs,load);
-        // General nonsymmetric solve: zero source-constraint diagonals are valid.
-        viennacl::linalg::gmres_tag tag(1e-13,1024,std::min(n,128u));
-        // Use the library's general preconditioned GMRES path. Row-norm
-        // preconditioning is valid for zero diagonal source constraints.
+        // Both formulations are supplied by the same pinned GPU library. Its
+        // preconditioned Householder and unpreconditioned pipelined paths have
+        // complementary breakdowns on source-constrained MNA. Keep the original
+        // physical gate authoritative for both, never an iteration estimate.
         viennacl::linalg::row_scaling<viennacl::compressed_matrix<double>> preconditioner(matrix,viennacl::linalg::row_scaling_tag(2));
-        solution=viennacl::linalg::solve(matrix,load,tag,preconditioner);
-        viennacl::copy(solution,result);
-        for(unsigned i=0;i<n;++i) {
+        auto verified_gpu_solve = [&](bool pipelined) {
+          viennacl::linalg::gmres_tag tag(1e-13,1024,std::min(n,128u));
+          // The previous formulation may have overwritten rhs with a residual.
+          // Restart from the original physical load, not that rejected proposal.
+          for(unsigned i=0;i<n;++i) rhs[i]=b[i]/row_scale[i];
+          viennacl::copy(rhs,load);
+          auto solve_gpu = [&]() {
+            if(pipelined) solution=viennacl::linalg::solve(matrix,load,tag,viennacl::linalg::no_precond());
+            else solution=viennacl::linalg::solve(matrix,load,tag,preconditioner);
+          };
+          phase(pipelined?"gmres_pipelined":"gmres_householder");
+          solve_gpu();
+          viennacl::copy(solution,result);
+          for(unsigned i=0;i<n;++i) {
             result[i]/=column_scale[i];
-            if(!std::isfinite(result[i])) throw std::runtime_error("Nonfinite GPU solution");
-        }
-        // Normwise GMRES convergence is insufficient for mixed-unit MNA rows.
-        // Keep the unchanged physical gate and allow three GPU-solved residual
-        // corrections, never a fallback CPU factorization.
-        for(unsigned correction=0;;++correction) {
+            if(!std::isfinite(result[i])) throw numerical_solve_failure("Nonfinite GPU solution");
+          }
+          // Each formulation has one initial solve and at most three GPU
+          // corrections. An exhausted physical gate still returns failure.
+          for(unsigned correction=0;;++correction) {
             // An exact homogeneous singleton row is an exact zero constraint.
             // Restore it without discarding any nonzero matrix coefficient;
             // every coupled row is still checked after this projection.
@@ -188,22 +203,28 @@ EXPORT int spice_intel_solve(unsigned n,const double* a,const double* b,double* 
             // Leave margin below the public acceptance gate so repeated circuit
             // solves and well-conditioned forward-error checks remain useful.
             try {check_residual(n,a,b,result.data(),1e-12);break;}
-            catch(const std::runtime_error&) {if(correction==3) throw;}
+            catch(const numerical_solve_failure&) {if(correction==3) throw;}
             phase("gpu_residual_refinement");
             for(unsigned i=0;i<n;++i) {
                 double residual=b[i];
                 for(unsigned j=0;j<n;++j) residual=std::fma(-a[i*n+j],result[j],residual);
                 rhs[i]=residual/row_scale[i];
                 if(!std::isfinite(rhs[i]) || (residual!=0 && rhs[i]==0))
-                    throw std::runtime_error("GPU residual scaling overflow/underflow");
+                    throw numerical_solve_failure("GPU residual scaling overflow/underflow");
             }
             viennacl::copy(rhs,load);
-            solution=viennacl::linalg::solve(matrix,load,tag,preconditioner);
+            solve_gpu();
             std::vector<double> delta(n);viennacl::copy(solution,delta);
             for(unsigned i=0;i<n;++i) {
                 result[i]+=delta[i]/column_scale[i];
-                if(!std::isfinite(result[i])) throw std::runtime_error("Nonfinite GPU refined solution");
+                if(!std::isfinite(result[i])) throw numerical_solve_failure("Nonfinite GPU refined solution");
             }
+          }
+        };
+        try { verified_gpu_solve(false); }
+        catch(const numerical_solve_failure&) {
+            phase("gmres_pipelined_recovery");
+            verified_gpu_solve(true);
         }
         phase("solve_verified");
         std::copy(result.begin(),result.end(),output);

@@ -1,0 +1,379 @@
+{
+  "executables": {
+    "engine_sha256": "4c32a4fba3f672169fa5f9f661fadf78418e027c251967ac5916e8171c984c8e",
+    "tests": [
+      {
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-20784408f2f066b6.exe",
+        "sha256": "6bdcf175dd8e16d75ef39804f8ee23df59530feaab6bdfecd6d807211da25ee4",
+        "copy": "E:\\Artifacts\\Spice-intel-capacitive-ac-20261129T215639Z\\baseline-0.exe"
+      },
+      {
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\intel_capacitive_ac-b0eab04abb59a0cf.exe",
+        "sha256": "3268f586d0867b101f2916b557047d7fb7ab783ed2f53a7fc0a9398636e8bb04",
+        "copy": "E:\\Artifacts\\Spice-intel-capacitive-ac-20261129T215639Z\\baseline-1.exe"
+      },
+      {
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-48b20f2cec339174.exe",
+        "sha256": "4555ab79d9c70aab88c867e004c36f6343c3c707f6dc330145ba4739503610c0",
+        "copy": "E:\\Artifacts\\Spice-intel-capacitive-ac-20261129T215639Z\\baseline-2.exe"
+      }
+    ],
+    "features": [
+      "mutation-suite",
+      "intel-opencl"
+    ],
+    "profile": "dev",
+    "engine": "engine-verified.exe",
+    "engine_features": [
+      "intel-opencl"
+    ]
+  },
+  "index_unchanged": {
+    "indexed": 458,
+    "raw_timeout": 12,
+    "raw_missed": 684,
+    "raw_caught": 3660,
+    "outside_index": 226,
+    "raw_pending": 0,
+    "raw_unviable": 55
+  },
+  "provider_build": {
+    "manifest_sha256": "072719a4c6472bc7643b89f0388a0be9d343357cdbbfd9a09996d0dc7f448279",
+    "dependency_headers": 259,
+    "flags": "MSVC /O2 /Ob2 /DNDEBUG /fp:precise /EHsc; no verified SIMD",
+    "configuration": "Release /O2 /fp:precise; OpenCL FP64 GMRES plus owned context-release overlay; no CPU fallback",
+    "abi": 1,
+    "viennacl_pin": "77e9049d5622d46b6801a725917a931eda096f76",
+    "overlay_sha256": "8e3622236e182a0e81584216d2a64c863fed6a07e39413ab18b272cfb8c82123"
+  },
+  "provider_path": "E:\\Artifacts\\Spice-intel-capacitive-ac-20261129T215639Z/provider-fixed/spice_intel_opencl.dll",
+  "raw_root": "E:\\Artifacts\\Spice-intel-capacitive-ac-20261129T215639Z",
+  "rspice": {
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "runner_unchanged": true,
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rows": [
+      {
+        "input_sha256": "0d546459b7866b855c23471e4d0ad29937e23a6a1263fbf13180329fcf3ad1ea",
+        "path": "compat/ngspice/meyer-accumulation-ac.cir",
+        "error": "Reference comparison error: reference output exists but contains no comparable table on axis [\"frequency\"] -- refusing a vacuous pass",
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "source_unchanged": true,
+        "state": "unavailable_reference_comparison",
+        "analysis": "AC",
+        "scope": "repository",
+        "process_elapsed_seconds": 2.9215849,
+        "upstream_pass": false,
+        "mismatches": 0
+      },
+      {
+        "input_sha256": "b8d07bd4b67b443c94930d7a4229340e683630c1b53a6c0e5a6416fba0d14e16",
+        "path": "compat/ngspice/meyer-accumulation-transient.cir",
+        "error": "Reference comparison error: reference output exists but contains no comparable table on axis [\"time\"] -- refusing a vacuous pass",
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "source_unchanged": true,
+        "state": "unavailable_reference_comparison",
+        "analysis": "Transient",
+        "scope": "repository",
+        "process_elapsed_seconds": 0.4607589,
+        "upstream_pass": false,
+        "mismatches": 0
+      }
+    ],
+    "limits": [
+      "Reused pinned-reference executable, not a fresh clean-build attestation.",
+      "Upstream comparator semantics and signal/analysis coverage remain distinct from our full mapped-observer comparator.",
+      "Elapsed includes fresh ngspice reference generation/comparison, so it is not a RSpice solver speed benchmark.",
+      "Skip, expected-unsupported and smoke results are never numerical agreement."
+    ]
+  },
+  "limits": [
+    "One bounded recovery policy; underlying vendor algorithm/driver source-line defect not proved.",
+    "Native ABI1 unchanged, but external module must be rebuilt and explicitly selected before starting a new host.",
+    "No CPU fallback, original corpus gain, universal GPU convergence, release performance, Linux, formal or UI/MCP qualification.",
+    "Initial fixture compile mistake excluded; rejected wholesale pipelined experiment retained.",
+    "Earlier paired runs did not explicitly set a private driver cache; final verification/comparison uses E: cache settings."
+  ],
+  "old_provider_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+  "module_recovery_phases": 16,
+  "source_sha256": "a58b25a5d2690fba085a44ac7e01966039a2f8ef4c50d1c40f8af82902c09bb5",
+  "device": {
+    "fp64_probe": "Six cases plus shape/corruption/NaN checks passed",
+    "name": "Intel UHD Graphics 630",
+    "driver": "31.0.101.2141"
+  },
+  "change": "Native provider bounded verified GPU formulation recovery; no Rust production/ABI/physics/tolerance change",
+  "source_changed": [
+    "native/intel-opencl/solver.cpp",
+    "scripts/Test-IntelCircuits.ps1"
+  ],
+  "rejected_experiment": {
+    "scope": "Controlled alternate existing-library GMRES path; no production source edit",
+    "provider_sha256": "84b6d87f623fc99650e0f32d516fb77e935b41ea698363361fe0b8d6ba443a10",
+    "exit": 101
+  },
+  "timings": {
+    "scope": "Three sequential child-process observations, same three-frequency authored AC. Ours typed JSON dev engine; native original .cir parse/RAW. New GPU context each child, driver/cache state warm; no release ranking or throughput speedup claim. RSpice comparisons unavailable.",
+    "rows": [
+      {
+        "backend": "lu",
+        "iteration": 0,
+        "elapsed_ms": 21.09,
+        "passed_execution": true
+      },
+      {
+        "backend": "faer",
+        "iteration": 0,
+        "elapsed_ms": 20.0353,
+        "passed_execution": true
+      },
+      {
+        "backend": "intel",
+        "iteration": 0,
+        "elapsed_ms": 1487.8743000000002,
+        "passed_execution": true
+      },
+      {
+        "backend": "ngspice",
+        "iteration": 0,
+        "elapsed_ms": 74.5177,
+        "passed_execution": true
+      },
+      {
+        "backend": "lu",
+        "iteration": 1,
+        "elapsed_ms": 18.8759,
+        "passed_execution": true
+      },
+      {
+        "backend": "faer",
+        "iteration": 1,
+        "elapsed_ms": 17.679000000000002,
+        "passed_execution": true
+      },
+      {
+        "backend": "intel",
+        "iteration": 1,
+        "elapsed_ms": 1542.1765,
+        "passed_execution": true
+      },
+      {
+        "backend": "ngspice",
+        "iteration": 1,
+        "elapsed_ms": 80.6144,
+        "passed_execution": true
+      },
+      {
+        "backend": "lu",
+        "iteration": 2,
+        "elapsed_ms": 17.8782,
+        "passed_execution": true
+      },
+      {
+        "backend": "faer",
+        "iteration": 2,
+        "elapsed_ms": 30.5828,
+        "passed_execution": true
+      },
+      {
+        "backend": "intel",
+        "iteration": 2,
+        "elapsed_ms": 1759.8635,
+        "passed_execution": true
+      },
+      {
+        "backend": "ngspice",
+        "iteration": 2,
+        "elapsed_ms": 76.309,
+        "passed_execution": true
+      }
+    ]
+  },
+  "paired": {
+    "engine_sha256": "b60337ea98cec42cd942e5495aaf4aa1ed8d7e99e8fd89f70a8e1aa9e2b499e5",
+    "test_sha256": "04317870fee13a56ed7d0857f1f2be9b780ed227e3646b2ab08fa7cb905efe36",
+    "old_exit": 101,
+    "fixed_exit": 0,
+    "same_executable_both_modules": true
+  },
+  "source_base": "d0742ef5226aa5a3e95a58a5988fd787637827ad",
+  "tests": {
+    "property_cases": 16,
+    "pester_fail": 0,
+    "routine": 16,
+    "property_seed": 2026112914,
+    "coverage_environment_seed": 88320261103,
+    "pester_red": {
+      "passed": 3,
+      "scope": "Red orchestration contract: new GPU reactive fixture must be dispatched",
+      "failed": 1,
+      "skipped": 0
+    },
+    "full_library": 63,
+    "full_aggregate_pass": 790,
+    "new_standalone": 1,
+    "broad_seed": 2026112930,
+    "pester_pass": 4,
+    "full_aggregate_ignored": 7,
+    "overlap": "New standalone also executes in routine; counts are not unique definitions"
+  },
+  "coverage": {
+    "rust_adapter": {
+      "lines": {
+        "count": 87,
+        "covered": 72,
+        "percent": 82.75862068965517
+      },
+      "sha256": "c8e4fa62b18301793561c4d02b7867e5fa483d0985a7dc6a88377a6d16f8142e",
+      "file": "src/backend_intel.rs"
+    },
+    "native_cpp_lines": null,
+    "native_cpp_branches": null,
+    "limits": [
+      "Rust core only through named integration; native C++/main/vendor/other scopes not measured.",
+      "Installed deprecated native coverage entry point inspected only; no native coverage collection or score claimed.",
+      "Pester counts commands, not branches.",
+      "No qualified native C++ mutation framework, new Stryker or long-fuzz run. Paired old-module failures are regression controls, not a mutation score."
+    ],
+    "rust_branches": null,
+    "pester_commands": {
+      "total": 73,
+      "covered": 67
+    }
+  },
+  "provider_sha256": "ad5e95637c348b830cefc5f83651afac1afcab7bfe1f5b67b60e639022e03c57",
+  "comparisons": {
+    "scope": "Authored deep accumulation, explicit physically initialized transient history. Eight mapped native terminal signals and separately analytical zero channel-conduction observable. No missing-data substitution, coordinate omissions or extrapolation; original-deck gain zero.",
+    "rows": [
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 24,
+        "maximum_complex_or_scalar_error": 3.3881317890172014E-21,
+        "backend": "lu",
+        "kind": "ac",
+        "retained_samples": 3,
+        "native_points": 3,
+        "derived_channel_cutoff_checks": 3
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 24,
+        "maximum_complex_or_scalar_error": 3.3881317890172014E-21,
+        "backend": "faer",
+        "kind": "ac",
+        "retained_samples": 3,
+        "native_points": 3,
+        "derived_channel_cutoff_checks": 3
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 24,
+        "maximum_complex_or_scalar_error": 1.0164395367051604E-20,
+        "backend": "intel",
+        "kind": "ac",
+        "retained_samples": 3,
+        "native_points": 3,
+        "derived_channel_cutoff_checks": 3
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 24,
+        "maximum_complex_or_scalar_error": 3.3881317890172014E-21,
+        "backend": "lu",
+        "kind": "ac-linear",
+        "retained_samples": 3,
+        "native_points": 3,
+        "derived_channel_cutoff_checks": 0
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 24,
+        "maximum_complex_or_scalar_error": 3.3881317890172014E-21,
+        "backend": "faer",
+        "kind": "ac-linear",
+        "retained_samples": 3,
+        "native_points": 3,
+        "derived_channel_cutoff_checks": 0
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 24,
+        "maximum_complex_or_scalar_error": 1.0164395367051604E-20,
+        "backend": "intel",
+        "kind": "ac-linear",
+        "retained_samples": 3,
+        "native_points": 3,
+        "derived_channel_cutoff_checks": 0
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 160,
+        "maximum_complex_or_scalar_error": 1.0143111394203541E-12,
+        "backend": "lu",
+        "kind": "transient",
+        "retained_samples": 5,
+        "native_points": 20,
+        "derived_channel_cutoff_checks": 5
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 160,
+        "maximum_complex_or_scalar_error": 1.0143111394203541E-12,
+        "backend": "faer",
+        "kind": "transient",
+        "retained_samples": 5,
+        "native_points": 20,
+        "derived_channel_cutoff_checks": 5
+      },
+      {
+        "failed": 0,
+        "status": "agreed",
+        "checks": 160,
+        "maximum_complex_or_scalar_error": 1.0143111394203541E-12,
+        "backend": "intel",
+        "kind": "transient",
+        "retained_samples": 5,
+        "native_points": 20,
+        "derived_channel_cutoff_checks": 5
+      }
+    ]
+  },
+  "strictdoc": "155 documents; 712 unique UIDs; parsed",
+  "frozen_revalidation": {
+    "verified_inputs": 293,
+    "clean": true,
+    "manifests_and_helper_verified": true,
+    "pin": "30a5a9aab91effadefb3f0860b408b1269eb7dff"
+  },
+  "commands": [
+    "Build-IntelProvider.ps1 -ViennaClRoot <pinned root> -OutputDirectory <fresh E: provider>",
+    "cargo test --manifest-path <verified>/Cargo.toml --locked --offline --features mutation-suite,intel-opencl --lib --test mutation_suite --test intel_capacitive_ac",
+    "Test-IntelCircuits.ps1 -Provider <fixed DLL> -ArtifactRoot <run> -TargetDirectory <ordinary target>",
+    "Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot <run>",
+    "Measure-RustIntegrationCoverage.ps1 -Repository <verified> -TargetDirectory <ordinary target> -Output <run>/coverage -Test intel_capacitive_ac -Features intel-opencl -AdditionalCrates num_complex,spice_intel_host -WorkingDirectory <run>",
+    "Invoke-Pester using source script plus launcher-only JaCoCo command coverage; see pester-green.json",
+    "Compare.ps1 -Run <run>, eight mapped native terminals and separate analytical cutoff channel observable"
+  ],
+  "input_hashes": {
+    "tests/intel_capacitive_ac.rs": "8e8f22ad5c436b8e6e86e5980e5573b5eb96b95b64863daec5ba3f8a6c4ff318",
+    "scripts/Test-IntelCircuits.ps1": "3a611e4bd2450a87dd842b9858a82b43bbe0993d1d83aecdfa0a4aca054dde12",
+    "scripts/tests/IntelCircuits.Tests.ps1": "787a0d881f3321365e2ac0d4c9fe173cea542c1b0d60be13cd1008ca1c89d006",
+    "native/intel-opencl/solver.cpp": "a58b25a5d2690fba085a44ac7e01966039a2f8ef4c50d1c40f8af82902c09bb5"
+  }
+}

@@ -1,5 +1,9 @@
 # MOS1 intrinsic companion contracts
 
+Follow-up: [the native provider correction](intel-capacitive-ac.md) now resolves
+the bounded Intel AC failure below. This document retains the original checkpoint
+observations; its CPU/Meyer evidence and mutation counts are unchanged.
+
 Thirteen exact previously missed Newton mutations are now caught by independent
 Meyer displacement tests. Production newton.rs is unchanged. Every replay builds
 successfully and fails an intended accumulation, depletion, stationary-conductance

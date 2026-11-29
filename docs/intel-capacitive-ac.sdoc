@@ -1,0 +1,16 @@
+[DOCUMENT]
+TITLE: Bounded Intel reactive-MNA convergence recovery
+
+[REQUIREMENT]
+UID: INTEL-GMRES-RECOVERY-001
+STATUS: Draft
+TITLE: Restart a rejected GPU formulation from the original physical system
+STATEMENT: >>>
+The experimental provider may retry a rejected numerical GMRES candidate with the pinned library's pipelined GPU formulation. It shall use at most two formulations, each with one initial solve and at most three residual corrections. The second formulation shall restore the original row-scaled right-hand side and shall not resume from the first formulation's residual or rejected solution. Both formulations shall retain all nonzero matrix coefficients and the original unscaled componentwise acceptance gates. An exhausted candidate shall return explicit failure. Invalid inputs, allocation failures and OpenCL API failures shall not be treated as numerical candidates eligible for this recovery. The adapter shall not substitute a CPU linear solver.
+<<<
+COMMENT: >>>
+Inferred bounded adapter requirement from the reproducible linear-capacitor and MOS accumulation AC failure. Implementation: native/intel-opencl/solver.cpp. Verification: tests/intel_capacitive_ac.rs, scripts/tests/IntelCircuits.Tests.ps1 and the extended scripts/Test-IntelCircuits.ps1. Tests retain independent j*omega*C source currents, complex drives,16Proptest profiles (seed2026112914), existing invalid/singular provider contracts and paired native-module evidence. Finite scenario coverage is not universal convergence or general GPU qualification.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: INTEL-RESIDUAL-001

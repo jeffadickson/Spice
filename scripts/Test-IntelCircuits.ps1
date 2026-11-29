@@ -28,7 +28,7 @@ try {
     $env:SPICE_INTEL_HOST=[IO.Path]::GetFullPath($Provider);$env:CARGO_TARGET_DIR=$TargetDirectory;$env:CARGO_BUILD_JOBS='1';$env:RUST_TEST_THREADS='1'
     $env:TEMP=$output;$env:TMP=$output;$env:VIENNACL_CACHE_PATH=$cache+[IO.Path]::DirectorySeparatorChar;$env:NEO_CACHE_DIR=$cache
     Set-Location -LiteralPath $root
-    cargo test --locked --features intel-opencl --test intel_backend --test providers --test campaign_cli -- --test-threads=1 *> (Join-Path $output 'tests.log')
+    cargo test --locked --features intel-opencl --test intel_backend --test intel_capacitive_ac --test providers --test campaign_cli -- --test-threads=1 *> (Join-Path $output 'tests.log')
     $exit=$LASTEXITCODE
     [ordered]@{exit_code=$exit;provider_sha256=(Get-FileHash -LiteralPath $Provider).Hash.ToLowerInvariant();rustc=(& rustc --version);tests_log=Join-Path $output 'tests.log';scope='Actual Intel real/complex solves, known-solution properties, full divider circuit and bounded CLI lifecycle; not arbitrary deck qualification'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $output 'summary.json')
     Write-Host "Intel circuit test artifacts: $output"

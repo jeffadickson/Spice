@@ -28,11 +28,30 @@ $env:SPICE_INTEL_HOST = Join-Path $native 'spice_intel_opencl.dll'
 & (Join-Path $repository 'scripts/Test-IntelCircuits.ps1') -ArtifactRoot $artifactRoot
 ```
 
-Configure the repository's process-tree resource guard before memory-intensive
-builds/tests. All build, shader-cache, TEMP/TMP and test paths must remain on E:.
+Windows manages ordinary memory/paging; use bounded concurrency and monitor
+mutation workers for actual runaway growth. All build, shader-cache, TEMP/TMP
+and test paths must remain on E:.
 Use `cargo ... --features intel-opencl` and backend `intel` for the optional
 provider; `--intel-device` enumerates metadata without starting a compute context.
 The standalone/schematic UI is not qualified for this provider by these tests.
+
+## Bounded GMRES recovery
+
+The original preconditioned Householder path fails a well-conditioned, purely
+reactive source-constrained AC example. The pinned library's alternative
+unpreconditioned pipelined path solves it, but cannot replace the original path
+universally: it fails the corresponding real DC bias. The adapter therefore
+retains the original path and permits one pipelined GPU attempt only after a
+rejected numerical candidate. Both use the same original-system residual gate;
+each has at most one initial solve and three GPU residual corrections. The
+original scaled RHS is restored before the second formulation. OpenCL/admission
+errors are not converted into numerical recovery. No CPU solver is selected.
+
+Rebuild this DLL and explicitly select its path through `SPICE_INTEL_HOST` to
+use the correction; rebuilding only the Rust engine does not replace an older
+externally loaded provider. `Test-IntelCircuits.ps1` now includes the pure-capacitor
+and MOS accumulation AC regressions and complex-drive properties. See
+`docs/intel-capacitive-ac.md` for actual evidence and qualification limits.
 
 `Build-IntelEngine.ps1` is a diagnostic snapshot path: Cargo builds the library
 graph, then rustc links the normal CLI source into a fresh executable. It avoids

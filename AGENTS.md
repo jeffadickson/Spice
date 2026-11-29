@@ -67,3 +67,26 @@ No original-deck, general charge/energy, speedup, Linux or full model closure.
 Pending mutation memory peak/per-mutant executable hashes remain unavailable.
 Separate c9e0b9d qualifies50additional existing-capability numerical inputs, not50
 repairs; issue67 records them and the original implementation cohort stays2/50.
+
+# Intel reactive AC correction — 2026-11-29
+
+Read docs/intel-capacitive-ac.md/.sdoc and evidence/intel-capacitive-ac.json.
+The Intel AC failure above is now corrected within the tested profile. Do not
+repeat it as open. Native provider retains guarded Householder GMRES and permits
+one verified pipelined GPU recovery from the ORIGINAL RHS; one initial solve plus
+three corrections per formulation, at most two formulations. ABI/physics/gates
+unchanged; no CPU solver selected. Wholesale pipelined replacement failed real
+bias and is retained as a rejected experiment, not qualification.
+Paired same-binary old/new DLL tests fail/pass. Full63library+790aggregate pass,
+7ignored; standalone1 repeats in the extended16-test Intel gate. Proptest16seed
+2026112914; Pester4pass,67/73commands; Rust adapter72/87lines82.76%, branches/native
+C++ unmeasured. Fresh ngspice comparisons208physical checks/backend on LU/Faer/Intel
+plus separately analytical cutoff conduction. RSpice two reference-table gaps are
+unavailable, not passes. Tiny-case Intel median1542ms versus typed CPU19–20ms;
+no speed benefit/release ranking. Raw E:/Artifacts/Spice-intel-capacitive-ac-20261129T215639Z.
+Use the newly built trusted provider via work/intel-provider-current.json (validate
+its hash); old native-v7 remains intentionally unchanged for controls and still
+fails this regression. New host processes must select the new module explicitly.
+Raw4411outcomes and458indexed/226outside-index counts unchanged; no original-deck gain.
+Continue remaining physical/numerical survivor contracts; do not fabricate C++
+mutation/coverage, Linux, UI/MCP, universal convergence or full SPICE qualification.
