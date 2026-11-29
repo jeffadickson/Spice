@@ -1,0 +1,1080 @@
+{
+  "reports": {
+    "rspice": "rspice-fifty/summary.json",
+    "faer": "circuits-faer/summary.json",
+    "intel": "intel-five/summary.json",
+    "lu": "fifty-lu/summary.json"
+  },
+  "engine": {
+    "features": [
+      "mutation-suite",
+      "intel-opencl"
+    ],
+    "baseline_manifest": "E:/Artifacts/Spice-meyer-companion-20261129T200143Z/baseline-executables.json",
+    "sha256": "cc22c2a6fcd82e5481cab0bc53a58e9aa77cd6e81c4252b6acd236f8fea93db7",
+    "profile": "dev",
+    "path": "E:/Artifacts/Spice-meyer-companion-20261129T200143Z/engine.exe"
+  },
+  "rows": [
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "dcddcd235df80bd917e2fed2e432bb0e8a6342ff636146325d011ab3e1b34457",
+      "analyses": [
+        {
+          "comparisons": 3.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_h0_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "1932ff3ba5b85d6b8b1e4dde3efcb13d5826b343420042e033763bd2ed12f3cc",
+      "analyses": [
+        {
+          "comparisons": 3.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_h0.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "e2b3236bcb2a6d749725da9bfdf99da0f5e52f98136bdad4f47390cc6f3ba0ff",
+      "analyses": [
+        {
+          "comparisons": 2.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_202/first.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "dab362dfb37672e7adf81cc191d4c86938d04d591fc54ee73dbfc04752ab9b1d",
+      "analyses": [
+        {
+          "comparisons": 3.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/SOLN_DEP_RES/solDepRes3.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "168ea4a3f5ec2b12b50894b7d5fe79c2f8285a9ac2c46622e1b9a0e0e6590eaa",
+      "analyses": [
+        {
+          "comparisons": 5.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 5
+        }
+      ],
+      "path": "tests/xyce/Netlists/SOLN_DEP_RES/solDepRes.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "d24d36cfb222e52e9a3c3cd916ed59691454bdbf6e093459b0348fc78d8f7e5f",
+      "analyses": [
+        {
+          "comparisons": 2.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_202/first_last.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "595909fe414f438098ae91d81cc9f60acc93fa17faa57d49148138cf1a08d252",
+      "analyses": [
+        {
+          "comparisons": 2.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_202/last.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "efff930e9ea0c7f001972403a4019c9fa12a87f8520f936ca8a9520cf8a01e66",
+      "analyses": [
+        {
+          "comparisons": 4.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 4
+        }
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a0.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "40cc7250e6e61e4cbb9ad7f193965acf30fc28d63f2fbed09f0aaf02235b70da",
+      "analyses": [
+        {
+          "comparisons": 4.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 4
+        }
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a3.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "5bf073973dca5a093867a8d2514f5a0942677783479fd31df0700a19579d2676",
+      "analyses": [
+        {
+          "comparisons": 8.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "op",
+          "observables": 8
+        }
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_451/issue451.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "331ffdf6d13d4a2163b95361da03aff65b85eb71466c02b577c937a8701fc2ba",
+      "analyses": [
+        {
+          "comparisons": 51.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "ac",
+          "observables": 1
+        }
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_543/acExpr1.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "1a36f1c861602871e7053696111cdbf65a2b164f0fab6f5e649e868f98d0a9da",
+      "analyses": [
+        {
+          "comparisons": 15.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_f1.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "f4062ff4b3efeb7cd664cfaaa1034d5b936afee49fdb893c5eb17c7670d3135f",
+      "analyses": [
+        {
+          "comparisons": 15.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_f0.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "11290f953d0088468640e45e3eb0ef1f2652d67bcd81b19a95611669479ea48f",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B8.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "8876953ac49ff12f4e6d8a853900e2ff15eb6569766f07629152e7ffc6543dfa",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B9.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "e7b821ccd6925e1e70d1bdf4e3e8af2cba82c9567b759a038ec9f44a281c237c",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B9_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "681b9feaa3a8321bcac5228b975fbad888f2194760f40d82eda835382415aea9",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B7.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "e17d0119cd5305f509f60caf4582cd489bf0b50909b1a8d197a90de0aab3b3f7",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B7_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "8c1b0c33e2d1092e95758fd9a92331d6cde3fd8afd4bfa894960e0c34ac9ef1b",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B6.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "d31adecbb177ddca05163dae7a1ab959d113bcca08d65501b05db2157f60cb60",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B6_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "2343372ef4f443f4cf23e21cc9177d7271d716d277a778bb3c73b39cbba7f80e",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B5.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "5e1630071f0c6d622cba0c514f3fa94d7462d0f1a58eb5bb5d4fe65d08d4c03a",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B5_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "aabe7a29f78b942eb46ace13eccfaf59782110a350ded96f23a2e1fe5e729367",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B8_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "f39d4f4ffe749be68aac31d5d0a5519e3b825d9ac58ab8929381d7594f6f5529",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B2.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "5e24921ed7c706fa3f09ad6504f3db5bce9bbe14f582f8e60af1817ad2a27272",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B1.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "e336b257078f3454e6c9295f2a32909e0860de4e8d02097a2a8ab681d49632ff",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A8.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "b36264146970c71b57be5608c7babc57270224b01814ef2d8abfda5b23cc72fe",
+      "analyses": [
+        {
+          "comparisons": 18.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B0.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "6caaa99f225eba90cf9d425ed392234d3b1a53c3044b5f35125ac8abc6758dab",
+      "analyses": [
+        {
+          "comparisons": 24.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 4
+        }
+      ],
+      "path": "tests/xyce/Netlists/SEMIC_RESISTOR/semic_resistor.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "405addc865f08bc10d476bfee41c5b8c9c5697686d3a89ded3eb33279b794568",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A0.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "8d2440f63fac500d67c6b495909f9f8062a014adc04fd83e925f9d7cc51ed836",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A2.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "2a956dbf7fca04b4df64fb421afbcf67e196ec21e07bff617c4b93edd4caafad",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A3.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "399e1f91c672ba5821e39e2c1464863935ed5b031240c38c0716f951d6307572",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A1.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "f9dc3137908bebe5e45ea05722ff548642a01e4ffe2da6bfc31c96f14a9f8395",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A5_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "3608706197ec74c4654aa34085151daf82ab8feafb2ed6d744c4c3ee24b408a6",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A5.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "e63efd8761d5ec75f2c702d90e3d32277a6a1cdd6df255638aa363b19a9dd406",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A6_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "cec21f93014393f494186cd44c33a2c150e4e99880ad8c3902e1f072cda1a80e",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A6.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "2571d85ed5d3af0d2ffd914429b225be213fa3da54528097215194a7ac6d8096",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A7_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "3f7dabf13bf286b324749adea50b9cdc5efd5874233b1ec6611b7574d0c4dbc3",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A7.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "73c3bbc5667048a369d680b6e81cfeb6dbd0078bf4cf71b4217d9179fe7e886d",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A8_hs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "6a950b420bb89d77edd89ccdbd7620bd9c012ce08cf4dc015a06c16edd7b9272",
+      "analyses": [
+        {
+          "comparisons": 12.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 2
+        }
+      ],
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A4.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "b3979b973657de0b6a2f4a56ef630e64b741264af6169b556a75f48e0be3a1a6",
+      "analyses": [
+        {
+          "comparisons": 60.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 6
+        }
+      ],
+      "path": "tests/xyce/Netlists/VCVS/vcvs.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "ba4a3d6ab85b26c4be40bc5c9a95da2d410b5a91f69ff65a98b0116b55de86e6",
+      "analyses": [
+        {
+          "comparisons": 132.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 12
+        }
+      ],
+      "path": "tests/xyce/Netlists/XDM/HSPICE/CONTROLLED_SOURCES/current_controlled_sources_w_extraneous_identifiers.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "261f5a95407a986962a30ac361a1da6e4deb34a1d121f769ecbcbbfbcdfd8282",
+      "analyses": [
+        {
+          "comparisons": 132.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 12
+        }
+      ],
+      "path": "tests/xyce/Netlists/XDM/HSPICE/CONTROLLED_SOURCES/voltage_controlled_sources_w_extraneous_identifiers.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "ba1958c8ef7b434b2ce7f53f03e5aeab18dc067de231282feca97bbfd2c7a23c",
+      "analyses": [
+        {
+          "comparisons": 33.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 3
+        }
+      ],
+      "path": "tests/xyce/Netlists/XDM/HSPICE/OTHER_PARSING/mixed_param_and_func.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "5a7fdd64f0b7e3281ea59ee311ec6da1a31bb8e9a0b30d3b1a9263873e022abe",
+      "analyses": [
+        {
+          "comparisons": 88.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 8
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k0.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "efab1d018ca7a784b0989a08d72c5d6647ca7d5b35d241e0b6cd791f3b20df63",
+      "analyses": [
+        {
+          "comparisons": 77.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 7
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k1.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "6a63b0e5356c1adbc99bbe3af602bc9dedb084e66676632e1e1d161d146b3fa8",
+      "analyses": [
+        {
+          "comparisons": 77.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 7
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k2.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "4ccb0ca42f735b90eb1745b6e6ec9ebdd01e08fd369026b4a79ebe7fcd013b4d",
+      "analyses": [
+        {
+          "comparisons": 66.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 6
+        }
+      ],
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k3.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "b6e369b22c57816e79568c504be0de51821c5c3eb28abe11eddc02d8d23ee542",
+      "analyses": [
+        {
+          "comparisons": 48.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 4
+        }
+      ],
+      "path": "tests/xyce/Netlists/VCCS/vccs_nl1_m.cir"
+    },
+    {
+      "faer_status": "all_individual_requested_analyses_agreed",
+      "lu_status": "all_individual_requested_analyses_agreed",
+      "sha256": "87228aa8fd300e9dad81048ddcf48136076d82a62c5f960d1c92e95e6c991d11",
+      "analyses": [
+        {
+          "comparisons": 48.0,
+          "excluded_startup": 0,
+          "status": "agreed",
+          "gaps": 0,
+          "kind": "dc",
+          "observables": 4
+        }
+      ],
+      "path": "tests/xyce/Netlists/VCCS/vccs_nl2_m.cir"
+    }
+  ],
+  "bounds": {
+    "relative": 0.0001,
+    "voltage_absolute": 1E-06,
+    "current_absolute": 1E-09
+  },
+  "source_commit": "d6dfa5e9c57711210a7bf0478434cb94058cf288",
+  "raw_root": "E:\\Artifacts\\Spice-next-blockers-20261129T201731Z",
+  "counts": {
+    "cpu_backends": 2,
+    "original_inputs": 50,
+    "requested_analyses": 50,
+    "old_blockers_agree": 2,
+    "new_production_features": 0,
+    "comparisons_per_backend": 1292.0,
+    "intel_originals": 5,
+    "old_blockers_remaining": 48,
+    "mapped_signals": 181.0
+  },
+  "cohort": "50 byte-distinct original numerical input qualifications, not fifty repaired blockers. 26 PARAMS2 variants; no new model-family claim.",
+  "report_hashes": {
+    "faer": "858DC0C44A3B27A0966A1B329B1FDAD9B82E1F40118A48189B936A81DE743B73",
+    "intel": "96E9BB91F7324EC74C1B53EF656F1D94752B8EC738614EDA44A9955BC357590E",
+    "lu": "D6A577A2D0CD5DA2E537C40D39675A9052AD4425778E055080564D770E6A0A95"
+  },
+  "references": {
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "ngspice": "47+ pinned console oracle",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074"
+  },
+  "limits": [
+    "Individual requested OP/DC/AC numerical analyses only; observation/reporting/control assertions and output-format compatibility are not established.",
+    "No original/default transient additions or model equations implemented.",
+    "No new product-code coverage, mutation, property or fuzz campaign claimed for this qualification-only change. C# witness coverage is a separate helper-only scope.",
+    "Debug engine and warmed managed pipeline timings are observations under concurrent load, not a release speed comparison. RSpice reference-runner elapsed includes independent reference work.",
+    "Historical-success exclusions are bounded to the retained prior inventory/bookmark, not a whole-drive proof. Exploratory unused-faer includes negative/output-only samples and is excluded from positive cohort counts."
+  ],
+  "jfet_diagnostic": {
+    "zero_drain_check": true,
+    "scope": "Independent B=1 static channel/resistor root; gate reverse leakage and 1pS shunts omitted, explicitly bounded below 1nA here. Four stock-oracle disagreement coordinates, not new original-deck agreement.",
+    "helper_sha256": "3c3e3de7ebfa4c7a0e0c09b787432222b99d3a787997c98ae9e57ce0efb644c0",
+    "negative_check": true,
+    "rows": [
+      {
+        "analytic_amps": -0.0012956548539605187,
+        "stock_ngspice_amps": -0.001295970281180689,
+        "ours_error": 1.3578502471717213E-12,
+        "native_error": 3.1542722017034557E-07,
+        "ours_amps": -0.001295654855318369,
+        "index": 53
+      },
+      {
+        "analytic_amps": -0.003165561445218065,
+        "stock_ngspice_amps": -0.003166365634074568,
+        "ours_error": 1.0183707176147916E-12,
+        "native_error": 8.041888565030013E-07,
+        "ours_amps": -0.0031655614462364357,
+        "index": 80
+      },
+      {
+        "analytic_amps": -0.004285650038899765,
+        "stock_ngspice_amps": -0.004287134702931334,
+        "ours_error": 1.7571144192429777E-12,
+        "native_error": 1.484664031569695E-06,
+        "ours_amps": -0.004285650040656879,
+        "index": 81
+      },
+      {
+        "analytic_amps": -0.004953418541713811,
+        "stock_ngspice_amps": -0.004956515431516754,
+        "ours_error": 2.7881091532733215E-12,
+        "native_error": 3.09688980294244E-06,
+        "ours_amps": -0.00495341854450192,
+        "index": 82
+      }
+    ]
+  },
+  "jfet_refined_reference": {
+    "scope": "Refined ngspice diagnostic only. Original stock-default deck remains failed and is NOT counted. Same declared DC grid; reltol=1e-9,abstol=1e-14,vntol=1e-12 explicitly changed in separate copy.",
+    "rows": [
+      {
+        "points": 104,
+        "engine_signal": "v(n2)",
+        "native_signal": "v(1)",
+        "maximum_error": 0.0,
+        "failed": 0
+      },
+      {
+        "points": 104,
+        "engine_signal": "v(n1)",
+        "native_signal": "v(2)",
+        "maximum_error": 0.0,
+        "failed": 0
+      },
+      {
+        "points": 104,
+        "engine_signal": "i(e0)",
+        "native_signal": "i(VD)",
+        "maximum_error": 2.0601554316657111E-13,
+        "failed": 0
+      },
+      {
+        "points": 104,
+        "engine_signal": "i(e1)",
+        "native_signal": "i(VG)",
+        "maximum_error": 8.181267906639885E-19,
+        "failed": 0
+      }
+    ]
+  },
+  "timing": {
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "engine_sha256": "cc22c2a6fcd82e5481cab0bc53a58e9aa77cd6e81c4252b6acd236f8fea93db7",
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/SUBCKT/subckt_h0.cir",
+        "samples": [
+          {
+            "iteration": -1,
+            "operations": 1,
+            "ngspice_original_cli_ms": 43.52,
+            "ours_public_pipeline_ms": 631.475,
+            "warmup": true
+          },
+          {
+            "iteration": 0,
+            "operations": 1,
+            "ngspice_original_cli_ms": 35.5902,
+            "ours_public_pipeline_ms": 50.3413,
+            "warmup": false
+          },
+          {
+            "iteration": 1,
+            "operations": 1,
+            "ngspice_original_cli_ms": 33.510400000000004,
+            "ours_public_pipeline_ms": 39.5258,
+            "warmup": false
+          },
+          {
+            "iteration": 2,
+            "operations": 1,
+            "ngspice_original_cli_ms": 40.87,
+            "ours_public_pipeline_ms": 59.7696,
+            "warmup": false
+          }
+        ],
+        "sha256": "1932ff3ba5b85d6b8b1e4dde3efcb13d5826b343420042e033763bd2ed12f3cc"
+      },
+      {
+        "path": "tests/xyce/Netlists/SOLN_DEP_RES/solDepRes3.cir",
+        "samples": [
+          {
+            "iteration": -1,
+            "operations": 1,
+            "ngspice_original_cli_ms": 46.1819,
+            "ours_public_pipeline_ms": 120.237,
+            "warmup": true
+          },
+          {
+            "iteration": 0,
+            "operations": 1,
+            "ngspice_original_cli_ms": 33.3428,
+            "ours_public_pipeline_ms": 55.0427,
+            "warmup": false
+          },
+          {
+            "iteration": 1,
+            "operations": 1,
+            "ngspice_original_cli_ms": 36.6358,
+            "ours_public_pipeline_ms": 50.2927,
+            "warmup": false
+          },
+          {
+            "iteration": 2,
+            "operations": 1,
+            "ngspice_original_cli_ms": 33.4966,
+            "ours_public_pipeline_ms": 55.817,
+            "warmup": false
+          }
+        ],
+        "sha256": "dab362dfb37672e7adf81cc191d4c86938d04d591fc54ee73dbfc04752ab9b1d"
+      },
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_543/acExpr1.cir",
+        "samples": [
+          {
+            "iteration": -1,
+            "operations": 1,
+            "ngspice_original_cli_ms": 36.4793,
+            "ours_public_pipeline_ms": 70.15,
+            "warmup": true
+          },
+          {
+            "iteration": 0,
+            "operations": 1,
+            "ngspice_original_cli_ms": 35.587599999999995,
+            "ours_public_pipeline_ms": 45.6878,
+            "warmup": false
+          },
+          {
+            "iteration": 1,
+            "operations": 1,
+            "ngspice_original_cli_ms": 32.8945,
+            "ours_public_pipeline_ms": 47.4646,
+            "warmup": false
+          },
+          {
+            "iteration": 2,
+            "operations": 1,
+            "ngspice_original_cli_ms": 32.783,
+            "ours_public_pipeline_ms": 46.8847,
+            "warmup": false
+          }
+        ],
+        "sha256": "331ffdf6d13d4a2163b95361da03aff65b85eb71466c02b577c937a8701fc2ba"
+      }
+    ],
+    "scope": "One warmup then three sequential samples. Ours: warmed managed resolution, parsing, preparation and debug native child execution/reporting. Native: original full-deck cold CLI with authored output. No like-for-like speedup claim. Parallel qualification may contend; reference comparison excluded."
+  },
+  "rspice": {
+    "assertion_failures": 1,
+    "limits": "Upstream full-output/validation contracts differ from projected physical comparisons. Native failure rows retained unchanged; no-oracle is unavailable evidence, not a numerical mismatch.",
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "initial_missing_include_mirror": 1,
+    "reference_oracles_unavailable_after_include_retry": 2,
+    "upstream_numerical_passes": 45,
+    "unsupported_ddx_output": 2
+  },
+  "verification": {
+    "helper_negative_cases": 3,
+    "new_product_coverage": "Not applicable; no product code changed",
+    "helper_branch_coverage": {
+      "rate": 1.0,
+      "covered": 38,
+      "valid": 38
+    },
+    "new_fuzz_mutation_property_campaign": "No new product campaign. Helper-only FsCheck64 is recorded separately; unrelated pending Meyer results not counted.",
+    "independent_helper_checks": 8,
+    "strictdoc": "154 documents; 711 unique UIDs; parse passed",
+    "helper_line_coverage": {
+      "rate": 1.0,
+      "covered": 22,
+      "valid": 22
+    },
+    "strictdoc_checkpoint": "153 checkpoint documents; 710 unique UIDs; parsed; separately pending Meyer requirement excluded from commit scope",
+    "helper_tests": {
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0,
+      "coverage_scope": "JfetSeriesDcWitness only; excludes test class, product Rust/C#, native references and GPU",
+      "collector": "Coverlet 10.1.0",
+      "framework": "xUnit 2.9.3",
+      "coverage_sha256": "92bed10ec173e4268e63b6f7693313a44cc24bc8ff78468a92a78d5247edd859",
+      "property": {
+        "framework": "FsCheck.Xunit 3.5.0",
+        "cases": 64,
+        "replay": "2381,20261129",
+        "scope": "Finite branch-law balance and physical bracket invariants"
+      }
+    }
+  }
+}

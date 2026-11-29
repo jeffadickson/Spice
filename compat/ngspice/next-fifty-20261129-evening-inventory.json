@@ -1,0 +1,354 @@
+{
+  "rows": [
+    {
+      "result": {
+        "Sha256": "dcddcd235df80bd917e2fed2e432bb0e8a6342ff636146325d011ab3e1b34457"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_h0_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "1932ff3ba5b85d6b8b1e4dde3efcb13d5826b343420042e033763bd2ed12f3cc"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_h0.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "e2b3236bcb2a6d749725da9bfdf99da0f5e52f98136bdad4f47390cc6f3ba0ff"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_202/first.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "dab362dfb37672e7adf81cc191d4c86938d04d591fc54ee73dbfc04752ab9b1d"
+      },
+      "path": "tests/xyce/Netlists/SOLN_DEP_RES/solDepRes3.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "168ea4a3f5ec2b12b50894b7d5fe79c2f8285a9ac2c46622e1b9a0e0e6590eaa"
+      },
+      "path": "tests/xyce/Netlists/SOLN_DEP_RES/solDepRes.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "d24d36cfb222e52e9a3c3cd916ed59691454bdbf6e093459b0348fc78d8f7e5f"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_202/first_last.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "595909fe414f438098ae91d81cc9f60acc93fa17faa57d49148138cf1a08d252"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_202/last.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "efff930e9ea0c7f001972403a4019c9fa12a87f8520f936ca8a9520cf8a01e66"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a0.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "40cc7250e6e61e4cbb9ad7f193965acf30fc28d63f2fbed09f0aaf02235b70da"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a3.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5bf073973dca5a093867a8d2514f5a0942677783479fd31df0700a19579d2676"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_451/issue451.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "331ffdf6d13d4a2163b95361da03aff65b85eb71466c02b577c937a8701fc2ba"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_543/acExpr1.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "1a36f1c861602871e7053696111cdbf65a2b164f0fab6f5e649e868f98d0a9da"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_f1.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "f4062ff4b3efeb7cd664cfaaa1034d5b936afee49fdb893c5eb17c7670d3135f"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_f0.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "11290f953d0088468640e45e3eb0ef1f2652d67bcd81b19a95611669479ea48f"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B8.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "8876953ac49ff12f4e6d8a853900e2ff15eb6569766f07629152e7ffc6543dfa"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B9.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "e7b821ccd6925e1e70d1bdf4e3e8af2cba82c9567b759a038ec9f44a281c237c"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B9_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "681b9feaa3a8321bcac5228b975fbad888f2194760f40d82eda835382415aea9"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B7.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "e17d0119cd5305f509f60caf4582cd489bf0b50909b1a8d197a90de0aab3b3f7"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B7_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "8c1b0c33e2d1092e95758fd9a92331d6cde3fd8afd4bfa894960e0c34ac9ef1b"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B6.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "d31adecbb177ddca05163dae7a1ab959d113bcca08d65501b05db2157f60cb60"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B6_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "2343372ef4f443f4cf23e21cc9177d7271d716d277a778bb3c73b39cbba7f80e"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B5.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5e1630071f0c6d622cba0c514f3fa94d7462d0f1a58eb5bb5d4fe65d08d4c03a"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B5_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "aabe7a29f78b942eb46ace13eccfaf59782110a350ded96f23a2e1fe5e729367"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B8_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "f39d4f4ffe749be68aac31d5d0a5519e3b825d9ac58ab8929381d7594f6f5529"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5e24921ed7c706fa3f09ad6504f3db5bce9bbe14f582f8e60af1817ad2a27272"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B1.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "e336b257078f3454e6c9295f2a32909e0860de4e8d02097a2a8ab681d49632ff"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A8.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "b36264146970c71b57be5608c7babc57270224b01814ef2d8abfda5b23cc72fe"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_B0.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "6caaa99f225eba90cf9d425ed392234d3b1a53c3044b5f35125ac8abc6758dab"
+      },
+      "path": "tests/xyce/Netlists/SEMIC_RESISTOR/semic_resistor.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "405addc865f08bc10d476bfee41c5b8c9c5697686d3a89ded3eb33279b794568"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A0.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "8d2440f63fac500d67c6b495909f9f8062a014adc04fd83e925f9d7cc51ed836"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "2a956dbf7fca04b4df64fb421afbcf67e196ec21e07bff617c4b93edd4caafad"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A3.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "399e1f91c672ba5821e39e2c1464863935ed5b031240c38c0716f951d6307572"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A1.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "f9dc3137908bebe5e45ea05722ff548642a01e4ffe2da6bfc31c96f14a9f8395"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A5_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "3608706197ec74c4654aa34085151daf82ab8feafb2ed6d744c4c3ee24b408a6"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A5.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "e63efd8761d5ec75f2c702d90e3d32277a6a1cdd6df255638aa363b19a9dd406"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A6_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "cec21f93014393f494186cd44c33a2c150e4e99880ad8c3902e1f072cda1a80e"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A6.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "2571d85ed5d3af0d2ffd914429b225be213fa3da54528097215194a7ac6d8096"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A7_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "3f7dabf13bf286b324749adea50b9cdc5efd5874233b1ec6611b7574d0c4dbc3"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A7.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "73c3bbc5667048a369d680b6e81cfeb6dbd0078bf4cf71b4217d9179fe7e886d"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A8_hs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "6a950b420bb89d77edd89ccdbd7620bd9c012ce08cf4dc015a06c16edd7b9272"
+      },
+      "path": "tests/xyce/Netlists/PARAMS2/Params_A4.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "b3979b973657de0b6a2f4a56ef630e64b741264af6169b556a75f48e0be3a1a6"
+      },
+      "path": "tests/xyce/Netlists/VCVS/vcvs.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ba4a3d6ab85b26c4be40bc5c9a95da2d410b5a91f69ff65a98b0116b55de86e6"
+      },
+      "path": "tests/xyce/Netlists/XDM/HSPICE/CONTROLLED_SOURCES/current_controlled_sources_w_extraneous_identifiers.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "261f5a95407a986962a30ac361a1da6e4deb34a1d121f769ecbcbbfbcdfd8282"
+      },
+      "path": "tests/xyce/Netlists/XDM/HSPICE/CONTROLLED_SOURCES/voltage_controlled_sources_w_extraneous_identifiers.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "ba1958c8ef7b434b2ce7f53f03e5aeab18dc067de231282feca97bbfd2c7a23c"
+      },
+      "path": "tests/xyce/Netlists/XDM/HSPICE/OTHER_PARSING/mixed_param_and_func.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "5a7fdd64f0b7e3281ea59ee311ec6da1a31bb8e9a0b30d3b1a9263873e022abe"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k0.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "efab1d018ca7a784b0989a08d72c5d6647ca7d5b35d241e0b6cd791f3b20df63"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k1.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "6a63b0e5356c1adbc99bbe3af602bc9dedb084e66676632e1e1d161d146b3fa8"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k2.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "4ccb0ca42f735b90eb1745b6e6ec9ebdd01e08fd369026b4a79ebe7fcd013b4d"
+      },
+      "path": "tests/xyce/Netlists/SUBCKT/subckt_k3.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "b6e369b22c57816e79568c504be0de51821c5c3eb28abe11eddc02d8d23ee542"
+      },
+      "path": "tests/xyce/Netlists/VCCS/vccs_nl1_m.cir",
+      "scope": "ngspice"
+    },
+    {
+      "result": {
+        "Sha256": "87228aa8fd300e9dad81048ddcf48136076d82a62c5f960d1c92e95e6c991d11"
+      },
+      "path": "tests/xyce/Netlists/VCCS/vccs_nl2_m.cir",
+      "scope": "ngspice"
+    }
+  ]
+}

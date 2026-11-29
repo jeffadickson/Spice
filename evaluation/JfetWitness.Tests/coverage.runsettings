@@ -1,0 +1,1 @@
+<RunSettings><DataCollectionRunSettings><DataCollectors><DataCollector friendlyName="XPlat Code Coverage"><Configuration><Format>cobertura</Format><IncludeTestAssembly>true</IncludeTestAssembly><Include>[JfetWitness.Tests]JfetSeriesDcWitness</Include></Configuration></DataCollector></DataCollectors></DataCollectionRunSettings></RunSettings>

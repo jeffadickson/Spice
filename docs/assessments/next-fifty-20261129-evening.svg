@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="245" viewBox="0 0 800 245" role="img" aria-labelledby="title desc">
+<title id="title">Numerical evidence and unresolved implementation work</title><desc id="desc">Another fifty input qualifications do not reduce the forty-eight open implementation blockers.</desc>
+<rect width="800" height="245" fill="#f6f8fa"/><g font-family="sans-serif" fill="#182431">
+<text x="24" y="34" font-size="21">Separate counts — 29 November 2026</text>
+<text x="24" y="70">Additional original numerical inputs: 50 / 50 on LU and Faer</text>
+<rect x="24" y="84" width="700" height="23" rx="3" fill="#278164"/>
+<text x="24" y="141">Earlier implementation blockers: 2 / 50 agreeing; 48 remain open</text>
+<rect x="24" y="156" width="700" height="23" rx="3" fill="#e7b771"/><rect x="24" y="156" width="28" height="23" fill="#278164"/>
+<text x="24" y="217" font-size="14">26 related parameter variants. No new model equations or full output-format closure.</text>
+</g></svg>
