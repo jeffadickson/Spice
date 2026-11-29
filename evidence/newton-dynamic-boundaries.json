@@ -1,0 +1,755 @@
+{
+  "source_provenance": {
+    "property_seed": 2026112904,
+    "base": "dca261b5324db6d531fcdd8197edd9ad2c4f575c",
+    "production_changed": false,
+    "new_test_sha256": "34FBBBAE2E61C361721472DE07E67D82BDC2DFD5A59044F6197225D195899781",
+    "aggregation_sha256": "E933FA77004176F4DEF35CA5F549FAA01E1F9F0CBCF6BF171BB08CE23AF970FA",
+    "rejected_fixture": "Initial boundary fixture omitted relative-tolerance absolute floor;754integration pass1fixturefail7ignore. Corrected to independent exact3/16 bound withabs1/8,relative1/2. No product change.",
+    "final_test_sha256": "E6488C159A34A1549D95C2BD4807E43EE98BB365FCAEC49B779AF4EA751F3D37",
+    "admission_replay_gap": "First six native replays caught3originals+2supplementary fields; model guard remained Missed. Existing test changed onlyfirst MOS in a mixed profile, so any(nonzero) and any(zero) both rejected. New isolated zero/nonzero channels plusmixed control discriminate both sides."
+  },
+  "current_working_tree_newton_sha256": "5AB306611286CF084D814EAA742E683FA862930DA1BA9174FE64979684F4F590",
+  "first_replay": {
+    "caught": 5,
+    "unviable": 0,
+    "timeout": 0,
+    "total": 6,
+    "missed": 1
+  },
+  "tested_dirty_test_overlay": true,
+  "final_admission_replay": {
+    "caught": 3,
+    "unviable": 0,
+    "timeout": 0,
+    "total": 3,
+    "missed": 0
+  },
+  "baseline": {
+    "integration_ignored": 7,
+    "library_passed": 59,
+    "integration_passed": 756,
+    "executables": [
+      {
+        "features": [
+          "mutation-suite"
+        ],
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\circuit_simulator-55b0a90147b3aa10.exe",
+        "target": "circuit_simulator",
+        "retained": "E:\\Artifacts\\Spice-newton-dynamic-contracts-20261129T072238Z\\baseline-binding\\circuit_simulator-55b0a90147b3aa10.exe",
+        "kind": [
+          "lib"
+        ],
+        "sha256": "FDC3B7D57F904DC054354DCE1AD94DDE53F1C4A28FEDEBE73CFAC01F79B2D4CA",
+        "profile": {
+          "opt_level": "0",
+          "debuginfo": 2,
+          "debug_assertions": true,
+          "overflow_checks": true,
+          "test": true
+        }
+      },
+      {
+        "features": [
+          "mutation-suite"
+        ],
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\circuit-simulator.exe",
+        "target": "circuit-simulator",
+        "retained": "E:\\Artifacts\\Spice-newton-dynamic-contracts-20261129T072238Z\\baseline-binding\\circuit-simulator.exe",
+        "kind": [
+          "bin"
+        ],
+        "sha256": "67F377D11B6952E174C0E5D2C12A20C10A0F3E6A8E9AB3F7324DFE029813B724",
+        "profile": {
+          "opt_level": "0",
+          "debuginfo": 2,
+          "debug_assertions": true,
+          "overflow_checks": true,
+          "test": false
+        }
+      },
+      {
+        "features": [
+          "mutation-suite"
+        ],
+        "original": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target\\debug\\deps\\mutation_suite-1671ec1c4f0ef519.exe",
+        "target": "mutation_suite",
+        "retained": "E:\\Artifacts\\Spice-newton-dynamic-contracts-20261129T072238Z\\baseline-binding\\mutation_suite-1671ec1c4f0ef519.exe",
+        "kind": [
+          "test"
+        ],
+        "sha256": "A8BA06CC311E20086246D88AD56BF406CE1E185702D5B0A0A91D3519CC2F3707",
+        "profile": {
+          "opt_level": "0",
+          "debuginfo": 2,
+          "debug_assertions": true,
+          "overflow_checks": true,
+          "test": true
+        }
+      }
+    ],
+    "fresh_executable_binding": "baseline-binding"
+  },
+  "replay_history": [
+    {
+      "log_sha256": "2AB969784BF78C01F3B26D4B735D658E5A06A2302487A11CFA902C801D5E440D",
+      "name": "src/netlist.rs:676:17: delete field max_step_s from struct crate::configured::TransientConfig expression in import_ngspice_request",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "CaughtMutant",
+      "failed_tests": [
+        "test suite_imported_transient_contract::imported_transient_step_and_stop_control_actual_constant_source_history ... FAILED",
+        "test suite_ngspice_analysis_cards::explicit_step_is_never_lost ... FAILED",
+        "test suite_ngspice_analysis_cards::zero_start_and_maximum_step_lower_explicitly ... FAILED",
+        "test suite_ngspice_compat::ngspice_tran_directive_lowers_to_typed_request ... FAILED",
+        "test suite_ngspice_inactive_ac::inactive_ac_metadata_preserves_voltage_and_current_dc_in_op_and_transient ... FAILED",
+        "test suite_overnight_survivors_20261102::imported_transient_keeps_the_requested_time_grid_instead_of_defaults ... FAILED",
+        "test suite_sparse_transient::original_rc_ramp_deck_import_matches_independent_continuous_response ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.5592148,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 17.6290142,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "93EBB10C10B1D00719B20CA62633382F9AE71AEE357F262E25C607C14ABFF3C4",
+      "stage": "replay"
+    },
+    {
+      "log_sha256": "67577C10D5FF92A9CE0DFB7FCC89DA99E118D0CB6535F47820C30849454EF06F",
+      "name": "src/netlist.rs:677:17: delete field stop_s from struct crate::configured::TransientConfig expression in import_ngspice_request",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "CaughtMutant",
+      "failed_tests": [
+        "test suite_imported_transient_contract::imported_transient_step_and_stop_control_actual_constant_source_history ... FAILED",
+        "test suite_ngspice_analysis_cards::explicit_step_is_never_lost ... FAILED",
+        "test suite_ngspice_compat::ngspice_compact_pulse_current_source_preserves_polarity ... FAILED",
+        "test suite_ngspice_compat::ngspice_compact_sine_current_source_preserves_polarity ... FAILED",
+        "test suite_ngspice_compat::ngspice_tran_directive_lowers_to_typed_request ... FAILED",
+        "test suite_ngspice_inactive_ac::inactive_ac_metadata_preserves_voltage_and_current_dc_in_op_and_transient ... FAILED",
+        "test suite_overnight_survivors_20261102::imported_transient_keeps_the_requested_time_grid_instead_of_defaults ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.5337491,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 16.7229453,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "D20C1DCFA992F7B05EBB6D73ADED19D29E38B0254A305ECA79C0D444FCFE47E2",
+      "stage": "replay"
+    },
+    {
+      "log_sha256": "B069F04FF57E947E7965A1E3ACB4D17B4B846087D93E5E4ADFD5228482653276",
+      "name": "src/newton.rs:1308:77: replace > with >= in solve_trapezoidal_step",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "MissedMutant",
+      "failed_tests": [
+        "test suite_newton_dynamic_boundary_contracts::algebraic_history_accepts_equality_but_rejects_the_next_float ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.4178147,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 17.1147299,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "CB07DC71E26C379B9ED3756ABFC42728AA1737E28CE4A09A0127FC71373E8FBB",
+      "stage": "replay"
+    },
+    {
+      "log_sha256": "D69D30DF05DE576289485334141047D7E3C379D2B4B7DA85A637B6CB29DE4303",
+      "name": "src/newton.rs:1318:81: replace != with == in require_trapezoidal_models",
+      "current_outcome": "MissedMutant",
+      "frozen_outcome": "MissedMutant",
+      "failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.8949662,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 17.2800091,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "68CDBD7D9D0373076F67ACBE483039E237C5F23CF03DA98A2CA7F2A17F5B3EA8",
+      "stage": "replay"
+    },
+    {
+      "log_sha256": "5213FCDB44BCA7088FC31AA551D644E4B2E8AEF10DD62C0D53FC470E2C358FB7",
+      "name": "src/newton.rs:1438:52: replace || with && in solve_dynamic_step",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "MissedMutant",
+      "failed_tests": [
+        "test suite_newton_dynamic_boundary_contracts::bounded_forward_roots_retain_damping_evidence ... FAILED",
+        "test suite_newton_dynamic_boundary_contracts::thermal_limited_first_trials_are_reported_in_dynamic_newton ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 21.0563069,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 17.650070200000002,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "C4899E8AD8A64353FF6E2D7FAFAB628923D70E0067DC4618F0C2347F2BC84A7C",
+      "stage": "replay"
+    },
+    {
+      "log_sha256": "E69ACD234116929B22C2F70971E9C1501CCDFECEE2A4DFC12207BBCDE5FCBAE4",
+      "name": "src/newton.rs:1449:26: replace += with *= in solve_dynamic_step",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "MissedMutant",
+      "failed_tests": [
+        "test suite_newton_dynamic_boundary_contracts::bounded_forward_roots_retain_damping_evidence ... FAILED",
+        "test suite_newton_dynamic_boundary_contracts::thermal_limited_first_trials_are_reported_in_dynamic_newton ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.6842434,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 17.9485709,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "0CD4B90CAB91F337EC8D48FBE28B7A56B039E40D672E3141743EC9EEDB0B5E36",
+      "stage": "replay"
+    },
+    {
+      "log_sha256": "52CF22E29F5BFA2B887E71872E9A9C81971339E24AC656260A35A30FBEDE0BD0",
+      "name": "src/netlist.rs:676:17: delete field max_step_s from struct crate::configured::TransientConfig expression in import_ngspice_request",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "CaughtMutant",
+      "failed_tests": [
+        "test suite_imported_transient_contract::imported_transient_step_and_stop_control_actual_constant_source_history ... FAILED",
+        "test suite_ngspice_analysis_cards::explicit_step_is_never_lost ... FAILED",
+        "test suite_ngspice_analysis_cards::zero_start_and_maximum_step_lower_explicitly ... FAILED",
+        "test suite_ngspice_compat::ngspice_tran_directive_lowers_to_typed_request ... FAILED",
+        "test suite_ngspice_inactive_ac::inactive_ac_metadata_preserves_voltage_and_current_dc_in_op_and_transient ... FAILED",
+        "test suite_overnight_survivors_20261102::imported_transient_keeps_the_requested_time_grid_instead_of_defaults ... FAILED",
+        "test suite_sparse_transient::original_rc_ramp_deck_import_matches_independent_continuous_response ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.9078888,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 18.8925072,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "93EBB10C10B1D00719B20CA62633382F9AE71AEE357F262E25C607C14ABFF3C4",
+      "stage": "final/replay"
+    },
+    {
+      "log_sha256": "43A36A5CE89E868A80012CA901C79EBC50565A0BD5EBF677A93C7CFFF11960F2",
+      "name": "src/netlist.rs:677:17: delete field stop_s from struct crate::configured::TransientConfig expression in import_ngspice_request",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "CaughtMutant",
+      "failed_tests": [
+        "test suite_imported_transient_contract::imported_transient_step_and_stop_control_actual_constant_source_history ... FAILED",
+        "test suite_ngspice_analysis_cards::explicit_step_is_never_lost ... FAILED",
+        "test suite_ngspice_compat::ngspice_compact_pulse_current_source_preserves_polarity ... FAILED",
+        "test suite_ngspice_compat::ngspice_compact_sine_current_source_preserves_polarity ... FAILED",
+        "test suite_ngspice_compat::ngspice_tran_directive_lowers_to_typed_request ... FAILED",
+        "test suite_ngspice_inactive_ac::inactive_ac_metadata_preserves_voltage_and_current_dc_in_op_and_transient ... FAILED",
+        "test suite_overnight_survivors_20261102::imported_transient_keeps_the_requested_time_grid_instead_of_defaults ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.4725868,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 18.3032764,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "D20C1DCFA992F7B05EBB6D73ADED19D29E38B0254A305ECA79C0D444FCFE47E2",
+      "stage": "final/replay"
+    },
+    {
+      "log_sha256": "0FFB0296EE1C9A3DBC814F81D97BE9ABAE84BC72F2A1A0C6E5DBD75BE399DCEB",
+      "name": "src/newton.rs:1318:81: replace != with == in require_trapezoidal_models",
+      "current_outcome": "CaughtMutant",
+      "frozen_outcome": "MissedMutant",
+      "failed_tests": [
+        "test suite_newton_dynamic_boundary_contracts::trapezoidal_model_admission_isolated_channels_distinguish_both_predicate_sides ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "duration": 20.444627,
+          "process_status": "Success",
+          "argv": [
+            "cargo",
+            "test",
+            "--no-run",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 17.9979982,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "cargo",
+            "test",
+            "--profile=mutants",
+            "--verbose",
+            "--package=circuit-simulator@0.1.0",
+            "--features=mutation-suite",
+            "--lib",
+            "--test",
+            "mutation_suite"
+          ]
+        }
+      ],
+      "diff_sha256": "68CDBD7D9D0373076F67ACBE483039E237C5F23CF03DA98A2CA7F2A17F5B3EA8",
+      "stage": "final/replay"
+    }
+  ],
+  "intel": {
+    "exit_code": 0,
+    "provider_sha256": "4353e81a729f56f106212c8799b23af3e74a6b1d20ab21a00c335bcfb870e955",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "tests_log": "E:\\Artifacts\\Spice-newton-dynamic-contracts-20261129T072238Z\\Spice-intel-circuit-tests-c9f5ebc0d3ae42e68f88db99d115480a\\tests.log",
+    "scope": "Actual Intel real/complex solves, known-solution properties, full divider circuit and bounded CLI lifecycle; not arbitrary deck qualification"
+  },
+  "focused_coverage": {
+    "tests_ignored": 0,
+    "tests_passed": 5,
+    "scope": "Owned library exercised by named integration test; vendor/test source excluded",
+    "environment_seed": "88320261103",
+    "branches": null,
+    "newton": {
+      "lines": {
+        "count": 1111,
+        "covered": 419,
+        "percent": 37.71377137713771
+      },
+      "sha256": "dead8da1e5d13c108032cedf06fc174e5260a71172710a0f6564fe48753d43bf",
+      "file": "src/newton.rs"
+    },
+    "executable_sha256": "7A4A57F0E1F12AC82820015C63E25118CDFDCDAE76D4281CBE68B1385B6D9ED6",
+    "features": []
+  },
+  "base_commit": "dca261b5324db6d531fcdd8197edd9ad2c4f575c",
+  "working_tree_crlf_normalizes_to_qualified_source": true,
+  "frozen_raw_totals_unchanged": {
+    "timeout": 12,
+    "native_unviable": 55,
+    "pending": 0,
+    "caught": 3660,
+    "missed": 684
+  },
+  "requirements": [
+    "QUAL-NEWTON-DYNAMIC-001"
+  ],
+  "intel_routine_passed": 15,
+  "originals": [
+    {
+      "current_outcome": "CaughtMutant",
+      "diff_sha256": "CB07DC71E26C379B9ED3756ABFC42728AA1737E28CE4A09A0127FC71373E8FBB",
+      "failed_new_tests": [
+        "test suite_newton_dynamic_boundary_contracts::algebraic_history_accepts_equality_but_rejects_the_next_float ... FAILED"
+      ],
+      "log_sha256": "B069F04FF57E947E7965A1E3ACB4D17B4B846087D93E5E4ADFD5228482653276",
+      "frozen_outcome": "MissedMutant",
+      "final_stage": "replay",
+      "name": "src/newton.rs:1308:77: replace > with >= in solve_trapezoidal_step"
+    },
+    {
+      "current_outcome": "CaughtMutant",
+      "diff_sha256": "68CDBD7D9D0373076F67ACBE483039E237C5F23CF03DA98A2CA7F2A17F5B3EA8",
+      "failed_new_tests": [
+        "test suite_newton_dynamic_boundary_contracts::trapezoidal_model_admission_isolated_channels_distinguish_both_predicate_sides ... FAILED"
+      ],
+      "log_sha256": "0FFB0296EE1C9A3DBC814F81D97BE9ABAE84BC72F2A1A0C6E5DBD75BE399DCEB",
+      "frozen_outcome": "MissedMutant",
+      "final_stage": "final/replay",
+      "name": "src/newton.rs:1318:81: replace != with == in require_trapezoidal_models"
+    },
+    {
+      "current_outcome": "CaughtMutant",
+      "diff_sha256": "C4899E8AD8A64353FF6E2D7FAFAB628923D70E0067DC4618F0C2347F2BC84A7C",
+      "failed_new_tests": [
+        "test suite_newton_dynamic_boundary_contracts::bounded_forward_roots_retain_damping_evidence ... FAILED",
+        "test suite_newton_dynamic_boundary_contracts::thermal_limited_first_trials_are_reported_in_dynamic_newton ... FAILED"
+      ],
+      "log_sha256": "5213FCDB44BCA7088FC31AA551D644E4B2E8AEF10DD62C0D53FC470E2C358FB7",
+      "frozen_outcome": "MissedMutant",
+      "final_stage": "replay",
+      "name": "src/newton.rs:1438:52: replace || with && in solve_dynamic_step"
+    },
+    {
+      "current_outcome": "CaughtMutant",
+      "diff_sha256": "0CD4B90CAB91F337EC8D48FBE28B7A56B039E40D672E3141743EC9EEDB0B5E36",
+      "failed_new_tests": [
+        "test suite_newton_dynamic_boundary_contracts::bounded_forward_roots_retain_damping_evidence ... FAILED",
+        "test suite_newton_dynamic_boundary_contracts::thermal_limited_first_trials_are_reported_in_dynamic_newton ... FAILED"
+      ],
+      "log_sha256": "E69ACD234116929B22C2F70971E9C1501CCDFECEE2A4DFC12207BBCDE5FCBAE4",
+      "frozen_outcome": "MissedMutant",
+      "final_stage": "replay",
+      "name": "src/newton.rs:1449:26: replace += with *= in solve_dynamic_step"
+    }
+  ],
+  "supplementary_already_caught_identities": 2,
+  "intel_device": "Intel UHD Graphics630 driver31.0.101.2141",
+  "production_changed": false,
+  "property": {
+    "seed": 2026112904,
+    "framework": "Proptest1.9.0",
+    "cases_per_run": 64,
+    "seed_override": "Explicit module seed overrides coverage helper environment seed88320261103",
+    "minimum_inputs": [
+      {
+        "name": "src/newton.rs:1438:52: replace || with && in solve_dynamic_step",
+        "minimum": {
+          "t": 20,
+          "amps": 0.00028000000000000003,
+          "n": 28,
+          "thermal_volts": 0.02
+        }
+      },
+      {
+        "name": "src/newton.rs:1449:26: replace += with *= in solve_dynamic_step",
+        "minimum": {
+          "t": 20,
+          "amps": 1E-05,
+          "n": 1,
+          "thermal_volts": 0.02
+        }
+      }
+    ],
+    "regression_file": "E:/Artifacts/Spice-newton-dynamic-contracts-20261129T072238Z/mutation-source/tests/newton_dynamic_boundary_contracts.proptest-regressions"
+  },
+  "limits": [
+    "Current-source targeted catches, not a full current4411rerun or a reduction of frozen raw missed counts.",
+    "First admission replay missed because an existing mixed profile made both opposite any predicates true; retained, then fixed with isolated positive/negative fixtures.",
+    "Initial boundary fixture assumed zero reference removes the relative absolute floor; retained754pass1fixturefail7ignore and corrected only the test oracle to exact3/16.",
+    "Focused419/1111Newton line coverage is not full-suite/repository coverage; stable Rust branch coverage unavailable.",
+    "Analytical scalar diode witnesses validate the low-level dynamic solver/report path with zero charge; not general transient-charge or device calibration.",
+    "No new ngspice/RSpice comparisons, deck gains,Linux or whole-deck GPU qualification. Intel routine scope unchanged core only.",
+    "Memory observation is one owned mutation process-tree sample, not continuous peak profiling; no runaway intervention occurred."
+  ],
+  "artifact": "E:/Artifacts/Spice-newton-dynamic-contracts-20261129T072238Z",
+  "unique_original_survivors_caught": 4,
+  "qualification_newton_equals_frozen_bytes": true,
+  "intel_fp64_probe_passed": true,
+  "tool": {
+    "targets": [
+      "lib",
+      "mutation_suite"
+    ],
+    "compiler_jobs": 2,
+    "profile": "mutants",
+    "timeout_seconds": 120,
+    "cargo_mutants_sha256": "03ABE0BD3D3B5E000311A75D294FEDBB22E8CB2C863814775C782BF04A0FCE4B",
+    "features": [
+      "mutation-suite"
+    ],
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo_mutants": "27.1.0",
+    "build_timeout_seconds": 360,
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)"
+  },
+  "qualified_source_hashes": {
+    "linalg.rs": "80B2025AF7446DA1053601151F74CA53F08DC7AF8F67A072F8BE01020D532E54",
+    "audit_ac.rs": "0E015C2B2F5D6489F3C8886D22CB2EB10729900C479233978B0E9B236ECE8438",
+    "waveform.rs": "441C2F34F2454601F13ED63FE0AB5E09EC3C8D27C811D0DFC4D0C232241AD898",
+    "linear_dynamic.rs": "FA9002885353D761AB578B362D063EEDA836FEE88FD034221A30ABD12A1EB605",
+    "audit_configured.rs": "07A822A30108B4942444805A2A9D02816CF3EFDCDC5A498772FF9510F6C5AB62",
+    "configured.rs": "25167749A374B403D4D793110B4083AC10AE5C82B36610DCA46AB12469E5BE02",
+    "charge.rs": "CD7BF56D7CCC1E00C318FBC178B3CDBDB8FF6CBBD4233987F2C6537D58F37888",
+    "expression.rs": "0157F0A3153ADC51C184FBD0E6CE2409FC3BF83267327E9F3C4A4D3F434AAA14",
+    "voltage_scaled_cccs.rs": "0941725B00B87D405BE1E94BE2CBAE45898A29F312736C77266902032B74F5E6",
+    "ids.rs": "CAEB61D1AE3B430C30A755EF837FE88BC113E175737D462F9481FF8ED32DAFAD",
+    "experiment.rs": "2D16ADBC52A0352AC1A22E0BD2F2405D3389F0838F612D276EC478C18B6B76CA",
+    "solver_contract.rs": "895B8D2800C55AE0C87E3C38F9BB5630DF1F4E2C7988679EB1179E1DB3F21201",
+    "bsim330.rs": "5173D8A3A0879B3B5CDB7D062ACC04A78BDCCE4E2C70B29ED3E2B31E5CC62D27",
+    "backend_intel.rs": "C8E4FA62B18301793561C4D02B7867E5FA483D0985A7DC6A88377A6D16F8142E",
+    "sources.rs": "76BA60D9855777612E1A0FD0E0D438EA939D79EAADC000F1CA7AEB7F8BA91091",
+    "quantity.rs": "592F2C5CAA696AB2F568667CAD001822C4698E1DC6D335C36105556DE5B19397",
+    "error.rs": "C3A30DB8D51BA0D0F719115B7C8DD2247284025355F2271FA9AB56ED19A35743",
+    "grid.rs": "75F8759E71D041FDB85FEB97C56B60ADE8303F8D7925BD86FAFC08DA4B72B019",
+    "artifact.rs": "71BC73886F4572EA500FEBC8F998E507504D54672FCDC5EE7AEE56CA357CB8A1",
+    "ac.rs": "6A87EAAFFAEBF03EF84AEC71DB525C3B1C807B3B1DEC5B3CFE57184FB6ABA9B6",
+    "campaign.rs": "85FDB9120AB561BAEE27BBFA79DF2E4482A3D257BFB734D5BAC1E15690DB2F20",
+    "assertion.rs": "281E9FA171904DF847B2E5DDFB5058995F3D1467E025CE573DA20CF03ED58DC6",
+    "measurement.rs": "1964EAA0C8C3EF809A660B21402D25F870D7CD955CEB72C984FE509ECDDC8A60",
+    "variation.rs": "C7C7B353F039E07B5F9136B4B3A405338851E1256A55616329DD18EB6AA3FE0D",
+    "spice_diode.rs": "992636EDC3F26009E0AF65FD92334161811CA27D901B8C079670875D7B72C64E",
+    "transient.rs": "C4BB4261EB887C00094040EB1C5AAC6D554259E6AA8C6AE01A99C20188B43939",
+    "main.rs": "252B74EA7B27398838D079EAC8946C8729ACF5B4B9467C772892385FFA4C55DD",
+    "lib.rs": "DF345E71B3647B1558B0489A0D3FAFC7815F0161BDBE6CE796C90CB73066E617",
+    "provenance.rs": "BDE56FBFD6BA4C33D256F223B0D8D6A2A326E736ED58F38D5CF92BC3AB54592E",
+    "backend_faer.rs": "2B52650B40232F5D80EBD5AF011E211B616140CEC9FA08D0DCA6D29C301D9A87",
+    "dc.rs": "748AD99B4E8132938AF33D7E4AB9A6AD102C0D57CA1C40239FA5AC818D0F6DA7",
+    "mutual_inductance.rs": "A3270B96758B57B8CE4055C4EF6FE387833B06214AAEC3EA8090D652E23C6F69",
+    "netlist.rs": "759D4D1808EA4431EF20E25723687C51FE4D9344374071E81955F894DCFDF0A5",
+    "ngspice_resistor.rs": "69CD47966D725D8F497DBE896C1114D16718A1976E8CC943EB639F30A5CBB2D3",
+    "sampling.rs": "2CBBDCAA1E01F8CD7DCBBD9122271F59B4DC24CFB3E7A9C6F78A4B8165826196",
+    "api.rs": "6834BA481B2EA8DABA255A5469B3888D1A392D0FFE8AF979D6B48E76E63354C9",
+    "mos1.rs": "4DC1DC86F02E83A30E173CBD95BB31C52725E6AAD16D7F9BB115BE473E1ED9D3",
+    "topology.rs": "E08FEE8153A6C701DE145A0707ACB866DB960EB06162315A81F6286BDF699932",
+    "sparse.rs": "E40375079584AD82330BEA4A310BB89A6C5895E15538A950D2685763D697EE40",
+    "registry.rs": "FF1D1BDF7D82F2B4C1FDC254D8679F89CD69CBB0BAC4ABB72FC4F97372C369A2",
+    "compile.rs": "5C277284738CD45FD6FC42999A352A87CF952022837560B2AFCBDAB17804F908",
+    "behavioral_resistor.rs": "BE5CC6436BD19ADF3882850CC611B3897A02BDE2CA21F787D58622D838F4AD20",
+    "newton.rs": "DEAD8DA1E5D13C108032CEDF06FC174E5260A71172710A0F6564FE48753D43BF",
+    "backend.rs": "925DCDB0C3EC576B51CF7CB0AC32A3B2BB0DDC3CAC0E68404DAC2B837572DD31",
+    "adaptive.rs": "BB47CD02B9CE42F841C8A6B9B5C5D48E9F66984CDC20A9FA72CB065ABC46D106",
+    "model.rs": "500DA23F436A9C916A0E264FB95A201A90189BAE645D24858F8BDF17D9EC4D01",
+    "power.rs": "AC25369C845B434D6EFB599DA77E050A374AC167B868EDF765C3268923093406",
+    "audit.rs": "D263363FD258A7390596F720CC46FA2CC49F0E9C65B7B276F73BB63A002F7E03",
+    "integrator.rs": "F598443EAD5873D6D3AA7DF64C155197E3F980307835E44B815DFDA989A6E963",
+    "sweep.rs": "84C4FA67E7AC7886C6E0BE647EDA4DAD79A80293F433A3D6D7A2D327BED9416F",
+    "circuit.rs": "6101D36783CEA8E4587A52E5A357581E05B9595817A97B19CBB8C01A545298F3",
+    "pspice_switch.rs": "EFAAD82AB310566224209A59F92FCFE0429F5C451F1717CC08D3E7128D7C49B9"
+  },
+  "strictdoc": {
+    "log_sha256": "26D46A50F484678F08435CF9AEB1CED1CBFEB5DE636350842AE4834E27B74FE6",
+    "documents": 142,
+    "unique_uids": 689,
+    "parser": "StrictDoc SDReader"
+  }
+}

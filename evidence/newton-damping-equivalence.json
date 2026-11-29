@@ -25,7 +25,7 @@
     "192finite C# checks and an unreachable limit2 control are not native mutation replay, broad fuzz/property coverage or new test kills.",
     "Historical native logs650passed6ignored per selected identity; not a fresh native test run.",
     "No new production code coverage, Intel/GPU,Linux,ngspice,deck or performance qualification. Evidence helper line/branch coverage unmeasured.",
-    "Different || to && and += to *= damping mutants remain open; do not extend this disposition to them."
+    "Different || to && and += to *= damping mutants were open at that checkpoint; later newton-dynamic-boundaries evidence catches them. This equivalence argument is not extended to them."
   ],
   "kind": "reviewed_equivalent_in_current_limiter_domain_not_caught",
   "checks_sha256": "C1EE055A27D7CED9B844D559F10EDE6EBC29A6A38EF67D050E6DEE73B6D89AF5",

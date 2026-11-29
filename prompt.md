@@ -1,3 +1,22 @@
+# Current mutation qualification — 2026-11-29 UTC
+
+Four original Newton raw survivors are caught by targeted current-source
+replays; see docs/newton-dynamic-boundaries.md and bounded evidence. New tests
+cover nonzero full-alpha damping reports, stationary zero work, exact3/16
+history admission and isolated zero/positive/MOS charge profiles. A mixed
+fixture masked an inverted any predicate; isolated profiles now catch it.
+No production physics/tolerance change. Final59library+756integration pass,
+7ignored; focused5pass; Proptest64cases seed2026112904; newton419/1111lines,
+Rust branches unavailable; Intel15routine+UHD630FP64 pass. Raw frozen4411counts
+unchanged. First replay5caught1miss and final3caught retained separately; two
+supplementary fields are old catches, not gains. Fresh executable hashes retained.
+305rawmissed identities remain outside processed_names; all55Unviable and12
+Timeout review markers remain recorded. Distinct damping >to< equivalences
+are historical dispositions, not these catches. Fifty-deck task remains2/50.
+Raw E:/Artifacts/Spice-newton-dynamic-contracts-20261129T072238Z. Preserve main,
+frozen input/source/report hashes and independent mutable/qualification caches.
+
+---
 # Current fifty-deck checkpoint — 2026-11-29
 
 Continue the fifty-original task inline: 2/50 newly agreeing, 48 open.

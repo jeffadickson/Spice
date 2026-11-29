@@ -1,0 +1,33 @@
+[DOCUMENT]
+TITLE: Newton dynamic boundary and report qualification
+
+[REQUIREMENT]
+UID: QUAL-NEWTON-DYNAMIC-001
+STATUS: Draft
+TITLE: Isolated admission and nonzero damping evidence
+STATEMENT: >>>
+Qualification shall exercise an accepted thermally limited full-alpha Newton
+trial, a stationary zero-work control, the inclusive algebraic-history residual
+boundary and its next representable positive value. MOS trapezoidal admission
+shall be challenged with isolated zero-charge and positive-intrinsic-charge
+profiles before a mixed-profile control, so opposite collection predicates
+cannot both satisfy the only fixture. Cases shall distinguish expected admission
+failures from provider work and compare valid scalar roots with an independent
+physical equation. Native mutation evidence shall retain exact original/current
+identities and distinguish supplementary rechecks from original survivor catches.
+<<<
+COMMENT: >>>
+Inferred from frozen4411 Newton survivors. Existing implementation is unchanged
+in src/newton.rs. Verification: tests/newton_dynamic_boundary_contracts.rs and
+its registered mutation_suite module. Evidence: evidence/newton-dynamic-boundaries.json;
+docs/newton-dynamic-boundaries.md. Proptest uses64cases, explicit seed2026112904.
+The admission sentinel is a control-flow probe, not a solver substitute. The
+exact3/16 history bound uses deliberately broad tolerances only to isolate the
+binary64 boundary; it is not an engineering accuracy recommendation. Requirement
+remains Draft and does not establish general convergence or full model support.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: MUT-005
+- TYPE: Parent
+  VALUE: REF4-016

@@ -25,7 +25,7 @@ not a universal expression identity or formal floating-point verification.
 Changing the limiter/callers invalidates the disposition. A deliberately
 unreachable limit2,attempt1 control makes the two predicates differ and shows
 why the invariant is necessary. The separate `||` to `&&` and damping-counter
-increment mutations are not covered and remain open.
+increment mutations were not covered at that checkpoint; the later newton-dynamic-boundaries.md qualification catches both with nonzero damping witnesses. The equivalence argument is not extended to those mutations.
 
 The retained C# checker enumerates192 combinations (24attempts/eight boundary
 limits, including zero,subnormal,minimum normal,one and its predecessor). All

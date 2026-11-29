@@ -1,3 +1,5 @@
+- For model-admission predicates over collections, qualify isolated positive and negative profiles before a mixed profile. A mixed MOS fixture can make both any(nonzero) and any(zero) true, masking an inverted guard even when line coverage reports execution.
+
 # Project instructions
 
 - cargo-mutants native `Unviable` is not automatically a compiler-invalid mutation. Inspect the native diagnostics: OS/file-lock and build I/O failures are infrastructure evidence gaps. Retain raw source/diff/log identities and record any isolated retry separately without rewriting frozen outcomes. Leave an unidentified locking owner unknown; do not add `Default` implementations or widen filters merely to improve a score.
