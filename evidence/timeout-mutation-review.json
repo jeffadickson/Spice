@@ -1,0 +1,920 @@
+{
+  "limits": [
+    "Bounded PowerShell transition models and source-level reasoning, not native mutant re-execution or a formal verifier",
+    "No new mutation kills, production fixes, code coverage, GPU, Linux or whole-deck qualification",
+    "Historical stacks and memory growth were not captured; witness explains a possible non-progress mechanism, not every blocked thread",
+    "The raw twelve Timeout outcomes remain Timeout, including cases with failed tests printed first"
+  ],
+  "successful_builds": 12,
+  "open_runner_gap": "Owned bounded probe does not bound every other in-process aggregate caller; other mutated tests can stall after a recorded failure, retaining native Timeout.",
+  "frozen_source": "30a5a9aab91effadefb3f0860b408b1269eb7dff",
+  "records_with_failed_test_lines": 2,
+  "root_function_normalized_sha256": "204D740ADB3384AB841C8123591E83280504BC4897944CB2C47FBFCF3D5BFD76",
+  "root_witness": {
+    "index_after": 0,
+    "parent_before": [
+      0,
+      1
+    ],
+    "parent_after": [
+      0,
+      1
+    ],
+    "original_condition": false,
+    "index_before": 0,
+    "reachable_example": "homogeneous row [1,-1] with parent initialized [0,1] calls root(0)",
+    "mutated_condition": true
+  },
+  "native_records": [
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "EB62BC5857CBEC6BE649692817F00543B245AA3B928C780C271875FEDB951141",
+      "name": "src/backend.rs:227:24: replace != with == in enforce_homogeneous_constraints::root",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 22.6453421,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0490541,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "0ADEFCB4BFDBE143E7463DB495CE84892623B60F1499C492172F237B3DF9C765",
+      "changed_original": "        while parent[i]!=i { parent[i]=parent[parent[i]];i=parent[i]; }",
+      "changed_mutant": "        while parent[i]== /* ~ changed by cargo-mutants ~ */i { parent[i]=parent[parent[i]];i=parent[i]; }",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "EC25336BC3D3DB3352C52792AC3491F4515EFD45525CF914F08B633347E80AEB",
+      "name": "src/sparse.rs:121:57: replace < with <= in CscPattern::union",
+      "failed_test_count": 1,
+      "first_failed_tests": [
+        "test suite_csc_union_progress::csc_union_completes_within_a_bounded_probe ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.5741501,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0754976,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "9B36138771C72EB5AE5F3B31A9394DAB6CF7B4EFBE7A760A36F9BB1C397F8910",
+      "changed_original": "                    self.rows.get(left).filter(|_| left < left_end),",
+      "changed_mutant": "                    self.rows.get(left).filter(|_| left <= /* ~ changed by cargo-mutants ~ */ left_end),",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "11CF3A56AA74B491678558ACFEDD9DFA35387DA41F34C733120C859FB49CFD8A",
+      "name": "src/sparse.rs:121:57: replace < with == in CscPattern::union",
+      "failed_test_count": 110,
+      "first_failed_tests": [
+        "test suite_ac_bias_reuse::linear_ac_does_not_add_an_unnecessary_bias_solve ... FAILED",
+        "test suite_ac_bias_reuse::all_ac_currents_reuse_exactly_one_bias_and_keep_independent_derivatives ... FAILED",
+        "test suite_ac_bias_reuse::request_local_bias_currents_follow_analytical_slopes ... FAILED"
+      ],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.8819839,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0448667,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "ADD0605527E9008C00D288CC07BE6EE47AA13DA272749730CC04248A8AD5EDD9",
+      "changed_original": "                    self.rows.get(left).filter(|_| left < left_end),",
+      "changed_mutant": "                    self.rows.get(left).filter(|_| left == /* ~ changed by cargo-mutants ~ */ left_end),",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "9167B9D363DAB19BA197976F69E2CADEED2D20882E6F22BAD92F8019D67034BC",
+      "name": "src/sparse.rs:122:60: replace < with <= in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.8134007,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0586132,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "BD15A88C9F805804D3B501D7A1F2CEAE13344AB667D9D9049876509E231D969C",
+      "changed_original": "                    other.rows.get(right).filter(|_| right < right_end),",
+      "changed_mutant": "                    other.rows.get(right).filter(|_| right <= /* ~ changed by cargo-mutants ~ */ right_end),",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "71BABF7AD06B43748E6751DE17FD0D49482A5713EC7D1A651E4930829A8286FF",
+      "name": "src/sparse.rs:122:60: replace < with == in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 32.6997053,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0076977,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "6057775348ADFB6EB0DAFB9D94A5F2CFE3E05B2C9CF86F118750DEFC2B303F77",
+      "changed_original": "                    other.rows.get(right).filter(|_| right < right_end),",
+      "changed_mutant": "                    other.rows.get(right).filter(|_| right == /* ~ changed by cargo-mutants ~ */ right_end),",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "348F035A5B3ED942F83797BB3C80A7DF6D55BE84F14CB77CC09F49836794EFC5",
+      "name": "src/sparse.rs:130:25: replace < with == in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.4701544,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0348673,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "CCEA70A27ECC129F68E9ED519DDD6D6713DCE1D79A7EE263F9A6A3C969244851",
+      "changed_original": "                if left < left_end && self.rows[left] == row {",
+      "changed_mutant": "                if left == /* ~ changed by cargo-mutants ~ */ left_end && self.rows[left] == row {",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "C31592510E5FD94E95B75E0B46996F62ECD540B76EFB9519C3AA6C5A206D072C",
+      "name": "src/sparse.rs:130:25: replace < with > in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 31.1506799,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0034307,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "9BA83367EE41A14494F220C8E1D82486F0DA1207A71570360C72D6D50694DFC2",
+      "changed_original": "                if left < left_end && self.rows[left] == row {",
+      "changed_mutant": "                if left > /* ~ changed by cargo-mutants ~ */ left_end && self.rows[left] == row {",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "563EA651D6D7975CC52837BBA72EBB5F23BB5EFFE3276EE537070D18FBEFA4CA",
+      "name": "src/sparse.rs:130:55: replace == with != in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.576195,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0540527,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "682A5BB0F9C22E383225295C6E1A41B2114396586E3193E758D78FCEAA9D8C35",
+      "changed_original": "                if left < left_end && self.rows[left] == row {",
+      "changed_mutant": "                if left < left_end && self.rows[left] != /* ~ changed by cargo-mutants ~ */ row {",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "A011169479BC623EA4CBF3D4178E19223DE7EA10DD31DF6E75ABE5F2AB4B4271",
+      "name": "src/sparse.rs:131:26: replace += with *= in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.8806871,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0371264,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "D618B25040D6608FD9D71B6A3F7F31D904070290A15366AD3C603A42A6A5A8B6",
+      "changed_original": "                    left += 1;",
+      "changed_mutant": "                    left *= /* ~ changed by cargo-mutants ~ */ 1;",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "A1D83470ABB1985BD897A7D073BF5603BEB3EBAF669E581A5936E98930934205",
+      "name": "src/sparse.rs:133:26: replace < with > in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 30.0878319,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.06342,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "9C31298DAC4517B6DE1345E94D5B6D15946BA9888D3D5443FEF90203DB19E6FF",
+      "changed_original": "                if right < right_end && other.rows[right] == row {",
+      "changed_mutant": "                if right > /* ~ changed by cargo-mutants ~ */ right_end && other.rows[right] == row {",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "F59E89D8E63C1EAE8E96169AEED5DABE3825C73C0C7748B1AA354F0BF9993837",
+      "name": "src/sparse.rs:133:59: replace == with != in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.5644721,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0525521,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "A80053198AA2DB272A2A8EBF708717D6ED31D4F56D91B5220ACAFF0F8E8B0558",
+      "changed_original": "                if right < right_end && other.rows[right] == row {",
+      "changed_mutant": "                if right < right_end && other.rows[right] != /* ~ changed by cargo-mutants ~ */ row {",
+      "model_operator_matches_native_diff": true
+    },
+    {
+      "classification": "test-phase timeout with mutated non-progress source witness",
+      "log_sha256": "6C84A4D59C8BB230456D8DA8E9200F9F325C0F9989D3D4ABD4C631FEA5A52C9D",
+      "name": "src/sparse.rs:134:27: replace += with *= in CscPattern::union",
+      "failed_test_count": 0,
+      "first_failed_tests": [],
+      "phases": [
+        {
+          "phase": "Build",
+          "seconds": 20.8274784,
+          "status": "Success"
+        },
+        {
+          "phase": "Test",
+          "seconds": 120.0356473,
+          "status": "Timeout"
+        }
+      ],
+      "raw_outcome": "Timeout",
+      "diff_sha256": "989A2497C516456C1B8C85EA2AF3A8B00D71FED63667CF1A1C8C171A0540A1D6",
+      "changed_original": "                    right += 1;",
+      "changed_mutant": "                    right *= /* ~ changed by cargo-mutants ~ */ 1;",
+      "model_operator_matches_native_diff": true
+    }
+  ],
+  "normal_reference": {
+    "scope": "Previously executed unmutated current-source baseline; affected implementations still match frozen source",
+    "library_passed": 59,
+    "integration_passed": 751,
+    "baseline_base": "7f7ac6887abbddaf47fd7801a641b3e259e9d7b3",
+    "probe_seed": 2026103001,
+    "probe_property_cases": 256,
+    "ignored": 7,
+    "bounded_csc_probe_passed": true,
+    "baseline_log": "E:/Artifacts/Spice-unviable-review-20261129T032242Z/replay/mutants.out/log/baseline.log",
+    "baseline_log_sha256": "79885FE47152200A465BB6A4D5E0CF9CC61BE9295989B128C5B0C053C5CE5217"
+  },
+  "merge_source_sha256": "E40375079584AD82330BEA4A310BB89A6C5895E15538A950D2685763D697EE40",
+  "requirement": "MUT-PROGRESS-001",
+  "merge_witnesses": [
+    {
+      "diff_sha256": "9B36138771C72EB5AE5F3B31A9394DAB6CF7B4EFBE7A760A36F9BB1C397F8910",
+      "mutation_kind": "read_left_le",
+      "name": "src/sparse.rs:121:57: replace < with <= in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          0,
+          1
+        ],
+        "n": 2,
+        "rr": [
+          1
+        ],
+        "rp": [
+          0,
+          1,
+          1
+        ],
+        "lr": [
+          0
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          1
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 1,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "ADD0605527E9008C00D288CC07BE6EE47AA13DA272749730CC04248A8AD5EDD9",
+      "mutation_kind": "read_left_eq",
+      "name": "src/sparse.rs:121:57: replace < with == in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          0,
+          1
+        ],
+        "n": 2,
+        "rr": [
+          1
+        ],
+        "rp": [
+          0,
+          1,
+          1
+        ],
+        "lr": [
+          0
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          1
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 1,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "BD15A88C9F805804D3B501D7A1F2CEAE13344AB667D9D9049876509E231D969C",
+      "mutation_kind": "read_right_le",
+      "name": "src/sparse.rs:122:60: replace < with <= in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          1,
+          1
+        ],
+        "n": 2,
+        "rr": [
+          0
+        ],
+        "rp": [
+          0,
+          0,
+          1
+        ],
+        "lr": [
+          1
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          1,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 1,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "6057775348ADFB6EB0DAFB9D94A5F2CFE3E05B2C9CF86F118750DEFC2B303F77",
+      "mutation_kind": "read_right_eq",
+      "name": "src/sparse.rs:122:60: replace < with == in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          1,
+          1
+        ],
+        "n": 2,
+        "rr": [
+          0
+        ],
+        "rp": [
+          0,
+          0,
+          1
+        ],
+        "lr": [
+          1
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          1,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 1,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "CCEA70A27ECC129F68E9ED519DDD6D6713DCE1D79A7EE263F9A6A3C969244851",
+      "mutation_kind": "left_guard_eq",
+      "name": "src/sparse.rs:130:25: replace < with == in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          1
+        ],
+        "n": 1,
+        "rr": [],
+        "rp": [
+          0,
+          0
+        ],
+        "lr": [
+          0
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          1,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 0,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "9BA83367EE41A14494F220C8E1D82486F0DA1207A71570360C72D6D50694DFC2",
+      "mutation_kind": "left_guard_gt",
+      "name": "src/sparse.rs:130:25: replace < with > in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          1
+        ],
+        "n": 1,
+        "rr": [],
+        "rp": [
+          0,
+          0
+        ],
+        "lr": [
+          0
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          1,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 0,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "682A5BB0F9C22E383225295C6E1A41B2114396586E3193E758D78FCEAA9D8C35",
+      "mutation_kind": "left_ne",
+      "name": "src/sparse.rs:130:55: replace == with != in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          1
+        ],
+        "n": 1,
+        "rr": [],
+        "rp": [
+          0,
+          0
+        ],
+        "lr": [
+          0
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          1,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 0,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "D618B25040D6608FD9D71B6A3F7F31D904070290A15366AD3C603A42A6A5A8B6",
+      "mutation_kind": "left_mul",
+      "name": "src/sparse.rs:131:26: replace += with *= in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          1
+        ],
+        "n": 1,
+        "rr": [],
+        "rp": [
+          0,
+          0
+        ],
+        "lr": [
+          0
+        ]
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          1,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 0,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "9C31298DAC4517B6DE1345E94D5B6D15946BA9888D3D5443FEF90203DB19E6FF",
+      "mutation_kind": "right_guard_gt",
+      "name": "src/sparse.rs:133:26: replace < with > in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          0
+        ],
+        "n": 1,
+        "rr": [
+          0
+        ],
+        "rp": [
+          0,
+          1
+        ],
+        "lr": []
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          1
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 0,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "A80053198AA2DB272A2A8EBF708717D6ED31D4F56D91B5220ACAFF0F8E8B0558",
+      "mutation_kind": "right_ne",
+      "name": "src/sparse.rs:133:59: replace == with != in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          0
+        ],
+        "n": 1,
+        "rr": [
+          0
+        ],
+        "rp": [
+          0,
+          1
+        ],
+        "lr": []
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          1
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 0,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    },
+    {
+      "diff_sha256": "989A2497C516456C1B8C85EA2AF3A8B00D71FED63667CF1A1C8C171A0540A1D6",
+      "mutation_kind": "right_mul",
+      "name": "src/sparse.rs:134:27: replace += with *= in CscPattern::union",
+      "pattern": {
+        "lp": [
+          0,
+          0
+        ],
+        "n": 1,
+        "rr": [
+          0
+        ],
+        "rp": [
+          0,
+          1
+        ],
+        "lr": []
+      },
+      "normal": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          1
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 0,
+        "selected_row": 0,
+        "progress": true
+      },
+      "mutant": {
+        "rank_before": 1,
+        "loop_entered": true,
+        "after": [
+          0,
+          0
+        ],
+        "before": [
+          0,
+          0
+        ],
+        "rank_after": 1,
+        "selected_row": 0,
+        "progress": false
+      }
+    }
+  ],
+  "model_script_sha256": "1D30972A843987F38FCE6220A052746206252C3318BF12863E75915C72AE184B",
+  "raw_timeouts": 12,
+  "model_output_sha256": "8650A8AA11586183047A128FB3A4AB4F11A37B01157AEA662EDDDA85B29024AF",
+  "model_artifact": "E:/Artifacts/Spice-timeout-review-20261129T042512Z",
+  "test_deadline_exhaustions": 12,
+  "publication_source_commit": "d72d44b866e3fa37619f1e1b363d2aec97c08642",
+  "fresh_model_check": {
+    "root_fixed_points": 1,
+    "output_sha256": "DDDC096EFC16EA595C0E8CD95C51DA50F1F785BDAEE975191852B8FD201D22E9",
+    "artifact": "E:/Artifacts/Spice-timeout-publish-20261129T051939Z",
+    "script_sha256": "1D30972A843987F38FCE6220A052746206252C3318BF12863E75915C72AE184B",
+    "merge_fixed_points": 11,
+    "scope": "Finite PowerShell transition checks; not native replay, formal proof or mutation kills"
+  }
+}

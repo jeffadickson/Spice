@@ -32,8 +32,10 @@ Read docs/unviable-mutation-review.md and its bounded evidence. No locking owner
 was established, and no product Default implementation or filter was added.
 
 Continue current-source survivor and timeout triage from the ignored bookmark;
-all native-Unviable review markers are now filled, while 311 raw survivors lie
-outside processed_names and 11 timeout review-name markers remain open. Some
+all55native-Unviable and all12native-Timeout review markers are now filled.
+311rawsurvivors remain outside processed_names. Timeout causes:11CSC cursor
+progress edits and1self-root loop; no native kills or production fix claimed.
+Read docs/timeout-mutation-review.md; aggregate termination remains open. Some
 have preliminary notes. Preserve exact source/diff mappings, canonical main,
 frozen inputs and unknown work. Verified changes belong only on
 fix/deck-blocker-implementation with skip-ci. Raw artifacts stay on E:.
