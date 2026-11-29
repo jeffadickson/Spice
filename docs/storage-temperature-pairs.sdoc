@@ -1,0 +1,34 @@
+[DOCUMENT]
+TITLE: Storage temperature coefficient pairs
+
+[REQUIREMENT]
+UID: STORAGE-TC-PAIR-001
+STATUS: Draft
+TITLE: Preserve both coefficients of a storage instance pair
+STATEMENT: >>>
+Requested capacitor and inductor preparation shall resolve a complete instance
+TC=a,b pair into TC1=a and TC2=b using generated parameter boundaries and the
+existing scoped scalar evaluator. The existing constant positive storage law
+shall apply without modifying solver physics or numerical tolerances.
+<<<
+COMMENT: >>>
+Implementation: dotnet/Simulator.Syntax/PrimitiveSyntax.cs, StorageFields.
+Verification: StorageTemperaturePairTests positive coefficient and expression
+cases, seeded 64-case spelling-equivalence property (3951,20261129).
+Evidence: docs/storage-temperature-pairs.md; evidence/storage-temperature-pairs.json.
+<<<
+
+[REQUIREMENT]
+UID: STORAGE-TC-PAIR-002
+STATUS: Draft
+TITLE: Reject incomplete and ambiguous pairs atomically
+STATEMENT: >>>
+Missing second coefficients, extra comma members, duplicate TC pairs and
+collisions with explicit TC1 or TC2 shall refuse the entire requested plan,
+without publishing partial operations or discarding physical parameters.
+<<<
+COMMENT: >>>
+Verification: StorageTemperaturePairTests.Malformed_or_duplicate_pairs_refuse_atomically.
+Original decks rejected by the independent oracle shall remain unqualified;
+execution alone shall not increase the agreeing-deck count.
+<<<

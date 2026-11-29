@@ -1,3 +1,19 @@
+# Fifty-deck continuation checkpoint — 2026-11-29
+
+Read docs/storage-temperature-pairs.md and evidence/storage-temperature-pairs.json.
+Target remains2/50 new agreeing originals,48open. TC=a,b capacitor/inductor
+extraction implemented; original tempind_instance2 executes and passes2155
+analytical checks over431samples, but stock ngspice rejects TC and no new
+agreement is counted. Fresh complete202-input replay:50agree44unqualified,
+3execution failures105prep refusals;0prior agreement regressions. Frontend1210
+pass45skip;syntax563pass1skip;FsCheck64replay3951,20261129;StrictDoc143documents;
+PrimitiveExtraction78/78lines and94.82%branches;Intel15+UHD630FP64passed.
+No new Stryker, standalonefuzz, Linux or Rustcoverage claim. All raw outputs E:
+Spice-tc-pairs-20261129, including excluded failed helper/bootstrap attempts.
+Next high-value work is BJT OFF startup semantics and ordinary nonlinear model
+behavior; never accept OFF by ignoring it. Preserve main and terminal4411epoch.
+
+---
 # Current mutation qualification — 2026-11-29 UTC
 
 Four original Newton raw survivors are caught by targeted current-source

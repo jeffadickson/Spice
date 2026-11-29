@@ -148,7 +148,7 @@ internal static class PrimitiveExtraction
             ?resistor.Parameters[0].Value:null;
         var value=supported?capture(parameters[valueIndex]):ac!=null?resistor!.Reference:null;
         return new(card.Start.Text,family,scope,capture(nodes.node(0)),capture(nodes.node(1)),value,supported,capture(card).Range)
-        {StorageParameters=family is "C" or "L"?parameters.Select(p=>p.assignment() is {} a?new ParameterSyntax(a.referenceName()?.GetText(),capture((ParserRuleContext)a.GetChild(0)),capture((ParserRuleContext)a.GetChild(2)),capture(a).Range):new ParameterSyntax(null,capture(p),capture(p),capture(p).Range)).ToImmutableArray():[],
+        {StorageParameters=family is "C" or "L"?StorageFields(parameters,capture):[],
          ResistorModel=resistor,AcResistance=ac,BehavioralResistance=family=="R"?ResistorModelExtraction.Behavioral(parameters,capture):null,
          RequiresExcitationProfile=card is SpiceParser.SourceContext&&parameters.Length>0&&SourceProfileExtraction.IsReserved(parameters[0].Start.Text),
          Excitation=card is SpiceParser.SourceContext sourceCard
@@ -156,6 +156,32 @@ internal static class PrimitiveExtraction
                 &&!(parameters.Length==1&&SourceProfileExtraction.IsReserved(parameters[0].GetText()))
                 ?new(value,null,null):SourceProfileExtraction.Extract(sourceCard,capture)
             :null};
+    }
+    private static ImmutableArray<ParameterSyntax> StorageFields(SpiceParser.ParameterContext[] parameters,Func<ParserRuleContext,SourceSyntax> capture)
+    {
+        var fields=ImmutableArray.CreateBuilder<ParameterSyntax>();
+        for(var i=0;i<parameters.Length;i++)
+        {
+            var p=parameters[i];
+            if(p.assignment() is {} a)
+            {
+                var name=a.referenceName()?.GetText();
+                // TC=a,b is an alias for two scalar fields, not an expression
+                // containing a comma. Consume only the generated, complete pair;
+                // malformed/extra terms remain visible to strict preparation.
+                if(name?.Equals("tc",StringComparison.OrdinalIgnoreCase)==true
+                    && a.value()!=null && i+2<parameters.Length
+                    && parameters[i+1].COMMA()!=null && parameters[i+2].value()!=null)
+                {
+                    fields.Add(new("tc1",capture((ParserRuleContext)a.GetChild(0)),capture(a.value()),capture(a).Range));
+                    fields.Add(new("tc2",capture((ParserRuleContext)a.GetChild(0)),capture(parameters[i+2].value()),capture(parameters[i+2]).Range));
+                    i+=2;
+                }
+                else fields.Add(new(name,capture((ParserRuleContext)a.GetChild(0)),capture((ParserRuleContext)a.GetChild(2)),capture(a).Range));
+            }
+            else fields.Add(new(null,capture(p),capture(p),capture(p).Range));
+        }
+        return fields.ToImmutable();
     }
 }
 

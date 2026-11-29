@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-labelledby="title description">
 <title id="title">Fifty further decks: verified checkpoint</title>
-<desc id="description">The requested increment remains two agreeing originals out of fifty, forty-eight open. Across the 202-input regression corpus, 50 agree, 43 execute without agreement, three fail execution and106 refuse preparation. One preparation refusal became an execution; zero agreement regressions.</desc>
+<desc id="description">The requested increment remains two agreeing originals out of fifty, forty-eight open. Across the 202-input regression corpus, 50 agree, 44 execute without agreement, three fail execution and105 refuse preparation. One preparation refusal became an execution; zero agreement regressions.</desc>
 <rect width="960" height="400" fill="#f5f7fb"/>
 <g font-family="Segoe UI,Arial,sans-serif" fill="#17243b">
 <text x="30" y="40" font-size="24" font-weight="bold">Fifty further original decks — 2026-11-29</text>
@@ -10,9 +10,9 @@
 <text x="30" y="180" font-size="14">All prior agreements preserved; one additional execution, zero additional agreements</text>
 <g font-size="15">
 <text x="30" y="220">Agree: 50</text><rect x="345" y="202" width="250" height="23" fill="#15987d"/>
-<text x="30" y="260">Execute, not fully qualified: 43</text><rect x="345" y="242" width="215" height="23" fill="#cf8c18"/>
+<text x="30" y="260">Execute, not fully qualified: 44</text><rect x="345" y="242" width="220" height="23" fill="#cf8c18"/>
 <text x="30" y="300">Execution failure: 3</text><rect x="345" y="282" width="15" height="23" fill="#b74646"/>
-<text x="30" y="340">Preparation refusal: 106</text><rect x="345" y="322" width="530" height="23" fill="#66738a"/>
-</g><text x="30" y="380" font-size="13">CPU Faer · resumed unfinished chunk · unchanged originals and numerical bounds · no GPU/full-SPICE claim</text>
+<text x="30" y="340">Preparation refusal: 105</text><rect x="345" y="322" width="525" height="23" fill="#66738a"/>
+</g><text x="30" y="380" font-size="13">CPU Faer · complete 202-input replay · unchanged originals and numerical bounds · no GPU/full-SPICE claim</text>
 </g></svg>
 

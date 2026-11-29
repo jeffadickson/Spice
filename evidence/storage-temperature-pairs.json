@@ -1,0 +1,108 @@
+{
+  "new_original_executions": 1,
+  "coverage": {
+    "covered_branches": 110,
+    "class": "Simulator.Syntax.PrimitiveExtraction",
+    "lines": 78,
+    "covered_lines": 78,
+    "branches": 116
+  },
+  "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "engine_sha256": "a49331bd578dd2cdad27aff5f0392bd2f11e7cbf1d5eebf3d6ae92db45695d05",
+  "artifact": "E:/Artifacts/Spice-tc-pairs-20261129",
+  "limitations": [
+    "Stock ngspice rejects original TC pair: no new agreement",
+    "Existing native engine reused; no native product source changed",
+    "Three-way comparable timing not collected",
+    "No new Stryker, standalone fuzz, Linux or Rust coverage run; Intel bounded checks are not whole-deck qualification",
+    "Initial analytical helper used reserved Error variable and an incorrect status spelling; those outputs excluded, final validated rerun retained"
+  ],
+  "source_hashes": {
+    "tests": "AD99114717FC94C99414CC3A22AB1BA38E64ABD39DCFC5A756DC35DA50A9584B",
+    "syntax": "09D1F7F65D0198E6927589CF58223D199478765D2DEE33853040C48911065503"
+  },
+  "rows": [
+    {
+      "path": "tests/xyce/Netlists/TEMPIND/tempind_instance2.cir",
+      "input_sha256": "6d9667a1107e986cc4a6740fa13ff05e32b5cb51ed4c88a5310a103e7b376a9f",
+      "status": "requested_executed_not_fully_qualified",
+      "native_agreed": null
+    },
+    {
+      "path": "tests/xyce/Netlists/TEMPIND/tempind.cir",
+      "input_sha256": "eba40c7dc17464fb214868ce9facf332c229607e625b537030116178aa0a3069",
+      "status": "all_individual_requested_analyses_agreed",
+      "native_agreed": true
+    },
+    {
+      "path": "tests/xyce/Netlists/TEMPIND/tempind_instance.cir",
+      "input_sha256": "48c54ad200651b4f00aae33c19db2e46e14069cc12c0f9e533f1b7cc37a2317a",
+      "status": "all_individual_requested_analyses_agreed",
+      "native_agreed": true
+    }
+  ],
+  "campaign_remaining": 48,
+  "frontend": {
+    "passed": 1210,
+    "failed": 0,
+    "skipped": 45
+  },
+  "property": {
+    "cases": 64,
+    "replay": "3951,20261129"
+  },
+  "campaign_agreeing": 2,
+  "new_original_agreements": 0,
+  "base_commit": "8e46a07a79c931e545f59f7c007fc08d068cf66c",
+  "full_corpus": {
+    "regressions": 0,
+    "summary_sha256": "DA2FBEFF2E6CEF8BD7A6294AEC1AE1E6657B8A606FB5BFEB3763141E9E91306C",
+    "counts": [
+      {
+        "Name": "all_individual_requested_analyses_agreed",
+        "Count": 50
+      },
+      {
+        "Name": "requested_executed_not_fully_qualified",
+        "Count": 44
+      },
+      {
+        "Name": "requested_execution_failed",
+        "Count": 3
+      },
+      {
+        "Name": "requested_preparation_refused",
+        "Count": 105
+      }
+    ],
+    "provenance_valid": true
+  },
+  "analytical": {
+    "relative_tolerance": 0.0001,
+    "samples": 431,
+    "maximum_current_error": 2.61337895768321E-11,
+    "law": "I=10*t*exp(-5*t); V=L*dI/dt for t>0, OP V=0",
+    "response_sha256": "86F195359CF17962BE496199047DFD2CD9FBDF69FB3B1BBA29CCED9CD9C98C89",
+    "absolute_current_tolerance": 1E-09,
+    "failed": 0,
+    "values_checked": 2155,
+    "limitations": "Finite accepted coordinates, not continuous proof or default-ngspice agreement; prior invalid helper attempt excluded",
+    "absolute_voltage_tolerance": 1E-06,
+    "maximum_voltage_error": 9.281382912229574E-09,
+    "henries": 0.019975294
+  },
+  "strictdoc": {
+    "parser": "StrictDoc SDReader",
+    "documents": 143
+  },
+  "syntax_regression": {
+    "passed": 563,
+    "skipped": 1
+  },
+  "intel": {
+    "routine_passed": 15,
+    "whole_affected_decks_qualified": false,
+    "device": "Intel UHD Graphics 630",
+    "fp64_probe_passed": true
+  }
+}
