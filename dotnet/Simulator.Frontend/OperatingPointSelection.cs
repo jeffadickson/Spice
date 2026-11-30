@@ -44,6 +44,7 @@ public static class OperatingPointSelection
             foreach(var source in waveformDeclarations.Primitives.Where(p=>p.Excitation?.Waveform!=null))
                 omissions.Add(new(source.ScopeId,"source_transient",source.Name,"transient_excitation_not_selected",source.Range));
         var prepared=OperatingPointBridge.LowerSelected(syntax,limits,backend,omittedCards,requested);
+        if(prepared.Success)omissions.AddRange(prepared.DevicePolicies);
         return new(prepared,prepared.Success?omissions.ToImmutable():[]);
     }
     internal static string? OmissionReason(ScopedCard card)=>card.Kind switch

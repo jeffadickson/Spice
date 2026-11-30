@@ -86,12 +86,22 @@ public static class OriginalProjection
   foreach(var omission in omissions){var range=omission.Range;if(range.Start<end||range.Start<0||range.Length<0||range.Start>chars.Length-range.Length)throw new InvalidDataException("invalid_projection_ranges");end=range.Start+range.Length;for(var i=range.Start;i<end;i++)if(chars[i] is not ('\r' or '\n'))chars[i]=' ';}
   var text=new string(chars);var parsed=DeckParser.Parse(text,collectDeclarations:true);
   if(parsed.Status!="accepted_structure"||parsed.Declarations?.ControlBlocks.IsEmpty!=true||parsed.Declarations.Analyses.Length!=1||parsed.Declarations.Analyses[0].Range!=operation.Range||parsed.Declarations.Analyses[0].Kind!=operation.Kind)throw new InvalidDataException("projected_analysis_identity_gap");
+  // Observation-only instrumentation preserves the authored physical cards and
+  // analysis controls. Insert before the generated root END range, never by
+  // searching user text (which could contain comments or nested declarations).
+  var capacitances=plan.CircuitPreparation!.Origins.Where(o=>o.InstancePath.IsEmpty&&o.NativeCapacitanceName!=null).Select(o=>o.NativeCapacitanceName!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+  if(capacitances.Length>0){
+   var save=".save all "+string.Join(' ',capacitances)+"\n";
+   var terminal=catalog.Cards.FirstOrDefault(c=>c.ScopeId==0&&c.Kind=="endCard");
+   text=terminal==null?text+"\n"+save:text.Insert(terminal.Range.Start,save);
+   return new(text,omissions){Instrumentation=[save.TrimEnd()]};
+  }
   return new(text,omissions);
  }
  // Preserve physical source cards even when a particular analysis has no use
  // for them. The independent engine must see the original temperature and IC.
  private static IEnumerable<ProjectionOmission> ReportingOmissions(RequestedAnalysisPlan plan) =>
-  plan.Observations.Where(o=>o.Reason is not ("fixed_default_temperature" or "initial_conditions_not_used_by_requested_analyses" or "raw_transient_infinity_residual_cap_with_physical_floors"))
+  plan.Observations.Where(o=>o.Reason is not ("fixed_default_temperature" or "initial_conditions_not_used_by_requested_analyses" or "raw_transient_infinity_residual_cap_with_physical_floors" or "diode_nbv_inactive_without_bv"))
       // Numerical RHSTOL disclosures remain in plan observations but never mask
       // the authored oracle control. Reporting-only masking is
       // still driven only by the original validated range, never by its label.
@@ -233,6 +243,8 @@ public static class RequestedComparison
      mappings.Add(("i("+origin.WireId+")",native.Variables.Any(v=>v.Name.Equals(name,StringComparison.OrdinalIgnoreCase))?name:alternate,"A"));
     }else gaps.Add("invalid_native_branch_metadata:"+origin.WireId);
    }
+   foreach(var origin in circuit.Origins.Where(o=>o.InstancePath.IsEmpty&&o.NativeCapacitanceName!=null))
+    mappings.Add(("c_junction("+origin.WireId+")",origin.NativeCapacitanceName!,"F"));
    // Check every reference coordinate. Interpolating a coarse oracle onto a
    // finer engine grid fabricates reference values across startup jumps and
    // can miss a native interior peak. Brackets are shared by all observables.
@@ -241,17 +253,17 @@ public static class RequestedComparison
    var comparisons=ImmutableArray.CreateBuilder<ObservableComparison>();
    foreach(var mapping in mappings){
     var column=Enumerable.Range(0,native.Variables.Length).Where(i=>native.Variables[i].Name.Equals(mapping.Native,StringComparison.OrdinalIgnoreCase)).ToArray();
-    if(column.Length!=1||native.Variables[column[0]].Dimension!=(mapping.Unit=="V"?"voltage":"current")){gaps.Add("missing_native_observable:"+mapping.Native);continue;}
-    var columns=manifests.Select(m=>Array.FindIndex(m.Signals,s=>s.Id==mapping.Engine&&s.Unit==mapping.Unit&&s.Quantity==(mapping.Unit=="V"?"voltage":"current"))).ToArray();
+    if(column.Length!=1||native.Variables[column[0]].Dimension!=(mapping.Unit switch{"V"=>"voltage","F"=>"capacitance",_=>"current"})){gaps.Add("missing_native_observable:"+mapping.Native);continue;}
+    var columns=manifests.Select(m=>Array.FindIndex(m.Signals,s=>s.Id==mapping.Engine&&s.Unit==mapping.Unit&&s.Quantity==(mapping.Unit switch{"V"=>"voltage","F"=>"capacitance",_=>"current"}))).ToArray();
     if(columns.Any(c=>c<0)){gaps.Add("missing_engine_observable:"+mapping.Engine);continue;}
-    var failed=0;var maximum=0d;var absolute=mapping.Unit=="V"?voltageAbsolute:currentAbsolute;
+    var failed=0;var maximum=0d;var absolute=mapping.Unit switch{"V"=>voltageAbsolute,"F"=>1e-24,_=>currentAbsolute};var signalRelative=mapping.Unit=="F"?1e-6:relative;
     for(var i=0;i<comparedCount;i++){
      var expected=native.Points[i][column[0]];
      var actual=isAc?manifests[0].AcSamples[i].Values[columns[0]]:operation.Kind=="dc"?new ComplexValue(manifests[i].Samples[0].Values[columns[i]],0):operation.Kind=="tran"?new ComplexValue(Interpolate(manifests[0],brackets[i],columns[0]),0):new ComplexValue(manifests[0].Samples[0].Values[columns[0]],0);
-     var error=System.Numerics.Complex.Abs(new(expected.Real-actual.Real,expected.Imag-actual.Imag));var scale=System.Numerics.Complex.Abs(new(expected.Real,expected.Imag));var bound=absolute+relative*scale;
+     var error=System.Numerics.Complex.Abs(new(expected.Real-actual.Real,expected.Imag-actual.Imag));var scale=System.Numerics.Complex.Abs(new(expected.Real,expected.Imag));var bound=absolute+signalRelative*scale;
      if(!double.IsFinite(error)||!double.IsFinite(bound))throw new InvalidDataException("nonfinite_comparison");if(error>bound)failed++;maximum=Math.Max(maximum,error);
     }
-    comparisons.Add(new(mapping.Engine,mapping.Native,mapping.Unit,comparedCount,failed,maximum,absolute,relative));
+    comparisons.Add(new(mapping.Engine,mapping.Native,mapping.Unit,comparedCount,failed,maximum,absolute,signalRelative));
    }
    if(mappings.Count==0)gaps.Add("no_root_observables");
    var result=new ComparisonResult(gaps.Count>0?"observable_gap":comparisons.Any(c=>c.Failed>0)?"numerical_disagreement":"agreed",comparisons.ToImmutable(),gaps.ToImmutable()){

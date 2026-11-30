@@ -305,7 +305,7 @@ fn exact_measurement_signal_limit_and_oversized_sweep_are_independent() {
     assert!(id_bound.validate().is_ok());
     id_bound.element_id.push('x');
     assert!(id_bound.validate().is_err());
-    let mut spec = ExperimentSpec {
+    let mut spec = ExperimentSpec { observables: vec![],
         measurements: vec![MeasurementSpec {
             id: "m".into(),
             signal: "x".repeat(512),

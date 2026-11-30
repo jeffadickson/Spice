@@ -276,7 +276,7 @@ fn parser_stops_at_its_resource_boundary_before_later_bad_records() {
 #[test]
 fn negative_measurement_window_is_invalid_even_when_ordered() {
     use circuit_simulator::experiment::{ExperimentSpec, MeasurementSpec, Operation};
-    let spec = ExperimentSpec {
+    let spec = ExperimentSpec { observables: vec![],
         measurements: vec![MeasurementSpec {
             id: "m".into(),
             signal: "v(out)".into(),

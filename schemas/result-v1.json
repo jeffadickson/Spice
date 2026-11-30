@@ -354,6 +354,30 @@
                 "null"
               ],
               "default": null
+            },
+            "effective_voltage_absolute_tolerance": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "memoryless_interpolation_control": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "effective_relative_tolerance": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "effective_raw_residual_inf_tolerance": {
+              "type": [
+                "number",
+                "null"
+              ]
             }
           },
           "required": [

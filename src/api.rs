@@ -112,6 +112,7 @@ pub fn run_with_registry(
         tracing::warn!(code = diagnostic.code, subject = %diagnostic.subject, "topology_diagnostic");
     }
     let plan = compile(&request.circuit)?;
+    let junction_probes=crate::junction_observation::prepare(&plan,request.experiment.as_ref().map_or(&[],|e|e.observables.as_slice()))?;
     if plan
         .diodes
         .iter()
@@ -483,6 +484,7 @@ pub fn run_with_registry(
             }
         }
     }
+    crate::junction_observation::append(&plan,&junction_probes,&mut signals,&mut samples,&mut ac_samples,ac_bias.as_deref())?;
     let dc_power = if matches!(
         request.analysis,
         Analysis::OperatingPoint | Analysis::OperatingPointNewton { .. }

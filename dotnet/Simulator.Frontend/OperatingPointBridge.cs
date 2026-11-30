@@ -16,6 +16,8 @@ public sealed record ElementOrigin(string WireId,string LocalName,ImmutableArray
 {
     /// <summary>Original native branch identity, when a physical V/L/E/H or admitted voltage-output model has a directly comparable branch. Synthetic decomposition branches have no native identity.</summary>
     public string? NativeBranchName {get;init;}
+    /// <summary>Explicit native diode-capacitance attribute, distinct from any terminal branch.</summary>
+    public string? NativeCapacitanceName {get;init;}
 }
 /// <summary>Atomic typed request preparation; this operation does not run a simulator.</summary>
 public sealed record BridgeResult(SimulationRequest? Request,ImmutableDictionary<string,string> RootNodes,ImmutableArray<ElementOrigin> Origins,ImmutableArray<BridgeDiagnostic> Diagnostics)
@@ -26,6 +28,7 @@ public sealed record BridgeResult(SimulationRequest? Request,ImmutableDictionary
     public GroundAliasPolicy GroundAliases {get;init;}=GroundAliasPolicy.Disabled;
     /// <summary>Explicit complex AC replacements for every active independent source, including zero for DC-only sources. DC bias remains in Request.Circuit.</summary>
     public ImmutableArray<AcSourcePhasor> AcSources { get; init; } = [];
+    internal ImmutableArray<OperatingPointOmission> DevicePolicies {get;init;}=[];
     internal ImmutableDictionary<string,double> ModelScalars { get; init; } = ImmutableDictionary<string,double>.Empty;
     internal ImmutableArray<ForwardEarlyEffect> EarlyEffects { get; init; } = [];
     // Requested AC can replace resistance by wire ID after checking linearity.
@@ -84,6 +87,7 @@ public static class OperatingPointBridge
         var hasJfet = false;
         var pendingCoupling=new List<(ScopedCard Card,ParameterEvaluation Environment,ImmutableArray<string> Path)>();
         var earlyEffects=ImmutableArray.CreateBuilder<ForwardEarlyEffect>();
+        var devicePolicies=ImmutableArray.CreateBuilder<OperatingPointOmission>();var modelObservables=new List<Observable>();
         GroundBinding? groundBinding=null;
         var primitives=catalog.Primitives.ToLookup(p=>p.ScopeId);var cards=catalog.Cards.ToLookup(c=>c.ScopeId);
         var globalNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var globalNodes=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
@@ -126,8 +130,8 @@ public static class OperatingPointBridge
                 ? new OperatingPointNewton(new NewtonOptions(MaxIterations:500,Continuation:new(InitialStep:1)))
                 : hasJfet ? new OperatingPointNewton(new NewtonOptions(MaxIterations:200,Continuation:new(InitialStep:1)))
                 : new OperatingPoint();
-            return new(new("frontend_op",new(nodes.ToArray(),elements.ToArray()),analysis,backend),roots.ToImmutable(),origins.ToImmutableArray(),[])
-            {InductorInitialCurrents=initialCurrents.ToImmutable(),ModelScalars=modelScalars.ToImmutable(),EarlyEffects=earlyEffects.ToImmutable(),InternalNodes=internalNodes.ToImmutable(),AcSources=acSources.ToImmutableArray(),AcResistances=acResistances.ToImmutable(),ExplicitAcSources=explicitAcSources,SourceWaveforms=sourceWaveforms.ToImmutableArray(),TimeSources=timeSources.ToImmutableArray(),GroundAliases=selected?groundBinding!.Policy:GroundAliasPolicy.Disabled};
+            return new(new("frontend_op",new(nodes.ToArray(),elements.ToArray()),analysis,backend,modelObservables.Count==0?null:new Experiment([],[]){Observables=modelObservables.ToArray()}),roots.ToImmutable(),origins.ToImmutableArray(),[])
+            {InductorInitialCurrents=initialCurrents.ToImmutable(),ModelScalars=modelScalars.ToImmutable(),DevicePolicies=devicePolicies.ToImmutable(),EarlyEffects=earlyEffects.ToImmutable(),InternalNodes=internalNodes.ToImmutable(),AcSources=acSources.ToImmutableArray(),AcResistances=acResistances.ToImmutable(),ExplicitAcSources=explicitAcSources,SourceWaveforms=sourceWaveforms.ToImmutableArray(),TimeSources=timeSources.ToImmutableArray(),GroundAliases=selected?groundBinding!.Policy:GroundAliasPolicy.Disabled};
         }
         catch(BridgeFailure e){return Failure(e.Code,e.Range);}
         void CollectGlobals(int scope,HashSet<int> seen,int depth)
@@ -549,23 +553,37 @@ public static class OperatingPointBridge
                     }
                     if(selected&&call.Header.Family=="D")
                     {
-                        if(!SemiconductorPreparation.TryDiode(catalog,environment,call,out var diode,out var seriesOhms,out var error,limits.TemperatureCelsius))
+                        if(!SemiconductorPreparation.TryDiode(catalog,environment,call,out var diode,out var seriesOhms,out var sidewall,out var error,limits.TemperatureCelsius))
                             throw new BridgeFailure(error!.Code,error.Range);
                         var p=Node(call.Ports[0].Actual.Text);var n=Node(call.Ports[1].Actual.Text);
                         if(p==n)throw new BridgeFailure("shorted_primitive",call.Header.Range);
                         if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
                         var id="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        var junctionId=id;
+                        if(sidewall!=null){
+                            if(!path.IsEmpty||!call.Header.Name.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_'))throw new BridgeFailure("unsupported_sidewall_probe_scope",call.Header.Range);
+                            var sensed=PrivateNode();elements.Add(new Voltage(id,p,sensed,0));p=sensed;junctionId=id+"_bottom";
+                        }
                         if(seriesOhms>0){
                             if(elements.Count>=limits.MaxElements-1)throw new BridgeFailure("element_budget",call.Header.Range);
                             // The series branch and charged intrinsic junction carry
-                            // the same terminal current, so the origin stays on the diode.
+                            // the same total terminal current; sidewalls use the outer sensor.
                             var intrinsic=PrivateNode();
                             elements.Add(new Resistor(id+"_rs",p,intrinsic,seriesOhms));
                             p=intrinsic;
                         }
                         if(limits.TemperatureCelsius==27&&call.Target is {ScopeId:0} model)
                             modelScalars.TryAdd("@"+model.Name+"[is]",diode!.SaturationAmps);
-                        elements.Add(new SpiceDiode(id,p,n,diode!));origins.Add(new(id,call.Header.Name,path,call.Header.Range));
+                        elements.Add(new SpiceDiode(junctionId,p,n,diode!));
+                        if(sidewall!=null){
+                            var terms=new List<string>{junctionId};
+                            if(sidewall.Conduction is {} conduction)elements.Add(new SpiceDiode(id+"_side_current",p,n,conduction));
+                            if(sidewall.Storage is {} storage){elements.Add(new JunctionStorage(id+"_side_charge",p,n,storage));terms.Add(id+"_side_charge");}
+                            if(elements.Count>limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
+                            modelObservables.Add(new JunctionCapacitanceObservable(id,terms.ToArray()));
+                            if(sidewall.InactiveNbv is {} range)devicePolicies.Add(new(call.Target!.ScopeId,"diode_parameter","NBV","diode_nbv_inactive_without_bv",range));
+                        }
+                        origins.Add(new(id,call.Header.Name,path,call.Header.Range){NativeCapacitanceName=sidewall==null?null:"@"+call.Header.Name.ToLowerInvariant()+"[cd]"});
                         continue;
                     }
                     if(selected&&call.Header.Family=="S")

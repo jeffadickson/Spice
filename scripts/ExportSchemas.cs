@@ -38,11 +38,15 @@ void Constrain(JsonNode node)
                 if(key=="method")field["enum"]=new JsonArray("backward_euler","trapezoidal");
                 if(key=="max_steps"){field["minimum"]=1;field["maximum"]=100000;}
                 if(key=="max_attempts"){field["minimum"]=1;field["maximum"]=1000000;}
-                var maximum=key switch {"nodes"=>128,"elements"=>1024,"sources"=>128,"points"=>4096,"frequencies_hz"=>10000,"measurements"=>256,"assertions"=>512,"initial_state"=>256,_=>0};
+                var maximum=key switch {"nodes"=>128,"elements"=>1024,"sources"=>128,"points"=>4096,"frequencies_hz"=>10000,"measurements"=>256,"assertions"=>512,"observables"=>128,"initial_state"=>256,_=>0};
                 if(maximum!=0)field["maxItems"]=maximum;
                 if(key is "nodes" or "points" or "frequencies_hz")field["minItems"]=1;
                 if(key=="frequencies_hz"&&field["items"] is JsonObject item)item["exclusiveMinimum"]=0;
             }
+        }
+        if(obj["properties"] is JsonObject probeProperties && probeProperties["kind"]?["const"]?.GetValue<string>()=="junction_capacitance") {
+            var terms=probeProperties["elements"]!.AsObject();terms["minItems"]=1;terms["maxItems"]=16;terms["uniqueItems"]=true;
+            if(terms["items"] is JsonObject term){term["minLength"]=1;term["maxLength"]=256;}
         }
         if(obj["items"] is JsonObject items)items["not"]=JsonNode.Parse("{\"type\":\"null\"}");
         foreach(var child in obj.ToArray())if(child.Value is not null)Constrain(child.Value);

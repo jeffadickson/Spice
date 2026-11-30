@@ -10849,7 +10849,25 @@
                     "type": "null"
                   }
                 },
+                "voltage_absolute_tolerance": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "not": {
+                    "type": "null"
+                  }
+                },
                 "relative_tolerance": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "not": {
+                    "type": "null"
+                  }
+                },
+                "raw_residual_inf_tolerance": {
                   "type": [
                     "number",
                     "null"
@@ -11146,6 +11164,67 @@
             "type": "null"
           },
           "maxItems": 512
+        },
+        "observables": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "anyOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "junction_capacitance",
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "elements": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "not": {
+                        "type": "null"
+                      }
+                    },
+                    "not": {
+                      "type": "null"
+                    },
+                    "maxItems": 16,
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  "id": {
+                    "type": "string",
+                    "not": {
+                      "type": "null"
+                    },
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "elements",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "not": {
+              "type": "null"
+            }
+          },
+          "not": {
+            "type": "null"
+          },
+          "maxItems": 128
         }
       },
       "required": [

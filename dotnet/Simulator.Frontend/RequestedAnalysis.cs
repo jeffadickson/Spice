@@ -354,7 +354,7 @@ public static partial class RequestedAnalysis
     operations.Add(new(id,card.Kind,card.Range,requests.ToImmutable(),coordinates) { PoleZero=poleZero,CoordinateUnit=unit,NestedDc=nestedDc,Arguments=values.ToImmutableArray(),OutputStartS=outputStart,InitializationRequest=initialization,InitialConditions=initialConditions,UsesUic=usesUic,InductorInitialCurrents=prepared.InductorInitialCurrents,ControlOrigin=directive.Origin });
    }
   }catch(PreparationFailure e){return Fail(e.Code,e.Range);}
-  var observations=selected.Omissions.Where(o=>o.Kind=="extension").ToImmutableArray();
+  var observations=selected.Omissions.Where(o=>o.Kind=="extension"||o.Reason=="diode_nbv_inactive_without_bv").ToImmutableArray();
   if(nonlinTransient.Bound!=null)observations=observations.AddRange(catalog.Cards.Where(c=>!c.NonlinTransientOptions.IsEmpty).Select(c=>
       new OperatingPointOmission(c.ScopeId,"extension",c.Name,"raw_transient_infinity_residual_cap_with_physical_floors",c.Range)));
   if(timeint.InactiveMethod)observations=observations.AddRange(catalog.Cards.Where(c=>!c.TimeintOptions.IsEmpty).Select(c=>

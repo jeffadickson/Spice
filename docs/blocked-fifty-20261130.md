@@ -1,6 +1,6 @@
 # Additional fifty blocked originals - 2026-11-30 baseline
 
-**0 repaired / 50 remaining.** This checkpoint selects and reproduces failures;
+**0 stock-default agreeing repairs / 50 remaining.** Four sidewall originals now execute all61DC coordinates and expose physical capacitance. Four refined-reference diagnostics agree, separately from the failing stock-default comparisons. See [sidewall evidence](../evidence/diode-sidewall-20261130.json). The baseline below is historical. This initial checkpoint selected and reproduced failures;
 it changes no simulator behavior. Previous incomplete cohorts are not retired. See the [baseline burndown](assessments/blocked-fifty-20261130.svg).
 
 The hash-frozen inventory contains 28 original ngspice-tree inputs and 22
@@ -59,3 +59,48 @@ Original-ngspice screen timings are retained as individual child-wall values;
 there is no comparable successful execution from ours yet, so no speed ratio is
 claimed. Full requested-program/output compatibility is not implied by the
 existing individual-analysis qualification runner.
+
+## Sidewall checkpoint, November30
+
+The latest full50 Faer replay has a valid immutable-source gate:50 syntax
+accepted,9 circuits prepared (40 refusals,1 unavailable),4 complete requested
+analyses,0 stock-default numerical agreements. See the
+[current burndown](assessments/blocked-fifty-20261130-current.svg).
+The four executable originals are diode_with_sidewall_ns/php/fcs/mjsw;
+each retains all61 requested DC coordinates, voltages, monitored currents and
+junction capacitance. The NBV case also declares BV=15 and sweeps through
+breakdown; it remains refused rather than treating NBV as inactive.
+
+The four stock-default comparisons exceed the established1e-9A+1e-4 relative
+current bound at four coordinates each. The new capacitance bound is1e-24F+
+1e-6 relative. A separately labelled ngspice diagnostic with reltol=1e-8,
+abstol=1e-14 and vntol=1e-10 has zero current/capacitance failures on all244
+coordinates; this is evidence about default-oracle convergence and is not
+counted as an original-default agreement. No input or tolerance was silently
+changed in the original comparisons. The largest refined current discrepancy
+is9.803e-10A; largest capacitance discrepancy is1.793e-24F.
+
+The native observation API reuses the existing charge evaluator; no separate
+C# semiconductor equation was added. Its optional typed request leaves old
+wire/result shapes unchanged when absent. Rust callers constructing the public
+ExperimentSpec directly must now initialize its observables field (or use
+Default). Charge-only sidewall terms reuse declared bottom parameters with TT=0.
+Active sidewalls currently require explicit supported geometry,27C,TT=0 and
+root ASCII instance names; no general avalanche/temperature/transport claim.
+
+Native library60 and aggregate818 tests pass, with7 ignored. Frontend1307
+pass/45 skip;14 targeted tests and the managed typed-client test pass. The
+14-test scoped Coverlet run measured3107/30306lines and1064/11850branches
+across its loaded assemblies; this is deliberately not full-suite coverage.
+The first full-suite coverage collection failed because a concurrent reference process
+held an instrumented DLL. A subsequent isolated full-suite run passed1307tests/45skips and
+measured24299/30306lines (80.17%) and7841/11850branches (66.16%). Targeted LLVM coverage measured32/35lines in the new
+junction-observation module and32/154 in experiment.rs; stable branch metrics
+are unavailable. Actual Intel circuit gates and the separate FP64 probe pass on
+UHD630; this does not qualify these nonlinear sidewall originals on the GPU.
+AC bias-scalar API tests pass; independent sidewall AC/transient oracle witnesses,
+avalanche, general geometry and default-oracle qualification remain open.
+A seeded Proptest run (seed2026113001,256cases) passes the independent
+depletion-derivative property. A single cargo-mutants27.1 replay caught the
+parallel-terminal guard mutant after a fresh passing baseline. This is one
+scoped replay, not a new completion claim for the frozen4411 campaign.

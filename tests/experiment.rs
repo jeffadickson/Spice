@@ -7,7 +7,7 @@ use circuit_simulator::{
 fn all_recorded_window_operations_and_indeterminate_policy() {
     let mut r: Request =
         serde_json::from_str(include_str!("../examples/adaptive-rc.json")).unwrap();
-    r.experiment = Some(ExperimentSpec {
+    r.experiment = Some(ExperimentSpec { observables: vec![],
         measurements: vec![
             MeasurementSpec {
                 id: "min".into(),

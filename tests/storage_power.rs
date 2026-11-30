@@ -167,7 +167,7 @@ fn recorded_linear_ramp_rms_and_integral_are_analytic() {
         circuit,
         analysis: Analysis::TransientConfigured { options },
         backend: "faer".into(),
-        experiment: Some(ExperimentSpec {
+        experiment: Some(ExperimentSpec { observables: vec![],
             measurements: vec![
                 operation(
                     "rms",

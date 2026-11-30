@@ -24,6 +24,7 @@ pub mod expression;
 pub mod grid;
 pub mod ids;
 pub(crate) mod integrator;
+mod junction_observation;
 pub mod linalg;
 pub mod linear_dynamic;
 pub mod measurement;

@@ -271,3 +271,6 @@ mod suite_meyer_partition_contracts;
 
 #[path = "meyer_trapezoidal.rs"]
 mod suite_meyer_trapezoidal;
+
+#[path = "junction_capacitance_probe.rs"]
+mod suite_junction_capacitance_probe;

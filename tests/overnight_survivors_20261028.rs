@@ -150,7 +150,7 @@ fn measurement_identity_and_assertion_unit_bounds_are_independent() {
         ("x".repeat(257), "v(out)".into()),
         ("m".into(), "x".repeat(513)),
     ] {
-        let spec = ExperimentSpec {
+        let spec = ExperimentSpec { observables: vec![],
             measurements: vec![MeasurementSpec {
                 id,
                 signal,
@@ -160,7 +160,7 @@ fn measurement_identity_and_assertion_unit_bounds_are_independent() {
         };
         assert!(spec.validate().is_err());
     }
-    let mut spec = ExperimentSpec {
+    let mut spec = ExperimentSpec { observables: vec![],
         measurements: vec![measurement],
         assertions: vec![AssertionSpec {
             id: "a".into(),

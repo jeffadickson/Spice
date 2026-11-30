@@ -201,7 +201,20 @@ public sealed record FrequencyModulated(double Offset,double Amplitude,double Ca
 /// <summary>AM with hertz frequencies, radian phases, seconds delay and source-unit offset/amplitudes. Zero through delay.</summary>
 public sealed record AmplitudeModulated(double Offset,double ModulationOffset,double ModulationAmplitude,double ModulationHz,double CarrierHz,double DelayS,double ModulationPhaseRad,double CarrierPhaseRad):Waveform;
 /// <summary>Requested scalar measurements and unit-aware bounds, evaluated from recorded results.</summary>
-public sealed record Experiment(Measurement[] Measurements, Assertion[] Assertions);
+public sealed record Experiment(Measurement[] Measurements, Assertion[] Assertions)
+{
+    /// <summary>Optional explicit model observations. Omitted preserves the existing signal table.</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public Observable[]? Observables {get;init;}
+}
+/// <summary>Explicit physical output request, separate from measurement and assertion operations.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName="kind")]
+[JsonDerivedType(typeof(JunctionCapacitanceObservable),"junction_capacitance")]
+public abstract record Observable(string Id);
+/// <summary>Capacitance in farads: sum of charge self-derivatives for1..16distinct,
+/// same-oriented parallel SPICE junction elements, at the actual state/bias.
+/// Unknown models/elements and nonfinite sums refuse; AC returns a bias scalar.</summary>
+public sealed record JunctionCapacitanceObservable(string Id,string[] Elements):Observable(Id);
 /// <summary>Named scalar operation over a signal descriptor ID.</summary>
 public sealed record Measurement(string Id, string Signal, MeasurementOperation Operation);
 /// <summary>Inclusive accepted scalar interval in an explicit unit; missing values cannot pass.</summary>

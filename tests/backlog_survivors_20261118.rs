@@ -10,7 +10,7 @@ fn resistor(id: String)->Circuit {
     Circuit{nodes:vec!["0".into(),"a".into()],elements:vec![Element::Resistor{id,p:N(1),n:N(0),ohms:2.}]}
 }
 fn experiment()->ExperimentSpec {
-    ExperimentSpec{measurements:vec![MeasurementSpec{id:"m".into(),signal:"v(a)".into(),operation:Operation::ValueAt{time_s:0.}}],assertions:vec![AssertionSpec{id:"a".into(),measurement:"m".into(),unit:"V".into(),low:0.,high:1.}]}
+    ExperimentSpec{observables:vec![],measurements:vec![MeasurementSpec{id:"m".into(),signal:"v(a)".into(),operation:Operation::ValueAt{time_s:0.}}],assertions:vec![AssertionSpec{id:"a".into(),measurement:"m".into(),unit:"V".into(),low:0.,high:1.}]}
 }
 #[test]
 fn exact_identifier_byte_limits_are_accepted_and_next_byte_is_rejected() {

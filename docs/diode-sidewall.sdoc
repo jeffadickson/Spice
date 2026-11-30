@@ -1,0 +1,51 @@
+[DOCUMENT]
+TITLE: Explicit nonlinear junction observables and sidewall preparation
+
+[REQUIREMENT]
+UID: API-JUNCTION-CAPACITANCE-001
+STATUS: Draft
+TITLE: Explicit parallel-junction charge derivative observable
+STATEMENT: >>>
+An experiment may request a typed junction-capacitance observable with a stable
+ID and a bounded nonempty list of distinct SPICE charge-law element IDs. Every
+term shall reference a supported junction with the same ordered terminal pair.
+The returned farad-valued signal shall equal the sum of the existing physical
+charge self-derivatives, with other control voltages held fixed, at each accepted
+state. AC returns the bias-point scalar as real-valued data. Invalid references,
+unknown kinds, duplicates and nonfinite sums shall fail; no missing value may be
+replaced by zero. Absent observations shall preserve existing result shape and
+wire omission. Measurement and assertion contracts remain independent.
+<<<
+COMMENT: >>>
+Inferred from five sidewall decks requesting N(D1:Cd). Xyce's published diode
+source stores Cd from its charge Jacobian, not diode current. No new constitutive
+law or general model/output compatibility is implied. Implemented subset:
+src/experiment.rs, src/api.rs; typed managed Experiment and exported schema.
+Reuse: existing MIT-derived charge evaluator in src/spice_diode.rs and compiled
+junction charge accessor, not a duplicate C# equation. Verification:
+tests/junction_capacitance_probe.rs and typed request/schema tests; original-deck
+comparison remains separate and open until all requested probes are mapped.
+<<<
+
+[REQUIREMENT]
+UID: FRONTEND-DIODE-SIDEWALL-001
+STATUS: Draft
+TITLE: Qualified sidewall profile preserves physical parameters and outputs
+STATEMENT: >>>
+The requested-analysis adapter shall bind perimeter and separately scaled
+sidewall conduction and depletion charge using qualified existing native model
+laws. Series resistance shall carry the complete terminal current. Requested
+capacitance shall include bottom and sidewall derivatives. Unsupported transport,
+temperature, avalanche and geometry combinations shall refuse atomically until
+implemented; recognizing parameter spelling shall not imply physical support.
+Acceptance shall retain all original requested DC coordinates and named outputs,
+plus independent AC/transient charge witnesses and explicit reference dialect.
+<<<
+COMMENT: >>>
+Planned profile PJ, JSW/CJSW, NS/PHP/FCS/MJSW at27C, TT=0 for active sidewalls.
+NBV needs explicit inactive-without-BV disclosure or actual avalanche behavior;
+no avalanche qualification is claimed. Four originals now execute61DC coordinates each, but stock-ngspice comparisons remain outside bounds; the NBV/BV original remains refused. Refined-reference diagnostics are separate and do not qualify the original default run.
+Reference https://ngspice.sourceforge.io/docs/ngspice-manual.pdf and source
+assessment work/diode-sidewall-next-assessment.json. RSpice is behavioral guidance;
+its Personal Use1.1 source is not copied. No GPL Xyce implementation is copied.
+<<<

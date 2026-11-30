@@ -139,7 +139,7 @@ fn adaptive_minimum_step_rejection_is_relative_at_small_time_scales() {
 }
 
 fn experiment() -> ExperimentSpec {
-    ExperimentSpec {
+    ExperimentSpec { observables: vec![],
         measurements: vec![MeasurementSpec {
             id: "m".into(),
             signal: "v(a)".into(),
@@ -199,7 +199,7 @@ fn window_integral_includes_interior_knots_of_a_piecewise_linear_signal() {
             values: vec![0.; manifest.signals.len()],
         },
     ];
-    let spec = ExperimentSpec {
+    let spec = ExperimentSpec { observables: vec![],
         measurements: vec![MeasurementSpec {
             id: "area".into(),
             signal: manifest.signals[0].id.clone(),

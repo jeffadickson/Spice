@@ -32,9 +32,19 @@ pub struct AssertionSpec {
     pub low: f64,
     pub high: f64,
 }
+/// A requested physical observation, independent of measurement operations.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ObservableSpec {
+    /// Sum dQ/d(P-N) for qualified same-oriented parallel junction terms.
+    JunctionCapacitance { id: String, elements: Vec<String> },
+}
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExperimentSpec {
+    /// Explicit model observations; absent preserves legacy output shape.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub observables: Vec<ObservableSpec>,
     #[serde(default)]
     pub measurements: Vec<MeasurementSpec>,
     #[serde(default)]
@@ -58,8 +68,17 @@ pub struct AssertionResult {
 }
 impl ExperimentSpec {
     pub fn validate(&self) -> SimResult<()> {
-        if self.measurements.len() > 256 || self.assertions.len() > 512 {
+        if self.measurements.len() > 256 || self.assertions.len() > 512 || self.observables.len() > 128 {
             return Err(SimError::invalid("experiment size limit"));
+        }
+        let mut observable_ids = BTreeSet::new();
+        for ObservableSpec::JunctionCapacitance { id, elements } in &self.observables {
+            if id.is_empty() || id.len()>256 || !observable_ids.insert(id)
+                || elements.is_empty() || elements.len()>16
+                || elements.iter().any(|e| e.is_empty() || e.len()>256)
+                || elements.iter().collect::<BTreeSet<_>>().len()!=elements.len() {
+                return Err(SimError::invalid("invalid/duplicate junction observation"));
+            }
         }
         let mut ids = BTreeSet::new();
         for m in &self.measurements {
