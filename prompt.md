@@ -1,3 +1,35 @@
+## Current BSIM4 reuse checkpoint — 2026-11-30
+
+The additional50 remains5execute/45refuse/0stock-default agree/50open.
+Do not count the independent candidate engine as our simulator.
+Read docs/bsim4-reuse-assessment.md/.sdoc/plan.md and
+ evidence/bsim4-reuse-20261130.json. Exact Berkeley4.8.2 archive is available
+underECL2, SHA04878dcfa5ef22ce50798011cc76d31aa97bcbaaab1e8c52dc1cc5078fe872c2.
+Recommended NEXT: bounded exact-model C adapter exposing full F/Q/G/C and
+internal gate/body topology; Rust retains analyses/Newton/accepted state. Do not
+retype equations, approximate BSIM4 with BSIM3/MOS1 or embed a foreign simulator.
+No extracted C kernel has compiled/executed yet; native support remains open.
+
+SpiceSharpBSIM3.2.0/SpiceSharp3.2.3 evaluation executes9original nestedDC sweeps
+on a separately labeled native-grid diagnostic:3300coordinates,5all-column
+agreements/4NMOSgate-current disagreements. Ordinary framework grids drop
+endpoints onall9. A bounded refined test4 reference retains43gate failures.
+SpiceSharpBSIM source is4.8.1-tagged; accepting4.82 is not exact-model parity.
+RSpice live-reference runner passes9/9for original printed twoV/drainI columns;
+extra gate-current comparison is unavailable. Never compare its oracle-inclusive
+wall time as solver speed. Old timing probe refuses nestedDC. VA-Models BSIM4
+headerCC-BY-NC4.0 is not a permissive production-reuse path.
+
+Production spelling gap fixed: whole literal .opt/.option/.options TEMP now
+reuses root Celsius handling. Mixed/invalid/duplicate/unqualified semiconductor
+profiles still refuse. Authored temperature-option OP+6DCpoints agree LU/Faer,
+not an original gain. Full1337managed passes/47skips,80.24%line/66.33%branch;
+candidate5tests/64FsCheck seed7011,2026113007,58/59lines78/108branches;
+Pester4passes286/319commands. One selected TEMP guard mutant killed;2576other
+compileerrors/2236ignored are notkills.167StrictDoc parses. Actual Intel routine
+and independent FP64 pass, not BSIM4 GPU qualification. Artifacts:
+E:/Artifacts/Spice-bsim4-screen-20261130T140827Z. Preserve main and all raw results.
+
 ## Current additional-fifty checkpoint: bounded diode avalanche, 2026-11-30
 
 User objective remains50 more original blocked decks, not50 syntax admissions.

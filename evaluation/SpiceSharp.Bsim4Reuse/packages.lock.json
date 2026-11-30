@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "SpiceSharp": {
+        "type": "Direct",
+        "requested": "[3.2.3, )",
+        "resolved": "3.2.3",
+        "contentHash": "mQ6jWhq59HDxQklMoOJn1DVmce2oII9zhvt7GTRWjfJTkGSWlgjM7qI0136BqWgHvZsQQkb/1zaaWsrqCKFvoQ=="
+      },
+      "SpiceSharpBSIM": {
+        "type": "Direct",
+        "requested": "[3.2.0, )",
+        "resolved": "3.2.0",
+        "contentHash": "stutD0AElF/PE3TfOwF7gP6ooPArVcfZprSFv7z9X4qVXiNRM54SXdg5TaxXtEKYMilZejayAMCUF+34oSlzrQ==",
+        "dependencies": {
+          "SpiceSharp": "3.2.0"
+        }
+      }
+    }
+  }
+}

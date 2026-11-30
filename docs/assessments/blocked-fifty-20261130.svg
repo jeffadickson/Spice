@@ -5,5 +5,5 @@
 <g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">Current: 0 agreeing · 50 remaining · 5 execute</text>
 <rect x="24" y="92" width="660" height="30" rx="4" fill="#d7dfe8"/>
 <text x="24" y="153" font-size="14">2026-11-30 · 45 preparation refusals · 5 numerical disagreements</text>
-<text x="24" y="177" font-size="13">Oracle availability and numerical agreement are separate gates.</text></g>
+<text x="24" y="177" font-size="13">9 BSIM4 candidates evaluated separately; native repair total unchanged.</text></g>
 </svg>

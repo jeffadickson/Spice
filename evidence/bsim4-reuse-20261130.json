@@ -1,0 +1,923 @@
+{
+  "parent_commit": "f40a74acc7b483982b4c6edea755a9b0019fe60a",
+  "tested_working_tree": true,
+  "raw_root": "E:\\Artifacts\\Spice-bsim4-screen-20261130T140827Z",
+  "requirements": [
+    "REQ-REQUESTED-ROOT-TEMPERATURE-001",
+    "MODEL-BSIM4-REUSE-001",
+    "MODEL-BSIM4-NATIVE-001"
+  ],
+  "scope": "Candidate-only BSIM4 reuse assessment and whole literal TEMP-option preparation. No native BSIM4 support or original-deck gain.",
+  "source_hashes": {
+    "dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj": "dd6ded65a6023d1aa022a9e05427189b36fff7283e0b2cf2fa9c52b34e5f4e89",
+    "dotnet/Simulator.Syntax/DeclarationExtraction.cs": "0160a1581f498b36076f50af9276ad714f09f0d7e452180bab8436df5d417b2d",
+    "evaluation/SpiceSharp.Bsim4Reuse/Program.cs": "22f68cd22da92e04f13e1418ed4a349c633f99c4f9301337a5e8d25cfbb7402f",
+    "dotnet/Simulator.Frontend.Tests/BehavioralTemperatureTests.cs": "5f7311824adcb22be5bafd1f5321c23d3f06862b685ede5a954eb925ac395ce7",
+    "scripts/Run-Bsim4ReuseScreen.ps1": "4fd973b923d707b366dd36c40cdeb9b707bb9721b56759812bfbde23a01d98e9",
+    "scripts/tests/Bsim4ReuseScreen.Tests.ps1": "7ce56f0553e5855c9646443ca75b0483a6486d8a8014e0d175c735e483d6aae0",
+    "examples/temperature-option.cir": "94f5e36298aa1acc35311999ceff2ab73bcc2dfb101fe91ef66332af8db0d9e2",
+    "dotnet/Simulator.Frontend.Tests/AccountingOptionTests.cs": "89f27e88f92ea10afc65db04bc066fd2b7fa2db4995aaf3ec91c857328de995e"
+  },
+  "product_fifty": {
+    "refused": 45,
+    "executed": 5,
+    "remaining": 50,
+    "summary_sha256": "1af09a1f71b8c735274fd011c6c8fe9ed29f8b6cdade35c0d8e82f48a2751fc9",
+    "stock_default_agreed": 0,
+    "summary": "E:\\Artifacts\\Spice-bsim4-screen-20261130T140827Z/fifty-native/summary.json",
+    "source_gate_valid": true
+  },
+  "candidate": {
+    "packages": {
+      "SpiceSharp": "3.2.3",
+      "SpiceSharpBSIM": "3.2.0"
+    },
+    "full_map_agreed": [
+      "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+      "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+      "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+      "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+      "tests/xyce/Netlists/BSIM4_v4p82/test10.cir"
+    ],
+    "summary_sha256": "21cd54a0d3867a53c5944fbe6c64dafb90caadb68a9f907106e48a5c1a8c0a37",
+    "package_sha256": "caedbe93c55ccaa83daf0e36f0ce008665d64e43d8f071270b4617e92f547746",
+    "executed_decks": 9,
+    "full_map_agree_count": 5,
+    "source_commit": "01110d6f7bb579af950fcdc6cf92d5b35263dbcf",
+    "coordinates": 3300,
+    "native_grid_diagnostic": true,
+    "counts_as_native_product_gain": false,
+    "rows": [
+      {
+        "input_sha256": "540faeda82210a5a3dc899d6172b7e06381ac86d934938c76eb0f8edfad0a31b",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 180,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 180,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 43,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 180,
+            "maximum_absolute_error": 9.036167234222238E-09,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 180,
+            "maximum_absolute_error": 5.185092387567647E-09,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 574.3933
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test4.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 180,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 199.312
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "207a301aa0fad3679b2722013e1ebd24baff4c72b312077a3d7e17cabcf2739f",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(b)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 120,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 360,
+            "maximum_absolute_error": 1.0584256585066422E-08,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 2,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 360,
+            "maximum_absolute_error": 5.28965720828608E-09,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vb)",
+            "points": 360,
+            "maximum_absolute_error": 4.975446517497982E-12,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 582.6871
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test1.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 360,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 203.4686
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "88e8cf30340314591cd556aaef0da670eb7985f3df19adf0acfada5039871d86",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(3)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 360,
+            "maximum_absolute_error": 1.891632073203172E-13,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 360,
+            "maximum_absolute_error": 1.1656671591517287E-10,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vb)",
+            "points": 360,
+            "maximum_absolute_error": 1.1183893095591472E-15,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 600.1025
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 360,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 195.9015
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "94b69bf5051c9e3d23f9c2fd9dbdb2aa150ba48a94c76630cdce8f8ee5ecb8ba",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 450,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(3)",
+            "points": 450,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 450,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 69,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 450,
+            "maximum_absolute_error": 8.814913141397346E-09,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vb)",
+            "points": 450,
+            "maximum_absolute_error": 3.5105685691396956E-12,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 450,
+            "maximum_absolute_error": 4.547343114254601E-09,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 656.2415
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test5.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 450,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 225.5826
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "f4f5562a0fe15e870dd87a1719bdd6a90669815d8394a969fd691880f21f64b7",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 450,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 450,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(3)",
+            "points": 450,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 450,
+            "maximum_absolute_error": 1.2424814510445447E-13,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 450,
+            "maximum_absolute_error": 1.8541754123833215E-11,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vb)",
+            "points": 450,
+            "maximum_absolute_error": 1.3343076453476717E-13,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 611.3812
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 450,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 222.8497
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "cd38c695fcaa2f2bb886acc53abe6b56d5c6b27c9d3f1f391372379e345bfcf8",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 420,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 420,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 120,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 420,
+            "maximum_absolute_error": 1.4436330447953894E-08,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 2,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 420,
+            "maximum_absolute_error": 7.2096466806460925E-09,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 571.8262
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test3.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 420,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 224.4915
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "ec7a3107f62845b76e6d7ee3f6d9a6ab8f312c2945dc5caecc1f0ef870612d13",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(b)",
+            "points": 360,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 360,
+            "maximum_absolute_error": 1.0713650705325103E-15,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 360,
+            "maximum_absolute_error": 1.2255787704140708E-10,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vb)",
+            "points": 360,
+            "maximum_absolute_error": 9.484038124154608E-17,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 558.2121
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 360,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 211.8571
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "0275bdc4dcf683c3acb2c7a2504de75f5988cfaadc1a0438649f6c463d8a8b68",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 300,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 300,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 300,
+            "maximum_absolute_error": 1.6075965360881454E-16,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 300,
+            "maximum_absolute_error": 1.4197239521160365E-10,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 563.6116
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 300,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 191.2774
+        },
+        "candidate_status": "executed"
+      },
+      {
+        "input_sha256": "f0d17bee3699c35bfbf31dec7d74cefdcf87967cda8f3c2014fce8046caa2996",
+        "comparisons": [
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(1)",
+            "points": 420,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-06,
+            "signal": "v(2)",
+            "points": 420,
+            "maximum_absolute_error": 0.0,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vg)",
+            "points": 420,
+            "maximum_absolute_error": 4.065637444625658E-16,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          },
+          {
+            "failed": 0,
+            "absolute_tolerance": 1E-09,
+            "signal": "i(vd)",
+            "points": 420,
+            "maximum_absolute_error": 1.1484699606253979E-10,
+            "status": "compared",
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "candidate_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 624.2938
+        },
+        "diagnostics": [],
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test10.cir",
+        "refused_parameters": [],
+        "counts_as_our_original_gain": false,
+        "candidate_points": 420,
+        "native_run": {
+          "exit": 0,
+          "timeout": false,
+          "wall_ms": 226.3498
+        },
+        "candidate_status": "executed"
+      }
+    ],
+    "candidate_source_model_version": "4.8.1",
+    "declared_deck_version": "4.82",
+    "ordinary_grid": {
+      "summary": "E:\\Artifacts\\Spice-bsim4-screen-20261130T140827Z/ordinary-grid-final/summary.json",
+      "all_point_count_disagreed": 9,
+      "executed": 9,
+      "summary_sha256": "1e0df8917d6b719e4bac649591f44affcd050b829b75bdfc65d33611c22e75f5",
+      "grid_replay": false
+    }
+  },
+  "rspice": {
+    "relative_tolerance": 0.0001,
+    "absolute_tolerance": 1E-09,
+    "passed": 9,
+    "initial_without_live_refs": "No validation oracle; retained unavailable result, not physical failure",
+    "scope": "Original printed two voltages and drain supply current only; extra gate-current column unqualified",
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "live_reference_env": "RSPICE_NGSPICE_LIVE_REFERENCES=1; NGSPICE_EXE exact47+; NGSPICE_SOURCE_ROOT pinned corpus",
+    "rows": [
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test4.cir",
+        "wall_ms": 534.644,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest4",
+          "passed\t1",
+          "duration_ms\t374",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "540faeda82210a5a3dc899d6172b7e06381ac86d934938c76eb0f8edfad0a31b",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test1.cir",
+        "wall_ms": 751.573,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest1",
+          "passed\t1",
+          "duration_ms\t624",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "207a301aa0fad3679b2722013e1ebd24baff4c72b312077a3d7e17cabcf2739f",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+        "wall_ms": 596.4926,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest11",
+          "passed\t1",
+          "duration_ms\t477",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "88e8cf30340314591cd556aaef0da670eb7985f3df19adf0acfada5039871d86",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test5.cir",
+        "wall_ms": 649.3119,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest5",
+          "passed\t1",
+          "duration_ms\t546",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "94b69bf5051c9e3d23f9c2fd9dbdb2aa150ba48a94c76630cdce8f8ee5ecb8ba",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+        "wall_ms": 616.6191,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest12",
+          "passed\t1",
+          "duration_ms\t498",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "f4f5562a0fe15e870dd87a1719bdd6a90669815d8394a969fd691880f21f64b7",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test3.cir",
+        "wall_ms": 701.6619,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest3",
+          "passed\t1",
+          "duration_ms\t577",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "cd38c695fcaa2f2bb886acc53abe6b56d5c6b27c9d3f1f391372379e345bfcf8",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+        "wall_ms": 578.7782,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest8",
+          "passed\t1",
+          "duration_ms\t479",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "ec7a3107f62845b76e6d7ee3f6d9a6ab8f312c2945dc5caecc1f0ef870612d13",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+        "wall_ms": 517.6798,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest9",
+          "passed\t1",
+          "duration_ms\t415",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "0275bdc4dcf683c3acb2c7a2504de75f5988cfaadc1a0438649f6c463d8a8b68",
+        "timeout": false
+      },
+      {
+        "exit": 0,
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test10.cir",
+        "wall_ms": 581.1341,
+        "result_lines": [
+          "RSPICE_TEST_RESULT_V1",
+          "name\ttest10",
+          "passed\t1",
+          "duration_ms\t464",
+          "analysis_type\t1\tDC%20Sweep",
+          "error\t0",
+          "mismatches\t0"
+        ],
+        "input_sha256": "f0d17bee3699c35bfbf31dec7d74cefdcf87967cda8f3c2014fce8046caa2996",
+        "timeout": false
+      }
+    ],
+    "total": 9,
+    "source_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074"
+  },
+  "official_model": {
+    "notice_sha256": "761345533d30b1b7b65a44db57edc78d6d2bb7ba559c253ba73a34d9a781ee83",
+    "url": "https://www.bsim.berkeley.edu/BSIM4/BSIM4_4.8.2_20200101.tar.gz",
+    "license_sha256": "f505860d31661ba3fdcae34d333f84ee55fa8d9473b1feb1daea7a5703613cd7",
+    "sha256": "04878dcfa5ef22ce50798011cc76d31aa97bcbaaab1e8c52dc1cc5078fe872c2",
+    "recommended_next": "Bounded exact-model C adapter exposing complete F/Q/G/C and internal topology; Rust retains analyses/Newton/rollback",
+    "extracted_kernel_executed": false,
+    "license": "Educational Community License2.0, copyright2020UC",
+    "version": "4.8.2"
+  },
+  "va_candidate": {
+    "commit": "43f182233e65101189d2ad9a9670f8f0e4c3dce0",
+    "license": "CC-BY-NC4.0 header; not integrated",
+    "url": "https://raw.githubusercontent.com/dwarning/VA-Models/43f182233e65101189d2ad9a9670f8f0e4c3dce0/code/bsim4/vacode/bsim4.va",
+    "sha256": "d1dad67afd5bf8a33ab6a1ce0d9683940cc3f7b88a784035cb5f6136c458d487"
+  },
+  "verification": {
+    "mutation": {
+      "out_of_scope_compile_errors": 2576,
+      "selected_killed": 1,
+      "score_scope": "Single whole-card length guard, not full syntax coverage",
+      "tool": "Stryker.NET5.0.0",
+      "frozen_4411_changed": false,
+      "memory_observation": "Owned Stryker worker observed640MB; no runaway intervention",
+      "selected_mutant_id": "2296",
+      "ignored": 2236,
+      "failed_attempts": [
+        "Transitive-only syntax reference not discoverable by Stryker",
+        "Inline Observe guard removed by safe-mode compiler recovery; no score"
+      ]
+    },
+    "review": "Read-only review found stale expansion attestation; fixed with negative test. Resolved includes checked before execution; original and expanded rechecked after. No important production TEMP defect found.",
+    "frontend_line": {
+      "percent": 80.24,
+      "covered": 24460,
+      "total": 30480
+    },
+    "existing_temperature_replay": "5005,2026111301",
+    "candidate_fscheck_cases": 64,
+    "candidate_replay": "7011,2026113007",
+    "strictdoc_documents": 167,
+    "frontend_passed": 1337,
+    "candidate_tests_passed": 5,
+    "candidate_branch": {
+      "percent": 72.22,
+      "covered": 78,
+      "total": 108
+    },
+    "frontend_skipped": 47,
+    "authored_temperature_witness": {
+      "backends": [
+        "lu",
+        "faer"
+      ],
+      "op_points": 1,
+      "all_requested_analyses_agreed": true,
+      "file": "examples/temperature-option.cir",
+      "counts_as_original_gain": false,
+      "dc_points": 6,
+      "source_gate_valid": true
+    },
+    "candidate_coverage_scope": "Owned evaluation worker only; does not measure third-party physics",
+    "pester": {
+      "percent": 89.6551724137931,
+      "commands": 319,
+      "passed": 4,
+      "failed_containers": 0,
+      "executed": 286,
+      "failed": 0
+    },
+    "candidate_line": {
+      "percent": 98.3,
+      "covered": 58,
+      "total": 59
+    },
+    "frontend_branch": {
+      "percent": 66.33,
+      "covered": 7918,
+      "total": 11936
+    },
+    "existing_temperature_fscheck_cases": 128,
+    "intel": {
+      "scope": "Routine circuit/provider and FP64 gates only; not native BSIM4 or candidate model GPU execution",
+      "fp64_seed": 18117,
+      "fp64_max_error": 0,
+      "circuits_exit": 0,
+      "fp64_device": "Intel UHD Graphics630",
+      "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4"
+    }
+  },
+  "limitations": [
+    "0 additional native original agreements",
+    "Candidate native-grid diagnostic differs from library ordinary endpoint policy; ordinary candidate sweep counts failed",
+    "4candidate NMOS comparisons retain gate-current differences; no relaxed bounds or zero substitution",
+    "One refined test4 diagnostic retained43gate failures, so cause remains open",
+    "No extracted Berkeley model execution, AC, transient, Linux, NativeAOT or native BSIM4 GPU qualification",
+    "C#/legacy candidate simulator is isolated evaluation only; no production migration",
+    "RSpice reference wall timings include native-reference work; old timing-only probe refuses nested DC; no equal-work speed ranking",
+    "Initial setup/test compilation/Pester discovery failures retained separately; zero-discovery run is not a pass",
+    "No fresh general fuzz campaign; scoped negative/properties/mutation checks ran"
+  ]
+}

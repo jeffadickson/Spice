@@ -1,0 +1,50 @@
+[DOCUMENT]
+TITLE: Exact-model BSIM4 reuse gate and native provider qualification
+
+[REQUIREMENT]
+UID: MODEL-BSIM4-REUSE-001
+STATUS: Draft
+TITLE: Evidence before replacing or translating a complete compact model
+STATEMENT: >>>
+Before adding a BSIM4 implementation, the project shall pin and inspect exact
+candidate versions, model-specific licenses/notices, state and matrix interfaces,
+parameter/default/geometry/temperature behavior and source provenance. A bounded
+executable comparison shall preserve original inputs, complete requested grids
+and all declared observable columns at unchanged bounds. Reference-grid replay
+and external-simulator execution shall be labeled separately from product
+execution. Unknown parameters, mismatched expansions and missing columns shall
+not become passing values or silently disappear.
+<<<
+COMMENT: >>>
+Inferred reuse gate for nine BSIM4_v4p82 originals. Assessment helper lives only
+in evaluation/SpiceSharp.Bsim4Reuse and scripts/Run-Bsim4ReuseScreen.ps1;
+SpiceSharpBSIM3.2.0/SpiceSharp3.2.3 are not production dependencies. Verification
+candidate contracts, seeded clamped-source property, provenance Pester negatives
+and independent ngspice comparisons. No model parity or native implementation
+closure follows from a candidate engine pass.
+<<<
+
+[REQUIREMENT]
+UID: MODEL-BSIM4-NATIVE-001
+STATUS: Draft
+TITLE: Native BSIM4 current, charge and internal topology contract
+STATEMENT: >>>
+A product BSIM4 provider shall preserve the declared supported version and every
+admitted model and instance parameter, including finger count, polarity and
+operating temperature. It shall refuse unsupported parameters or topology before
+execution. Model-only reuse shall leave analysis, Newton control and selectable
+CPU/GPU providers under the native engine's ownership. Device currents, charges
+and their full Jacobians shall include internal gate/body/source/drain topology
+and physical terminal conventions; parasitic unknowns shall not be discarded.
+DC nested sweeps, AC derivatives and transient charge with trial/accepted-state
+rollback require separate independent reference evidence. Deck input shall not
+choose executable model paths. A simplified MOS model or foreign simulator run
+shall not count as native BSIM4 support.
+<<<
+COMMENT: >>>
+Open implementation requirement. Prefer bounded extraction of the exact Berkeley
+4.8.2 ECL2 model through a narrow native provider over retyping its equations.
+Inspect exact files/dependencies/notices and qualify before redistribution.
+SpiceSharpBSIM candidate assessment is reference evidence only. No product
+current/charge provider, AC, transient, Linux or GPU closure is claimed here.
+<<<
