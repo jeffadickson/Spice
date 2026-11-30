@@ -1,0 +1,25 @@
+[DOCUMENT]
+TITLE: Additional fifty blocked original decks - acceptance contract
+
+[REQUIREMENT]
+UID: CORPUS-BLOCKED-FIFTY-20261130-001
+STATUS: Draft
+TITLE: Count verified repairs against a frozen original baseline
+STATEMENT: >>>
+The additional fifty-deck campaign shall retain distinct original input hashes,
+observed execution/preparation failures and source/tool provenance. A repaired
+deck shall execute every requested analysis and agree with independent ngspice
+physical-signal comparisons at the established bounds. Syntax admission,
+already-passing inputs, changed controls, approximate substituted models,
+missing-output substitution and unavailable oracle results shall not earn a
+repair. Separate RSpice results and comparable timing boundaries shall accompany
+verified checkpoints where available. Prior incomplete cohorts remain separate.
+<<<
+COMMENT: >>>
+The baseline is verified; implementation is open, zero repairs of fifty.
+Inventory: compat/ngspice/blocked-fifty-20261130-inventory.json.
+Evidence: evidence/blocked-fifty-20261130.json.
+Reproduction: docs/blocked-fifty-20261130.md.
+This requirement does not establish complete control-program, model or platform
+conformance. Draft status remains until the specified repair evidence exists.
+<<<

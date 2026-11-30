@@ -1,0 +1,513 @@
+{
+  "source_base": "ae7f2ae07136b39bf1c11479b7664d17b61732c1",
+  "rows": [
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/xspice/digital/d_source.cir",
+      "result": {
+        "Sha256": "f6fcc26ec9747baf1903c85ada8a18d97e527e62fe6804419efdc2901f4d5d96"
+      },
+      "baseline_diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/transmission/cpl_ibm2.cir",
+      "result": {
+        "Sha256": "005cd19569dcfc6d98ecb679ecc1df71112006340741f356bc58f4e9fc71a2fd"
+      },
+      "baseline_diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/vbic/temp.cir",
+      "result": {
+        "Sha256": "9427b4ecd27c083cee7e02a112d5f8a6eed9f05fd0bb04315b8979dda402a11a"
+      },
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/vbic/FG.cir",
+      "result": {
+        "Sha256": "f0d61870ad35a0d78bec27da123d6562ad5da1dba6fc85a8ecce9aca12838fbc"
+      },
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/vbic/FO.cir",
+      "result": {
+        "Sha256": "82a738391f95ea3e75dab44b6bfba712eee400b3649ca96fec23e7f9c7a02283"
+      },
+      "baseline_diagnostics": [
+        "unsupported_bjt_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/xspice/digital/d_ram.cir",
+      "result": {
+        "Sha256": "bc8a857fd4b70ad24e904606902a3aed2ae3fd6dc1701baa4655a4217e895ff5"
+      },
+      "baseline_diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/sensitivity/diffpair.cir",
+      "result": {
+        "Sha256": "a750c4157e78847d3b51e9b3da3312e32e55426dd17cc1bc1116b6edfa80458c"
+      },
+      "baseline_diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_requested_program"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/vbic/CEamp.cir",
+      "result": {
+        "Sha256": "79cfdf856253eda56809f72f11f9c45897c1cda1ca4ee01fc5ef9777e619bab5"
+      },
+      "baseline_diagnostics": [
+        "unsupported_pz_program"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/vbic/noise_scale_test.cir",
+      "result": {
+        "Sha256": "d7c170a04c66a3ccbd1bece1bdbb7b278ddcca8b259c08ceca8d07f5bc783c9f"
+      },
+      "baseline_diagnostics": [
+        "unsupported_bjt_profile",
+        "unsupported_requested_program"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/transmission/txl1_1_line.cir",
+      "result": {
+        "Sha256": "40be94a0d077cee9b01afe7c8c912e50a88f5e8936ba74b82db8d3c933064c87"
+      },
+      "baseline_diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/misc/test-noise-3.cir",
+      "result": {
+        "Sha256": "0cdd0dab0f5e923d5684e3e8a4fa9215998948912e74726de17e8bd072beb317"
+      },
+      "baseline_diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_control_command:noise"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/xspice/digital/d_state.cir",
+      "result": {
+        "Sha256": "e8bee8729bafdadee4f46bb1bb8ebeca93c5531b9e74920940a3e572b9242856"
+      },
+      "baseline_diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "result": {
+        "Sha256": "ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e"
+      },
+      "baseline_diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "result": {
+        "Sha256": "c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352"
+      },
+      "baseline_diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/transmission/txl2_3_line.cir",
+      "result": {
+        "Sha256": "b7eefcd2bcfdff5498de39348c51c122fd3ee4dfcbddca0a5d452201c6c4b58f"
+      },
+      "baseline_diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/transmission/cpl3_4_line.cir",
+      "result": {
+        "Sha256": "91bae2fc54578dc91bf4e5dce2ea09d836a9f57c4d7a2275b759511a0f0922b6"
+      },
+      "baseline_diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/sens/sens-ac-1.cir",
+      "result": {
+        "Sha256": "5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa"
+      },
+      "baseline_diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/sens/sens-dc-2.cir",
+      "result": {
+        "Sha256": "a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b"
+      },
+      "baseline_diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "result": {
+        "Sha256": "685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16"
+      },
+      "baseline_diagnostics": [
+        "unsupported_source_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/sens/sens-ac-2.cir",
+      "result": {
+        "Sha256": "52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4"
+      },
+      "baseline_diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/model/binning-1.cir",
+      "result": {
+        "Sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802"
+      },
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/sens/sens-dc-1.cir",
+      "result": {
+        "Sha256": "4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073"
+      },
+      "baseline_diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/transient/fourbitadder.cir",
+      "result": {
+        "Sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f"
+      },
+      "baseline_diagnostics": [
+        "node_budget"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/func/func-1.cir",
+      "result": {
+        "Sha256": "d71ad18e517f889fe23b27ac7c3a154d222e12cae65707f26afe683f2f2540dd"
+      },
+      "baseline_diagnostics": [
+        "unsupported_expression"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/bsim1/test.cir",
+      "result": {
+        "Sha256": "8996a3843bbadf007ce16ceba67cbe6ec227b58389d715b5e325773175ff585d"
+      },
+      "baseline_diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/parser/xpressn-3.cir",
+      "result": {
+        "Sha256": "66b119475ae5e26105376826d692f20196a096710b9e80ac239d485d8b74d396"
+      },
+      "baseline_diagnostics": [
+        "non_affine_behavior",
+        "unsupported_conditional_effect:set"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+      "result": {
+        "Sha256": "00b1f5d3d029bb3bfb0f03606e69c23f8d6b65d9199a182705cbcccf129e588e"
+      },
+      "baseline_diagnostics": [
+        "node_budget"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "path": "tests/ngspice/regression/parser/bxpressn-1.cir",
+      "result": {
+        "Sha256": "826cf97064ce16123a9bc7f4337ce28f0572ea4350160b7e698d937dceb9e201"
+      },
+      "baseline_diagnostics": [
+        "node_budget"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "5e174151c6fa51bbb7a4b9cf8058246aa28c407abf74e7a6208f64fb68c77790"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir",
+      "baseline_diagnostics": [
+        "unsupported_nonlin_tran_option"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+      "baseline_diagnostics": [
+        "current_control_not_voltage_branch"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "005fda02a4cf66696b3e2fe79dff08fa8e3cde72b71dd4bf56526641cbc3ac0c"
+      },
+      "path": "tests/xyce/Netlists/GLOBALNODE/global_hspice.cir",
+      "baseline_diagnostics": [
+        "transient_step_budget"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "540faeda82210a5a3dc899d6172b7e06381ac86d934938c76eb0f8edfad0a31b"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test4.cir",
+      "baseline_diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "78177ad508e954a8bc756a049d6e07664b5f1bdb8866a59472e09c7021218705"
+      },
+      "path": "tests/xyce/Netlists/TIA/TRAP/ABM/ddt.cir",
+      "baseline_diagnostics": [
+        "non_affine_behavior"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+      "baseline_diagnostics": [
+        "unknown_parameter_override"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "207a301aa0fad3679b2722013e1ebd24baff4c72b312077a3d7e17cabcf2739f"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test1.cir",
+      "baseline_diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "b4c5533637c0c723c67749017aeba27e39e372c6680160e7848d909350667cbd"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir",
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "88e8cf30340314591cd556aaef0da670eb7985f3df19adf0acfada5039871d86"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+      "baseline_diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "94b69bf5051c9e3d23f9c2fd9dbdb2aa150ba48a94c76630cdce8f8ee5ecb8ba"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test5.cir",
+      "baseline_diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "d81c7d9e097154b286b29b076b80dea66c4be9857a6d3b7e8c56516310066e84"
+      },
+      "path": "tests/xyce/Netlists/COMPLEX_NUM/test2.cir",
+      "baseline_diagnostics": [
+        "nonfinite_parameter"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "a222d6b425c334c42ca1aa95980e45ddc550ff1f11c7c35edb3514a09f2aace2"
+      },
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "a788ea8138082465382a2432f7598550503293113cbe54f18723dd9c78fe5dad"
+      },
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+      "baseline_diagnostics": [
+        "unsupported_diode_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "cf6eb7353e1658cd862030699de169ffaa74e70ca6650437923baf3b8681c8b9"
+      },
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+      "baseline_diagnostics": [
+        "unsupported_diode_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "f4f5562a0fe15e870dd87a1719bdd6a90669815d8394a969fd691880f21f64b7"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+      "baseline_diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "613cf39729fd6c8d37d6af9b338188facfa5f40a64d207d65f7d3eab1658c98d"
+      },
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+      "baseline_diagnostics": [
+        "unsupported_diode_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ec927132b6f68ab8bfc2b17f025cbc140ba1c00d4a3baf1359ff210043afbfd1"
+      },
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+      "baseline_diagnostics": [
+        "unsupported_diode_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "cd38c695fcaa2f2bb886acc53abe6b56d5c6b27c9d3f1f391372379e345bfcf8"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test3.cir",
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ec7a3107f62845b76e6d7ee3f6d9a6ab8f312c2945dc5caecc1f0ef870612d13"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+      "baseline_diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "0275bdc4dcf683c3acb2c7a2504de75f5988cfaadc1a0438649f6c463d8a8b68"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ccf5bbd48fd16c4641664ce7bab83112235f0d54e1fb2caaf6d742d331969056"
+      },
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+      "baseline_diagnostics": [
+        "unsupported_diode_profile"
+      ]
+    },
+    {
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "f0d17bee3699c35bfbf31dec7d74cefdcf87967cda8f3c2014fce8046caa2996"
+      },
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test10.cir",
+      "baseline_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    }
+  ],
+  "selection": "50 observed preparation refusals: 28 analysis-bearing ngspice originals plus22 Xyce-tree originals with successful stock-ngspice RAW screening. Previous fifty inventories excluded; stock RAW existence alone is not numerical conformance."
+}
