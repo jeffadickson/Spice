@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="180" viewBox="0 0 880 180" role="img" aria-labelledby="title desc">
+ <title id="title">Blocked fifty-deck implementation: 1 agreement, 49 open</title>
+ <desc id="desc">All fifty originally refused preparation. One now agrees with ngspice on selected LU, Faer and Intel backends. This is not fifty completed fixes.</desc>
+ <rect width="880" height="180" fill="#111827"/>
+ <g fill="#e5e7eb" font-family="Segoe UI, sans-serif">
+  <text x="35" y="40" font-size="23">Fifty blocked originals — implementation progress</text>
+  <text x="35" y="72" font-size="17">1 newly agreeing original · 49 still blocked</text>
+  <rect x="35" y="94" width="800" height="27" rx="5" fill="#4b5563"/>
+  <rect x="35" y="94" width="16" height="27" rx="4" fill="#34d399"/>
+  <text x="35" y="151" font-size="14">Selected backends; KLU preference explicitly overridden. Frozen mutation counts unchanged.</text>
+ </g>
+</svg>

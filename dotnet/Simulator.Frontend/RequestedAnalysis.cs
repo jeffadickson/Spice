@@ -107,12 +107,22 @@ public static partial class RequestedAnalysis
   var voltageTolerance=RequestedVoltageTolerance.Prepare(catalog,hasTransient,
       control.Directives.All(d=>d.Analysis.Kind=="tran"),limits.TemperatureCelsius);
   if(voltageTolerance.Error is {} voltageError)return Fail(voltageError.Code,voltageError.Range);
-  var timeint=RequestedTimeintPreparation.Prepare(catalog,hasTransient&&control.Directives.All(d=>d.Analysis.Kind=="tran"),abstolCards.Length!=0,limits.TemperatureCelsius);
+  var timeint=RequestedTimeintPreparation.Prepare(catalog,hasTransient&&control.Directives.All(d=>d.Analysis.Kind=="tran"),abstolCards.Length!=0,limits.TemperatureCelsius,hasTransient);
   if(timeint.Error is {} timeintError)return Fail(timeintError.Code,timeintError.Range);
+  if(timeint.Method is {} namespacedMethod){
+   if(requestedMethod!=null)return Fail("ambiguous_transient_method",methodCards[0].Range);
+   requestedMethod=namespacedMethod;
+  }
+  // Solver choice is already a public request argument. Retain the deck's
+  // recognized preference as an explicit override observation, never a claim
+  // that LU/Faer/Intel invokes KLU or has KLU's numerical behavior.
+  var backendCards=catalog.Cards.Where(c=>c.LinearSolverPreference!=null).ToArray();
+  if(backendCards.Length>1||backendCards.Any(c=>c.ScopeId!=0))
+   return Fail("ambiguous_or_unscoped_linear_solver_preference",backendCards[^1].Range);
   var excessPhase=RequestedExcessPhasePreparation.Prepare(catalog);
   if(excessPhase.Error is {} phaseError)return Fail(phaseError.Code,phaseError.Range);
   var handledPhysicalStarts=
-      temperature.Handled.Union(timeint.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
+      temperature.Handled.Union(timeint.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(backendCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
   var selected=OperatingPointSelection.SelectRequested(syntax,limits,backend,handledPhysicalStarts);
   if(!selected.Success)return new([],selected.Prepared.Diagnostics);
   var prepared=selected.Prepared;var baseRequest=prepared.Request!;
@@ -271,7 +281,8 @@ public static partial class RequestedAnalysis
       if(requestedMethod!=null){
        if(requestedMethod=="trapezoidal"&&options.InitialNewton!=null&&
            transientRequest.Circuit.Elements.Any(e=>e is Bsim330 or Mos1Channel{Model.OxideFarads:>0}))
-        throw new PreparationFailure("unsupported_trapezoidal_device",methodCards[0].Range);
+        throw new PreparationFailure("unsupported_trapezoidal_device",
+            methodCards.FirstOrDefault()?.Range??catalog.Cards.First(c=>!c.TimeintOptions.IsEmpty).Range);
        options=options with{Method=requestedMethod};
       }
       if(usesUic){
@@ -341,6 +352,10 @@ public static partial class RequestedAnalysis
    }
   }catch(PreparationFailure e){return Fail(e.Code,e.Range);}
   var observations=selected.Omissions.Where(o=>o.Kind=="extension").ToImmutableArray();
+  if(timeint.InactiveMethod)observations=observations.AddRange(catalog.Cards.Where(c=>!c.TimeintOptions.IsEmpty).Select(c=>
+      new OperatingPointOmission(c.ScopeId,"extension",c.Name,"transient_method_inactive_without_transient_analysis",c.Range)));
+  observations=observations.AddRange(backendCards.Select(c=>new OperatingPointOmission(c.ScopeId,"extension",c.Name,
+      "deck_klu_preference_overridden_by_selected_"+backend,c.Range)));
   if(!hasTransient)observations=observations.AddRange(catalog.InitialConditions.Select(ic=>
       new OperatingPointOmission(ic.ScopeId,"extension",".ic","initial_conditions_not_used_by_requested_analyses",ic.Range)));
   return new(operations.ToImmutable(),[]) { Observations=observations.AddRange(excessPhase.Observations),CircuitPreparation=prepared,OperatingTemperatureCelsius=temperature.Limits.TemperatureCelsius,ControlProfile=control.Profile,ControlConstants=constants,ProgramOmissions=control.Omissions };

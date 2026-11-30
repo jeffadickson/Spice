@@ -1,0 +1,76 @@
+[DOCUMENT]
+TITLE: Namespaced transient method dispatch
+
+[REQUIREMENT]
+UID: FRONTEND-TIMEINT-METHOD-001
+STATUS: Draft
+TITLE: Dispatch a recognized namespaced trapezoidal method
+STATEMENT: >>>
+Requested transient preparation shall bind root TIMEINT METHOD=trap,
+METHOD=trapezoidal and METHOD=7 to the existing trapezoidal integrator.
+It shall retain evaluated RELTOL, ABSTOL, DELMAX and CONSTSTEP companions,
+reject duplicate or conflicting legacy and namespaced method settings, and
+refuse unimplemented methods, scope and companion policies atomically.
+Recognizing a method shall not enable unsupported device physics or relax
+numerical qualification bounds. Circuit execution and reference agreement
+shall remain distinct from syntax and method admission.
+<<<
+COMMENT: >>>
+Inferred scoped requirement from blocked corpus inputs. Implementation:
+dotnet/Simulator.Syntax/DeclarationExtraction.cs;
+dotnet/Simulator.Frontend/RequestedTimeintPreparation.cs;
+dotnet/Simulator.Frontend/RequestedAnalysis.cs.
+Verification: TimeintMethodTests, RequestedTimeintTests and the authored
+compat/ngspice/timeint-trap-rc.cir witness. The witness is not a newly
+repaired original corpus deck. Full corpus/model/controller equivalence
+and general compatibility remain unqualified.
+Bounded verification: evidence/blocked-fifty-timeint-20261129.json;
+docs/blocked-fifty-timeint-20261129.md.
+Primary interpretation: Sandia Xyce Reference Guide 7.7, time integration
+options, https://xyce.sandia.gov/files/xyce/Xyce_Reference_Guide_7.7.pdf.
+Pinned reference source inspection: RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074,
+crates/rspice-core-netlist/src/netlist/parser/commands.rs,
+options_parse_xyce_numeric_timeint_method. No reference implementation
+code is copied. Different step controllers do not imply identical grids.
+<<<
+
+[REQUIREMENT]
+UID: FRONTEND-TIMEINT-INACTIVE-001
+STATUS: Draft
+TITLE: Report a known transient method inactive in a non-transient program
+STATEMENT: >>>
+For a requested program with no transient analysis, a single recognized root
+TIMEINT method-only declaration shall be retained as an explicit inactive-method
+observation without changing DC or AC requests. Unknown methods, duplicated
+methods, numerical companions and subcircuit settings shall remain refused.
+Mixed transient and other analyses remain outside this bounded option profile.
+<<<
+COMMENT: >>>
+Implementation: RequestedTimeintPreparation and RequestedAnalysis.
+Verification: TimeintMethodTests; original BUG_584_SON/bug_584.cir in the
+frozen fifty-deck inventory. This is an inactive-setting contract, not an
+implementation of arbitrary Xyce option precedence or its step controller.
+<<<
+
+[REQUIREMENT]
+UID: FRONTEND-SOLVER-PREFERENCE-001
+STATUS: Draft
+TITLE: Make the selected backend override a recognized deck preference visibly
+STATEMENT: >>>
+The requested-analysis adapter shall retain the caller-selected backend in every
+request when importing a whole root LINSOL TYPE=KLU preference. It shall publish
+an explicit observation identifying the override and selected backend. It shall
+not claim that the selected provider executes KLU. Unknown companions, repeated
+preferences and non-root preferences shall refuse atomically.
+<<<
+COMMENT: >>>
+Inferred compatibility policy for the existing configurable backend API;
+the comparison is numerical behavior on the selected provider, not execution
+of the deck's original factorization implementation. Implementation:
+PrimitiveSyntax, DeclarationExtraction, RequestedAnalysis and
+Simulator.RequestedQualification/QualificationSupport.cs. The oracle evidence
+projection shall preserve the inactive-method and backend-override disclosures
+instead of replacing them with a generic reporting label. Verification:
+TimeintMethodTests and the original five-point BUG_584 DC sweep on LU, Faer
+and Intel, against ngspice. No KLU provider availability is established.
+<<<

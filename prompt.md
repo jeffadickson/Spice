@@ -2121,3 +2121,22 @@ fails this regression. New host processes must select the new module explicitly.
 Raw4411outcomes and458indexed/226outside-index counts unchanged; no original-deck gain.
 Continue remaining physical/numerical survivor contracts; do not fabricate C++
 mutation/coverage, Linux, UI/MCP, universal convergence or full SPICE qualification.
+
+# Blocked fifty-deck checkpoint — 2026-11-29
+
+Read docs/blocked-fifty-timeint-20261129.md, docs/timeint-method.sdoc and
+ evidence/blocked-fifty-timeint-20261129.json. The new frozen fifty-original
+cohort starts from fifty observed preparation refusals. One original BUG_584
+DC sweep now agrees on LU/Faer/Intel and with the pinned RSpice comparator;
+49 remain refused. Do not recount earlier qualification-only fifties or claim
+fifty repaired blockers. TIMEINT method dispatch is real; an inactive method
+in DC-only execution is reported. LINSOL TYPE=KLU is an explicit preference
+overridden by the selected public backend, not a KLU implementation.
+Next shared diagnostic:33 NONLIN-TRAN RHSTOL cards, followed by six MINCAP
+profiles, alternate breakpoint/search controls and model/magnetic-core gaps.
+Recognizing their spelling alone must not earn execution or agreement.
+Raw E:/Artifacts/Spice-blocked50-20261129T230556Z; frozen inventory in compat.
+The authored refined RC witness agrees on CPU but times out on Intel; do not
+promote it to an original-deck gain or whole-waveform GPU qualification.
+Preserve the separate pending tests/meyer_partition_contracts.rs and mutation
+suite inclusion. Frozen4411 outcomes/index counts are unchanged by this work.

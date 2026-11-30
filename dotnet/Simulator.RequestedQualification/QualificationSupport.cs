@@ -92,7 +92,12 @@ public static class OriginalProjection
  // for them. The independent engine must see the original temperature and IC.
  private static IEnumerable<ProjectionOmission> ReportingOmissions(RequestedAnalysisPlan plan) =>
   plan.Observations.Where(o=>o.Reason is not ("fixed_default_temperature" or "initial_conditions_not_used_by_requested_analyses"))
-      .Select(o=>new ProjectionOmission(o.Kind,"reporting_or_observation_not_executed",o.Range));
+      // Preserve policy disclosures through the evidence boundary. Masking is
+      // still driven only by the original validated range, never by its label.
+      .Select(o=>new ProjectionOmission(o.Kind,
+          o.Reason=="transient_method_inactive_without_transient_analysis"||
+          o.Reason.StartsWith("deck_klu_preference_overridden_by_selected_",StringComparison.Ordinal)
+              ?o.Reason:"reporting_or_observation_not_executed",o.Range));
 
  private static NativeProjection Control(string expanded,DeckSyntax syntax,RequestedOperation operation,RequestedAnalysisPlan plan,RequestedControlOrigin origin){
   var catalog=syntax.Declarations!;var blocks=catalog.ControlBlocks.Where(b=>b.ScopeId==0&&b.Range==origin.BlockRange).ToArray();

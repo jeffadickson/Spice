@@ -1,0 +1,1386 @@
+{
+  "schema_version": 1,
+  "run_id": "Spice-blocked50-20261129T230556Z",
+  "source_base": "0b59fbed516523fdedde7b6ed528aa4571214884",
+  "branch": "fix/deck-blocker-implementation",
+  "state": "verified_first_checkpoint_implementation_in_progress",
+  "target": 50,
+  "new_agreeing_originals": 1,
+  "remaining": 49,
+  "agreement_scope": "All individual requested numerical analyses and complete mapped physical observers on selected backends. KLU preference is explicitly overridden; no KLU execution is claimed.",
+  "raw_artifacts": "E:\\Artifacts\\Spice-blocked50-20261129T230556Z",
+  "source_hashes": {
+    "AGENTS.md": "342b1daefa888b5f4eae70c7bd3ae80747280c285821bc7b0d86a3055635c762",
+    "prompt.md": "5cf6a7299bd86a5247caeebf3b12a10938904b909445473270e620c8f259323d",
+    "dotnet/Simulator.Syntax/DeclarationExtraction.cs": "b64510ef99250efb25da288c4bda8347afe408ea26d84b3a9e34676fa918b7f3",
+    "dotnet/Simulator.Syntax/PrimitiveSyntax.cs": "874208d8cdf8c81a642bcfe1a403f9970bbc8eef3c944d6b41fe816b6f212cca",
+    "dotnet/Simulator.Frontend/RequestedTimeintPreparation.cs": "d9f62d8541673513bf6f9552141926712af44904df3b5e95eb842e730d8da7b8",
+    "dotnet/Simulator.Frontend/RequestedAnalysis.cs": "0cafd68677ee6288a74d700dce6659baa8f5c519fba8571bed0a51b3a9c23451",
+    "dotnet/Simulator.RequestedQualification/QualificationSupport.cs": "9cc99b71789acc76373c967e7e450571d5aa5c328488b42f89765f83dbe38861",
+    "dotnet/Simulator.Frontend.Tests/TimeintMethodTests.cs": "86e2c82b7c0d4f73e7ab177e98976a3201431db8cd1a4c71677ccf11b6ee956a",
+    "compat/ngspice/timeint-trap-rc.cir": "5aae3549915dc4399e5841eb020510c48590b5639f5bfd80e5c0cb6fce374247",
+    "compat/ngspice/blocked-fifty-timeint-20261129-inventory.json": "b2891571c0979204be21a93068623bc07e0a791046cbedc819ab86b7ae8fb28d",
+    "docs/timeint-method.sdoc": "8fb5cffbfa31547746a36d70c877e9b0550d0bbe592ab37590f34ddae415ac2e"
+  },
+  "inventory_sha256": "b2891571c0979204be21a93068623bc07e0a791046cbedc819ab86b7ae8fb28d",
+  "rows": [
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "8323e209b334dd6c5a4e9c21d109dbb70ac136aecbb90148e957034bb42cc401",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/BSIMCMG_108/inverter_transient.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "c72afe0aa6a35851e714540754a2241f109ebb68689730b8a6178d9a68dbe484",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/BSRC/Bsrc_B1.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "23ef52a0bcdeb5c70fc9ac51207c78fd2743a18523d78dc05a48e135e1d9296a",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_254/atanh_tanh.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "22693f681f3ec99a5ab5e148118b10de8dc3024eed512f362b65b7bd60affea1",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_306_SON/lead_bjt_trap_strings.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "1a46751488dc1a749cee4fb24e6309e11f4ddee99c3bba6afae238c35aac2e16",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_306_SON/lead_bjt_trap_strings2.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "ba9c248322c4d4bbd34702559beb6d2207fed0eaf249da0626aa6746753baab7",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_306_SON/lead_bjt_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "362ecb605b03e42567bced45f42040a16ca5c2d20de65b9042a3a9584089e178",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_397/diode-verbose.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "2e13017bb50b82e2a159613a43c05d76997146d10128637db04cddfaeefa66e9",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_440_SON/bug440.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "765e03b28b78c60b1279edd7459e0bc36873a42ccadf7b1d8f1884f76f5063c7",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_440_SON/bug440b.cir"
+    },
+    {
+      "after": "all_individual_requested_analyses_agreed",
+      "before": "requested_preparation_refused",
+      "input_sha256": "739a567a23b85f30125c3561997cfcaf76b7fb3693aba9e6b5938894f7815dda",
+      "diagnostics": [],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_584_SON/bug_584.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "ccd60cdd666e1323063f8e101cd82c137147d9daf74fe38cb0ba9dea578018f8",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_813_SON/bug_813_son.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "4b3a97a93500220e44ed6b3c69a3fd652a858c8f37f6662728740f1d93269c7d",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bjt_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "d2321adc399a4db34301faba9c031dc1771c21a2b73bf628c34ec3298b1b00bb",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bsim3_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "c71a4011f09ec6c823179fb4056b422ac10fd474c98b90c39cebdfb355a3fd35",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bsim4_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "e28cfe76506b2c8df9702ed50581ec27b703ba6bd0f6a24c131eaae05d302ff6",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bsrc_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "0810503639a7761398ed5f2a1e1cd2bc22abda9f08f6c25e7769ee4c25992446",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_dio1_m2_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "aba716821f1e3b683fd69291e84c6f2f8d0ef2f44b9befe715657b934664e144",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_dio1_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "074feacb5e4437da64854802a6c4a88a65c0c5aa21a2c8a3a7e4abc47000c6c7",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_ind_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "a9ba80dd610827d04015403c2ffe4a301270e0de5b7b53206e5795f2a848a213",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_min_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "ecc1fc3e6b47df24294c7f7522e2f3bf151476ae21704aabcb0c9169aad994db",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_min2_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "d02d5a79db92ca30c966cfad714c2262a37b68b004c12afea462ffabd392cc1e",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_njfet_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "813ec4a9a8c292dc67978444c2c9edac889b183a24a24532026d28fa6b7221e5",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmes_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "23921ad378ca76b4d7d98f1a8fc91fb9b57aa6b07d1eb22132ab9308c8d15666",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmos1_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "682b78da65389fe1e9deb31bc565faae3589be238ad91d3052ffcfb2bf5427f4",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmos3_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "40050a667872252b970cd779fa30ada1221a9f1d31c272bed3383ad566cbb2a1",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nsoi_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "8871dc963cb7ae9d4793880c092e33ad4391fe43773fa25e3a29460654dc51f6",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_pjfet_tran_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "2c11cb2fd2faf0cfd6f65f504f46358e2d5128119d398b055702b10831798e19",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_psoi_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "1c74b5e27611d3f6f307f2ad3e48a0fc4e9e2396c62c60446b98a33ceb24ddae",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_r_c_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "50b08657284b5864e8f495bed6fd96815c5dafa36f0142b00b4a0c82ee3064dc",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_sw_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "f242128142e391d52caca72c839291758ea7a023bfaee13eed1b2b4980e8d694",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_tra_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "a36a24a99e339161138f61547cb22d89ce213fbe394bed15f2c2241005145a9f",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_vdmos_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "a1cc6d2a79afe9a5a1b78d6537aedec18b16199238ca1f9826ca89f92858bc90",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/MULTIPLICITY_FACTOR/capacitor_ic.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "b5f46727f8fbf8d7f5279306304b97987a8eab96734f2f061c9bc0a3a5dc3f05",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_b_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "5407e2a37350fbf5fbc69785e3776c6c10e05d0d689352162dbb46dd90389219",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_bjt_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "399c2b3df047ab3f8efc53e267bfe0021bde5cae201e56db5022afe0eb4cf758",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_bsim3_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "121854ab1355978b7fe6b730acca2fcab8951e2e7bd63654e33c5fbdbcf31fd6",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_bsim3soi_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "1a45639dc44267a828ff80de1245a42e823127c20ed655b752338cf6acfc306b",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_bsim4_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "af8ec35445ea1a2cbf0e0dbeab423a71f4933e5d12f87cd4129e13d034096771",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_dio1_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "330ebe724eab95a9e6322a32494295182ecade54ee6b9bac9896e4194d0567ba",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_dio2_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "de1fc9caf7956cdc13afc310c4220d5c7932a073df72e150642800d417c3390d",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_e_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "4853981db2a339171576b55ca3690617e516254322b5e0f79aa7115da02718bc",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_f_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "ed3bf086d4307fe688349028e893717eb4ecc1069ed2f85100438fe0c81743b5",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_g_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "971ec00b01d5a70634f15289e1826c4081c8dc2d3424773359054e6b23e6ab32",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_h_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "4dba66390451cfe37962c774c030a28df514eb1df61d4887021df66ec87c0e6f",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_i_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "5aa199c8cdca8a7851af3462503454f28282ef2a17a8d5cfecec849e7c5b1eec",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_active_card"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_min_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "2668f340cfed5ec33d20a75aa29ea052543069e1b6e849c21c8e8db42907e7c3",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_active_card"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_min2_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "4dc1eefa4917472acde02a8bb2298da54e33bf3602f5d1acd11244ebf6fa6659",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_njfet_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "f1a126b6e2f32d5cc7c6dee6f9e728bbc4182675901108d87bf5fcb7864db93a",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_nmes_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "c8e41da2fa0a6eab7e9e5a2ee900a0efd1d1ab363dc12cfefc8c4ce8d88db1b5",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_nmos1_trap.cir"
+    },
+    {
+      "after": "requested_preparation_refused",
+      "before": "requested_preparation_refused",
+      "input_sha256": "03101f00afc2f125295234377d04222f5592e5643bbdd686d23f115eeae0ebb2",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "path": "tests/xyce/Netlists/POWER/power_nmos2_trap.cir"
+    }
+  ],
+  "reports": {
+    "baseline-qualified-scope": {
+      "counts": [
+        {
+          "count": 50,
+          "state": "requested_preparation_refused"
+        }
+      ],
+      "rows": 50,
+      "sha256": "7b72edacde29510ac7514ca5e6cff0655825874793688822b1a7ebf0dbaa1ff8",
+      "elapsed_seconds": 23.8637608
+    },
+    "release-fifty-faer": {
+      "counts": [
+        {
+          "count": 1,
+          "state": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "count": 49,
+          "state": "requested_preparation_refused"
+        }
+      ],
+      "rows": 50,
+      "sha256": "8299c5bebf726b5ddf31b17addd2d390dd1f89e83c4f72ecd74ddab404ca5da7",
+      "elapsed_seconds": 20.8183485
+    },
+    "release-fifty-lu": {
+      "counts": [
+        {
+          "count": 1,
+          "state": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "count": 49,
+          "state": "requested_preparation_refused"
+        }
+      ],
+      "rows": 50,
+      "sha256": "96ccfd6dcf8bb320cb020dc6eab1e4c7e18d3450d5a36f7471bc9c37fa46a08d",
+      "elapsed_seconds": 18.2150057
+    },
+    "release-original-intel": {
+      "counts": [
+        {
+          "count": 1,
+          "state": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "rows": 1,
+      "sha256": "4c2ea74e6fb3584aec308238c8dac44423bbc724750fb26ad1e583694de27a91",
+      "elapsed_seconds": 22.6463231
+    },
+    "release-full-regression-faer": {
+      "counts": [
+        {
+          "count": 52,
+          "state": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "count": 44,
+          "state": "requested_executed_not_fully_qualified"
+        },
+        {
+          "count": 2,
+          "state": "requested_execution_failed"
+        },
+        {
+          "count": 104,
+          "state": "requested_preparation_refused"
+        }
+      ],
+      "rows": 202,
+      "sha256": "50119c77e4f644502ba770192a650af6dc3d203ae8ef51a4554b45eaa86088f0",
+      "elapsed_seconds": 216.0383343
+    },
+    "release-rc-faer": {
+      "counts": [
+        {
+          "count": 1,
+          "state": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "rows": 1,
+      "sha256": "a065f76a47a7d983c1521f37c251f1ec2a3878b36e5da293aac60380563d1555",
+      "elapsed_seconds": 1.6711272
+    },
+    "release-rc-lu": {
+      "counts": [
+        {
+          "count": 1,
+          "state": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "rows": 1,
+      "sha256": "1f9b47fe1fd84b61b363396ad46ccfc10951af95a27a374087108d936f264e93",
+      "elapsed_seconds": 0.6691692
+    },
+    "release-rc-intel": {
+      "counts": [
+        {
+          "count": 1,
+          "state": "requested_execution_failed"
+        }
+      ],
+      "rows": 1,
+      "sha256": "b387d3bed9f3deef92c6494b319326f19b38410b6aa6e46791edc9f92bfa0899",
+      "elapsed_seconds": 30.3763498
+    }
+  },
+  "requirements": [
+    "FRONTEND-TIMEINT-METHOD-001",
+    "FRONTEND-TIMEINT-INACTIVE-001",
+    "FRONTEND-SOLVER-PREFERENCE-001"
+  ],
+  "managed_tests": {
+    "skipped": 45,
+    "failed": 0,
+    "properties": {
+      "replay": "3841,2026112933",
+      "cases": 64,
+      "framework": "FsCheck.Xunit 3.5.0"
+    },
+    "trx_sha256": "707d379f4be3514901a21a1e4ba8a0a264f359dd5efa03f1c96dbb9b892ddf76",
+    "passed": 1253,
+    "runtime": "net10.0 Debug qualification host"
+  },
+  "mutations": {
+    "runaway_intervention": "None; bounded process samples retained. No per-worker peak measurement.",
+    "baseline_tests": 70,
+    "projection_label_change": "Later reporting-only correction: red/green and coverage evidence, no additional mutation score",
+    "scope_manifest_sha256": "e0a28a15786308a5c0d932e752c117a0ce96987956f76f78c415902683e055f4",
+    "scope": "RequestedTimeintPreparation plus exact backend-admission character span in RequestedAnalysis",
+    "selected_report_sha256": "26659b5efa76800fd6a37568e5135b8efd00df2673ccd504c16c966be2771b4b",
+    "outcomes": [
+      {
+        "count": 5,
+        "outcome": "CompileError"
+      },
+      {
+        "count": 3,
+        "outcome": "Ignored"
+      },
+      {
+        "count": 22,
+        "outcome": "Killed"
+      }
+    ],
+    "producer_sources_byte_identical_to_final": true,
+    "framework": "Stryker.NET 5.0.0",
+    "frozen_4411_ledger_modified_by_this_work": false
+  },
+  "coverage": {
+    "classes": [
+      {
+        "class": "Simulator.Frontend.RequestedAnalysis",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 253,
+        "lines": 262,
+        "branch_hit": 458,
+        "branch_total": 506,
+        "tool_branch_rate": "0.9051"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedAnalysis/PreparationFailure",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 2,
+        "lines": 2,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedAnalysis/<ExecuteAsync>d__3",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 18,
+        "lines": 23,
+        "branch_hit": 8,
+        "branch_total": 12,
+        "tool_branch_rate": "0.6428"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedOperation",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 11,
+        "lines": 11,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Frontend.NestedDcSweep",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 2,
+        "lines": 2,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedAnalysisPlan",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 8,
+        "lines": 8,
+        "branch_hit": 2,
+        "branch_total": 2,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedPointResult",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 1,
+        "lines": 3,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedOperationResult",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 1,
+        "lines": 2,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Frontend.PreparedPoleZeroAnalysis",
+        "file": "Simulator.Frontend/RequestedAnalysis.cs",
+        "hit": 2,
+        "lines": 2,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedTimeintPreparation",
+        "file": "Simulator.Frontend/RequestedTimeintPreparation.cs",
+        "hit": 34,
+        "lines": 35,
+        "branch_hit": 43,
+        "branch_total": 44,
+        "tool_branch_rate": "0.9772"
+      },
+      {
+        "class": "Simulator.Frontend.RequestedTimeintPreparation/Settings",
+        "file": "Simulator.Frontend/RequestedTimeintPreparation.cs",
+        "hit": 3,
+        "lines": 3,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.RawVariable",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.NativeRaw",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 2,
+        "lines": 2,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.AsciiRaw",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 37,
+        "lines": 37,
+        "branch_hit": 73,
+        "branch_total": 94,
+        "tool_branch_rate": "0.7765000000000001"
+      },
+      {
+        "class": "Simulator.RequestedQualification.ProjectionOmission",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.NativeProjection",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 3,
+        "lines": 3,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.OriginalProjection",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 51,
+        "lines": 52,
+        "branch_hit": 94,
+        "branch_total": 150,
+        "tool_branch_rate": "0.6265999999999999"
+      },
+      {
+        "class": "Simulator.RequestedQualification.ObservableComparison",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.ComparisonResult",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 6,
+        "lines": 6,
+        "branch_hit": 4,
+        "branch_total": 4,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.RequestedComparison",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 101,
+        "lines": 102,
+        "branch_hit": 214,
+        "branch_total": 282,
+        "tool_branch_rate": "0.7587999999999999"
+      },
+      {
+        "class": "Simulator.RequestedQualification.RequestedComparison/InterpolationBracket",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.StageCount",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.RequestedQualification.StageBurndown",
+        "file": "Simulator.RequestedQualification/QualificationSupport.cs",
+        "hit": 7,
+        "lines": 7,
+        "branch_hit": 10,
+        "branch_total": 10,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Syntax.DeclarationExtraction",
+        "file": "Simulator.Syntax/DeclarationExtraction.cs",
+        "hit": 267,
+        "lines": 270,
+        "branch_hit": 423,
+        "branch_total": 494,
+        "tool_branch_rate": "0.8562000000000001"
+      },
+      {
+        "class": "Simulator.Syntax.PrimitiveSyntax",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 11,
+        "lines": 11,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Syntax.VoltageControlSyntax",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Syntax.SourceExcitationSyntax",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 2,
+        "lines": 2,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Syntax.SourceWaveformSyntax",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Syntax.MutualCouplingSyntax",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 1,
+        "lines": 1,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Syntax.ScopedCard",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 16,
+        "lines": 16,
+        "branch_hit": 0,
+        "branch_total": 0,
+        "tool_branch_rate": "1"
+      },
+      {
+        "class": "Simulator.Syntax.PrimitiveExtraction",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 78,
+        "lines": 78,
+        "branch_hit": 110,
+        "branch_total": 116,
+        "tool_branch_rate": "0.9481999999999999"
+      },
+      {
+        "class": "Simulator.Syntax.GlobalNodeExtraction",
+        "file": "Simulator.Syntax/PrimitiveSyntax.cs",
+        "hit": 5,
+        "lines": 6,
+        "branch_hit": 5,
+        "branch_total": 6,
+        "tool_branch_rate": "0.8332999999999999"
+      }
+    ],
+    "scope": "Per-class metrics; raw Cobertura retained. Not product-wide coverage.",
+    "tool": "Coverlet 10.1.0"
+  },
+  "native_build": {
+    "rust_sources": [
+      {
+        "sha256": "6a87eaaffaebf03ef84aec71db525c3b1c807b3b1dec5b3cfe57184fb6aba9b6",
+        "path": "ac.rs"
+      },
+      {
+        "sha256": "bb47cd02b9ce42f841c8a6b9b5c5d48e9f66984cdc20a9fa72cb065abc46d106",
+        "path": "adaptive.rs"
+      },
+      {
+        "sha256": "6834ba481b2ea8daba255a5469b3888d1a392d0ffe8af979d6b48e76e63354c9",
+        "path": "api.rs"
+      },
+      {
+        "sha256": "71bc73886f4572ea500febc8f998e507504d54672fcdc5ee7aee56ca357cb8a1",
+        "path": "artifact.rs"
+      },
+      {
+        "sha256": "281e9fa171904df847b2e5ddfb5058995f3d1467e025ce573da20cf03ed58dc6",
+        "path": "assertion.rs"
+      },
+      {
+        "sha256": "0e015c2b2f5d6489f3c8886d22cb2eb10729900c479233978b0e9b236ece8438",
+        "path": "audit_ac.rs"
+      },
+      {
+        "sha256": "a610c730cdc150c3a9276e19b607dae097c092df0736a65de2496efe851b4935",
+        "path": "audit_configured.rs"
+      },
+      {
+        "sha256": "d263363fd258a7390596f720cc46fa2cc49f0e9c65b7b276f73bb63a002f7e03",
+        "path": "audit.rs"
+      },
+      {
+        "sha256": "ec515a20991fa8e8f221efed1c2d449507c14311ba904d7339777181aad807fd",
+        "path": "backend_faer.rs"
+      },
+      {
+        "sha256": "c8e4fa62b18301793561c4d02b7867e5fa483d0985a7dc6a88377a6d16f8142e",
+        "path": "backend_intel.rs"
+      },
+      {
+        "sha256": "06ee42b3d955f562c43b2b1a243726afce4b8c22edabbab9fd288bbcfc006a63",
+        "path": "backend.rs"
+      },
+      {
+        "sha256": "be5cc6436bd19adf3882850cc611b3897a02bde2ca21f787d58622d838f4ad20",
+        "path": "behavioral_resistor.rs"
+      },
+      {
+        "sha256": "5173d8a3a0879b3b5cdb7d062acc04a78bdcce4e2c70b29ed3e2b31e5cc62d27",
+        "path": "bsim330.rs"
+      },
+      {
+        "sha256": "85fdb9120ab561baee27bbfa79df2e4482a3d257bfb734d5bac1e15690db2f20",
+        "path": "campaign.rs"
+      },
+      {
+        "sha256": "cd7bf56d7ccc1e00c318fbc178b3cdbdb8ff6cbbd4233987f2c6537d58f37888",
+        "path": "charge.rs"
+      },
+      {
+        "sha256": "6101d36783cea8e4587a52e5a357581e05b9595817a97b19cbb8c01a545298f3",
+        "path": "circuit.rs"
+      },
+      {
+        "sha256": "5c277284738cd45fd6fc42999a352a87cf952022837560b2afcbdab17804f908",
+        "path": "compile.rs"
+      },
+      {
+        "sha256": "33d5112438ab87abeb26509b35c5b89243e107629cce54403bed4acdfe7f658a",
+        "path": "configured.rs"
+      },
+      {
+        "sha256": "748ad99b4e8132938af33d7e4ab9a6ad102c0d57ca1c40239fa5ac818d0f6da7",
+        "path": "dc.rs"
+      },
+      {
+        "sha256": "c3a30db8d51ba0d0f719115b7c8dd2247284025355f2271fa9ab56ed19a35743",
+        "path": "error.rs"
+      },
+      {
+        "sha256": "2d16adbc52a0352ac1a22e0bd2f2405d3389f0838f612d276ec478c18b6b76ca",
+        "path": "experiment.rs"
+      },
+      {
+        "sha256": "4c6983c09be29694b8225a29bf8ab79f15278592dacda68bfd61834a8e8f3fda",
+        "path": "expression.rs"
+      },
+      {
+        "sha256": "75f8759e71d041fdb85feb97c56b60ade8303f8d7925bd86fafc08da4b72b019",
+        "path": "grid.rs"
+      },
+      {
+        "sha256": "caeb61d1ae3b430c30a755ef837fe88bc113e175737d462f9481ff8ed32dafad",
+        "path": "ids.rs"
+      },
+      {
+        "sha256": "f598443ead5873d6d3aa7df64c155197e3f980307835e44b815dfda989a6e963",
+        "path": "integrator.rs"
+      },
+      {
+        "sha256": "e9bbcb570437c56a33d14f2a16c6a95b713d59acc9b71faa1b3225134d878077",
+        "path": "lib.rs"
+      },
+      {
+        "sha256": "80b2025af7446da1053601151f74ca53f08dc7af8f67a072f8be01020d532e54",
+        "path": "linalg.rs"
+      },
+      {
+        "sha256": "fa9002885353d761ab578b362d063eeda836fee88fd034221a30abd12a1eb605",
+        "path": "linear_dynamic.rs"
+      },
+      {
+        "sha256": "252b74ea7b27398838d079eac8946c8729acf5b4b9467c772892385ffa4c55dd",
+        "path": "main.rs"
+      },
+      {
+        "sha256": "1964eaa0c8c3ef809a660b21402d25f870d7cd955ceb72c984fe509ecddc8a60",
+        "path": "measurement.rs"
+      },
+      {
+        "sha256": "500da23f436a9c916a0e264fb95a201a90189bae645d24858f8bdf17d9ec4d01",
+        "path": "model.rs"
+      },
+      {
+        "sha256": "4dc1dc86f02e83a30e173cbd95bb31c52725e6aad16d7f9bb115be473e1ed9d3",
+        "path": "mos1.rs"
+      },
+      {
+        "sha256": "9b8d373524cffa2aa8093a9db67bb6645b40864b8fd0047bf08c68d7e8994514",
+        "path": "mutual_inductance.rs"
+      },
+      {
+        "sha256": "759d4d1808ea4431ef20e25723687c51fe4d9344374071e81955f894dcfdf0a5",
+        "path": "netlist.rs"
+      },
+      {
+        "sha256": "220af4e3a37d9d372700bd1711b30f42ba4262269ebf7edcab446a0154c6228e",
+        "path": "newton.rs"
+      },
+      {
+        "sha256": "69cd47966d725d8f497dbe896c1114d16718a1976e8cc943eb639f30a5cbb2d3",
+        "path": "ngspice_resistor.rs"
+      },
+      {
+        "sha256": "ac25369c845b434d6efb599da77e050a374ac167b868edf765c3268923093406",
+        "path": "power.rs"
+      },
+      {
+        "sha256": "bde56fbfd6ba4c33d256f223b0d8d6a2a326e736ed58f38d5cf92bc3ab54592e",
+        "path": "provenance.rs"
+      },
+      {
+        "sha256": "efaad82ab310566224209a59f92fcfe0429f5c451f1717cc08d3e7128d7c49b9",
+        "path": "pspice_switch.rs"
+      },
+      {
+        "sha256": "592f2c5caa696ab2f568667cad001822c4698e1dc6d335c36105556de5b19397",
+        "path": "quantity.rs"
+      },
+      {
+        "sha256": "ff1d1bdf7d82f2b4c1fdc254d8679f89cd69cbb0bac4abb72fc4f97372c369a2",
+        "path": "registry.rs"
+      },
+      {
+        "sha256": "2cbbdcaa1e01f8cd7dcbbd9122271f59b4dc24cfb3e7a9c6f78a4b8165826196",
+        "path": "sampling.rs"
+      },
+      {
+        "sha256": "895b8d2800c55ae0c87e3c38f9bb5630df1f4e2c7988679eb1179e1db3f21201",
+        "path": "solver_contract.rs"
+      },
+      {
+        "sha256": "76ba60d9855777612e1a0fd0e0d438ea939d79eaadc000f1ca7aeb7f8ba91091",
+        "path": "sources.rs"
+      },
+      {
+        "sha256": "e40375079584ad82330bea4a310bb89a6c5895e15538a950d2685763d697ee40",
+        "path": "sparse.rs"
+      },
+      {
+        "sha256": "992636edc3f26009e0af65fd92334161811ca27d901b8c079670875d7b72c64e",
+        "path": "spice_diode.rs"
+      },
+      {
+        "sha256": "84c4fa67e7ac7886c6e0be647eda4dad79a80293f433a3d6d7a2d327bed9416f",
+        "path": "sweep.rs"
+      },
+      {
+        "sha256": "e08fee8153a6c701de145a0707acb866db960eb06162315a81f6286bdf699932",
+        "path": "topology.rs"
+      },
+      {
+        "sha256": "c4bb4261eb887c00094040eb1c5aac6d554259e6aa8c6ae01a99c20188b43939",
+        "path": "transient.rs"
+      },
+      {
+        "sha256": "c7c7b353f039e07b5f9136b4b3a405338851e1256a55616329dd18eb6aa3fe0d",
+        "path": "variation.rs"
+      },
+      {
+        "sha256": "0941725b00b87d405be1e94be2cbae45898a29f312736c77266902032b74f5e6",
+        "path": "voltage_scaled_cccs.rs"
+      },
+      {
+        "sha256": "441c2f34f2454601f13ed63fe0ab5e09ec3c8d27c811d0dfc4d0c232241ad898",
+        "path": "waveform.rs"
+      }
+    ],
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "features": [
+      "intel-opencl"
+    ],
+    "profile": "release",
+    "source_base": "0b59fbed516523fdedde7b6ed528aa4571214884",
+    "exe_sha256": "bdba674111b9b63fbf55b9ce4084f038981395d656dd9ff6a00bff96d38c20d6",
+    "exe": "E:\\Artifacts\\Spice-blocked50-20261129T230556Z/release-engine.exe"
+  },
+  "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "rspice": {
+    "counts": [
+      {
+        "count": 26,
+        "state": "failed"
+      },
+      {
+        "count": 7,
+        "state": "passed_upstream_comparison"
+      },
+      {
+        "count": 1,
+        "state": "unavailable"
+      },
+      {
+        "count": 16,
+        "state": "unavailable_reference_comparison"
+      }
+    ],
+    "comparison_scope": "Pinned upstream comparator differs from our mapped observer and full-analysis contract",
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "source_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "setup_retry": "Exact include dependencies copied and hashes verified; retry reports unavailable exact BSIM-CMG108 builtin. Initial setup failure is excluded as a product defect."
+  },
+  "intel": {
+    "probe_seed": 18117,
+    "authored_rc": "100 us transient times out in development and optimized-native profiles; not whole-waveform qualification",
+    "routine_tests": 16,
+    "exit_code": 0,
+    "device": "Intel UHD Graphics 630",
+    "provider_sha256": "ad5e95637c348b830cefc5f83651afac1afcab7bfe1f5b67b60e639022e03c57",
+    "driver": "31.0.101.2141",
+    "whole_original": "BUG_584 five-point DC sweep agrees"
+  },
+  "timings": {
+    "public_native_console_without_raw_ms": 42.6703,
+    "rspice_profile": "Cached debug core with optimized integration glue",
+    "limitation": "Different process/preparation/reporting boundaries. Five child processes for ours versus one for the other engines. No general speed ranking or advantage.",
+    "public_pipeline_ms": 141.5007,
+    "native_profile": "Fresh optimized Cargo release",
+    "providers": {
+      "ours_prepared_native": {
+        "warmup": {
+          "Completed": true,
+          "WallMs": 121.9682,
+          "Exit": 0,
+          "Timeout": false,
+          "Error": "",
+          "Detail": null
+        },
+        "samples": [
+          {
+            "Completed": true,
+            "WallMs": 130.11360000000002,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          {
+            "Completed": true,
+            "WallMs": 117.17760000000001,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          {
+            "Completed": true,
+            "WallMs": 268.0457,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          }
+        ],
+        "median_ms": 130.11360000000002
+      },
+      "ngspice_original": {
+        "warmup": {
+          "Completed": true,
+          "WallMs": 134.0278,
+          "Exit": 0,
+          "Timeout": false,
+          "Error": "",
+          "Detail": null
+        },
+        "samples": [
+          {
+            "Completed": true,
+            "WallMs": 114.8886,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          {
+            "Completed": true,
+            "WallMs": 97.6986,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          {
+            "Completed": true,
+            "WallMs": 92.8825,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          }
+        ],
+        "median_ms": 97.6986
+      },
+      "rspice_original": {
+        "warmup": {
+          "Completed": true,
+          "WallMs": 1059.2106,
+          "Exit": 0,
+          "Timeout": false,
+          "Error": "",
+          "Detail": {
+            "state": "completed",
+            "parse_ms": 176.6771,
+            "analysis_ms": 85.4564,
+            "operations": 1,
+            "points": 5
+          }
+        },
+        "samples": [
+          {
+            "Completed": true,
+            "WallMs": 64.048,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": {
+              "state": "completed",
+              "parse_ms": 2.8436999999999997,
+              "analysis_ms": 32.065400000000004,
+              "operations": 1,
+              "points": 5
+            }
+          },
+          {
+            "Completed": true,
+            "WallMs": 63.7916,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": {
+              "state": "completed",
+              "parse_ms": 2.6784,
+              "analysis_ms": 31.1086,
+              "operations": 1,
+              "points": 5
+            }
+          },
+          {
+            "Completed": true,
+            "WallMs": 62.2396,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": {
+              "state": "completed",
+              "parse_ms": 2.8308999999999997,
+              "analysis_ms": 30.458,
+              "operations": 1,
+              "points": 5
+            }
+          }
+        ],
+        "median_ms": 63.7916
+      }
+    },
+    "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",
+    "managed_profile": "Debug"
+  },
+  "limits": [
+    "One repaired original, not fifty completed fixes.",
+    "Prior qualification-only and two-of-fifty cohorts remain separate.",
+    "No weakened bounds, missing-value substitution or excluded startup samples.",
+    "First RHSTOL barrier affects33 cards; later model/analysis gaps may remain.",
+    "No full SPICE, KLU, GPU, Linux, UI/MCP, model-family or production qualification.",
+    "No new long fuzz campaign; native/vendor/consumer-projection mutation coverage is unavailable.",
+    "Initial bootstrap/fixture/input-hash/timing packaging and concurrent coverage-restoration attempts are preserved and excluded."
+  ],
+  "tools": {
+    "java": "openjdk version \"21.0.12.1\" 2026-08-18 LTS OpenJDK Runtime Environment Microsoft-14941484 (build 21.0.12.1+1-LTS) OpenJDK 64-Bit Server VM Microsoft-14941484 (build 21.0.12.1+1-LTS, mixed mode, sharing)",
+    "source_base": "0b59fbed516523fdedde7b6ed528aa4571214884",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "volumes": [
+      {
+        "DriveLetter": "E",
+        "FileSystem": "exFAT",
+        "SizeRemaining": 21083705573376
+      },
+      {
+        "DriveLetter": "C",
+        "FileSystem": "NTFS",
+        "SizeRemaining": 173116203008
+      },
+      {
+        "DriveLetter": "J",
+        "FileSystem": "NTFS",
+        "SizeRemaining": 1561787035648
+      }
+    ],
+    "dotnet": "11.0.100",
+    "runtime": "Previously frozen dev engine cc22c2a6fcd82e5481cab0bc53a58e9aa77cd6e81c4252b6acd236f8fea93db7, mutation-suite,intel-opencl; fresh managed builds"
+  },
+  "reproduction": {
+    "mutation": "dotnet clean <snapshot>/dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj; dotnet tool run dotnet-stryker -- --config-file final.json --test-project dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --output <run>/final-mutations",
+    "mutation_config": "mutations/source/final.json and final-mutation-scope.json retain exact character span, concurrency2 and selective test filter",
+    "source_hashes": "final-source-hashes.json, native build manifest and each completed coordinator report",
+    "raw_scripts": "All run-specific helpers/logs stay local under raw_artifacts; public coordinator and timing/mutation/probe helper sources are version-controlled.",
+    "timing": "scripts/Measure-OriginalDeckTimings.ps1 with release-timing-package/summary.json, fresh releaseEngine, pinned ngspice/RSpice probe, Repetitions3 and OnlyAgreed",
+    "managed_tests": "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <run>/label-coverage-build -p:AntlrJar=<existing pinned jar> -p:GrammarOutput=<run>/label-coverage-grammar --collect \"XPlat Code Coverage\" --results-directory <run>/label-final-tests -m:2",
+    "native_build": "CARGO_TARGET_DIR=<ordinary E target>; CARGO_INCREMENTAL=0; cargo clean --package circuit-simulator --release; cargo build --release --locked --offline --features intel-opencl",
+    "strictdoc": "Pinned StrictDoc SDReader.read on every docs/**/*.sdoc, with duplicate UID validation; 156 documents/715 UIDs",
+    "coordinator": "Simulator.RequestedQualification.RequestedCorpus.RunAsync([repo,pinnedCorpus,releaseEngine,ngspice,inventory,freshOutput,900,backend,100000]); executed helpers: Run-Release.ps1, Run-Final.ps1",
+    "intel": "scripts/Test-IntelCircuits.ps1 -Provider <trusted hashed module> -ArtifactRoot <run> -TargetDirectory <refreshed ordinary E target>; scripts/Run-ParallelProbe.ps1 -Probe Intel"
+  },
+  "broad_regression": {
+    "other_execution_only_gain": "BUG_458 executes but does not agree, excluded from new agreement count",
+    "earlier_agreements_preserved": 52,
+    "development_profile_gap": "TL1X_mpi timeout does not reproduce in optimized native build; prior numerical disagreement remains",
+    "preparation_refused": 104,
+    "execution_failed": 2,
+    "executed_unqualified": 44,
+    "total": 202,
+    "agree": 52
+  },
+  "strictdoc": {
+    "tool": "StrictDoc 0.30.4 SDReader",
+    "unique_uids": 715,
+    "documents": 156
+  }
+}

@@ -1,0 +1,506 @@
+{
+  "selection": "50 byte-distinct recorded preparation refusals with explicit TIMEINT trapezoidal method; every other blocker retained",
+  "rows": [
+    {
+      "path": "tests/xyce/Netlists/BSIMCMG_108/inverter_transient.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "8323e209b334dd6c5a4e9c21d109dbb70ac136aecbb90148e957034bb42cc401"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSRC/Bsrc_B1.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "c72afe0aa6a35851e714540754a2241f109ebb68689730b8a6178d9a68dbe484"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_254/atanh_tanh.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "23ef52a0bcdeb5c70fc9ac51207c78fd2743a18523d78dc05a48e135e1d9296a"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_306_SON/lead_bjt_trap_strings.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "22693f681f3ec99a5ab5e148118b10de8dc3024eed512f362b65b7bd60affea1"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_306_SON/lead_bjt_trap_strings2.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "1a46751488dc1a749cee4fb24e6309e11f4ddee99c3bba6afae238c35aac2e16"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_306_SON/lead_bjt_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ba9c248322c4d4bbd34702559beb6d2207fed0eaf249da0626aa6746753baab7"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_397/diode-verbose.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "362ecb605b03e42567bced45f42040a16ca5c2d20de65b9042a3a9584089e178"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_440_SON/bug440.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "2e13017bb50b82e2a159613a43c05d76997146d10128637db04cddfaeefa66e9"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_440_SON/bug440b.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "765e03b28b78c60b1279edd7459e0bc36873a42ccadf7b1d8f1884f76f5063c7"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_584_SON/bug_584.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "739a567a23b85f30125c3561997cfcaf76b7fb3693aba9e6b5938894f7815dda"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_813_SON/bug_813_son.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ccd60cdd666e1323063f8e101cd82c137147d9daf74fe38cb0ba9dea578018f8"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bjt_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "4b3a97a93500220e44ed6b3c69a3fd652a858c8f37f6662728740f1d93269c7d"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bsim3_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "d2321adc399a4db34301faba9c031dc1771c21a2b73bf628c34ec3298b1b00bb"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bsim4_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "c71a4011f09ec6c823179fb4056b422ac10fd474c98b90c39cebdfb355a3fd35"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_bsrc_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "e28cfe76506b2c8df9702ed50581ec27b703ba6bd0f6a24c131eaae05d302ff6"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_dio1_m2_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "0810503639a7761398ed5f2a1e1cd2bc22abda9f08f6c25e7769ee4c25992446"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_dio1_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "aba716821f1e3b683fd69291e84c6f2f8d0ef2f44b9befe715657b934664e144"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_ind_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "074feacb5e4437da64854802a6c4a88a65c0c5aa21a2c8a3a7e4abc47000c6c7"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_min_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "a9ba80dd610827d04015403c2ffe4a301270e0de5b7b53206e5795f2a848a213"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_min2_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ecc1fc3e6b47df24294c7f7522e2f3bf151476ae21704aabcb0c9169aad994db"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_njfet_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "d02d5a79db92ca30c966cfad714c2262a37b68b004c12afea462ffabd392cc1e"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmes_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "813ec4a9a8c292dc67978444c2c9edac889b183a24a24532026d28fa6b7221e5"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmos1_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "23921ad378ca76b4d7d98f1a8fc91fb9b57aa6b07d1eb22132ab9308c8d15666"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmos3_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "682b78da65389fe1e9deb31bc565faae3589be238ad91d3052ffcfb2bf5427f4"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nsoi_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "40050a667872252b970cd779fa30ada1221a9f1d31c272bed3383ad566cbb2a1"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_pjfet_tran_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "8871dc963cb7ae9d4793880c092e33ad4391fe43773fa25e3a29460654dc51f6"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_psoi_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "2c11cb2fd2faf0cfd6f65f504f46358e2d5128119d398b055702b10831798e19"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_r_c_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "1c74b5e27611d3f6f307f2ad3e48a0fc4e9e2396c62c60446b98a33ceb24ddae"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_sw_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "50b08657284b5864e8f495bed6fd96815c5dafa36f0142b00b4a0c82ee3064dc"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_tra_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "f242128142e391d52caca72c839291758ea7a023bfaee13eed1b2b4980e8d694"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_vdmos_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "a36a24a99e339161138f61547cb22d89ce213fbe394bed15f2c2241005145a9f"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/MULTIPLICITY_FACTOR/capacitor_ic.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "a1cc6d2a79afe9a5a1b78d6537aedec18b16199238ca1f9826ca89f92858bc90"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_b_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "b5f46727f8fbf8d7f5279306304b97987a8eab96734f2f061c9bc0a3a5dc3f05"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_bjt_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "5407e2a37350fbf5fbc69785e3776c6c10e05d0d689352162dbb46dd90389219"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_bsim3_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "399c2b3df047ab3f8efc53e267bfe0021bde5cae201e56db5022afe0eb4cf758"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_bsim3soi_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "121854ab1355978b7fe6b730acca2fcab8951e2e7bd63654e33c5fbdbcf31fd6"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_bsim4_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "1a45639dc44267a828ff80de1245a42e823127c20ed655b752338cf6acfc306b"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_dio1_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "af8ec35445ea1a2cbf0e0dbeab423a71f4933e5d12f87cd4129e13d034096771"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_dio2_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "330ebe724eab95a9e6322a32494295182ecade54ee6b9bac9896e4194d0567ba"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_e_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "de1fc9caf7956cdc13afc310c4220d5c7932a073df72e150642800d417c3390d"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_f_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "4853981db2a339171576b55ca3690617e516254322b5e0f79aa7115da02718bc"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_g_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "ed3bf086d4307fe688349028e893717eb4ecc1069ed2f85100438fe0c81743b5"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_h_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "971ec00b01d5a70634f15289e1826c4081c8dc2d3424773359054e6b23e6ab32"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_i_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "4dba66390451cfe37962c774c030a28df514eb1df61d4887021df66ec87c0e6f"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_min_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "5aa199c8cdca8a7851af3462503454f28282ef2a17a8d5cfecec849e7c5b1eec"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_min2_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "2668f340cfed5ec33d20a75aa29ea052543069e1b6e849c21c8e8db42907e7c3"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_njfet_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "4dc1eefa4917472acde02a8bb2298da54e33bf3602f5d1acd11244ebf6fa6659"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_nmes_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "f1a126b6e2f32d5cc7c6dee6f9e728bbc4182675901108d87bf5fcb7864db93a"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_nmos1_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "c8e41da2fa0a6eab7e9e5a2ee900a0efd1d1ab363dc12cfefc8c4ce8d88db1b5"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_nmos2_trap.cir",
+      "scope": "ngspice",
+      "result": {
+        "Sha256": "03101f00afc2f125295234377d04222f5592e5643bbdd686d23f115eeae0ebb2"
+      },
+      "historical_diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    }
+  ],
+  "source": "0b59fbed516523fdedde7b6ed528aa4571214884"
+}

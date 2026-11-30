@@ -163,7 +163,7 @@ internal sealed class DeclarationExtraction
         // Retain only whole known cards; unknown companions must not disappear.
         var timeint = optionCard && directiveParameters[0].value()?.identifier()?.GetText().Equals("timeint",StringComparison.OrdinalIgnoreCase)==true
             && directiveParameters.Length>1
-            && directiveParameters.Skip(1).All(p=>p.assignment()?.referenceName()?.GetText().ToLowerInvariant() is "abstol" or "reltol" or "delmax" or "conststep");
+            && directiveParameters.Skip(1).All(p=>p.assignment()?.referenceName()?.GetText().ToLowerInvariant() is "abstol" or "reltol" or "delmax" or "conststep" or "method");
         // Admit the whole option card only when every companion has defined semantics.
         var abstolTerms = optionCard ? directiveParameters.Where(p =>
             string.Equals(p.assignment()?.referenceName()?.GetText(),"abstol",StringComparison.OrdinalIgnoreCase)).ToArray() : [];
@@ -200,6 +200,11 @@ internal sealed class DeclarationExtraction
                 && directiveParameters[1].assignment()?.referenceName()?.GetText().Equals("newexcessphase",StringComparison.OrdinalIgnoreCase)==true
                 && directiveParameters[1].assignment()?.value()?.GetText() is "0" or "1",
             TimeintOptions = timeint ? directiveParameters.Skip(1).Select(p=>Parameter(p.assignment())).ToImmutableArray() : [],
+            LinearSolverPreference = optionCard && directiveParameters.Length==2
+                && directiveParameters[0].value()?.identifier()?.GetText().Equals("linsol",StringComparison.OrdinalIgnoreCase)==true
+                && directiveParameters[1].assignment()?.referenceName()?.GetText().Equals("type",StringComparison.OrdinalIgnoreCase)==true
+                && directiveParameters[1].assignment()?.value()?.GetText().Equals("klu",StringComparison.OrdinalIgnoreCase)==true
+                ? "klu" : null,
             BsimSoiFdStaticOptions = optionCard && owner == 0 && IsBsimSoiFdStaticOptions(directiveParameters),
             TransientMethodOption = toleranceCard ? method : null,
             TransientAbstolOption = abstol==null ? null : Capture(abstol),

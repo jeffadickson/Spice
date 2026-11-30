@@ -1,0 +1,8 @@
+Namespaced trapezoidal RC integration witness
+V1 in 0 DC 1 SIN(1 0.1 1000)
+R1 in out 1k
+C1 out 0 10n
+.options TIMEINT METHOD=trap RELTOL=1e-6 DELMAX=100n
+.tran 100n 100u 0 100n
+.print tran v(in) v(out) i(V1)
+.end
