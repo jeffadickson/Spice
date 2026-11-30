@@ -1,3 +1,36 @@
+# Current checkpoint: complete property snapshots qualified — 2026-11-30
+
+Read docs/endurance-snapshot-inputs.md/.sdoc and evidence/endurance-snapshot-inputs.json.
+This section supersedes the previous current section below. Verified production
+pin b8b957c5679595893acf831314f97ac9c5a19c6e replaces the incomplete Endurance
+snapshot allowlist with Git working-tree inventory plus local Cargo closure.
+25 unit tests (64 FsCheck cases, replay20261130,13),7 Pester contracts and3
+selected new-helper Stryker guard mutations pass; native instrumentation also
+has16 out-of-scope compile-invalid and208 ignored candidates. Scope matters.
+Helper Coverlet90/90 lines,105/126 branches; supervisor/native code unmeasured.
+
+Clean Run-VerifiedSoak property-only run20261130T102422Z-2a9248ef completes321
+batches/739584 requested Proptest cases,18methods*128cases, budget_exhausted,
+exit0, dirty=false, no pending seed/error. Requested12-minute outer window is
+NOT a5-hour qualification. All1950 archive hashes rechecked. Raw at
+E:/Artifacts/Spice-snapshot-bootstrap-b8b957c5-20261130T102400Z; exact source,
+clean short checkout, actual binary/profile and hashes bound by canonical
+work/nightly-property-qualified.json. Keep nightly explicitly SkipMutation;
+this does not authorize another mutation epoch or change frozen4411 outcomes.
+Prior failed midnight snapshot is preserved, not reclassified passing.
+
+Latest user request: work on50 additional blocked originals. Fresh inventory
+compat/ngspice/blocked-fifty-20261130-inventory.json remains0repaired/50remaining;
+e32c002 records the observed fifty preparation refusals. Do not recount already
+passing decks, syntax admission or earlier qualification-only fifties. Next
+shared target: five diode sidewall profiles with PJ/JSW/CJSW/NS/PHP/FCS/MJSW/NBV,
+total terminal current/charge AND requested N(D1:Cd) observable. Read bounded
+work/diode-sidewall-next-assessment.json as assessment data, not implementation.
+RSpice source is a reference, not assumed MIT code to copy; inspect exact licence.
+Ngspice-vs-Xyce omitted-NS semantics differ. Use primary equations/licensed reuse
+and explicit reference dialect; no tolerance/model approximations to earn decks.
+The older fifty still1agree/3current disagreements/46refused. Separate cohorts.
+
 # Current checkpoint: bounded intrinsic-Meyer source-corner restart — 2026-11-30
 
 Read docs/source-corner-restart.md/.sdoc and evidence/source-corner-restart.json.

@@ -7,10 +7,11 @@
   "raw": "E:/Artifacts/Spice-snapshot-qualified-20261130T100800Z",
   "requirements": [
     "QUAL-SNAPSHOT-INPUTS-001",
-    "QUAL-SNAPSHOT-INPUTS-002"
+    "QUAL-SNAPSHOT-INPUTS-002",
+    "QUAL-SNAPSHOT-INPUTS-003"
   ],
   "root_cause": "Fixed Endurance allowlist omitted native path crates and root/configuration build inputs",
-  "state": "source_snapshot_verified_real_bootstrap_pending",
+  "state": "qualified_windows_property_only_snapshot_bootstrap",
   "tests": {
     "unit_passed": 25,
     "stryker_selected_killed": 3,
@@ -55,12 +56,88 @@
   ],
   "source_base": "e32c002adc56ea764d6d15c4efb9e196ce89635e",
   "strictdoc": {
-    "unique_uids": 729,
+    "unique_uids": 730,
     "documents": 164
   },
   "source_hashes": {
     "helper": "32bb071bd9f9ba9110dd37c74062229902e4a98303baf096c6cd136d48174e35",
     "test": "7d901b75e80c7be3e4bbd4f5611eaf415f50d3a74b92e15a2697f914b4a73ec3",
     "supervisor": "e0b0450809d02ae6116776d2fc34c9f6b4a8cb2996c8bd056b48b3cadbda5062"
+  },
+  "real_bootstrap": {
+    "schema_version": 1,
+    "status": "qualified_property_only_snapshot_bootstrap",
+    "source_commit": "b8b957c5679595893acf831314f97ac9c5a19c6e",
+    "source_dirty": false,
+    "checkout": "C:/dev/spq-1130-b8b957c5",
+    "origin": "https://github.com/jeffadickson/Spice.git",
+    "git_common_dir": "C:/Users/jeffd/Documents/Codex/2026-10-24/how/outputs/rust-circuit-simulator/.git",
+    "artifact_directory": "E:\\Artifacts\\Spice-snapshot-bootstrap-b8b957c5-20261130T102400Z",
+    "run_directory": "E:\\Artifacts\\Spice-snapshot-bootstrap-b8b957c5-20261130T102400Z\\work\\endurance\\20261130T102422Z-2a9248ef",
+    "summary_path": "E:\\Artifacts\\Spice-snapshot-bootstrap-b8b957c5-20261130T102400Z\\work\\endurance\\20261130T102422Z-2a9248ef\\summary.json",
+    "summary_sha256": "b7f24eac0c5aab83d5e409a53b1aa7f93b47a3ea37146f61ce93479359856aca",
+    "source_files_verified": 1950,
+    "critical_source_hashes": {
+      "Cargo.toml": "398b782b985525465e60ecd5b781f7a288703cf63e96f44eded036efcce881a1",
+      "Cargo.lock": "69b0c6b10a3b047b4cfd2815ce2884c3d5f32a7c56696bf282633d29670a9e8c",
+      "native/bsim330-host/Cargo.toml": "8bdd86c7150c54ba3916c733d2c7d5423a842054ac4923ef76c44b4b4664d40d",
+      "native/bsim330-host/lib.rs": "e361552cdcdfa1bae86120752fd8341a1df781bf578bf779b34b3d9f0cad7961",
+      "tests/property_campaign.rs": "4cdfead94cd2823760c4c45b2a73f2a21cc3bf73503500f97400961d5466bfba",
+      "scripts/Endurance.cs": "e0b0450809d02ae6116776d2fc34c9f6b4a8cb2996c8bd056b48b3cadbda5062",
+      "dotnet/Simulator.CampaignSupport/SourceSnapshot.cs": "1a8a352d00d03242ecf62af51d84c43a8c60aa78178a2176562b3bc7f3c92023"
+    },
+    "launcher_sha256": "1ce88e88a85c831caf038a6bd07932bee901228dd47ebc7f411e548388426d7b",
+    "supervisor_sha256": "e0b0450809d02ae6116776d2fc34c9f6b4a8cb2996c8bd056b48b3cadbda5062",
+    "snapshot_helper_sha256": "1a8a352d00d03242ecf62af51d84c43a8c60aa78178a2176562b3bc7f3c92023",
+    "snapshot_helper_assembly_sha256": "8fbfe779fabfcbdff45f3de0401a02158d2d0718295b6323318cec1d3d920960",
+    "cargo_metadata_sha256": "61de65f93f645503bb92c6a0b28d5176d638bf61991e358484f9145b6a64be32",
+    "property_executable": "E:\\Artifacts\\Spice-snapshot-bootstrap-b8b957c5-20261130T102400Z\\target\\endurance\\debug\\deps\\property_campaign-a61918224c0d2e99.exe",
+    "property_executable_sha256": "1aaeb72b89467d7533386c8548f737facad2a2e7f82f6173331994c4d3fa4b07",
+    "property_build_profile": {
+      "opt_level": "0",
+      "debuginfo": 2,
+      "debug_assertions": true,
+      "overflow_checks": true,
+      "test": true
+    },
+    "property_features": [],
+    "started_utc": "2026-11-30T10:24:22.7465261Z",
+    "finished_utc": "2026-11-30T10:36:07.5646455Z",
+    "budget_seconds": 705.6357702,
+    "elapsed_seconds": 704.8182007,
+    "cases": 739584,
+    "batches": 321,
+    "property_count": 18,
+    "property_cases_per_method": 128,
+    "case_count_kind": "completed_requested_property_cases_excludes_replay_and_shrinks",
+    "initial_seed": "426039755285065302",
+    "pending_seed": null,
+    "mutation_status": "skipped_explicitly",
+    "framework_mutation_status": "skipped_explicitly",
+    "mode": "property_only",
+    "can_admit_mutation_epoch": false,
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "dotnet": "10.0.404",
+    "limits": "One Windows x64 default-profile snapshot bootstrap in a12-minute window; no5-hour/full SPICE/GPU/Linux or mutation epoch qualification; frozen4411 results unchanged."
+  },
+  "remote_import": {
+    "cap_bytes": 262144,
+    "raw": "E:/Artifacts/Spice-snapshot-qualified-20261130T100800Z/import-public/import-contracts.json",
+    "validator_source_sha256": "1537e45acd0bbbfd1ac03fa7b74a04ad22dcf5eec66c2fdeccf06cb659a01bf9",
+    "contracts": "One actual positive import and four negative report variants",
+    "manifest_bytes": 229399,
+    "published": false,
+    "coverage": "Importer line/branch/code-mutation coverage not measured; do not reuse helper metrics as importer coverage",
+    "initial_red": "Old importer source allowlist rejects native/root inventory",
+    "verification": {
+      "cases": 739584,
+      "manifest_bytes": 229399,
+      "hash_verified": true,
+      "contracts": 5,
+      "published": false,
+      "negative": 4,
+      "positive": 1,
+      "source_hashes": 1950
+    }
   }
 }

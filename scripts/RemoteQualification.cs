@@ -1,4 +1,7 @@
 #:property PublishAot=false
+#:project ../dotnet/Simulator.CampaignSupport/Simulator.CampaignSupport.csproj
+using Simulator.CampaignSupport;
+using System.Runtime.CompilerServices;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -50,7 +53,7 @@ if(!Regex.IsMatch(source,"\\A[0-9a-f]{40}\\z"))throw new IOException("Invalid so
 if((await Git("status","--porcelain")).Length!=0)throw new IOException("Remote qualification requires a clean dedicated checkout.");
 var branch=$"remote-runs/{identity}/{runId}-{source[..12]}";
 if(publish)await Git("push","--dry-run","--","origin",$"HEAD:refs/heads/{branch}");
-var report=new RemoteReport { RunId=runId,MachineLabel=identity,SourceCommit=source,Branch=branch,StartedUtc=DateTime.UtcNow,RequestedMinutes=minutes,Mode=import is null?"full_workflow":"endurance_only_import",Platform=RuntimeInformation.OSDescription,Architecture=RuntimeInformation.ProcessArchitecture.ToString() };
+var report=new RemoteReport { ValidatorSourceSha256=Hash(ValidatorSourcePath()),ValidatorAssemblySha256=Hash(typeof(RemoteReport).Assembly.Location),RunId=runId,MachineLabel=identity,SourceCommit=source,Branch=branch,StartedUtc=DateTime.UtcNow,RequestedMinutes=minutes,Mode=import is null?"full_workflow":"endurance_only_import",Platform=RuntimeInformation.OSDescription,Architecture=RuntimeInformation.ProcessArchitecture.ToString() };
 async Task<bool> Step(string name,string file,IEnumerable<string> arguments,int timeout=1800) {
     var result=await Command(file,arguments,name+".log",timeout);
     report.Steps.Add(new(name,result.TimedOut?"timed_out":result.Exit==0?"passed":"failed",result.Exit,Hash(Path.Combine(local,name+".log"))));
@@ -93,9 +96,20 @@ if(run is not null) {
     } else if(evidence.CaseCountKind!="legacy_seeded_cases"||evidence.PropertyLibrary is not null||evidence.PropertyCount!=0||evidence.PropertyCasesPerMethod!=0)
         throw new IOException("Unknown or contradictory case-count provenance.");
     foreach(var required in new[]{"Cargo.toml","Cargo.lock",propertyMode?"tests/property_campaign.rs":"tests/endurance.rs"})if(!evidence.SourceHashes.ContainsKey(required))throw new IOException("Missing source hash: "+required);
+    // New producers publish the complete Git inventory. Require exact identity
+    // coverage against this clean checkout; never broaden the legacy allowlist.
+    var fullInventory=evidence.SnapshotInventory=="git_worktree_tracked_and_nonignored_untracked_v1";
+    if(fullInventory) {
+        var files=await SourceSnapshot.EnumerateAsync(root);
+        if(!files.ToHashSet(StringComparer.Ordinal).SetEquals(evidence.SourceHashes.Keys))throw new IOException("Full source inventory mismatch.");
+        foreach(var digest in new[]{evidence.SnapshotHelperAssemblySha256,evidence.CargoMetadataSha256})
+            if(digest is null||!Regex.IsMatch(digest,"\\A[0-9a-f]{64}\\z"))throw new IOException("Malformed snapshot provenance.");
+        var metadata=Path.Combine(run,"cargo-metadata.json");
+        if(!File.Exists(metadata)||new FileInfo(metadata).Length>1_048_576||Hash(metadata)!=evidence.CargoMetadataSha256)throw new IOException("Cargo metadata hash mismatch.");
+    } else if(evidence.SnapshotInventory is not null)throw new IOException("Unknown source inventory contract.");
     foreach(var (relative,hash) in evidence.SourceHashes) {
         if(relative.Contains('\\')||relative.Split('/').Any(p=>p is "" or "." or "..")||Path.IsPathRooted(relative)||!Regex.IsMatch(hash,"\\A[0-9a-f]{64}\\z"))throw new IOException("Unsafe source hash entry.");
-        if(!new[]{"Cargo.toml","Cargo.lock","rust-toolchain.toml","global.json","dotnet-tools.json","Makefile"}.Contains(relative)&&!new[]{"src/","tests/","scripts/","compat/","examples/","dotnet/"}.Any(prefix=>relative.StartsWith(prefix,StringComparison.Ordinal)))throw new IOException("Source hash path is outside the source allowlist.");
+        if(!fullInventory&&!new[]{"Cargo.toml","Cargo.lock","rust-toolchain.toml","global.json","dotnet-tools.json","Makefile"}.Contains(relative)&&!new[]{"src/","tests/","scripts/","compat/","examples/","dotnet/"}.Any(prefix=>relative.StartsWith(prefix,StringComparison.Ordinal)))throw new IOException("Source hash path is outside the source allowlist.");
         if(!File.Exists(relative)||Hash(relative)!=hash)throw new IOException("Tested source hash mismatch: "+relative);
     }
     // Older producers did not classify suspension overruns. Derive this limit
@@ -159,12 +173,14 @@ if(publish) {
 }
 Console.WriteLine($"Evidence: {relativeDirectory}; branch: {branch}; published: {publish}; outcome: {report.Outcome}");
 if(!checksPassed)Environment.ExitCode=1;
+static string ValidatorSourcePath([CallerFilePath]string path="")=>path;
 static string Hash(string path)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
 
 /// Export an explicit schema rather than upload raw logs, absolute local paths,
 /// downloaded binaries or failure corpora. Hashes permit local artifact correlation.
 sealed class RemoteReport {
     public string SchemaVersion {get;set;}="1";
+    public string ValidatorSourceSha256 {get;set;}="";public string ValidatorAssemblySha256 {get;set;}="";
     public string RunId {get;set;}="";public string MachineLabel {get;set;}="";public string SourceCommit {get;set;}="";public string Branch {get;set;}="";
     public string Platform {get;set;}="";public string Architecture {get;set;}="";public string Mode {get;set;}="";public string Outcome {get;set;}="";
     public DateTime StartedUtc {get;set;}public DateTime FinishedUtc {get;set;}public double RequestedMinutes {get;set;}
@@ -185,6 +201,7 @@ sealed class EnduranceEvidence {
     public string? PropertyLibrary {get;set;}
     public int PropertyCount {get;set;}public int PropertyCasesPerMethod {get;set;}
     public string MutationStatus {get;set;}="";public string Rustc {get;set;}="";public string? RustcVerbose {get;set;}public string Dotnet {get;set;}="";
+    public string? SnapshotInventory {get;set;}public string? SnapshotHelperAssemblySha256 {get;set;}public string? CargoMetadataSha256 {get;set;}
     public Dictionary<string,string> SourceHashes {get;set;}=new();
     public string FrameworkMutationStatus {get;set;}="not_run";public string? FrameworkShard {get;set;}public string? FrameworkSummarySha256 {get;set;}
     public Dictionary<string,int> FrameworkMutationCounts {get;set;}=new();

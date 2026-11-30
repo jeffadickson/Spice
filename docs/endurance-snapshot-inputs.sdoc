@@ -42,3 +42,23 @@ against a malicious concurrent writer. Large raw artifacts remain local on E:.
 Source/input snapshots do not by themselves qualify actual compiled execution.
 A clean pinned property-only bootstrap is required before nightly admission.
 <<<
+
+[REQUIREMENT]
+UID: QUAL-SNAPSHOT-INPUTS-003
+STATUS: Draft
+TITLE: Bounded remote evidence accepts complete inventories safely
+STATEMENT: >>>
+The remote evidence importer shall recognize the explicit complete Git-inventory
+contract, require exact source identity coverage against the clean tested
+checkout and verify each source hash and retained Cargo metadata digest. Unknown
+inventory contracts, missing/extra source identities and modified metadata shall
+fail. Legacy inventories shall retain their existing source allowlist. The
+256KiB publication cap and explicit no-publish validation mode shall remain.
+<<<
+COMMENT: >>>
+Implementation: scripts/RemoteQualification.cs and existing SourceSnapshot
+inventory enumeration. Verification: scripts/Test-CampaignImport.ps1 with one
+finished exact-source real bootstrap report and malformed disposable copies.
+Validator source/assembly identities and snapshot metadata are retained. Digest
+validation is not a second semantic Cargo-closure execution or remote attestation.
+<<<
