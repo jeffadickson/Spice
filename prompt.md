@@ -1,3 +1,33 @@
+# Current geometry-binning checkpoint — 2026-11-30
+
+Selected additional50: **15 execute,10 agree,5 executed-unqualified,35 refused;
+40 remain**. Latest full Faer replay completed all50 with valid source provenance.
+One new original is tests/ngspice/regression/model/binning-1.cir, unchanged input:
+all four requested OP voltages agree with stock ngspice on LU, Faer and actual
+Intel. This is10cumulative, not9plus10, and not full control-program parity.
+
+Read evidence/model-binning-20261130.json. Geometry binding now uses actual
+instance parameter frames, SI dimensions and upstream endpoint tolerance.
+Missing base names defer; invalid/overlapping/incomplete bins refuse atomically.
+Native BSIM4 VERSION4.8/4.82/4.83 spellings preserve upstream dispatch, and a
+whole Boolean simplification permission does not select an approximation.
+WNFLAG, overlap declaration order, dynamic BSIM4 and broader topology remain open.
+
+1362managed tests pass/47skip;20focused tests include64FsCheck cases replay
+7095,2026113021.19ABI tests pass with instrumented C facade168/187lines and
+184/290branches. Managed scope24964/31030lines8044/12047branches.167StrictDoc
+parse checks and16routine Intel/FP64 gates pass. Mutation results are recorded
+separately in the evidence; do not infer full-source coverage from a narrow span.
+Timings are debug/probe scope only: ours prepared child193.25ms and RSpice336.08ms;
+ngspice original emits no requested RAW so its comparable median is unavailable.
+These scopes do not establish a speed ranking or RSpice numerical agreement.
+
+Raw E:/Artifacts/Spice-model-binning-20261130T193912Z. Keep all artifacts onE:.
+Continue actual remaining common physical/model/control blockers. Do not redo
+BSIM4 reuse assessment or completed Rust DC integration. Preserve native lineage,
+all requested observables and established unweakened comparison bounds.
+
+--- Previous checkpoint retained as history ---
 # Current native deck checkpoint — 2026-11-30 (supersedes historical NEXT items)
 
 Read evidence/bsim4-lineage-20261130.json and evidence/bsim482-rust-20261130.json.

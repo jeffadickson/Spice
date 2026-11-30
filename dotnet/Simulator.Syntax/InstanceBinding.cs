@@ -50,7 +50,7 @@ public sealed record ReferenceBindingReport(ImmutableArray<BoundInstance> Instan
     public bool Complete=>Diagnostics.IsEmpty&&Instances.All(i=>i.Status==BindingStatus.Bound);
 }
 /// <summary>Pure lexical reference binding against immutable declarations; performs no I/O or simulation.</summary>
-public static class InstanceBinder
+public static partial class InstanceBinder
 {
     /// <summary>Binds ordered subcircuit ports and supported model-family terminal contracts.</summary>
     public static ReferenceBindingReport Bind(DeclarationCatalog catalog)
@@ -110,6 +110,7 @@ public static class InstanceBinder
         }
         if(provisional)return Fail(BindingStatus.Deferred,"provisional_reference");
         if(ambiguous||candidates.Count>1)return Fail(BindingStatus.Ambiguous,"ambiguous_reference");
+        if(candidates.Count==0&&header.Family=="M"&&queried&&!foundName&&!NearestBins(catalog,header).IsEmpty)return Fail(BindingStatus.Deferred,"model_geometry_required");
         if(candidates.Count==0)return queried&&!foundName?Fail(BindingStatus.Missing,"missing_reference"):Fail(BindingStatus.Unsupported,"unsupported_model_contract");
         var found=candidates[0];
         // Model terminals have ordinal positions; model-specific names are not

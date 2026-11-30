@@ -85,3 +85,12 @@ coordinates against exact model-version/dialect source behavior, then qualify
 additional topologies before AC/charge/history. Do not replace failed values with
 zero, omit gate signals, or claim all50complete. Failed-trial recovery and direct
 public audit guards have independent red/green regressions.
+
+## Geometry and VERSION admission verified
+
+See evidence/model-binning-20261130.json: the latest complete50 replay reports
+15execute/10agree/5unqualified/35refused,40remaining. The binning original gains
+one agreement. Nine previous BSIM4 originals retain complete requested-grid
+agreement. Actual instance frames and explicit SI windows are mandatory;
+WNFLAG and ambiguous bins refuse. VERSION4.8/4.82/4.83 remain spelling aliases
+with explicit compiled lineage, not a new exact-model equivalence claim.

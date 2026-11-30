@@ -5,7 +5,7 @@ use std::fmt;
 pub enum Lineage { Berkeley482, Ngspice47Bsim483 }
 impl Lineage {
     /// Stable human-readable identity for reports; card VERSION is a separate input.
-    pub fn name(self)->&'static str {match self{Self::Berkeley482=>"Berkeley BSIM4 4.8.2",Self::Ngspice47Bsim483=>"ngspice47+ BSIM4 4.8.3 compatibility (VERSION=4.82)"}}
+    pub fn name(self)->&'static str {match self{Self::Berkeley482=>"Berkeley BSIM4 4.8.2",Self::Ngspice47Bsim483=>"ngspice47+ BSIM4 4.8.3 compatibility"}}
 }
 /// Scalar parameter namespace in the upstream compact-model catalog.
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]

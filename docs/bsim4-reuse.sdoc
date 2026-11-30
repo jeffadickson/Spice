@@ -151,3 +151,49 @@ invalid-geometry crash; the corrected provider passes the unchanged negative tes
 Evidence: evidence/bsim4-lineage-20261130.json. No AC/transient, general topology,
 Linux, full GPU corpus or production closure follows from the DC witnesses.
 <<<
+
+[REQUIREMENT]
+UID: PREP-MOS-BIN-001
+STATUS: Draft
+TITLE: Resolve native MOS geometry bins in the actual parameter frame
+STATEMENT: >>>
+A missing MOS model base reference with numeric-suffix candidates shall remain
+geometry-dependent until the actual immutable enclosing parameter frame supplies
+explicit positive SI length and width. Exact model references retain established
+precedence. Bins in the nearest declaring lexical scope shall have complete,
+finite, nonnegative and ordered LMIN/LMAX/WMIN/WMAX windows. The bounded ngspice47
+profile shall retain its absolute one-nanometre endpoint nearness; overlaps,
+duplicate identities, invalid windows and foreign frames shall refuse atomically
+without publishing a target. WNFLAG and other unqualified geometry-selection
+modes shall refuse rather than assume width/finger semantics. Parsing acceptance
+shall remain separate from semantic binding and numerical execution.
+<<<
+COMMENT: >>>
+Inferred preparation slice. Implementation: ModelGeometryBinding.cs,
+InstanceBinding.cs, OperatingPointBridge.cs. Verification: ModelBinningTests.cs,
+64FsCheck unit-spelling cases replay7095,2026113021 and the original binning-1.cir.
+Source semantics checked against pinned ngspice inpgmod.c and RSpice geometry-bin
+selection code; no RSpice source copied. Overlap/declaration-order compatibility
+is explicitly outside this profile. Evidence: evidence/model-binning-20261130.json.
+<<<
+
+[REQUIREMENT]
+UID: MODEL-BSIM4-VERSION-POLICY-001
+STATUS: Draft
+TITLE: Preserve supported VERSION spellings and prefer native models
+STATEMENT: >>>
+The named compatibility provider shall preserve admitted numeric card VERSION
+spellings 4.8, 4.82 and 4.83 for upstream dispatch, independently of its reported
+compiled lineage. The exact Berkeley4.8.2 provider shall continue refusing other
+versions. A whole Boolean allow_simplified_mos permission card may be consumed
+without selecting an approximation; native execution shall be explicit in plan
+observations and runtime lineage. Unknown companions, non-Boolean, duplicate or
+unscoped permission shall refuse without a prepared analysis. No simplified MOS
+substitution shall count as native BSIM4 execution or original-deck agreement.
+<<<
+COMMENT: >>>
+Inferred bounded admission/compatibility policy. Implementation:
+Bsim482Preparation.cs, DeclarationExtraction.cs, RequestedAnalysis.cs and
+provider.c. Verification: NativeAbiContracts VERSION theory and ModelBinningTests.
+No extra model versions, general model-binning profile, AC or transient closure.
+<<<

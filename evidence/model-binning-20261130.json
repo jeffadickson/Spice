@@ -1,0 +1,2043 @@
+{
+  "requirements": [
+    "PREP-MOS-BIN-001",
+    "MODEL-BSIM4-VERSION-POLICY-001"
+  ],
+  "source_base_commit": "6baf8fb4cbe86883cccb973d3529954d2814a459",
+  "source_dirty": true,
+  "raw_root": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z",
+  "cohort": {
+    "executed_unqualified": 5,
+    "preparation_refused": 35,
+    "remaining": 40,
+    "agreed": 10,
+    "new_this_checkpoint": 1,
+    "executed": 15,
+    "total": 50
+  },
+  "new_original": {
+    "validation": null,
+    "validation_satisfied": null,
+    "id": "ngspice/tests/ngspice/regression/model/binning-1.cir@b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "scope": "ngspice",
+    "path": "tests/ngspice/regression/model/binning-1.cir",
+    "input_path": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\regression\\model\\binning-1.cir",
+    "expected_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "input_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "status": "all_individual_requested_analyses_agreed",
+    "syntax_accepted": true,
+    "syntax_status": "accepted_structure",
+    "expanded_syntax_status": "accepted_structure",
+    "resource_status": "resolved",
+    "circuit_prepared": true,
+    "control_profile": "direct_commands",
+    "control_reporting_status": "executed",
+    "program_omissions": [
+      {
+        "scope_id": 0,
+        "kind": "control_prefix_reporting",
+        "name": "define",
+        "reason": "prefix_reporting_executed_separately",
+        "range": {
+          "start": 981,
+          "length": 37,
+          "line": 33,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_postprocessing",
+        "name": "let",
+        "reason": "postprocessing_not_executed",
+        "range": {
+          "start": 1028,
+          "length": 18,
+          "line": 37,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_postprocessing",
+        "name": "let",
+        "reason": "postprocessing_not_executed",
+        "range": {
+          "start": 1048,
+          "length": 19,
+          "line": 38,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "if",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1071,
+          "length": 33,
+          "line": 40,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "let",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1106,
+          "length": 35,
+          "line": 41,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "end",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1143,
+          "length": 3,
+          "line": 42,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "if",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1150,
+          "length": 33,
+          "line": 44,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "let",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1185,
+          "length": 35,
+          "line": 45,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "end",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1222,
+          "length": 3,
+          "line": 46,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "if",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1229,
+          "length": 17,
+          "line": 48,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "echo",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1248,
+          "length": 58,
+          "line": 49,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "quit",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1308,
+          "length": 8,
+          "line": 50,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "else",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1318,
+          "length": 4,
+          "line": 51,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "echo",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1324,
+          "length": 57,
+          "line": 52,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "quit",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1383,
+          "length": 8,
+          "line": 53,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "end",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1393,
+          "length": 3,
+          "line": 54,
+          "column": 1
+        }
+      }
+    ],
+    "requested_prepared": true,
+    "requested_executed": true,
+    "native_agreed": true,
+    "diagnostics": [],
+    "sources": [
+      {
+        "path": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\regression\\model\\binning-1.cir",
+        "section": null,
+        "sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802"
+      }
+    ],
+    "expanded_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "operations": [
+      {
+        "id": "ngspice/tests/ngspice/regression/model/binning-1.cir@b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802/requested_0",
+        "ordinal": 0,
+        "kind": "op",
+        "range": {
+          "start": 1022,
+          "length": 2,
+          "line": 35,
+          "column": 1
+        },
+        "coordinate_unit": null,
+        "arguments": [],
+        "requested_coordinates": [],
+        "nested_dc": null,
+        "output_start_s": 0,
+        "uses_uic": false,
+        "initial_conditions": [],
+        "control_origin": {
+          "kind": "direct",
+          "block_range": {
+            "start": 969,
+            "length": 440,
+            "line": 31,
+            "column": 1
+          },
+          "command_range": {
+            "start": 1022,
+            "length": 2,
+            "line": 35,
+            "column": 1
+          },
+          "declared_analysis_range": null
+        },
+        "native_instrumentation": [
+          "write native.raw all",
+          "quit"
+        ],
+        "executed": true,
+        "agreed": true,
+        "status": "agreed",
+        "detail": null,
+        "points": [
+          {
+            "index": 0,
+            "status": "completed",
+            "detail": null
+          }
+        ],
+        "omissions": [
+          {
+            "kind": "extension",
+            "reason": "reporting_or_observation_not_executed",
+            "range": {
+              "start": 348,
+              "length": 31,
+              "line": 9,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 981,
+              "length": 37,
+              "line": 33,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1028,
+              "length": 18,
+              "line": 37,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1048,
+              "length": 19,
+              "line": 38,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_if",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1071,
+              "length": 33,
+              "line": 40,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1106,
+              "length": 35,
+              "line": 41,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_end",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1143,
+              "length": 3,
+              "line": 42,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_if",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1150,
+              "length": 33,
+              "line": 44,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1185,
+              "length": 35,
+              "line": 45,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_end",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1222,
+              "length": 3,
+              "line": 46,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_if",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1229,
+              "length": 17,
+              "line": 48,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_report_substitution",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1248,
+              "length": 58,
+              "line": 49,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_quit_status",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1308,
+              "length": 8,
+              "line": 50,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_else",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1318,
+              "length": 4,
+              "line": 51,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_report_substitution",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1324,
+              "length": 57,
+              "line": 52,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_quit_status",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1383,
+              "length": 8,
+              "line": 53,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_end",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1393,
+              "length": 3,
+              "line": 54,
+              "column": 1
+            }
+          }
+        ],
+        "native_projection_sha256": "3fa0f85eb55c15203a3ed1dd5aa683cf7163041971022cdf11b348755b24b747",
+        "native_raw_sha256": "160009827f85c3bf18f6ca3d09266d99f278c47993477a3ee2ba83b19e308060",
+        "native_exit": 0,
+        "native_points": 1,
+        "native_dialect": "default",
+        "comparison": {
+          "status": "agreed",
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 3.0701052811110685E-10,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 3.0701052811110685E-10,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 2.748810703501192E-07,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n4)",
+              "native_signal": "v(4)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 2.748810703501192E-07,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            }
+          ],
+          "gaps": [],
+          "excluded_startup_samples": 0,
+          "coordinate_policy": "original_requested_coordinates_v1",
+          "engine_samples_retained": null,
+          "analytical_reference": null,
+          "agreed": true
+        }
+      }
+    ]
+  },
+  "intel_original": {
+    "validation": null,
+    "validation_satisfied": null,
+    "id": "ngspice/tests/ngspice/regression/model/binning-1.cir@b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "scope": "ngspice",
+    "path": "tests/ngspice/regression/model/binning-1.cir",
+    "input_path": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\regression\\model\\binning-1.cir",
+    "expected_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "input_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "status": "all_individual_requested_analyses_agreed",
+    "syntax_accepted": true,
+    "syntax_status": "accepted_structure",
+    "expanded_syntax_status": "accepted_structure",
+    "resource_status": "resolved",
+    "circuit_prepared": true,
+    "control_profile": "direct_commands",
+    "control_reporting_status": "executed",
+    "program_omissions": [
+      {
+        "scope_id": 0,
+        "kind": "control_prefix_reporting",
+        "name": "define",
+        "reason": "prefix_reporting_executed_separately",
+        "range": {
+          "start": 981,
+          "length": 37,
+          "line": 33,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_postprocessing",
+        "name": "let",
+        "reason": "postprocessing_not_executed",
+        "range": {
+          "start": 1028,
+          "length": 18,
+          "line": 37,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_postprocessing",
+        "name": "let",
+        "reason": "postprocessing_not_executed",
+        "range": {
+          "start": 1048,
+          "length": 19,
+          "line": 38,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "if",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1071,
+          "length": 33,
+          "line": 40,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "let",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1106,
+          "length": 35,
+          "line": 41,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "end",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1143,
+          "length": 3,
+          "line": 42,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "if",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1150,
+          "length": 33,
+          "line": 44,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "let",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1185,
+          "length": 35,
+          "line": 45,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "end",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1222,
+          "length": 3,
+          "line": 46,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "if",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1229,
+          "length": 17,
+          "line": 48,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "echo",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1248,
+          "length": 58,
+          "line": 49,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "quit",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1308,
+          "length": 8,
+          "line": 50,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "else",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1318,
+          "length": 4,
+          "line": 51,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "echo",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1324,
+          "length": 57,
+          "line": 52,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "quit",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1383,
+          "length": 8,
+          "line": 53,
+          "column": 1
+        }
+      },
+      {
+        "scope_id": 0,
+        "kind": "control_conditional_reporting",
+        "name": "end",
+        "reason": "conditional_reporting_not_executed",
+        "range": {
+          "start": 1393,
+          "length": 3,
+          "line": 54,
+          "column": 1
+        }
+      }
+    ],
+    "requested_prepared": true,
+    "requested_executed": true,
+    "native_agreed": true,
+    "diagnostics": [],
+    "sources": [
+      {
+        "path": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\regression\\model\\binning-1.cir",
+        "section": null,
+        "sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802"
+      }
+    ],
+    "expanded_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+    "operations": [
+      {
+        "id": "ngspice/tests/ngspice/regression/model/binning-1.cir@b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802/requested_0",
+        "ordinal": 0,
+        "kind": "op",
+        "range": {
+          "start": 1022,
+          "length": 2,
+          "line": 35,
+          "column": 1
+        },
+        "coordinate_unit": null,
+        "arguments": [],
+        "requested_coordinates": [],
+        "nested_dc": null,
+        "output_start_s": 0,
+        "uses_uic": false,
+        "initial_conditions": [],
+        "control_origin": {
+          "kind": "direct",
+          "block_range": {
+            "start": 969,
+            "length": 440,
+            "line": 31,
+            "column": 1
+          },
+          "command_range": {
+            "start": 1022,
+            "length": 2,
+            "line": 35,
+            "column": 1
+          },
+          "declared_analysis_range": null
+        },
+        "native_instrumentation": [
+          "write native.raw all",
+          "quit"
+        ],
+        "executed": true,
+        "agreed": true,
+        "status": "agreed",
+        "detail": null,
+        "points": [
+          {
+            "index": 0,
+            "status": "completed",
+            "detail": null
+          }
+        ],
+        "omissions": [
+          {
+            "kind": "extension",
+            "reason": "reporting_or_observation_not_executed",
+            "range": {
+              "start": 348,
+              "length": 31,
+              "line": 9,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 981,
+              "length": 37,
+              "line": 33,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1028,
+              "length": 18,
+              "line": 37,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1048,
+              "length": 19,
+              "line": 38,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_if",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1071,
+              "length": 33,
+              "line": 40,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1106,
+              "length": 35,
+              "line": 41,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_end",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1143,
+              "length": 3,
+              "line": 42,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_if",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1150,
+              "length": 33,
+              "line": 44,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_postprocessing",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1185,
+              "length": 35,
+              "line": 45,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_end",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1222,
+              "length": 3,
+              "line": 46,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_if",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1229,
+              "length": 17,
+              "line": 48,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_report_substitution",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1248,
+              "length": 58,
+              "line": 49,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_quit_status",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1308,
+              "length": 8,
+              "line": 50,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_else",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1318,
+              "length": 4,
+              "line": 51,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_report_substitution",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1324,
+              "length": 57,
+              "line": 52,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_quit_status",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1383,
+              "length": 8,
+              "line": 53,
+              "column": 1
+            }
+          },
+          {
+            "kind": "control_end",
+            "reason": "other_control_instruction_not_in_this_individual_oracle",
+            "range": {
+              "start": 1393,
+              "length": 3,
+              "line": 54,
+              "column": 1
+            }
+          }
+        ],
+        "native_projection_sha256": "3fa0f85eb55c15203a3ed1dd5aa683cf7163041971022cdf11b348755b24b747",
+        "native_raw_sha256": "6c8fc2b01cb02d8debf3c94b032471ba3c1c2aef4fffe593e626d81cd3a42fea",
+        "native_exit": 0,
+        "native_points": 1,
+        "native_dialect": "default",
+        "comparison": {
+          "status": "agreed",
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 3.0701052811110685E-10,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 3.0701052811110685E-10,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 2.748810703501192E-07,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n4)",
+              "native_signal": "v(4)",
+              "unit": "V",
+              "points": 1,
+              "failed": 0,
+              "maximum_absolute_error": 2.748810703501192E-07,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            }
+          ],
+          "gaps": [],
+          "excluded_startup_samples": 0,
+          "coordinate_policy": "original_requested_coordinates_v1",
+          "engine_samples_retained": null,
+          "analytical_reference": null,
+          "agreed": true
+        }
+      }
+    ]
+  },
+  "runs": [
+    {
+      "path": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/full-fifty-faer/summary.json",
+      "sha256": "3d2a53cd34352dfc99e287ed950efc9e99d0198f1eb3a424c4f31eef964d0d5f",
+      "state": "completed_with_results",
+      "provenance_valid": true,
+      "source_commit": "6baf8fb4cbe86883cccb973d3529954d2814a459",
+      "elapsed_seconds": 591.2186219,
+      "stages": [
+        {
+          "name": "Syntax accepted",
+          "passed": 50,
+          "refused": 0,
+          "unknown": 0
+        },
+        {
+          "name": "Circuit prepared",
+          "passed": 20,
+          "refused": 29,
+          "unknown": 1
+        },
+        {
+          "name": "Requested analyses executed",
+          "passed": 15,
+          "refused": 35,
+          "unknown": 0
+        },
+        {
+          "name": "Native numerical agreement",
+          "passed": 10,
+          "refused": 5,
+          "unknown": 35
+        }
+      ]
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/original-lu-final/summary.json",
+      "sha256": "e703aeba6ddf4db555623a7d95b417948595b17d75562bfce4a9c764bd7ad8f7",
+      "state": "completed_with_results",
+      "provenance_valid": true,
+      "source_commit": "6baf8fb4cbe86883cccb973d3529954d2814a459",
+      "elapsed_seconds": 3.0021174,
+      "stages": [
+        {
+          "name": "Syntax accepted",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        },
+        {
+          "name": "Circuit prepared",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        },
+        {
+          "name": "Requested analyses executed",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        },
+        {
+          "name": "Native numerical agreement",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        }
+      ]
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/original-intel/summary.json",
+      "sha256": "6aab9dca8df931bf3e2e513b73c73957440d6cd065b07d2cf79c21ecc55bd6f9",
+      "state": "completed_with_results",
+      "provenance_valid": true,
+      "source_commit": "6baf8fb4cbe86883cccb973d3529954d2814a459",
+      "elapsed_seconds": 15.7145709,
+      "stages": [
+        {
+          "name": "Syntax accepted",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        },
+        {
+          "name": "Circuit prepared",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        },
+        {
+          "name": "Requested analyses executed",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        },
+        {
+          "name": "Native numerical agreement",
+          "passed": 1,
+          "refused": 0,
+          "unknown": 0
+        }
+      ]
+    }
+  ],
+  "managed_tests": {
+    "total": 1409,
+    "skipped": 47,
+    "passed": 1362,
+    "failed": 0
+  },
+  "managed_coverage": {
+    "branches_valid": "12047",
+    "scope": "Final full Frontend test assembly dependencies;47external/native integration skips",
+    "branches_covered": "8044",
+    "lines_valid": "31030",
+    "path": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/managed-results-boundary/22b88a05-d01e-4098-9bca-fdbee23a58c3/coverage.cobertura.xml",
+    "lines_covered": "24964"
+  },
+  "native_abi": {
+    "provider_coverage": {
+      "lines": {
+        "count": 187,
+        "covered": 168,
+        "percent": 89.83957219251337
+      },
+      "functions": {
+        "count": 25,
+        "covered": 21,
+        "percent": 84
+      },
+      "instantiations": {
+        "count": 25,
+        "covered": 21,
+        "percent": 84
+      },
+      "regions": {
+        "count": 536,
+        "covered": 462,
+        "notcovered": 74,
+        "percent": 86.19402985074626
+      },
+      "branches": {
+        "count": 290,
+        "covered": 184,
+        "notcovered": 106,
+        "percent": 63.44827586206897
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    },
+    "upstream_coverage": {
+      "lines": {
+        "count": 14624,
+        "covered": 5380,
+        "percent": 36.788840262582056
+      },
+      "functions": {
+        "count": 73,
+        "covered": 40,
+        "percent": 54.794520547945204
+      },
+      "instantiations": {
+        "count": 93,
+        "covered": 40,
+        "percent": 43.01075268817204
+      },
+      "regions": {
+        "count": 10415,
+        "covered": 4225,
+        "notcovered": 6190,
+        "percent": 40.56649063850216
+      },
+      "branches": {
+        "count": 7026,
+        "covered": 2883,
+        "notcovered": 4143,
+        "percent": 41.0333048676345
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    },
+    "red_alias_failures": 2,
+    "failed": 0,
+    "passed": 19,
+    "exact_control": {
+      "failed": 0,
+      "log": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/abi-exact-filtered.log",
+      "passed": 19,
+      "filter": "FullyQualifiedName~NativeAbiContracts",
+      "module": "E:/Artifacts/Spice-bsim4-dialect-20261130T175105Z/exact482-safe/code/spice_bsim482.dll"
+    },
+    "unconfigured_attempt": {
+      "failed": 23,
+      "passed": 20,
+      "reason": "Accidentally unfiltered assembly included executable KernelContracts without its required kernel path; not a numerical regression or passing full suite",
+      "log": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/abi-exact-control.log"
+    }
+  },
+  "properties": {
+    "framework": "FsCheck.Xunit 3.5.0",
+    "cases": 64,
+    "replay": "7095,2026113021"
+  },
+  "strictdoc": {
+    "log": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/strictdoc.log",
+    "parsed": 167
+  },
+  "intel": {
+    "fp64_checks": "passed: value, corruption, NaN and shape",
+    "actual_original_agreed": true,
+    "routine_tests_passed": 16
+  },
+  "timings": {
+    "state": "completed",
+    "cohort_total": 1,
+    "selected_count": 1,
+    "only_agreed": true,
+    "qualification_sha256": "e703aeba6ddf4db555623a7d95b417948595b17d75562bfce4a9c764bd7ad8f7",
+    "source_commit": "6baf8fb4cbe86883cccb973d3529954d2814a459",
+    "repetitions": 3,
+    "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",
+    "engine_sha256": "e11ef788def75b5c5e297a07436a1f57b5db93fb0b5e7be166196f92dd88d9e8",
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rspice_probe_sha256": "d51adedfd6c01facc533bac71d386fd3226bc9d0099e6f786ffff66cc1484acb",
+    "tool_paths": {
+      "engine": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z\\engine.exe",
+      "ngspice": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+      "rspice_probe": "E:\\Artifacts\\Spice-another-twenty-20261115T233944Z\\rspice-timing-probe.exe"
+    },
+    "rows": [
+      {
+        "path": "tests/ngspice/regression/model/binning-1.cir",
+        "input_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+        "qualification_status": "all_individual_requested_analyses_agreed",
+        "request_processes": 1,
+        "providers": {
+          "ours_prepared_native": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 213.6812,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 193.2499,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 192.3826,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 204.9846,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 193.2499
+          },
+          "ngspice_original": {
+            "warmup": {
+              "Completed": false,
+              "WallMs": 125.4327,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [],
+            "median_ms": null
+          },
+          "rspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 1618.488,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": {
+                "state": "completed",
+                "parse_ms": 252.02259999999998,
+                "analysis_ms": 173.46359999999999,
+                "operations": 1,
+                "points": 1
+              }
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 369.5712,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 37.0769,
+                  "analysis_ms": 47.349599999999995,
+                  "operations": 1,
+                  "points": 1
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 301.6029,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 25.0254,
+                  "analysis_ms": 39.293099999999995,
+                  "operations": 1,
+                  "points": 1
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 336.0819,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 34.634100000000004,
+                  "analysis_ms": 48.388,
+                  "operations": 1,
+                  "points": 1
+                }
+              }
+            ],
+            "median_ms": 336.0819
+          }
+        }
+      }
+    ]
+  },
+  "mutation": {
+    "baseline_tests": 20,
+    "runaway_monitoring": "No runaway observed; no memory caps imposed",
+    "killed": 11,
+    "unselected_ignored": 2356,
+    "initial_valid_run": {
+      "report": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/stryker-scoped/reports/mutation-report.json",
+      "killed": 8,
+      "survived": 5
+    },
+    "selected": 13,
+    "raw_score_percent": 84.62,
+    "timeout": 0,
+    "survived": 2,
+    "report_sha256": "501670c09f1712c401355ccae1b07f514b22f1627b7baf0df5a7be9e171b1715",
+    "unselected_generated_compile_errors": 2601,
+    "native_selected_outcomes": [
+      {
+        "id": "3308",
+        "mutatorName": "Logical mutation",
+        "replacement": "Math.Abs(value-minimum)<1e-9||Math.Abs(value-maximum)<1e-9&&minimum<value&&value<maximum",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 9
+          },
+          "end": {
+            "line": 65,
+            "column": 97
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f"
+        ]
+      },
+      {
+        "id": "3309",
+        "mutatorName": "Logical mutation",
+        "replacement": "Math.Abs(value-minimum)<1e-9&&Math.Abs(value-maximum)<1e-9",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 9
+          },
+          "end": {
+            "line": 65,
+            "column": 67
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9"
+        ]
+      },
+      {
+        "id": "3310",
+        "mutatorName": "Equality mutation",
+        "replacement": "Math.Abs(value-minimum)>1e-9",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 9
+          },
+          "end": {
+            "line": 65,
+            "column": 37
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d"
+        ]
+      },
+      {
+        "id": "3311",
+        "mutatorName": "Equality mutation",
+        "replacement": "Math.Abs(value-minimum)<=1e-9",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 9
+          },
+          "end": {
+            "line": 65,
+            "column": 37
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b"
+        ]
+      },
+      {
+        "id": "3312",
+        "mutatorName": "Arithmetic mutation",
+        "replacement": "value+minimum",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 18
+          },
+          "end": {
+            "line": 65,
+            "column": 31
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c"
+        ]
+      },
+      {
+        "id": "3313",
+        "mutatorName": "Equality mutation",
+        "replacement": "Math.Abs(value-maximum)>1e-9",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 39
+          },
+          "end": {
+            "line": 65,
+            "column": 67
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d"
+        ]
+      },
+      {
+        "id": "3314",
+        "mutatorName": "Equality mutation",
+        "replacement": "Math.Abs(value-maximum)<=1e-9",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 39
+          },
+          "end": {
+            "line": 65,
+            "column": 67
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6"
+        ]
+      },
+      {
+        "id": "3315",
+        "mutatorName": "Arithmetic mutation",
+        "replacement": "value+maximum",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 48
+          },
+          "end": {
+            "line": 65,
+            "column": 61
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9"
+        ]
+      },
+      {
+        "id": "3316",
+        "mutatorName": "Logical mutation",
+        "replacement": "minimum<value||value<maximum",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 69
+          },
+          "end": {
+            "line": 65,
+            "column": 97
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d"
+        ]
+      },
+      {
+        "id": "3317",
+        "mutatorName": "Equality mutation",
+        "replacement": "minimum>value",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 69
+          },
+          "end": {
+            "line": 65,
+            "column": 82
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ]
+      },
+      {
+        "id": "3318",
+        "mutatorName": "Equality mutation",
+        "replacement": "minimum<=value",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 69
+          },
+          "end": {
+            "line": 65,
+            "column": 82
+          }
+        },
+        "status": "Survived",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": []
+      },
+      {
+        "id": "3319",
+        "mutatorName": "Equality mutation",
+        "replacement": "value>maximum",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 84
+          },
+          "end": {
+            "line": 65,
+            "column": 97
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": [
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f"
+        ]
+      },
+      {
+        "id": "3320",
+        "mutatorName": "Equality mutation",
+        "replacement": "value<=maximum",
+        "location": {
+          "start": {
+            "line": 65,
+            "column": 84
+          },
+          "end": {
+            "line": 65,
+            "column": 97
+          }
+        },
+        "status": "Survived",
+        "static": false,
+        "coveredBy": [
+          "e7aef285-fa92-d6e2-de69-edffe838363b",
+          "2ac105ad-5a2c-aab2-c808-d1991338d22c",
+          "2a6d100a-2c27-948d-cffd-cd0242eee1b6",
+          "9aeb10e7-a2e4-7536-a78c-44a967c525ae",
+          "9ee8ebee-4fd9-5ea7-c8d1-487b241626fb",
+          "1b1a9a2e-44f6-7f70-3e9b-7bba682c3bef",
+          "90ccb84c-7cf9-2b67-1dca-5f25b5a4fcf9",
+          "f543e22c-3138-7cf2-7b62-fb79b124b94d",
+          "9763123d-8d54-808c-a68b-9fa554d53a4f",
+          "5b5a298e-ec5f-b5b2-005a-8fde1ff9151f"
+        ],
+        "killedBy": []
+      }
+    ],
+    "scope": "Only finite geometry endpoint predicate; not complete parser/frontend/native model mutation coverage",
+    "selected_compile_errors": 0,
+    "test_improvement": "Three independent endpoint cases detect lower-nearness arithmetic and strict1nm threshold mutants",
+    "survivor_disposition": {
+      "ids": [
+        "3318",
+        "3320"
+      ],
+      "classification": "Equivalent within finite validated geometry domain; preserve native Survived status",
+      "reason": "Changing interior comparisons to inclusive equality only changes exactly minimum/maximum, where endpoint absolute difference is0 and the OR term is already true."
+    },
+    "no_coverage": 0,
+    "invalid_initial_attempt": "Full snapshot baseline had3missing-fixture failures; stopped, no qualified mutation outcomes",
+    "state": "completed",
+    "tool": "Stryker.NET5.0.0",
+    "source_character_span": "5084..5172",
+    "report": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z/stryker-boundary/reports/mutation-report.json"
+  },
+  "limitations": [
+    "Individual requested OP/DC analyses, not complete control/output-program parity",
+    "Geometry overlaps and WNFLAG explicitly refused; complete positive explicit L/W profile only",
+    "No new AC/transient topology, Linux, broad GPU, production or formal qualification",
+    "RSpice timing probe is not numerical agreement; ngspice median unavailable because original emits no RAW",
+    "Full source hashes and runtime/input provenance retained in raw coordinator summaries; tested dirty source identified by hashes",
+    "No new standalone fuzz campaign; malformed-input negative tests and64seeded properties ran"
+  ],
+  "review": {
+    "kind": "read-only collaboration code review",
+    "result": "No confirmed important defects",
+    "scope": "lexical precedence, frame identity, geometry windows, permission handling and version aliases"
+  },
+  "current_changed_source_hashes": [
+    {
+      "sha256": "891d07b7396f569967534fd597fd65b3551e12d51300b5030b3ebdec4d81a7a9",
+      "path": "dotnet/Simulator.Syntax/ModelGeometryBinding.cs"
+    },
+    {
+      "sha256": "1a41d4e2033464a5342e9b3e98fc3c2eb24cbe2e759647d5f44194d303fa8090",
+      "path": "dotnet/Simulator.Frontend.Tests/ModelBinningTests.cs"
+    },
+    {
+      "sha256": "35a44381cb94e0d168c3159689d4e393e1047a50822810bf56476972a5af560a",
+      "path": "evaluation/Bsim482.Kernel/provider.c"
+    },
+    {
+      "sha256": "0c2df373a653175b5bd85922e90e8c1a77e0048b7c985c06f36d817ef1ea63b9",
+      "path": "native/bsim482-host/lib.rs"
+    },
+    {
+      "sha256": "2fa88bcb3abc88b31220ef39293e488f4b666ded9119afd0c24485d05ea0c3a6",
+      "path": "dotnet/Simulator.Frontend.Tests/model-binning-stryker.json"
+    }
+  ],
+  "provider_manifest": {
+    "owned_headers": [
+      {
+        "sha256": "e1ee28dbb8be3263de694d42ff34b4347c85d92dc4134e5148dc57fd6f7c85f0",
+        "path": "include\\spice.h"
+      },
+      {
+        "sha256": "6732826c5836701a253de7099f597c8f501b435d59a9ac022cff2ee0074dee91",
+        "path": "include\\util.h"
+      },
+      {
+        "sha256": "ac02481cd647e398e68f5d5167034d43f0563f1e0475e4ac52678bab58b62322",
+        "path": "include\\ngspice\\config.h"
+      }
+    ],
+    "compiler_file_version": "19.44.35229.0",
+    "compiler_sha256": "fe251ef50a1545b1b0835ee17b1e785459712b38d79e45b5c1d3d28970a36619",
+    "lineage": "ngspice47+ BSIM4 4.8.3, VERSION=4.82 dispatch preserved",
+    "source_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "original": [
+      {
+        "sha256": "2d0e63f904cd18d2a4c430f8ee8ddb5ec719c759dd08723a695310dc25d4adf0",
+        "path": "src/spicelib/devices/bsim4/b4set.c"
+      },
+      {
+        "sha256": "cbc21721f1b71264f3d639b5e710235e383a2f5c4bc66610722bfa92630bf514",
+        "path": "src/spicelib/devices/bsim4/b4temp.c"
+      },
+      {
+        "sha256": "1c350c669cd615ca334100533a9e8b3e37b2d7a694204df40bc6cf4331589182",
+        "path": "src/spicelib/devices/bsim4/b4ld.c"
+      },
+      {
+        "sha256": "0bf51eca4a26cd97d2f10029f099f71f1d349550e67611f030f3d65b5aa790d3",
+        "path": "src/spicelib/devices/bsim4/b4geo.c"
+      },
+      {
+        "sha256": "67a2d6712bf6ce611b529e0b88a5973c5433a32b019ab368af3d65cfa1f94fef",
+        "path": "src/spicelib/devices/bsim4/b4check.c"
+      },
+      {
+        "sha256": "4dbc7eee411cb99c1a0a939ba7ba7cabcc24dd4ec2182c08d607f2b24aa16889",
+        "path": "src/spicelib/devices/bsim4/b4mpar.c"
+      },
+      {
+        "sha256": "ceea6c63d99b56aaec682943f428b08e977ee3a4701dd4698978a0d81c50acfa",
+        "path": "src/spicelib/devices/bsim4/b4par.c"
+      },
+      {
+        "sha256": "93b79e1106a3e13cc1a3103c33447965584e25c349ff447ee2ab9216810b3a9e",
+        "path": "src/spicelib/devices/bsim4/b4.c"
+      },
+      {
+        "sha256": "538a610fdd8740b6aded8122d326624ce990f849f13387bc9f1f24f1bc780532",
+        "path": "src/spicelib/devices/bsim4/bsim4def.h"
+      },
+      {
+        "sha256": "483794d4c56b36a8c3303610704e14fc26843937e8ff3e633f93b29369dda505",
+        "path": "src/spicelib/devices/bsim4/bsim4ext.h"
+      },
+      {
+        "sha256": "1053a6b70253cf78f8a2b2bc13fead88ace571a29f7d347b46953be44930ab2c",
+        "path": "src/spicelib/devices/bsim4/bsim4itf.h"
+      }
+    ],
+    "compiled": [
+      {
+        "sha256": "93b79e1106a3e13cc1a3103c33447965584e25c349ff447ee2ab9216810b3a9e",
+        "path": "b4.c"
+      },
+      {
+        "sha256": "8b580e054ae626368a008dc5df87806a2162b8f3af6468858dec478372167f02",
+        "path": "b4check.c"
+      },
+      {
+        "sha256": "0bf51eca4a26cd97d2f10029f099f71f1d349550e67611f030f3d65b5aa790d3",
+        "path": "b4geo.c"
+      },
+      {
+        "sha256": "1c350c669cd615ca334100533a9e8b3e37b2d7a694204df40bc6cf4331589182",
+        "path": "b4ld.c"
+      },
+      {
+        "sha256": "4dbc7eee411cb99c1a0a939ba7ba7cabcc24dd4ec2182c08d607f2b24aa16889",
+        "path": "b4mpar.c"
+      },
+      {
+        "sha256": "ceea6c63d99b56aaec682943f428b08e977ee3a4701dd4698978a0d81c50acfa",
+        "path": "b4par.c"
+      },
+      {
+        "sha256": "2d0e63f904cd18d2a4c430f8ee8ddb5ec719c759dd08723a695310dc25d4adf0",
+        "path": "b4set.c"
+      },
+      {
+        "sha256": "cbc21721f1b71264f3d639b5e710235e383a2f5c4bc66610722bfa92630bf514",
+        "path": "b4temp.c"
+      },
+      {
+        "sha256": "538a610fdd8740b6aded8122d326624ce990f849f13387bc9f1f24f1bc780532",
+        "path": "bsim4def.h"
+      },
+      {
+        "sha256": "483794d4c56b36a8c3303610704e14fc26843937e8ff3e633f93b29369dda505",
+        "path": "bsim4ext.h"
+      },
+      {
+        "sha256": "1053a6b70253cf78f8a2b2bc13fead88ace571a29f7d347b46953be44930ab2c",
+        "path": "bsim4itf.h"
+      },
+      {
+        "sha256": "23c8dcbe47a94c5ce862a26d6cfb67b3757dffb8bdf83e442e79f249d4380be8",
+        "path": "devsup.c"
+      },
+      {
+        "sha256": "e0be612287a4dab7017aece3d1e5a49079a65f1f255ea3b639280d28840534ac",
+        "path": "ngspice_glue.c"
+      },
+      {
+        "sha256": "35a44381cb94e0d168c3159689d4e393e1047a50822810bf56476972a5af560a",
+        "path": "provider.c"
+      },
+      {
+        "sha256": "22c9e75e9c7c3422ad31eda0e0ae5de24f41965c55c935262e9270dbf7cf40fe",
+        "path": "provider.h"
+      }
+    ],
+    "flags": [
+      "/nologo",
+      "/O2",
+      "/D_CRT_SECURE_NO_WARNINGS",
+      "/DSPICE_NGSPICE_BSIM4",
+      "/LD"
+    ],
+    "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+    "provider_sha256": "dbe5970973b97510b8cbe6010b2dff50c4f2d69947c94ea006e60154149f0617",
+    "coverage": false,
+    "scope": "model-only DC; no foreign circuit/analysis/Newton/integration solver",
+    "changes": [
+      "GEN terminal initialization/metadata and diagnostic ownership",
+      "Typed VERSION double4.82 becomes exact spelling4.82 for the upstream string selector",
+      "Preserve original diagnostic list owner before freeing"
+    ]
+  },
+  "commands": [
+    "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <raw>/managed-tests-final -p:AntlrJar=<pinned-jar> --collect \"XPlat Code Coverage\" --results-directory <raw>/managed-results-boundary",
+    "dotnet test <raw>/abi-tests/bin/Bsim482.Kernel.Tests/debug/Bsim482.Kernel.Tests.dll --filter FullyQualifiedName~NativeAbiContracts",
+    "dotnet tool run dotnet-stryker -- --config-file dotnet/Simulator.Frontend.Tests/model-binning-stryker.json --test-project dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --break-on-initial-test-failure --output <raw>/stryker-boundary"
+  ]
+}

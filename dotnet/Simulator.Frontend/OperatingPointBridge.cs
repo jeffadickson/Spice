@@ -495,8 +495,10 @@ public static class OperatingPointBridge
                     if(scalar.Value is not {} result)throw new BridgeFailure(scalar.Diagnostics[0].Code,scalar.Diagnostics[0].Range);
                     return result;
                 }
-                foreach(var call in bound[scope])
+                foreach(var observedCall in bound[scope])
                 {
+                    var call=selected&&observedCall.Header.Family=="M"?InstanceBinder.ResolveGeometry(catalog,observedCall,environment):observedCall;
+                    if(observedCall.Code=="model_geometry_required"&&call.Status!=BindingStatus.Bound)throw new BridgeFailure(call.Code,call.Header.Range);
                     if(!names.Add(call.Header.Name))throw new BridgeFailure("duplicate_element",call.Header.Range);
                     if(selected&&call.Header.Family=="M")
                     {

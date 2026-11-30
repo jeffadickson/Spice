@@ -188,11 +188,17 @@ static int set_parameter(bsim482_context *c,int scope,const char *name,double va
     for(int i=0;i<size;i++)if(!strcmp(table[i].keyword,name)&&kind_of(&table[i])){
         int kind=kind_of(&table[i]),status;
         if(integer?(kind!=BSIM482_INTEGER&&kind!=BSIM482_FLAG):kind!=BSIM482_REAL)return fail(c,BSIM482_INPUT,"Wrong scalar type");
-        if(scope==0&&!strcmp(name,"version")&&value!=4.82)return fail(c,BSIM482_UNSUPPORTED,"Only exact version4.82 is supported");
+        if(scope==0&&!strcmp(name,"version")) {
+#ifdef SPICE_NGSPICE_BSIM4
+            if(value!=4.8&&value!=4.82&&value!=4.83)return fail(c,BSIM482_UNSUPPORTED,"Unsupported compatibility card VERSION");
+#else
+            if(value!=4.82)return fail(c,BSIM482_UNSUPPORTED,"Only exact version4.82 is supported");
+#endif
+        }
         if(scope==1&&(!strcmp(name,"w")||!strcmp(name,"l")||!strcmp(name,"nf")||!strcmp(name,"m"))&&value<=0)return fail(c,BSIM482_INPUT,"Geometry and multiplicity must be positive");
         #ifdef SPICE_NGSPICE_BSIM4
         if(scope==0&&!strcmp(name,"version")) {
-            v.sValue=copy("4.82");if(!v.sValue)return fail(c,BSIM482_MEMORY,"Version allocation failed");
+            v.sValue=copy(value==4.8?"4.8":value==4.82?"4.82":"4.83");if(!v.sValue)return fail(c,BSIM482_MEMORY,"Version allocation failed");
             free(c->model->BSIM4version);
         }else
 #endif

@@ -1,0 +1,19 @@
+{
+  "stryker-config": {
+    "project": "Simulator.Syntax.csproj",
+    "mutate": [
+      "**/ModelGeometryBinding.cs{5084..5172}"
+    ],
+    "reporters": [
+      "json",
+      "cleartext"
+    ],
+    "concurrency": 1,
+    "additional-timeout": 5000,
+    "thresholds": {
+      "low": 60,
+      "break": 0,
+      "high": 80
+    }
+  }
+}

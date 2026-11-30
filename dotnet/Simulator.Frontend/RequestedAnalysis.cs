@@ -123,8 +123,12 @@ public static partial class RequestedAnalysis
    return Fail("ambiguous_or_unscoped_linear_solver_preference",backendCards[^1].Range);
   var excessPhase=RequestedExcessPhasePreparation.Prepare(catalog);
   if(excessPhase.Error is {} phaseError)return Fail(phaseError.Code,phaseError.Range);
+  var permissionCards=catalog.Cards.Where(c=>c.SimplifiedMosPermission!=null).ToArray();
+  if(permissionCards.Length>1||permissionCards.Any(c=>c.ScopeId!=0))return Fail("ambiguous_or_unscoped_model_permission",permissionCards[^1].Range);
+  var permissionEnvironment=ParameterEvaluator.EvaluateAtTemperature(catalog,limits.TemperatureCelsius);
+  if(permissionCards.Any(c=>ParameterEvaluator.EvaluateValue(catalog,permissionEnvironment,c.SimplifiedMosPermission!).Value is not (0 or 1)))return Fail("invalid_model_permission",permissionCards[0].Range);
   var handledPhysicalStarts=
-      temperature.Handled.Union(timeint.Handled).Union(nonlinTransient.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(backendCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
+      permissionCards.Select(c=>c.Range.Start).ToImmutableHashSet().Union(temperature.Handled).Union(timeint.Handled).Union(nonlinTransient.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(backendCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
   var selected=OperatingPointSelection.SelectRequested(syntax,limits,backend,handledPhysicalStarts);
   if(!selected.Success)return new([],selected.Prepared.Diagnostics);
   var prepared=selected.Prepared;var baseRequest=prepared.Request!;
@@ -355,6 +359,7 @@ public static partial class RequestedAnalysis
    }
   }catch(PreparationFailure e){return Fail(e.Code,e.Range);}
   var observations=selected.Omissions.Where(o=>o.Kind=="extension"||o.Reason=="diode_nbv_inactive_without_bv").ToImmutableArray();
+  observations=observations.AddRange(permissionCards.Select(c=>new OperatingPointOmission(c.ScopeId,"extension",c.Name,"native_model_selected_without_simplification",c.Range)));
   if(nonlinTransient.Bound!=null)observations=observations.AddRange(catalog.Cards.Where(c=>!c.NonlinTransientOptions.IsEmpty).Select(c=>
       new OperatingPointOmission(c.ScopeId,"extension",c.Name,"raw_transient_infinity_residual_cap_with_physical_floors",c.Range)));
   if(timeint.InactiveMethod)observations=observations.AddRange(catalog.Cards.Where(c=>!c.TimeintOptions.IsEmpty).Select(c=>

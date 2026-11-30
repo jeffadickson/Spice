@@ -14,6 +14,18 @@ public sealed class NativeAbiContracts
     { var version=Marshal.GetDelegateForFunctionPointer<Version>(NativeLibrary.GetExport(Library.Value,"bsim482_abi_version"));Assert.Equal(0x00010001u,version());
       var lineage=Bind<Version>("source_lineage")();Assert.Contains(lineage,new uint[]{0x00000482u,0x00470483u}); }
 
+    [Theory]
+    [InlineData(4.8)]
+    [InlineData(4.82)]
+    [InlineData(4.83)]
+    public void Card_version_aliases_preserve_the_selected_compiled_lineage(double version)
+    {
+        using var c=new Model();var lineage=Bind<Version>("source_lineage")();
+        var supported=version==4.82||lineage==0x00470483u;
+        Assert.Equal(supported?0:4,c.Real(0,"version",version));
+        c.Ready();Assert.True(c.Trial([1,1,0,0]).F[0]>0);
+        Assert.Equal(lineage,Bind<Version>("source_lineage")());
+    }
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(int polarity,[MarshalAs(UnmanagedType.LPUTF8Str)]string path,out nint handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(nint handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Real(nint h,int scope,[MarshalAs(UnmanagedType.LPUTF8Str)]string name,double value);

@@ -26,7 +26,7 @@ internal static class Bsim482Preparation
         {
             if(parameter.Name is not {} name||ParameterEvaluator.EvaluateValue(catalog,environment,parameter.Value,call.Header.ScopeId).Value is not {} value||!double.IsFinite(value)||!instanceValues.TryAdd(name.ToLowerInvariant(),value))return false;
         }
-        if(!modelValues.TryGetValue("version",out var version)||version!=4.82)return false;
+        if(!modelValues.TryGetValue("version",out var version)||version is not (4.8 or 4.82 or 4.83))return false;
         double Effective(string name,double fallback=0)=>instanceValues.GetValueOrDefault(name,modelValues.GetValueOrDefault(name,fallback));
         // Full ABI supports more nodes; this frontend slice deliberately admits
         // only no-series/no-body resistance and zero/one internal gate profiles.

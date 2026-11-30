@@ -205,6 +205,7 @@ internal sealed class DeclarationExtraction
             Coupling = coupling,
             GlobalNodes = GlobalNodeExtraction.Extract(card,Capture),
             ReportingOptionsOnly = reportingOnly,
+            SimplifiedMosPermission=optionCard&&directiveParameters.Length==1&&directiveParameters[0].assignment()?.referenceName()?.GetText().Equals("allow_simplified_mos",StringComparison.OrdinalIgnoreCase)==true?Capture(directiveParameters[0].assignment().value()):null,
             ZeroDelayExcessPhaseOption = optionCard && directiveParameters.Length==2
                 && directiveParameters[0].value()?.identifier()?.GetText().Equals("device",StringComparison.OrdinalIgnoreCase)==true
                 && directiveParameters[1].assignment()?.referenceName()?.GetText().Equals("newexcessphase",StringComparison.OrdinalIgnoreCase)==true

@@ -1,3 +1,13 @@
+# Current additional-fifty status: 10 agree, 40 remain
+
+The latest full50 Faer replay completed:15execute,10agree,5executed-unqualified,
+35preparation-refused. Geometry-bin resolution and native VERSION aliases add
+one unchanged original, regression/model/binning-1.cir. All four OP voltages
+agree with stock ngspice on LU, Faer and Intel. This is individual requested
+analysis agreement, not full control/output-program parity. No tolerance was
+weakened and no model was simplified. See [bounded evidence](../evidence/model-binning-20261130.json).
+
+The historical baseline and failed trials below remain preserved.
 # Additional fifty blocked originals - 2026-11-30 baseline
 
 **0 stock-default agreeing repairs / 50 remaining.** Five sidewall originals now execute (four with61DC coordinates, one with53) and expose physical capacitance. Five refined-reference diagnostics agree, separately from the failing stock-default comparisons. See [sidewall evidence](../evidence/diode-sidewall-20261130.json). The baseline below is historical. This initial checkpoint selected and reproduced failures;

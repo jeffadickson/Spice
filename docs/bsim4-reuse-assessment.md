@@ -1,3 +1,7 @@
+> Latest geometry checkpoint:10of50agree;15execute,5unqualified,35refused,40remaining.
+> Full Faer replay completed; binning-1OP agrees onLU/Faer/Intel. See evidence/model-binning-20261130.json.
+> Earlier counts below are historical.
+
 > Current implementation:9of50originals agree;14execute,5remain numerically
 > unqualified and36refuse. Native Rust graph/Newton wiring and ABI1.1 are done.
 > Read the executed-lineage section below and evidence/bsim4-lineage-20261130.json.
