@@ -311,6 +311,20 @@ public sealed class DeviceRegistry
             ],
             "sym.mesfet"),
         new DeviceDescriptor(
+            "spice.igbt", "Power IGBT (Hefner MOS+PNP)",
+            [new PinDescriptor("c", "collector"), new PinDescriptor("g", "gate"), new PinDescriptor("e", "emitter")],
+            [
+                new ParameterDescriptor("area", "", DefaultValue: 1.0),
+                new ParameterDescriptor("m_mult", "", DefaultValue: 1.0),
+                new ParameterDescriptor("vt_volts", "V", DefaultValue: 4.5),
+                new ParameterDescriptor("kp_a_per_v2", "A/V^2", DefaultValue: 4.0),
+                new ParameterDescriptor("vce_knee_volts", "V", DefaultValue: 0.8),
+                new ParameterDescriptor("rc_on_ohms", "Ohm", DefaultValue: 0.03),
+                new ParameterDescriptor("beta_pnp", "", DefaultValue: 0.8),
+                new ParameterDescriptor("tau_s", "s", DefaultValue: 2e-7)
+            ],
+            "sym.igbt"),
+        new DeviceDescriptor(
             "spice.switch", "Voltage-Controlled Switch (SW)",
             [
                 new PinDescriptor("p", "passive"), new PinDescriptor("n", "passive"),

@@ -616,6 +616,7 @@ public static class WorkbenchUi
                 <option value="spice.bjt">spice.bjt (Q — Gummel-Poon)</option>
                 <option value="spice.jfet">spice.jfet (J — JFET)</option>
                 <option value="spice.mesfet">spice.mesfet (Z — Statz/Curtice MESFET)</option>
+                <option value="spice.igbt">spice.igbt (Z — Power IGBT)</option>
                 <option value="spice.switch">spice.switch (S — Voltage Switch)</option>
                 <option value="spice.cswitch">spice.cswitch (W — Current Switch)</option>
                 <option value="spice.core">spice.core (L+CORE — Saturable Core)</option>

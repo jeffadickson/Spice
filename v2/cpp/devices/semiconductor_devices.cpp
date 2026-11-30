@@ -352,7 +352,7 @@ Diagnostic stamp_terminal_duals(
     return Diagnostic::success();
 }
 
-/* ==================== 1. Native MOSFET Device (Level 1 + BSIM3v3/BSIM4) ==================== */
+/* ==================== 1. Native MOSFET Device (Levels 1/2/3 + BSIM3v3/BSIM4) ==================== */
 class MosfetDevice final : public Device {
 public:
     MosfetDevice(
@@ -360,10 +360,14 @@ public:
         std::optional<UnknownId> g,
         std::optional<UnknownId> s,
         std::optional<UnknownId> b,
-        core::MosfetSpec spec)
-        : terms_{d, g, s, b}, spec_(std::move(spec)) {
+        core::MosfetSpec spec,
+        std::optional<UnknownId> di = std::nullopt,
+        std::optional<UnknownId> si = std::nullopt)
+        : terms_{d, g, s, b, di, si}, spec_(std::move(spec)) {
         desc_.kind_id = (spec_.level == 54)   ? "spice.mosfet.bsim4"
                         : (spec_.level == 49) ? "spice.mosfet.bsim3"
+                        : (spec_.level == 3)  ? "spice.mosfet.level3"
+                        : (spec_.level == 2)  ? "spice.mosfet.level2"
                                               : "spice.mosfet.level1";
         desc_.display_name = spec_.is_pmos ? "PMOS Transistor" : "NMOS Transistor";
         desc_.pins = {{"d", "drain"}, {"g", "gate"}, {"s", "source"}, {"b", "bulk"}};
@@ -372,53 +376,57 @@ public:
     const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
 
     Diagnostic bind_slots(const CscPattern& pat) override {
-        return bind_dense_block<4>(pat, terms_, slots_);
+        return bind_dense_block<6>(pat, terms_, slots_);
     }
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
         const double sgn = spec_.is_pmos ? -1.0 : 1.0;
         const double vt = std::max(0.01, kBoltzmannQ * ctx.temperature_k);
+        const bool has_rd = (spec_.rd_ohms > 0.0 && terms_[4].has_value());
+        const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[5].has_value());
 
-        /* Polarity-normalized terminal voltages in Dual4 space (indices 0=d, 1=g, 2=s, 3=b). */
-        const Dual4 vd_raw = sgn * Dual4::variable(node_v(ctx.x, terms_[0]), 0);
-        const Dual4 vg_raw = sgn * Dual4::variable(node_v(ctx.x, terms_[1]), 1);
-        const Dual4 vs_raw = sgn * Dual4::variable(node_v(ctx.x, terms_[2]), 2);
-        const Dual4 vb_raw = sgn * Dual4::variable(node_v(ctx.x, terms_[3]), 3);
+        /* Polarity-normalized terminal voltages in Dual6 space (0=d, 1=g, 2=s, 3=b, 4=di, 5=si). */
+        const Dual6 vd_ext = sgn * Dual6::variable(node_v(ctx.x, terms_[0]), 0);
+        const Dual6 vg_raw = sgn * Dual6::variable(node_v(ctx.x, terms_[1]), 1);
+        const Dual6 vs_ext = sgn * Dual6::variable(node_v(ctx.x, terms_[2]), 2);
+        const Dual6 vb_raw = sgn * Dual6::variable(node_v(ctx.x, terms_[3]), 3);
+        const Dual6 vd_raw = has_rd ? (sgn * Dual6::variable(node_v(ctx.x, terms_[4]), 4)) : vd_ext;
+        const Dual6 vs_raw = has_rs ? (sgn * Dual6::variable(node_v(ctx.x, terms_[5]), 5)) : vs_ext;
 
         /* Automatic symmetric drain/source swap for Vds < 0. */
         const bool reversed = (vd_raw.v < vs_raw.v);
-        const Dual4 vd = reversed ? vs_raw : vd_raw;
-        const Dual4 vs = reversed ? vd_raw : vs_raw;
-        const Dual4 vg = vg_raw;
-        const Dual4 vb = vb_raw;
+        const Dual6 vd = reversed ? vs_raw : vd_raw;
+        const Dual6 vs = reversed ? vd_raw : vs_raw;
+        const Dual6 vg = vg_raw;
+        const Dual6 vb = vb_raw;
 
-        const Dual4 vgs = vg - vs;
-        const Dual4 vds = vd - vs;
-        const Dual4 vbs = vb - vs;
-        const Dual4 vbd = vb - vd;
+        const Dual6 vgs = vg - vs;
+        const Dual6 vds = vd - vs;
+        const Dual6 vbs = vb - vs;
+        const Dual6 vbd = vb - vd;
 
         const double vth0_mag = std::abs(spec_.vth0_volts);
         const double mult = spec_.m_mult;
-        const double w = spec_.w_m;
-        const double l = spec_.l_m;
+        const double w = std::max(1.0e-9, spec_.w_m - 2.0 * spec_.wd_m);
+        const double l = std::max(1.0e-9, spec_.l_m - 2.0 * spec_.ld_m);
         const double cox = kEpsOx / spec_.tox_m;
 
-        Dual4 ids_chan = Dual4::constant(0.0);
-        Dual4 qg_int = Dual4::constant(0.0);
-        Dual4 qd_int = Dual4::constant(0.0);
-        Dual4 qs_int = Dual4::constant(0.0);
-        Dual4 qb_int = Dual4::constant(0.0);
+        Dual6 ids_chan = Dual6::constant(0.0);
+        Dual6 qg_int = Dual6::constant(0.0);
+        Dual6 qd_int = Dual6::constant(0.0);
+        Dual6 qs_int = Dual6::constant(0.0);
+        Dual6 qb_int = Dual6::constant(0.0);
 
         if (spec_.level == 1) {
             /* Shichman-Hodges Level 1 with body effect, lambda, and Meyer channel capacitances. */
-            const Dual4 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
-            const Dual4 vth = vth0_mag + spec_.gamma_v12 * (d_sqrt(phi_m_vbs) - std::sqrt(spec_.phi_volts));
-            const Dual4 vov = vgs - vth;
+            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const Dual6 vth = vth0_mag + spec_.gamma_v12 * (d_sqrt(phi_m_vbs) - std::sqrt(spec_.phi_volts));
+            const Dual6 vov = vgs - vth;
             const double beta = mult * spec_.kp_a_per_v2 * (w / l);
 
             /* Smooth subthreshold transition width (1 mV) to avoid kink at Vgs = Vth. */
-            const Dual4 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
-            const Dual4 vds_eff = vov_pos - 0.5 * (vov_pos - vds + d_sqrt((vov_pos - vds) * (vov_pos - vds) + 1.0e-6));
+            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
+            const Dual6 vds_eff = vov_pos - 0.5 * (vov_pos - vds + d_sqrt((vov_pos - vds) * (vov_pos - vds) + 1.0e-6));
             ids_chan = beta * (vov_pos * vds_eff - 0.5 * vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * vds) +
                        1.0e-12 * vds;
 
@@ -427,6 +435,105 @@ public:
             const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp((vov.v) / 0.05, -40.0, 40.0)));
             const double cgs_m = c_ox_tot * (0.5 * alpha_inv);
             const double cgd_m = c_ox_tot * (0.5 * alpha_inv * (vds.v < vov_pos.v ? 1.0 : 0.0));
+            const double cgb_m = c_ox_tot * (1.0 - alpha_inv);
+            qg_int = cgs_m * (vg - vs) + cgd_m * (vg - vd) + cgb_m * (vg - vb);
+            qs_int = -cgs_m * (vg - vs);
+            qd_int = -cgd_m * (vg - vd);
+            qb_int = -cgb_m * (vg - vb);
+        } else if (spec_.level == 2) {
+            /*
+             * Grove-Frohman Level 2 bulk-charge 3/2-power MOSFET model:
+             *   I_ds = beta * [ (Vov + gamma*sqrt(phi-Vbs))*Vds_eff - 0.5*Vds_eff^2
+             *                   - (2/3)*gamma*((phi-Vbs+Vds_eff)^(3/2) - (phi-Vbs)^(3/2)) ]
+             *          * (1 + lambda*Vds) / (1 + theta*Vov)
+             */
+            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const Dual6 sqrt_phi_vbs = d_sqrt(phi_m_vbs);
+            const Dual6 vth = vth0_mag + spec_.gamma_v12 * (sqrt_phi_vbs - std::sqrt(spec_.phi_volts));
+            const Dual6 vov = vgs - vth;
+            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
+
+            /* Exact analytical Grove-Frohman saturation voltage where dI/dVds = 0. */
+            const double g = spec_.gamma_v12;
+            const Dual6 disc = g * g + 4.0 * (vov_pos + phi_m_vbs + g * sqrt_phi_vbs);
+            const Dual6 u_sat = 0.5 * (-g + d_sqrt(disc));
+            Dual6 vdsat = d_smooth_floor(u_sat * u_sat - phi_m_vbs, 0.0, 1.0e-4);
+
+            const Dual6 kp_eff = spec_.kp_a_per_v2 / (1.0 + spec_.theta_per_v * vov_pos);
+            if (spec_.vmax_m_per_s > 0.0) {
+                const Dual6 mu_s = kp_eff / cox;
+                const Dual6 vc = (spec_.vmax_m_per_s * l) / mu_s;
+                vdsat = vdsat + vc - d_sqrt(vdsat * vdsat + vc * vc);
+            }
+            const Dual6 vds_eff =
+                vdsat - 0.5 * (vdsat - vds + d_sqrt((vdsat - vds) * (vdsat - vds) + 1.0e-6));
+            const Dual6 phi_p_vds = phi_m_vbs + vds_eff;
+            const Dual6 bulk_term =
+                (2.0 / 3.0) * g * (phi_p_vds * d_sqrt(phi_p_vds) - phi_m_vbs * sqrt_phi_vbs);
+            const Dual6 beta_eff = mult * kp_eff * (w / l);
+            ids_chan = beta_eff * ((vov_pos + g * sqrt_phi_vbs) * vds_eff - 0.5 * vds_eff * vds_eff - bulk_term) *
+                           (1.0 + spec_.lambda_per_v * vds) +
+                       1.0e-12 * vds;
+
+            /* Meyer charge approximation (conserves Qg + Qd + Qs + Qb = 0). */
+            const double c_ox_tot = mult * cox * w * l;
+            const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp((vov.v) / 0.05, -40.0, 40.0)));
+            const double cgs_m = c_ox_tot * (0.5 * alpha_inv);
+            const double cgd_m = c_ox_tot * (0.5 * alpha_inv * (vds.v < vdsat.v ? 1.0 : 0.0));
+            const double cgb_m = c_ox_tot * (1.0 - alpha_inv);
+            qg_int = cgs_m * (vg - vs) + cgd_m * (vg - vd) + cgb_m * (vg - vb);
+            qs_int = -cgs_m * (vg - vs);
+            qd_int = -cgd_m * (vg - vd);
+            qb_int = -cgb_m * (vg - vb);
+        } else if (spec_.level == 3) {
+            /*
+             * SPICE3f5 Empirical Short-Channel Level 3 MOSFET model:
+             *   - Body effect + DIBL threshold shift sigma = ETA * 8.15e-22 / (Cox * Leff^3)
+             *   - Vertical-field mobility degradation mu_s = mu0 / (1 + THETA * Vov)
+             *   - Velocity saturation Vdsat = Vdsat0 + Vc - sqrt(Vdsat0^2 + Vc^2) & lateral-field deg
+             *   - Channel-length modulation via LAMBDA / KAPPA
+             */
+            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const Dual6 sqrt_phi_vbs = d_sqrt(phi_m_vbs);
+            const double sigma = spec_.eta_l3 * (8.15e-22 / (cox * l * l * l));
+            const Dual6 vth =
+                vth0_mag + spec_.gamma_v12 * (sqrt_phi_vbs - std::sqrt(spec_.phi_volts)) - sigma * vds;
+            const Dual6 vov = vgs - vth;
+            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
+
+            const Dual6 f_b = spec_.gamma_v12 / (2.0 * sqrt_phi_vbs);
+            const Dual6 one_p_fb = 1.0 + f_b;
+            const Dual6 vdsat0 = vov_pos / one_p_fb;
+            const Dual6 kp_s = spec_.kp_a_per_v2 / (1.0 + spec_.theta_per_v * vov_pos);
+
+            Dual6 vdsat = vdsat0;
+            Dual6 vc = Dual6::constant(1.0e9);
+            if (spec_.vmax_m_per_s > 0.0) {
+                const Dual6 mu_s = kp_s / cox;
+                vc = (spec_.vmax_m_per_s * l) / mu_s;
+                vdsat = vdsat0 + vc - d_sqrt(vdsat0 * vdsat0 + vc * vc);
+            }
+            const Dual6 vds_eff =
+                vdsat - 0.5 * (vdsat - vds + d_sqrt((vdsat - vds) * (vdsat - vds) + 1.0e-6));
+            const Dual6 lat_deg = (spec_.vmax_m_per_s > 0.0) ? (1.0 + vds_eff / vc) : Dual6::constant(1.0);
+            const Dual6 beta_eff = (mult * kp_s * (w / l)) / lat_deg;
+
+            /* Channel-length modulation (LAMBDA plus empirical KAPPA saturation slope). */
+            Dual6 clm = 1.0 + spec_.lambda_per_v * vds;
+            if (spec_.kappa > 0.0 && spec_.lambda_per_v == 0.0) {
+                const Dual6 dv_sat = d_smooth_floor(vds - vdsat, 0.0, 1.0e-3);
+                const double xd = 3.0e-8; /* ~30 nm characteristic depletion width */
+                const Dual6 dl = xd * d_sqrt(spec_.kappa * dv_sat + 1.0e-9) - xd * std::sqrt(1.0e-9);
+                const Dual6 l_ratio = d_smooth_floor(1.0 - dl / l, 0.25, 0.02);
+                clm = 1.0 / l_ratio;
+            }
+            ids_chan = beta_eff * (vov_pos - 0.5 * one_p_fb * vds_eff) * vds_eff * clm + 1.0e-12 * vds;
+
+            /* Meyer charge approximation (conserves Qg + Qd + Qs + Qb = 0). */
+            const double c_ox_tot = mult * cox * w * l;
+            const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp((vov.v) / 0.05, -40.0, 40.0)));
+            const double cgs_m = c_ox_tot * (0.5 * alpha_inv);
+            const double cgd_m = c_ox_tot * (0.5 * alpha_inv * (vds.v < vdsat.v ? 1.0 : 0.0));
             const double cgb_m = c_ox_tot * (1.0 - alpha_inv);
             qg_int = cgs_m * (vg - vs) + cgd_m * (vg - vd) + cgb_m * (vg - vb);
             qs_int = -cgs_m * (vg - vs);
@@ -442,12 +549,12 @@ public:
              *   - Charge-conserving Ward-Dutton intrinsic channel charge partition (Qg+Qd+Qs+Qb = 0)
              */
             const double phi_s = std::max(0.4, spec_.phi_volts);
-            const Dual4 sqrt_phi_vbs = d_sqrt(d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
+            const Dual6 sqrt_phi_vbs = d_sqrt(d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
             const double sqrt_phi = std::sqrt(phi_s);
 
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
             const double dibl_geom = 1.0 / (1.0 + l / 1.0e-7);
-            const Dual4 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs -
+            const Dual6 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs -
                               spec_.eta0 * dibl_geom * vds;
 
             /* Subthreshold ideality factor n >= 1.05 from depletion capacitance Cdep/Cox. */
@@ -458,56 +565,56 @@ public:
             /* Exact BSIM3/BSIM4 unified Vgsteff:
              *   Strong inversion -> Vgs - Vth; Subthreshold -> exp((Vgs - Vth) / (n * vt)).
              */
-            const Dual4 num = two_n_vt * d_softplus((vgs - vth) / two_n_vt);
+            const Dual6 num = two_n_vt * d_softplus((vgs - vth) / two_n_vt);
             const double denom_c = 2.0 * n_sub / std::max(0.1, cdep_over_cox);
-            const Dual4 den = 1.0 + denom_c * d_safe_exp(-(vgs - vth - 2.0 * spec_.voff_volts) / two_n_vt, 35.0);
-            const Dual4 vgsteff = num / den;
+            const Dual6 den = 1.0 + denom_c * d_safe_exp(-(vgs - vth - 2.0 * spec_.voff_volts) / two_n_vt, 35.0);
+            const Dual6 vgsteff = num / den;
 
             /* Vertical-field mobility degradation u_eff. */
-            const Dual4 e_eff = (vgsteff + 2.0 * vth0_mag) / spec_.tox_m;
-            const Dual4 mob_deg = d_smooth_floor(
+            const Dual6 e_eff = (vgsteff + 2.0 * vth0_mag) / spec_.tox_m;
+            const Dual6 mob_deg = d_smooth_floor(
                 1.0 + (spec_.ua_m_per_v + spec_.uc_m_per_v2 * vbs) * e_eff + spec_.ub_m2_per_v2 * e_eff * e_eff,
                 1.0,
                 0.02);
-            const Dual4 u_eff = spec_.u0_m2_per_vs / mob_deg;
+            const Dual6 u_eff = spec_.u0_m2_per_vs / mob_deg;
 
             /* Bulk charge factor Abulk & velocity saturation Vdsat. */
-            const Dual4 abulk = 1.0 + spec_.k1_v12 / (2.0 * sqrt_phi_vbs);
-            const Dual4 esat_l = (2.0 * spec_.vsat_m_per_s * l) / u_eff;
-            const Dual4 vgst_2vt = vgsteff + 2.0 * vt;
-            const Dual4 vdsat = (esat_l * vgst_2vt) / (abulk * esat_l + vgst_2vt);
+            const Dual6 abulk = 1.0 + spec_.k1_v12 / (2.0 * sqrt_phi_vbs);
+            const Dual6 esat_l = (2.0 * spec_.vsat_m_per_s * l) / u_eff;
+            const Dual6 vgst_2vt = vgsteff + 2.0 * vt;
+            const Dual6 vdsat = (esat_l * vgst_2vt) / (abulk * esat_l + vgst_2vt);
 
             /* Smooth Vdseff transitioning from Vds (linear) to Vdsat (saturation). */
             const double delta = std::max(1.0e-4, spec_.delta_vds);
-            const Dual4 diff = vdsat - vds - delta;
-            const Dual4 vdseff = vdsat - 0.5 * (diff + d_sqrt(diff * diff + 4.0 * delta * vdsat));
+            const Dual6 diff = vdsat - vds - delta;
+            const Dual6 vdseff = vdsat - 0.5 * (diff + d_sqrt(diff * diff + 4.0 * delta * vdsat));
 
             /* Intrinsic channel current Ids0. */
-            const Dual4 ids0 =
+            const Dual6 ids0 =
                 (w / l) * u_eff * cox * vgsteff *
                 (1.0 - (abulk * vdseff) / (2.0 * vgst_2vt)) *
                 vdseff / (1.0 + vdseff / esat_l);
 
             /* Series S/D resistance Rdsw (BSIM4/BSIM3 parasitic resistance degradation). */
             const double rds = (spec_.rdsw_ohm_um * 1.0e-6) / w;
-            const Dual4 ids_rds = ids0 / (1.0 + (rds * ids0) / (vdseff + 1.0e-4));
+            const Dual6 ids_rds = ids0 / (1.0 + (rds * ids0) / (vdseff + 1.0e-4));
 
             /* Early voltage channel-length modulation (PCLM). */
             const double l_scale = std::max(0.5, l / 1.0e-7);
-            const Dual4 va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale + 0.5;
-            const Dual4 clm_factor = 1.0 + (vds - vdseff) / va_clm;
+            const Dual6 va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale + 0.5;
+            const Dual6 clm_factor = 1.0 + (vds - vdseff) / va_clm;
 
             ids_chan = mult * ids_rds * clm_factor + 1.0e-12 * vds;
 
             /* Ward-Dutton charge-conserving intrinsic channel charges (40/60 partition in saturation). */
             const double c_ox_tot = mult * cox * w * l;
-            const Dual4 q_inv = c_ox_tot * vgsteff;
-            const Dual4 sat_ratio = vdseff / (vdsat + 1.0e-4);
-            const Dual4 d_part = 0.5 - 0.1 * sat_ratio; /* 0.5 in linear -> 0.4 in saturation */
-            const Dual4 s_part = 1.0 - d_part;          /* 0.5 in linear -> 0.6 in saturation */
+            const Dual6 q_inv = c_ox_tot * vgsteff;
+            const Dual6 sat_ratio = vdseff / (vdsat + 1.0e-4);
+            const Dual6 d_part = 0.5 - 0.1 * sat_ratio; /* 0.5 in linear -> 0.4 in saturation */
+            const Dual6 s_part = 1.0 - d_part;          /* 0.5 in linear -> 0.6 in saturation */
             qd_int = -d_part * q_inv;
             qs_int = -s_part * q_inv;
-            const Dual4 qb_dep = -0.15 * c_ox_tot * (vg - vb);
+            const Dual6 qb_dep = -0.15 * c_ox_tot * (vg - vb);
             qb_int = qb_dep;
             qg_int = -(qd_int + qs_int + qb_int); /* Exact Qg + Qd + Qs + Qb = 0! */
         }
@@ -516,41 +623,58 @@ public:
         const double cgso = mult * spec_.cgso_f_per_m * w;
         const double cgdo = mult * spec_.cgdo_f_per_m * w;
         const double cgbo = mult * spec_.cgbo_f_per_m * l;
-        const Dual4 q_gs_ov = cgso * (vg - vs);
-        const Dual4 q_gd_ov = cgdo * (vg - vd);
-        const Dual4 q_gb_ov = cgbo * (vg - vb);
-        const Dual4 q_bs_j = pn_depletion_charge(vbs, mult * spec_.cbs_farads, 0.8, 0.5);
-        const Dual4 q_bd_j = pn_depletion_charge(vbd, mult * spec_.cbd_farads, 0.8, 0.5);
+        const Dual6 q_gs_ov = cgso * (vg - vs);
+        const Dual6 q_gd_ov = cgdo * (vg - vd);
+        const Dual6 q_gb_ov = cgbo * (vg - vb);
+        const Dual6 q_bs_j = pn_depletion_charge(vbs, mult * spec_.cbs_farads, 0.8, 0.5);
+        const Dual6 q_bd_j = pn_depletion_charge(vbd, mult * spec_.cbd_farads, 0.8, 0.5);
 
-        const Dual4 ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, 1.0e-12);
-        const Dual4 ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, 1.0e-12);
+        const Dual6 ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, 1.0e-12);
+        const Dual6 ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, 1.0e-12);
 
         /* Terminal currents (passive sign convention: current entering each terminal). */
-        const Dual4 i_d_eff = ids_chan - ibd;
-        const Dual4 i_s_eff = -ids_chan - ibs;
-        const Dual4 i_b_eff = ibs + ibd;
-        const Dual4 i_g_eff = Dual4::constant(0.0);
+        const Dual6 i_d_eff = ids_chan - ibd;
+        const Dual6 i_s_eff = -ids_chan - ibs;
+        const Dual6 i_b_eff = ibs + ibd;
+        const Dual6 i_g_eff = Dual6::constant(0.0);
 
-        const Dual4 q_g_eff = qg_int + q_gs_ov + q_gd_ov + q_gb_ov;
-        const Dual4 q_d_eff = qd_int - q_gd_ov - q_bd_j;
-        const Dual4 q_s_eff = qs_int - q_gs_ov - q_bs_j;
-        const Dual4 q_b_eff = qb_int - q_gb_ov + q_bs_j + q_bd_j;
+        const Dual6 q_g_eff = qg_int + q_gs_ov + q_gd_ov + q_gb_ov;
+        const Dual6 q_d_eff = qd_int - q_gd_ov - q_bd_j;
+        const Dual6 q_s_eff = qs_int - q_gs_ov - q_bs_j;
+        const Dual6 q_b_eff = qb_int - q_gb_ov + q_bs_j + q_bd_j;
 
-        /* Unswap drain/source if Vds < 0 and restore PMOS polarity sign. */
-        const std::array<Dual4, 4> f_terms = {
-            sgn * (reversed ? i_s_eff : i_d_eff),
-            sgn * i_g_eff,
-            sgn * (reversed ? i_d_eff : i_s_eff),
-            sgn * i_b_eff,
-        };
-        const std::array<Dual4, 4> q_terms = {
-            sgn * (reversed ? q_s_eff : q_d_eff),
-            sgn * q_g_eff,
-            sgn * (reversed ? q_d_eff : q_s_eff),
-            sgn * q_b_eff,
-        };
+        /* Unswap drain/source if Vds < 0, route to internal nodes when RD/RS present, and restore PMOS sign. */
+        std::array<Dual6, 6> f_terms{};
+        std::array<Dual6, 6> q_terms{};
+        const std::size_t idx_d = has_rd ? 4u : 0u;
+        const std::size_t idx_s = has_rs ? 5u : 2u;
 
-        return stamp_terminal_duals<4>(target, terms_, slots_, f_terms, q_terms);
+        f_terms[idx_d] = f_terms[idx_d] + (reversed ? i_s_eff : i_d_eff);
+        f_terms[1] = f_terms[1] + i_g_eff;
+        f_terms[idx_s] = f_terms[idx_s] + (reversed ? i_d_eff : i_s_eff);
+        f_terms[3] = f_terms[3] + i_b_eff;
+
+        q_terms[idx_d] = q_terms[idx_d] + (reversed ? q_s_eff : q_d_eff);
+        q_terms[1] = q_terms[1] + q_g_eff;
+        q_terms[idx_s] = q_terms[idx_s] + (reversed ? q_d_eff : q_s_eff);
+        q_terms[3] = q_terms[3] + q_b_eff;
+
+        if (has_rd) {
+            const Dual6 i_rd = (vd_ext - vd_raw) / (spec_.rd_ohms / mult);
+            f_terms[0] = f_terms[0] + i_rd;
+            f_terms[4] = f_terms[4] - i_rd;
+        }
+        if (has_rs) {
+            const Dual6 i_rs = (vs_ext - vs_raw) / (spec_.rs_ohms / mult);
+            f_terms[2] = f_terms[2] + i_rs;
+            f_terms[5] = f_terms[5] - i_rs;
+        }
+
+        for (std::size_t i = 0; i < 6u; ++i) {
+            f_terms[i] = sgn * f_terms[i];
+            q_terms[i] = sgn * q_terms[i];
+        }
+        return stamp_terminal_duals<6>(target, terms_, slots_, f_terms, q_terms);
     }
 
     void commit_trial() noexcept override {}
@@ -558,8 +682,8 @@ public:
 
 private:
     DeviceDescriptor desc_;
-    std::array<std::optional<UnknownId>, 4> terms_;
-    std::array<std::array<std::optional<SlotId>, 4>, 4> slots_;
+    std::array<std::optional<UnknownId>, 6> terms_;
+    std::array<std::array<std::optional<SlotId>, 6>, 6> slots_;
     core::MosfetSpec spec_;
 };
 
@@ -776,65 +900,165 @@ public:
         std::optional<UnknownId> d,
         std::optional<UnknownId> g,
         std::optional<UnknownId> s,
-        core::JfetSpec spec)
-        : terms_{d, g, s}, spec_(std::move(spec)) {
+        core::JfetSpec spec,
+        std::optional<UnknownId> di = std::nullopt,
+        std::optional<UnknownId> si = std::nullopt)
+        : terms_{d, g, s, di, si}, spec_(std::move(spec)) {
         desc_.kind_id = "spice.jfet";
         desc_.display_name = spec_.is_pjf ? "P-Channel JFET" : "N-Channel JFET";
         desc_.pins = {{"d", "drain"}, {"g", "gate"}, {"s", "source"}};
+        desc_.supports_noise = true;
     }
 
     const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
 
     Diagnostic bind_slots(const CscPattern& pat) override {
-        return bind_dense_block<3>(pat, terms_, slots_);
+        return bind_dense_block<5>(pat, terms_, slots_);
     }
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
         const double sgn = spec_.is_pjf ? -1.0 : 1.0;
-        const double vt = std::max(0.01, kBoltzmannQ * ctx.temperature_k);
+        const double t_k = std::max(50.0, ctx.temperature_k);
+        const double tnom_k = spec_.tnom_c + 273.15;
+        const double dt = t_k - tnom_k;
+        const double vt = std::max(0.005, kBoltzmannQ * t_k);
         const double scale = spec_.area * spec_.m_mult;
 
-        /* Indices: 0=d, 1=g, 2=s */
-        const Dual4 vd_raw = sgn * Dual4::variable(node_v(ctx.x, terms_[0]), 0);
-        const Dual4 vg = sgn * Dual4::variable(node_v(ctx.x, terms_[1]), 1);
-        const Dual4 vs_raw = sgn * Dual4::variable(node_v(ctx.x, terms_[2]), 2);
+        /* SPICE3f5 / PSpice JFET temperature scaling: exact identity when t_k == tnom_k. */
+        const double vto_t = spec_.vto_volts + spec_.vtotc_v_per_k * dt;
+        const double beta_t =
+            (std::abs(dt) > 1.0e-9 && spec_.betatce_pct_per_k != 0.0)
+                ? (spec_.beta_a_per_v2 * std::pow(1.01, std::clamp(spec_.betatce_pct_per_k * dt, -50.0, 50.0)))
+                : spec_.beta_a_per_v2;
+        const double is_t = spice_scale_is(spec_.is_amps, t_k, tnom_k, 1.11, 3.0, spec_.n_emission);
+        double pb_t = spec_.pb_volts;
+        double cgs_t = spec_.cgs_farads;
+        double cgd_t = spec_.cgd_farads;
+        spice_scale_vj_cjo(spec_.pb_volts, spec_.cgs_farads, 0.5, t_k, tnom_k, 1.11, pb_t, cgs_t);
+        double pb_dummy = spec_.pb_volts;
+        spice_scale_vj_cjo(spec_.pb_volts, spec_.cgd_farads, 0.5, t_k, tnom_k, 1.11, pb_dummy, cgd_t);
 
-        const bool reversed = (vd_raw.v < vs_raw.v);
-        const Dual4 vd = reversed ? vs_raw : vd_raw;
-        const Dual4 vs = reversed ? vd_raw : vs_raw;
+        const bool has_rd = (spec_.rd_ohms > 0.0 && terms_[3].has_value());
+        const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[4].has_value());
 
-        const Dual4 vgs = vg - vs;
-        const Dual4 vgd = vg - vd;
-        const Dual4 vds = vd - vs;
+        /* Indices: 0=d, 1=g, 2=s, 3=di, 4=si */
+        const Dual5 vd_ext = sgn * Dual5::variable(node_v(ctx.x, terms_[0]), 0);
+        const Dual5 vg = sgn * Dual5::variable(node_v(ctx.x, terms_[1]), 1);
+        const Dual5 vs_ext = sgn * Dual5::variable(node_v(ctx.x, terms_[2]), 2);
+        const Dual5 vd_int = has_rd ? (sgn * Dual5::variable(node_v(ctx.x, terms_[3]), 3)) : vd_ext;
+        const Dual5 vs_int = has_rs ? (sgn * Dual5::variable(node_v(ctx.x, terms_[4]), 4)) : vs_ext;
+
+        const bool reversed = (vd_int.v < vs_int.v);
+        const Dual5 vd = reversed ? vs_int : vd_int;
+        const Dual5 vs = reversed ? vd_int : vs_int;
+
+        const Dual5 vgs = vg - vs;
+        const Dual5 vgd = vg - vd;
+        const Dual5 vds = vd - vs;
 
         /* Shichman-Hodges JFET conduction with smooth cutoff and saturation transition. */
-        const Dual4 vov = d_smooth_floor(vgs - spec_.vto_volts, 0.0, 2.0e-3);
-        const Dual4 vds_eff = vov - 0.5 * (vov - vds + d_sqrt((vov - vds) * (vov - vds) + 1.0e-6));
-        const Dual4 ids = scale * spec_.beta_a_per_v2 *
+        const Dual5 vov = d_smooth_floor(vgs - vto_t, 0.0, 2.0e-3);
+        const Dual5 vds_eff = vov - 0.5 * (vov - vds + d_sqrt((vov - vds) * (vov - vds) + 1.0e-6));
+        const Dual5 ids = scale * beta_t *
                               (2.0 * vov * vds_eff - vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * vds) +
                           1.0e-12 * vds;
 
-        const Dual4 igs = pn_junction_current(vgs, scale * spec_.is_amps, vt, 1.0e-12);
-        const Dual4 igd = pn_junction_current(vgd, scale * spec_.is_amps, vt, 1.0e-12);
+        const double nvt = spec_.n_emission * vt;
+        const Dual5 igs = pn_junction_current(vgs, scale * is_t, nvt, 1.0e-12);
+        const Dual5 igd = pn_junction_current(vgd, scale * is_t, nvt, 1.0e-12);
 
-        const Dual4 qgs = pn_depletion_charge(vgs, scale * spec_.cgs_farads, spec_.pb_volts, 0.5);
-        const Dual4 qgd = pn_depletion_charge(vgd, scale * spec_.cgd_farads, spec_.pb_volts, 0.5);
+        const Dual5 qgs = pn_depletion_charge(vgs, scale * cgs_t, pb_t, 0.5, spec_.fc);
+        const Dual5 qgd = pn_depletion_charge(vgd, scale * cgd_t, pb_t, 0.5, spec_.fc);
 
-        const Dual4 i_d_eff = ids - igd;
-        const Dual4 i_g_eff = igs + igd;
-        const Dual4 i_s_eff = -ids - igs;
+        const Dual5 i_d_eff = reversed ? (-ids - igs) : (ids - igd);
+        const Dual5 i_g_eff = igs + igd;
+        const Dual5 i_s_eff = reversed ? (ids - igd) : (-ids - igs);
 
-        const std::array<Dual4, 3> f_terms = {
-            sgn * (reversed ? i_s_eff : i_d_eff),
-            sgn * i_g_eff,
-            sgn * (reversed ? i_d_eff : i_s_eff),
-        };
-        const std::array<Dual4, 3> q_terms = {
-            sgn * (reversed ? -qgs : -qgd),
-            sgn * (qgs + qgd),
-            sgn * (reversed ? -qgd : -qgs),
-        };
-        return stamp_terminal_duals<3, 4>(target, terms_, slots_, f_terms, q_terms);
+        const Dual5 q_d_eff = reversed ? (-qgs) : (-qgd);
+        const Dual5 q_g_eff = qgs + qgd;
+        const Dual5 q_s_eff = reversed ? (-qgd) : (-qgs);
+
+        std::array<Dual5, 5> f_terms{};
+        std::array<Dual5, 5> q_terms{};
+        const std::size_t idx_d = has_rd ? 3u : 0u;
+        const std::size_t idx_s = has_rs ? 4u : 2u;
+
+        f_terms[idx_d] = f_terms[idx_d] + i_d_eff;
+        f_terms[1] = f_terms[1] + i_g_eff;
+        f_terms[idx_s] = f_terms[idx_s] + i_s_eff;
+
+        q_terms[idx_d] = q_terms[idx_d] + q_d_eff;
+        q_terms[1] = q_terms[1] + q_g_eff;
+        q_terms[idx_s] = q_terms[idx_s] + q_s_eff;
+
+        if (has_rd) {
+            const Dual5 i_rd = (vd_ext - vd_int) / (spec_.rd_ohms / scale);
+            f_terms[0] = f_terms[0] + i_rd;
+            f_terms[3] = f_terms[3] - i_rd;
+        }
+        if (has_rs) {
+            const Dual5 i_rs = (vs_ext - vs_int) / (spec_.rs_ohms / scale);
+            f_terms[2] = f_terms[2] + i_rs;
+            f_terms[4] = f_terms[4] - i_rs;
+        }
+
+        for (std::size_t i = 0; i < 5u; ++i) {
+            f_terms[i] = sgn * f_terms[i];
+            q_terms[i] = sgn * q_terms[i];
+        }
+        return stamp_terminal_duals<5>(target, terms_, slots_, f_terms, q_terms);
+    }
+
+    void evaluate_noise(
+        double freq_hz,
+        double temperature_k,
+        std::span<const double> x_op,
+        std::vector<dae::NoiseSourceContribution>& out_sources) const override {
+        constexpr double kBoltzmannJ = 1.380649e-23;
+        const double t_k = std::max(50.0, temperature_k);
+        const double tnom_k = spec_.tnom_c + 273.15;
+        const double dt = t_k - tnom_k;
+        const double scale = spec_.area * spec_.m_mult;
+        const double sgn = spec_.is_pjf ? -1.0 : 1.0;
+
+        const bool has_rd = (spec_.rd_ohms > 0.0 && terms_[3].has_value());
+        const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[4].has_value());
+        const auto d_node = has_rd ? terms_[3] : terms_[0];
+        const auto s_node = has_rs ? terms_[4] : terms_[2];
+
+        const double vd_v = sgn * node_v(x_op, d_node);
+        const double vg_v = sgn * node_v(x_op, terms_[1]);
+        const double vs_v = sgn * node_v(x_op, s_node);
+        const double vds = std::abs(vd_v - vs_v);
+        const double vgs = vg_v - std::min(vd_v, vs_v);
+
+        const double vto_t = spec_.vto_volts + spec_.vtotc_v_per_k * dt;
+        const double beta_t =
+            (std::abs(dt) > 1.0e-9 && spec_.betatce_pct_per_k != 0.0)
+                ? (spec_.beta_a_per_v2 * std::pow(1.01, std::clamp(spec_.betatce_pct_per_k * dt, -50.0, 50.0)))
+                : spec_.beta_a_per_v2;
+        const double vov = std::max(0.0, vgs - vto_t);
+        const double vds_eff = std::min(vov, vds);
+        const double id = scale * beta_t * (2.0 * vov * vds_eff - vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * vds);
+        const double gm = 2.0 * scale * beta_t * vds_eff * (1.0 + spec_.lambda_per_v * vds);
+
+        const double s_th = 4.0 * kBoltzmannJ * t_k * (2.0 / 3.0) * std::max(0.0, gm);
+        if (s_th > 0.0) {
+            out_sources.push_back(dae::NoiseSourceContribution{spec_.id, "id_thermal", d_node, s_node, s_th});
+        }
+        if (spec_.kf > 0.0 && id > 0.0) {
+            const double f_eff = std::max(1.0e-3, freq_hz);
+            const double s_fn = spec_.kf * std::pow(id, spec_.af) / f_eff;
+            out_sources.push_back(dae::NoiseSourceContribution{spec_.id, "id_flicker", d_node, s_node, s_fn});
+        }
+        if (has_rd) {
+            const double s_rd = 4.0 * kBoltzmannJ * t_k / (spec_.rd_ohms / scale);
+            out_sources.push_back(dae::NoiseSourceContribution{spec_.id, "rd_thermal", terms_[0], terms_[3], s_rd});
+        }
+        if (has_rs) {
+            const double s_rs = 4.0 * kBoltzmannJ * t_k / (spec_.rs_ohms / scale);
+            out_sources.push_back(dae::NoiseSourceContribution{spec_.id, "rs_thermal", terms_[2], terms_[4], s_rs});
+        }
     }
 
     void commit_trial() noexcept override {}
@@ -842,8 +1066,8 @@ public:
 
 private:
     DeviceDescriptor desc_;
-    std::array<std::optional<UnknownId>, 3> terms_;
-    std::array<std::array<std::optional<SlotId>, 3>, 3> slots_;
+    std::array<std::optional<UnknownId>, 5> terms_;
+    std::array<std::array<std::optional<SlotId>, 5>, 5> slots_;
     core::JfetSpec spec_;
 };
 
@@ -1179,6 +1403,100 @@ private:
     core::MesfetSpec spec_;
 };
 
+/* ==================== 6. Native Hefner-Style Power IGBT Device (NIGBT / PIGBT) ==================== */
+class IgbtDevice final : public Device {
+public:
+    IgbtDevice(
+        std::optional<UnknownId> c,
+        std::optional<UnknownId> g,
+        std::optional<UnknownId> e,
+        core::IgbtSpec spec,
+        std::optional<UnknownId> q_node = std::nullopt)
+        : terms_{c, g, e, q_node}, spec_(std::move(spec)) {
+        desc_.kind_id = "spice.igbt";
+        desc_.display_name = spec_.is_pigbt ? "P-Channel Power IGBT" : "N-Channel Power IGBT";
+        desc_.pins = {{"c", "collector"}, {"g", "gate"}, {"e", "emitter"}};
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return bind_dense_block<4>(pat, terms_, slots_);
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
+        const double sgn = spec_.is_pigbt ? -1.0 : 1.0;
+        const double scale = spec_.area * spec_.m_mult;
+        const bool has_tail = (spec_.tau_s > 0.0 && spec_.beta_pnp > 0.0 && terms_[3].has_value());
+
+        /* Indices: 0=c, 1=g, 2=e, 3=q_node (excess PNP base current state in A) */
+        const Dual4 vc = sgn * Dual4::variable(node_v(ctx.x, terms_[0]), 0);
+        const Dual4 vg = sgn * Dual4::variable(node_v(ctx.x, terms_[1]), 1);
+        const Dual4 ve = sgn * Dual4::variable(node_v(ctx.x, terms_[2]), 2);
+        const Dual4 x_q = has_tail ? Dual4::variable(node_v(ctx.x, terms_[3]), 3) : Dual4::constant(0.0);
+
+        const Dual4 vge = vg - ve;
+        const Dual4 vce = vc - ve;
+        const Dual4 vgc = vg - vc;
+
+        /* Smooth MOS gate channel overdrive and PNP emitter-base knee drop. */
+        const Dual4 vov = spec_.ksub_volts * d_softplus((vge - spec_.vt_volts) / spec_.ksub_volts);
+        const Dual4 v_eff = 0.05 * d_softplus((vce - spec_.vce_knee_volts) / 0.05);
+
+        const Dual4 kp_eff = (scale * spec_.kp_a_per_v2) / (1.0 + spec_.theta_per_v * vov);
+        const Dual4 vds_eff =
+            vov - 0.5 * (vov - v_eff + d_sqrt((vov - v_eff) * (vov - v_eff) + 1.0e-4));
+        const Dual4 i_mos =
+            kp_eff * (vov * vds_eff - 0.5 * vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * v_eff);
+
+        /* Conductivity-modulated wide-base PNP stage with carrier-lifetime turn-off tail ODE.
+         * Internal node v_q is scaled by kRScale = 0.05 Ohm so v_q stays ~0.1..2V (voltage scale)
+         * while F_q = v_q/kRScale - beta_pnp*i_mos has units of Amperes (matching KCL abstol):
+         *   (v_q/kRScale) + tau * d(v_q/kRScale)/dt = beta_pnp * i_mos. */
+        constexpr double kRScale = 0.05;
+        const Dual4 i_q_pos = d_smooth_floor(x_q / kRScale, 0.0, 1.0e-3);
+        const Dual4 i_pnp =
+            has_tail ? (i_q_pos * (v_eff / (v_eff + 0.02))) : (spec_.beta_pnp * i_mos);
+        const Dual4 i_raw = i_mos + i_pnp;
+
+        const double r_on = spec_.rc_on_ohms / scale;
+        const Dual4 i_ce = (r_on > 0.0) ? (i_raw / (1.0 + (r_on * i_raw) / (v_eff + 0.05))) : i_raw;
+        const Dual4 i_bv = (spec_.bv_volts > 0.0)
+                               ? (-pn_breakdown_current(-vce, spec_.bv_volts, scale * 1.0e-3, 0.2))
+                               : Dual4::constant(0.0);
+        const Dual4 i_c_tot = i_ce + i_bv + 1.0e-12 * vce;
+
+        const Dual4 q_ge = (scale * spec_.cgs_farads) * vge;
+        const Dual4 q_gc = (scale * spec_.cgd_farads) * vgc;
+        const Dual4 q_ce = (scale * spec_.cce_farads) * vce;
+
+        std::array<Dual4, 4> f_terms{};
+        std::array<Dual4, 4> q_terms{};
+        f_terms[0] = sgn * i_c_tot;
+        f_terms[1] = Dual4::constant(0.0);
+        f_terms[2] = -f_terms[0];
+
+        q_terms[0] = sgn * (-q_gc + q_ce);
+        q_terms[1] = sgn * (q_ge + q_gc);
+        q_terms[2] = sgn * (-q_ge - q_ce);
+
+        if (has_tail) {
+            f_terms[3] = (x_q / kRScale) - spec_.beta_pnp * i_mos;
+            q_terms[3] = (spec_.tau_s / kRScale) * x_q;
+        }
+        return stamp_terminal_duals<4>(target, terms_, slots_, f_terms, q_terms);
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 4> terms_;
+    std::array<std::array<std::optional<SlotId>, 4>, 4> slots_;
+    core::IgbtSpec spec_;
+};
+
 }  // namespace
 
 void record_mosfet_stencil(
@@ -1186,8 +1504,10 @@ void record_mosfet_stencil(
     std::optional<core::UnknownId> d,
     std::optional<core::UnknownId> g,
     std::optional<core::UnknownId> s,
-    std::optional<core::UnknownId> b) {
-    record_dense_block<4>(coords, {d, g, s, b});
+    std::optional<core::UnknownId> b,
+    std::optional<core::UnknownId> di,
+    std::optional<core::UnknownId> si) {
+    record_dense_block<6>(coords, {d, g, s, b, di, si});
 }
 
 std::unique_ptr<dae::Device> create_mosfet_device(
@@ -1195,8 +1515,10 @@ std::unique_ptr<dae::Device> create_mosfet_device(
     std::optional<core::UnknownId> g,
     std::optional<core::UnknownId> s,
     std::optional<core::UnknownId> b,
-    core::MosfetSpec spec) {
-    return std::make_unique<MosfetDevice>(d, g, s, b, std::move(spec));
+    core::MosfetSpec spec,
+    std::optional<core::UnknownId> di,
+    std::optional<core::UnknownId> si) {
+    return std::make_unique<MosfetDevice>(d, g, s, b, std::move(spec), di, si);
 }
 
 void record_bjt_stencil(
@@ -1227,16 +1549,38 @@ void record_jfet_stencil(
     StencilCoords& coords,
     std::optional<core::UnknownId> d,
     std::optional<core::UnknownId> g,
-    std::optional<core::UnknownId> s) {
-    record_dense_block<3>(coords, {d, g, s});
+    std::optional<core::UnknownId> s,
+    std::optional<core::UnknownId> di,
+    std::optional<core::UnknownId> si) {
+    record_dense_block<5>(coords, {d, g, s, di, si});
 }
 
 std::unique_ptr<dae::Device> create_jfet_device(
     std::optional<core::UnknownId> d,
     std::optional<core::UnknownId> g,
     std::optional<core::UnknownId> s,
-    core::JfetSpec spec) {
-    return std::make_unique<JfetDevice>(d, g, s, std::move(spec));
+    core::JfetSpec spec,
+    std::optional<core::UnknownId> di,
+    std::optional<core::UnknownId> si) {
+    return std::make_unique<JfetDevice>(d, g, s, std::move(spec), di, si);
+}
+
+void record_igbt_stencil(
+    StencilCoords& coords,
+    std::optional<core::UnknownId> c,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> e,
+    std::optional<core::UnknownId> q_node) {
+    record_dense_block<4>(coords, {c, g, e, q_node});
+}
+
+std::unique_ptr<dae::Device> create_igbt_device(
+    std::optional<core::UnknownId> c,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> e,
+    core::IgbtSpec spec,
+    std::optional<core::UnknownId> q_node) {
+    return std::make_unique<IgbtDevice>(c, g, e, std::move(spec), q_node);
 }
 
 void record_vdmos_stencil(

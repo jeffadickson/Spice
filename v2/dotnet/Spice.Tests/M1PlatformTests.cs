@@ -1161,4 +1161,78 @@ public sealed class M1PlatformTests
         // Rpoly = 50 * 10u / 2u = 250 Ohm; Rload = 250 Ohm -> v(rmid) = 0.9 V
         Assert.InRange(sigs["v(rmid)"][0], 0.899, 0.901);
     }
+
+    [Fact]
+    public async Task NativeCppBackend_ExecutesM2fPowerIgbtLevel3MosfetLaplaceAndFoundationParts()
+    {
+        var lib = new ComponentLibraryStore();
+        Assert.True(lib.ListAll().Count >= 38);
+        foreach (var id in new[]
+        {
+            "foundation.igbt.ixgh40n60",
+            "foundation.mosfet.irf510_l3",
+            "foundation.mosfet.sky130_nfet_01v8",
+            "foundation.mosfet.sky130_pfet_01v8"
+        })
+        {
+            Assert.True(lib.TryGet(id, out var part) && part is not null);
+            Assert.Empty(ComponentLibraryStore.Validate(part!));
+        }
+
+        // Verify SpiceLibraryImporter recognizes .MODEL ... NIGBT(...)
+        var imported = lib.ImportSpiceLibraryText(
+            ".MODEL MY_IGBT NIGBT(VT=4.5 KP=5.0 VCE_KNEE=0.85 RC_ON=0.03 BETA_PNP=0.8 TAU=200n)",
+            defaultCategory: "Power Semi",
+            overwriteExisting: false,
+            dryRun: true);
+        Assert.Contains(imported.Components, c => c.AttachedModel?.ModelName == "MY_IGBT" && c.BaseDeviceKindId == "spice.igbt");
+
+        // Live C++20 simulation of Power IGBT + Level-3 MOSFET
+        const string opDeck = """
+            Wave M2f IGBT and Level 3 MOSFET OP
+            .MODEL IXGH40N60 NIGBT(VT=4.5 KP=6.0 THETA=0.04 LAMBDA=0.008 VCE_KNEE=0.85 RC_ON=0.025 BETA_PNP=0.9 TAU=250n)
+            .MODEL M3MOD NMOS(LEVEL=3 VTO=0.8 KP=200u TOX=20n THETA=0.08 VMAX=1.5e5 RD=5 RS=2)
+            VBUS bus 0 DC 100
+            RL bus c 10
+            VG g 0 DC 10
+            Z1 c g 0 IXGH40N60
+            VDD vdd 0 DC 5
+            VG3 g3 0 DC 2.5
+            RD3 vdd d3 1k
+            M3 d3 g3 0 0 M3MOD W=20u L=2u
+            .END
+            """;
+
+        using var backend = new NativeCppBackend(enableAudits: true);
+        var opRes = await backend.RunSpiceDeckAsync("m2f_igbt_l3_op", opDeck, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, opRes.Status);
+        Assert.NotNull(opRes.RealData);
+        Assert.InRange(opRes.RealData!.SignalValues["v(c)"][0], 0.85, 3.0);
+        Assert.InRange(opRes.RealData!.SignalValues["v(d3)"][0], 1.0, 4.0);
+
+        // Live AC simulation of LAPLACE 2nd-order Butterworth filter at f_c = 1 kHz
+        const string acDeck = """
+            Wave M2f Laplace Butterworth AC
+            .PARAM FC=1k
+            V1 in 0 AC 1
+            E1 out 0 LAPLACE {V(in)} = {1 / (1 + sqrt(2)*(s/(2*pi*FC)) + (s/(2*pi*FC))^2)}
+            Rload out 0 1k
+            .END
+            """;
+        var acRes = await backend.RunSpiceDeckAsync(
+            "m2f_laplace_ac",
+            acDeck,
+            AnalysisKind.Ac,
+            new SpiceDeckExecutionOptions(NumericOptions: new Dictionary<string, double>
+            {
+                ["f_start_hz"] = 1000.0,
+                ["f_stop_hz"] = 1000.0,
+                ["points_per_decade"] = 1.0
+            }));
+        Assert.Equal(RunTerminalStatus.Succeeded, acRes.Status);
+        Assert.NotNull(acRes.ComplexData);
+        var sample = acRes.ComplexData!.SignalValues["v(out)"][0];
+        Assert.InRange(Math.Abs(sample.Real), 0.0, 1e-6);
+        Assert.InRange(sample.Imaginary, -0.7072, -0.7070);
+    }
 }

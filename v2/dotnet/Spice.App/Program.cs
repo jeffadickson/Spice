@@ -390,7 +390,7 @@ public static class Program
         var exportOpts = new SchematicExportOptions(dialect, analysis);
         var canonicalDeck = SchematicExporter.ExportNetlist(doc, new SchematicExportOptions(NetlistDialect.CanonicalSpice3f5, analysis), library: lib);
         var usesFullDeck = (compiled.Circuit.Models is { Count: > 0 }) ||
-                           compiled.Circuit.Devices.Any(d => d.KindId is "spice.mosfet" or "spice.vdmos" or "spice.bjt" or "spice.jfet" or "spice.mesfet" or "spice.switch" or "spice.cswitch" or "spice.core" or "spice.subckt" or "spice.osdi");
+                           compiled.Circuit.Devices.Any(d => d.KindId is "spice.mosfet" or "spice.vdmos" or "spice.bjt" or "spice.jfet" or "spice.mesfet" or "spice.igbt" or "spice.switch" or "spice.cswitch" or "spice.core" or "spice.subckt" or "spice.osdi");
         var res = usesFullDeck
             ? await backend.RunSpiceDeckAsync(doc.Name, canonicalDeck, analysis)
             : await backend.RunAsync(new SimulationRequestIr(doc.Name, compiled.Circuit, analysis));

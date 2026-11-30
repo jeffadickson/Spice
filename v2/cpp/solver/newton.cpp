@@ -186,6 +186,7 @@ Diagnostic run_newton_stage(
             }
         }
 
+        bool used_full_step = (step_scale == 1.0);
         if (was_limited) {
             /* When OSDI $limit is active, res(x) was evaluated at v_lim != x; apply the limited
              * Newton step directly and force another iteration before testing convergence. */
@@ -193,15 +194,17 @@ Diagnostic run_newton_stage(
                 x[i] += step_scale * s.dx[i];
             }
         } else {
-            /* Backtracking line search on scaled residual norm. */
+            /* Backtracking line search on scaled residual norm.
+             * Try the full Newton step (lambda=1.0) first so high-voltage rails (e.g. 100V-600V
+             * power IGBTs/VDMOS) jump directly in O(1) iterations; if the full step increases the
+             * residual (steep exponential), immediately fall back to step_scale and halve. */
             bool accepted = false;
             double best_cand_norm = std::numeric_limits<double>::infinity();
             std::vector<double> best_cand;
 
-            double lambda = step_scale;
-            for (int ls = 0; ls < 12; ++ls) {
+            auto try_lambda = [&](double lam) -> bool {
                 for (std::uint32_t i = 0; i < dim; ++i) {
-                    s.x_cand[i] = x[i] + lambda * s.dx[i];
+                    s.x_cand[i] = x[i] + lam * s.dx[i];
                 }
                 if (auto d = evaluate_residual_and_jacobian(
                         plan, problem, gmin, s.x_cand, iter + 1u, false, true, s);
@@ -212,14 +215,26 @@ Diagnostic run_newton_stage(
                             best_cand_norm = cand_norm;
                             best_cand = s.x_cand;
                         }
-                        if (cand_norm <= res_norm * (1.0 - 1.0e-4 * lambda) || cand_norm <= 1.0) {
+                        if (cand_norm <= res_norm * (1.0 - 1.0e-4 * lam) || cand_norm <= 1.0) {
                             x.swap(s.x_cand);
-                            accepted = true;
-                            break;
+                            used_full_step = (lam == 1.0);
+                            return true;
                         }
                     }
                 }
+                return false;
+            };
+
+            double lambda = 1.0;
+            for (int ls = 0; ls < 14; ++ls) {
+                if (try_lambda(lambda)) {
+                    accepted = true;
+                    break;
+                }
                 lambda *= 0.5;
+            }
+            if (!accepted && step_scale < 1.0) {
+                accepted = try_lambda(step_scale);
             }
             if (!accepted) {
                 if (!best_cand.empty()) {
@@ -241,7 +256,7 @@ Diagnostic run_newton_stage(
         report.max_scaled_residual = post_res_norm;
         report.max_scaled_update = upd_norm;
 
-        if (!was_limited && post_res_norm <= 1.0 && upd_norm <= 1.0 && step_scale == 1.0) {
+        if (!was_limited && post_res_norm <= 1.0 && upd_norm <= 1.0 && used_full_step) {
             return Diagnostic::success();
         }
     }

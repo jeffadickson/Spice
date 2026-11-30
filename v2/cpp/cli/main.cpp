@@ -159,10 +159,12 @@ int main(int argc, char** argv) {
     if (cmd == "capabilities") {
         std::cout << "{\n"
                   << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\"],\n"
+                  << "  \"models\": [\"diode\",\"bjt\",\"mosfet_l1\",\"mosfet_l2\",\"mosfet_l3\",\"bsim3\",\"bsim4\",\"vdmos\",\"jfet\",\"mesfet\",\"igbt\",\"saturable_core\",\"ltra\",\"cpl\",\"urc\",\"osdi\"],\n"
                   << "  \"waveforms\": [\"dc\",\"pulse\",\"sin\",\"pwl\",\"pwl_file\",\"pwl_repeat\",\"exp\",\"sffm\",\"am\",\"trnoise\"],\n"
-                  << "  \"behavioral\": [\"B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"R_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
+                  << "  \"behavioral\": [\"B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"E_LAPLACE\",\"G_LAPLACE\",\"E_FREQ\",\"G_FREQ\",\"R_EXPR\",\"C_EXPR\",\"Q_EXPR\",\"L_EXPR\",\"FLUX_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
                   << "  \"measurements\": [\"max\",\"min\",\"avg\",\"rms\",\"integ\",\"pp\",\"find\",\"deriv\",\"when\",\"trig_targ\",\"param\"],\n"
                   << "  \"dialects\": [\"auto\",\"ngspice\",\"xyce\",\"best\",\"spectre\"],\n"
+                  << "  \"deck_features\": [\"include\",\"lib\",\"subckt\",\"param\",\"csparam\",\"func\",\"if_else\",\"step\",\"alter\",\"spef\",\"pre_osdi\"],\n"
                   << "  \"exports\": [\"json\",\"csv\",\"raw_ascii\",\"vcd\",\"touchstone\"]\n"
                   << "}\n";
         return kExitOk;
@@ -1053,6 +1055,53 @@ int main(int argc, char** argv) {
                 json << sop.values[k];
             }
             json << "]}";
+        }
+        json << "\n  ]";
+    }
+    if (!deck.alter_decks.empty()) {
+        json << ",\n  \"alter_scenarios\": [\n";
+        for (std::size_t ai = 0; ai < deck.alter_decks.size(); ++ai) {
+            if (ai > 0u) json << ",\n";
+            const auto& ad = deck.alter_decks[ai];
+            spice::devices::CompiledPlan aplan;
+            if (auto d = spice::devices::compile_circuit(ad.circuit, aplan); !d.ok()) {
+                std::cerr << "ALTER '" << ad.title << "' compile error: " << d.message << "\n";
+                return kExitParseOrValidate;
+            }
+            spice::analysis::AnalysisCommonOptions acommon = common;
+            acommon.temperature_k = ad.options.temperature_c + 273.15;
+            spice::analysis::OpResult aop;
+            if (auto d = spice::analysis::run_op(aplan, acommon, aop); !d.ok()) {
+                std::cerr << "ALTER '" << ad.title << "' OP error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"title\": \"" << json_escape(ad.title)
+                 << "\", \"temperature_c\": " << ad.options.temperature_c
+                 << ", \"signals\": [";
+            for (std::size_t k = 0; k < aplan.signals.size(); ++k) {
+                if (k > 0u) json << ", ";
+                json << "\"" << json_escape(aplan.signals[k].id) << "\"";
+            }
+            json << "], \"op_values\": [";
+            for (std::size_t k = 0; k < aop.values.size(); ++k) {
+                if (k > 0u) json << ", ";
+                json << aop.values[k];
+            }
+            json << "]";
+            if (!ad.measurements.empty()) {
+                json << ", \"measurements\": {";
+                bool first_m = true;
+                for (const auto& m : ad.measurements) {
+                    if (m.domain != "op") continue;
+                    const auto sig_idx = find_signal_index(aplan, m.signal);
+                    if (!sig_idx.has_value()) continue;
+                    if (!first_m) json << ", ";
+                    first_m = false;
+                    json << "\"" << json_escape(m.name) << "\": " << aop.values[*sig_idx];
+                }
+                json << "}";
+            }
+            json << "}";
         }
         json << "\n  ]";
     }

@@ -231,15 +231,18 @@ struct DiodeSpec {
     bool vt_explicit{false};      /* True if VT was explicitly fixed instead of scaling with T */
 };
 
-/* Compiled behavioral voltage (B_v), current (B_i), charge (Q={expr}), or capacitance (C={expr}) device with autodiff Jacobians. */
+/* Compiled behavioral voltage (B_v), current (B_i), charge (Q={expr}), capacitance (C={expr}),
+ * flux (Flux={expr}), or inductance (L={expr}) device with autodiff Jacobians. */
 struct BehavioralSourceSpec {
     std::string id;
     NodeId p;
     NodeId n;
-    bool is_voltage{false};     /* true: V(p)-V(n)=expr; false: I(p->n)=expr (or Q/C when reactive) */
+    bool is_voltage{false};     /* true: V(p)-V(n)=expr; false: I(p->n)=expr (or Q/C/Flux/L) */
     std::string expression;
     bool is_charge{false};      /* true: Q(p->n)=expr(x), i = dQ/dt with exact autodiff dQ/dx */
     bool is_capacitance{false}; /* true: C(x)=expr(x), Q = C(x)*(V(p)-V(n)), AC dQ/dV = C(x) */
+    bool is_flux{false};        /* true: Phi(x)=expr(x), V(p)-V(n)=dPhi/dt with exact autodiff dPhi/dx */
+    bool is_inductance{false};  /* true: L(x)=expr(x), Phi = L(x)*i_L, AC dPhi/di = L(x) */
 };
 
 /* Voltage-controlled switch (S element): supports both smooth C-infinity log-conductance
@@ -324,6 +327,15 @@ struct MosfetSpec {
     double nfactor{1.0};        /* Subthreshold swing factor */
     double rdsw_ohm_um{200.0};  /* Parasitic S/D resistance per unit width (Ohm*um) */
     double delta_vds{0.01};     /* Smooth Vds -> Vdsat transition parameter (V) */
+    /* Level-2 (Grove-Frohman) & Level-3 (Empirical Short-Channel) parameters */
+    double theta_per_v{0.0};    /* Level-3 gate-field mobility degradation (1/V) */
+    double vmax_m_per_s{0.0};   /* Level-2/3 maximum carrier drift velocity (m/s, 0 = disabled) */
+    double kappa{0.2};          /* Level-3 saturation field factor */
+    double eta_l3{0.0};         /* Level-3 static feedback (DIBL) factor */
+    double ld_m{0.0};           /* Lateral diffusion reducing effective L (m) */
+    double wd_m{0.0};           /* Width narrowing reducing effective W (m) */
+    double rd_ohms{0.0};        /* Drain ohmic resistance (Ohm) */
+    double rs_ohms{0.0};        /* Source ohmic resistance (Ohm) */
     /* Overlap & junction capacitances and bulk diodes */
     double cgso_f_per_m{2.0e-10};
     double cgdo_f_per_m{2.0e-10};
@@ -439,10 +451,75 @@ struct JfetSpec {
     double vto_volts{-2.0};
     double beta_a_per_v2{1.0e-4};
     double lambda_per_v{0.0};
+    double rd_ohms{0.0};
+    double rs_ohms{0.0};
     double is_amps{1.0e-14};
+    double n_emission{1.0};
     double cgs_farads{0.0};
     double cgd_farads{0.0};
     double pb_volts{1.0};
+    double fc{0.5};
+    double vtotc_v_per_k{0.0};
+    double betatce_pct_per_k{0.0};
+    double tnom_c{27.0};
+    double kf{0.0};
+    double af{1.0};
+};
+
+/* Native Hefner-style Power IGBT primitive (NIGBT / PIGBT via Z/Q/M element).
+ * Models smooth MOS input channel driving a conductivity-modulated wide-base PNP stage
+ * with collector-emitter knee voltage, on-state drift resistance, carrier-lifetime turn-off
+ * tail charge (TAU), Miller/junction capacitances, and optional breakdown voltage. */
+struct IgbtSpec {
+    std::string id;
+    NodeId c;
+    NodeId g;
+    NodeId e;
+    bool is_pigbt{false};
+    double area{1.0};
+    double m_mult{1.0};
+    double vt_volts{4.0};
+    double kp_a_per_v2{2.0};
+    double theta_per_v{0.05};
+    double lambda_per_v{0.01};
+    double ksub_volts{0.08};
+    double vce_knee_volts{0.75};
+    double rc_on_ohms{0.05};
+    double beta_pnp{0.8};
+    double tau_s{2.0e-7};
+    double cgs_farads{1.5e-9};
+    double cgd_farads{2.0e-10};
+    double cce_farads{3.0e-10};
+    double bv_volts{0.0};
+    double tnom_c{27.0};
+};
+
+enum class FreqTableFormat : std::uint8_t {
+    DbDeg = 0,
+    MagDeg = 1,
+    RealImag = 2,
+};
+
+struct FreqTablePoint {
+    double freq_hz{0.0};
+    double val1{0.0};
+    double val2{0.0};
+};
+
+/* Frequency-domain behavioral dependent source (E/G LAPLACE {ctrl}={H(s)} or FREQ {ctrl}=(f,v1,v2)...).
+ * Uses DC gain H(0) in DC/OP and exact complex transfer function H(j*omega) in AC/SP/STB analyses. */
+struct LaplaceSourceSpec {
+    std::string id;
+    NodeId p;
+    NodeId n;
+    NodeId cp{0};
+    NodeId cn{0};
+    bool is_voltage{true};
+    bool is_freq_table{false};
+    std::string ctrl_expression;
+    std::string laplace_expression;
+    FreqTableFormat freq_format{FreqTableFormat::DbDeg};
+    std::vector<FreqTablePoint> freq_points;
 };
 
 /* Native Statz/Raytheon (LEVEL=1) & Curtice (LEVEL=2) GaAs/GaN MESFET primitive (Z element). */
@@ -517,6 +594,7 @@ using ElementSpec = std::variant<
     MutualInductanceSpec,
     DiodeSpec,
     BehavioralSourceSpec,
+    LaplaceSourceSpec,
     SwitchSpec,
     CurrentSwitchSpec,
     TransmissionLineSpec,
@@ -524,6 +602,7 @@ using ElementSpec = std::variant<
     VdmosSpec,
     BjtSpec,
     JfetSpec,
+    IgbtSpec,
     MesfetSpec,
     SaturableCoreSpec,
     OsdiInstanceSpec>;

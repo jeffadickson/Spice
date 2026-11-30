@@ -31,6 +31,7 @@ bool plan_supports_dc_audit(const devices::CompiledPlan& plan, double temperatur
                 return false;
             }
         } else if (std::holds_alternative<core::BehavioralSourceSpec>(e) ||
+                   std::holds_alternative<core::LaplaceSourceSpec>(e) ||
                    std::holds_alternative<core::SwitchSpec>(e) ||
                    std::holds_alternative<core::CurrentSwitchSpec>(e) ||
                    std::holds_alternative<core::TransmissionLineSpec>(e) ||
@@ -38,6 +39,7 @@ bool plan_supports_dc_audit(const devices::CompiledPlan& plan, double temperatur
                    std::holds_alternative<core::VdmosSpec>(e) ||
                    std::holds_alternative<core::BjtSpec>(e) ||
                    std::holds_alternative<core::JfetSpec>(e) ||
+                   std::holds_alternative<core::IgbtSpec>(e) ||
                    std::holds_alternative<core::MesfetSpec>(e) ||
                    std::holds_alternative<core::SaturableCoreSpec>(e) ||
                    std::holds_alternative<core::OsdiInstanceSpec>(e)) {
@@ -51,7 +53,8 @@ bool plan_supports_linear_ac_or_tran_audit(const devices::CompiledPlan& plan) no
     if (plan.has_nonlinear) return false;
     for (const auto& e : plan.circuit.elements) {
         if (std::holds_alternative<core::MutualInductanceSpec>(e) ||
-            std::holds_alternative<core::TransmissionLineSpec>(e)) {
+            std::holds_alternative<core::TransmissionLineSpec>(e) ||
+            std::holds_alternative<core::LaplaceSourceSpec>(e)) {
             return false;
         }
     }

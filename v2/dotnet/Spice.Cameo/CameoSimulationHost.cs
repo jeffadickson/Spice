@@ -425,7 +425,7 @@ public sealed class SpiceSimulationController
         }
 
         bool usesFullDeck = (compiled.Circuit.Models is { Count: > 0 }) ||
-            compiled.Circuit.Devices.Any(d => d.KindId is "spice.mosfet" or "spice.vdmos" or "spice.bjt" or "spice.jfet" or "spice.mesfet" or "spice.switch" or "spice.cswitch" or "spice.core" or "spice.subckt" or "spice.osdi");
+            compiled.Circuit.Devices.Any(d => d.KindId is "spice.mosfet" or "spice.vdmos" or "spice.bjt" or "spice.jfet" or "spice.mesfet" or "spice.igbt" or "spice.switch" or "spice.cswitch" or "spice.core" or "spice.subckt" or "spice.osdi");
 
         ResultManifestIr res;
         if (usesFullDeck && _backend is NativeCppBackend native)

@@ -568,6 +568,7 @@ public sealed class ComponentLibraryStore
         "spice.bjt" => "Q",
         "spice.jfet" => "J",
         "spice.mesfet" => "Z",
+        "spice.igbt" => "Z",
         "spice.switch" => "S",
         "spice.cswitch" => "W",
         "spice.vcvs" => "E",
@@ -585,6 +586,7 @@ public sealed class ComponentLibraryStore
         "spice.bjt" => "npn",
         "spice.jfet" => "jfet",
         "spice.mesfet" => "mesfet",
+        "spice.igbt" => "igbt",
         "spice.switch" => "switch",
         "spice.cswitch" => "cswitch",
         "spice.core" => "core",
@@ -926,12 +928,12 @@ public sealed class ComponentLibraryStore
                 ".MODEL MBSS84 VDMOS(PCHAN VTO=-1.7 KP=0.16 LAMBDA=0.02 RD=3.5 RS=1.0 RG=6.0 CGS=30p CGDMAX=20p CGDMIN=4p A=0.5 CJO=18p IS=1e-11 BV=50 IBV=100u)"),
             IsBuiltIn: true),
 
-        // ==================== FOUNDATION JFETs & RF MESFET (4) ====================
+        // ==================== FOUNDATION JFETs, RF MESFET, IGBT & ANALOG PDK MOSFETs ====================
         new CustomComponentDefinition(
             Id: "foundation.jfet.2n5457",
             Name: "2N5457 N-JFET",
             Category: "Foundation Transistors",
-            Description: "Low-noise N-channel Shichman-Hodges JFET.",
+            Description: "Low-noise N-channel Shichman-Hodges JFET with RD/RS parasitics, tempcos, and flicker noise.",
             BaseDeviceKindId: "spice.jfet",
             SpicePrefix: "J",
             SymbolStyle: "jfet",
@@ -940,14 +942,14 @@ public sealed class ComponentLibraryStore
             AttachedModel: new AttachedModelDefinition(
                 AttachedModelKind.SpiceModelCard,
                 "J2N5457",
-                ".MODEL J2N5457 NJF(VTO=-1.8 BETA=1.125m LAMBDA=2.3m CGS=4.6p CGD=4.0p PB=1.0)"),
+                ".MODEL J2N5457 NJF(VTO=-1.8 BETA=1.125m LAMBDA=2.3m RD=1.0 RS=1.0 CGS=4.6p CGD=4.0p PB=1.0 VTOTC=-2.5m BETATCE=-0.5 KF=1e-18 AF=1.0)"),
             IsBuiltIn: true),
 
         new CustomComponentDefinition(
             Id: "foundation.jfet.j201",
             Name: "J201 Low-Noise N-JFET",
             Category: "Foundation Transistors",
-            Description: "Ultra-low-pinchoff high-sensitivity audio N-channel JFET (Vto=-0.6V).",
+            Description: "Ultra-low-pinchoff high-sensitivity audio N-channel JFET (Vto=-0.6V) with RD/RS and tempco.",
             BaseDeviceKindId: "spice.jfet",
             SpicePrefix: "J",
             SymbolStyle: "jfet",
@@ -956,7 +958,7 @@ public sealed class ComponentLibraryStore
             AttachedModel: new AttachedModelDefinition(
                 AttachedModelKind.SpiceModelCard,
                 "JJ201",
-                ".MODEL JJ201 NJF(VTO=-0.6 BETA=1.62m LAMBDA=2.2m CGS=3.0p CGD=4.7p PB=0.5)"),
+                ".MODEL JJ201 NJF(VTO=-0.6 BETA=1.62m LAMBDA=2.2m RD=1.0 RS=1.0 CGS=3.0p CGD=4.7p PB=0.5 VTOTC=-2.5m BETATCE=-0.5 KF=0.5e-18 AF=1.0)"),
             IsBuiltIn: true),
 
         new CustomComponentDefinition(
@@ -972,7 +974,7 @@ public sealed class ComponentLibraryStore
             AttachedModel: new AttachedModelDefinition(
                 AttachedModelKind.SpiceModelCard,
                 "J2N5460",
-                ".MODEL J2N5460 PJF(VTO=-2.2 BETA=0.65m LAMBDA=3.5m CGS=5.0p CGD=4.2p PB=1.0)"),
+                ".MODEL J2N5460 PJF(VTO=-2.2 BETA=0.65m LAMBDA=3.5m RD=1.5 RS=1.5 CGS=5.0p CGD=4.2p PB=1.0)"),
             IsBuiltIn: true),
 
         new CustomComponentDefinition(
@@ -989,6 +991,70 @@ public sealed class ComponentLibraryStore
                 AttachedModelKind.SpiceModelCard,
                 "NE71000",
                 ".MODEL NE71000 NMF(LEVEL=1 VTO=-1.4 BETA=0.045 B=0.3 ALPHA=3.5 LAMBDA=0.04 RD=2.5 RS=2.0 CGS=0.32p CGD=0.045p PB=0.8 IS=1e-13)"),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.igbt.ixgh40n60",
+            Name: "IXGH40N60 600V 40A Power IGBT",
+            Category: "Foundation Transistors",
+            Description: "600V 40A N-channel Hefner-style Power IGBT with PNP conductivity modulation and carrier-lifetime tail (TAU=250ns).",
+            BaseDeviceKindId: "spice.igbt",
+            SpicePrefix: "Z",
+            SymbolStyle: "igbt",
+            Pins: [new CustomPinDefinition("c", 20, -20, "collector"), new CustomPinDefinition("g", -40, 0, "gate"), new CustomPinDefinition("e", 20, 20, "emitter")],
+            DefaultParameters: new Dictionary<string, double> { ["area"] = 1.0, ["vt_volts"] = 4.5, ["kp_a_per_v2"] = 6.0, ["vce_knee_volts"] = 0.85, ["rc_on_ohms"] = 0.025, ["beta_pnp"] = 0.9, ["tau_s"] = 2.5e-7 },
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.SpiceModelCard,
+                "IXGH40N60",
+                ".MODEL IXGH40N60 NIGBT(VT=4.5 KP=6.0 THETA=0.04 LAMBDA=0.008 VCE_KNEE=0.85 RC_ON=0.025 BETA_PNP=0.9 TAU=250n CGS=2.8n CGD=220p CCE=320p BV=600)"),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.mosfet.irf510_l3",
+            Name: "IRF510 Power MOSFET (LEVEL=3)",
+            Category: "Foundation Transistors",
+            Description: "100V 5.6A N-channel discrete power MOSFET using empirical short-channel LEVEL=3 model (THETA/VMAX/RD/RS).",
+            BaseDeviceKindId: "spice.mosfet",
+            SpicePrefix: "M",
+            SymbolStyle: "nmos",
+            Pins: [new CustomPinDefinition("d", 20, -20, "drain"), new CustomPinDefinition("g", -40, 0, "gate"), new CustomPinDefinition("s", 20, 20, "source"), new CustomPinDefinition("b", 40, 0, "bulk")],
+            DefaultParameters: new Dictionary<string, double> { ["w_m"] = 0.1, ["l_m"] = 2e-6, ["vth0_volts"] = 3.2 },
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.SpiceModelCard,
+                "IRF510_L3",
+                ".MODEL IRF510_L3 NMOS(LEVEL=3 VTO=3.2 KP=20u TOX=100n THETA=0.04 VMAX=1.5e5 KAPPA=0.2 ETA=0.01 RD=0.35 RS=0.10 CGSO=2n CGDO=1n)"),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.mosfet.sky130_nfet_01v8",
+            Name: "SKY130 1.8V NMOS (Tiny Tapeout)",
+            Category: "Foundation Transistors",
+            Description: "Open-source SkyWater 130nm 1.8V core NMOS (BSIM4.5 LEVEL=54) for Tiny Tapeout analog designs.",
+            BaseDeviceKindId: "spice.mosfet",
+            SpicePrefix: "M",
+            SymbolStyle: "nmos",
+            Pins: [new CustomPinDefinition("d", 20, -20, "drain"), new CustomPinDefinition("g", -40, 0, "gate"), new CustomPinDefinition("s", 20, 20, "source"), new CustomPinDefinition("b", 40, 0, "bulk")],
+            DefaultParameters: new Dictionary<string, double> { ["w_m"] = 1.0e-6, ["l_m"] = 0.15e-6, ["vth0_volts"] = 0.42 },
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.SpiceModelCard,
+                "SKY130_NFET_01V8",
+                ".MODEL SKY130_NFET_01V8 NMOS(LEVEL=54 VERSION=4.5 VTH0=0.42 U0=380 TOX=4.15n VSAT=1.2e5 K1=0.48 RDSW=180 PCLM=0.8 ETA0=0.04 CGSO=2.1e-10 CGDO=2.1e-10)"),
+            IsBuiltIn: true),
+
+        new CustomComponentDefinition(
+            Id: "foundation.mosfet.sky130_pfet_01v8",
+            Name: "SKY130 1.8V PMOS (Tiny Tapeout)",
+            Category: "Foundation Transistors",
+            Description: "Open-source SkyWater 130nm 1.8V core PMOS (BSIM4.5 LEVEL=54) for Tiny Tapeout analog designs.",
+            BaseDeviceKindId: "spice.mosfet",
+            SpicePrefix: "M",
+            SymbolStyle: "pmos",
+            Pins: [new CustomPinDefinition("d", 20, -20, "drain"), new CustomPinDefinition("g", -40, 0, "gate"), new CustomPinDefinition("s", 20, 20, "source"), new CustomPinDefinition("b", 40, 0, "bulk")],
+            DefaultParameters: new Dictionary<string, double> { ["w_m"] = 2.0e-6, ["l_m"] = 0.15e-6, ["vth0_volts"] = -0.45 },
+            AttachedModel: new AttachedModelDefinition(
+                AttachedModelKind.SpiceModelCard,
+                "SKY130_PFET_01V8",
+                ".MODEL SKY130_PFET_01V8 PMOS(LEVEL=54 VERSION=4.5 VTH0=-0.45 U0=115 TOX=4.23n VSAT=9.0e4 K1=0.52 RDSW=320 PCLM=1.0 ETA0=0.05 CGSO=2.0e-10 CGDO=2.0e-10)"),
             IsBuiltIn: true),
 
         // ==================== FOUNDATION SWITCHES & MAGNETICS (4) ====================

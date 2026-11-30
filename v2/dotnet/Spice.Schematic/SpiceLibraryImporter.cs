@@ -324,6 +324,27 @@ public static class SpiceLibraryImporter
                 if (parsedParams.TryGetValue("beta", out var zBeta)) defaults["beta_a_per_v2"] = zBeta;
                 break;
 
+            case "NIGBT":
+            case "PIGBT":
+            case "IGBT":
+                baseKind = "spice.igbt";
+                prefix = "Z";
+                symbolStyle = "igbt";
+                pins =
+                [
+                    new CustomPinDefinition("c", 20, -20, "collector"),
+                    new CustomPinDefinition("g", -40, 0, "gate"),
+                    new CustomPinDefinition("e", 20, 20, "emitter")
+                ];
+                defaults["area"] = 1.0;
+                if (parsedParams.TryGetValue("vt", out var igVt) || parsedParams.TryGetValue("vto", out igVt)) defaults["vt_volts"] = igVt;
+                if (parsedParams.TryGetValue("kp", out var igKp)) defaults["kp_a_per_v2"] = igKp;
+                if (parsedParams.TryGetValue("vce_knee", out var igKnee)) defaults["vce_knee_volts"] = igKnee;
+                if (parsedParams.TryGetValue("rc_on", out var igRc)) defaults["rc_on_ohms"] = igRc;
+                if (parsedParams.TryGetValue("beta_pnp", out var igBeta)) defaults["beta_pnp"] = igBeta;
+                if (parsedParams.TryGetValue("tau", out var igTau)) defaults["tau_s"] = igTau;
+                break;
+
             case "SW":
             case "VSWITCH":
                 baseKind = "spice.switch";

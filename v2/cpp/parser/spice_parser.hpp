@@ -251,6 +251,15 @@ struct SpefSummary {
     double total_resistance_ohms{0.0};
 };
 
+struct AlterDeck {
+    std::string title;
+    core::Circuit circuit;
+    std::vector<AnalysisCommand> analyses;
+    std::vector<MeasCommand> measurements;
+    std::vector<StepSpec> steps;
+    DeckOptions options;
+};
+
 struct ParsedDeck {
     std::string title;
     core::Circuit circuit;
@@ -260,6 +269,7 @@ struct ParsedDeck {
     DeckOptions options;
     SpefSummary spef_summary;
     Dialect detected_dialect{Dialect::Best};
+    std::vector<AlterDeck> alter_decks;
 };
 
 struct ParseOptions {

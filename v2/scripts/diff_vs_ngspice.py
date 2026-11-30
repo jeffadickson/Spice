@@ -366,6 +366,84 @@ Rload out 0 500
     r18_ng = run_ngspice(d18_ng)
     check("SKY130 SCALE+agauss+R(RSH) OP v(out)", v2_op_signal(r18_v2, "v(out)"), parse_ngspice_scalar(r18_ng, "v(out)"), 1e-6)
 
+    # 19. Wave M2f: MOSFET LEVEL=3 (Empirical Short-Channel with THETA/LD/RD/RS)
+    d19_v2 = """MOSFET Level 3 OP
+.MODEL M3 NMOS(LEVEL=3 VTO=0.8 KP=200u TOX=20n THETA=0.08 LD=0.1u RD=10 RS=5)
+VDD vdd 0 DC 5
+VG g 0 DC 2.5
+Rload vdd d 1k
+M1 d g 0 0 M3 W=20u L=2u
+.OP
+.END
+"""
+    d19_ng = d19_v2.replace(".OP", ".control\nop\nprint v(d)\n.endc")
+    r19_v2, _ = run_spice_v2(cli_path, d19_v2)
+    r19_ng = run_ngspice(d19_ng)
+    check("MOSFET LEVEL=3 OP v(d)", v2_op_signal(r19_v2, "v(d)"), parse_ngspice_scalar(r19_ng, "v(d)"), 5e-2, 5e-2)
+
+    # 20. Wave M2f: Uniform Distributed RC Line (U element + .MODEL URC) AC transfer
+    d20_v2 = """URC Distributed RC Line AC
+.MODEL URCMOD URC(RPERL=10k CPERL=1u)
+V1 in 0 AC 1
+U1 in out 0 URCMOD L=1m N=24
+Rload out 0 100Meg
+.AC LIN 1 10Meg 10Meg
+.END
+"""
+    d20_ng = d20_v2.replace(
+        ".AC LIN 1 10Meg 10Meg",
+        ".control\nac lin 1 10Meg 10Meg\nlet m = mag(v(out))\nprint m\n.endc",
+    )
+    _, rows20 = run_spice_v2(cli_path, d20_v2)
+    r20_ng = run_ngspice(d20_ng)
+    v2_urc_mag = math.hypot(float(rows20[0]["v(out)_re"]), float(rows20[0]["v(out)_im"]))
+    check("URC Line (U) AC 10MHz |v(out)|", v2_urc_mag, parse_ngspice_scalar(r20_ng, "m"), 2e-2, 1e-2)
+
+    # 21. Wave M2f: 3-Winding Coupled Transformer (K1 L1 L2 L3 0.99 vs ngspice pairwise K cards)
+    d21_v2 = """3-Winding Coupled Transformer AC
+V1 p 0 AC 1
+Rp p p1 1
+L1 p1 0 1m
+L2 s1 0 4m
+L3 s2 0 9m
+R1 s1 0 1k
+R2 s2 0 1k
+K1 L1 L2 L3 0.99
+.AC LIN 1 10k 10k
+.END
+"""
+    d21_ng = d21_v2.replace(
+        "K1 L1 L2 L3 0.99",
+        "K12 L1 L2 0.99\nK13 L1 L3 0.99\nK23 L2 L3 0.99",
+    ).replace(
+        ".AC LIN 1 10k 10k",
+        ".control\nac lin 1 10k 10k\nlet m1 = mag(v(s1))\nlet m2 = mag(v(s2))\nprint m1 m2\n.endc",
+    )
+    _, rows21 = run_spice_v2(cli_path, d21_v2)
+    r21_ng = run_ngspice(d21_ng)
+    v2_s1 = math.hypot(float(rows21[0]["v(s1)_re"]), float(rows21[0]["v(s1)_im"]))
+    v2_s2 = math.hypot(float(rows21[0]["v(s2)_re"]), float(rows21[0]["v(s2)_im"]))
+    check("3-Winding K1 L1 L2 L3 AC |v(s1)|", v2_s1, parse_ngspice_scalar(r21_ng, "m1"), 1e-5)
+    check("3-Winding K1 L1 L2 L3 AC |v(s2)|", v2_s2, parse_ngspice_scalar(r21_ng, "m2"), 1e-5)
+
+    # 22. Wave M2f: Enhanced JFET (RD/RS + VTOTC/BETATCE at .TEMP 75)
+    d22_v2 = """JFET RD/RS Temp 75C OP
+.MODEL J2N5457 NJF(VTO=-1.8 BETA=1.125m LAMBDA=2.3m RD=40 RS=30 VTOTC=-2.5m BETATCE=-0.5 TNOM=27)
+VDD vdd 0 DC 12
+RD vdd d 1k
+RS s 0 200
+RG g 0 1Meg
+J1 d g s J2N5457
+.TEMP 75
+.OP
+.END
+"""
+    d22_ng = d22_v2.replace(".OP", ".control\nop\nprint v(d) v(s)\n.endc")
+    r22_v2, _ = run_spice_v2(cli_path, d22_v2)
+    r22_ng = run_ngspice(d22_ng)
+    check("JFET RD/RS .TEMP 75C OP v(d)", v2_op_signal(r22_v2, "v(d)"), parse_ngspice_scalar(r22_ng, "v(d)"), 2e-2, 2e-2)
+    check("JFET RD/RS .TEMP 75C OP v(s)", v2_op_signal(r22_v2, "v(s)"), parse_ngspice_scalar(r22_ng, "v(s)"), 2e-2, 2e-2)
+
     print("ALL differential checks vs. ngspice PASSED!")
     return 0
 

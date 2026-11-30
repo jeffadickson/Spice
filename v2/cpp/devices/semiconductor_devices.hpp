@@ -19,14 +19,18 @@ void record_mosfet_stencil(
     std::optional<core::UnknownId> d,
     std::optional<core::UnknownId> g,
     std::optional<core::UnknownId> s,
-    std::optional<core::UnknownId> b);
+    std::optional<core::UnknownId> b,
+    std::optional<core::UnknownId> di = std::nullopt,
+    std::optional<core::UnknownId> si = std::nullopt);
 
 [[nodiscard]] std::unique_ptr<dae::Device> create_mosfet_device(
     std::optional<core::UnknownId> d,
     std::optional<core::UnknownId> g,
     std::optional<core::UnknownId> s,
     std::optional<core::UnknownId> b,
-    core::MosfetSpec spec);
+    core::MosfetSpec spec,
+    std::optional<core::UnknownId> di = std::nullopt,
+    std::optional<core::UnknownId> si = std::nullopt);
 
 void record_bjt_stencil(
     StencilCoords& coords,
@@ -52,13 +56,31 @@ void record_jfet_stencil(
     StencilCoords& coords,
     std::optional<core::UnknownId> d,
     std::optional<core::UnknownId> g,
-    std::optional<core::UnknownId> s);
+    std::optional<core::UnknownId> s,
+    std::optional<core::UnknownId> di = std::nullopt,
+    std::optional<core::UnknownId> si = std::nullopt);
 
 [[nodiscard]] std::unique_ptr<dae::Device> create_jfet_device(
     std::optional<core::UnknownId> d,
     std::optional<core::UnknownId> g,
     std::optional<core::UnknownId> s,
-    core::JfetSpec spec);
+    core::JfetSpec spec,
+    std::optional<core::UnknownId> di = std::nullopt,
+    std::optional<core::UnknownId> si = std::nullopt);
+
+void record_igbt_stencil(
+    StencilCoords& coords,
+    std::optional<core::UnknownId> c,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> e,
+    std::optional<core::UnknownId> q_node = std::nullopt);
+
+[[nodiscard]] std::unique_ptr<dae::Device> create_igbt_device(
+    std::optional<core::UnknownId> c,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> e,
+    core::IgbtSpec spec,
+    std::optional<core::UnknownId> q_node = std::nullopt);
 
 void record_vdmos_stencil(
     StencilCoords& coords,

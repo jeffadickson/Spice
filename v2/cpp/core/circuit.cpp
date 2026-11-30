@@ -389,7 +389,11 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
             std::holds_alternative<CcvsSpec>(e)) {
             ++branch_count;
             branch_source_ids.insert(id);
-        } else if (const auto* b = std::get_if<BehavioralSourceSpec>(&e); b != nullptr && b->is_voltage) {
+        } else if (const auto* b = std::get_if<BehavioralSourceSpec>(&e);
+                   b != nullptr && (b->is_voltage || b->is_flux || b->is_inductance)) {
+            ++branch_count;
+            branch_source_ids.insert(id);
+        } else if (const auto* ls = std::get_if<LaplaceSourceSpec>(&e); ls != nullptr && ls->is_voltage) {
             ++branch_count;
             branch_source_ids.insert(id);
         } else if (std::holds_alternative<TransmissionLineSpec>(e)) {
@@ -566,6 +570,42 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     }
                     return Diagnostic::success();
                 },
+                [&](const LaplaceSourceSpec& ls) -> Diagnostic {
+                    if (auto x = check_node(ls.p, ls.id); !x.ok()) return x;
+                    if (auto x = check_node(ls.n, ls.id); !x.ok()) return x;
+                    if (auto x = check_node(ls.cp, ls.id); !x.ok()) return x;
+                    if (auto x = check_node(ls.cn, ls.id); !x.ok()) return x;
+                    if (ls.p == ls.n) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "invalid LAPLACE/FREQ output terminals", ls.id);
+                    }
+                    if (ls.ctrl_expression.empty() && ls.cp == ls.cn) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "LAPLACE/FREQ source requires controlling nodes or expression", ls.id);
+                    }
+                    if (ls.is_freq_table) {
+                        if (ls.freq_points.empty()) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "FREQ table must have at least one point", ls.id);
+                        }
+                        for (std::size_t i = 0; i < ls.freq_points.size(); ++i) {
+                            const auto& pt = ls.freq_points[i];
+                            if (!std::isfinite(pt.freq_hz) || pt.freq_hz < 0.0 ||
+                                !std::isfinite(pt.val1) || !std::isfinite(pt.val2)) {
+                                return Diagnostic::error(
+                                    StatusCode::InvalidArgument, "nonfinite or negative frequency in FREQ table", ls.id);
+                            }
+                            if (i > 0 && pt.freq_hz < ls.freq_points[i - 1].freq_hz) {
+                                return Diagnostic::error(
+                                    StatusCode::InvalidArgument, "FREQ table frequencies must be non-decreasing", ls.id);
+                            }
+                        }
+                    } else if (ls.laplace_expression.empty()) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "LAPLACE source requires transfer expression", ls.id);
+                    }
+                    return Diagnostic::success();
+                },
                 [&](const SwitchSpec& s) -> Diagnostic {
                     if (auto x = check_node(s.p, s.id); !x.ok()) return x;
                     if (auto x = check_node(s.n, s.id); !x.ok()) return x;
@@ -611,11 +651,11 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(m.g, m.id); !x.ok()) return x;
                     if (auto x = check_node(m.s, m.id); !x.ok()) return x;
                     if (auto x = check_node(m.b, m.id); !x.ok()) return x;
-                    if (m.level != 1 && m.level != 49 && m.level != 54) {
+                    if (m.level != 1 && m.level != 2 && m.level != 3 && m.level != 49 && m.level != 54) {
                         return Diagnostic::error(
                             StatusCode::Unsupported,
                             "unsupported native MOSFET LEVEL=" + std::to_string(m.level) +
-                                " (supported built-in levels: 1, 49/BSIM3v3, 54/BSIM4; or load via .OSDI)",
+                                " (supported built-in levels: 1, 2, 3, 49/BSIM3v3, 54/BSIM4; or load via .OSDI)",
                             m.id);
                     }
                     if (!std::isfinite(m.w_m) || m.w_m <= 0.0 || !std::isfinite(m.l_m) || m.l_m <= 0.0 ||
@@ -623,7 +663,15 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(m.kp_a_per_v2) || m.kp_a_per_v2 <= 0.0 ||
                         !std::isfinite(m.u0_m2_per_vs) || m.u0_m2_per_vs <= 0.0 ||
                         !std::isfinite(m.vsat_m_per_s) || m.vsat_m_per_s <= 0.0 ||
-                        !std::isfinite(m.phi_volts) || m.phi_volts <= 0.0) {
+                        !std::isfinite(m.phi_volts) || m.phi_volts <= 0.0 ||
+                        !std::isfinite(m.theta_per_v) || m.theta_per_v < 0.0 ||
+                        !std::isfinite(m.vmax_m_per_s) || m.vmax_m_per_s < 0.0 ||
+                        !std::isfinite(m.kappa) || m.kappa < 0.0 ||
+                        !std::isfinite(m.eta_l3) || m.eta_l3 < 0.0 ||
+                        !std::isfinite(m.ld_m) || m.ld_m < 0.0 ||
+                        !std::isfinite(m.wd_m) || m.wd_m < 0.0 ||
+                        !std::isfinite(m.rd_ohms) || m.rd_ohms < 0.0 ||
+                        !std::isfinite(m.rs_ohms) || m.rs_ohms < 0.0) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid MOSFET physical parameters", m.id);
                     }
@@ -699,10 +747,41 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(j.s, j.id); !x.ok()) return x;
                     if (!std::isfinite(j.area) || j.area <= 0.0 || !std::isfinite(j.m_mult) || j.m_mult <= 0.0 ||
                         !std::isfinite(j.beta_a_per_v2) || j.beta_a_per_v2 <= 0.0 ||
+                        !std::isfinite(j.rd_ohms) || j.rd_ohms < 0.0 ||
+                        !std::isfinite(j.rs_ohms) || j.rs_ohms < 0.0 ||
                         !std::isfinite(j.is_amps) || j.is_amps < 0.0 ||
-                        !std::isfinite(j.pb_volts) || j.pb_volts <= 0.0) {
+                        !std::isfinite(j.n_emission) || j.n_emission <= 0.0 ||
+                        !std::isfinite(j.pb_volts) || j.pb_volts <= 0.0 ||
+                        !std::isfinite(j.fc) || j.fc <= 0.0 || j.fc >= 1.0 ||
+                        !std::isfinite(j.vtotc_v_per_k) || !std::isfinite(j.betatce_pct_per_k) ||
+                        !std::isfinite(j.tnom_c) || j.tnom_c <= -273.0 ||
+                        !std::isfinite(j.kf) || j.kf < 0.0 || !std::isfinite(j.af)) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid JFET parameters", j.id);
+                    }
+                    return Diagnostic::success();
+                },
+                [&](const IgbtSpec& g) -> Diagnostic {
+                    if (auto x = check_node(g.c, g.id); !x.ok()) return x;
+                    if (auto x = check_node(g.g, g.id); !x.ok()) return x;
+                    if (auto x = check_node(g.e, g.id); !x.ok()) return x;
+                    if (!std::isfinite(g.area) || g.area <= 0.0 || !std::isfinite(g.m_mult) || g.m_mult <= 0.0 ||
+                        !std::isfinite(g.vt_volts) ||
+                        !std::isfinite(g.kp_a_per_v2) || g.kp_a_per_v2 <= 0.0 ||
+                        !std::isfinite(g.theta_per_v) || g.theta_per_v < 0.0 ||
+                        !std::isfinite(g.lambda_per_v) || g.lambda_per_v < 0.0 ||
+                        !std::isfinite(g.ksub_volts) || g.ksub_volts <= 0.0 ||
+                        !std::isfinite(g.vce_knee_volts) || g.vce_knee_volts < 0.0 ||
+                        !std::isfinite(g.rc_on_ohms) || g.rc_on_ohms < 0.0 ||
+                        !std::isfinite(g.beta_pnp) || g.beta_pnp < 0.0 ||
+                        !std::isfinite(g.tau_s) || g.tau_s < 0.0 ||
+                        !std::isfinite(g.cgs_farads) || g.cgs_farads < 0.0 ||
+                        !std::isfinite(g.cgd_farads) || g.cgd_farads < 0.0 ||
+                        !std::isfinite(g.cce_farads) || g.cce_farads < 0.0 ||
+                        !std::isfinite(g.bv_volts) || g.bv_volts < 0.0 ||
+                        !std::isfinite(g.tnom_c) || g.tnom_c <= -273.0) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "invalid IGBT parameters", g.id);
                     }
                     return Diagnostic::success();
                 },

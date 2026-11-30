@@ -4,9 +4,11 @@
 #include "osdi/osdi_loader.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <numbers>
 #include <optional>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -885,9 +887,12 @@ private:
 };
 
 /*
- * 12. Compiled Behavioral Source (B_i / B_v) using exact forward-mode autodiff.
+ * 12. Compiled Behavioral Source (B_i / B_v / C={expr} / Q={expr} / L={expr} / Flux={expr})
+ * using exact forward-mode autodiff.
  * - Current mode: F_p = +expr(x, t), F_n = -expr(x, t)
  * - Voltage mode: KCL F_p = +i_B, F_n = -i_B; Branch F_br = (v_p - v_n) - expr(x, t) = 0
+ * - Flux mode: KCL F_p = +i_L, F_n = -i_L; Branch F_br = v_p - v_n, Q_br = -Phi(x, t)
+ * - Inductance mode: KCL F_p = +i_L, F_n = -i_L; Branch F_br = v_p - v_n, Q_br = -L(x, t)*i_L
  */
 class BehavioralSourceDevice final : public Device {
 public:
@@ -898,15 +903,25 @@ public:
         bool is_voltage,
         CompiledExpr expr,
         bool is_charge = false,
-        bool is_capacitance = false)
+        bool is_capacitance = false,
+        bool is_flux = false,
+        bool is_inductance = false)
         : p_(p),
           n_(n),
           br_(br),
           is_voltage_(is_voltage),
           is_charge_(is_charge),
           is_capacitance_(is_capacitance),
+          is_flux_(is_flux),
+          is_inductance_(is_inductance),
           expr_(std::move(expr)) {
-        if (is_charge_) {
+        if (is_flux_) {
+            desc_.kind_id = "spice.bind_flux";
+            desc_.display_name = "Behavioral Flux Inductor";
+        } else if (is_inductance_) {
+            desc_.kind_id = "spice.bind_l";
+            desc_.display_name = "Behavioral Nonlinear Inductor";
+        } else if (is_charge_) {
             desc_.kind_id = "spice.bcap_q";
             desc_.display_name = "Behavioral Charge Capacitor";
         } else if (is_capacitance_) {
@@ -927,8 +942,21 @@ public:
         bool is_voltage,
         const CompiledExpr& expr,
         bool is_charge = false,
-        bool is_capacitance = false) {
-        if (is_capacitance) {
+        bool is_capacitance = false,
+        bool is_flux = false,
+        bool is_inductance = false) {
+        if (is_flux || is_inductance) {
+            add_if_present(coords, p, br);
+            add_if_present(coords, n, br);
+            add_if_present(coords, br, p);
+            add_if_present(coords, br, n);
+            if (is_inductance) {
+                add_if_present(coords, br, br);
+            }
+            for (UnknownId u : expr.referenced_unknowns()) {
+                add_if_present(coords, br, u);
+            }
+        } else if (is_capacitance) {
             add_if_present(coords, p, p);
             add_if_present(coords, p, n);
             add_if_present(coords, n, p);
@@ -962,7 +990,21 @@ public:
 
     Diagnostic bind_slots(const CscPattern& pat) override {
         const auto& refs = expr_.referenced_unknowns();
-        if (is_capacitance_) {
+        if (is_flux_ || is_inductance_) {
+            if (!bind_optional(pat, p_, br_, p_br_) || !bind_optional(pat, n_, br_, n_br_) ||
+                !bind_optional(pat, br_, p_, br_p_) || !bind_optional(pat, br_, n_, br_n_)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing behavioral inductor CSC slot");
+            }
+            if (is_inductance_ && !bind_optional(pat, br_, br_, br_br_)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing behavioral L br_br CSC slot");
+            }
+            br_ref_slots_.resize(refs.size());
+            for (std::size_t k = 0; k < refs.size(); ++k) {
+                if (!bind_optional(pat, br_, refs[k], br_ref_slots_[k])) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing behavioral inductor ref CSC slot");
+                }
+            }
+        } else if (is_capacitance_) {
             if (!bind_optional(pat, p_, p_, pp_) || !bind_optional(pat, p_, n_, pn_) ||
                 !bind_optional(pat, n_, p_, np_) || !bind_optional(pat, n_, n_, nn_)) {
                 return Diagnostic::error(StatusCode::InvalidArgument, "missing behavioral C CSC slot");
@@ -1012,7 +1054,33 @@ public:
         ExprEvalResult eval{};
         if (auto d = expr_.evaluate(ctx.x, ctx.time_s, eval); !d.ok()) return d;
 
-        if (is_capacitance_) {
+        if (is_flux_) {
+            /* Flux-conserving L1 p n Flux={expr}: F_br = v_p - v_n, Q_br = -Phi(x), exact dQ/dx. */
+            const double i_l = ctx.x[br_->value];
+            const double v_pn = node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_);
+            if (!stamp_f_opt(t, p_, i_l) || !stamp_f_opt(t, n_, -i_l) || !t.add_f(*br_, v_pn) ||
+                !stamp_df_opt(t, p_br_, 1.0) || !stamp_df_opt(t, n_br_, -1.0) ||
+                !stamp_df_opt(t, br_p_, 1.0) || !stamp_df_opt(t, br_n_, -1.0) ||
+                !t.add_q(*br_, -eval.value)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "behavioral Flux inductor stamp failed");
+            }
+            for (std::size_t k = 0; k < eval.partials.size(); ++k) {
+                if (!stamp_dq_opt(t, br_ref_slots_[k], -eval.partials[k])) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "behavioral Flux Jacobian stamp failed");
+                }
+            }
+        } else if (is_inductance_) {
+            /* Incremental nonlinear inductor L1 p n L={expr}: Q_br = -L(x)*i_L, dQ_br/di_L = -L(x). */
+            const double i_l = ctx.x[br_->value];
+            const double v_pn = node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_);
+            const double l_val = eval.value;
+            if (!stamp_f_opt(t, p_, i_l) || !stamp_f_opt(t, n_, -i_l) || !t.add_f(*br_, v_pn) ||
+                !stamp_df_opt(t, p_br_, 1.0) || !stamp_df_opt(t, n_br_, -1.0) ||
+                !stamp_df_opt(t, br_p_, 1.0) || !stamp_df_opt(t, br_n_, -1.0) ||
+                !t.add_q(*br_, -l_val * i_l) || !stamp_dq_opt(t, br_br_, -l_val)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "behavioral L inductor stamp failed");
+            }
+        } else if (is_capacitance_) {
             /* ngspice / SKY130 / IHP SG13G2 C='expr': incremental capacitance C(x) in AC/TRAN. */
             const double c_val = eval.value;
             const double v_pn = node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_);
@@ -1069,9 +1137,489 @@ private:
     bool is_voltage_;
     bool is_charge_;
     bool is_capacitance_;
+    bool is_flux_;
+    bool is_inductance_;
     CompiledExpr expr_;
-    std::optional<SlotId> p_br_, n_br_, br_p_, br_n_;
+    std::optional<SlotId> p_br_, n_br_, br_p_, br_n_, br_br_;
     std::optional<SlotId> pp_, pn_, np_, nn_;
+    std::vector<std::optional<SlotId>> br_ref_slots_;
+    std::vector<std::optional<SlotId>> p_ref_slots_;
+    std::vector<std::optional<SlotId>> n_ref_slots_;
+};
+
+/*
+ * Complex Laplace s-domain expression evaluator supporting +, -, *, /, ^, **, parentheses,
+ * variables (s, pi, j, i, w, omega, f, freq), SPICE numeric suffixes, and complex functions.
+ */
+struct ComplexLaplaceParser {
+    std::string_view src;
+    std::size_t pos{0};
+    std::complex<double> s{0.0, 0.0};
+    bool ok{true};
+
+    void skip_ws() noexcept {
+        while (pos < src.size() && std::isspace(static_cast<unsigned char>(src[pos]))) ++pos;
+    }
+
+    bool match_char(char c) noexcept {
+        skip_ws();
+        if (pos < src.size() && src[pos] == c) {
+            ++pos;
+            return true;
+        }
+        return false;
+    }
+
+    std::complex<double> parse_expr() noexcept {
+        auto lhs = parse_term();
+        while (ok) {
+            skip_ws();
+            if (pos < src.size() && src[pos] == '+') {
+                ++pos;
+                lhs += parse_term();
+            } else if (pos < src.size() && src[pos] == '-') {
+                ++pos;
+                lhs -= parse_term();
+            } else {
+                break;
+            }
+        }
+        return lhs;
+    }
+
+    std::complex<double> parse_term() noexcept {
+        auto lhs = parse_unary();
+        while (ok) {
+            skip_ws();
+            if (pos < src.size() && src[pos] == '*' &&
+                !(pos + 1u < src.size() && src[pos + 1u] == '*')) {
+                ++pos;
+                lhs *= parse_unary();
+            } else if (pos < src.size() && src[pos] == '/') {
+                ++pos;
+                const auto rhs = parse_unary();
+                if (std::abs(rhs) == 0.0) {
+                    ok = false;
+                    return {0.0, 0.0};
+                }
+                lhs /= rhs;
+            } else {
+                break;
+            }
+        }
+        return lhs;
+    }
+
+    std::complex<double> parse_unary() noexcept {
+        skip_ws();
+        if (pos < src.size() && src[pos] == '+') {
+            ++pos;
+            return parse_unary();
+        }
+        if (pos < src.size() && src[pos] == '-') {
+            ++pos;
+            return -parse_unary();
+        }
+        return parse_power();
+    }
+
+    std::complex<double> parse_power() noexcept {
+        auto base = parse_primary();
+        skip_ws();
+        if (pos < src.size() && src[pos] == '^') {
+            ++pos;
+            const auto exp_v = parse_unary();
+            return std::pow(base, exp_v);
+        }
+        if (pos + 1u < src.size() && src[pos] == '*' && src[pos + 1u] == '*') {
+            pos += 2u;
+            const auto exp_v = parse_unary();
+            return std::pow(base, exp_v);
+        }
+        return base;
+    }
+
+    std::complex<double> parse_primary() noexcept {
+        skip_ws();
+        if (pos >= src.size()) {
+            ok = false;
+            return {0.0, 0.0};
+        }
+        if (src[pos] == '(') {
+            ++pos;
+            const auto v = parse_expr();
+            if (!match_char(')')) {
+                ok = false;
+                return {0.0, 0.0};
+            }
+            return v;
+        }
+        const unsigned char ch = static_cast<unsigned char>(src[pos]);
+        if (std::isdigit(ch) || ch == '.') {
+            const std::size_t start = pos;
+            while (pos < src.size() && std::isdigit(static_cast<unsigned char>(src[pos]))) ++pos;
+            if (pos < src.size() && src[pos] == '.') {
+                ++pos;
+                while (pos < src.size() && std::isdigit(static_cast<unsigned char>(src[pos]))) ++pos;
+            }
+            if (pos < src.size() && (src[pos] == 'e' || src[pos] == 'E')) {
+                const std::size_t ep = pos + 1u;
+                std::size_t p2 = ep;
+                if (p2 < src.size() && (src[p2] == '+' || src[p2] == '-')) ++p2;
+                if (p2 < src.size() && std::isdigit(static_cast<unsigned char>(src[p2]))) {
+                    pos = p2;
+                    while (pos < src.size() && std::isdigit(static_cast<unsigned char>(src[pos]))) ++pos;
+                }
+            }
+            double val = 0.0;
+            try {
+                val = std::stod(std::string(src.substr(start, pos - start)));
+            } catch (...) {
+                ok = false;
+                return {0.0, 0.0};
+            }
+            if (pos < src.size() && std::isalpha(static_cast<unsigned char>(src[pos]))) {
+                const std::size_t suf_start = pos;
+                while (pos < src.size() && std::isalpha(static_cast<unsigned char>(src[pos]))) ++pos;
+                std::string suf;
+                suf.reserve(pos - suf_start);
+                for (std::size_t i = suf_start; i < pos; ++i) {
+                    suf.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(src[i]))));
+                }
+                if (suf.rfind("meg", 0) == 0) val *= 1.0e6;
+                else if (suf.rfind("mil", 0) == 0) val *= 25.4e-6;
+                else if (suf[0] == 't') val *= 1.0e12;
+                else if (suf[0] == 'g') val *= 1.0e9;
+                else if (suf[0] == 'k') val *= 1.0e3;
+                else if (suf[0] == 'm') val *= 1.0e-3;
+                else if (suf[0] == 'u') val *= 1.0e-6;
+                else if (suf[0] == 'n') val *= 1.0e-9;
+                else if (suf[0] == 'p') val *= 1.0e-12;
+                else if (suf[0] == 'f') val *= 1.0e-15;
+            }
+            return {val, 0.0};
+        }
+        if (std::isalpha(ch) || ch == '_') {
+            const std::size_t start = pos;
+            while (pos < src.size() &&
+                   (std::isalnum(static_cast<unsigned char>(src[pos])) || src[pos] == '_')) {
+                ++pos;
+            }
+            std::string ident;
+            ident.reserve(pos - start);
+            for (std::size_t i = start; i < pos; ++i) {
+                ident.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(src[i]))));
+            }
+            skip_ws();
+            if (pos < src.size() && src[pos] == '(') {
+                ++pos;
+                const auto a = parse_expr();
+                std::complex<double> b{0.0, 0.0};
+                bool has_b = false;
+                if (match_char(',')) {
+                    has_b = true;
+                    b = parse_expr();
+                }
+                if (!match_char(')')) {
+                    ok = false;
+                    return {0.0, 0.0};
+                }
+                if (ident == "sqrt") return std::sqrt(a);
+                if (ident == "exp") return std::exp(a);
+                if (ident == "log" || ident == "ln") return std::log(a);
+                if (ident == "log10") return std::log(a) / std::log(10.0);
+                if (ident == "sin") return std::sin(a);
+                if (ident == "cos") return std::cos(a);
+                if (ident == "tan") return std::tan(a);
+                if (ident == "sinh") return std::sinh(a);
+                if (ident == "cosh") return std::cosh(a);
+                if (ident == "tanh") return std::tanh(a);
+                if (ident == "abs") return {std::abs(a), 0.0};
+                if (ident == "pow" && has_b) return std::pow(a, b);
+                ok = false;
+                return {0.0, 0.0};
+            }
+            if (ident == "s") return s;
+            if (ident == "pi") return {std::numbers::pi, 0.0};
+            if (ident == "j" || ident == "i") return {0.0, 1.0};
+            if (ident == "w" || ident == "omega") return {s.imag(), 0.0};
+            if (ident == "f" || ident == "freq") return {s.imag() / (2.0 * std::numbers::pi), 0.0};
+            ok = false;
+            return {0.0, 0.0};
+        }
+        ok = false;
+        return {0.0, 0.0};
+    }
+};
+
+bool eval_complex_laplace_expr(
+    std::string_view expr,
+    std::complex<double> s,
+    std::complex<double>& out) noexcept {
+    ComplexLaplaceParser p{expr, 0, s, true};
+    const auto val = p.parse_expr();
+    p.skip_ws();
+    if (!p.ok || p.pos != expr.size() || !std::isfinite(val.real()) || !std::isfinite(val.imag())) {
+        return false;
+    }
+    out = val;
+    return true;
+}
+
+/*
+ * 12b. Frequency-Domain Behavioral Dependent Source (E/G LAPLACE and FREQ).
+ * Stamps exact DC gain H(0) in DC/OP and overlays exact complex H(j*omega) in AC/SP/STB.
+ */
+class LaplaceSourceDevice final : public Device {
+public:
+    LaplaceSourceDevice(
+        std::optional<UnknownId> p,
+        std::optional<UnknownId> n,
+        std::optional<UnknownId> cp,
+        std::optional<UnknownId> cn,
+        std::optional<UnknownId> br,
+        core::LaplaceSourceSpec spec,
+        std::optional<CompiledExpr> ctrl_expr,
+        double dc_gain)
+        : p_(p),
+          n_(n),
+          cp_(cp),
+          cn_(cn),
+          br_(br),
+          spec_(std::move(spec)),
+          ctrl_expr_(std::move(ctrl_expr)),
+          dc_gain_(dc_gain) {
+        desc_.kind_id = spec_.is_freq_table
+                            ? (spec_.is_voltage ? "spice.freq_e" : "spice.freq_g")
+                            : (spec_.is_voltage ? "spice.laplace_e" : "spice.laplace_g");
+        desc_.display_name = spec_.is_freq_table ? "Frequency-Table Source" : "Laplace Transfer Source";
+        desc_.pins = {{"p", "positive"}, {"n", "negative"}};
+        if (ctrl_expr_.has_value()) {
+            last_ctrl_partials_.assign(ctrl_expr_->referenced_unknowns().size(), 0.0);
+        }
+    }
+
+    static void record_stencil(
+        CoordList& coords,
+        std::optional<UnknownId> p,
+        std::optional<UnknownId> n,
+        std::optional<UnknownId> cp,
+        std::optional<UnknownId> cn,
+        std::optional<UnknownId> br,
+        bool is_voltage,
+        const std::optional<CompiledExpr>& ctrl_expr) {
+        if (is_voltage) {
+            add_if_present(coords, p, br);
+            add_if_present(coords, n, br);
+            add_if_present(coords, br, p);
+            add_if_present(coords, br, n);
+            if (ctrl_expr.has_value()) {
+                for (UnknownId u : ctrl_expr->referenced_unknowns()) {
+                    add_if_present(coords, br, u);
+                }
+            } else {
+                add_if_present(coords, br, cp);
+                add_if_present(coords, br, cn);
+            }
+        } else {
+            if (ctrl_expr.has_value()) {
+                for (UnknownId u : ctrl_expr->referenced_unknowns()) {
+                    add_if_present(coords, p, u);
+                    add_if_present(coords, n, u);
+                }
+            } else {
+                add_if_present(coords, p, cp);
+                add_if_present(coords, p, cn);
+                add_if_present(coords, n, cp);
+                add_if_present(coords, n, cn);
+            }
+        }
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        if (spec_.is_voltage) {
+            if (!bind_optional(pat, p_, br_, p_br_) || !bind_optional(pat, n_, br_, n_br_) ||
+                !bind_optional(pat, br_, p_, br_p_) || !bind_optional(pat, br_, n_, br_n_)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing LAPLACE/FREQ E CSC slot");
+            }
+            if (ctrl_expr_.has_value()) {
+                const auto& refs = ctrl_expr_->referenced_unknowns();
+                br_ref_slots_.resize(refs.size());
+                for (std::size_t k = 0; k < refs.size(); ++k) {
+                    if (!bind_optional(pat, br_, refs[k], br_ref_slots_[k])) {
+                        return Diagnostic::error(StatusCode::InvalidArgument, "missing LAPLACE/FREQ E ref CSC slot");
+                    }
+                }
+            } else {
+                if (!bind_optional(pat, br_, cp_, br_cp_) || !bind_optional(pat, br_, cn_, br_cn_)) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing LAPLACE/FREQ E ctrl CSC slot");
+                }
+            }
+        } else {
+            if (ctrl_expr_.has_value()) {
+                const auto& refs = ctrl_expr_->referenced_unknowns();
+                p_ref_slots_.resize(refs.size());
+                n_ref_slots_.resize(refs.size());
+                for (std::size_t k = 0; k < refs.size(); ++k) {
+                    if (!bind_optional(pat, p_, refs[k], p_ref_slots_[k]) ||
+                        !bind_optional(pat, n_, refs[k], n_ref_slots_[k])) {
+                        return Diagnostic::error(StatusCode::InvalidArgument, "missing LAPLACE/FREQ G ref CSC slot");
+                    }
+                }
+            } else {
+                if (!bind_optional(pat, p_, cp_, p_cp_) || !bind_optional(pat, p_, cn_, p_cn_) ||
+                    !bind_optional(pat, n_, cp_, n_cp_) || !bind_optional(pat, n_, cn_, n_cn_)) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing LAPLACE/FREQ G ctrl CSC slot");
+                }
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        double u_val = 0.0;
+        if (ctrl_expr_.has_value()) {
+            ExprEvalResult eval{};
+            if (auto d = ctrl_expr_->evaluate(ctx.x, ctx.time_s, eval); !d.ok()) return d;
+            u_val = eval.value;
+            last_ctrl_partials_ = eval.partials;
+        } else {
+            u_val = node_voltage(ctx.x, cp_) - node_voltage(ctx.x, cn_);
+        }
+
+        if (spec_.is_voltage) {
+            const double i_b = ctx.x[br_->value];
+            const double f_br = (node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_)) - dc_gain_ * u_val;
+            if (!stamp_f_opt(t, p_, i_b) || !stamp_f_opt(t, n_, -i_b) || !t.add_f(*br_, f_br) ||
+                !stamp_df_opt(t, p_br_, 1.0) || !stamp_df_opt(t, n_br_, -1.0) ||
+                !stamp_df_opt(t, br_p_, 1.0) || !stamp_df_opt(t, br_n_, -1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "LAPLACE/FREQ E stamp failed");
+            }
+            if (ctrl_expr_.has_value()) {
+                for (std::size_t k = 0; k < last_ctrl_partials_.size(); ++k) {
+                    if (!stamp_df_opt(t, br_ref_slots_[k], -dc_gain_ * last_ctrl_partials_[k])) {
+                        return Diagnostic::error(StatusCode::NumericalFailure, "LAPLACE/FREQ E ref stamp failed");
+                    }
+                }
+            } else {
+                if (!stamp_df_opt(t, br_cp_, -dc_gain_) || !stamp_df_opt(t, br_cn_, dc_gain_)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "LAPLACE/FREQ E ctrl stamp failed");
+                }
+            }
+        } else {
+            const double i_out = dc_gain_ * u_val;
+            if (!stamp_f_opt(t, p_, i_out) || !stamp_f_opt(t, n_, -i_out)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "LAPLACE/FREQ G stamp failed");
+            }
+            if (ctrl_expr_.has_value()) {
+                for (std::size_t k = 0; k < last_ctrl_partials_.size(); ++k) {
+                    if (!stamp_df_opt(t, p_ref_slots_[k], dc_gain_ * last_ctrl_partials_[k]) ||
+                        !stamp_df_opt(t, n_ref_slots_[k], -dc_gain_ * last_ctrl_partials_[k])) {
+                        return Diagnostic::error(StatusCode::NumericalFailure, "LAPLACE/FREQ G ref stamp failed");
+                    }
+                }
+            } else {
+                if (!stamp_df_opt(t, p_cp_, dc_gain_) || !stamp_df_opt(t, p_cn_, -dc_gain_) ||
+                    !stamp_df_opt(t, n_cp_, -dc_gain_) || !stamp_df_opt(t, n_cn_, dc_gain_)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "LAPLACE/FREQ G ctrl stamp failed");
+                }
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    static std::complex<double> eval_freq_table_at(
+        const core::LaplaceSourceSpec& spec,
+        double freq_hz) noexcept {
+        const auto& pts = spec.freq_points;
+        if (pts.empty()) return {0.0, 0.0};
+        auto to_complex = [&](double v1, double v2) -> std::complex<double> {
+            constexpr double kDegToRad = std::numbers::pi / 180.0;
+            if (spec.freq_format == core::FreqTableFormat::DbDeg) {
+                return std::polar(std::pow(10.0, v1 / 20.0), v2 * kDegToRad);
+            }
+            if (spec.freq_format == core::FreqTableFormat::MagDeg) {
+                return std::polar(v1, v2 * kDegToRad);
+            }
+            return {v1, v2};
+        };
+        if (freq_hz <= pts.front().freq_hz) return to_complex(pts.front().val1, pts.front().val2);
+        if (freq_hz >= pts.back().freq_hz) return to_complex(pts.back().val1, pts.back().val2);
+        for (std::size_t i = 1; i < pts.size(); ++i) {
+            const auto& a = pts[i - 1];
+            const auto& b = pts[i];
+            if (freq_hz <= b.freq_hz) {
+                const double t = (a.freq_hz > 0.0 && b.freq_hz > a.freq_hz)
+                                     ? (std::log(freq_hz / a.freq_hz) / std::log(b.freq_hz / a.freq_hz))
+                                     : ((b.freq_hz > a.freq_hz) ? ((freq_hz - a.freq_hz) / (b.freq_hz - a.freq_hz))
+                                                                : 0.0);
+                const double v1 = a.val1 + (b.val1 - a.val1) * t;
+                const double v2 = a.val2 + (b.val2 - a.val2) * t;
+                return to_complex(v1, v2);
+            }
+        }
+        return to_complex(pts.back().val1, pts.back().val2);
+    }
+
+    /* Overlay exact complex delta (H(j*omega) - H(0)) into the AC MNA matrix. */
+    void overwrite_ac_matrix(
+        double omega,
+        std::span<std::complex<double>> a_vals,
+        std::span<const std::size_t> slot_remap) const noexcept {
+        std::complex<double> h_val{dc_gain_, 0.0};
+        if (spec_.is_freq_table) {
+            const double freq_hz = omega / (2.0 * std::numbers::pi);
+            h_val = eval_freq_table_at(spec_, freq_hz);
+        } else {
+            std::complex<double> out{};
+            if (eval_complex_laplace_expr(spec_.laplace_expression, {0.0, omega}, out)) {
+                h_val = out;
+            }
+        }
+        const std::complex<double> dh = h_val - std::complex<double>{dc_gain_, 0.0};
+        auto add_slot = [&](std::optional<SlotId> s, std::complex<double> v) {
+            if (!s.has_value()) return;
+            const std::size_t idx = slot_remap.empty() ? s->value : slot_remap[s->value];
+            if (idx < a_vals.size()) a_vals[idx] += v;
+        };
+        if (spec_.is_voltage) {
+            if (ctrl_expr_.has_value()) {
+                for (std::size_t k = 0; k < last_ctrl_partials_.size(); ++k) {
+                    add_slot(br_ref_slots_[k], -dh * last_ctrl_partials_[k]);
+                }
+            } else {
+                add_slot(br_cp_, -dh);
+                add_slot(br_cn_, dh);
+            }
+        } else {
+            if (ctrl_expr_.has_value()) {
+                for (std::size_t k = 0; k < last_ctrl_partials_.size(); ++k) {
+                    add_slot(p_ref_slots_[k], dh * last_ctrl_partials_[k]);
+                    add_slot(n_ref_slots_[k], -dh * last_ctrl_partials_[k]);
+                }
+            } else {
+                add_slot(p_cp_, dh);
+                add_slot(p_cn_, -dh);
+                add_slot(n_cp_, -dh);
+                add_slot(n_cn_, dh);
+            }
+        }
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> p_, n_, cp_, cn_, br_;
+    core::LaplaceSourceSpec spec_;
+    std::optional<CompiledExpr> ctrl_expr_;
+    double dc_gain_{0.0};
+    mutable std::vector<double> last_ctrl_partials_;
+    std::optional<SlotId> p_br_, n_br_, br_p_, br_n_, br_cp_, br_cn_;
+    std::optional<SlotId> p_cp_, p_cn_, n_cp_, n_cn_;
     std::vector<std::optional<SlotId>> br_ref_slots_;
     std::vector<std::optional<SlotId>> p_ref_slots_;
     std::vector<std::optional<SlotId>> n_ref_slots_;
@@ -1894,6 +2442,11 @@ void CompiledPlan::overwrite_frequency_dependent_ac(
             tl->overwrite_ac_matrix(omega, a_vals, slot_remap);
         }
     }
+    for (std::size_t idx : laplace_device_indices) {
+        if (const auto* lp = dynamic_cast<const LaplaceSourceDevice*>(devices[idx].get())) {
+            lp->overwrite_ac_matrix(omega, a_vals, slot_remap);
+        }
+    }
 }
 
 Diagnostic compile_circuit(
@@ -1927,6 +2480,9 @@ Diagnostic compile_circuit(
     std::unordered_map<std::string, ThreeIntNodes> bjt_int_nodes;
     std::unordered_map<std::string, ThreeIntNodes> vdmos_int_nodes;
     std::unordered_map<std::string, ThreeIntNodes> mesfet_int_nodes;
+    std::unordered_map<std::string, ThreeIntNodes> mosfet_int_nodes;
+    std::unordered_map<std::string, ThreeIntNodes> jfet_int_nodes;
+    std::unordered_map<std::string, std::optional<UnknownId>> igbt_q_nodes;
     std::unordered_map<std::string, double> inductor_henries;
 
     auto alloc_internal_node = [&](const std::string& elem_id, const std::string& suffix) -> UnknownId {
@@ -2023,25 +2579,48 @@ Diagnostic compile_circuit(
             if (z->rd_ohms > 0.0) tin.n0 = alloc_internal_node(z->id, "di");
             if (z->rs_ohms > 0.0) tin.n1 = alloc_internal_node(z->id, "si");
             mesfet_int_nodes.emplace(z->id, tin);
+        } else if (const auto* m = std::get_if<core::MosfetSpec>(&elem)) {
+            plan.has_nonlinear = true;
+            ThreeIntNodes tin{};
+            if (m->rd_ohms > 0.0) tin.n0 = alloc_internal_node(m->id, "di");
+            if (m->rs_ohms > 0.0) tin.n1 = alloc_internal_node(m->id, "si");
+            mosfet_int_nodes.emplace(m->id, tin);
+        } else if (const auto* j = std::get_if<core::JfetSpec>(&elem)) {
+            plan.has_nonlinear = true;
+            ThreeIntNodes tin{};
+            if (j->rd_ohms > 0.0) tin.n0 = alloc_internal_node(j->id, "di");
+            if (j->rs_ohms > 0.0) tin.n1 = alloc_internal_node(j->id, "si");
+            jfet_int_nodes.emplace(j->id, tin);
+        } else if (const auto* ig = std::get_if<core::IgbtSpec>(&elem)) {
+            plan.has_nonlinear = true;
+            std::optional<UnknownId> qn;
+            if (ig->tau_s > 0.0 && ig->beta_pnp > 0.0) {
+                qn = alloc_internal_node(ig->id, "qtail");
+            }
+            igbt_q_nodes.emplace(ig->id, qn);
+        } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
+            if (!ls->ctrl_expression.empty()) plan.has_nonlinear = true;
         } else if (std::holds_alternative<core::BehavioralSourceSpec>(elem) ||
                    std::holds_alternative<core::SwitchSpec>(elem) ||
                    std::holds_alternative<core::CurrentSwitchSpec>(elem) ||
-                   std::holds_alternative<core::MosfetSpec>(elem) ||
-                   std::holds_alternative<core::JfetSpec>(elem) ||
                    std::holds_alternative<core::SaturableCoreSpec>(elem)) {
             plan.has_nonlinear = true;
         }
     }
     plan.node_unknown_count = plan.signals.size();
 
-    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, and voltage B_v. */
+    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, Laplace E, and B_v/Flux/L. */
     for (const auto& elem : circuit.elements) {
         bool has_branch = std::holds_alternative<core::VoltageSourceSpec>(elem) ||
                           std::holds_alternative<core::InductorSpec>(elem) ||
                           std::holds_alternative<core::SaturableCoreSpec>(elem) ||
                           std::holds_alternative<core::VcvsSpec>(elem) ||
                           std::holds_alternative<core::CcvsSpec>(elem);
-        if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem); b != nullptr && b->is_voltage) {
+        if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem);
+            b != nullptr && (b->is_voltage || b->is_flux || b->is_inductance)) {
+            has_branch = true;
+        }
+        if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem); ls != nullptr && ls->is_voltage) {
             has_branch = true;
         }
         if (has_branch) {
@@ -2176,11 +2755,49 @@ Diagnostic compile_circuit(
             auto p = CompiledPlan::node_unknown(b->p);
             auto n = CompiledPlan::node_unknown(b->n);
             std::optional<UnknownId> br;
-            if (b->is_voltage) br = plan.branch_unknowns.at(b->id);
+            if (b->is_voltage || b->is_flux || b->is_inductance) br = plan.branch_unknowns.at(b->id);
             BehavioralSourceDevice::record_stencil(
-                coords, p, n, br, b->is_voltage, expr, b->is_charge, b->is_capacitance);
+                coords, p, n, br, b->is_voltage, expr, b->is_charge, b->is_capacitance, b->is_flux, b->is_inductance);
             plan.devices.push_back(std::make_unique<BehavioralSourceDevice>(
-                p, n, br, b->is_voltage, std::move(expr), b->is_charge, b->is_capacitance));
+                p, n, br, b->is_voltage, std::move(expr), b->is_charge, b->is_capacitance, b->is_flux, b->is_inductance));
+        } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
+            std::optional<CompiledExpr> ctrl_expr;
+            if (!ls->ctrl_expression.empty()) {
+                CompiledExpr compiled{};
+                if (auto d = CompiledExpr::compile(ls->ctrl_expression, resolve_node, resolve_branch, compiled);
+                    !d.ok()) {
+                    return d;
+                }
+                ctrl_expr = std::move(compiled);
+            }
+            double dc_gain = 0.0;
+            if (ls->is_freq_table) {
+                dc_gain = LaplaceSourceDevice::eval_freq_table_at(*ls, 0.0).real();
+            } else {
+                std::complex<double> test_val{};
+                if (!eval_complex_laplace_expr(ls->laplace_expression, {0.0, 1.0}, test_val)) {
+                    return Diagnostic::error(
+                        StatusCode::InvalidArgument,
+                        "invalid LAPLACE transfer expression '" + ls->laplace_expression + "'",
+                        ls->id);
+                }
+                std::complex<double> dc_val{};
+                if (eval_complex_laplace_expr(ls->laplace_expression, {0.0, 0.0}, dc_val)) {
+                    dc_gain = dc_val.real();
+                } else if (eval_complex_laplace_expr(ls->laplace_expression, {1.0e-12, 0.0}, dc_val)) {
+                    dc_gain = std::clamp(dc_val.real(), -1.0e12, 1.0e12);
+                }
+            }
+            auto p = CompiledPlan::node_unknown(ls->p);
+            auto n = CompiledPlan::node_unknown(ls->n);
+            auto cp = CompiledPlan::node_unknown(ls->cp);
+            auto cn = CompiledPlan::node_unknown(ls->cn);
+            std::optional<UnknownId> br;
+            if (ls->is_voltage) br = plan.branch_unknowns.at(ls->id);
+            LaplaceSourceDevice::record_stencil(coords, p, n, cp, cn, br, ls->is_voltage, ctrl_expr);
+            plan.laplace_device_indices.push_back(plan.devices.size());
+            plan.devices.push_back(std::make_unique<LaplaceSourceDevice>(
+                p, n, cp, cn, br, *ls, std::move(ctrl_expr), dc_gain));
         } else if (const auto* sw = std::get_if<core::SwitchSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(sw->p);
             auto n = CompiledPlan::node_unknown(sw->n);
@@ -2210,8 +2827,9 @@ Diagnostic compile_circuit(
             auto mg = CompiledPlan::node_unknown(m->g);
             auto ms = CompiledPlan::node_unknown(m->s);
             auto mb = CompiledPlan::node_unknown(m->b);
-            record_mosfet_stencil(coords, md, mg, ms, mb);
-            plan.devices.push_back(create_mosfet_device(md, mg, ms, mb, *m));
+            const auto& tin = mosfet_int_nodes.at(m->id);
+            record_mosfet_stencil(coords, md, mg, ms, mb, tin.n0, tin.n1);
+            plan.devices.push_back(create_mosfet_device(md, mg, ms, mb, *m, tin.n0, tin.n1));
         } else if (const auto* vm = std::get_if<core::VdmosSpec>(&elem)) {
             auto md = CompiledPlan::node_unknown(vm->d);
             auto mg = CompiledPlan::node_unknown(vm->g);
@@ -2231,8 +2849,16 @@ Diagnostic compile_circuit(
             auto jd = CompiledPlan::node_unknown(j->d);
             auto jg = CompiledPlan::node_unknown(j->g);
             auto js = CompiledPlan::node_unknown(j->s);
-            record_jfet_stencil(coords, jd, jg, js);
-            plan.devices.push_back(create_jfet_device(jd, jg, js, *j));
+            const auto& tin = jfet_int_nodes.at(j->id);
+            record_jfet_stencil(coords, jd, jg, js, tin.n0, tin.n1);
+            plan.devices.push_back(create_jfet_device(jd, jg, js, *j, tin.n0, tin.n1));
+        } else if (const auto* ig = std::get_if<core::IgbtSpec>(&elem)) {
+            auto ic = CompiledPlan::node_unknown(ig->c);
+            auto ig_g = CompiledPlan::node_unknown(ig->g);
+            auto ie = CompiledPlan::node_unknown(ig->e);
+            const auto qn = igbt_q_nodes.at(ig->id);
+            record_igbt_stencil(coords, ic, ig_g, ie, qn);
+            plan.devices.push_back(create_igbt_device(ic, ig_g, ie, *ig, qn));
         } else if (const auto* z = std::get_if<core::MesfetSpec>(&elem)) {
             auto zd = CompiledPlan::node_unknown(z->d);
             auto zg = CompiledPlan::node_unknown(z->g);

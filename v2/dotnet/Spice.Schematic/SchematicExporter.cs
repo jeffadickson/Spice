@@ -208,6 +208,12 @@ public static class SchematicExporter
                     sb.AppendLine($"{dev.Id} ({dev.PinConnections["d"]} {dev.PinConnections["g"]} {dev.PinConnections["s"]}) {mname} area={Fmt(dev.Parameters.GetValueOrDefault("area", 1.0))}");
                     break;
                 }
+                case "spice.igbt":
+                {
+                    var mname = string.IsNullOrWhiteSpace(dev.ModelName) ? $"IGBT_{dev.Id}" : dev.ModelName;
+                    sb.AppendLine($"{dev.Id} ({dev.PinConnections["c"]} {dev.PinConnections["g"]} {dev.PinConnections["e"]}) {mname} area={Fmt(dev.Parameters.GetValueOrDefault("area", 1.0))}");
+                    break;
+                }
                 case "spice.switch":
                 {
                     var mname = string.IsNullOrWhiteSpace(dev.ModelName) ? $"SW_{dev.Id}" : dev.ModelName;

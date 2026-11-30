@@ -77,6 +77,8 @@ struct CompiledPlan {
     std::unordered_map<std::string, std::size_t> source_device_indices;
     /* Indices into `devices` for lossless transmission lines. */
     std::vector<std::size_t> tline_device_indices;
+    /* Indices into `devices` for frequency-domain LAPLACE/FREQ behavioral sources. */
+    std::vector<std::size_t> laplace_device_indices;
 };
 
 /* Compile a Circuit into a pre-bound CompiledPlan with validated CSC sparsity. */

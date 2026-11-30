@@ -172,6 +172,23 @@ public static class SpiceNetlistEmitter
                     sb.AppendLine($"{EnsurePrefix(dev.Id, 'Z')} {dev.PinConnections["d"]} {dev.PinConnections["g"]} {dev.PinConnections["s"]} {modelName} {Fmt(area)}");
                     break;
                 }
+                case "spice.igbt":
+                {
+                    var modelName = string.IsNullOrWhiteSpace(dev.ModelName) ? $"IGBT_{dev.Id}" : dev.ModelName;
+                    if (emittedModels.Add(modelName))
+                    {
+                        var vt = dev.Parameters.GetValueOrDefault("vt_volts", 4.5);
+                        var kp = dev.Parameters.GetValueOrDefault("kp_a_per_v2", 4.0);
+                        var vceKnee = dev.Parameters.GetValueOrDefault("vce_knee_volts", 0.8);
+                        var rcOn = dev.Parameters.GetValueOrDefault("rc_on_ohms", 0.03);
+                        var betaPnp = dev.Parameters.GetValueOrDefault("beta_pnp", 0.8);
+                        var tau = dev.Parameters.GetValueOrDefault("tau_s", 2e-7);
+                        sb.AppendLine($".MODEL {modelName} NIGBT(VT={Fmt(vt)} KP={Fmt(kp)} VCE_KNEE={Fmt(vceKnee)} RC_ON={Fmt(rcOn)} BETA_PNP={Fmt(betaPnp)} TAU={Fmt(tau)})");
+                    }
+                    var area = dev.Parameters.GetValueOrDefault("area", 1.0);
+                    sb.AppendLine($"{EnsurePrefix(dev.Id, 'Z')} {dev.PinConnections["c"]} {dev.PinConnections["g"]} {dev.PinConnections["e"]} {modelName} {Fmt(area)}");
+                    break;
+                }
                 case "spice.switch":
                 {
                     var modelName = string.IsNullOrWhiteSpace(dev.ModelName) ? $"SW_{dev.Id}" : dev.ModelName;
