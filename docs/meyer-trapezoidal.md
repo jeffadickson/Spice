@@ -109,3 +109,10 @@ StrictDoc parsing and duplicate-UID checks: 161 documents, 725 unique UIDs.
 Full 202 regression: 52 agree, 44 execute without full qualification, two fail
 execution, 104 preparation refusals; source hashes stayed valid. The original
 frozen fifty remain 1 agree / 3 executed current disagreements / 46 refused.
+
+Subsequent bounded source-corner restart checkpoint:
+[docs/source-corner-restart.md](source-corner-restart.md). One authored depletion
+ramp improves from ten failed mapped points to full stock-ngspice agreement on
+both CPUs; it does not change the original-cohort count. Legacy power-current
+error is much smaller but still outside unchanged bounds. The general
+NUM-DISCONTINUOUS-CURRENT-OUTPUT-001 contract remains open.

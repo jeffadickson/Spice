@@ -568,6 +568,21 @@ pub fn run_observed(
         if accepted_midpoint.is_some() { midpoint_count += 1; }
         midpoint_history.push(accepted_midpoint);
         restart = breakpoint == Some(next);
+        // Endpoint LTE can be exactly zero even when a capacitive source
+        // current jumps at this corner. Establish outgoing BE history with a
+        // conservative physical step before ordinary adaptive growth resumes.
+        // This is a local restart policy, not a global dense-output guarantee.
+        // Only the qualified intrinsic-Meyer profile opts into this cap.
+        // Respect the authored adaptive floor and leave BE/fixed-grid policies
+        // unchanged. RSpice's conservative breakpoint policy also uses 0.005.
+        if restart && options.method == Method::Trapezoidal
+            && plan.mos1.iter().any(|mos| mos.model.oxide_farads > 0.) {
+            if let Some(adaptive) = &options.adaptive {
+                let restart_step = (0.005*h).max(adaptive.min_step_s);
+                proposed = proposed.min(restart_step);
+                tracing::debug!(time_s=next,next_step_s=proposed,"source_corner_restart_step_limited");
+            }
+        }
         state = accepted;
         old_rhs = new_rhs;
         time = next;

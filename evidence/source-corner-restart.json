@@ -1,0 +1,748 @@
+{
+  "title": "Intrinsic MOS1 conservative source-corner restart",
+  "tested_parent_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+  "artifact_root": "E:\\Artifacts\\Spice-corner-output-20261130T080801Z",
+  "engine": {
+    "incremental": false,
+    "profile": "release",
+    "sha256": "7c2e7c9cc529a0af6438c4ccb887b207f893ab051b523738282973aba765c1fe",
+    "features": [
+      "intel-opencl"
+    ],
+    "build_log": "release-scoped.log",
+    "path": "E:\\Artifacts\\Spice-corner-output-20261130T080801Z/engine-scoped.exe"
+  },
+  "source_hashes": {
+    "src/configured.rs": "e3a64b1601fe7836aeb4e360c69d852a8233b02d105308bc7eeffccd7fe22038",
+    "examples/mos1-depletion-charge-diagnostic.cir": "690b06c27269ef5e3226a78be7b7cc1061010eba0ad7a927c48cfdadd910795f",
+    "tests/meyer_trapezoidal.rs": "85a9e230f758477e15098c613382d2b41cee25a300d842a43b3aeb54340b9c28"
+  },
+  "requirement": {
+    "status": "Draft; bounded intrinsic-Meyer profile verified",
+    "uid": "NUM-SOURCE-CORNER-RESTART-001",
+    "implementation": "src/configured.rs",
+    "verification": "tests/meyer_trapezoidal.rs"
+  },
+  "dense_output_requirement": {
+    "status": "Open; first outgoing microinterval remains unresolved",
+    "uid": "NUM-DISCONTINUOUS-CURRENT-OUTPUT-001"
+  },
+  "runs": [
+    {
+      "summary_sha256": "aea1b8852ec101ab6b9c94cebd7b6fd4c9cea166b046bc04bfbf1e44d7f92e20",
+      "source_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+      "changed_paths": [],
+      "elapsed_seconds": 39.965813,
+      "provenance_valid": true,
+      "run": "three-final-faer",
+      "counts": [
+        {
+          "Name": "requested_executed_not_fully_qualified",
+          "Count": 3
+        }
+      ]
+    },
+    {
+      "summary_sha256": "a175fda0939219267711348c633b8f86165a266443cc10c8ae93a5abc16d811b",
+      "source_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+      "changed_paths": [],
+      "elapsed_seconds": 54.8190193,
+      "provenance_valid": true,
+      "run": "fifty-final-faer",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 1
+        },
+        {
+          "Name": "requested_executed_not_fully_qualified",
+          "Count": 3
+        },
+        {
+          "Name": "requested_preparation_refused",
+          "Count": 46
+        }
+      ]
+    },
+    {
+      "summary_sha256": "f68d1251b4f7015b43f4445e3e9a40416e6bda3ebe35ad014f4b364a440ceb9a",
+      "source_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+      "changed_paths": [],
+      "elapsed_seconds": 4.7408294,
+      "provenance_valid": true,
+      "run": "three-final-lu",
+      "counts": [
+        {
+          "Name": "requested_execution_failed",
+          "Count": 3
+        }
+      ]
+    },
+    {
+      "summary_sha256": "06ef932063d8ab74dc946d272b034d2de1292abfb988d2ce09b545b71db7a0d6",
+      "source_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+      "changed_paths": [],
+      "elapsed_seconds": 359.0911426,
+      "provenance_valid": true,
+      "run": "full202-final-faer",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 52
+        },
+        {
+          "Name": "requested_executed_not_fully_qualified",
+          "Count": 44
+        },
+        {
+          "Name": "requested_execution_failed",
+          "Count": 2
+        },
+        {
+          "Name": "requested_preparation_refused",
+          "Count": 104
+        }
+      ]
+    },
+    {
+      "summary_sha256": "8c4b61ee2c926d95d34dc682ca1a15fa7011a884b936bc98fdf81c36bf783d02",
+      "source_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+      "changed_paths": [],
+      "elapsed_seconds": 2.9266811,
+      "provenance_valid": true,
+      "run": "depletion-current-faer",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 1
+        }
+      ]
+    },
+    {
+      "summary_sha256": "f5002154b43f1dddd0d8d8d27037aba994e29ec388809c5266d363c7fe49570c",
+      "source_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+      "changed_paths": [],
+      "elapsed_seconds": 2.9255747,
+      "provenance_valid": true,
+      "run": "depletion-current-lu",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 1
+        }
+      ]
+    },
+    {
+      "summary_sha256": "3fc1d763aa7e6cc77554904adcb59aa8aac8e43748364a84d62495dec9a6c9f0",
+      "source_commit": "e8b4963f780755b7b9a983cb0e9074990e004c4e",
+      "changed_paths": [],
+      "elapsed_seconds": 1.7113836,
+      "provenance_valid": true,
+      "run": "depletion-current-e8b-baseline",
+      "counts": [
+        {
+          "Name": "requested_executed_not_fully_qualified",
+          "Count": 1
+        }
+      ]
+    }
+  ],
+  "original_gains": 0,
+  "frozen50": {
+    "executed_unqualified": 3,
+    "preparation_refused": 46,
+    "agreed": 1
+  },
+  "full202": {
+    "executed_unqualified": 44,
+    "preparation_refused": 104,
+    "execution_failed": 2,
+    "agreed": 52
+  },
+  "final_original_failures": [
+    {
+      "signals": [
+        {
+          "native_signal": "v(1)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.7763572531021055E-12,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(1a)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.7763572531021055E-12,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(2)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(3)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(4)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(6)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 7.743461144596777E-39,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VDS)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.774957614183426E-11,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VGS)",
+          "points": 50208,
+          "failed": 12,
+          "maximum_absolute_error": 7.152239291660992E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMOND)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.774957614183426E-11,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONS)",
+          "points": 50208,
+          "failed": 40,
+          "maximum_absolute_error": 8.096260780796234E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONG)",
+          "points": 50208,
+          "failed": 12,
+          "maximum_absolute_error": 7.152239291660992E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONB)",
+          "points": 50208,
+          "failed": 50,
+          "maximum_absolute_error": 1.2978499279604067E-06,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        }
+      ],
+      "native_points": 50208,
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_440_SON/bug440.cir"
+    },
+    {
+      "signals": [
+        {
+          "native_signal": "v(1)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.7763572531021055E-12,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(1a)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.7763572531021055E-12,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(2)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(3)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(4)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(6)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 7.743461144596777E-39,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VDS)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.774957614183426E-11,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VGS)",
+          "points": 50208,
+          "failed": 12,
+          "maximum_absolute_error": 7.152239291660992E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMOND)",
+          "points": 50208,
+          "failed": 0,
+          "maximum_absolute_error": 6.774957614183426E-11,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONS)",
+          "points": 50208,
+          "failed": 40,
+          "maximum_absolute_error": 8.096260780796234E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONG)",
+          "points": 50208,
+          "failed": 12,
+          "maximum_absolute_error": 7.152239291660992E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONB)",
+          "points": 50208,
+          "failed": 50,
+          "maximum_absolute_error": 1.2978499279604067E-06,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        }
+      ],
+      "native_points": 50208,
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmos1_trap.cir"
+    },
+    {
+      "signals": [
+        {
+          "native_signal": "v(1)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 5.082267939826579E-12,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(1a)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 5.082267939826579E-12,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(2)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(3)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(4)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "v(6)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 4.838256201281974E-40,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VDS)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 6.006616514939167E-11,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VGS)",
+          "points": 22108,
+          "failed": 6,
+          "maximum_absolute_error": 7.151975819378806E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMOND)",
+          "points": 22108,
+          "failed": 0,
+          "maximum_absolute_error": 6.006616514939167E-11,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONS)",
+          "points": 22108,
+          "failed": 20,
+          "maximum_absolute_error": 8.096260780796234E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONG)",
+          "points": 22108,
+          "failed": 6,
+          "maximum_absolute_error": 7.151975819378806E-07,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "native_signal": "i(VMONB)",
+          "points": 22108,
+          "failed": 25,
+          "maximum_absolute_error": 1.2978499279604067E-06,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        }
+      ],
+      "native_points": 22108,
+      "path": "tests/xyce/Netlists/POWER/power_nmos1_trap.cir"
+    }
+  ],
+  "analytical_red": {
+    "actual_amps": -1E-05,
+    "expected_amps": -0.0005,
+    "failed": 1,
+    "log": "corner-red.log",
+    "query_seconds": 1.01E-09,
+    "passed": 7
+  },
+  "focused_tests": {
+    "log": "scoped-green.log",
+    "property_cases": 8,
+    "failed": 0,
+    "seed": 2026113011,
+    "passed": 12
+  },
+  "broad_final": {
+    "aggregate_passed": 812,
+    "aggregate_ignored": 7,
+    "test_threads": 1,
+    "library_passed": 60,
+    "log": "core-final.log"
+  },
+  "coverage": {
+    "branches": null,
+    "limitations": [
+      "Stable Rust instrumentation provides no measured branch coverage.",
+      "Other tests and executable main are outside this run.",
+      "A named test can pin its own seed, overriding the environment seed; retain actual test replay configuration alongside this report."
+    ],
+    "files": [
+      {
+        "sha256": "6ebcdfc4afa2f4fbd8580832d44258ec7ea890fd7cc1909470e0b97c2c6f400c",
+        "lines": {
+          "count": 175,
+          "covered": 126,
+          "percent": 72
+        },
+        "file": "src/audit_configured.rs"
+      },
+      {
+        "sha256": "e3a64b1601fe7836aeb4e360c69d852a8233b02d105308bc7eeffccd7fe22038",
+        "lines": {
+          "count": 429,
+          "covered": 286,
+          "percent": 66.66666666666666
+        },
+        "file": "src/configured.rs"
+      },
+      {
+        "sha256": "f06ca1ea456d2f6c72d3aeffbb9fa99071e2f93c847df160f97ea1190d7db56a",
+        "lines": {
+          "count": 1169,
+          "covered": 534,
+          "percent": 45.68006843455945
+        },
+        "file": "src/newton.rs"
+      }
+    ],
+    "scope": "12 focused CPU tests; whole owned source files, not changed-line or cumulative global coverage"
+  },
+  "new_cap_mutations": {
+    "root": "corner-mutations",
+    "selected": 2,
+    "missed": 0,
+    "unattempted": 0,
+    "baseline": "12 integration tests after owned package invalidation",
+    "changes": [
+      "restart factor multiplication to division",
+      "positive oxide eligibility to nonnegative"
+    ],
+    "caught": 2
+  },
+  "older_voltage_mutant": {
+    "fresh_full_library_baseline": {
+      "cause": "adaptive rejection-event logging capture; numerical mutant not attempted",
+      "failed": 1,
+      "root": "clean-voltage-replay",
+      "passed": 59
+    },
+    "selected": "src/audit_configured.rs:193:39 p-minus-n to p-plus-n",
+    "limits": "Does not close logging-capture race or change initial native outcomes/frozen epoch",
+    "fresh_isolated_replay": {
+      "baseline_passed": 10,
+      "caught": 1,
+      "owned_package_invalidated": true,
+      "root": "isolated-voltage-replay"
+    }
+  },
+  "frozen_epoch_changed": false,
+  "rejected_broad_scope": {
+    "counts": "52agree/43executed-unqualified/3execution-failed/104refused",
+    "resolution": "narrowed cap to nonzero intrinsic MOS1; final baseline execution counts restored",
+    "regression": "mosmem nonlinear Newton line search",
+    "root": "full202-faer"
+  },
+  "lu_original_limit": {
+    "guard_relaxed": false,
+    "current": "three numerical/audit guard failures",
+    "current_power": "independent KCL2.37397262004696e-10A exceeds1.400000023735788e-10A",
+    "old_power_baseline": {
+      "baseline_source": "e8b4963, verified prior product executable",
+      "engine_sha256": "B61632FA54A50DF0A8EAADDACD1340FF1984F347EA75D7D6DA07676CD5FFD331",
+      "request_sha256": "581BE7E9EC22BE0F7228769A065472162F1BB90BD6C1150507632556EA1B75BC",
+      "exit": 2,
+      "timeout": false,
+      "status": "failed",
+      "complete": false,
+      "error": {
+        "code": "numerical_failure",
+        "message": "LU refinement did not meet componentwise backward error"
+      }
+    }
+  },
+  "minimal_authored_fixture": {
+    "counts": "OP+transient,8root signals,414native transient coordinates,3320mapped observable points/backend",
+    "old_e8b": "10failed coordinate-signal pairs; gate max1.1050060159009666e-6A",
+    "rspice_own_runner": "passed unchanged input,557ms",
+    "lu": "agreed",
+    "faer": "agreed",
+    "path": "examples/mos1-depletion-charge-diagnostic.cir",
+    "original_deck_gain": false
+  },
+  "rspice_originals": {
+    "limits": "Upstream own-runner status, not independently duplicated complete-signal comparison",
+    "power": "own runner passed",
+    "source_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "bug440": "native RAW unavailable after Cannot compute substitute",
+    "lead_nmos1": "FAILVALUE requires Xyce mode"
+  },
+  "diagnostics": {
+    "refined_tolerances": "Reference-only reltol1e-6/abstol1e-14/vntol1e-10 worsens many current differences; raw/comparison preserved. Not a gain or converged oracle.",
+    "first_remaining_mismatches": [
+      {
+        "signal": "i(vgs)",
+        "native_time": 1.003E-06,
+        "native_current": 0.006000700398494084,
+        "engine": 0.006001381365037988,
+        "error": 6.809665439033719E-07,
+        "tolerance": 6.011381365037988E-07
+      },
+      {
+        "signal": "i(vmonb)",
+        "native_time": 1.65063453836605E-09,
+        "native_current": -0.002001381258196488,
+        "engine": -0.002000761099335915,
+        "error": 6.201588605729211E-07,
+        "tolerance": 2.011381258196488E-07
+      },
+      {
+        "signal": "i(vmons)",
+        "native_time": 2E-09,
+        "native_current": -0.002000000000000014,
+        "engine": -0.002000809625513262,
+        "error": 8.096255132480218E-07,
+        "tolerance": 2.010809625513262E-07
+      }
+    ],
+    "attempted_bypass_option": "No observed error change; whether bypass actually disabled is unverified",
+    "native_saved_cap_state": {
+      "@m1[cgs]": 2E-12,
+      "@m1[cgb]": 2.000761094325915E-12,
+      "v(1)": 0.6506345383660502,
+      "v(1a)": 0.6506345383660502,
+      "v(@m1[vgs])": 0.6506345383660502,
+      "i(vmong)": 0.006001381257519617,
+      "i(vmond)": -0.001999999998133717,
+      "v(6)": 0.0,
+      "i(vgs)": -0.006001381257519617,
+      "i(vmons)": -0.001999999999999984,
+      "v(3)": 5.0,
+      "i(vds)": 0.001999999998133717,
+      "v(2)": 0.0,
+      "v(4)": 5.0,
+      "i(vmonb)": -0.002001381258196488,
+      "time": 1.65063453836605E-09,
+      "v(@m1[von])": 1.043
+    },
+    "constant_bias": "native-bias-diagnostic.out"
+  },
+  "intel": {
+    "originals_not_gpu_qualified": true,
+    "routine_tests_passed": 16,
+    "benefit_claim": false,
+    "actual_corner_circuit": {
+      "reference": "independent analytical C*dV/dt",
+      "run": {
+        "pid": 39680,
+        "exit_code": 0,
+        "timeout": false,
+        "started_utc": "2026-11-30T08:37:35.6253102Z",
+        "wall_seconds": 28.1996489
+      },
+      "filtered_out": 12,
+      "runtime_seconds": 9.81,
+      "passed": 1
+    },
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+    "fp64_root": "E:/Artifacts/Spice-parallel-Intel-a6d7154772234bc3a6da78a824a3f94a",
+    "routine_root": "E:/Artifacts/Spice-intel-circuit-tests-43fee9d6290b45d79c04948376215445"
+  },
+  "timings": [
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_440_SON/bug440.cir",
+      "ours_ms": 5653.0802,
+      "ngspice_ms": null,
+      "rspice_ms": 7606.7526,
+      "ours_completed": 3,
+      "ngspice_completed": 0,
+      "rspice_completed": 3,
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "path": "tests/xyce/Netlists/LEAD_CURRENTS/lead_nmos1_trap.cir",
+      "ours_ms": 5181.0632,
+      "ngspice_ms": null,
+      "rspice_ms": null,
+      "ours_completed": 3,
+      "ngspice_completed": 0,
+      "rspice_completed": 0,
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "path": "tests/xyce/Netlists/POWER/power_nmos1_trap.cir",
+      "ours_ms": 2278.1149,
+      "ngspice_ms": 1064.6262,
+      "rspice_ms": 3462.0544,
+      "ours_completed": 3,
+      "ngspice_completed": 3,
+      "rspice_completed": 3,
+      "status": "requested_executed_not_fully_qualified"
+    }
+  ],
+  "timing_limits": "Three reps+warmup. Ours prepared JSON vs ngspice original/raw vs cached RSpice debug-core probe; failures remain unavailable, not faster completions. Three originals still numerically unqualified. No solver speed ranking.",
+  "strictdoc": {
+    "tool": "real pinned SDReader and duplicate UID check",
+    "documents": 162,
+    "log": "strictdoc.log",
+    "uids": 726
+  },
+  "review": {
+    "disposition": "addressed and reviewed",
+    "findings": [
+      "actual endpoint instead of only midpoint",
+      "narrow and test storage-model scope"
+    ],
+    "kind": "fresh-context read-only agent, not external human review"
+  },
+  "limitations": [
+    "No original stock-default gains",
+    "Global dense-output and weak-inversion current/history semantics unresolved",
+    "Native refinement is sensitive; no oracle-bug claim",
+    "Original LU and GPU corpus qualification unavailable",
+    "Rust branch coverage unavailable",
+    "No new managed/Stryker/standalone fuzz campaign",
+    "Parallel logging capture remains open",
+    "Nightly snapshot missing native path dependency is a separate unresolved bootstrap issue"
+  ],
+  "tools": {
+    "cargo_mutants": "27.1.0",
+    "strictdoc_runtime": "Pinned how/work/strictdoc-env SDReader",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "ngspice": "47+; pinned executable SHA12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "dotnet_sdk": "10.0.404",
+    "csharp_qualification_runtime": "Reused unchanged uninstrumented e8b frontend/client/qualification assemblies, source path J:/dev/spice-deck-next"
+  },
+  "source_dirty_when_tested": true,
+  "commands": [
+    "cargo test --locked --offline --cargo-arg=--test --cargo-arg=meyer_trapezoidal (red then scoped green)",
+    "CARGO_INCREMENTAL=0 cargo build --locked --offline --release --features intel-opencl --bin circuit-simulator",
+    "cargo test --locked --offline --features mutation-suite --lib --test mutation_suite -- --test-threads=1",
+    "RequestedCorpus.RunAsync(checkout,corpus,explicit engine-scoped.exe,ngspice,inventory,fresh output,900,faer or lu,100000)",
+    "Measure-RustIntegrationCoverage.ps1 -Repository J:/dev/spice-deck-next -TargetDirectory E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target -Output <run>/coverage -Test meyer_trapezoidal -WorkingDirectory <run>",
+    "cargo clean --package circuit-simulator --profile mutants before each separate native replay; targeted cargo-mutants --baseline run --profile mutants --timeout 45 --build-timeout 360 --cargo-arg=--test --cargo-arg=meyer_trapezoidal",
+    "Test-IntelCircuits.ps1 -Provider <trusted5889> -ArtifactRoot E:/Artifacts -TargetDirectory <ordinary target>; Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot E:/Artifacts",
+    "cargo test --locked --offline --features intel-opencl --cargo-arg=--test --cargo-arg=meyer_trapezoidal intel_source_corner_circuit_matches_the_analytical_outgoing_current -- --exact --test-threads=1 (outer240s)",
+    "Measure-OriginalDeckTimings.ps1 -Summary <run>/three-final-faer/summary.json -Corpus <pinned source> -Engine <explicit engine-scoped.exe> -Ngspice <pinned47+> -RspiceProbe <cached probe> -Output <run>/timings -Repetitions 3",
+    "Real pinned StrictDoc SDReader over docs/**/*.sdoc plus duplicate UID check"
+  ]
+}

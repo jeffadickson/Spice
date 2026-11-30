@@ -145,3 +145,132 @@ fn translating_the_audit_clock_preserves_displacement_current() {
   assert_eq!(report.checks.iter().filter(|c|c.id.starts_with("kcl:")&&c.status==CheckStatus::Passed).count(),5);
  }
 }
+
+fn corner_request(backend:&str,method:Method)->circuit_simulator::api::Request {
+ use circuit_simulator::{api::{Request,Analysis},adaptive::AdaptiveOptions};
+ let mut c=witness(false).0;
+ if let Element::Mos1Channel{model,..}=&mut c.elements[0]{model.oxide_farads=1e-12;}
+ for (i,v) in [0.,-3.,0.,0.].into_iter().enumerate(){if let Element::Voltage{volts,..}=&mut c.elements[i+1]{*volts=v;}}
+ let options=TransientConfig{stop_s:4e-9,max_step_s:1e-9,max_steps:500,method,
+  initial_state:Some(vec![0.,-3.,0.,0.,0.,0.,0.,0.]),
+  sources:vec![SourceOverride{id:"VG".into(),waveform:Waveform::Pwl{points:vec![
+   Point{time_s:0.,value:-3.},Point{time_s:1e-9,value:-3.},
+   Point{time_s:3e-9,value:-2.},Point{time_s:4e-9,value:-2.}]}}],
+  adaptive:Some(AdaptiveOptions{relative:1e-3,current_relative:None,voltage_absolute:1e-9,
+   current_absolute:1e-12,min_step_s:1e-15,max_attempts:1000}),
+  retain_adaptive_midpoints:true,..Default::default()};
+ Request{schema_version:"1".into(),case_id:"meyer-source-corner".into(),backend:backend.into(),experiment:None,
+  circuit:c,analysis:Analysis::TransientConfigured{options}}
+}
+
+/// The query times are authored analytical witnesses, never oracle grid inputs.
+/// C*dV/dt is zero before/after the ramp and 0.5 mA on its interior.
+#[test]
+fn adaptive_trap_resolves_current_immediately_after_a_source_slope_corner() {
+ for backend in ["lu","faer"] {
+  let result=circuit_simulator::api::run(&corner_request(backend,Method::Trapezoidal)).unwrap();
+  assert!(result.complete&&!result.consistency.has_failures());
+  for (t,expected) in [(0.99e-9,0.),(1.01e-9,-0.0005),(2e-9,-0.0005),(3.01e-9,0.)] {
+   let pair=result.samples.windows(2).find(|pair|pair[0].time_s<=t&&t<=pair[1].time_s).unwrap();
+   let ratio=(t-pair[0].time_s)/(pair[1].time_s-pair[0].time_s);
+   let actual=pair[0].values[5]+ratio*(pair[1].values[5]-pair[0].values[5]);
+   assert!((actual-expected).abs()<1e-9,"{backend}, t={t:e}, actual={actual:e}, expected={expected:e}");
+  }
+  let first=result.samples.iter().find(|s|s.time_s>1e-9).unwrap();
+  assert!(first.time_s-1e-9<=2.501e-12,"A physical restart interval must establish outgoing current before ordinary growth");
+  let outgoing_end=*result.integration.as_ref().unwrap().backward_euler_restarts.iter().filter(|t|**t>1e-9).nth(1).unwrap();
+  assert!(outgoing_end-1e-9<=5.001e-12,"Check the whole physical step, not just its published midpoint");
+ }
+}
+
+#[test]
+fn conservative_trap_restart_does_not_change_backward_euler_grid_policy() {
+ let result=circuit_simulator::api::run(&corner_request("lu",Method::BackwardEuler)).unwrap();
+ assert!(result.complete&&!result.consistency.has_failures());
+ let first=result.samples.iter().find(|s|s.time_s>1e-9).unwrap();
+ assert!(first.time_s-1e-9>=0.25e-9);
+ assert!(result.integration.unwrap().backward_euler_restarts.is_empty());
+}
+
+#[test]
+fn restart_resolution_preserves_dyadic_time_and_charge_scaling() {
+ use circuit_simulator::api::Analysis;
+ use proptest::{prelude::*,test_runner::{Config,RngSeed,TestRunner}};
+ let config=Config{cases:8,rng_seed:RngSeed::Fixed(2026113011),failure_persistence:None,..Config::default()};
+ TestRunner::new(config).run(&(-4_i32..5,any::<bool>()),|(power,pmos)|{
+  let scale=2_f64.powi(power);let sign=if pmos{-1.}else{1.};
+  let mut request=corner_request("lu",Method::Trapezoidal);
+  for element in &mut request.circuit.elements {
+   match element {
+    Element::Voltage{volts,..}=>*volts*=sign,
+    Element::Mos1Channel{model,..}=>{model.oxide_farads*=scale;model.p_channel=pmos;model.threshold_volts*=sign;},
+    _=>{}
+   }
+  }
+  if let Analysis::TransientConfigured{options}=&mut request.analysis {
+   options.stop_s*=scale;options.max_step_s*=scale;
+   options.adaptive.as_mut().unwrap().min_step_s*=scale;
+   for value in options.initial_state.as_mut().unwrap(){*value*=sign;}
+   for source in &mut options.sources {if let Waveform::Pwl{points}=&mut source.waveform {
+    for point in points {point.time_s*=scale;point.value*=sign;}
+   }}
+  }
+  let result=circuit_simulator::api::run(&request).unwrap();prop_assert!(!result.consistency.has_failures());
+  let t=1.01e-9*scale;let pair=result.samples.windows(2).find(|p|p[0].time_s<=t&&t<=p[1].time_s).unwrap();
+  let ratio=(t-pair[0].time_s)/(pair[1].time_s-pair[0].time_s);
+  let actual=pair[0].values[5]+ratio*(pair[1].values[5]-pair[0].values[5]);
+  prop_assert!((actual+sign*0.0005).abs()<1e-9);Ok(())
+ }).unwrap();
+}
+
+#[test]
+fn restart_step_respects_an_authored_minimum_even_when_output_resolution_remains_open() {
+ use circuit_simulator::api::Analysis;
+ let mut request=corner_request("lu",Method::Trapezoidal);
+ if let Analysis::TransientConfigured{options}=&mut request.analysis {
+  options.adaptive.as_mut().unwrap().min_step_s=0.25e-9;
+ }
+ let result=circuit_simulator::api::run(&request).unwrap();assert!(!result.consistency.has_failures());
+ let first=result.samples.iter().find(|s|s.time_s>1e-9).unwrap();
+ // The published fine midpoint is half of the admitted whole interval.
+ assert!(first.time_s-1e-9>=0.124999e-9);
+}
+
+#[test]
+fn adaptive_restart_cap_does_not_add_points_to_fixed_trapezoidal_policy() {
+ use circuit_simulator::api::Analysis;
+ let mut request=corner_request("lu",Method::Trapezoidal);
+ if let Analysis::TransientConfigured{options}=&mut request.analysis {options.adaptive=None;options.retain_adaptive_midpoints=false;}
+ let result=circuit_simulator::api::run(&request).unwrap();assert!(!result.consistency.has_failures());
+ assert_eq!(result.samples.len(),5);
+}
+
+/// One provider lifetime in this filtered native test; no hidden CPU fallback.
+#[cfg(feature="intel-opencl")]
+#[test]
+fn intel_source_corner_circuit_matches_the_analytical_outgoing_current() {
+ let result=circuit_simulator::api::run(&corner_request("intel",Method::Trapezoidal)).unwrap();
+ assert!(result.complete&&!result.consistency.has_failures());
+ let t=1.01e-9;let pair=result.samples.windows(2).find(|p|p[0].time_s<=t&&t<=p[1].time_s).unwrap();
+ let ratio=(t-pair[0].time_s)/(pair[1].time_s-pair[0].time_s);
+ let current=pair[0].values[5]+ratio*(pair[1].values[5]-pair[0].values[5]);
+ assert!((current+0.0005).abs()<1e-9);
+ assert!(result.backend.gpu);
+}
+
+#[test]
+fn restart_cap_excludes_linear_and_zero_intrinsic_charge_profiles() {
+ use circuit_simulator::api::Analysis;
+ for nonlinear in [false,true] {
+  let mut request=corner_request("lu",Method::Trapezoidal);
+  let cap=Element::Capacitor{id:"C".into(),p:NodeId(2),n:NodeId(4),farads:1e-12};
+  if nonlinear {
+   if let Element::Mos1Channel{model,..}=&mut request.circuit.elements[0]{model.oxide_farads=0.;}
+   request.circuit.elements.push(cap);
+  } else {request.circuit.elements[0]=cap;}
+  if let Analysis::TransientConfigured{options}=&mut request.analysis {options.linear_trapezoidal_restarts=true;}
+  let result=circuit_simulator::api::run(&request).unwrap();assert!(!result.consistency.has_failures());
+  let first=result.samples.iter().find(|s|s.time_s>1e-9).unwrap();
+  assert!(first.time_s-1e-9>=0.25e-9);
+ }
+}

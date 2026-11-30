@@ -1,0 +1,23 @@
+[DOCUMENT]
+TITLE: Conservative nonlinear trapezoidal source-corner restart
+
+[REQUIREMENT]
+UID: NUM-SOURCE-CORNER-RESTART-001
+STATUS: Draft
+TITLE: Establish outgoing current history after accepted source corners
+STATEMENT: >>>
+After an accepted physical source breakpoint in adaptive trapezoidal execution
+with nonzero intrinsic MOS1 Meyer storage, the next proposed physical integration step shall be
+capped at 0.005 times the accepted approach interval, subject to the existing
+authored minimum step. Ordinary error control, residual checks, first-order
+history establishment and source-corner clipping shall still apply. Failed
+trials shall not publish the new proposal or state. Backward Euler, fixed-grid
+and explicit accepted-grid policies, linear storage and zero-intrinsic MOS1
+profiles shall retain their established behavior.
+The cap shall not be described as a global discontinuous dense-output guarantee.
+<<<
+COMMENT: >>>
+Implementation: src/configured.rs. Verification: tests/meyer_trapezoidal.rs,
+docs/source-corner-restart.md and evidence/source-corner-restart.json.
+NUM-DISCONTINUOUS-CURRENT-OUTPUT-001 remains independently open.
+<<<

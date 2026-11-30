@@ -1,3 +1,77 @@
+# Current checkpoint: bounded intrinsic-Meyer source-corner restart — 2026-11-30
+
+Read docs/source-corner-restart.md/.sdoc and evidence/source-corner-restart.json.
+This supersedes the previous current section below. Source J:/dev/spice-deck-next,
+fix/deck-blocker-implementation; verify actual HEAD/status/remotes each wake.
+
+The new physical outgoing-step cap is .005 times approach h, with the authored
+floor, ONLY for adaptive TRAP and nonzero intrinsic MOS1 oxide. No API/comparator
+or authored-control/tolerance changes. BE/fixed/explicit grids, linear/zero-oxide
+profiles keep their policy. An initial all-storage attempt regressed mosmem;
+that attempt is preserved; narrowing restores full202 counts52/44/2/104.
+Global discontinuous dense output, especially the first microinterval, is OPEN.
+
+A new authored depletion-ramp fixture now agrees on LU and Faer with stock
+ngspice: OP+transient,8root signals,414native transient coordinates,3320mapped
+points/backend. The same input on the published old e8b engine has10failed
+mapped points (up to1.105uA). RSpice own runner passes the unchanged new fixture.
+This is useful before/after physics evidence, NOT an original-deck gain.
+
+The frozen original fifty still1agree/3executed-current disagreements/46refused.
+Power gate error drops5.878mA -> .715uA, failed current coordinate-signal pairs
+399 ->57, but remains unqualified. All native coordinates/bounds retained.
+Three original LU requests fail guards; the old e8b power request also fails LU
+refinement, so original LU qualification is unavailable. No fallback/relaxation.
+
+Remaining source/bulk/gate discrepancy is NOT yet a demonstrated missing model
+law: the smaller no-overlap depletion fixture agrees with stock ngspice.
+At stock legacy t1.650634538ns, saved Cgb=2.000761094pF and VON1.043V agree with
+quasistatic expectations, but monitored bulk current differs about.620uA.
+Native constant-bias/SAVE diagnostics retained. Attempted bypass=0 does not
+change errors (actual bypass option effect unverified). Tighter reference-only
+RELTOL/ABSTOL/VNTOL instead yields many larger current differences. Do not
+weaken comparisons, emulate an apparent reference artifact, or call a refined
+reference a stock-original gain. Inspect accepted Meyer charge/current history
+and reference sensitivity before further model changes; consider another
+native-admitted common blocker rather than spend unbounded time on legacy
+reporting/capacitance stress cards. RSpice own original runner: power passes;
+bug440 native RAW unavailable, lead FAILVALUE needs Xyce mode. Not three passes.
+
+Final tests60library+812aggregate pass,7ignored (serial). Twelve focused CPU
+pass;8dyadic/polarity cases seed2026113011. Scoped lines configured286/429,
+audit126/175,Newton534/1169, branches unavailable. Real StrictDoc162docs726UIDs.
+Intel5889 routine16 + independent FP64 + actual analytical corner circuit pass;
+the latter9.81s test execution/28.2s including startup/build. Not original-GPU
+qualification or speed benefit. Source/runtime hashes and timing scope in JSON.
+
+Two new cap/scope native mutants catch after fresh owned-package invalidation,
+baseline12pass. A clean replay of the older audit-voltage mutation first hits
+an unrelated library logging-capture failure (59pass/1fail); isolated integration
+baseline10passes then the exact voltage mutant catches. Keep all raw attempts;
+parallel logging remains OPEN. No frozen4411 or475/209 review reclassification.
+The older60-candidate partial run stays15completed/45incomplete. Do not carry
+outcomes across changed source/tests with --iterate; private snapshot/tests
+were overlaid during later replays. Reconstruct/verify its exact original scope
+or qualify a fresh current inventory if broader mutation work is requested.
+
+NEXT INFRASTRUCTURE BLOCKER before another property-soak launch: midnight
+property-only fallback at pinned30a5a9a failed before cases, missing path package
+native/bsim330-host. Raw canonical active pointer and
+E:/Artifacts/Spice-nightly-properties-20261130T080025Z-30a5a9a/work/endurance/
+20261130T080046Z-21790698/build.log. Endurance.cs115 snapshots a fixed source
+whitelist src/tests/examples/compat/dotnet, omitting native and build-critical
+root/configuration files. Qualify a complete build-input snapshot (reuse Git or
+Cargo metadata where appropriate, preserve dirty-source and hash semantics),
+include native/build inputs, add missing-input/negative contracts and actually
+bootstrap a clean snapshot before changing nightly qualification. Preserve old
+failed run and immutable completed4411 cohort; do not rerun or patch that pin.
+Keep Windows memory management, mutation-only runaway observation and E: bulk.
+
+Current raw E:/Artifacts/Spice-corner-output-20261130T080801Z. No owned test or
+mutation workload should remain after this checkpoint. Preserve main, CI,
+unknown work and active campaigns. Small verified skip-ci dev pushes authorized.
+
+# Historical checkpoints (current section above takes precedence)
 # Current checkpoint: MOS1 Meyer trapezoidal execution — 2026-11-30
 
 Read docs/meyer-trapezoidal.md/.sdoc and evidence/meyer-trapezoidal.json first.
