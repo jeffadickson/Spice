@@ -146,6 +146,13 @@ internal sealed class DeclarationExtraction
         return true;
     }
 
+    // Whole-card recognition keeps mixed numerical options outside this alias.
+    // This operates only on generated contexts, never on reconstructed text.
+    private static SpiceParser.ValueContext? LiteralTemperatureOption(bool optionCard,SpiceParser.ParameterContext[] parameters)
+        => optionCard&&parameters.Length==1
+            && parameters[0].assignment()?.referenceName()?.GetText().Equals("temp",StringComparison.OrdinalIgnoreCase)==true
+            && parameters[0].assignment()?.value()?.NUMBER()!=null
+            ? parameters[0].assignment().value() : null;
     internal void Observe(IParseTree item)
     {
         if(item is not SpiceParser.StatementContext statement || statement.GetChild(0) is not ParserRuleContext card)return;
@@ -159,6 +166,7 @@ internal sealed class DeclarationExtraction
             && directiveParameters[0].value()?.identifier()?.GetText().Equals("device",StringComparison.OrdinalIgnoreCase)==true
             && directiveParameters[1].assignment()?.referenceName()?.GetText().Equals("temp",StringComparison.OrdinalIgnoreCase)==true
             ? directiveParameters[1].assignment().value() : null;
+        var directTemperature=LiteralTemperatureOption(optionCard,directiveParameters);
         // TIMEINT is a dialect namespace, not an ignored physical option.
         // Retain only whole known cards; unknown companions must not disappear.
         var timeint = optionCard && directiveParameters[0].value()?.identifier()?.GetText().Equals("timeint",StringComparison.OrdinalIgnoreCase)==true
@@ -216,7 +224,7 @@ internal sealed class DeclarationExtraction
             DefaultTemperature = (optionCard && !reportingOnly
                 && directiveParameters.All(p => IsReportingOption(p) || IsDefaultTemperatureOption(p)))
                 || (directiveName == ".temp" && directiveParameters.Length == 1 && IsDefaultTemperature(directiveParameters[0].value())),
-            OperatingTemperature = deviceTemperature!=null ? Capture(deviceTemperature) : directiveName == ".temp" && directiveParameters.Length == 1 && directiveParameters[0].value() is { } temperature && temperature.NUMBER()!=null ? Capture(temperature) : null,
+            OperatingTemperature = directTemperature!=null ? Capture(directTemperature) : deviceTemperature!=null ? Capture(deviceTemperature) : directiveName == ".temp" && directiveParameters.Length == 1 && directiveParameters[0].value() is { } temperature && temperature.NUMBER()!=null ? Capture(temperature) : null,
             ReportingWidth = directiveName == ".width" && IsReportingWidth(directiveParameters)
         });
         if(card is SpiceParser.XspiceContext codeModel)

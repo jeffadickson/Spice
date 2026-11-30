@@ -46,7 +46,9 @@ STATUS: Draft
 TITLE: Bounded literal root operating temperature
 STATEMENT: >>>
 Requested preparation shall admit at most one source-located literal root
-.temp above absolute zero and publish the selected Celsius temperature. It
+.temp or whole literal TEMP option (.opt/.option/.options) above absolute
+zero and publish the selected Celsius temperature. Mixed physical option
+companions shall retain their separate admission and shall not be omitted. It
 shall apply that value to parameter evaluation, passive and affine behavioral
 preparation. Nondefault temperatures shall refuse unqualified nonlinear or
 semiconductor circuits, conflicting default-temperature options and control

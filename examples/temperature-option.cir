@@ -1,0 +1,9 @@
+* Whole-card operating temperature, independent divider witness
+V1 in 0 10
+R1 in out 1k tc1=.001
+R2 out 0 1k
+.options temp=127
+.op
+.dc V1 0 10 2
+.print dc v(in) v(out) i(V1)
+.end

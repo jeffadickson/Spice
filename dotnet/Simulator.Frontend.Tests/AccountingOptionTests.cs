@@ -37,7 +37,7 @@ public sealed class AccountingOptionTests
         Assert.Single(result.Operations);
     }
     [Theory]
-    [InlineData(".options temp=1")]
+    [InlineData(".options temp=1 bogus=2")]
     [InlineData(".options temp=27 temp=50")]
     [InlineData(".options temp=27 tnom=50")]
     [InlineData(".options temp={27}")]

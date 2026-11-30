@@ -39,6 +39,20 @@ public sealed class BehavioralTemperatureTests
         var plan=Prepare(card,temperature);Assert.False(plan.Success);Assert.Empty(plan.Operations);
     }
 
+    [Theory]
+    [InlineData(".options temp=127",127)]
+    [InlineData(".opt temp=100",100)]
+    [InlineData(".option TEMP=-73",-73)]
+    [InlineData(".options device temp=127",127)]
+    public void Whole_literal_temperature_option_preserves_Celsius_and_resistance(string option,double celsius)
+    {
+        var syntax=DeckParser.Parse("Option\nV1 input 0 1\nR1 input 0 1k tc1=.001\n"+option+"\n.op\n.end\n",collectDeclarations:true);
+        var plan=RequestedAnalysis.Prepare(syntax);
+        Assert.True(plan.Success,string.Join(',',plan.Diagnostics.Select(d=>d.Code)));
+        Assert.Equal(celsius,plan.OperatingTemperatureCelsius);
+        var resistance=Assert.Single(Assert.Single(Assert.Single(plan.Operations).Requests).Circuit.Elements.OfType<Resistor>());
+        Assert.Equal(1000*(1+.001*(celsius-27)),resistance.Ohms,9);
+    }
     [Fact]
     public void Literal_root_temperature_reaches_resistors_and_parameter_evaluation()
     {
@@ -52,6 +66,11 @@ public sealed class BehavioralTemperatureTests
     [Theory]
     [InlineData(".temp 127\n.temp 27")]
     [InlineData(".temp -273.15")]
+    [InlineData(".options temp=-273.15")]
+    [InlineData(".options temp={127}")]
+    [InlineData(".options temp=127 temp=27")]
+    [InlineData(".options temp=127 reltol=1m")]
+    [InlineData(".opt temp=127\n.temp 127")]
     [InlineData(".temp {127}")]
     [InlineData(".temp 127 128")]
     [InlineData(".temp 127\n.options temp=27")]

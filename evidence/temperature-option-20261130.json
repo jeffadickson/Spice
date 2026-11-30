@@ -1,0 +1,58 @@
+{
+  "requirement": "REQ-REQUESTED-ROOT-TEMPERATURE-001",
+  "parent_commit": "f40a74acc7b483982b4c6edea755a9b0019fe60a",
+  "tested_working_tree": true,
+  "raw_root": "E:\\Artifacts\\Spice-bsim4-screen-20261130T140827Z",
+  "change": "Whole literal .opt/.option/.options TEMP aliases existing root Celsius semantics; mixed options/invalid/duplicate/nondefault semiconductor profiles remain refused",
+  "red": {
+    "reason": "unsupported_physical_directive for direct TEMP options",
+    "targeted_failed": 2,
+    "targeted_passed": 1
+  },
+  "verification": {
+    "temperature_property_cases": 128,
+    "stryker_out_of_scope_compile_errors": 2576,
+    "frontend_passed": 1337,
+    "strictdoc_documents": 167,
+    "managed_branches": {
+      "total": 11936,
+      "covered": 7918
+    },
+    "source_gate_valid": true,
+    "replay": "5005,2026111301",
+    "stryker_selected_killed": 1,
+    "stryker_guard": "LiteralTemperatureOption parameters.Length==1",
+    "frontend_skipped": 47,
+    "stryker_ignored": 2236,
+    "managed_lines": {
+      "total": 30480,
+      "covered": 24460
+    },
+    "authored_witness": {
+      "op": 1,
+      "file": "examples/temperature-option.cir",
+      "dc": 6,
+      "all_agreed": true,
+      "original_gain": false,
+      "backends": [
+        "lu",
+        "faer"
+      ]
+    },
+    "intel_circuits_exit": 0,
+    "intel_fp64_passed": true
+  },
+  "product_fifty": {
+    "remaining": 50,
+    "executed": 5,
+    "refused": 45,
+    "agree": 0
+  },
+  "limitations": [
+    "Rust numerical laws unchanged",
+    "No BSIM4 device support added",
+    "No additional original-default deck agreement",
+    "Coverage scope is managed frontend test suite, not full native simulator",
+    "Failed setup and compile-invalid mutants retained; not kills"
+  ]
+}
