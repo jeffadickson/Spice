@@ -1,4 +1,26 @@
-## Current BSIM4 reuse checkpoint — 2026-11-30
+## Current BSIM4 opaque DC ABI checkpoint — 2026-11-30
+
+Read evidence/bsim482-abi-20261130.json and the opaque-ABI section of
+evaluation/Bsim482.Kernel/README.md. Exact4.8.2 now has a versioned DC-only opaque
+C interface: typed scalar catalog, owned model/geometry lifetime, frozen setup,
+complete local-node F/G, explicit diagnostic path and structured failure codes.
+40combined contracts pass (24probe+16ABI); finalMSVC16ABI pass separately.
+Full5node and11node NMOS/PMOS G differences,16FsCheck replay7093,2026113013,
+five independent ngspice current fixtures incl100/-55C andNF5 are verified.
+Two authored topology faults detected, not a maintained C mutation score.
+Finite absolute voltages can overflow differences: guard before upstream fields
+are touched; redINPUT1/actualMODEL5 and corrected readiness regression retained.
+Output slots are poisoned withNaN to detect missing writes. Provider141/145lines
+(97.24%) and168/246branches(68.29%); upstream scope5112/13814lines2559/6252branches.
+167StrictDoc docs and3Pester negatives pass. Existing16Intel circuit/provider and
+independentUHD630FP64 pass; not BSIM4GPU. No Rust/product wiring or original gain.
+NEXT is the safe trusted Rust binding, then complete internal-node preparation,
+MNA, audits and Newton integration before the nine original DC grids. Never
+collapse internal nodes, substitute BSIM3/MOS1, or count external simulations.
+Q/C/history, AC/transient, concurrency, Unicode diagnostics andLinux remain open.
+Raw E:/Artifacts/Spice-bsim482-abi-20261130T161255Z. Additional50still50open.
+
+## Previous fixed-bias reuse checkpoint
 
 The additional50 remains5execute/45refuse/0stock-default agree/50open.
 Do not count the independent candidate engine as our simulator.

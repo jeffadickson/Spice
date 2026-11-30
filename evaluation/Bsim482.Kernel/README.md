@@ -50,3 +50,51 @@ Tests require existing E: directories and explicit `SPICE_BSIM482_KERNEL`,
 with `dotnet test --artifacts-path <E: build> --results-directory <E: results>`.
 FsCheck replay is `7091,2026113011`. LLVM profiles must use a fresh E: directory,
 e.g. `LLVM_PROFILE_FILE=<directory>/%p.profraw`. No tests clean unrelated artifacts.
+
+## Opaque DC interface
+
+`-Provider` selects `provider.c` instead of the one-shot executable and produces
+`spice_bsim482.dll`. The build manifest hashes both implementation and public
+`provider.h`, exact upstream inputs and compatibility configuration. The eleven
+exported functions use ABI version `0x00010000`; private simulator headers and
+objects are not exported. This is still an isolated evaluation consumer, **not
+connected to the Rust circuit compiler or simulator**.
+
+The host serializes calls, selects the trusted module and supplies a fresh absolute
+model-diagnostic path. Parameter/model data never chooses executable paths. ASCII
+diagnostic paths on Windows x64 are qualified; Unicode paths, Linux packaging,
+concurrent calls and loader security beyond trusted process configuration remain
+unqualified. Upstream input units are preserved: geometry in meters, model-specific
+density conventions and Celsius nominal-temperature setters must not be converted
+twice. `prepare` takes Celsius operating temperature and Gmin in siemens; nominal
+temperature defaults to27C unless the model's `tnom` parameter is explicitly set.
+
+Create a handle with polarity1 or-1, enumerate scalar metadata (scope0model,
+scope1instance; real1/integer2/flag3), set typed parameters, then prepare once.
+Query every local node: D/G/S/B first, followed by upstream-created series, gate
+and body nodes. Supply **all** their voltages to `evaluate_dc`. F is amperes entering
+each local node, and the row-major G matrix is siemens. Each call reconstructs
+normalized branch histories from the complete vector, rejects overflowed voltage
+differences before touching upstream cached fields, checks that upstream limiting
+did not change the point, and publishes only complete finite outputs. Native tests
+poison outputs with NaN so missing writes cannot look like legitimate zeros.
+
+Parameters/topology freeze at setup. Admission failures leave the handle usable;
+upstream setup/evaluation failures fault it. Destroy releases model, instance and
+all geometry knots, including knots omitted by upstream destroy. This ownership
+was inspected and exercised with repeated/interleaved handles; no LeakSanitizer
+or general native-memory-safety proof is claimed. Calls after destroy, arbitrary
+pointers, overlapping output buffers and concurrent calls violate the ABI contract.
+
+The ABI has **no charge, AC, transient or rollback entry point**. Its tests include
+complete five-node and eleven-node current Jacobians, seeded differences, common
+mode/conservation, malformed data, immutable error outputs and independent
+ngspice terminal currents at27/100/-55C including an authored five-finger case.
+These are local-device checks; they do not solve the supplied internal voltages
+or qualify the nine original deck grids. `scripts/Test-Bsim482AbiFaults.ps1`
+checks two authored topology faults, separately from maintained mutation tools.
+
+The next consumer must bind this ABI in Rust, allocate all internal graph nodes,
+carry them through MNA, independent audits and Newton, and refuse dynamic analyses
+until Q/C and accepted/trial history are independently qualified. The additional
+fifty-deck cohort remains5executing/45refused/0stock-default agreeing/50open.

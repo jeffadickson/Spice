@@ -49,3 +49,29 @@ facade and exact third-party C separately with LLVM line/branch coverage. Do not
 transfer finite checks to original-deck, product AC/transient, temperature, Linux
 or GPU closure. Native integration must first carry the new internal-node topology
 through preparation, MNA compilation, audits, Newton and history/rollback.
+
+## DC ABI execution slice
+
+Implement a versioned opaque C boundary over the exact kernel. The host selects
+the trusted module and a fresh absolute diagnostic path outside deck data. Each
+handle owns its model, instance, geometry allocations, node catalog, matrix and
+scratch states. Scalar input metadata uses upstream types; unsupported vectors,
+versions and NQS refuse. Setup freezes parameters; admission errors preserve
+constructing/ready state, while failed upstream setup/evaluation faults the handle.
+Calls are serialized by the host; no reentrancy or concurrent-call claim.
+
+The caller supplies every local-node voltage, including independent gate/body and
+series terminals. Seed all normalized history differences from that entire vector,
+refuse any actual upstream limiting, and publish finite F/G only after checking
+the complete stamp. No circuit solve or integration occurs in the provider. Geometry
+knots omitted by upstream destroy must be freed by their owning context. Preserve
+the old one-shot probe as a separate regression consumer of the same exact model.
+
+Tests: typed metadata/size refusals, frozen lifecycle, unchanged error outputs,
+fresh diagnostic failure, repeated interleaved handles, independently varied
+five-node gate bias and eleven-node NMOS/PMOS Jacobians, current conservation,
+common-mode invariance, and independent ngspice terminal currents. Add targeted
+fault reversions for topology truncation and internal-node collapse. Collect
+actual LLVM line/branch coverage and retain failed attempts. This slice ends at
+the native ABI; Rust ownership/binding, graph preparation/MNA/audits/Newton and
+original-deck execution remain the next required integration work.

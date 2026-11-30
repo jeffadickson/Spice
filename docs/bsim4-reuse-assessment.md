@@ -144,3 +144,36 @@ Followup:24LLVM tests include refusal before creating scratch outside the artifa
 root; MSVC23 above remains separate. The replay helper validates compiled input and
 executable hashes and pinned unchanged headers, while allowing EOF-only source
 cleanup. Both authored faults were replayed after these safeguards.
+
+## Opaque DC ABI checkpoint
+
+The exact kernel now has an opaque C interface with typed scalar discovery,
+owned context/geometry lifetimes, frozen setup and a complete local-node F/G
+contract. It is consumed by real C# native calls, not yet by the Rust circuit
+engine. The host supplies all internal voltages; the provider never solves them.
+Only the11bsim482_* functions are exported; no private simulator object is public.
+
+40combined contracts pass (24prior probe and16ABI). Final MSVC16ABI contracts
+pass separately. Verification includes16FsCheck cases replay7093,2026113013,
+five-node gate and eleven-node NMOS/PMOS Jacobians, repeated/interleaved models,
+conservation/common-mode checks, immutable error buffers and five independent
+ngspice terminal-current fixtures including100/-55C and an authoredNF5 case.
+Derived voltage overflow initially faulted the model; the new early guard returns
+input failure before upstream mutation and preserves readiness. Output arrays
+are poisoned withNaN to expose missing writes rather than accept default zeros.
+
+Two authored topology faults are detected: allowing truncated input nodes and
+collapsing the internal gate. This is not a general C mutation score. LLVM owned
+provider coverage is141/145lines(97.24%) and168/246branches(68.29%). Compiled
+upstream C5112/13814lines and2559/6252branches remains partial model evidence.
+167StrictDoc documents parse; three Pester acquisition/output negatives pass.
+Existing16Intel circuit/provider checks and independentUHD630FP64 pass, with no
+BSIM4GPU claim. Geometry-knot cleanup was inspected and exercised, not proved
+with LeakSanitizer. Calls must be serialized; Unicode diagnostic paths, Linux,
+fullQ/C/history, AC/transient, product packaging and speed remain unqualified.
+
+No original deck was repaired by this interface alone: the additional50 remains
+5executing/45refused/0stock-default agreeing/50open. Next is the safe Rust binding,
+complete graph/MNA/audit/Newton integration and then the nine original DC decks.
+See evidence/bsim482-abi-20261130.json; raw artifacts remain under
+E:/Artifacts/Spice-bsim482-abi-20261130T161255Z. Model equations were not rewritten.

@@ -72,3 +72,30 @@ process-owned model at a fixed bias; NQS, general topology solutions, temperatur
 sweeps, AC/transient analyses, lifecycle and packaging remain open. Evidence:
 evidence/bsim482-kernel-20261130.json.
 <<<
+
+[REQUIREMENT]
+UID: MODEL-BSIM4-ABI-001
+STATUS: Draft
+TITLE: Opaque DC device interface with complete internal topology
+STATEMENT: >>>
+The bounded BSIM4 DC provider shall expose a versioned opaque interface with
+typed scalar metadata, explicit setup/lifetime and stable ordered local nodes.
+Setup shall freeze parameters. The caller shall supply every local-node voltage;
+the provider shall not collapse independent gate, body, drain or source unknowns.
+It shall return current entering each local node and its full row-major Jacobian,
+without a foreign circuit solver or Newton loop. Invalid input shall preserve
+output buffers and usable admission state. Failed numerical setup/evaluation
+shall fault the handle. Context-owned memory shall be released on destruction.
+Module and fresh absolute diagnostic paths shall be supplied by trusted host
+configuration, never interpreted from deck/model parameters. Unsupported dynamic
+states shall refuse instead of claiming AC/transient or rollback coverage.
+<<<
+COMMENT: >>>
+Inferred bounded ABI gate under MODEL-BSIM4-NATIVE-001. Implementation:
+evaluation/Bsim482.Kernel/provider.h/.c; build selection is an explicit -Provider
+flag. Verification: evaluation/Bsim482.Kernel.Tests/NativeAbiContracts.cs. Calls
+must be serialized by the host. Product Rust binding, graph/MNA/audits/Newton,
+original deck execution, full Q/C, dynamic history and platforms remain open.
+Evidence: evidence/bsim482-abi-20261130.json. The finite-difference overflow
+regression rejects before upstream model mutation and preserves ready state.
+<<<
