@@ -106,14 +106,15 @@ fn check_junction_api(adaptive:bool){
 }
 
 #[test]
-fn direct_trapezoidal_call_cannot_bypass_unqualified_meyer_charge_admission(){
+fn direct_meyer_trapezoidal_still_refuses_inconsistent_algebraic_history(){
  use circuit_simulator::{api::Request,circuit::Element,error::ErrorCode};
  let mut request:Request=serde_json::from_str(include_str!("fixtures/mosmem_initial_gmin.json")).unwrap();
  let mut changed=false;
  for element in &mut request.circuit.elements {if let Element::Mos1Channel{model,..}=element{model.oxide_farads=1e-12;changed=true;break;}}
  assert!(changed);let plan=compile(&request.circuit).unwrap();
  let error=newton::solve_trapezoidal_step(&plan,&DenseLu,NewtonOptions::default(),&vec![0.;plan.unknown_count()],1e-9,plan.rhs(),plan.rhs()).unwrap_err();
- assert_eq!(error.code,ErrorCode::Unsupported);
+ assert_eq!(error.code,ErrorCode::InvalidInput);
+ assert!(error.message.contains("algebraic voltage constraint"));
 }
 
 #[test]

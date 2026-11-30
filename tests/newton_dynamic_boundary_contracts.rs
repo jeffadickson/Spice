@@ -75,10 +75,9 @@ fn stationary_dynamic_history_has_no_damping_or_provider_work() {
 
 
 #[test]
-fn trapezoidal_model_admission_isolated_channels_distinguish_both_predicate_sides() {
+fn trapezoidal_stationary_meyer_channels_admit_zero_and_nonzero_storage_without_solves() {
     use circuit_simulator::{circuit::Element,ids::NodeId,mos1::Mos1Model};
-    // A mixed positive/zero-oxide fixture masks != versus == because both any()
-    // predicates are true. Isolate each side before retaining the mixed control.
+    // Qualified stationary Meyer storage needs neither a correction nor a backend call.
     for oxides in [&[0.0][..],&[1e-12][..],&[0.0,1e-12][..]] {
         let mut circuit=parse("VD d 0 0\nVG g 0 0").unwrap();
         for (index,&oxide) in oxides.iter().enumerate() {
@@ -89,13 +88,8 @@ fn trapezoidal_model_admission_isolated_channels_distinguish_both_predicate_side
         let plan=compile(&circuit).unwrap();let previous=vec![0.;plan.unknown_count()];
         let provider=AdmissionSentinel(AtomicUsize::new(0));
         let result=newton::solve_trapezoidal_step(&plan,&provider,Default::default(),&previous,1e-6,plan.rhs(),plan.rhs());
-        if oxides.len()==1&&oxides[0]==0. {
-            let (actual,report)=result.expect("Zero intrinsic charge is an admitted stationary profile");
-            assert_eq!(actual,previous);assert_eq!(report.iterations,0);
-        } else {
-            let error=result.unwrap_err();assert_eq!(error.code,ErrorCode::Unsupported);
-            assert!(error.message.contains("native/Meyer charge"));
-        }
+        let (actual,report)=result.expect("Stationary Meyer profile must execute");
+        assert_eq!(actual,previous);assert_eq!(report.iterations,0);
         assert_eq!(provider.0.load(Ordering::SeqCst),0);
     }
 }

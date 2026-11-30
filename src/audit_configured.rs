@@ -175,10 +175,9 @@ fn nonlinear_trapezoidal(
     config: &TransientConfig, options: AuditOptions,
 ) -> SimResult<AuditReport> {
     if circuit.elements.iter().any(|e| matches!(e,
-        Element::Bsim330{..}|Element::BsimSoiFdReference{..}) ||
-        matches!(e,Element::Mos1Channel{model,..} if model.oxide_farads != 0.)) {
+        Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
         return Ok(AuditReport { checks: vec![Check::not_checked(
-            "independent_physical_audit", "", "native/Meyer nonlinear trapezoidal charge audit is unavailable")] });
+            "independent_physical_audit", "", "native nonlinear trapezoidal charge audit is unavailable")] });
     }
     let before = effective(circuit,config,previous.time_s,previous.time_s)?;
     let after = effective(circuit,config,state.time_s,state.time_s)?;
@@ -209,7 +208,12 @@ fn nonlinear_trapezoidal(
         }
     }
     if currents.iter().any(|v|!v.is_finite()) { return Err(SimError::invalid("nonfinite trapezoidal audit current")); }
-    checks.extend(kcl_checks(&effective,&mid,&currents,options,None,None)?);
+    // Conduction and algebraic constraints above use endpoint averages. Meyer
+    // is a branch capacitance law, so its displacement uses BOTH actual endpoint
+    // voltages/capacitances; evaluating charge at the midpoint halves a change.
+    // kcl_checks assembles terminal currents independently, without a Jacobian.
+    checks.extend(kcl_checks(&effective,&state.values,&currents,options,None,
+        Some((&previous.values,h)))?);
     checks.push(Check::not_checked("trap_energy_balance","J","nonlinear stored-energy audit is unavailable; endpoint KCL is checked"));
     Ok(AuditReport{checks})
 }

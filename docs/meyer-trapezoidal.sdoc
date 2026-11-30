@@ -1,0 +1,48 @@
+[DOCUMENT]
+TITLE: MOS1 Meyer trapezoidal integration and independent audit
+
+[REQUIREMENT]
+UID: NUM-MEYER-TRAP-001
+STATUS: Draft
+TITLE: Preserve Meyer branch displacement and previous current in trapezoidal trials
+STATEMENT: >>>
+The bounded MOS1 intrinsic Meyer profile shall support trapezoidal transient
+trials using the complete committed endpoint conduction and branch-voltage
+history. Each branch shall use the average accepted/trial capacitance and its
+full gate-to-terminal voltage change. Initial and source-corner first-order
+restarts shall remain explicit. Public and configured Newton paths shall share
+admission; unsupported native model profiles shall retain their refusal. Failed
+trials shall not publish state or weaken residual/backend guards.
+<<<
+
+[REQUIREMENT]
+UID: AUDIT-MEYER-TRAP-001
+STATUS: Draft
+TITLE: Independently assemble Meyer trapezoidal endpoint KCL
+STATEMENT: >>>
+The physical audit shall independently combine endpoint-averaged conduction
+with Meyer branch displacement from both accepted and trial terminal voltages.
+It shall not use production assembled residuals or a solver. Corrupt endpoint
+currents shall fail with finite measured KCL checks. Shared device capacitance
+laws shall be identified and challenged by separate analytical constant-Cox
+witnesses. Nonlinear stored-energy and global-accuracy coverage shall remain
+explicitly unavailable until separately verified.
+<<<
+
+[REQUIREMENT]
+UID: NUM-DISCONTINUOUS-CURRENT-OUTPUT-001
+STATUS: Draft
+TITLE: Preserve physical current sidedness across transient source corners
+STATEMENT: >>>
+Transient output evaluated between accepted samples shall preserve source-corner
+current discontinuities and physical charge history. It shall not linearly smear
+a left-limit storage current into a right-limit interval. Qualification shall
+include all independent native coordinates with complete signal maps and
+unchanged bounds, including startup and corners. Missing sidedness or physical
+dense-output evidence shall remain an explicit unresolved compatibility gap.
+<<<
+COMMENT: >>>
+Inferred from the original bug440, lead_nmos1_trap and power_nmos1_trap runs at
+E:/Artifacts/Spice-meyer-trap-20261130T070720Z. Not implemented or closed by this
+checkpoint. See docs/meyer-trapezoidal.md and evidence/meyer-trapezoidal.json.
+<<<

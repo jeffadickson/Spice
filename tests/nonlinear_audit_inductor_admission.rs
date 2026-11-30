@@ -60,13 +60,11 @@ fn mos(oxides:&[f64])->circuit_simulator::error::SimResult<AuditReport> {
  audit::configured_step(&circuit,&before,&after,&TransientConfig{stop_s:1.,max_step_s:1.,method:Method::Trapezoidal,..Default::default()},AuditOptions::default())
 }
 #[test]
-fn meyer_admission_does_not_turn_missing_charge_qualification_into_numeric_passes() {
+fn stationary_meyer_profiles_measure_kcl_without_claiming_energy_qualification() {
  let supported=mos(&[0.]).unwrap();assert!(kcl_passes(&supported,5));
  assert!(!supported.checks.iter().any(|c|c.id=="independent_physical_audit"));
  for profile in [&[3e-9][..],&[0.,3e-9][..]] {
-  let report=mos(profile).unwrap();assert_eq!(report.checks.len(),1);
-  let check=&report.checks[0];assert_eq!(check.id,"independent_physical_audit");assert_eq!(check.status,CheckStatus::NotChecked);
-  assert!(check.discrepancy.is_none()&&check.tolerance.is_none()&&check.reason.is_some());
+  let report=mos(profile).unwrap();assert!(kcl_passes(&report,5)); assert!(!report.has_failures()); assert!(!report.checks.iter().any(|c|c.id=="independent_physical_audit")); assert!(report.checks.iter().any(|c|c.id=="trap_energy_balance"&&c.status==CheckStatus::NotChecked));
  }
  for invalid in [-1e-9,f64::NAN] {assert!(mos(&[invalid]).is_err());}
 }

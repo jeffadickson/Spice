@@ -268,3 +268,6 @@ mod suite_meyer_companion_contracts;
 
 #[path = "meyer_partition_contracts.rs"]
 mod suite_meyer_partition_contracts;
+
+#[path = "meyer_trapezoidal.rs"]
+mod suite_meyer_trapezoidal;

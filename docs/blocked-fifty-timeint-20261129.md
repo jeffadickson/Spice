@@ -121,3 +121,10 @@ MOS1 process defaults now have bounded CPU DC/AC/first-order-Gear evidence;
 original cohort stays 1/50 and 49 open. See [the checkpoint](mos1-process.md)
 and [burndown](assessments/mos1-process-burndown.svg). Meyer TRAP and its independent
 audit remain unimplemented; a temporary admission-only attempt was reverted.
+
+Meyer trapezoidal execution checkpoint: the three original MOS1 TRAP decks now
+execute, but remain numerically unqualified on source/terminal currents. The
+cohort remains 1/50 agreeing, with 46 preparation refusals and three executed
+current disagreements. See [the physical audit and exact first mismatch](meyer-trapezoidal.md).
+The next shared target is source-corner current sidedness/dense output, not
+removing coordinates or weakening comparisons.

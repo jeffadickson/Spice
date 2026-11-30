@@ -282,7 +282,7 @@ public static partial class RequestedAnalysis
       }
       if(requestedMethod!=null){
        if(requestedMethod=="trapezoidal"&&options.InitialNewton!=null&&
-           transientRequest.Circuit.Elements.Any(e=>e is Bsim330 or Mos1Channel{Model.OxideFarads:>0}))
+           transientRequest.Circuit.Elements.Any(e=>e is Bsim330))
         throw new PreparationFailure("unsupported_trapezoidal_device",
             methodCards.FirstOrDefault()?.Range??catalog.Cards.First(c=>!c.TimeintOptions.IsEmpty).Range);
        options=options with{Method=requestedMethod};
@@ -327,10 +327,10 @@ public static partial class RequestedAnalysis
       // Native MOS decks default to trapezoidal. The runtime records source-
       // corner BE restarts and reconstructs junction current with that method.
       if(!usesUic && requestedMethod is null && transientRequest.Circuit.Elements.Any(e=>e is Mos1Channel) &&
-          !transientRequest.Circuit.Elements.Any(e=>e is Bsim330 or Mos1Channel{Model.OxideFarads:>0}))
+          !transientRequest.Circuit.Elements.Any(e=>e is Bsim330))
        options=options with{Method="trapezoidal"};
       if(!usesUic && options.Method=="trapezoidal" && transientRequest.Circuit.Elements.Any(e=>e is Mos1Channel) &&
-          !transientRequest.Circuit.Elements.Any(e=>e is Bsim330 or Mos1Channel{Model.OxideFarads:>0}))
+          !transientRequest.Circuit.Elements.Any(e=>e is Bsim330))
        options=options with{Adaptive=new AdaptiveOptions(1e-7,1e-9,1e-9,
            Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps,CurrentRelative:1e-4)};
       if(abstol is {} amps&&!usesUic&&initialization!=null&&options.InitialNewton!=null)

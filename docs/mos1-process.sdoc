@@ -49,9 +49,10 @@ shall not constitute numerical qualification. Unsupported BSIM trapezoidal
 profiles shall retain their separate refusal.
 <<<
 COMMENT: >>>
-Planned, not implemented in this process-default checkpoint. Both frontend and
-native solver refusal remain enforced. A temporary frontend-admission trial
-reached the native unsupported guard and was reverted; it is not execution or
-qualification evidence. A future change requires the independent Meyer
-trapezoidal charge audit as well as the integrator, not just guard removal.
+The process-default checkpoint retained both refusals. The subsequent Meyer
+trapezoidal checkpoint implements the shared integrator admission and physical
+audit; see docs/meyer-trapezoidal.md, docs/meyer-trapezoidal.sdoc and
+evidence/meyer-trapezoidal.json. Six authored profiles agree with ngspice;
+three original decks now execute but remain numerically unqualified because
+of current mismatches. Admission alone is not full qualification.
 <<<

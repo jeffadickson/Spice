@@ -1328,11 +1328,12 @@ pub(crate) fn solve_trapezoidal_step_with_raw_bound(
 }
 
 // Keep configured and direct public Newton admission identical. Exact native
-// and Meyer charge profiles require separate trapezoidal qualification.
+// charge profiles still require separate trapezoidal qualification. Meyer
+// branch displacement is included by dynamic_system and the independent audit.
 pub(crate) fn require_trapezoidal_models(plan: &CompiledCircuit) -> SimResult<()> {
-    if !plan.bsim330.is_empty() || plan.mos1.iter().any(|m|m.model.oxide_farads != 0.) {
+    if !plan.bsim330.is_empty() {
         return Err(SimError::new(ErrorCode::Unsupported,
-            "configured nonlinear trapezoidal native/Meyer charge is not yet qualified"));
+            "configured nonlinear trapezoidal native charge is not yet qualified"));
     }
     Ok(())
 }

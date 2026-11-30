@@ -1,0 +1,383 @@
+{
+  "checkpoint": "MOS1 Meyer trapezoidal physical integration and audit",
+  "tested_parent_commit": "74df7520f98c9e989659f39af8cf3f228edcf122",
+  "artifact_root": "E:/Artifacts/Spice-meyer-trap-20261130T070720Z",
+  "engine_sha256": "b61632fa54a50df0a8eaaddacd1340ff1984f347ea75d7d6da07676cd5ffd331",
+  "engine_profile": "release, intel-opencl, CARGO_INCREMENTAL=0",
+  "source_hashes": {
+    "dotnet/Simulator.Frontend/RequestedAnalysis.cs": "60bf9e5339e1dba70dd8461af4c3c6b21b641cfd5116ffee382c21696e266714",
+    "tests/meyer_trapezoidal.rs": "40588e03f8a959b3784970820314ff7e97c59d6a5d67513ef2a7cb0e03190e23",
+    "src/audit_configured.rs": "6ebcdfc4afa2f4fbd8580832d44258ec7ea890fd7cc1909470e0b97c2c6f400c",
+    "dotnet/Simulator.Frontend.Tests/Mos1TrapezoidalDispatchTests.cs": "2a81ef917d551b094c25bdcb94a129a33030eff2d47266f1f4fe7a36499b9ca0",
+    "src/newton.rs": "f06ca1ea456d2f6c72d3aeffbb9fa99071e2f93c847df160f97ea1190d7db56a"
+  },
+  "campaigns": [
+    {
+      "run": "authored-faer",
+      "summary_sha256": "675acf0b39c118ca513ca2ea47dd3eb46da9b590178024e3c9a33bb1e9b311d3",
+      "state": "completed_with_results",
+      "source_commit": "74df7520f98c9e989659f39af8cf3f228edcf122",
+      "provenance_valid": true,
+      "changed_paths": [],
+      "elapsed_seconds": 24.1116952,
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 6
+        }
+      ]
+    },
+    {
+      "run": "authored-lu",
+      "summary_sha256": "7b3c0d5c82d1d5d4554b7abf69abd7f71b09242427e70232b9d31f567279422c",
+      "state": "completed_with_results",
+      "source_commit": "74df7520f98c9e989659f39af8cf3f228edcf122",
+      "provenance_valid": true,
+      "changed_paths": [],
+      "elapsed_seconds": 43.2699507,
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 6
+        }
+      ]
+    },
+    {
+      "run": "authored-intel",
+      "summary_sha256": "d4a1d1eb6477f63405827de5038e2897052081fcdf0ea43eb5be1465f182ff05",
+      "state": "completed_with_results",
+      "source_commit": "74df7520f98c9e989659f39af8cf3f228edcf122",
+      "provenance_valid": true,
+      "changed_paths": [],
+      "elapsed_seconds": 368.9352634,
+      "counts": [
+        {
+          "Name": "requested_execution_failed",
+          "Count": 6
+        }
+      ]
+    },
+    {
+      "run": "frozen50-faer",
+      "summary_sha256": "e147afa80a46efa65aa3404c7d09f6791b8071d6cf56b595fdf56455d4388250",
+      "state": "completed_with_results",
+      "source_commit": "74df7520f98c9e989659f39af8cf3f228edcf122",
+      "provenance_valid": true,
+      "changed_paths": [],
+      "elapsed_seconds": 93.6968217,
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 1
+        },
+        {
+          "Name": "requested_executed_not_fully_qualified",
+          "Count": 3
+        },
+        {
+          "Name": "requested_preparation_refused",
+          "Count": 46
+        }
+      ]
+    },
+    {
+      "run": "full202-faer",
+      "summary_sha256": "401243641e43105a36913fba82f790d63eedb13578a436ba549a9e24cf11a99a",
+      "state": "completed_with_results",
+      "source_commit": "74df7520f98c9e989659f39af8cf3f228edcf122",
+      "provenance_valid": true,
+      "changed_paths": [],
+      "elapsed_seconds": 725.3492433,
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 52
+        },
+        {
+          "Name": "requested_executed_not_fully_qualified",
+          "Count": 44
+        },
+        {
+          "Name": "requested_execution_failed",
+          "Count": 2
+        },
+        {
+          "Name": "requested_preparation_refused",
+          "Count": 104
+        }
+      ]
+    }
+  ],
+  "new_agreeing_originals": 0,
+  "new_executing_originals": [
+    "bug440.cir",
+    "lead_nmos1_trap.cir",
+    "power_nmos1_trap.cir"
+  ],
+  "authored_counts": {
+    "operations": 18,
+    "mapped_observable_points": 2688,
+    "native_transient_coordinates": 648,
+    "provenance_valid": true
+  },
+  "rust_coverage": [
+    {
+      "lines": {
+        "count": 175,
+        "covered": 94,
+        "percent": 53.714285714285715
+      },
+      "sha256": "6ebcdfc4afa2f4fbd8580832d44258ec7ea890fd7cc1909470e0b97c2c6f400c",
+      "file": "src/audit_configured.rs"
+    },
+    {
+      "lines": {
+        "count": 141,
+        "covered": 98,
+        "percent": 69.50354609929079
+      },
+      "sha256": "4dc1dc86f02e83a30e173cbd95bb31c52725e6aad16d7f9bb115be473e1ed9d3",
+      "file": "src/mos1.rs"
+    },
+    {
+      "lines": {
+        "count": 1169,
+        "covered": 522,
+        "percent": 44.6535500427716
+      },
+      "sha256": "f06ca1ea456d2f6c72d3aeffbb9fa99071e2f93c847df160f97ea1190d7db56a",
+      "file": "src/newton.rs"
+    }
+  ],
+  "rust_branch_coverage": null,
+  "rust_coverage_scope": "five focused tests before clock-translation test; whole owned source files, not changed-line coverage",
+  "managed_coverage": {
+    "branches_valid": 11716,
+    "lines_valid": 30095,
+    "branches_covered": 7735,
+    "scope": "full frontend test project; generated and other covered modules included; duplicate collector copies counted once",
+    "lines_covered": 24095
+  },
+  "managed_tests": {
+    "total": 1338,
+    "skipped": 45,
+    "passed": 1293
+  },
+  "property_seed": 2026113008,
+  "property_cases": 16,
+  "mutation_initial": {
+    "finished": 15,
+    "caught": 14,
+    "survived": 1,
+    "timeout": 0,
+    "unviable": 0,
+    "selected": 60,
+    "not_completed": 45
+  },
+  "mutation_replay": {
+    "initial_identity": "src/audit_configured.rs:193:39: replace - with + in nonlinear_trapezoidal",
+    "actual_change": "physical element p-minus-n voltage becomes p-plus-n; not interval duration",
+    "clock_only_replay": "native MissedMutant with six Meyer tests; not a kill",
+    "widened_replay": "native CaughtMutant using existing nonlinear_audit_inductor_admission tests",
+    "baseline": "60 library + 6 Meyer + 4 winding tests pass",
+    "failing_tests": [
+      "nonlinear_winding_voltage_uses_the_physical_endpoint_current_difference",
+      "a_balanced_source_current_cannot_hide_an_inconsistent_inductor_step",
+      "seeded_winding_and_time_scales_preserve_endpoint_kcl_and_voltage"
+    ],
+    "property_seed": 2026112909,
+    "minimized_counterexample": [
+      1,
+      0,
+      0
+    ],
+    "result_root": "E:/Artifacts/Spice-meyer-trap-20261130T070720Z/winding-replay",
+    "scope": "harness selection gap; no additional production fix and no frozen-epoch reclassification"
+  },
+  "frozen_epoch": {
+    "reviewed_identities": 475,
+    "caught": 3660,
+    "timeouts": 12,
+    "changed_by_this_checkpoint": false,
+    "missed": 684,
+    "pending": 0,
+    "outside_review": 209,
+    "unviable": 55
+  },
+  "first_current_mismatch": {
+    "signal": "i(VGS)",
+    "native_time": 1.005123106601308E-09,
+    "native_current": -0.006001381257519922,
+    "interpolated_engine": -0.00012298286374946187,
+    "absolute_error": 0.005878398393770461,
+    "tolerance": 6.011381257519922E-07
+  },
+  "intel": {
+    "authored_transient_timeouts": 6,
+    "benefit_claim": false,
+    "authored_op_agreed": 5,
+    "routine_root": "E:/Artifacts/Spice-intel-circuit-tests-8af94d1305fd4769ab582841831e116f",
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+    "authored_ac_agreed": 6,
+    "routine_tests_passed": 16,
+    "authored_op_timeouts": 1,
+    "child_deadline_seconds": 30,
+    "extended_diagnostic": {
+      "wall_seconds": 63.0574555,
+      "request_sha256": "45A276F5F292D37F213269ED0F606724DE53E41D608967052D6823010C995203",
+      "comparison": {
+        "Status": "agreed",
+        "Observables": [
+          {
+            "EngineSignal": "v(n1)",
+            "NativeSignal": "v(d)",
+            "Unit": "V",
+            "Points": 108,
+            "Failed": 0,
+            "MaximumAbsoluteError": 0.0,
+            "AbsoluteTolerance": 1E-06,
+            "RelativeTolerance": 0.0001
+          },
+          {
+            "EngineSignal": "v(n2)",
+            "NativeSignal": "v(g)",
+            "Unit": "V",
+            "Points": 108,
+            "Failed": 0,
+            "MaximumAbsoluteError": 6.079484538012991E-08,
+            "AbsoluteTolerance": 1E-06,
+            "RelativeTolerance": 0.0001
+          },
+          {
+            "EngineSignal": "i(e0)",
+            "NativeSignal": "i(Vd)",
+            "Unit": "A",
+            "Points": 108,
+            "Failed": 0,
+            "MaximumAbsoluteError": 1.0721310297212181E-11,
+            "AbsoluteTolerance": 1E-09,
+            "RelativeTolerance": 0.0001
+          },
+          {
+            "EngineSignal": "i(e1)",
+            "NativeSignal": "i(Vg)",
+            "Unit": "A",
+            "Points": 108,
+            "Failed": 0,
+            "MaximumAbsoluteError": 1.1134076073303115E-10,
+            "AbsoluteTolerance": 1E-09,
+            "RelativeTolerance": 0.0001
+          }
+        ],
+        "Gaps": [],
+        "ExcludedStartupSamples": 0,
+        "CoordinatePolicy": "native_accepted_times_engine_linear_interpolation_v2",
+        "EngineSamplesRetained": 201,
+        "AnalyticalReference": null,
+        "Agreed": true
+      }
+    },
+    "independent_fp64_root": "E:/Artifacts/Spice-parallel-Intel-e79173fbe99b4c98a20b6e43987bb3cd"
+  },
+  "rspice": {
+    "scope": "DC OP + AC + transient; reporting-only PRINT insertion disclosed; not original-deck gains",
+    "unchanged_authored_results": "six unavailable AC print-table comparisons, not passes",
+    "print_only_projection_agreed": 6,
+    "source_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074"
+  },
+  "timings": [
+    {
+      "path": "examples/mos1-trap-nmos-gate-1.cir",
+      "ours_ms": 2458.982,
+      "ngspice_ms": 1116.8296,
+      "rspice_ms": 509.2083
+    },
+    {
+      "path": "examples/mos1-trap-nmos-gate0.cir",
+      "ours_ms": 962.3244,
+      "ngspice_ms": 728.0488,
+      "rspice_ms": 496.2162
+    },
+    {
+      "path": "examples/mos1-trap-nmos-gate1.cir",
+      "ours_ms": 1230.7071999999998,
+      "ngspice_ms": 991.0786,
+      "rspice_ms": 520.6231
+    },
+    {
+      "path": "examples/mos1-trap-pmos-gate-1.cir",
+      "ours_ms": 1083.6889,
+      "ngspice_ms": 745.4864,
+      "rspice_ms": 473.3803
+    },
+    {
+      "path": "examples/mos1-trap-pmos-gate0.cir",
+      "ours_ms": 1282.9888999999998,
+      "ngspice_ms": 776.5222,
+      "rspice_ms": 588.2206
+    },
+    {
+      "path": "examples/mos1-trap-pmos-gate1.cir",
+      "ours_ms": 1196.8497,
+      "ngspice_ms": 1141.9232,
+      "rspice_ms": 800.3294
+    }
+  ],
+  "timing_limits": "3 repetitions + warmup; three prepared engine JSON processes vs one ngspice original/RAW vs one cached RSpice debug-core probe. Concurrent verification load. No pure-solver speed ranking.",
+  "review": {
+    "disposition": "added mirrored rational triode witness; reviewer confirmed analytical consistency",
+    "type": "fresh-context read-only agent code review, not external human review",
+    "finding": "unequal gs/gd capacitance integration witness requested"
+  },
+  "limitations": [
+    "Nonlinear energy/global accuracy unqualified",
+    "Original source-corner current sidedness/dense output unresolved; no native coordinates excluded",
+    "45 of 60 bounded-function mutation candidates not completed, separate from finished frozen epoch",
+    "No new standalone fuzz or .NET Stryker campaign",
+    "Stable Rust branch coverage unavailable",
+    "GPU timeouts remain timeouts despite one separately extended passing diagnostic"
+  ],
+  "rust_tests": {
+    "scope": "aggregate before clock witness; exact unmutated native replay separately runs all six focused tests and four winding tests",
+    "aggregate_ignored": 7,
+    "library_passed": 60,
+    "aggregate_passed": 805
+  },
+  "strictdoc": {
+    "documents": 161,
+    "actual_tool": "pinned StrictDoc SDReader; duplicate UID check",
+    "log": "strictdoc-final-rerun.log",
+    "unique_uids": 725
+  },
+  "requirements": [
+    {
+      "status": "Draft; implemented and verified only in bounded profiles",
+      "uid": "NUM-MEYER-TRAP-001",
+      "tests": [
+        "tests/meyer_trapezoidal.rs",
+        "dotnet/Simulator.Frontend.Tests/Mos1TrapezoidalDispatchTests.cs"
+      ],
+      "implementation": [
+        "src/newton.rs",
+        "dotnet/Simulator.Frontend/RequestedAnalysis.cs"
+      ]
+    },
+    {
+      "status": "Draft; bounded analytical/current-corruption witnesses verified",
+      "uid": "AUDIT-MEYER-TRAP-001",
+      "tests": [
+        "tests/meyer_trapezoidal.rs",
+        "tests/nonlinear_audit_inductor_admission.rs"
+      ],
+      "implementation": [
+        "src/audit_configured.rs",
+        "src/audit.rs"
+      ]
+    },
+    {
+      "status": "Inferred Draft; unimplemented",
+      "uid": "NUM-DISCONTINUOUS-CURRENT-OUTPUT-001",
+      "evidence": "first-native-current-mismatch.json"
+    }
+  ]
+}

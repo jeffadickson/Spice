@@ -1,3 +1,67 @@
+# Current checkpoint: MOS1 Meyer trapezoidal execution — 2026-11-30
+
+Read docs/meyer-trapezoidal.md/.sdoc and evidence/meyer-trapezoidal.json first.
+The notes below this section are historical; this current checkpoint overrides
+older Meyer refusal or plan-only statements. Source J:/dev/spice-deck-next,
+branch fix/deck-blocker-implementation; verify actual HEAD/status/remotes.
+
+MOS1 intrinsic charge now retains explicit/default trapezoidal dispatch and
+uses the shared nonlinear step plus independent endpoint KCL. Native BSIM
+TRAP remains refused. Energy/global accuracy remain unqualified. Six authored
+NMOS/PMOS TPG profiles agree in OP/AC/transient on LU and Faer; 18 analyses,
+2688 mapped observable points, 648 native transient coordinates per backend.
+These authored fixtures are not original-deck gains. RSpice agrees on six
+disclosed PRINT-only projections; unchanged input lacks its AC print table.
+
+Frozen fifty: still 1 agreeing, 49 open. Three original decks now execute
+(bug440, lead_nmos1_trap, power_nmos1_trap), but currents disagree; all mapped
+node voltages agree. Zero new original agreements. Forty-six preparation
+refusals remain. Full 202:52 agree/44 executed unqualified/2 execution failures/
+104 preparation refusals. All completed source-provenance gates pass.
+
+NEXT SHARED BLOCKER: source-corner current sidedness/physical dense output.
+At native t=1.005123106601308e-9 s bug440 i(VGS)=-.006001381257519922 A.
+Our accepted left current at1e-9 is0; right current at1.25e-9 matches native,
+but interpolation smears it to-.00012298286374946187 A. Raw witness:
+E:/Artifacts/Spice-meyer-trap-20261130T070720Z/first-native-current-mismatch.json.
+Draft NUM-DISCONTINUOUS-CURRENT-OUTPUT-001 requires retaining all native
+coordinates/complete signals and unchanged bounds. Do not omit corners,
+substitute missing values or count execution as agreement. Inspect RSpice
+physical output/integration handling, add analytical positive/negative tests,
+and qualify a bounded production slice before broadening model admission.
+
+Verification:60 library+805 aggregate passed,7 ignored (before clock witness);
+separate native baseline passes60library+6Meyer+4winding. Frontend1293passed,
+45skipped. StrictDoc161docs725UIDs. Scoped Rust lines: audit94/175,Newton522/1169,
+MOS1 98/141, branch unavailable; five focused tests before clock witness.
+Managed Coverlet24095/30095lines,7735/11716branches, broader whole-project scope.
+No new standalone fuzz or .NET Stryker claimed. Seed2026113008/16cases.
+Fresh read-only review requested unequal gs/gd witness; added, passed, reviewed.
+
+Intel5889: routine16 and independent FP64 passed. Six authored AC+five OP
+agree; six transients+one OP hit unchanged30s limit. One identical NMOS
+transient separately completes in63.0574555s under120s budget and agrees at
+all108native coordinates. Do not relabel seven timeouts or claim GPU benefit.
+
+New bounded audit-function native mutation run selected60, completed15:
+14caught/1missed,45incomplete. Clock-only replay still misses that candidate.
+Exact diff is p-minus-n -> p-plus-n at audit_configured193:39, NOT clock duration.
+Adding existing nonlinear_audit_inductor_admission to the replay catches it
+with three causal winding failures, seed2026112909/minimized(1,0,0). This is a
+harness-selection gap, not a production fix. Native initial/replay logs are
+preserved separately. Remaining45 may resume using cargo-mutants27.1 --iterate
+(skip previously caught) with the widened harness after verifying source and
+output identity. No mutation worker is intentionally left active. Do not mix
+this60-candidate scope with the terminal frozen4411 epoch or change its475/209
+review accounting without exact identity evidence.
+
+All raw logs/builds/TEMP/coverage/private mutation snapshots:
+E:/Artifacts/Spice-meyer-trap-20261130T070720Z. Preserve E: artifacts and source
+on suitable NTFS. Windows manages ordinary memory; monitor runaway mutation
+workers only. Preserve main, CI, unknown work and active campaigns. Coherent
+verified development-branch pushes use skip-ci; no force pushes or CI dispatch.
+
+# Historical checkpoints (superseded where stated above)
 # RHSTOL source decision and next implementation — 2026-11-30
 
 Read docs/nonlin-tran-rhstol-plan.md/.sdoc, evidence/nonlin-tran-rhstol-plan.json
