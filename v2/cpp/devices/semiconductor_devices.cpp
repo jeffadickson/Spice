@@ -1509,9 +1509,11 @@ public:
         : terms_{a, g, k, latch_node}, spec_(std::move(spec)) {
         desc_.kind_id = spec_.is_triac ? "spice.triac" : "spice.scr";
         desc_.display_name = spec_.is_triac ? "Power TRIAC" : "Power SCR Thyristor";
-        desc_.pins = spec_.is_triac
-                         ? std::vector<dae::PinDescriptor>{{"mt2", "main terminal 2"}, {"g", "gate"}, {"mt1", "main terminal 1"}}
-                         : std::vector<dae::PinDescriptor>{{"a", "anode"}, {"g", "gate"}, {"k", "cathode"}};
+        if (spec_.is_triac) {
+            desc_.pins = {{"mt2", "main terminal 2"}, {"g", "gate"}, {"mt1", "main terminal 1"}};
+        } else {
+            desc_.pins = {{"a", "anode"}, {"g", "gate"}, {"k", "cathode"}};
+        }
     }
 
     const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
