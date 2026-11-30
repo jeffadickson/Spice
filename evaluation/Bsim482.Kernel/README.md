@@ -1,7 +1,9 @@
 # Exact BSIM4 4.8.2 kernel evaluation
 
 This directory contains our small compatibility shell and fixed-bias probe.
-It is **not linked by the simulator**. No original blocked deck is counted as
+The standalone probe remains reference-only. The separately built DC provider
+is now consumed by native/bsim482-host and the Rust circuit engine; see
+evidence/bsim4-lineage-20261130.json. No original blocked deck is counted as
 executing or agreeing through this probe.
 
 Acquire the [official archive](https://www.bsim.berkeley.edu/BSIM4/BSIM4_4.8.2_20200101.tar.gz)

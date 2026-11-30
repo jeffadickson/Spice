@@ -1,3 +1,48 @@
+# Current native deck checkpoint — 2026-11-30 (supersedes historical NEXT items)
+
+Read evidence/bsim4-lineage-20261130.json and evidence/bsim482-rust-20261130.json.
+Verified implementation commit38d03043174ca9b6ac92bf5dc4b1137349abce45 follows
+ d7e6eb9 on fix/deck-blocker-implementation. Native Rust binding, full independent
+gate-node preparation/MNA/Newton/DC audits and typed frontend are IMPLEMENTED.
+Do not repeat the reuse assessment, kernel spike, ABI1.0 or Rust integration.
+
+Selected additional50:14execute,9agree,5executed-unqualified,36refused;41open.
+All nine BSIM4_v4p82 originals agree on all3300DC coordinates on LU and Faer,
+including mapped gate/drain/body currents. This is9cumulative, not5plus9.
+Faer logical completion retains the budget-exhausted full50 report and replaces
+only its unfinished420-point test10 row with a complete matched-source/runtime/
+input tail. Raw reports are unchanged. LU completed all nine in one run.
+
+Actual stock47+ dispatch sends VERSION4.82 through an earlier4.8prefix match
+into4.8.3. A separately named model-only compatibility source preserves this
+upstream behavior. Exact Berkeley4.8.2 remains separate. ABI1.1 reports checked
+source lineage; successful engine results expose device_model_lineage info.
+The formatted fatal callback omission caused a real invalid-geometry crash and
+is fixed. LegacyABI1.0 refuses; no weakened bounds or omitted signals earned gains.
+
+Next: shared physical-directive/model blockers, model binning and requested
+control/analysis semantics, plus five diode default-oracle differences. Inspect
+actual remaining rows before choosing; do not tune physically accurate equations
+to approximate a loose default oracle. The user target remains50new agreements.
+AC/transient/charge/NQS, broader topology, Linux, full originalGPU corpus and
+speed qualification remain open. One actual full-node MOS witness matchesLU/
+Faer/Intel; that is not whole-corpus GPU qualification.16routine Intel andFP64 pass.
+
+60library+828aggregate pass(10ignored);5core including32Proptest seed2026113017;
+1host unit+5native per lineage;16ABI each exact/compatibility/instrumented;
+4Pester negatives;167StrictDoc parses;2selected ABI/lineage mutants caught.
+C facade165/184lines176/282branches; host109/124lines; five-test core1317/8615lines,
+Rust branches unavailable. Managed1342pass/47skip coverage is unchanged prior
+scope. Coverage helper now selects exact Cargo dev artifacts, not filenames.
+
+Raw E:/Artifacts/Spice-bsim4-dialect-20261130T175105Z; current module under
+provider-safe/code/spice_bsim4_ngspice47.dll. See its manifest/hash and ignored
+work/bsim4-dialect-checkpoint.json. Configure trusted SPICE_BSIM482_HOST and
+SPICE_BSIM482_LOG_ROOT; decks cannot select code paths. New builds use
+scripts/Build-Bsim4NgspiceProvider.ps1 with pristine pinned ngspice source;
+exact archive builder remains separate. Production source/main is unchanged.
+
+## Historical checkpoints below — preserve evidence, do not redo their NEXT items
 ## Current BSIM4 opaque DC ABI checkpoint — 2026-11-30
 
 Read evidence/bsim482-abi-20261130.json and the opaque-ABI section of

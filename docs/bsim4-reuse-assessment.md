@@ -1,3 +1,7 @@
+> Current implementation:9of50originals agree;14execute,5remain numerically
+> unqualified and36refuse. Native Rust graph/Newton wiring and ABI1.1 are done.
+> Read the executed-lineage section below and evidence/bsim4-lineage-20261130.json.
+> The initial assessment/candidate numbers below are historical, not current status.
 # BSIM4 reuse assessment — 2026-11-30
 
 This bounded assessment addresses nine original BSIM4_v4p82 decks in the current
