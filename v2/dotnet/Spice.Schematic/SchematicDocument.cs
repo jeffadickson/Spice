@@ -129,10 +129,16 @@ public sealed record PlacedComponent(
     string? DisplayValue = null,
     string? ControlSourceId = null);
 
+/// <summary>
+/// Single orthogonal routed wire segment between (X1, Y1) and (X2, Y2) in schematic canvas units.
+/// </summary>
+public sealed record WireSegment(double X1, double Y1, double X2, double Y2);
+
 public sealed record WireNet(
     string NetName,
     IReadOnlyList<PinRef> ConnectedPins,
-    bool IsGlobalGround = false);
+    bool IsGlobalGround = false,
+    IReadOnlyList<WireSegment>? RoutedSegments = null);
 
 public sealed record PinRef(string InstanceId, string PinName);
 

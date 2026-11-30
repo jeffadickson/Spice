@@ -588,10 +588,13 @@ public static class SchematicCompiler
         sb.AppendLine(FormattableString.Invariant(
             $"  <line id=\"snap-h\" class=\"spice-snap-guide\" x1=\"{minX:F1}\" y1=\"0\" x2=\"{maxX:F1}\" y2=\"0\" stroke=\"#22d3ee\" stroke-width=\"1.2\" stroke-dasharray=\"4 4\" visibility=\"hidden\" />"));
         sb.AppendLine("  <polyline id=\"wire-preview\" fill=\"none\" stroke=\"#f59e0b\" stroke-width=\"2.2\" stroke-dasharray=\"5 3\" visibility=\"hidden\" points=\"\" />");
+        sb.AppendLine("  <circle id=\"autoconnect-halo\" cx=\"0\" cy=\"0\" r=\"11\" fill=\"rgba(16,185,129,0.22)\" stroke=\"#10b981\" stroke-width=\"2\" stroke-dasharray=\"3 2\" visibility=\"hidden\" />");
 
         var compMap = sheet.Components.ToDictionary(c => c.InstanceId, StringComparer.Ordinal);
+        var routingPlan = SchematicWiringEngine.RouteAndGlossSheet(document, sheet, library);
+        var routedByNet = routingPlan.Nets.ToDictionary(n => n.NetName, StringComparer.OrdinalIgnoreCase);
 
-        // Draw nets using snapped orthogonal (Manhattan) pin-to-pin wiring + DC voltage badges
+        // Draw nets using obstacle-aware MST+A* orthogonal routing + multi-pass gloss + crossing bridge hops
         foreach (var net in sheet.Nets)
         {
             var pinPts = new List<(double X, double Y)>();
@@ -609,37 +612,65 @@ public static class SchematicCompiler
             var stroke = net.IsGlobalGround ? gndCol : wireCol;
 
             sb.AppendLine($"  <g class=\"spice-net\" data-net=\"{EscapeXml(net.NetName)}\" data-signal=\"{EscapeXml(signalAttr)}\">");
-            if (pinPts.Count >= 2)
+            if (routedByNet.TryGetValue(net.NetName, out var routed) && routed.Segments.Count > 0)
             {
-                var anchor = pinPts[0];
-                for (int i = 1; i < pinPts.Count; ++i)
+                foreach (var seg in routed.Segments)
                 {
-                    var target = pinPts[i];
-                    var midX = Math.Round((0.5 * (anchor.X + target.X)) / grid) * grid;
-                    string ptsStr;
-                    if (Math.Abs(anchor.Y - target.Y) < 0.5 || Math.Abs(anchor.X - target.X) < 0.5)
+                    // Check for perpendicular crossings where this horizontal segment hops over a vertical segment of another net
+                    bool isHoriz = Math.Abs(seg.Y1 - seg.Y2) <= 1e-3;
+                    var segCrossings = isHoriz
+                        ? routingPlan.Crossings
+                            .Where(cr => string.Equals(cr.HorizontalNetName, net.NetName, StringComparison.OrdinalIgnoreCase) &&
+                                         Math.Abs(cr.Y - seg.Y1) <= 0.5 &&
+                                         cr.X > Math.Min(seg.X1, seg.X2) + 5.0 &&
+                                         cr.X < Math.Max(seg.X1, seg.X2) - 5.0)
+                            .OrderBy(cr => cr.X)
+                            .ToList()
+                        : [];
+
+                    if (segCrossings.Count > 0)
                     {
-                        ptsStr = FormattableString.Invariant($"{anchor.X:F1},{anchor.Y:F1} {target.X:F1},{target.Y:F1}");
+                        double xStart = Math.Min(seg.X1, seg.X2);
+                        double xEnd = Math.Max(seg.X1, seg.X2);
+                        double y = seg.Y1;
+                        const double hopR = 4.5;
+                        var pathSb = new StringBuilder();
+                        pathSb.Append(FormattableString.Invariant($"M {xStart:F1},{y:F1}"));
+                        double curX = xStart;
+                        foreach (var cr in segCrossings)
+                        {
+                            double left = Math.Max(curX, cr.X - hopR);
+                            double right = Math.Min(xEnd, cr.X + hopR);
+                            if (right - left >= 2.0)
+                            {
+                                pathSb.Append(FormattableString.Invariant($" L {left:F1},{y:F1} A {hopR:F1},{hopR:F1} 0 0 1 {right:F1},{y:F1}"));
+                                curX = right;
+                            }
+                        }
+                        pathSb.Append(FormattableString.Invariant($" L {xEnd:F1},{y:F1}"));
+                        var pathD = pathSb.ToString();
+                        sb.AppendLine($"    <path d=\"{pathD}\" fill=\"none\" stroke=\"transparent\" stroke-width=\"12\" />");
+                        sb.AppendLine($"    <path class=\"spice-wire-path spice-wire-hop\" d=\"{pathD}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />");
                     }
                     else
                     {
-                        ptsStr = FormattableString.Invariant(
-                            $"{anchor.X:F1},{anchor.Y:F1} {midX:F1},{anchor.Y:F1} {midX:F1},{target.Y:F1} {target.X:F1},{target.Y:F1}");
+                        var ptsStr = FormattableString.Invariant($"{seg.X1:F1},{seg.Y1:F1} {seg.X2:F1},{seg.Y2:F1}");
+                        sb.AppendLine($"    <polyline points=\"{ptsStr}\" fill=\"none\" stroke=\"transparent\" stroke-width=\"12\" />");
+                        sb.AppendLine($"    <polyline class=\"spice-wire-path\" points=\"{ptsStr}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />");
                     }
-                    sb.AppendLine($"    <polyline points=\"{ptsStr}\" fill=\"none\" stroke=\"transparent\" stroke-width=\"12\" />");
-                    sb.AppendLine($"    <polyline class=\"spice-wire-path\" points=\"{ptsStr}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2.2\" stroke-linejoin=\"round\" />");
                 }
-                if (pinPts.Count >= 3)
+
+                foreach (var (jx, jy) in routed.Junctions)
                 {
                     sb.AppendLine(FormattableString.Invariant(
-                        $"    <circle class=\"spice-junction\" cx=\"{anchor.X:F1}\" cy=\"{anchor.Y:F1}\" r=\"3.6\" fill=\"{stroke}\" />"));
+                        $"    <circle class=\"spice-junction\" cx=\"{jx:F1}\" cy=\"{jy:F1}\" r=\"3.6\" fill=\"{stroke}\" />"));
                 }
             }
 
             if (pinPts.Count >= 1)
             {
-                var lx = pinPts.Count >= 2 ? 0.5 * (pinPts[0].X + pinPts[1].X) : pinPts[0].X;
-                var ly = pinPts.Count >= 2 ? Math.Min(pinPts[0].Y, pinPts[1].Y) - 10.0 : pinPts[0].Y - 12.0;
+                var lx = routed is not null ? routed.LabelX : (pinPts.Count >= 2 ? 0.5 * (pinPts[0].X + pinPts[1].X) : pinPts[0].X);
+                var ly = routed is not null ? routed.LabelY : (pinPts.Count >= 2 ? Math.Min(pinPts[0].Y, pinPts[1].Y) - 10.0 : pinPts[0].Y - 12.0);
 
                 if (net.IsGlobalGround)
                 {
@@ -726,8 +757,9 @@ public static class SchematicCompiler
             AppendComponentSymbol(sb, comp, customPart, localPins, symStroke, symFill, symBorder, textMuted);
             foreach (var (pinName, px, py) in localPins)
             {
+                var (wx, wy) = GetPinWorldPosition(comp, pinName, customPart);
                 sb.AppendLine(FormattableString.Invariant(
-                    $"      <circle class=\"spice-pin\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-pin=\"{EscapeXml(pinName)}\" cx=\"{px:F1}\" cy=\"{py:F1}\" r=\"4.2\" fill=\"{pinFill}\" stroke=\"{symStroke}\" stroke-width=\"1.5\"><title>{EscapeXml(comp.InstanceId)}.{EscapeXml(pinName)}</title></circle>"));
+                    $"      <circle class=\"spice-pin\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-pin=\"{EscapeXml(pinName)}\" data-wx=\"{wx:F1}\" data-wy=\"{wy:F1}\" cx=\"{px:F1}\" cy=\"{py:F1}\" r=\"4.2\" fill=\"{pinFill}\" stroke=\"{symStroke}\" stroke-width=\"1.5\"><title>{EscapeXml(comp.InstanceId)}.{EscapeXml(pinName)}</title></circle>"));
             }
             sb.AppendLine("    </g>");
 
@@ -787,7 +819,7 @@ public static class SchematicCompiler
         return sb.ToString();
     }
 
-    private static CustomComponentDefinition? ResolveCustomPart(
+    internal static CustomComponentDefinition? ResolveCustomPart(
         SchematicDocument doc,
         PlacedComponent comp,
         ComponentLibraryStore? library)
@@ -810,7 +842,7 @@ public static class SchematicCompiler
         return null;
     }
 
-    private static IReadOnlyList<(string Pin, double X, double Y)> GetLocalPins(
+    internal static IReadOnlyList<(string Pin, double X, double Y)> GetLocalPins(
         PlacedComponent comp,
         CustomComponentDefinition? customPart)
     {
@@ -831,7 +863,7 @@ public static class SchematicCompiler
         };
     }
 
-    private static (double X, double Y) GetPinWorldPosition(
+    internal static (double X, double Y) GetPinWorldPosition(
         PlacedComponent comp,
         string pinName,
         CustomComponentDefinition? customPart)

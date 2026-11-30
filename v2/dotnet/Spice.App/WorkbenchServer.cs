@@ -601,6 +601,69 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 return;
             }
 
+            // ---- SCHEMATIC AUTO-CONNECT & ROUTING GLOSS ----
+            if (method == "POST" && path == "/api/schematic/auto-connect")
+            {
+                var req = await ReadJsonAsync<SchematicAutoConnectRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing document" });
+                    return;
+                }
+                var opts = new AutoConnectOptions(
+                    PinTouchTolerance: req.PinTouchTolerance ?? 14.0,
+                    WireTapTolerance: req.WireTapTolerance ?? 10.0,
+                    EnableInlineWireSplit: req.EnableInlineWireSplit ?? true,
+                    MergeExistingNetsOnTouch: req.MergeExistingNetsOnTouch ?? true,
+                    ConnectGroundRolePins: req.ConnectGroundRolePins ?? true,
+                    ConnectSheetPorts: req.ConnectSheetPorts ?? true,
+                    ConnectAlignedFloatingPins: req.ConnectAlignedFloatingPins ?? string.IsNullOrWhiteSpace(req.DroppedInstanceId),
+                    AlignedFloatingMaxDistance: req.AlignedFloatingMaxDistance ?? 80.0);
+
+                var res = !string.IsNullOrWhiteSpace(req.DroppedInstanceId)
+                    ? SchematicWiringEngine.AutoConnectComponentOnDrop(req.Document, req.ActiveSheetId, req.DroppedInstanceId, _library, opts)
+                    : SchematicWiringEngine.AutoConnectSheet(req.Document, req.ActiveSheetId, _library, opts);
+
+                var updatedDoc = string.Equals(req.Document.RootSheet.SheetId, res.UpdatedSheet.SheetId, StringComparison.OrdinalIgnoreCase)
+                    ? req.Document with { RootSheet = res.UpdatedSheet }
+                    : req.Document with
+                    {
+                        SubSheets = req.Document.SubSheets?.Select(s =>
+                            string.Equals(s.SheetId, res.UpdatedSheet.SheetId, StringComparison.OrdinalIgnoreCase) ? res.UpdatedSheet : s).ToList()
+                    };
+
+                var gloss = SchematicWiringEngine.GlossDocument(updatedDoc, req.ActiveSheetId, _library);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    document = gloss.UpdatedDocument,
+                    pins_connected = res.PinsConnected,
+                    nets_merged = res.NetsMerged,
+                    wires_split = res.WiresSplit,
+                    actions = res.Actions,
+                    metrics = gloss.RoutingPlan.Metrics,
+                    svg = SchematicCompiler.ExportSvg(gloss.UpdatedDocument, library: _library, gridStyle: req.GridStyle, activeSheetId: req.ActiveSheetId)
+                });
+                return;
+            }
+            if (method == "POST" && path == "/api/schematic/gloss")
+            {
+                var req = await ReadJsonAsync<SchematicGlossRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing document" });
+                    return;
+                }
+                var gloss = SchematicWiringEngine.GlossDocument(req.Document, req.ActiveSheetId, _library);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    document = gloss.UpdatedDocument,
+                    metrics = gloss.RoutingPlan.Metrics,
+                    crossings = gloss.RoutingPlan.Crossings,
+                    svg = SchematicCompiler.ExportSvg(gloss.UpdatedDocument, library: _library, gridStyle: req.GridStyle, activeSheetId: req.ActiveSheetId)
+                });
+                return;
+            }
+
             // ---- SCHEMATIC COMPILE & LIVE SIMULATE ----
             if (method == "POST" && path == "/api/schematic/compile")
             {
@@ -1024,4 +1087,23 @@ public sealed class WorkbenchServer : IAsyncDisposable
         double? Vdd,
         double? R1,
         double[]? R2Values);
+
+    private sealed record SchematicAutoConnectRequest(
+        SchematicDocument? Document,
+        string? ActiveSheetId = null,
+        string? DroppedInstanceId = null,
+        double? PinTouchTolerance = null,
+        double? WireTapTolerance = null,
+        bool? EnableInlineWireSplit = null,
+        bool? MergeExistingNetsOnTouch = null,
+        bool? ConnectGroundRolePins = null,
+        bool? ConnectSheetPorts = null,
+        bool? ConnectAlignedFloatingPins = null,
+        double? AlignedFloatingMaxDistance = null,
+        string? GridStyle = null);
+
+    private sealed record SchematicGlossRequest(
+        SchematicDocument? Document,
+        string? ActiveSheetId = null,
+        string? GridStyle = null);
 }

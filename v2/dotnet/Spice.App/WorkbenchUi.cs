@@ -348,7 +348,9 @@ public static class WorkbenchUi
 
         <div class="rib-group">
           <button id="mode-move" class="icon-btn mode-on" title="Select, move with snap lines, or click nets to probe (Esc)">Select / Probe</button>
-          <button id="mode-wire" class="icon-btn" title="Click two pins to draw an orthogonal wire (W)">Wire (W)</button>
+          <button id="mode-wire" class="icon-btn" title="Click two pins to draw an orthogonal wire; press Space to flip bend (W)">Wire (W)</button>
+          <button id="btn-auto-connect" class="icon-btn primary" title="Auto-connect touching pins, wire T-taps, ground/port pins, and aligned floating pins (A)">Auto-Connect (A)</button>
+          <button id="btn-gloss-wires" class="icon-btn" title="Run obstacle-aware orthogonal routing gloss pass to remove jogs, U-turns, and overlaps (G)">Gloss Wires (G)</button>
           <button id="btn-add-directive" class="icon-btn" title="Add SPICE directive / note to sheet (T)">+ Directive</button>
           <button id="btn-add-port" class="icon-btn" title="Add off-sheet / interface port pin (P)">+ Port</button>
         </div>
@@ -1283,17 +1285,88 @@ n_emission=1.85</textarea>
     }
 
     // ---- MODE, EDIT & ARRANGEMENT COMMANDS ----
+    let wireBendMode = 'hv'; // 'hv' (L horizontal-first), 'vh' (L vertical-first), 'z' (centered Z)
     function setMode(m) {
       editMode = m;
       wireStartPin = null;
       document.getElementById('mode-move').classList.toggle('mode-on', m === 'move');
       document.getElementById('mode-wire').classList.toggle('mode-on', m === 'wire');
       document.getElementById('erc-status').textContent = m === 'wire'
-        ? 'WIRE MODE: Click any source pin, then click destination pin to snap an orthogonal wire.'
-        : 'SELECT / PROBE MODE: Drag parts with cyan alignment snap guides, or click wires to probe.';
+        ? 'WIRE MODE: Click source pin then destination pin (Space flips L/Z bend).'
+        : 'SELECT / PROBE MODE: Drag parts to auto-connect touching pins or inline-split wires; press A to Auto-Connect or G to Gloss.';
     }
     document.getElementById('mode-move').addEventListener('click', () => setMode('move'));
     document.getElementById('mode-wire').addEventListener('click', () => setMode('wire'));
+
+    async function runAutoConnect(droppedInstanceId = null, silentIfNoChange = false) {
+      try {
+        const res = await fetch('/api/schematic/auto-connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            document: currentSchem,
+            activeSheetId,
+            droppedInstanceId,
+            gridStyle: gridStyle()
+          })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const totalEdits = (data.pins_connected || 0) + (data.nets_merged || 0) + (data.wires_split || 0);
+        if (totalEdits > 0 && data.document) {
+          if (!droppedInstanceId) pushUndo();
+          currentSchem = data.document;
+          refreshAllSchematicViews();
+          const m = data.metrics || {};
+          const parts = [];
+          if (data.pins_connected > 0) parts.push(`+${data.pins_connected} pin${data.pins_connected === 1 ? '' : 's'}`);
+          if (data.nets_merged > 0) parts.push(`${data.nets_merged} net merge${data.nets_merged === 1 ? '' : 's'}`);
+          if (data.wires_split > 0) parts.push(`${data.wires_split} inline wire split${data.wires_split === 1 ? '' : 's'}`);
+          document.getElementById('erc-status').textContent =
+            `Auto-Connect: ${parts.join(', ')} | Glossed ${m.segmentsBeforeGloss ?? 0}→${m.segmentsAfterGloss ?? 0} segs (${m.crossingCount ?? 0} crossings, ${m.obstacleViolations ?? 0} collisions).`;
+          runSchematicSim();
+        } else if (!silentIfNoChange) {
+          document.getElementById('erc-status').textContent =
+            'Auto-Connect: No unconnected touching pins, wire taps, or aligned floating pins found.';
+        }
+      } catch (err) {
+        console.warn('Auto-connect failed:', err);
+      }
+    }
+
+    async function runGlossWires() {
+      try {
+        pushUndo();
+        const res = await fetch('/api/schematic/gloss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            document: currentSchem,
+            activeSheetId,
+            gridStyle: gridStyle()
+          })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.document) {
+          currentSchem = data.document;
+        }
+        if (data.svg) {
+          document.getElementById('svg-host').innerHTML = data.svg;
+          bindSvgInteractions();
+        } else {
+          refreshAllSchematicViews();
+        }
+        const m = data.metrics || {};
+        document.getElementById('erc-status').textContent =
+          `Gloss Wires: ${m.segmentsBeforeGloss ?? 0}→${m.segmentsAfterGloss ?? 0} segs, ${m.bendCountBeforeGloss ?? 0}→${m.bendCountAfterGloss ?? 0} bends, ${m.crossingCount ?? 0} hop crossings, ${m.junctionCount ?? 0} junctions, ${m.obstacleViolations ?? 0} collisions.`;
+      } catch (err) {
+        console.warn('Gloss wires failed:', err);
+      }
+    }
+
+    document.getElementById('btn-auto-connect').addEventListener('click', () => runAutoConnect(null, false));
+    document.getElementById('btn-gloss-wires').addEventListener('click', runGlossWires);
     document.getElementById('btn-undo').addEventListener('click', doUndo);
     document.getElementById('btn-redo').addEventListener('click', doRedo);
 
@@ -1763,7 +1836,16 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       const snapV = svg.getElementById('snap-v');
       const snapH = svg.getElementById('snap-h');
       const wirePrev = svg.getElementById('wire-preview');
+      const acHalo = svg.getElementById('autoconnect-halo');
       const G = gridPitch();
+
+      // Collect existing SVG pin world coordinates for live drag auto-connect magnetic halo
+      const allSvgPins = Array.from(svg.querySelectorAll('.spice-pin')).map(el => ({
+        instanceId: el.getAttribute('data-instance'),
+        pinName: el.getAttribute('data-pin'),
+        cx: parseFloat(el.getAttribute('data-wx') || el.getAttribute('cx') || '0'),
+        cy: parseFloat(el.getAttribute('data-wy') || el.getAttribute('cy') || '0')
+      }));
 
       // Mouse wheel zoom + background drag pan
       svg.addEventListener('wheel', (e) => {
@@ -1792,8 +1874,16 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           return;
         }
         if (editMode === 'wire' && wireStartPin && wirePrev) {
-          const midX = Math.round((0.5 * (wireStartPin.sx + sx)) / G) * G;
-          wirePrev.setAttribute('points', `${wireStartPin.sx},${wireStartPin.sy} ${midX},${wireStartPin.sy} ${midX},${sy} ${sx},${sy}`);
+          let pts;
+          if (wireBendMode === 'hv') {
+            pts = `${wireStartPin.sx},${wireStartPin.sy} ${sx},${wireStartPin.sy} ${sx},${sy}`;
+          } else if (wireBendMode === 'vh') {
+            pts = `${wireStartPin.sx},${wireStartPin.sy} ${wireStartPin.sx},${sy} ${sx},${sy}`;
+          } else {
+            const midX = Math.round((0.5 * (wireStartPin.sx + sx)) / G) * G;
+            pts = `${wireStartPin.sx},${wireStartPin.sy} ${midX},${wireStartPin.sy} ${midX},${sy} ${sx},${sy}`;
+          }
+          wirePrev.setAttribute('points', pts);
           wirePrev.setAttribute('visibility', 'visible');
         }
       });
@@ -1833,11 +1923,13 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         });
       });
 
-      // Component drag with snap grid + cyan alignment snap guide lines
+      // Component drag with snap grid + cyan alignment guides + live emerald auto-connect halo
       svg.querySelectorAll('.spice-component').forEach(compEl => {
         const instId = compEl.getAttribute('data-instance');
         if (instId === selectedInstance) compEl.classList.add('selected');
         let dragging = false, moved = false, startPt = null, origX = 0, origY = 0;
+        const ownPins = allSvgPins.filter(p => p.instanceId === instId);
+        const otherPins = allSvgPins.filter(p => p.instanceId !== instId);
 
         compEl.addEventListener('pointerdown', (e) => {
           if (editMode !== 'move' || e.target.classList.contains('spice-pin')) return;
@@ -1872,6 +1964,27 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           }
           if (snapV) { snapV.setAttribute('x1', nx); snapV.setAttribute('x2', nx); snapV.setAttribute('visibility', alignedX ? 'visible' : 'hidden'); }
           if (snapH) { snapH.setAttribute('y1', ny); snapH.setAttribute('y2', ny); snapH.setAttribute('visibility', alignedY ? 'visible' : 'hidden'); }
+
+          // Show live emerald auto-connect halo whenever a dragged pin approaches another pin
+          if (acHalo) {
+            const ddx = nx - origX, ddy = ny - origY;
+            let hitTarget = null;
+            for (const op of ownPins) {
+              const px = op.cx + ddx, py = op.cy + ddy;
+              for (const tp of otherPins) {
+                if (Math.hypot(px - tp.cx, py - tp.cy) <= 15) { hitTarget = tp; break; }
+              }
+              if (hitTarget) break;
+            }
+            if (hitTarget) {
+              acHalo.setAttribute('cx', hitTarget.cx.toFixed(1));
+              acHalo.setAttribute('cy', hitTarget.cy.toFixed(1));
+              acHalo.setAttribute('visibility', 'visible');
+            } else {
+              acHalo.setAttribute('visibility', 'hidden');
+            }
+          }
+
           compEl.setAttribute('transform', `translate(${nx.toFixed(1)},${ny.toFixed(1)})`);
           compEl.dataset.nx = nx; compEl.dataset.ny = ny;
         });
@@ -1882,6 +1995,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           compEl.classList.remove('dragging');
           if (snapV) snapV.setAttribute('visibility', 'hidden');
           if (snapH) snapH.setAttribute('visibility', 'hidden');
+          if (acHalo) acHalo.setAttribute('visibility', 'hidden');
           try { compEl.releasePointerCapture(e.pointerId); } catch {}
           if (moved && compEl.dataset.nx !== undefined) {
             const comp = activeSheet().components.find(c => c.instanceId === instId);
@@ -1889,8 +2003,10 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
               pushUndo();
               comp.x = Number(compEl.dataset.nx);
               comp.y = Number(compEl.dataset.ny);
+              // Clear cached routed segments so moved parts re-route & auto-connect cleanly
+              for (const nt of activeSheet().nets || []) nt.routedSegments = null;
               refreshAllSchematicViews();
-              runSchematicSim();
+              runAutoConnect(instId, true).then(() => runSchematicSim());
             }
           } else {
             const sig = compEl.getAttribute('data-signal');
@@ -2722,7 +2838,14 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       }
       const k = e.key.toLowerCase();
       if (k === 'escape') { closeModal(); setMode('move'); }
+      else if (k === ' ' && editMode === 'wire') {
+        e.preventDefault();
+        wireBendMode = wireBendMode === 'hv' ? 'vh' : (wireBendMode === 'vh' ? 'z' : 'hv');
+        document.getElementById('erc-status').textContent = `WIRE MODE: bend style = ${wireBendMode.toUpperCase()} (Space to cycle).`;
+      }
       else if (k === 'w') setMode('wire');
+      else if (k === 'a') runAutoConnect(null, false);
+      else if (k === 'g') runGlossWires();
       else if (k === 'r') placePrimitive('spice.resistor', 'R', { ohms: 1000.0 });
       else if (k === 'c') placePrimitive('spice.capacitor', 'C', { farads: 1e-6, ic_volts: 0.0 });
       else if (k === 'l') placePrimitive('spice.inductor', 'L', { henries: 1e-3 });
