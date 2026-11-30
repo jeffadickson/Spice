@@ -1,0 +1,60 @@
+[DOCUMENT]
+TITLE: Physical resistor current probes and qualification identity
+
+[REQUIREMENT]
+UID: PREP-RESISTOR-CURRENT-001
+STATUS: Draft
+TITLE: Capture physical resistor current without changing its constitutive law
+STATEMENT: >>>
+Requested behavioral affine I(R) reads of an admitted positive linear resistor
+shall bind the physical element in the actual instance frame, independently of
+same-named scalar parameters and declaration order. A zero-volt P-to-N series
+measurement shall preserve the original resistor wire identity, resistance,
+AC replacement and physical terminals. Its explicit AC phasor shall be zero.
+Repeated reads shall share one sensor per resistor per actual frame; sibling
+instances shall remain independent. Existing voltage-defined branch reads and
+ordinary F/H controller admission shall retain their separate contracts.
+<<<
+COMMENT: >>>
+Implementation: OperatingPointBridge.CurrentController/RewriteResistorCurrent,
+BehavioralSourceLowering and the existing typed Voltage/Cccs/Ccvs IR.
+Verification: ResistorCurrentProbeTests, seeded FsCheck and native OP/AC/transient
+comparisons in evidence/resistor-current-20261130.json. This reuses existing
+numerical elements; no resistor-current approximation or runtime parser is added.
+<<<
+
+[REQUIREMENT]
+UID: PREP-RESISTOR-CURRENT-002
+STATUS: Draft
+TITLE: Preserve atomic bounds and observable identity
+STATEMENT: >>>
+Synthetic current-measurement nodes and elements shall obey existing expansion
+budgets and shall not be falsely mapped to original native branch observables.
+Missing and unqualified controllers shall refuse even for cancelled or zero
+coefficients. Unsupported nonlinear/negative/DC-open resistor profiles,
+capacitor/other lead currents and cross-frame textual references shall remain
+explicit refusals. Failed preparation shall publish no partial operation plan.
+<<<
+COMMENT: >>>
+Verification includes zero-coefficient negatives, node-budget failure, reversed
+orientation, explicit AC resistance and distinct hierarchical frames. Input
+syntax acceptance remains separate from physical preparation and execution.
+<<<
+
+[REQUIREMENT]
+UID: QUAL-CORPUS-GIT-001
+STATUS: Draft
+TITLE: Discover read-only source identity on explicitly trusted artifact roots
+STATEMENT: >>>
+Qualification Git identity reads shall use invocation-local exact safe.directory
+values for the explicitly supplied existing checkout and corpus roots. They
+shall not change global Git trust configuration or infer a commit when Git
+cannot read it. Source/input content hashes and raw discovery diagnostics shall
+remain separate from repository identity and numerical comparison evidence.
+<<<
+COMMENT: >>>
+Implementation: RequestedCorpus Git child arguments. The prior exFAT corpus
+lookup returned empty identity with ownership diagnostics. The corrected run
+shall record its real pinned commit without altering the corpus or global
+configuration. Git unavailability retains existing diagnostic/error behavior.
+<<<

@@ -374,6 +374,26 @@ public static class OperatingPointBridge
                         acSources.Add(new(offsetId,0,0));
                     }
                 }
+                var resistorCurrentSensors=new Dictionary<string,string>(StringComparer.Ordinal);
+                string CurrentController(SourceSyntax reference)
+                {
+                    if(!frameIds.TryGetValue(reference.Text,out var controller))throw new BridgeFailure("missing_current_control",reference.Range);
+                    if(controller.Family is "V" or "E" or "H")return controller.Id;
+                    if(controller.Family!="R")throw new BridgeFailure("current_control_not_voltage_branch",reference.Range);
+                    if(resistorCurrentSensors.TryGetValue(controller.Id,out var existing))return existing;
+                    var index=elements.FindIndex(e=>e.Id==controller.Id);
+                    if(index<0||elements[index] is not Resistor resistor)throw new BridgeFailure("unsupported_resistor_current_probe",reference.Range);
+                    if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",reference.Range);
+                    // A zero-volt series branch reads the physical P-to-N current
+                    // without inferring it from a possibly AC-dependent R value.
+                    // Keep the original resistor ID for AC replacement and source
+                    // provenance, and never expose the synthetic branch as native.
+                    var inner=PrivateNode();var sensor="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    var rewrite=RewriteResistorCurrent(resistor,sensor,inner);
+                    elements[index]=rewrite.Physical;elements.Add(rewrite.Sensor);
+                    acSources.Add(rewrite.Ac);origins.Add(new(sensor,reference.Text+"$sense",path,reference.Range));
+                    resistorCurrentSensors.Add(controller.Id,sensor);return sensor;
+                }
                 foreach(var instance in catalog.BehavioralSources.Where(i=>i.ScopeId==scope))
                 {
                     if(!selected)throw new BridgeFailure("unsupported_active_card",instance.Range);
@@ -390,16 +410,15 @@ public static class OperatingPointBridge
                         foreach(var term in currentForm.Terms)
                         {
                             var reference=term.Branch;
-                            if(!frameIds.TryGetValue(reference.Text,out var controller))throw new BridgeFailure("missing_current_control",reference.Range);
-                            // Resolve even zero coefficients. No resistor-current
-                            // inference, synthetic sensor, or implicit zero.
-                            if(controller.Family is not ("V" or "E" or "H"))throw new BridgeFailure("current_control_not_voltage_branch",reference.Range);
+                            // Resolve even zero coefficients: cancelled or
+                            // unsupported references must not become implicit zero.
+                            var controller=CurrentController(reference);
                             if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",source.Range);
                             var id="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
                             var last=index==currentForm.Terms.Length-1&&currentForm.Offset==0;
                             var next=source.Quantity==BehavioralQuantity.Voltage&&!last?PrivateNode():n;
                             elements.Add(source.Quantity==BehavioralQuantity.Current
-                                ?new Cccs(id,p,n,controller.Id,term.Coefficient):new Ccvs(id,currentPrevious,next,controller.Id,term.Coefficient));
+                                ?new Cccs(id,p,n,controller,term.Coefficient):new Ccvs(id,currentPrevious,next,controller,term.Coefficient));
                             origins.Add(new(id,index==0?source.Name:source.Name+"$term"+index,path,source.Range){NativeBranchName=index==0&&source.Quantity==BehavioralQuantity.Voltage?source.Name:null});
                             currentPrevious=next;index++;
                         }
@@ -699,6 +718,10 @@ public static class OperatingPointBridge
             return voltage?new Voltage(id,p,n,0):new Current(id,p,n,0);
         }
     }
+    // Pure preparation rewrite: the original P-to-N current traverses a zero-V
+    // branch first. Explicit zero AC keeps the synthetic measurement inert.
+    private static (Resistor Physical,Voltage Sensor,AcSourcePhasor Ac) RewriteResistorCurrent(Resistor original,string id,int inner)=>
+        (original with{P=inner},new Voltage(id,original.P,inner,0),new AcSourcePhasor(id,0,0));
     private sealed class BridgeFailure(string code,SourceRange? range):Exception(code)
     {internal string Code{get;}=code;internal SourceRange? Range{get;}=range;}
 }

@@ -43,8 +43,10 @@ public static class RequestedCorpus
   if(rows.Count==0)throw new InvalidDataException("empty_inventory");
   Directory.CreateDirectory(output);var snapshot=SourcePaths(root).Concat(new[]{inventory,engine,ngspice,typeof(RequestedCorpus).Assembly.Location,typeof(RequestedAnalysis).Assembly.Location,typeof(DeckParser).Assembly.Location,typeof(SimulationClient).Assembly.Location}).Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(p=>p,Hash,StringComparer.OrdinalIgnoreCase);
   var report=new CorpusReport{State="running",StartedUtc=DateTimeOffset.UtcNow,InventorySha256=Hash(inventory),SourceHashes=snapshot,Rows=rows,AdmissionSeconds=seconds,Backend=backend,MaxPoints=maxPoints};
-  report.SourceCommit=(await Child("git",["-C",root,"rev-parse","HEAD"],output,null,"source-git")).Output.Trim();
-  report.CorpusCommit=(await Child("git",["-C",corpus,"rev-parse","HEAD"],output,null,"corpus-git")).Output.Trim();
+  // Trust only the explicitly supplied existing roots for this read-only Git
+  // invocation. exFAT cannot record ownership; never alter global Git trust.
+  report.SourceCommit=(await Child("git",["-c","safe.directory="+root,"-C",root,"rev-parse","HEAD"],output,null,"source-git")).Output.Trim();
+  report.CorpusCommit=(await Child("git",["-c","safe.directory="+corpus,"-C",corpus,"rev-parse","HEAD"],output,null,"corpus-git")).Output.Trim();
   var version=await Child(ngspice,["-n","--version"],output,null,"native-version");report.NativeVersion=version.Output+version.Error;
   var exclusions=Exclusions(root);var watch=Stopwatch.StartNew();report.ProgressClock=watch;var client=new SimulationClient(engine);var limits=new ParserLimits(4_194_304,2_000_000);WriteProgress(report,output);
   for(var index=0;index<rows.Count;index++){

@@ -7,7 +7,7 @@ namespace Simulator.Frontend.Tests;
 public sealed class AffineBranchCurrentTests
 {
     private static RequestedAnalysisPlan Prepare(string law,string quantity="I")=>RequestedAnalysis.Prepare(DeckParser.Parse(
-        "Affine branch currents\nV1 a 0 1\nV2 b 0 2\nR1 a 0 1k\nR2 b 0 2k\nBcopy out 0 "+quantity+"={"+law+"}\nRload out 0 1k\n.op\n.end\n",collectDeclarations:true));
+        "Affine branch currents\nV1 a 0 1\nV2 b 0 2\nR1 a 0 1k\nR2 b 0 2k\nC1 a 0 1u\nBcopy out 0 "+quantity+"={"+law+"}\nRload out 0 1k\n.op\n.end\n",collectDeclarations:true));
 
     /// <summary>Coefficients and DC offset are evaluated, not dropped after recognizing I().</summary>
     [Theory][InlineData("I")][InlineData("V")]
@@ -26,7 +26,7 @@ public sealed class AffineBranchCurrentTests
     }
 
     /// <summary>Invalid controllers remain invalid even when their coefficient cancels or is zero.</summary>
-    [Theory][InlineData("I(Vmissing)-I(Vmissing)+I(V1)")][InlineData("0*I(R1)+I(V1)")]
+    [Theory][InlineData("I(Vmissing)-I(Vmissing)+I(V1)")][InlineData("0*I(C1)+I(V1)")]
     [InlineData("I(V1)*I(V2)")][InlineData("I(V1)+v(a)")][InlineData("I(V1)/I(V2)")]
     public void UnsupportedLawsRefuseAtomically(string law)
     {

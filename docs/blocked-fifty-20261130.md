@@ -1,3 +1,10 @@
+# Current stock-ngspice-default status:12agree,38remain
+
+Full50 replay:17execute,12agree,5unqualified,33refused. Physical resistor-current
+reads repair BUG_801/leadExp.cir in the selected stock-ngspice-default scope; no
+Xyce conformance is implied. See [evidence](../evidence/resistor-current-20261130.json).
+Authored fixtures earn no original-deck gain. Prior checkpoints below are history.
+
 # Current additional-fifty status: 11 agree, 39 remain
 
 Full50 Faer replay completed:16execute,11agree,5executed-unqualified,34refused,

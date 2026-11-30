@@ -1,0 +1,19 @@
+{
+  "stryker-config": {
+    "additional-timeout": 5000,
+    "concurrency": 1,
+    "reporters": [
+      "json",
+      "cleartext"
+    ],
+    "mutate": [
+      "**/OperatingPointBridge.cs{62089..62176}"
+    ],
+    "project": "Simulator.Frontend.csproj",
+    "thresholds": {
+      "break": 0,
+      "high": 80,
+      "low": 60
+    }
+  }
+}

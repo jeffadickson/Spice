@@ -1,3 +1,28 @@
+# Current resistor-current checkpoint — 2026-11-30
+
+Supersedes previous NEXT/counts: frozen50stock-ngspice-default replay completes
+with17execute,12agree,5unqualified,33refused;38remain. New BUG_801/leadExp.cir
+agrees onCPU and RSpice's upstream transient comparator. Its explicit Xyce mode
+is a negative contract, not Xyce conformance. No input or analysis was altered.
+Read evidence/resistor-current-20261130.json and docs/resistor-current-probes.*.
+Requested positive-linear resistor I(R) uses per-frame cached zeroV sensing,
+preserving original R ID, AC law and signed current. Synthetic AC is zero and
+not exported as an original native branch. F/H admission remains unchanged.
+1395frontend tests pass/47skip;11focused tests include64FsCheck replay8113,2026113025.
+169StrictDoc docs/747IDs/423parents validate. Coverlet24983/31047lines8119/12075branches
+has limited/generated/local-function scope. No Stryker candidates for constructor
+rewrite: no score.3explicit physical-contract fault replays catch on intended
+assertions after11passing baseline tests; private source restored, clean profiles.
+Authored OP/AC/transient agree onFaer/Intel; longer original Intel call fails.
+RSpice authored report retains4missing internal measurement-observer fields(NaN),
+not a proven physical discrepancy or passing comparison. Do not silently drop data.
+Git discovery now uses per-invocation exact safe.directory roots; exFAT corpus pin
+is recorded correctly with no global config change. Do not repeat this fix.
+Raw E:/Artifacts/Spice-resistor-current-20261130T214240Z. Continue actual remaining
+model/control/transmission/function blockers; five diode default differences,
+coarse RLC transient and longGPU timeout remain open. Main/CI remain untouched.
+
+--- Previous checkpoints retained as history ---
 # Current passive-hierarchy checkpoint — 2026-11-30
 
 Supersedes previous NEXT items/counts. Additional50: **16execute,11agree,

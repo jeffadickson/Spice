@@ -37,7 +37,8 @@ public static class BehavioralSourceLowering
         if(!catalog.BehavioralSources.Contains(source))return new(null,[new("foreign_behavior_source",source.Range)]);
         if(!(source.Supported||requested&&source.HeaderSupported)||source.P==null||source.N==null||source.Expression==null)return new(null,[new("unsupported_behavior_header",source.Range)]);
         // A whole branch-current read is not a scalar function. The bridge
-        // resolves its lexical voltage-defined branch and emits existing F/H IR.
+        // resolves a lexical branch (or a qualified physical resistor sensor)
+        // and emits existing F/H IR; this is not scalar parameter lookup.
         if(requested&&source.Parameters.IsEmpty&&source.BranchCurrentReference is {} current)
         {
             if(source.Expression.Text.Length>4096)return new(null,[new("expression_budget",source.Expression.Range)]);

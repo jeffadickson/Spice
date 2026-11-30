@@ -1,0 +1,14 @@
+Physical resistor current probes - forward reverse and shared observations
+V1 in 0 AC 1 30 SIN(2 .2 100k)
+R1 in 0 1k
+R2 0 in 2k
+Bforward forward 0 V={1000*I(R1)+3}
+Breversed reversed 0 V={1000*I(R2)}
+Bcurrent output 0 I={2*I(R1)}
+Rload1 forward 0 2k
+Rload2 reversed 0 2k
+Rload3 output 0 1k
+.op
+.ac lin 3 100 1000
+.tran .01u 1u
+.end

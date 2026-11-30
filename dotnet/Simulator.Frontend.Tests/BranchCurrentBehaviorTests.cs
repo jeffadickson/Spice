@@ -16,8 +16,8 @@ public sealed class BranchCurrentBehaviorTests
         if(quantity=="I") {var controlled=Assert.Single(elements.OfType<Cccs>());Assert.Equal(sensor.Id,controlled.ControlId);Assert.Equal(1,controlled.Gain);}
         else {var controlled=Assert.Single(elements.OfType<Ccvs>());Assert.Equal(sensor.Id,controlled.ControlId);Assert.Equal(1,controlled.Ohms);}
     }
-    /// <summary>Unresolved and non-voltage-defined branch reads refuse atomically.</summary>
-    [Theory][InlineData("Vmissing")][InlineData("R1")]
+    /// <summary>Unresolved branch reads refuse atomically; physical resistor probes have separate positive contracts.</summary>
+    [Theory][InlineData("Vmissing")][InlineData("Rmissing")]
     public void UnsupportedControllerDoesNotBecomeZero(string control)
     {
         var plan=Prepare("I",control,false);Assert.False(plan.Success);Assert.Empty(plan.Operations);

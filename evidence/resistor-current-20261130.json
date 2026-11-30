@@ -1,0 +1,1194 @@
+{
+  "requirements": [
+    "PREP-RESISTOR-CURRENT-001",
+    "PREP-RESISTOR-CURRENT-002",
+    "QUAL-CORPUS-GIT-001"
+  ],
+  "source_base_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+  "source_dirty": true,
+  "raw_root": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z",
+  "cohort": {
+    "refused": 33,
+    "agreed": 12,
+    "total": 50,
+    "scope": "Frozen50, stock-ngspice-default individual requested analyses, including screened Xyce-tree inputs; not Xyce dialect qualification",
+    "new_this_checkpoint": 1,
+    "executed": 17,
+    "executed_unqualified": 5,
+    "remaining": 38
+  },
+  "full_fifty": {
+    "path": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/full-fifty-faer/summary.json",
+    "sha256": "0e2c657259ccc03478e1bee918390949b58ed7aab6a1a12e0544f59b96d740de",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "elapsed_seconds": 630.1967364,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 50,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 22,
+        "refused": 27,
+        "unknown": 1
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 17,
+        "refused": 33,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 12,
+        "refused": 5,
+        "unknown": 33
+      }
+    ]
+  },
+  "original_lu": {
+    "path": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/original-lu/summary.json",
+    "sha256": "56761987e169ab07d40f7e8ba7b782a662295403df6ab7de00d0d82ac8c1118a",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "elapsed_seconds": 2.5644362,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+        "input_sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+        "operations": [
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(1)",
+                  "unit": "V",
+                  "points": 1008,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(2)",
+                  "unit": "V",
+                  "points": 1008,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 1008,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e3)",
+                  "native_signal": "i(B2)",
+                  "unit": "A",
+                  "points": 1008,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 1001,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "tran",
+            "points": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "detail": null,
+            "status": "agreed"
+          }
+        ],
+        "status": "all_individual_requested_analyses_agreed"
+      }
+    ]
+  },
+  "original_intel": {
+    "path": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/original-intel/summary.json",
+    "sha256": "6802b9e2dce5246394618c0d43b8ccf4a5e60ff5cf73618d1764560329035a87",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "elapsed_seconds": 31.7204607,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 0,
+        "refused": 1,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 0,
+        "refused": 0,
+        "unknown": 1
+      }
+    ],
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+        "input_sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+        "operations": [
+          {
+            "comparison": null,
+            "kind": "tran",
+            "points": [
+              {
+                "index": 0,
+                "status": "timeout",
+                "detail": "TaskCanceledException"
+              }
+            ],
+            "detail": null,
+            "status": "engine_operation_failed_atomically"
+          }
+        ],
+        "status": "requested_execution_failed"
+      }
+    ]
+  },
+  "authored_cpu": {
+    "path": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/authored-faer/summary.json",
+    "sha256": "2270d878959d11fd5aeade3d93b67fdf0bc922010602e9640288de92fb687d68",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "corpus_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "elapsed_seconds": 4.5156544,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "rows": [
+      {
+        "path": "examples/qualification/resistor-current-probes.cir",
+        "input_sha256": "7a5bd901c82ff3563062922577c9f4717c60fe167d6ba9fe76250108350fc2c8",
+        "operations": [
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(forward)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(output)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(reversed)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e7)",
+                  "native_signal": "i(Bforward)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e10)",
+                  "native_signal": "i(Breversed)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "op",
+            "points": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "detail": null,
+            "status": "agreed"
+          },
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(forward)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 5.551115123125783E-17,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(output)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 4.440892098500626E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(reversed)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.850462293418876E-17,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.168404344971009E-19,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e7)",
+                  "native_signal": "i(Bforward)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.666467083416871E-20,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e10)",
+                  "native_signal": "i(Breversed)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 3.8332335417084355E-20,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "ac",
+            "points": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "detail": null,
+            "status": "agreed"
+          },
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(forward)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.4078229959579858E-07,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.4078229915170937E-07,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(output)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.8156459830341873E-07,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(reversed)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.039114935381008E-08,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.1117344982043984E-10,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e7)",
+                  "native_signal": "i(Bforward)",
+                  "unit": "A",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.039114907278488E-11,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e10)",
+                  "native_signal": "i(Breversed)",
+                  "unit": "A",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 3.519557486165309E-11,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 201,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "tran",
+            "points": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "detail": null,
+            "status": "agreed"
+          }
+        ],
+        "status": "all_individual_requested_analyses_agreed"
+      }
+    ]
+  },
+  "authored_intel": {
+    "path": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/authored-intel/summary.json",
+    "sha256": "65cfe2aeace513d2c82fedc37655c53ea69356ea2ec8ddf3acf334474db22cc6",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "corpus_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "elapsed_seconds": 30.7130845,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "rows": [
+      {
+        "path": "examples/qualification/resistor-current-probes.cir",
+        "input_sha256": "7a5bd901c82ff3563062922577c9f4717c60fe167d6ba9fe76250108350fc2c8",
+        "operations": [
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(forward)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 6.927791673660977E-14,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(output)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 5.284661597215745E-14,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(reversed)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.871036741680655E-13,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.5352302762394743E-16,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e7)",
+                  "native_signal": "i(Bforward)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.7650811368064012E-16,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e10)",
+                  "native_signal": "i(Breversed)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.0148132334464322E-16,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "op",
+            "points": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "detail": null,
+            "status": "agreed"
+          },
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(forward)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 5.551115123125783E-17,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 5.551115123125783E-17,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(output)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.482534153247273E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(reversed)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.850462293418876E-17,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 3.0665868333667484E-19,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e7)",
+                  "native_signal": "i(Bforward)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.666467083416871E-20,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e10)",
+                  "native_signal": "i(Breversed)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.710505431213761E-20,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "ac",
+            "points": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "detail": null,
+            "status": "agreed"
+          },
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(forward)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.4078231735936697E-07,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.4078229915170937E-07,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(output)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.8156371634224797E-07,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(reversed)",
+                  "unit": "V",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.039116112217414E-08,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.1117361071604224E-10,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e7)",
+                  "native_signal": "i(Bforward)",
+                  "unit": "A",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 7.039207064463149E-11,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e10)",
+                  "native_signal": "i(Breversed)",
+                  "unit": "A",
+                  "points": 108,
+                  "failed": 0,
+                  "maximum_absolute_error": 3.5195752345548725E-11,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 201,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "tran",
+            "points": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "detail": null,
+            "status": "agreed"
+          }
+        ],
+        "status": "all_individual_requested_analyses_agreed"
+      }
+    ]
+  },
+  "rspice_original": {
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "runner_unchanged": true,
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rows": [
+      {
+        "source_unchanged": true,
+        "process_elapsed_seconds": 0.8459694,
+        "analysis": "Transient",
+        "state": "passed_upstream_comparison",
+        "input_sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+        "mismatches": 0,
+        "error": null,
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+        "upstream_pass": true,
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "scope": "ngspice"
+      }
+    ],
+    "limits": [
+      "Reused pinned-reference executable, not a fresh clean-build attestation.",
+      "Upstream comparator semantics and signal/analysis coverage remain distinct from our full mapped-observer comparator.",
+      "Elapsed includes fresh ngspice reference generation/comparison, so it is not a RSpice solver speed benchmark.",
+      "Skip, expected-unsupported and smoke results are never numerical agreement."
+    ]
+  },
+  "rspice_authored": {
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "runner_unchanged": true,
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rows": [
+      {
+        "source_unchanged": true,
+        "process_elapsed_seconds": 0.3026286,
+        "analysis": "DC OP",
+        "state": "failed",
+        "input_sha256": "7a5bd901c82ff3563062922577c9f4717c60fe167d6ba9fe76250108350fc2c8",
+        "mismatches": 4,
+        "error": "4 assertion(s) failed",
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "path": "examples/qualification/resistor-current-probes.cir",
+        "upstream_pass": false,
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "scope": "repository"
+      }
+    ],
+    "limits": [
+      "Reused pinned-reference executable, not a fresh clean-build attestation.",
+      "Upstream comparator semantics and signal/analysis coverage remain distinct from our full mapped-observer comparator.",
+      "Elapsed includes fresh ngspice reference generation/comparison, so it is not a RSpice solver speed benchmark.",
+      "Skip, expected-unsupported and smoke results are never numerical agreement."
+    ]
+  },
+  "rspice_authored_disposition": "Native upstream result retained failed:4 missing generated measurement observables(in_vmeas_0,0_vmeas_1,v_r2,v_r1), actualNaN. Observer-mapping coverage gap, not established physical numerical disagreement; never counted passing. Original upstream transient comparator passes0mismatches. No Xyce dialect claim.",
+  "managed_tests": {
+    "passed": 1395,
+    "total": 1442,
+    "lines_covered": "24983",
+    "scope": "Frontend test assembly and dependencies; generated/local-function instrumentation and47external/native skips are not full changed-code/native/GPU coverage",
+    "lines_valid": "31047",
+    "branches_valid": "12075",
+    "branches_covered": "8119",
+    "focused": 11,
+    "skipped": 47,
+    "failed": 0
+  },
+  "property": {
+    "framework": "FsCheck.Xunit3.5.0",
+    "cases": 64,
+    "replay": "8113,2026113025"
+  },
+  "mutation": {
+    "manual_contract_faults": {
+      "method": "Three named physical-contract fault replays; not a Stryker score",
+      "source_restored": true,
+      "baseline_sha256": "6aba4ec50dbe15eebf43f1890802a01ef787a762eb06f240f71fccce0c3b1e90",
+      "rows": [
+        {
+          "artifact_profile": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\baseline",
+          "expected_contract_outcome": true,
+          "intended_test_failure": false,
+          "log": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\baseline.log",
+          "name": "baseline",
+          "source_sha256": "6aba4ec50dbe15eebf43f1890802a01ef787a762eb06f240f71fccce0c3b1e90",
+          "exit": 0
+        },
+        {
+          "artifact_profile": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\nonzero-series-voltage",
+          "expected_contract_outcome": true,
+          "intended_test_failure": true,
+          "log": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\nonzero-series-voltage.log",
+          "name": "nonzero-series-voltage",
+          "source_sha256": "be933d71687e626ac1c816eeaa41e9faa77380ca0f262a46c033c922c497792a",
+          "exit": 1
+        },
+        {
+          "artifact_profile": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\spurious-AC-excitation",
+          "expected_contract_outcome": true,
+          "intended_test_failure": true,
+          "log": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\spurious-AC-excitation.log",
+          "name": "spurious-AC-excitation",
+          "source_sha256": "326e7c347381ed2c7f0ce82cf11255054b729069e7552c98ac6f5fce6203efd0",
+          "exit": 1
+        },
+        {
+          "artifact_profile": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\disconnected-physical-current",
+          "expected_contract_outcome": true,
+          "intended_test_failure": true,
+          "log": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z\\contract-faults\\disconnected-physical-current.log",
+          "name": "disconnected-physical-current",
+          "source_sha256": "4ecb4c6ddf25a02ffbafe202a3f9269ed8d688f097c6eb41a9ff28c913b6a516",
+          "exit": 1
+        }
+      ],
+      "limitations": [
+        "Finite named constructor/wiring faults, not general mutation coverage.",
+        "Normal qualification/source/main were never mutated."
+      ]
+    },
+    "score": null,
+    "report": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/stryker/reports/mutation-report.json",
+    "reason": "No candidates emitted for selected constructor/record rewrite; unrelated safe-mode compile errors and ignored candidates are not coverage",
+    "stryker_version": "5.0.0",
+    "generated": 7654,
+    "scope": "Three named physical contract replays, not a general mutation engine or Stryker score; distinct clean artifact profiles and restored private source",
+    "tested": 0
+  },
+  "strictdoc": {
+    "parents": 423,
+    "unique_ids": 747,
+    "documents": 169,
+    "report": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/requirements-report.json",
+    "version": "0.30.4"
+  },
+  "intel_gates": {
+    "routine_tests_passed": 16,
+    "routine": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/intel-gates.log",
+    "fp64_log": "E:\\Artifacts\\Spice-resistor-current-20261130T214240Z/intel-fp64.log",
+    "fp64": "Passed value/corruption/NaN/shape checks"
+  },
+  "timings": {
+    "state": "completed",
+    "cohort_total": 1,
+    "selected_count": 1,
+    "only_agreed": false,
+    "qualification_sha256": "56761987e169ab07d40f7e8ba7b782a662295403df6ab7de00d0d82ac8c1118a",
+    "source_commit": "cc5e73f355bad6aaf563b624d7688d454a497405",
+    "repetitions": 3,
+    "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",
+    "engine_sha256": "e11ef788def75b5c5e297a07436a1f57b5db93fb0b5e7be166196f92dd88d9e8",
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rspice_probe_sha256": "d51adedfd6c01facc533bac71d386fd3226bc9d0099e6f786ffff66cc1484acb",
+    "tool_paths": {
+      "engine": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z\\engine.exe",
+      "ngspice": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+      "rspice_probe": "E:\\Artifacts\\Spice-another-twenty-20261115T233944Z\\rspice-timing-probe.exe"
+    },
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+        "input_sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+        "qualification_status": "all_individual_requested_analyses_agreed",
+        "request_processes": 1,
+        "providers": {
+          "ours_prepared_native": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 180.9892,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 164.1584,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 200.301,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 181.1187,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 181.1187
+          },
+          "ngspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 152.7564,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 188.2496,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 180.2876,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 187.3824,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 187.3824
+          },
+          "rspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 535.041,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": {
+                "state": "completed",
+                "parse_ms": 22.3451,
+                "analysis_ms": 456.4945,
+                "operations": 1,
+                "points": 1008
+              }
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 224.4891,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 3.6203,
+                  "analysis_ms": 165.3505,
+                  "operations": 1,
+                  "points": 1008
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 220.2611,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 3.5067000000000004,
+                  "analysis_ms": 170.5637,
+                  "operations": 1,
+                  "points": 1008
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 187.7806,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 3.5860000000000003,
+                  "analysis_ms": 146.3479,
+                  "operations": 1,
+                  "points": 1008
+                }
+              }
+            ],
+            "median_ms": 220.2611
+          }
+        }
+      }
+    ]
+  },
+  "review": {
+    "result": "No confirmed important defects",
+    "scope": "P-to-N topology, original resistor identity/AC law, cached instance isolation, explicit zeroAC, atomic budgets and local Git trust",
+    "type": "Read-only collaboration review"
+  },
+  "reproduction": {
+    "runner": "scripts/Run-RequestedCorpus.cs",
+    "source_snapshot": "Private snapshot includes five required projects, global.json, root dotnet-tools.json and pinnedANTLR jar; only ResistorCurrentProbeTests compiles for targeted fault runs.",
+    "tests": "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <E-run>/managed-tests -p:AntlrJar=<pinned-jar> --collect \"XPlat Code Coverage\" --results-directory <E-run>/managed-results",
+    "faults": "scripts/Test-ResistorCurrentFaults.ps1 -PrivateRoot <owned-E-snapshot> -Output <fresh-E-output>"
+  },
+  "limits": [
+    "Positive linear Resistor IR only; nonlinear/negative/DC-open/C/L and cross-frame textual lead-current references refuse",
+    "Ordinary F/H voltage-defined controller contract unchanged; no arbitrary current-controller widening",
+    "No new standalone fuzz campaign; negatives/property tests and independent native references ran",
+    "PowerShell fault-orchestration line/branch coverage unmeasured; actual baseline and3 intended fault failures observed",
+    "No Linux, full-GPU, full-SPICE, production, formal or clean-source-build claim",
+    "Authored sample is not an original-deck gain; upstream original comparator scope differs from complete mapped root comparisons"
+  ]
+}
