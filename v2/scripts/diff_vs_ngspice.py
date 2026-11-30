@@ -444,6 +444,95 @@ J1 d g s J2N5457
     check("JFET RD/RS .TEMP 75C OP v(d)", v2_op_signal(r22_v2, "v(d)"), parse_ngspice_scalar(r22_ng, "v(d)"), 2e-2, 2e-2)
     check("JFET RD/RS .TEMP 75C OP v(s)", v2_op_signal(r22_v2, "v(s)"), parse_ngspice_scalar(r22_ng, "v(s)"), 2e-2, 2e-2)
 
+    # 23. Wave M2g: NOISELESS / noisy=0 resistor in .NOISE
+    d23_v2 = """Noiseless Resistor Noise
+V1 in 0 AC 1
+R1 in out 1k NOISELESS
+R2 out 0 1k
+.NOISE V(out) V1 DEC 10 1k 10k
+.END
+"""
+    d23_ng = """Noiseless Resistor Noise
+V1 in 0 AC 1
+R1 in out 1k noisy=0
+R2 out 0 1k
+.control
+noise v(out) V1 dec 10 1k 10k
+setplot noise2
+print onoise_total
+.endc
+.END
+"""
+    r23_v2, _ = run_spice_v2(cli_path, d23_v2)
+    r23_ng = run_ngspice(d23_ng)
+    v2_onoise23 = float([a for a in r23_v2["analyses"] if a["kind"] == "noise"][0]["onoise_rms"])
+    check("NOISELESS R .NOISE onoise_rms", v2_onoise23, parse_ngspice_scalar(r23_ng, "onoise_total"), 1e-12, 1e-3)
+
+    # 24. Wave M2g: Parasitic Inductor L1 (Rser/Rpar/Cpar) AC vs explicit RLC in ngspice
+    d24_v2 = """Parasitic Inductor AC
+I1 0 nL AC 1
+L1 nL 0 100u Rser=10 Rpar=10k Cpar=100p
+.AC LIN 1 100k 100k
+.END
+"""
+    d24_ng = """Parasitic Inductor AC
+I1 0 nL AC 1
+Rser nL nint 10
+L1 nint 0 100u
+Rpar nL 0 10k
+Cpar nL 0 100p
+.control
+ac lin 1 100k 100k
+let m = mag(v(nL))
+print m
+.endc
+.END
+"""
+    _, rows24 = run_spice_v2(cli_path, d24_v2)
+    r24_ng = run_ngspice(d24_ng)
+    v2_nl_mag = math.hypot(float(rows24[0]["v(nl)_re"]), float(rows24[0]["v(nl)_im"]))
+    check("Parasitic L (Rser/Rpar/Cpar) AC |Z|", v2_nl_mag, parse_ngspice_scalar(r24_ng, "m"), 1e-5)
+
+    # 25. Wave M2g: .OPTIONS DEFW/DEFL MOSFET default geometry parity
+    d25_v2 = """Options DEFW DEFL MOSFET
+.OPTIONS DEFW=50u DEFL=2u
+.MODEL M1 NMOS(LEVEL=1 VTO=1 KP=100u LAMBDA=0.01)
+VDD vdd 0 DC 5
+VG g 0 DC 2.5
+RD vdd d 1k
+M1 d g 0 0 M1
+.OP
+.END
+"""
+    d25_ng = d25_v2.replace("M1 d g 0 0 M1", "M1 d g 0 0 M1 W=50u L=2u").replace(
+        ".OP", ".control\nop\nprint v(d)\n.endc"
+    )
+    r25_v2, _ = run_spice_v2(cli_path, d25_v2)
+    r25_ng = run_ngspice(d25_ng)
+    check(".OPTIONS DEFW/DEFL MOS OP v(d)", v2_op_signal(r25_v2, "v(d)"), parse_ngspice_scalar(r25_ng, "v(d)"), 1e-4)
+
+    # 26. Wave M2g: .IC I(L1)=2.0 + .TRAN ... UIC RL decay parity
+    d26_v2 = """IC Inductor Current UIC Transient
+L1 nl 0 1m
+RL nl 0 10
+.IC I(L1)=2.0
+.TRAN 2u 100u UIC
+.END
+"""
+    d26_ng = """IC Inductor Current UIC Transient
+L1 nl 0 1m IC=2.0
+RL nl 0 10
+.control
+tran 2u 100u uic
+let vend = v(nl)[length(v(nl))-1]
+print vend
+.endc
+.END
+"""
+    _, rows26 = run_spice_v2(cli_path, d26_v2)
+    r26_ng = run_ngspice(d26_ng)
+    check(".IC I(L1)=2.0 UIC TRAN v(nl,100u)", float(rows26[-1]["v(nl)"]), parse_ngspice_scalar(r26_ng, "vend"), 1e-2, 1e-2)
+
     print("ALL differential checks vs. ngspice PASSED!")
     return 0
 

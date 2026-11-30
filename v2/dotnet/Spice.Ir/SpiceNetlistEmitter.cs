@@ -189,6 +189,26 @@ public static class SpiceNetlistEmitter
                     sb.AppendLine($"{EnsurePrefix(dev.Id, 'Z')} {dev.PinConnections["c"]} {dev.PinConnections["g"]} {dev.PinConnections["e"]} {modelName} {Fmt(area)}");
                     break;
                 }
+                case "spice.scr":
+                case "spice.triac":
+                {
+                    var isTriac = dev.KindId == "spice.triac";
+                    var modelName = string.IsNullOrWhiteSpace(dev.ModelName) ? $"{(isTriac ? "TRIAC" : "SCR")}_{dev.Id}" : dev.ModelName;
+                    if (emittedModels.Add(modelName))
+                    {
+                        var vtm = dev.Parameters.GetValueOrDefault("vtm_volts", isTriac ? 1.0 : 0.9);
+                        var rtm = dev.Parameters.GetValueOrDefault("rtm_ohms", 0.05);
+                        var igt = dev.Parameters.GetValueOrDefault("igt_amps", 5e-3);
+                        var ih = dev.Parameters.GetValueOrDefault("ih_amps", 15e-3);
+                        var vbo = dev.Parameters.GetValueOrDefault("vbo_volts", isTriac ? 600.0 : 400.0);
+                        sb.AppendLine($".MODEL {modelName} {(isTriac ? "TRIAC" : "SCR")}(VTM={Fmt(vtm)} RTM={Fmt(rtm)} IGT={Fmt(igt)} IH={Fmt(ih)} VBO={Fmt(vbo)})");
+                    }
+                    var area = dev.Parameters.GetValueOrDefault("area", 1.0);
+                    var nA = isTriac ? dev.PinConnections["mt2"] : dev.PinConnections["a"];
+                    var nK = isTriac ? dev.PinConnections["mt1"] : dev.PinConnections["k"];
+                    sb.AppendLine($"{EnsurePrefix(dev.Id, 'Z')} {nA} {dev.PinConnections["g"]} {nK} {modelName} {Fmt(area)}");
+                    break;
+                }
                 case "spice.switch":
                 {
                     var modelName = string.IsNullOrWhiteSpace(dev.ModelName) ? $"SW_{dev.Id}" : dev.ModelName;

@@ -42,6 +42,7 @@ public:
     enum class Op : std::uint8_t {
         PushConst,
         PushTime,
+        PushTemp,
         PushUnknown, /* operand = index into referenced_unknowns_ */
         Neg,
         Not,
@@ -112,7 +113,8 @@ public:
     [[nodiscard]] core::Diagnostic evaluate(
         std::span<const double> x,
         double time_s,
-        ExprEvalResult& out_result) const;
+        ExprEvalResult& out_result,
+        double temperature_k = 300.15) const;
 
 private:
     std::vector<Instruction> code_;

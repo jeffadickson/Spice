@@ -815,8 +815,46 @@ public:
             }
         }
 
-        const double i_total = id_shockley + id_rec + id_bv + spec_.gmin_siemens * vd;
-        const double g_total = gd_shockley + gd_rec + gd_bv + spec_.gmin_siemens;
+        /* 4b. Esaki Tunnel Diode negative-differential-resistance current (IP, VP, IV, VV, VEX). */
+        double id_tun = 0.0;
+        double gd_tun = 0.0;
+        if (spec_.ip_amps > 0.0) {
+            const double ip_eff = scale * spec_.ip_amps;
+            const double vp = spec_.vp_volts;
+            const double u = vd / vp;
+            const double exp_arg = 1.0 - u;
+            if (exp_arg <= kExpMaxArg) {
+                const double e_u = std::exp(std::max(exp_arg, -80.0));
+                id_tun += ip_eff * u * e_u;
+                gd_tun += (exp_arg < -80.0) ? 0.0 : ((ip_eff / vp) * (1.0 - u) * e_u);
+            } else {
+                const double u_min = 1.0 - kExpMaxArg;
+                const double e_max = std::exp(kExpMaxArg);
+                const double i_lim = ip_eff * u_min * e_max;
+                const double g_lim = (ip_eff / vp) * (1.0 - u_min) * e_max;
+                id_tun += i_lim + g_lim * (vd - u_min * vp);
+                gd_tun += g_lim;
+            }
+            if (spec_.iv_amps > 0.0) {
+                const double iv_eff = scale * spec_.iv_amps;
+                const double vex = spec_.vex_volts;
+                const double ex_zero = std::exp(std::max(-spec_.vv_volts / vex, -80.0));
+                const double ex_arg = (vd - spec_.vv_volts) / vex;
+                if (ex_arg <= kExpMaxArg) {
+                    const double e_ex = std::exp(std::max(ex_arg, -80.0));
+                    id_tun += iv_eff * (e_ex - ex_zero);
+                    gd_tun += (ex_arg < -80.0) ? 0.0 : ((iv_eff * e_ex) / vex);
+                } else {
+                    const double e_ex = std::exp(kExpMaxArg);
+                    const double g_ex = (iv_eff * e_ex) / vex;
+                    id_tun += iv_eff * (e_ex - ex_zero) + g_ex * (vd - (spec_.vv_volts + kExpMaxArg * vex));
+                    gd_tun += g_ex;
+                }
+            }
+        }
+
+        const double i_total = id_shockley + id_rec + id_bv + id_tun + spec_.gmin_siemens * vd;
+        const double g_total = gd_shockley + gd_rec + gd_bv + gd_tun + spec_.gmin_siemens;
 
         /* 5. Transit charge Q_tt = tt * I_shockley + SPICE depletion charge Q_dep(FC). */
         double q_total = spec_.tt_s * id_shockley;
@@ -905,17 +943,21 @@ public:
         bool is_charge = false,
         bool is_capacitance = false,
         bool is_flux = false,
-        bool is_inductance = false)
+        bool is_inductance = false,
+        bool is_ddt = false)
         : p_(p),
           n_(n),
           br_(br),
           is_voltage_(is_voltage),
-          is_charge_(is_charge),
+          is_charge_(is_charge || (is_ddt && !is_voltage)),
           is_capacitance_(is_capacitance),
-          is_flux_(is_flux),
+          is_flux_(is_flux || (is_ddt && is_voltage)),
           is_inductance_(is_inductance),
           expr_(std::move(expr)) {
-        if (is_flux_) {
+        if (is_ddt) {
+            desc_.kind_id = is_voltage ? "spice.bsrc_v_ddt" : "spice.bsrc_i_ddt";
+            desc_.display_name = is_voltage ? "Behavioral Derivative Voltage Source" : "Behavioral Derivative Current Source";
+        } else if (is_flux_) {
             desc_.kind_id = "spice.bind_flux";
             desc_.display_name = "Behavioral Flux Inductor";
         } else if (is_inductance_) {
@@ -944,7 +986,12 @@ public:
         bool is_charge = false,
         bool is_capacitance = false,
         bool is_flux = false,
-        bool is_inductance = false) {
+        bool is_inductance = false,
+        bool is_ddt = false) {
+        if (is_ddt) {
+            if (is_voltage) is_flux = true;
+            else is_charge = true;
+        }
         if (is_flux || is_inductance) {
             add_if_present(coords, p, br);
             add_if_present(coords, n, br);
@@ -1052,7 +1099,7 @@ public:
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
         ExprEvalResult eval{};
-        if (auto d = expr_.evaluate(ctx.x, ctx.time_s, eval); !d.ok()) return d;
+        if (auto d = expr_.evaluate(ctx.x, ctx.time_s, eval, ctx.temperature_k); !d.ok()) return d;
 
         if (is_flux_) {
             /* Flux-conserving L1 p n Flux={expr}: F_br = v_p - v_n, Q_br = -Phi(x), exact dQ/dx. */
@@ -2483,6 +2530,7 @@ Diagnostic compile_circuit(
     std::unordered_map<std::string, ThreeIntNodes> mosfet_int_nodes;
     std::unordered_map<std::string, ThreeIntNodes> jfet_int_nodes;
     std::unordered_map<std::string, std::optional<UnknownId>> igbt_q_nodes;
+    std::unordered_map<std::string, std::optional<UnknownId>> thyristor_latch_nodes;
     std::unordered_map<std::string, double> inductor_henries;
 
     auto alloc_internal_node = [&](const std::string& elem_id, const std::string& suffix) -> UnknownId {
@@ -2598,6 +2646,9 @@ Diagnostic compile_circuit(
                 qn = alloc_internal_node(ig->id, "qtail");
             }
             igbt_q_nodes.emplace(ig->id, qn);
+        } else if (const auto* th = std::get_if<core::ThyristorSpec>(&elem)) {
+            plan.has_nonlinear = true;
+            thyristor_latch_nodes.emplace(th->id, alloc_internal_node(th->id, "latch"));
         } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
             if (!ls->ctrl_expression.empty()) plan.has_nonlinear = true;
         } else if (std::holds_alternative<core::BehavioralSourceSpec>(elem) ||
@@ -2757,9 +2808,9 @@ Diagnostic compile_circuit(
             std::optional<UnknownId> br;
             if (b->is_voltage || b->is_flux || b->is_inductance) br = plan.branch_unknowns.at(b->id);
             BehavioralSourceDevice::record_stencil(
-                coords, p, n, br, b->is_voltage, expr, b->is_charge, b->is_capacitance, b->is_flux, b->is_inductance);
+                coords, p, n, br, b->is_voltage, expr, b->is_charge, b->is_capacitance, b->is_flux, b->is_inductance, b->is_ddt);
             plan.devices.push_back(std::make_unique<BehavioralSourceDevice>(
-                p, n, br, b->is_voltage, std::move(expr), b->is_charge, b->is_capacitance, b->is_flux, b->is_inductance));
+                p, n, br, b->is_voltage, std::move(expr), b->is_charge, b->is_capacitance, b->is_flux, b->is_inductance, b->is_ddt));
         } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
             std::optional<CompiledExpr> ctrl_expr;
             if (!ls->ctrl_expression.empty()) {
@@ -2859,6 +2910,13 @@ Diagnostic compile_circuit(
             const auto qn = igbt_q_nodes.at(ig->id);
             record_igbt_stencil(coords, ic, ig_g, ie, qn);
             plan.devices.push_back(create_igbt_device(ic, ig_g, ie, *ig, qn));
+        } else if (const auto* th = std::get_if<core::ThyristorSpec>(&elem)) {
+            auto ta = CompiledPlan::node_unknown(th->a);
+            auto tg = CompiledPlan::node_unknown(th->g);
+            auto tk = CompiledPlan::node_unknown(th->k);
+            const auto ln = thyristor_latch_nodes.at(th->id);
+            record_thyristor_stencil(coords, ta, tg, tk, ln);
+            plan.devices.push_back(create_thyristor_device(ta, tg, tk, *th, ln));
         } else if (const auto* z = std::get_if<core::MesfetSpec>(&elem)) {
             auto zd = CompiledPlan::node_unknown(z->d);
             auto zg = CompiledPlan::node_unknown(z->g);

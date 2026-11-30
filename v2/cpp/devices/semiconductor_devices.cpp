@@ -1497,6 +1497,143 @@ private:
     core::IgbtSpec spec_;
 };
 
+/* ==================== 7. Native Power Thyristor (SCR) & Bidirectional Triac (TRIAC) ==================== */
+class ThyristorDevice final : public Device {
+public:
+    ThyristorDevice(
+        std::optional<UnknownId> a,
+        std::optional<UnknownId> g,
+        std::optional<UnknownId> k,
+        core::ThyristorSpec spec,
+        std::optional<UnknownId> latch_node)
+        : terms_{a, g, k, latch_node}, spec_(std::move(spec)) {
+        desc_.kind_id = spec_.is_triac ? "spice.triac" : "spice.scr";
+        desc_.display_name = spec_.is_triac ? "Power TRIAC" : "Power SCR Thyristor";
+        desc_.pins = spec_.is_triac
+                         ? std::vector<dae::PinDescriptor>{{"mt2", "main terminal 2"}, {"g", "gate"}, {"mt1", "main terminal 1"}}
+                         : std::vector<dae::PinDescriptor>{{"a", "anode"}, {"g", "gate"}, {"k", "cathode"}};
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return bind_dense_block<4>(pat, terms_, slots_);
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
+        const double t_k = std::max(50.0, ctx.temperature_k);
+        const double vt = std::max(0.005, kBoltzmannQ * t_k);
+        const double scale = spec_.area * spec_.m_mult;
+
+        /* Indices: 0=a (MT2), 1=g (gate), 2=k (MT1), 3=latch state x_s in [0, 1] */
+        const Dual4 va = Dual4::variable(node_v(ctx.x, terms_[0]), 0);
+        const Dual4 vg = Dual4::variable(node_v(ctx.x, terms_[1]), 1);
+        const Dual4 vk = Dual4::variable(node_v(ctx.x, terms_[2]), 2);
+        const bool has_latch = terms_[3].has_value();
+        const Dual4 xs = has_latch ? Dual4::variable(node_v(ctx.x, terms_[3]), 3) : Dual4::constant(0.0);
+
+        const Dual4 vak = va - vk;
+        const Dual4 vgk = vg - vk;
+
+        auto d_sigmoid = [](const Dual4& u) -> Dual4 {
+            const double uc = std::clamp(u.v, -40.0, 40.0);
+            const double s = 1.0 / (1.0 + std::exp(-uc));
+            const double ds = (u.v > -40.0 && u.v < 40.0) ? (s * (1.0 - s)) : 0.0;
+            Dual4 r{};
+            r.v = s;
+            for (std::size_t i = 0; i < 4u; ++i) r.d[i] = ds * u.d[i];
+            return r;
+        };
+
+        /* 1. Gate-cathode (or gate-MT1) shunt resistance + junction diode. */
+        const double rgk_eff = spec_.rgk_ohms / scale;
+        const double igt_eff = spec_.igt_amps * scale;
+        const double nvt_g = 2.0 * vt;
+        const double is_g = igt_eff * std::exp(-std::min(spec_.vgt_volts / nvt_g, 35.0));
+        Dual4 ig_diode = pn_junction_current(vgk, is_g, nvt_g, 0.0);
+        if (spec_.is_triac) {
+            /* TRIAC gate conducts symmetrically in both polarities (Quadrants I..IV). */
+            ig_diode = ig_diode - pn_junction_current(-vgk, is_g, nvt_g, 0.0);
+        }
+        const Dual4 i_g = (vgk / rgk_eff) + ig_diode;
+
+        const double igt_eps = 0.05 * igt_eff;
+        const Dual4 i_trig_ratio =
+            spec_.is_triac
+                ? (d_sqrt(i_g * i_g + igt_eps * igt_eps) - igt_eps) / igt_eff
+                : d_smooth_floor(i_g, 0.0, igt_eps) / igt_eff;
+
+        /* 2. Smooth latch conduction factor s_cond in [~0, 1] with negligible OFF leakage (< 1e-12). */
+        const Dual4 s_lo = d_smooth_floor(xs - 0.15, 0.0, 5.0e-3) / 0.85;
+        const Dual4 s_hi = d_smooth_floor(xs - 1.0, 0.0, 5.0e-3) / 0.85;
+        const Dual4 s_clamp = s_lo - s_hi;
+        const Dual4 s_cond = s_clamp * s_clamp * s_clamp;
+
+        /* 3. Anode-cathode conduction (unidirectional for SCR, symmetric for TRIAC). */
+        const double rtm_eff = spec_.rtm_ohms / scale;
+        const Dual4 v_fwd = d_smooth_floor(vak - spec_.vtm_volts, 0.0, 0.05);
+        Dual4 i_on = v_fwd / rtm_eff;
+        if (spec_.is_triac) {
+            const Dual4 v_rev = d_smooth_floor(-vak - spec_.vtm_volts, 0.0, 0.05);
+            i_on = i_on - (v_rev / rtm_eff);
+        }
+
+        const Dual4 i_rev_bv =
+            spec_.is_triac
+                ? Dual4::constant(0.0)
+                : pn_breakdown_current(vak, spec_.vbr_volts, scale * 1.0e-3, 0.5);
+        const Dual4 i_ak = s_cond * i_on + 1.0e-9 * vak + i_rev_bv;
+
+        /* 4. Regenerative latch state ODE:
+         *    k_scale * (x_s - s_target) + k_scale * tau * d(x_s)/dt = 0
+         *    Latches ON when gate trigger >= IGT (with |Vak| > Vtm), when |Vak| > VBO (breakover),
+         *    and remains latched while |I_ak| > I_H (holding current); turns off below I_H. */
+        const Dual4 v_mag = spec_.is_triac ? (d_sqrt(vak * vak + 1.0e-4) - 0.01) : vak;
+        const Dual4 fwd_enable = d_sigmoid(8.0 * (v_mag - 0.5 * spec_.vtm_volts));
+        const Dual4 u_gate = 1.5 * i_trig_ratio * fwd_enable;
+        const Dual4 u_breakover = 2.0 * d_smooth_floor(v_mag - spec_.vbo_volts, 0.0, 0.5);
+
+        const double ih_eff = spec_.ih_amps * scale;
+        const double ih_eps = 0.05 * ih_eff;
+        const Dual4 i_hold_mag =
+            spec_.is_triac
+                ? (d_sqrt(i_ak * i_ak + ih_eps * ih_eps) - ih_eps)
+                : d_smooth_floor(i_ak, 0.0, ih_eps);
+        const Dual4 u_hold = i_hold_mag / ih_eff;
+
+        const Dual4 s_target = d_sigmoid(6.0 * (u_gate + u_breakover + u_hold - 1.0));
+
+        const Dual4 q_ak = (scale * spec_.cak_farads) * vak;
+        const double tau = std::max(spec_.ton_s, 1.0e-9);
+        const double k_latch_scale = std::max(ih_eff, 1.0e-3);
+
+        std::array<Dual4, 4> f_terms{};
+        std::array<Dual4, 4> q_terms{};
+        f_terms[0] = i_ak;
+        f_terms[1] = i_g;
+        f_terms[2] = -(i_ak + i_g);
+
+        q_terms[0] = q_ak;
+        q_terms[1] = Dual4::constant(0.0);
+        q_terms[2] = -q_ak;
+
+        if (has_latch) {
+            f_terms[3] = k_latch_scale * (xs - s_target);
+            q_terms[3] = (k_latch_scale * tau) * xs;
+        }
+        return stamp_terminal_duals<4>(target, terms_, slots_, f_terms, q_terms);
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 4> terms_;
+    std::array<std::array<std::optional<SlotId>, 4>, 4> slots_;
+    core::ThyristorSpec spec_;
+};
+
 }  // namespace
 
 void record_mosfet_stencil(
@@ -1581,6 +1718,24 @@ std::unique_ptr<dae::Device> create_igbt_device(
     core::IgbtSpec spec,
     std::optional<core::UnknownId> q_node) {
     return std::make_unique<IgbtDevice>(c, g, e, std::move(spec), q_node);
+}
+
+void record_thyristor_stencil(
+    StencilCoords& coords,
+    std::optional<core::UnknownId> a,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> k,
+    std::optional<core::UnknownId> latch_node) {
+    record_dense_block<4>(coords, {a, g, k, latch_node});
+}
+
+std::unique_ptr<dae::Device> create_thyristor_device(
+    std::optional<core::UnknownId> a,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> k,
+    core::ThyristorSpec spec,
+    std::optional<core::UnknownId> latch_node) {
+    return std::make_unique<ThyristorDevice>(a, g, k, std::move(spec), latch_node);
 }
 
 void record_vdmos_stencil(

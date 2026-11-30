@@ -555,7 +555,12 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(d_spec.xti) || !std::isfinite(d_spec.tnom_c) || d_spec.tnom_c <= -273.0 ||
                         !std::isfinite(d_spec.trs1) || !std::isfinite(d_spec.trs2) ||
                         !std::isfinite(d_spec.tbv1) || !std::isfinite(d_spec.tbv2) ||
-                        !std::isfinite(d_spec.kf) || d_spec.kf < 0.0 || !std::isfinite(d_spec.af)) {
+                        !std::isfinite(d_spec.kf) || d_spec.kf < 0.0 || !std::isfinite(d_spec.af) ||
+                        !std::isfinite(d_spec.ip_amps) || d_spec.ip_amps < 0.0 ||
+                        !std::isfinite(d_spec.vp_volts) || d_spec.vp_volts <= 0.0 ||
+                        !std::isfinite(d_spec.iv_amps) || d_spec.iv_amps < 0.0 ||
+                        !std::isfinite(d_spec.vv_volts) || d_spec.vv_volts <= 0.0 ||
+                        !std::isfinite(d_spec.vex_volts) || d_spec.vex_volts <= 0.0) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid diode parameters or terminals", d_spec.id);
                     }
@@ -782,6 +787,28 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(g.tnom_c) || g.tnom_c <= -273.0) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid IGBT parameters", g.id);
+                    }
+                    return Diagnostic::success();
+                },
+                [&](const ThyristorSpec& th) -> Diagnostic {
+                    if (auto x = check_node(th.a, th.id); !x.ok()) return x;
+                    if (auto x = check_node(th.g, th.id); !x.ok()) return x;
+                    if (auto x = check_node(th.k, th.id); !x.ok()) return x;
+                    if (!std::isfinite(th.area) || th.area <= 0.0 || !std::isfinite(th.m_mult) || th.m_mult <= 0.0 ||
+                        !std::isfinite(th.vtm_volts) || th.vtm_volts < 0.0 ||
+                        !std::isfinite(th.rtm_ohms) || th.rtm_ohms <= 0.0 ||
+                        !std::isfinite(th.igt_amps) || th.igt_amps <= 0.0 ||
+                        !std::isfinite(th.vgt_volts) || th.vgt_volts <= 0.0 ||
+                        !std::isfinite(th.rgk_ohms) || th.rgk_ohms <= 0.0 ||
+                        !std::isfinite(th.ih_amps) || th.ih_amps <= 0.0 ||
+                        !std::isfinite(th.vbo_volts) || th.vbo_volts <= 0.0 ||
+                        !std::isfinite(th.vbr_volts) || th.vbr_volts <= 0.0 ||
+                        !std::isfinite(th.ton_s) || th.ton_s < 0.0 ||
+                        !std::isfinite(th.toff_s) || th.toff_s < 0.0 ||
+                        !std::isfinite(th.cak_farads) || th.cak_farads < 0.0 ||
+                        !std::isfinite(th.tnom_c) || th.tnom_c <= -273.0) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "invalid SCR/TRIAC parameters", th.id);
                     }
                     return Diagnostic::success();
                 },

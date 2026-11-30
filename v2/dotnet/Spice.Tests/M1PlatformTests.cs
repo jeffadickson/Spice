@@ -1235,4 +1235,89 @@ public sealed class M1PlatformTests
         Assert.InRange(Math.Abs(sample.Real), 0.0, 1e-6);
         Assert.InRange(sample.Imaginary, -0.7072, -0.7070);
     }
+
+    [Fact]
+    public async Task NativeCppBackend_ExecutesM2gScrTriacTunnelDiodeDdtIdtAndFoundationParts()
+    {
+        var lib = new ComponentLibraryStore();
+        Assert.True(lib.ListAll().Count >= 46);
+        foreach (var id in new[]
+        {
+            "foundation.scr.2n5060",
+            "foundation.triac.bt136",
+            "foundation.diode.1n3716",
+            "foundation.diode.ss14",
+            "foundation.vdmos.irlz44n",
+            "foundation.mosfet.gf180_nfet_3p3v",
+            "foundation.mosfet.gf180_pfet_3p3v",
+            "foundation.subckt.tip120"
+        })
+        {
+            Assert.True(lib.TryGet(id, out var part) && part is not null, $"Missing foundation part: {id}");
+            Assert.Empty(ComponentLibraryStore.Validate(part!));
+        }
+
+        // Verify SpiceLibraryImporter recognizes SCR, TRIAC, and TUNNEL .MODEL cards
+        var imported = lib.ImportSpiceLibraryText(
+            """
+            .MODEL MY_SCR SCR(IGT=2m IH=5m RON=0.1 VTM=0.9 VBO=200 VBR=200)
+            .MODEL MY_TRIAC TRIAC(IGT=10m IH=15m RON=0.08 VTM=1.0 VBO=400)
+            .MODEL MY_TD TUNNEL(IP=4.7m VP=0.065 IV=0.6m VV=0.35 VEX=0.05 IS=1e-9 RS=1.5)
+            """,
+            defaultCategory: "Power Semi",
+            overwriteExisting: false,
+            dryRun: true);
+        Assert.Contains(imported.Components, c => c.AttachedModel?.ModelName == "MY_SCR" && c.BaseDeviceKindId == "spice.scr");
+        Assert.Contains(imported.Components, c => c.AttachedModel?.ModelName == "MY_TRIAC" && c.BaseDeviceKindId == "spice.triac");
+        Assert.Contains(imported.Components, c => c.AttachedModel?.ModelName == "MY_TD" && c.BaseDeviceKindId == "spice.diode");
+
+        // Live C++20 simulation of TRIAC Q1 latched OP + Esaki Tunnel Diode OP
+        const string opDeck = """
+            Wave M2g TRIAC and Tunnel Diode OP
+            .MODEL BT136_M TRIAC(IGT=10m IH=15m RON=0.08 VTM=1.0 VBO=400)
+            .MODEL TD_M TUNNEL(IP=5m VP=0.06 IV=0.5m VV=0.35 VEX=0.05 IS=1e-9 RS=1.5)
+            VBUS bus 0 DC 12
+            RL bus mt2 10
+            VG g 0 DC 5
+            RG g gn 100
+            Z1 mt2 gn 0 BT136_M
+            VTD tds 0 DC 0.2
+            RTD tds tda 10
+            D1 tda 0 TD_M
+            .END
+            """;
+
+        using var backend = new NativeCppBackend(enableAudits: true);
+        var opRes = await backend.RunSpiceDeckAsync("m2g_triac_td_op", opDeck, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, opRes.Status);
+        Assert.NotNull(opRes.RealData);
+        Assert.InRange(opRes.RealData!.SignalValues["v(mt2)"][0], 0.9, 2.5);
+        Assert.InRange(opRes.RealData!.SignalValues["v(tda)"][0], 0.05, 0.195);
+
+        // Live AC simulation of behavioral PID controller using nested DDT() and IDT()
+        const string acDeck = """
+            Wave M2g Behavioral DDT/IDT PID AC
+            V1 in 0 AC 1
+            Bpid out 0 V = 2*v(in) + 1000*idt(v(in)) + 1e-4*ddt(v(in))
+            Rload out 0 1k
+            .END
+            """;
+        var acRes = await backend.RunSpiceDeckAsync(
+            "m2g_pid_ac",
+            acDeck,
+            AnalysisKind.Ac,
+            new SpiceDeckExecutionOptions(NumericOptions: new Dictionary<string, double>
+            {
+                ["f_start_hz"] = 1000.0,
+                ["f_stop_hz"] = 1000.0,
+                ["points_per_decade"] = 1.0
+            }));
+        Assert.Equal(RunTerminalStatus.Succeeded, acRes.Status);
+        Assert.NotNull(acRes.ComplexData);
+        var sample = acRes.ComplexData!.SignalValues["v(out)"][0];
+        var expectedImag = (0.2 * Math.PI) - (1.0 / (2.0 * Math.PI));
+        Assert.InRange(Math.Abs(sample.Real - 2.0), 0.0, 1e-5);
+        Assert.InRange(Math.Abs(sample.Imaginary - expectedImag), 0.0, 1e-4);
+    }
 }
+

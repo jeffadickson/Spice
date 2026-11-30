@@ -823,6 +823,8 @@ public static class SchematicCompiler
             "spice.mosfet" => [("d", 20, -20), ("g", -40, 0), ("s", 20, 20), ("b", 40, 0)],
             "spice.bjt" => [("c", 20, -20), ("b", -40, 0), ("e", 20, 20)],
             "spice.igbt" => [("c", 20, -20), ("g", -40, 0), ("e", 20, 20)],
+            "spice.scr" => [("a", 20, -20), ("g", -40, 0), ("k", 20, 20)],
+            "spice.triac" => [("mt2", 20, -20), ("g", -40, 0), ("mt1", 20, 20)],
             "spice.jfet" or "spice.vdmos" or "spice.mesfet" => [("d", 20, -20), ("g", -40, 0), ("s", 20, 20)],
             "spice.vcvs" or "spice.vccs" or "spice.switch" => [("p", 40, -20), ("n", 40, 20), ("cp", -40, -20), ("cn", -40, 20)],
             _ => [("p", -36, 0), ("n", 36, 0)]
@@ -890,6 +892,8 @@ public static class SchematicCompiler
             "spice.jfet" => "jfet",
             "spice.mesfet" => "mesfet",
             "spice.igbt" => "igbt",
+            "spice.scr" => "scr",
+            "spice.triac" => "triac",
             "spice.switch" => "switch",
             "spice.cswitch" => "cswitch",
             "spice.core" => "core",

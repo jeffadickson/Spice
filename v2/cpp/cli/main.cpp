@@ -159,12 +159,12 @@ int main(int argc, char** argv) {
     if (cmd == "capabilities") {
         std::cout << "{\n"
                   << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\"],\n"
-                  << "  \"models\": [\"diode\",\"bjt\",\"mosfet_l1\",\"mosfet_l2\",\"mosfet_l3\",\"bsim3\",\"bsim4\",\"vdmos\",\"jfet\",\"mesfet\",\"igbt\",\"saturable_core\",\"ltra\",\"cpl\",\"urc\",\"osdi\"],\n"
-                  << "  \"waveforms\": [\"dc\",\"pulse\",\"sin\",\"pwl\",\"pwl_file\",\"pwl_repeat\",\"exp\",\"sffm\",\"am\",\"trnoise\"],\n"
-                  << "  \"behavioral\": [\"B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"E_LAPLACE\",\"G_LAPLACE\",\"E_FREQ\",\"G_FREQ\",\"R_EXPR\",\"C_EXPR\",\"Q_EXPR\",\"L_EXPR\",\"FLUX_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
+                  << "  \"models\": [\"diode\",\"tunnel_diode\",\"bjt\",\"mosfet_l1\",\"mosfet_l2\",\"mosfet_l3\",\"bsim3\",\"bsim4\",\"vdmos\",\"jfet\",\"mesfet\",\"igbt\",\"scr\",\"triac\",\"saturable_core\",\"ltra\",\"cpl\",\"urc\",\"osdi\"],\n"
+                  << "  \"waveforms\": [\"dc\",\"pulse\",\"sin\",\"pwl\",\"pwl_file\",\"pwl_repeat\",\"pwl_relative\",\"exp\",\"sffm\",\"am\",\"trnoise\"],\n"
+                  << "  \"behavioral\": [\"B\",\"DDT\",\"IDT\",\"SDT\",\"TEMP\",\"FUNC_IN_B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"E_LAPLACE\",\"G_LAPLACE\",\"E_FREQ\",\"G_FREQ\",\"R_EXPR\",\"C_EXPR\",\"Q_EXPR\",\"L_EXPR\",\"FLUX_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
                   << "  \"measurements\": [\"max\",\"min\",\"avg\",\"rms\",\"integ\",\"pp\",\"find\",\"deriv\",\"when\",\"trig_targ\",\"param\"],\n"
                   << "  \"dialects\": [\"auto\",\"ngspice\",\"xyce\",\"best\",\"spectre\"],\n"
-                  << "  \"deck_features\": [\"include\",\"lib\",\"subckt\",\"param\",\"csparam\",\"func\",\"if_else\",\"step\",\"alter\",\"spef\",\"pre_osdi\"],\n"
+                  << "  \"deck_features\": [\"include\",\"lib\",\"subckt\",\"param\",\"csparam\",\"global_param\",\"func\",\"if_else\",\"step\",\"alter\",\"spef\",\"pre_osdi\",\"ic_v\",\"ic_i\",\"options_tolerances\",\"parasitic_rser_rpar_cpar_lser\",\"noiseless_resistor\"],\n"
                   << "  \"exports\": [\"json\",\"csv\",\"raw_ascii\",\"vcd\",\"touchstone\"]\n"
                   << "}\n";
         return kExitOk;
@@ -376,6 +376,15 @@ int main(int argc, char** argv) {
     common.enable_audits = enable_audits;
     if (deck.options.reltol.has_value()) {
         common.newton_options.reltol = *deck.options.reltol;
+    }
+    if (deck.options.abstol.has_value()) {
+        common.newton_options.iabstol = *deck.options.abstol;
+    }
+    if (deck.options.vntol.has_value()) {
+        common.newton_options.vabstol = *deck.options.vntol;
+    }
+    if (deck.options.itl1.has_value()) {
+        common.newton_options.max_iterations = *deck.options.itl1;
     }
     const double temp_k = deck.options.temperature_c + 273.15;
     common.temperature_k = temp_k;

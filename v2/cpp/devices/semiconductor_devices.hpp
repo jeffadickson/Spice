@@ -82,6 +82,20 @@ void record_igbt_stencil(
     core::IgbtSpec spec,
     std::optional<core::UnknownId> q_node = std::nullopt);
 
+void record_thyristor_stencil(
+    StencilCoords& coords,
+    std::optional<core::UnknownId> a,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> k,
+    std::optional<core::UnknownId> latch_node = std::nullopt);
+
+[[nodiscard]] std::unique_ptr<dae::Device> create_thyristor_device(
+    std::optional<core::UnknownId> a,
+    std::optional<core::UnknownId> g,
+    std::optional<core::UnknownId> k,
+    core::ThyristorSpec spec,
+    std::optional<core::UnknownId> latch_node = std::nullopt);
+
 void record_vdmos_stencil(
     StencilCoords& coords,
     std::optional<core::UnknownId> d,

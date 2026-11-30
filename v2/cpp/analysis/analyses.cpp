@@ -26,7 +26,7 @@ bool plan_supports_dc_audit(const devices::CompiledPlan& plan, double temperatur
     for (const auto& e : plan.circuit.elements) {
         if (const auto* d = std::get_if<core::DiodeSpec>(&e)) {
             if (d->rs_ohms > 0.0 || d->bv_volts > 0.0 || d->isr_amps > 0.0 || d->ikf_amps > 0.0 ||
-                d->area != 1.0 || d->m_mult != 1.0 ||
+                d->ip_amps > 0.0 || d->area != 1.0 || d->m_mult != 1.0 ||
                 std::abs(temperature_k - (d->tnom_c + 273.15)) > 1.0e-9) {
                 return false;
             }
@@ -40,6 +40,7 @@ bool plan_supports_dc_audit(const devices::CompiledPlan& plan, double temperatur
                    std::holds_alternative<core::BjtSpec>(e) ||
                    std::holds_alternative<core::JfetSpec>(e) ||
                    std::holds_alternative<core::IgbtSpec>(e) ||
+                   std::holds_alternative<core::ThyristorSpec>(e) ||
                    std::holds_alternative<core::MesfetSpec>(e) ||
                    std::holds_alternative<core::SaturableCoreSpec>(e) ||
                    std::holds_alternative<core::OsdiInstanceSpec>(e)) {

@@ -115,6 +115,7 @@ struct ResistorSpec {
     NodeId p;
     NodeId n;
     double ohms{0.0};
+    bool noiseless{false}; /* Suppresses Johnson-Nyquist thermal noise in .NOISE when true */
 };
 
 struct CapacitorSpec {
@@ -194,6 +195,7 @@ struct MutualInductanceSpec {
 };
 
 /* Nonlinear SPICE diode with Shockley conduction, reverse breakdown (Zener BV),
+ * Esaki tunnel diode negative differential resistance (IP/VP/IV/VV),
  * series resistance Rs (internal node), recombination/high-injection, depletion/transit
  * charge Q(V), and SPICE3f5 temperature scaling (ARCH-CAP-004). */
 struct DiodeSpec {
@@ -229,20 +231,27 @@ struct DiodeSpec {
     double kf{0.0};               /* Flicker noise coefficient */
     double af{1.0};               /* Flicker noise exponent */
     bool vt_explicit{false};      /* True if VT was explicitly fixed instead of scaling with T */
+    /* Optional Esaki tunnel diode negative-differential-resistance terms (active when ip_amps > 0) */
+    double ip_amps{0.0};          /* Peak tunneling current I_p (A; 0 = standard diode) */
+    double vp_volts{0.065};       /* Peak tunneling voltage V_p (V) */
+    double iv_amps{0.0};          /* Valley excess current I_v (A) */
+    double vv_volts{0.35};        /* Valley voltage V_v (V) */
+    double vex_volts{0.06};       /* Excess current exponential scale V_ex (V) */
 };
 
 /* Compiled behavioral voltage (B_v), current (B_i), charge (Q={expr}), capacitance (C={expr}),
- * flux (Flux={expr}), or inductance (L={expr}) device with autodiff Jacobians. */
+ * flux (Flux={expr}), inductance (L={expr}), or time-derivative (ddt(expr)) device with autodiff Jacobians. */
 struct BehavioralSourceSpec {
     std::string id;
     NodeId p;
     NodeId n;
-    bool is_voltage{false};     /* true: V(p)-V(n)=expr; false: I(p->n)=expr (or Q/C/Flux/L) */
+    bool is_voltage{false};     /* true: V(p)-V(n)=expr; false: I(p->n)=expr (or Q/C/Flux/L/ddt) */
     std::string expression;
     bool is_charge{false};      /* true: Q(p->n)=expr(x), i = dQ/dt with exact autodiff dQ/dx */
     bool is_capacitance{false}; /* true: C(x)=expr(x), Q = C(x)*(V(p)-V(n)), AC dQ/dV = C(x) */
     bool is_flux{false};        /* true: Phi(x)=expr(x), V(p)-V(n)=dPhi/dt with exact autodiff dPhi/dx */
     bool is_inductance{false};  /* true: L(x)=expr(x), Phi = L(x)*i_L, AC dPhi/di = L(x) */
+    bool is_ddt{false};         /* true: V=ddt(expr) or I=ddt(expr) exact MNA reactive derivative */
 };
 
 /* Voltage-controlled switch (S element): supports both smooth C-infinity log-conductance
@@ -494,6 +503,32 @@ struct IgbtSpec {
     double tnom_c{27.0};
 };
 
+/* Native regenerative Power Thyristor (SCR) & Bidirectional Triac (TRIAC) primitive.
+ * Models gate-triggered latching, holding-current commutation turn-off, forward breakover
+ * (VBO), reverse blocking (VBR), on-state drop (VTM + RTM), carrier latch time constant,
+ * and anode-cathode junction capacitance with exact C-infinity Dual4 autodiff Jacobians. */
+struct ThyristorSpec {
+    std::string id;
+    NodeId a;                     /* Anode (SCR) or MT2 (TRIAC) */
+    NodeId g;                     /* Gate */
+    NodeId k;                     /* Cathode (SCR) or MT1 (TRIAC) */
+    bool is_triac{false};         /* false = unidirectional SCR, true = bidirectional TRIAC */
+    double area{1.0};
+    double m_mult{1.0};
+    double vtm_volts{0.9};        /* On-state forward drop knee (V) */
+    double rtm_ohms{0.05};        /* On-state slope resistance (Ohm) */
+    double igt_amps{5.0e-3};      /* Gate trigger threshold current (A) */
+    double vgt_volts{0.7};        /* Gate-cathode diode threshold (V) */
+    double rgk_ohms{100.0};       /* Gate-cathode internal shunt resistance (Ohm) */
+    double ih_amps{10.0e-3};      /* Holding current (A) */
+    double vbo_volts{400.0};      /* Forward breakover voltage (V) */
+    double vbr_volts{400.0};      /* Reverse breakdown voltage (V; SCR only, TRIAC is symmetric) */
+    double ton_s{1.0e-6};         /* Turn-on / latch carrier time constant (s) */
+    double toff_s{10.0e-6};       /* Turn-off recombination time constant (s) */
+    double cak_farads{50.0e-12};  /* Anode-cathode junction capacitance (F) */
+    double tnom_c{27.0};
+};
+
 enum class FreqTableFormat : std::uint8_t {
     DbDeg = 0,
     MagDeg = 1,
@@ -603,6 +638,7 @@ using ElementSpec = std::variant<
     BjtSpec,
     JfetSpec,
     IgbtSpec,
+    ThyristorSpec,
     MesfetSpec,
     SaturableCoreSpec,
     OsdiInstanceSpec>;

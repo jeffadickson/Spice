@@ -824,7 +824,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
         bool needsFullDeckSolver =
             (circuit.Models is { Count: > 0 }) ||
             (circuit.Directives is { Count: > 0 }) ||
-            circuit.Devices.Any(d => d.KindId is "spice.mosfet" or "spice.vdmos" or "spice.bjt" or "spice.jfet" or "spice.mesfet" or "spice.igbt" or "spice.switch" or "spice.cswitch" or "spice.core" or "spice.subckt" or "spice.osdi");
+            circuit.Devices.Any(d => d.KindId is "spice.mosfet" or "spice.vdmos" or "spice.bjt" or "spice.jfet" or "spice.mesfet" or "spice.igbt" or "spice.scr" or "spice.triac" or "spice.switch" or "spice.cswitch" or "spice.core" or "spice.subckt" or "spice.osdi");
 
         if (!needsFullDeckSolver)
         {

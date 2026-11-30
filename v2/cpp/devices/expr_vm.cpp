@@ -458,6 +458,9 @@ private:
             if (lower == "time") {
                 return emit({CompiledExpr::Op::PushTime, 0, 0.0});
             }
+            if (lower == "temp" || lower == "temper") {
+                return emit({CompiledExpr::Op::PushTemp, 0, 0.0});
+            }
             if (lower == "pi") {
                 return emit({CompiledExpr::Op::PushConst, 0, std::numbers::pi});
             }
@@ -634,7 +637,8 @@ Diagnostic CompiledExpr::compile(
 Diagnostic CompiledExpr::evaluate(
     std::span<const double> x,
     double time_s,
-    ExprEvalResult& out_result) const {
+    ExprEvalResult& out_result,
+    double temperature_k) const {
     const std::size_t n_refs = referenced_unknowns_.size();
 
     /* Vector-mode forward autodiff: each stack entry carries (val, d/dx_ref[0..n_refs-1]). */
@@ -655,6 +659,9 @@ Diagnostic CompiledExpr::evaluate(
                 break;
             case Op::PushTime:
                 stack.push_back(make_const(time_s));
+                break;
+            case Op::PushTemp:
+                stack.push_back(make_const(temperature_k - 273.15));
                 break;
             case Op::PushUnknown: {
                 const UnknownId u = referenced_unknowns_[ins.operand];

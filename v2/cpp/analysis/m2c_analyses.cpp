@@ -318,7 +318,7 @@ Diagnostic run_noise(
 
         for (const auto& elem : plan.circuit.elements) {
             if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
-                if (r->ohms <= 0.0) continue;
+                if (r->ohms <= 0.0 || r->noiseless) continue;
                 const double si = 4.0 * kBoltzmann * opts.temperature_k / r->ohms;
                 const Complex tf = node_val_c(z, r->p) - node_val_c(z, r->n);
                 const double out_psd = std::norm(tf) * si;

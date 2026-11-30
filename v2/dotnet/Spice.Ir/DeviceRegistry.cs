@@ -325,6 +325,30 @@ public sealed class DeviceRegistry
             ],
             "sym.igbt"),
         new DeviceDescriptor(
+            "spice.scr", "Power SCR Thyristor",
+            [new PinDescriptor("a", "anode"), new PinDescriptor("g", "gate"), new PinDescriptor("k", "cathode")],
+            [
+                new ParameterDescriptor("area", "", DefaultValue: 1.0),
+                new ParameterDescriptor("vtm_volts", "V", DefaultValue: 0.9),
+                new ParameterDescriptor("rtm_ohms", "Ohm", DefaultValue: 0.05),
+                new ParameterDescriptor("igt_amps", "A", DefaultValue: 5e-3),
+                new ParameterDescriptor("ih_amps", "A", DefaultValue: 15e-3),
+                new ParameterDescriptor("vbo_volts", "V", DefaultValue: 400.0)
+            ],
+            "sym.scr"),
+        new DeviceDescriptor(
+            "spice.triac", "Bidirectional Power TRIAC",
+            [new PinDescriptor("mt2", "main_t2"), new PinDescriptor("g", "gate"), new PinDescriptor("mt1", "main_t1")],
+            [
+                new ParameterDescriptor("area", "", DefaultValue: 1.0),
+                new ParameterDescriptor("vtm_volts", "V", DefaultValue: 1.0),
+                new ParameterDescriptor("rtm_ohms", "Ohm", DefaultValue: 0.05),
+                new ParameterDescriptor("igt_amps", "A", DefaultValue: 5e-3),
+                new ParameterDescriptor("ih_amps", "A", DefaultValue: 15e-3),
+                new ParameterDescriptor("vbo_volts", "V", DefaultValue: 600.0)
+            ],
+            "sym.triac"),
+        new DeviceDescriptor(
             "spice.switch", "Voltage-Controlled Switch (SW)",
             [
                 new PinDescriptor("p", "passive"), new PinDescriptor("n", "passive"),

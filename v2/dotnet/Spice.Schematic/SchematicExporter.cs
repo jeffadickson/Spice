@@ -214,6 +214,18 @@ public static class SchematicExporter
                     sb.AppendLine($"{dev.Id} ({dev.PinConnections["c"]} {dev.PinConnections["g"]} {dev.PinConnections["e"]}) {mname} area={Fmt(dev.Parameters.GetValueOrDefault("area", 1.0))}");
                     break;
                 }
+                case "spice.scr":
+                {
+                    var mname = string.IsNullOrWhiteSpace(dev.ModelName) ? $"SCR_{dev.Id}" : dev.ModelName;
+                    sb.AppendLine($"{dev.Id} ({dev.PinConnections["a"]} {dev.PinConnections["g"]} {dev.PinConnections["k"]}) {mname} area={Fmt(dev.Parameters.GetValueOrDefault("area", 1.0))}");
+                    break;
+                }
+                case "spice.triac":
+                {
+                    var mname = string.IsNullOrWhiteSpace(dev.ModelName) ? $"TRIAC_{dev.Id}" : dev.ModelName;
+                    sb.AppendLine($"{dev.Id} ({dev.PinConnections["mt2"]} {dev.PinConnections["g"]} {dev.PinConnections["mt1"]}) {mname} area={Fmt(dev.Parameters.GetValueOrDefault("area", 1.0))}");
+                    break;
+                }
                 case "spice.switch":
                 {
                     var mname = string.IsNullOrWhiteSpace(dev.ModelName) ? $"SW_{dev.Id}" : dev.ModelName;

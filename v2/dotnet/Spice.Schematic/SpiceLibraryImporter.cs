@@ -345,6 +345,57 @@ public static class SpiceLibraryImporter
                 if (parsedParams.TryGetValue("tau", out var igTau)) defaults["tau_s"] = igTau;
                 break;
 
+            case "SCR":
+            case "THYRISTOR":
+                baseKind = "spice.scr";
+                prefix = "Z";
+                symbolStyle = "scr";
+                pins =
+                [
+                    new CustomPinDefinition("a", 20, -20, "anode"),
+                    new CustomPinDefinition("g", -40, 0, "gate"),
+                    new CustomPinDefinition("k", 20, 20, "cathode")
+                ];
+                defaults["area"] = 1.0;
+                if (parsedParams.TryGetValue("vtm", out var scrVtm)) defaults["vtm_volts"] = scrVtm;
+                if (parsedParams.TryGetValue("rtm", out var scrRtm)) defaults["rtm_ohms"] = scrRtm;
+                if (parsedParams.TryGetValue("igt", out var scrIgt)) defaults["igt_amps"] = scrIgt;
+                if (parsedParams.TryGetValue("ih", out var scrIh)) defaults["ih_amps"] = scrIh;
+                if (parsedParams.TryGetValue("vbo", out var scrVbo)) defaults["vbo_volts"] = scrVbo;
+                break;
+
+            case "TRIAC":
+                baseKind = "spice.triac";
+                prefix = "Z";
+                symbolStyle = "triac";
+                pins =
+                [
+                    new CustomPinDefinition("mt2", 20, -20, "main_t2"),
+                    new CustomPinDefinition("g", -40, 0, "gate"),
+                    new CustomPinDefinition("mt1", 20, 20, "main_t1")
+                ];
+                defaults["area"] = 1.0;
+                if (parsedParams.TryGetValue("vtm", out var trVtm)) defaults["vtm_volts"] = trVtm;
+                if (parsedParams.TryGetValue("rtm", out var trRtm)) defaults["rtm_ohms"] = trRtm;
+                if (parsedParams.TryGetValue("igt", out var trIgt)) defaults["igt_amps"] = trIgt;
+                if (parsedParams.TryGetValue("ih", out var trIh)) defaults["ih_amps"] = trIh;
+                if (parsedParams.TryGetValue("vbo", out var trVbo)) defaults["vbo_volts"] = trVbo;
+                break;
+
+            case "TUNNEL":
+            case "TDIODE":
+                baseKind = "spice.diode";
+                prefix = "D";
+                symbolStyle = "diode";
+                pins =
+                [
+                    new CustomPinDefinition("p", -40, 0, "anode"),
+                    new CustomPinDefinition("n", 40, 0, "cathode")
+                ];
+                if (parsedParams.TryGetValue("is", out var tdIs)) defaults["is_amps"] = tdIs;
+                if (parsedParams.TryGetValue("n", out var tdN)) defaults["n_emission"] = tdN;
+                break;
+
             case "SW":
             case "VSWITCH":
                 baseKind = "spice.switch";
