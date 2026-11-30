@@ -32,7 +32,10 @@ internal sealed record PreparedMos1(Mos1Model Channel,SpiceDiodeModel DrainBody,
 internal static class Mos1Preparation
 {
     private static readonly HashSet<string> Allowed=new(StringComparer.OrdinalIgnoreCase)
-      {"LEVEL","VTO","KP","GAMMA","PHI","LAMBDA","IS","CBD","CBS","PB","MJ","FC","CGSO","CGDO","CGBO","TNOM","TOX","L","W","RD","RS"};
+      {"LEVEL","VTO","KP","GAMMA","PHI","LAMBDA","IS","CBD","CBS","PB","MJ","FC","CGSO","CGDO","CGBO","TNOM","TOX","L","W","RD","RS","UO","NSUB","NSS","TPG","LD","RSH",
+       // These finite inherited fields have no LEVEL=1 equation. LEVEL!=1
+       // is still refused below; recognizing them never enables MOS2/3.
+       "NFS","VMAX","XJ","DELTA","THETA","ETA","KAPPA"};
     // Recognize only explicit Level 8/49 selectors at this boundary. An
     // identified card still refuses until an exact native kernel is present.
     internal static string? Bsim3Diagnostic(BoundInstance call)
@@ -73,7 +76,10 @@ internal static class Mos1Preparation
         // Match ngspice's oxide permittivity and its default surface mobility (600 cm²/V/s).
         const double oxidePermittivity=3.9*8.854214871e-12;
         var cox=tox>0?oxidePermittivity/tox:0;
-        var oxideFarads=cox*w*l;var kp=V("KP",tox>0?.06*cox:2e-5);var gamma=V("GAMMA",0);var phi=V("PHI",.6);var lambda=V("LAMBDA",0);
+        if(!Mos1ProcessPreparation.TryDerive(values,pmos,l,cox,out var process))
+        {diagnostic=new("invalid_or_unqualified_mos1_parameter",model.Range);return false;}
+        l=process!.Length;
+        var oxideFarads=cox*w*l;var kp=process.Kp;var gamma=process.Gamma;var phi=process.Phi;var lambda=V("LAMBDA",0);
         var isat=V("IS",1e-14);var cbd=V("CBD",0);var cbs=V("CBS",0);var pb=V("PB",.8);var mj=V("MJ",.5);var fc=V("FC",.5);
         var cgso=V("CGSO",0);var cgdo=V("CGDO",0);var cgbo=V("CGBO",0);
         var rd=V("RD",0);var rs=V("RS",0);
@@ -83,7 +89,7 @@ internal static class Mos1Preparation
           ||cgso>0&&cgs==0||cgdo>0&&cgd==0||cgbo>0&&cgb==0)
         {diagnostic=new("invalid_or_unqualified_mos1_parameter",model.Range);return false;}
         const double vt=1.38064852e-23/1.6021766208e-19*300.15;
-        profile=new(new(pmos,V("VTO",0),beta,gamma,phi,lambda,oxideFarads),new(isat,vt,cbd,pb,mj,fc,0),new(isat,vt,cbs,pb,mj,fc,0),cgs,cgd,cgb,rd,rs);return true;
+        profile=new(new(pmos,process.Threshold,beta,gamma,phi,lambda,oxideFarads),new(isat,vt,cbd,pb,mj,fc,0),new(isat,vt,cbs,pb,mj,fc,0),cgs,cgd,cgb,rd,rs);return true;
         double V(string name,double fallback)=>values.TryGetValue(name,out var value)?value:fallback;
     }
 }

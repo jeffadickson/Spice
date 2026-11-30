@@ -4,6 +4,7 @@
     <IsTestProject>true</IsTestProject><IsPackable>false</IsPackable><RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Mos1ProcessNativeGolden.json" LogicalName="Mos1ProcessNativeGolden.json" />
     <ProjectReference Include="../Simulator.Frontend/Simulator.Frontend.csproj" />
     <ProjectReference Include="../Simulator.RequestedQualification/Simulator.RequestedQualification.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

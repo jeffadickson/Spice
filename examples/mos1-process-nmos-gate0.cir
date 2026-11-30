@@ -1,0 +1,10 @@
+Process-derived NMOS gate=0
+Vd d 0 0.5
+Vg g 0 DC 1.2 AC 1m SIN(1.15 0.05 10Meg 0 0 90)
+M1 d g 0 0 mm L=2u W=6u
+.model mm NMOS(LEVEL=1 TOX=10n UO=850 NSUB=1e16 NSS=1e10 TPG=0 LD=.2u)
+.options method=gear maxord=1
+.op
+.ac lin 3 1k 1Meg
+.tran .1n 10n 0 .1n
+.end

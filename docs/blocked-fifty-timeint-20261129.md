@@ -116,3 +116,8 @@ RHSTOL implementation checkpoint: cohort remains 1/50, 49 blocked, zero new
 original agreements. Full regression preserves 52/202. See
 [the qualification report](transient-raw-residual.md) and
 [updated burndown](assessments/blocked-fifty-rhstol-20261130.svg).
+
+MOS1 process defaults now have bounded CPU DC/AC/first-order-Gear evidence;
+original cohort stays 1/50 and 49 open. See [the checkpoint](mos1-process.md)
+and [burndown](assessments/mos1-process-burndown.svg). Meyer TRAP and its independent
+audit remain unimplemented; a temporary admission-only attempt was reverted.

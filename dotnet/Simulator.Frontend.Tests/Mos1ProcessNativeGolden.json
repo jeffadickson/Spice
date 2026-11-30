@@ -1,0 +1,62 @@
+{
+  "model": "LEVEL=1 TOX=10n UO=850 NSUB=1e16 NSS=1e10 LD=.2u",
+  "tnom_c": 27,
+  "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "rows": [
+    {
+      "phi": 0.6954531468864864,
+      "gate": -1,
+      "family": "NMOS",
+      "native_input_sha256": "c2a8497364550863c4e5cd17e1d088d9f9f4517b75f0480a5b7f05d41593291a",
+      "gamma": 0.1668489539512546,
+      "kp": 0.00029351722297365,
+      "vto": 1.039772421198399
+    },
+    {
+      "phi": 0.6954531468864864,
+      "gate": 0,
+      "family": "NMOS",
+      "native_input_sha256": "28225b38f53de9503f7281c3fc7db9f0440752c9ec072e053b10e490df8ea76d",
+      "gamma": 0.1668489539512546,
+      "kp": 0.00029351722297365,
+      "vto": -0.1253153210201141
+    },
+    {
+      "phi": 0.6954531468864864,
+      "gate": 1,
+      "family": "NMOS",
+      "native_input_sha256": "348f27a046617f3a5f7daa5554368d8b6557886f46f732a1f267f1b9768fe602",
+      "gamma": 0.1668489539512546,
+      "kp": 0.00029351722297365,
+      "vto": -0.07531532102011429
+    },
+    {
+      "phi": 0.6954531468864864,
+      "gate": -1,
+      "family": "PMOS",
+      "native_input_sha256": "1b55c407351d531784231a992eab829ddc8f8ad501c464debef8b9ab913b3895",
+      "gamma": 0.1668489539512546,
+      "kp": 0.00029351722297365,
+      "vto": -1.0490519456766079
+    },
+    {
+      "phi": 0.6954531468864864,
+      "gate": 0,
+      "family": "PMOS",
+      "native_input_sha256": "aaac248fd2d2498a08fceae80ebcbf21785fe2c6a58fb057c8931c7456911aa6",
+      "gamma": 0.1668489539512546,
+      "kp": 0.00029351722297365,
+      "vto": -1.0990519456766077
+    },
+    {
+      "phi": 0.6954531468864864,
+      "gate": 1,
+      "family": "PMOS",
+      "native_input_sha256": "30c8cb68399f9013b4f542a0f9ab0f4f2fb71d5436decc9a189dab999b3341e7",
+      "gamma": 0.1668489539512546,
+      "kp": 0.00029351722297365,
+      "vto": 0.06603579654190539
+    }
+  ],
+  "source": "Actual ngspice47+ print model-parameter queries; not C# formula-derived expectations"
+}

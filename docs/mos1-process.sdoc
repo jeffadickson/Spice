@@ -1,0 +1,57 @@
+[DOCUMENT]
+TITLE: MOS1 process-parameter preparation
+
+[REQUIREMENT]
+UID: FRONTEND-MOS1-PROCESS-001
+STATUS: Draft
+TITLE: Derive missing MOS1 electrical parameters from process data
+STATEMENT: >>>
+For the qualified 27-degree-Celsius LEVEL=1 profile, root and scoped model
+preparation shall evaluate UO in cm2/(V s), NSUB in cm-3, NSS in cm-2, dimensionless TPG in {-1,0,1}, and LD in metres. With a positive explicit TOX it shall derive missing KP from mobility
+and oxide capacitance, missing PHI and GAMMA from substrate doping, and missing
+VTO from the specified gate type and surface-state charge. Explicit electrical
+parameters shall take precedence. Effective length L-2*LD shall be positive and
+shall consistently determine channel beta, intrinsic oxide charge and bulk gate
+overlap. Invalid/nonfinite derived values shall refuse the complete instance.
+<<<
+COMMENT: >>>
+Draft bounded implementation; no non-nominal temperature, MOS2/3 or arbitrary
+process-model qualification. Reuse the existing physical MOS1 primitive rather
+than add a second device kernel. Primary preprocessing reference is ngspice
+MOS1temp/MOS1setup; pinned RSpice classic-device/frontend code is supplementary.
+Actual bounded evidence: mos1-process.md and ../evidence/mos1-process.json.
+Six authored CPU profiles agree; original fifty remains1/50, no new gain.
+<<<
+
+[REQUIREMENT]
+UID: FRONTEND-MOS1-INACTIVE-001
+STATUS: Draft
+TITLE: Distinguish inactive legacy model fields from enabled physics
+STATEMENT: >>>
+A qualified LEVEL=1 model may retain finite inherited NFS, VMAX, XJ, DELTA,
+THETA, ETA and KAPPA spellings without enabling higher-level device equations.
+Only zero RSH is admitted until sheet resistance is implemented. Unknown fields,
+unsupported levels and active unsupported options shall remain explicit atomic
+refusals. Independent oracle input shall retain all original model parameters.
+<<<
+
+[REQUIREMENT]
+UID: FRONTEND-MOS1-TRAP-DISPATCH-001
+STATUS: Draft
+TITLE: Dispatch requested MOS1 intrinsic-charge trapezoidal analysis
+STATEMENT: >>>
+A supported MOS1 model with intrinsic oxide charge shall retain an explicitly
+requested trapezoidal method through preparation and reach the shared physical
+transient runner. Preparation shall not substitute backward Euler or omit the
+analysis. Independent qualification shall include actual initial bias, AC and
+transient charge, including all native startup coordinates. Admission alone
+shall not constitute numerical qualification. Unsupported BSIM trapezoidal
+profiles shall retain their separate refusal.
+<<<
+COMMENT: >>>
+Planned, not implemented in this process-default checkpoint. Both frontend and
+native solver refusal remain enforced. A temporary frontend-admission trial
+reached the native unsupported guard and was reverted; it is not execution or
+qualification evidence. A future change requires the independent Meyer
+trapezoidal charge audit as well as the integrator, not just guard removal.
+<<<

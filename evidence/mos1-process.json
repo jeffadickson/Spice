@@ -1,0 +1,252 @@
+{
+  "state": "bounded_CPU_process_defaults_verified_original_fifty_incomplete",
+  "source_base": "af9b63b32976a5891d9e7d29080755def3a42293",
+  "branch": "fix/deck-blocker-implementation",
+  "requirements": [
+    "FRONTEND-MOS1-PROCESS-001",
+    "FRONTEND-MOS1-INACTIVE-001"
+  ],
+  "planned_unimplemented_requirement": "FRONTEND-MOS1-TRAP-DISPATCH-001",
+  "raw_artifacts": "E:\\Artifacts\\Spice-mos1-process-20261130T060909Z",
+  "new_original_agreements": 0,
+  "selected_originals": {
+    "total": 50,
+    "agreeing": 1,
+    "preparation_refused": 49
+  },
+  "reference_admission": {
+    "scope": "Stock original ngspice command admission only; not complete analysis or numerical conformance",
+    "total": 50,
+    "timeout": 1,
+    "nonzero_exit": 35,
+    "zero_exit_with_raw": 14
+  },
+  "reports": {
+    "qualified-authored-intel": {
+      "provenance_valid": true,
+      "elapsed_seconds": 338.1795448,
+      "state": "completed_with_results",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 2
+        },
+        {
+          "Name": "requested_execution_failed",
+          "Count": 4
+        }
+      ],
+      "summary_sha256": "6afe08366c35900aaf2bdee0359980440cd8136a49ef600ba5776a0852b3e95b"
+    },
+    "qualified-authored-faer": {
+      "provenance_valid": true,
+      "elapsed_seconds": 27.9394765,
+      "state": "completed_with_results",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 6
+        }
+      ],
+      "summary_sha256": "57f02b7329fac1f0daae07f8b17ee3c0f81e96ac7dc4dc0d6146756489cf81b1"
+    },
+    "qualified-authored-lu": {
+      "provenance_valid": true,
+      "elapsed_seconds": 34.9165756,
+      "state": "completed_with_results",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 6
+        }
+      ],
+      "summary_sha256": "f393846f6af8fa25a80d6faa7f9bed1588ebe1bb1eb35588d9fc2feea8cce5f9"
+    },
+    "qualified-full-faer": {
+      "provenance_valid": true,
+      "elapsed_seconds": 417.7871506,
+      "state": "completed_with_results",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 52
+        },
+        {
+          "Name": "requested_executed_not_fully_qualified",
+          "Count": 44
+        },
+        {
+          "Name": "requested_execution_failed",
+          "Count": 2
+        },
+        {
+          "Name": "requested_preparation_refused",
+          "Count": 104
+        }
+      ],
+      "summary_sha256": "9016abcde029bd2157187505948647b6eecedb46536c54e668937084dcb6f7c2"
+    },
+    "qualified-cohort-faer": {
+      "provenance_valid": true,
+      "elapsed_seconds": 33.0944698,
+      "state": "completed_with_results",
+      "counts": [
+        {
+          "Name": "all_individual_requested_analyses_agreed",
+          "Count": 1
+        },
+        {
+          "Name": "requested_preparation_refused",
+          "Count": 49
+        }
+      ],
+      "summary_sha256": "4f7c35f8a0b4e54865053b3e23fb1332af6ace506f1d0cd23a824fdac37c25be"
+    }
+  },
+  "authored_scope": {
+    "analyses_per_backend": 18,
+    "cpu_backends": [
+      "lu",
+      "faer"
+    ],
+    "cpu_mapped_observable_points_per_backend": 2688,
+    "limitations": "Root voltages and supported source currents; authored profiles are not original-deck gains",
+    "cpu_native_transient_coordinates_per_backend": 648,
+    "profiles": 6
+  },
+  "intel": {
+    "routine_tests_passed": 16,
+    "independent_fp64_probe": "passed",
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+    "no_speed_advantage_claim": true,
+    "complete_profiles_within_30s": 2,
+    "agreed_analyses": 14,
+    "extended_single": {
+      "comparison": "agreed at every native coordinate using unchanged comparator",
+      "completed_seconds": 49.4221331,
+      "scope": "One identical timed-out request; original30s results unchanged; other3timeouts not extended",
+      "deadline_seconds": 120
+    },
+    "transient_timeouts": 4
+  },
+  "managed_tests": {
+    "skipped": 45,
+    "passed": 1291,
+    "invalid_even_seed_attempt": "Aborted host setup; excluded, corrected before valid red/green",
+    "native_model_golden_queries": 6,
+    "fscheck_cases": 32,
+    "fscheck_replay": "3841,2026113007"
+  },
+  "mutations": {
+    "first_run": {
+      "survived": 39,
+      "killed": 42
+    },
+    "new_helper_tested": 81,
+    "uncovered": 0,
+    "killed": 80,
+    "timeouts": 0,
+    "native_survived": 1,
+    "survivor": {
+      "expression": "polarity*gateType -> polarity/gateType",
+      "formal_or_universal_proof": false,
+      "id": "1068",
+      "disposition": "scoped equivalence review",
+      "proof": "four binary64 nonzero sign cases identical; TPG0 takes separate guarded branch",
+      "native_status": "Survived"
+    },
+    "ignored": 3,
+    "compile_errors_in_helper_scope": 0,
+    "frozen_epoch_and_475_209_ledger": "unchanged; no original identities recounted"
+  },
+  "coverage": {
+    "scope": "Managed suite; helper and compiler-generated effective record; not all product or changed-line coverage",
+    "native_rust_linux_ui_mcp": "unmeasured for this change",
+    "tool": "Coverlet collector",
+    "helper_branch_percent": 100,
+    "helper_lines_hit": 31,
+    "helper_lines_total": 31
+  },
+  "rspice": {
+    "pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "selected_analyses": "DC OP + AC + Transient",
+    "timing_probe": "three analyses complete; cached debug core and optimized integration glue",
+    "modification": "Only PRINT reporting cards added; numerical/physical/analysis source retained",
+    "reporting_projections_passed": 6,
+    "initial_no_print_comparisons": "unavailable AC tables, not passes",
+    "absolute_tolerance": 1E-09,
+    "relative_tolerance": 0.0001
+  },
+  "timings": {
+    "scope": "Concurrent verification load, differing entry boundaries/build profiles; no pure-solver ranking/speedup",
+    "warmups": 1,
+    "ours_prepared_3_process_median_range_ms": [
+      264.5666,
+      667.5309
+    ],
+    "rspice_1_process_median_range_ms": [
+      195.8159,
+      470.8008
+    ],
+    "ngspice_original_1_process_median_range_ms": [
+      238.7423,
+      529.559
+    ],
+    "repetitions": 3
+  },
+  "source_hashes": {
+    "examples/mos1-process-nmos-gate0.cir": "a065f2cab73b51d31ddfecdf38f67c875d9dab66289fdf1db6bb04564c54e4db",
+    "dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj": "6bb3d4606463ca2917328009aaf61f1f9dc59e41d7d1936b40f6c8325be310eb",
+    "dotnet/Simulator.Frontend.Tests/Mos1ProcessNativeGolden.json": "2a7cc477d5162f29daf5be3bcb64cf7429907136787e422b3c8bcde3daea9e53",
+    "dotnet/Simulator.Frontend/Mos1ProcessPreparation.cs": "f83c5b39037be3f53a7b4415beac859785cfc03fdb28520fae8cc2448c3b297e",
+    "examples/mos1-process-pmos-gate-1.cir": "021f0716b728022972747221a730cb667357f853d25ebec842f4e84fc462e5f8",
+    "dotnet/Simulator.Frontend.Tests/Mos1TrapezoidalDispatchTests.cs": "6b70c8fa65de18ad2431eee7d2a2214e4795d902b610a802d44506c571fb2a56",
+    "dotnet/Simulator.Frontend/Mos1Preparation.cs": "0d8a4b8c7521438b689578ca3a762afe4629a0c4de9443ec2cdd973f29bc5242",
+    "dotnet/Simulator.Frontend.Tests/Mos1Tests.cs": "d6ed6c57c759177e5cf0cbc20cb3d85ab2c76981752690c044c4f9640397f379",
+    "dotnet/Simulator.Frontend.Tests/Mos1ProcessTests.cs": "a9cbf845298a8c641660f3381edaf8002ca4e7b76e6d6fd956bfaecf3a9e2a03",
+    "examples/mos1-process-nmos-gate-1.cir": "0849cc17f74e673e0ad19628845e5672917c8922f2b5103709339c61aad3e3c3",
+    "examples/mos1-process-pmos-gate0.cir": "30b0dedc6b1066560b985ad81b75757f38c71d48b4e8546915320932c224c198",
+    "examples/mos1-process-pmos-gate1.cir": "cb6843a60f9661d5afeaa0118319e17e272aa48396bfca1adb96e7e5cce8c990",
+    "examples/mos1-process-nmos-gate1.cir": "669f74a6c6395b0d2ffe61020dda7a37f2cf5d1fc9dbbcf237b84cbb21a18d36"
+  },
+  "qualified_source_bytes": "E:\\Artifacts\\Spice-mos1-process-20261130T060909Z\\qualified-source-bytes",
+  "engine": {
+    "profile": "optimized release",
+    "build_log": "E:\\Artifacts\\Spice-rhstol-implementation-20261130T050557Z\\release-build.log",
+    "features": [
+      "intel-opencl"
+    ],
+    "rust_byte_match": [
+      {
+        "sha256": "1097df8790ebe071f014c9320469638d56f75938ff7d8642c5858d654778b38d",
+        "path": "src/configured.rs"
+      },
+      {
+        "sha256": "742b746b5a382f6c805aea50ad1f7c1050a75aa9bbaff0bb6bc1299c42cb341e",
+        "path": "src/newton.rs"
+      }
+    ],
+    "only_csharp_changes": true,
+    "engine_sha256": "8e012a8d3fa892d4df3d5af2f85c7f1f239d6cf646cc3474d78a0fe3eafd42dd",
+    "source_base": "af9b63b32976a5891d9e7d29080755def3a42293"
+  },
+  "review": {
+    "remaining": "No important source findings; numerical scope remains bounded",
+    "fixed": [
+      "Unsupported-level test now uses one LEVEL declaration",
+      "TPG dimensionless requirement corrected"
+    ],
+    "kind": "fresh-context read-only source review"
+  },
+  "limitations": [
+    "Meyer TRAP and independent charge audit remain unsupported; frontend admission experiment reverted",
+    "Negative LD, nonzero sheet resistance and non-nominal full model temperature behavior unqualified",
+    "First corpus checkpoint access-denied partial run excluded; owner/cause unknown",
+    "No fullSPICE, production, Linux, UI/MCP or universal GPU claim"
+  ],
+  "strictdoc": {
+    "state": "passed",
+    "documents": 160,
+    "unique_uids": 722
+  }
+}

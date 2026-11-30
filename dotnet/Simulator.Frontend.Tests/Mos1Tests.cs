@@ -99,7 +99,7 @@ public sealed class Mos1Tests {
   Assert.Contains(elements.OfType<Resistor>(),r=>r.Ohms==10&&r.P==0&&r.N==channel.N);
   Assert.Contains(elements.OfType<SpiceDiode>(),v=>v.N==channel.N&&v.Model.JunctionFarads==1e-12);
  }
- [Theory][InlineData("TOX=-10n")][InlineData("TOX=1e-322")][InlineData("RD=-1")][InlineData("RS=-1")][InlineData("LEVEL=2")][InlineData("UO=600")][InlineData("KP=0")][InlineData("VTO=.7 VTO=.8")][InlineData("MJ=1")][InlineData("CBD=-1p")][InlineData("TNOM=28")][InlineData("KP=1e308")]
+ [Theory][InlineData("TOX=-10n")][InlineData("TOX=1e-322")][InlineData("RD=-1")][InlineData("RS=-1")][InlineData("LEVEL=2")][InlineData("UO=0")][InlineData("KP=0")][InlineData("VTO=.7 VTO=.8")][InlineData("MJ=1")][InlineData("CBD=-1p")][InlineData("TNOM=28")][InlineData("KP=1e308")]
  public void Unsupported_profile_refuses_atomically(string terms) {
   var result=OperatingPointSelection.Select(DeckParser.Parse("MOS\nVd d 0 1\nVg g 0 1.5\nM1 d g 0 0 mm L=1u W=10u\n.model mm NMOS("+terms+")\n.end\n",collectDeclarations:true)).Prepared;
   Assert.False(result.Success);Assert.Null(result.Request);Assert.Empty(result.Origins);
