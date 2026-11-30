@@ -1,9 +1,13 @@
 #include "linalg/solver.hpp"
 
+#include "core/contracts.hpp"
+#include "core/simd.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numeric>
+#include <type_traits>
 #include <vector>
 
 namespace spice::linalg {
@@ -46,6 +50,7 @@ public:
         }
         orig_values_.assign(values.begin(), values.end());
         lu_.assign(static_cast<std::size_t>(n_) * n_, Scalar{0});
+        core::MatrixView2D<Scalar> mat(lu_.data(), n_, n_);
         for (std::uint32_t col = 0; col < n_; ++col) {
             for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k) {
                 const Scalar v = values[k];
@@ -54,7 +59,7 @@ public:
                     return core::Diagnostic::error(
                         core::StatusCode::NumericalFailure, "nonfinite matrix entry");
                 }
-                lu_[static_cast<std::size_t>(pattern_.row_idx[k]) * n_ + col] = v;
+                mat[pattern_.row_idx[k], col] = v;
             }
         }
 
@@ -63,9 +68,9 @@ public:
 
         for (std::uint32_t k = 0; k < n_; ++k) {
             std::uint32_t pivot_row = k;
-            double max_abs = std::abs(lu_[static_cast<std::size_t>(k) * n_ + k]);
+            double max_abs = std::abs(mat[k, k]);
             for (std::uint32_t r = k + 1; r < n_; ++r) {
-                const double cand = std::abs(lu_[static_cast<std::size_t>(r) * n_ + k]);
+                const double cand = std::abs(mat[r, k]);
                 if (cand > max_abs) {
                     max_abs = cand;
                     pivot_row = r;
@@ -78,20 +83,27 @@ public:
             }
             if (pivot_row != k) {
                 std::swap(piv_[k], piv_[pivot_row]);
-                for (std::uint32_t c = 0; c < n_; ++c) {
-                    std::swap(
-                        lu_[static_cast<std::size_t>(k) * n_ + c],
-                        lu_[static_cast<std::size_t>(pivot_row) * n_ + c]);
-                }
+                auto row_k = mat.row_span(k);
+                auto row_p = mat.row_span(pivot_row);
+                std::swap_ranges(row_k.begin(), row_k.end(), row_p.begin());
             }
-            const Scalar diag = lu_[static_cast<std::size_t>(k) * n_ + k];
+            const Scalar diag = mat[k, k];
+            const std::size_t tail = static_cast<std::size_t>(n_) - (static_cast<std::size_t>(k) + 1u);
             for (std::uint32_t r = k + 1; r < n_; ++r) {
-                Scalar& factor_entry = lu_[static_cast<std::size_t>(r) * n_ + k];
+                Scalar& factor_entry = mat[r, k];
                 factor_entry /= diag;
                 if (factor_entry == Scalar{0}) continue;
-                for (std::uint32_t c = k + 1; c < n_; ++c) {
-                    lu_[static_cast<std::size_t>(r) * n_ + c] -=
-                        factor_entry * lu_[static_cast<std::size_t>(k) * n_ + c];
+                if constexpr (std::is_same_v<Scalar, double>) {
+                    if (tail > 0) {
+                        simd::axpy(
+                            mat.row_subspan(r, k + 1u, tail),
+                            -factor_entry,
+                            mat.row_subspan(k, k + 1u, tail));
+                    }
+                } else {
+                    for (std::uint32_t c = k + 1; c < n_; ++c) {
+                        mat[r, c] -= factor_entry * mat[k, c];
+                    }
                 }
             }
         }
@@ -166,24 +178,42 @@ private:
     }
 
     void solve_with_factors(std::span<const Scalar> rhs, std::span<Scalar> out_x) const {
+        SPICE_CONTRACT_PRE(factored_);
+        SPICE_CONTRACT_PRE(rhs.size() == n_ && out_x.size() == n_);
+        const core::MatrixView2D<const Scalar> mat(lu_.data(), n_, n_);
         for (std::uint32_t i = 0; i < n_; ++i) {
             out_x[i] = rhs[piv_[i]];
         }
         /* Forward substitution: L * y = P * b (unit diagonal L). */
         for (std::uint32_t i = 0; i < n_; ++i) {
             Scalar sum = out_x[i];
-            for (std::uint32_t j = 0; j < i; ++j) {
-                sum -= lu_[static_cast<std::size_t>(i) * n_ + j] * out_x[j];
+            if constexpr (std::is_same_v<Scalar, double>) {
+                if (i > 0) {
+                    sum -= simd::dot(mat.row_subspan(i, 0u, i), out_x.first(i));
+                }
+            } else {
+                for (std::uint32_t j = 0; j < i; ++j) {
+                    sum -= mat[i, j] * out_x[j];
+                }
             }
             out_x[i] = sum;
         }
         /* Backward substitution: U * x = y. */
         for (std::uint32_t idx = n_; idx-- > 0;) {
             Scalar sum = out_x[idx];
-            for (std::uint32_t j = idx + 1; j < n_; ++j) {
-                sum -= lu_[static_cast<std::size_t>(idx) * n_ + j] * out_x[j];
+            const std::size_t tail = static_cast<std::size_t>(n_) - (static_cast<std::size_t>(idx) + 1u);
+            if constexpr (std::is_same_v<Scalar, double>) {
+                if (tail > 0) {
+                    sum -= simd::dot(
+                        mat.row_subspan(idx, idx + 1u, tail),
+                        out_x.subspan(idx + 1u, tail));
+                }
+            } else {
+                for (std::uint32_t j = idx + 1; j < n_; ++j) {
+                    sum -= mat[idx, j] * out_x[j];
+                }
             }
-            out_x[idx] = sum / lu_[static_cast<std::size_t>(idx) * n_ + idx];
+            out_x[idx] = sum / mat[idx, idx];
         }
     }
 

@@ -1,12 +1,13 @@
 cmake_minimum_required(VERSION 3.24)
 project(spice_v2 VERSION 0.1.0 LANGUAGES C CXX)
 
+include(CheckCXXCompilerFlag)
+
 option(SPICE_V2_BUILD_TESTS "Build Spice V2 unit, audit, and scale tests" ON)
 option(SPICE_V2_ENABLE_COVERAGE "Enable GCC/Clang coverage instrumentation on owned targets" OFF)
 option(SPICE_V2_BUILD_FUZZER "Build Clang libFuzzer + ASan/UBSan parser target" OFF)
+option(SPICE_V2_ENABLE_NATIVE_CONTRACTS "Enable compiler-native C++26/GCC contracts when supported" ON)
 
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -14,10 +15,28 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 add_library(spice_v2_warnings INTERFACE)
 if(MSVC)
-    target_compile_options(spice_v2_warnings INTERFACE /W4 /WX /permissive-)
+    target_compile_options(spice_v2_warnings INTERFACE
+        $<$<COMPILE_LANGUAGE:CXX>:/std:c++latest>
+        /W4 /WX /permissive-)
     target_compile_definitions(spice_v2_warnings INTERFACE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+    message(STATUS "Spice V2: C++26 target enabled via MSVC /std:c++latest")
 else()
-    target_compile_options(spice_v2_warnings INTERFACE -Wall -Wextra -Wpedantic -Werror)
+    check_cxx_compiler_flag("-std=c++26" SPICE_V2_CXX_HAS_STD_CPP26)
+    if(NOT SPICE_V2_CXX_HAS_STD_CPP26)
+        message(FATAL_ERROR "Spice V2 requires a C++26-capable compiler (e.g., g++-14+, clang++-18+, or MSVC /std:c++latest).")
+    endif()
+    target_compile_options(spice_v2_warnings INTERFACE
+        $<$<COMPILE_LANGUAGE:CXX>:-std=c++26>
+        -Wall -Wextra -Wpedantic -Werror)
+    message(STATUS "Spice V2: C++26 target enabled via -std=c++26 (${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION})")
+    if(SPICE_V2_ENABLE_NATIVE_CONTRACTS AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        check_cxx_compiler_flag("-std=c++26 -fcontracts" SPICE_V2_CXX_HAS_FCONTRACTS)
+        if(SPICE_V2_CXX_HAS_FCONTRACTS)
+            target_compile_options(spice_v2_warnings INTERFACE
+                $<$<COMPILE_LANGUAGE:CXX>:-fcontracts -fcontract-continuation-mode=on>)
+            message(STATUS "Spice V2: C++26 compiler-native GCC -fcontracts ENABLED")
+        endif()
+    endif()
     if(SPICE_V2_ENABLE_COVERAGE)
         target_compile_options(spice_v2_warnings INTERFACE --coverage -O0 -g)
         target_link_options(spice_v2_warnings INTERFACE --coverage)
@@ -40,8 +59,9 @@ else()
     message(STATUS "Spice V2: SuiteSparse KLU not found (using built-in SparseLu)")
 endif()
 
-# 1. Core layer: typed IDs, validated CSC patterns, immutable Circuit IR.
+# 1. Core layer: C++26 contracts, std::simd kernels, typed IDs, validated CSC patterns, immutable Circuit IR.
 add_library(spice_core STATIC
+    cpp/core/contracts.cpp
     cpp/core/types.cpp
     cpp/core/circuit.cpp
 )
@@ -564,11 +584,26 @@ if(SPICE_V2_BUILD_TESTS)
         target_compile_definitions(spice_v2_m2h_tests PRIVATE SPICE_V2_USE_CATCH2=1)
     endif()
     add_test(NAME spice_v2_m2h_tests COMMAND spice_v2_m2h_tests)
+
+    add_executable(spice_v2_cpp26_contracts_simd_tests
+        tests/cpp26_contracts_simd_tests.cpp
+    )
+    target_include_directories(spice_v2_cpp26_contracts_simd_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    )
+    target_link_libraries(spice_v2_cpp26_contracts_simd_tests PRIVATE
+        spice_analysis
+        spice_v2_warnings
+    )
+    add_test(NAME spice_v2_cpp26_contracts_simd_tests COMMAND spice_v2_cpp26_contracts_simd_tests)
 endif()
 
 if(SPICE_V2_BUILD_FUZZER)
     add_executable(spice_v2_parser_fuzzer
         tests/fuzz_parser_target.cpp
+        cpp/core/contracts.cpp
         cpp/core/types.cpp
         cpp/core/circuit.cpp
         cpp/parser/spice_parser.cpp
@@ -577,7 +612,7 @@ if(SPICE_V2_BUILD_FUZZER)
         ${CMAKE_CURRENT_SOURCE_DIR}/cpp
     )
     target_compile_options(spice_v2_parser_fuzzer PRIVATE
-        -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer -Wall -Wextra
+        -std=c++26 -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer -Wall -Wextra
     )
     target_link_options(spice_v2_parser_fuzzer PRIVATE
         -fsanitize=fuzzer,address,undefined

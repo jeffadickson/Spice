@@ -1,5 +1,7 @@
 #include "analysis/rf_steady_state.hpp"
 
+#include "core/contracts.hpp"
+#include "core/simd.hpp"
 #include "solver/newton.hpp"
 
 #include <algorithm>
@@ -22,17 +24,20 @@ using dae::AnalysisMode;
 using dae::EvalContext;
 using dae::StampTarget;
 
-/* Dense partial-pivoting linear solve A * x = b (row-major n x n). */
+/* Dense partial-pivoting linear solve A * x = b (row-major n x n) via C++26 MatrixView2D + std::simd. */
 bool solve_dense_real(
     std::size_t n,
     std::vector<double> a,
     std::vector<double> b,
     std::vector<double>& out_x) {
+    SPICE_CONTRACT_PRE(a.size() == n * n);
+    SPICE_CONTRACT_PRE(b.size() == n);
+    core::MatrixView2D<double> mat(a.data(), n, n);
     for (std::size_t k = 0; k < n; ++k) {
         std::size_t piv = k;
-        double max_v = std::abs(a[k * n + k]);
+        double max_v = std::abs(mat[k, k]);
         for (std::size_t i = k + 1u; i < n; ++i) {
-            const double v = std::abs(a[i * n + k]);
+            const double v = std::abs(mat[i, k]);
             if (v > max_v) {
                 max_v = v;
                 piv = i;
@@ -40,31 +45,43 @@ bool solve_dense_real(
         }
         if (!std::isfinite(max_v) || max_v < 1.0e-18) return false;
         if (piv != k) {
-            for (std::size_t j = k; j < n; ++j) std::swap(a[k * n + j], a[piv * n + j]);
+            const std::size_t tail = n - k;
+            auto rk = mat.row_subspan(k, k, tail);
+            auto rp = mat.row_subspan(piv, k, tail);
+            std::swap_ranges(rk.begin(), rk.end(), rp.begin());
             std::swap(b[k], b[piv]);
         }
-        const double diag = a[k * n + k];
+        const double diag = mat[k, k];
+        const std::size_t elim_tail = n - (k + 1u);
         for (std::size_t i = k + 1u; i < n; ++i) {
-            const double f = a[i * n + k] / diag;
-            a[i * n + k] = 0.0;
-            for (std::size_t j = k + 1u; j < n; ++j) a[i * n + j] -= f * a[k * n + j];
+            const double f = mat[i, k] / diag;
+            mat[i, k] = 0.0;
+            if (elim_tail > 0 && f != 0.0) {
+                simd::axpy(
+                    mat.row_subspan(i, k + 1u, elim_tail),
+                    -f,
+                    mat.row_subspan(k, k + 1u, elim_tail));
+            }
             b[i] -= f * b[k];
         }
     }
     out_x.assign(n, 0.0);
     for (std::size_t ii = n; ii-- > 0;) {
         double s = b[ii];
-        for (std::size_t j = ii + 1u; j < n; ++j) s -= a[ii * n + j] * out_x[j];
-        out_x[ii] = s / a[ii * n + ii];
+        const std::size_t tail = n - (ii + 1u);
+        if (tail > 0) {
+            s -= simd::dot(
+                mat.row_subspan(ii, ii + 1u, tail),
+                std::span<const double>(out_x.data() + ii + 1u, tail));
+        }
+        out_x[ii] = s / mat[ii, ii];
         if (!std::isfinite(out_x[ii])) return false;
     }
     return true;
 }
 
 double inf_norm(const std::vector<double>& v) noexcept {
-    double m = 0.0;
-    for (double x : v) m = std::max(m, std::abs(x));
-    return m;
+    return simd::max_abs(v);
 }
 
 /* CSC SpMV: y = A * x */
@@ -163,12 +180,11 @@ Diagnostic run_hb(
 
     auto eval_hb_residual = [&](const std::vector<double>& xh, std::vector<double>& out_r, bool need_jac) -> Diagnostic {
         for (std::size_t m = 0; m < k_modes; ++m) {
+            const std::span<const double> gamma_row(gamma.data() + m * k_modes, k_modes);
             for (std::size_t i = 0; i < n; ++i) {
-                double v = 0.0;
-                for (std::size_t k = 0; k < k_modes; ++k) {
-                    v += gamma[m * k_modes + k] * xh[i * k_modes + k];
-                }
-                x_t[m][i] = v;
+                x_t[m][i] = simd::dot(
+                    gamma_row,
+                    std::span<const double>(xh.data() + i * k_modes, k_modes));
             }
             EvalContext ctx{times[m], 300.15, AnalysisMode::Transient, x_t[m]};
             StampTarget tgt{f_t[m], q_t[m], g_t[m], c_t[m]};

@@ -1,5 +1,8 @@
 #include "solver/newton.hpp"
 
+#include "core/contracts.hpp"
+#include "core/simd.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -48,39 +51,28 @@ struct NewtonScratch {
     }
 };
 
-/* Compute dimensional scaled infinity norm of residual R(x) (ARCH-EQ-002). */
+/* Compute dimensional scaled infinity norm of residual R(x) (ARCH-EQ-002) via C++26 std::simd. */
 double scaled_residual_norm(
     const devices::CompiledPlan& plan,
     std::span<const double> res,
     std::span<const double> x,
     const NewtonOptions& opts) noexcept {
-    const std::size_t n_nodes = plan.node_unknown_count;
-    double worst = 0.0;
-    for (std::size_t i = 0; i < res.size(); ++i) {
-        if (!std::isfinite(res[i])) return std::numeric_limits<double>::infinity();
-        const double abstol = (i < n_nodes) ? opts.iabstol : opts.vabstol;
-        const double scale = abstol + opts.reltol * std::max(1.0, std::abs(x[i]));
-        worst = std::max(worst, std::abs(res[i]) / scale);
-    }
-    return worst;
+    SPICE_CONTRACT_PRE(res.size() == x.size());
+    SPICE_CONTRACT_PRE(plan.node_unknown_count <= res.size());
+    return simd::scaled_residual_inf_norm(
+        res, x, plan.node_unknown_count, opts.iabstol, opts.vabstol, opts.reltol);
 }
 
-/* Compute dimensional scaled infinity norm of Newton update dx (ARCH-EQ-002). */
+/* Compute dimensional scaled infinity norm of Newton update dx (ARCH-EQ-002) via C++26 std::simd. */
 double scaled_update_norm(
     const devices::CompiledPlan& plan,
     std::span<const double> x,
     std::span<const double> dx,
     const NewtonOptions& opts) noexcept {
-    const std::size_t n_nodes = plan.node_unknown_count;
-    double worst = 0.0;
-    for (std::size_t i = 0; i < dx.size(); ++i) {
-        if (!std::isfinite(dx[i])) return std::numeric_limits<double>::infinity();
-        const double abstol = (i < n_nodes) ? opts.vabstol : opts.iabstol;
-        const double mag = std::max(std::abs(x[i]), std::abs(x[i] + dx[i]));
-        const double scale = abstol + opts.reltol * mag;
-        worst = std::max(worst, std::abs(dx[i]) / scale);
-    }
-    return worst;
+    SPICE_CONTRACT_PRE(x.size() == dx.size());
+    SPICE_CONTRACT_PRE(plan.node_unknown_count <= dx.size());
+    return simd::scaled_update_inf_norm(
+        x, dx, plan.node_unknown_count, opts.vabstol, opts.iabstol, opts.reltol);
 }
 
 Diagnostic evaluate_residual_and_jacobian(
@@ -92,6 +84,11 @@ Diagnostic evaluate_residual_and_jacobian(
     bool enable_limiting,
     bool is_line_search_probe,
     NewtonScratch& s) {
+    SPICE_CONTRACT_PRE(x.size() == plan.unknown_count());
+    SPICE_CONTRACT_PRE(s.res.size() == plan.unknown_count());
+    SPICE_CONTRACT_PRE(s.jac.size() == plan.pattern.nnz());
+    SPICE_CONTRACT_PRE(gmin >= 0.0);
+
     EvalContext ctx{problem.time_s, problem.temperature_k, problem.mode, x,
                     newton_iter, enable_limiting, is_line_search_probe};
     s.step_limited = false;
@@ -100,25 +97,24 @@ Diagnostic evaluate_residual_and_jacobian(
 
     const std::uint32_t dim = plan.unknown_count();
     const bool has_hist = (problem.history.size() == dim);
-    for (std::uint32_t i = 0; i < dim; ++i) {
-        double r = problem.f_scale * s.f[i] + problem.alpha * s.q[i];
-        if (has_hist) r += problem.history[i];
-        if (gmin > 0.0 && i < plan.node_unknown_count) {
-            r += gmin * x[i];
-        }
-        if (!std::isfinite(r)) {
+    const bool res_ok = has_hist
+        ? simd::linear_combine2_add(s.res, problem.f_scale, s.f, problem.alpha, s.q, problem.history)
+        : simd::linear_combine2(s.res, problem.f_scale, s.f, problem.alpha, s.q);
+    if (!res_ok) {
+        return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite Newton residual");
+    }
+    if (gmin > 0.0 && plan.node_unknown_count > 0) {
+        simd::axpy(
+            std::span<double>(s.res.data(), plan.node_unknown_count),
+            gmin,
+            x.first(plan.node_unknown_count));
+        if (!std::isfinite(simd::max_abs(std::span<const double>(s.res.data(), plan.node_unknown_count)))) {
             return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite Newton residual");
         }
-        s.res[i] = r;
     }
 
-    const std::size_t nnz = plan.pattern.nnz();
-    for (std::size_t k = 0; k < nnz; ++k) {
-        const double jv = problem.f_scale * s.g[k] + problem.alpha * s.c[k];
-        if (!std::isfinite(jv)) {
-            return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite Newton Jacobian");
-        }
-        s.jac[k] = jv;
+    if (!simd::linear_combine2(s.jac, problem.f_scale, s.g, problem.alpha, s.c)) {
+        return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite Newton Jacobian");
     }
     if (gmin > 0.0) {
         for (std::size_t i = 0; i < plan.node_diag_slots.size(); ++i) {
@@ -141,6 +137,8 @@ Diagnostic run_newton_stage(
     NewtonScratch& s,
     NewtonReport& report) {
     const std::uint32_t dim = plan.unknown_count();
+    SPICE_CONTRACT_PRE(x.size() == dim);
+    SPICE_CONTRACT_PRE(opts.max_iterations > 0);
 
     for (std::size_t iter = 0; iter < opts.max_iterations; ++iter) {
         if (auto d = evaluate_residual_and_jacobian(
@@ -156,10 +154,7 @@ Diagnostic run_newton_stage(
 
         /* Include OSDI limiting RHS: J * dx = -(F(v_lim) + F_lim + alpha*(Q(v_lim) + Q_lim) + hist)
          * where F_lim = G(v_lim) * (x_solve - v_lim), Q_lim = C(v_lim) * (x_solve - v_lim). */
-        for (std::uint32_t i = 0; i < dim; ++i) {
-            const double lim_corr = problem.f_scale * s.f_lim[i] + problem.alpha * s.q_lim[i];
-            s.rhs[i] = -(s.res[i] + lim_corr);
-        }
+        simd::negated_limiting_rhs(s.rhs, s.res, problem.f_scale, s.f_lim, problem.alpha, s.q_lim);
         if (auto d = linear_solver.factor(s.jac); !d.ok()) return d;
         if (auto d = linear_solver.solve(s.rhs, s.dx); !d.ok()) return d;
         ++report.linear_solves;
@@ -176,11 +171,9 @@ Diagnostic run_newton_stage(
 
         /* Cap maximum node-voltage step size to avoid exponential overflow, then backtrack if needed. */
         double step_scale = 1.0;
-        if (opts.max_voltage_step > 0.0) {
-            double max_dv = 0.0;
-            for (std::size_t i = 0; i < plan.node_unknown_count; ++i) {
-                max_dv = std::max(max_dv, std::abs(s.dx[i]));
-            }
+        if (opts.max_voltage_step > 0.0 && plan.node_unknown_count > 0) {
+            const double max_dv = simd::max_abs(
+                std::span<const double>(s.dx.data(), plan.node_unknown_count));
             if (max_dv > opts.max_voltage_step) {
                 step_scale = opts.max_voltage_step / max_dv;
             }
@@ -190,9 +183,7 @@ Diagnostic run_newton_stage(
         if (was_limited) {
             /* When OSDI $limit is active, res(x) was evaluated at v_lim != x; apply the limited
              * Newton step directly and force another iteration before testing convergence. */
-            for (std::uint32_t i = 0; i < dim; ++i) {
-                x[i] += step_scale * s.dx[i];
-            }
+            simd::axpy(x, step_scale, s.dx);
         } else {
             /* Backtracking line search on scaled residual norm.
              * Try the full Newton step (lambda=1.0) first so high-voltage rails (e.g. 100V-600V
@@ -203,9 +194,8 @@ Diagnostic run_newton_stage(
             std::vector<double> best_cand;
 
             auto try_lambda = [&](double lam) -> bool {
-                for (std::uint32_t i = 0; i < dim; ++i) {
-                    s.x_cand[i] = x[i] + lam * s.dx[i];
-                }
+                std::copy(x.begin(), x.end(), s.x_cand.begin());
+                simd::axpy(s.x_cand, lam, s.dx);
                 if (auto d = evaluate_residual_and_jacobian(
                         plan, problem, gmin, s.x_cand, iter + 1u, false, true, s);
                     d.ok()) {
