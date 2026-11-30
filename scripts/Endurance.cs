@@ -1,4 +1,6 @@
 #:property PublishAot=false
+#:project ../dotnet/Simulator.CampaignSupport/Simulator.CampaignSupport.csproj
+using Simulator.CampaignSupport;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -35,15 +37,20 @@ if(skipMutation&&selectedRegressions)throw new ArgumentException("Selected regre
 var root=Directory.GetCurrentDirectory();
 if (!File.Exists(Path.Combine(root,"Cargo.toml"))) throw new ArgumentException("Run from the Spice repository root.");
 EnsureDirectory(Path.Combine(root,"work"));
+// Verified launches use an E: work junction. Child process working directories
+// and build targets use its physical target, not the checkout alias.
+var work=new DirectoryInfo(Path.Combine(root,"work")).ResolveLinkTarget(true)?.FullName??Path.Combine(root,"work");
+EnsureDirectory(Path.Combine(root,"target"));
+var targetRoot=new DirectoryInfo(Path.Combine(root,"target")).ResolveLinkTarget(true)?.FullName??Path.Combine(root,"target");
 // An OS file lock is released even after a crash; stale PID files cannot allow overlap.
 // Linked worktrees must share the primary repository's lock. Ownership belongs
 // to this actual test worker, so killing an outer shell cannot unlock live tests.
 using var campaignLock=await CampaignLock.AcquireAsync(root);
-var run=Path.Combine(root,"work","endurance",DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ")+"-"+Guid.NewGuid().ToString("N")[..8]);
+var run=Path.Combine(work,"endurance",DateTime.UtcNow.ToString("yyyyMMddTHHmmssZ")+"-"+Guid.NewGuid().ToString("N")[..8]);
 var archive=Path.Combine(run,"repo"); EnsureDirectory(archive);
-var snapshot=Path.GetFullPath(Path.Combine(root,"work","endurance-workspace"));
+var snapshot=Path.GetFullPath(Path.Combine(work,"endurance-workspace"));
 // Reuse a stable build path, but retain each immutable source archive for replay.
-if(Path.GetDirectoryName(snapshot)!=Path.Combine(root,"work")) throw new IOException("Snapshot escaped work directory.");
+if(Path.GetDirectoryName(snapshot)!=work) throw new IOException("Snapshot escaped work directory.");
 if(Directory.Exists(snapshot)) {
     if((File.GetAttributes(snapshot)&FileAttributes.ReparsePoint)!=0) throw new IOException("Refusing a linked build workspace.");
     Directory.Delete(snapshot,true);
@@ -101,7 +108,8 @@ async Task<ProcessResult> Execute(string file,IEnumerable<string> arguments,stri
     var timedOut=!completion.IsCompleted;
     if(timedOut) {readers.Cancel();if(!child.HasExited)child.Kill(true);}
     await completion;
-    return new(child.ExitCode,await stdout+"\n"+await stderr,timedOut);
+    var output=await stdout;var error=await stderr;
+    return new(child.ExitCode,output+"\n"+error,timedOut,output);
 }
 TimeSpan Cap(int seconds)=>Remaining()<TimeSpan.FromSeconds(seconds)?Remaining():TimeSpan.FromSeconds(seconds);
 Save(); Console.WriteLine("Campaign summary: "+reportPath);
@@ -112,16 +120,19 @@ try {
     var rustVerbose=await Execute("rustc",["-vV"],root,Cap(15)); report.RustcVerbose=rustVerbose.Log.Trim();
     var dotnet=await Execute("dotnet",["--version"],root,Cap(15)); report.Dotnet=dotnet.Log.Trim();
     if(git.Exit!=0||dirty.Exit!=0||rust.Exit!=0||dotnet.Exit!=0) throw new IOException("Campaign provenance discovery failed.");
-    var files=new[]{"Cargo.toml","Cargo.lock","rust-toolchain.toml","global.json","dotnet-tools.json","Makefile","scripts/Mutation.cs","scripts/FrameworkMutations.cs","scripts/Endurance.cs","scripts/Run-Endurance.ps1","scripts/HostTools.ps1"}.Concat(new[]{"src","tests","examples","compat","dotnet"}.SelectMany(folder=>Directory.EnumerateFiles(Path.Combine(root,folder),"*",SearchOption.AllDirectories).Where(path=>!Path.GetRelativePath(root,path).Split(Path.DirectorySeparatorChar).Any(part=>part is "bin" or "obj" or "TestResults")).Select(path=>Path.GetRelativePath(root,path)))).ToArray();
-    foreach(var file in files) {
-        var bytes=File.ReadAllBytes(Path.Combine(root,file));
-        report.SourceHashes[file.Replace('\\','/')]=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-        foreach(var destination in new[]{snapshot,archive}) {
-            var target=Path.Combine(destination,file); EnsureDirectory(Path.GetDirectoryName(target)!); File.WriteAllBytes(target,bytes);
-        }
-    }
-    // Detect edits racing snapshot acquisition rather than claim a consistent revision.
-    foreach(var file in files) if(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root,file)))).ToLowerInvariant()!=report.SourceHashes[file.Replace('\\','/')]) throw new IOException("Source changed while taking snapshot: "+file);
+    // Git supplies the working-tree inventory, including native path packages,
+    // build.rs and root/configuration files. Cargo checks the resolved local
+    // manifest/target closure before any copy is accepted as a valid snapshot.
+    var metadata=await Execute("cargo",["metadata","--locked","--offline","--format-version","1"],root,Cap(30));
+    File.WriteAllText(Path.Combine(run,"cargo-metadata.log"),metadata.Log);
+    File.WriteAllText(Path.Combine(run,"cargo-metadata.json"),metadata.StandardOutput);
+    if(metadata.Exit!=0||metadata.TimedOut)throw new IOException("Cargo build-input discovery failed; inspect cargo-metadata.log.");
+    report.SnapshotInventory="git_worktree_tracked_and_nonignored_untracked_v1";
+    report.SnapshotHelperAssemblySha256=Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(typeof(SourceSnapshot).Assembly.Location)));
+    report.CargoMetadataSha256=Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(metadata.StandardOutput)));
+    using var snapshotDeadline=new CancellationTokenSource(Remaining());
+    await SourceSnapshot.CaptureAsync(root,[snapshot,archive],metadata.StandardOutput,
+        entry=>{report.SourceHashes[entry.RelativePath]=entry.Sha256;if(Remaining()<=TimeSpan.Zero)throw new OperationCanceledException("Snapshot exceeded campaign deadline.");},snapshotDeadline.Token);
     Save();
     if(!skipMutation) {
         report.MutationStatus="skipped_explicitly";
@@ -131,7 +142,7 @@ try {
         // round-robin shards by the recorded seed rather than retest one prefix.
         report.Phase="framework_mutations";report.FrameworkShard=$"{seed%16}/16";Save();
         var tool=Environment.GetEnvironmentVariable("SPICE_CARGO_MUTANTS")??Path.Combine(root,".tools","mutation","cargo-mutants"+(OperatingSystem.IsWindows()?".exe":""));
-        var framework=await Execute("dotnet",["run","--file","scripts/FrameworkMutations.cs","--","--minutes",(Remaining().TotalMinutes*.5).ToString(CultureInfo.InvariantCulture),"--shard",report.FrameworkShard],snapshot,Remaining()*.55,new(){["SPICE_CARGO_MUTANTS"]=tool,["CARGO_TARGET_DIR"]=Path.Combine(root,"target","endurance")});
+        var framework=await Execute("dotnet",["run","--file","scripts/FrameworkMutations.cs","--","--minutes",(Remaining().TotalMinutes*.5).ToString(CultureInfo.InvariantCulture),"--shard",report.FrameworkShard],snapshot,Remaining()*.55,new(){["SPICE_CARGO_MUTANTS"]=tool,["CARGO_TARGET_DIR"]=Path.Combine(targetRoot,"endurance")});
         File.WriteAllText(Path.Combine(run,"framework.log"),framework.Log);
         var marker=System.Text.RegularExpressions.Regex.Match(framework.Log,@"(?m)^Framework summary: (.+)\r?$");
         if(!marker.Success)throw new IOException("Framework mutation report was not emitted.");
@@ -164,7 +175,7 @@ try {
         }
     } else {report.MutationStatus="skipped_explicitly";report.FrameworkMutationStatus="skipped_explicitly";}
     report.Phase="build_endurance"; Save();
-    var environment=new Dictionary<string,string>{["CARGO_TARGET_DIR"]=Path.Combine(root,"target","endurance"),["CARGO_BUILD_JOBS"]="2",["RUST_TEST_THREADS"]="2",["RUST_LOG"]="off"};
+    var environment=new Dictionary<string,string>{["CARGO_TARGET_DIR"]=Path.Combine(targetRoot,"endurance"),["CARGO_BUILD_JOBS"]="2",["RUST_TEST_THREADS"]="2",["RUST_LOG"]="off"};
     var build=await Execute("cargo",["test","--locked","--test","property_campaign","--no-run","--message-format=json"],snapshot,Cap(900),environment);
     File.WriteAllText(Path.Combine(run,"build.log"),build.Log);
     if(build.Exit!=0||build.TimedOut) throw new IOException("Endurance build failed or exhausted its budget; inspect build.log.");
@@ -272,12 +283,15 @@ sealed class CampaignReport {
     public string? Rustc { get;set; }
     public string? RustcVerbose { get;set; }
     public string? Dotnet { get;set; }
+    public string? SnapshotInventory {get;set;}
+    public string? SnapshotHelperAssemblySha256 {get;set;}
+    public string? CargoMetadataSha256 {get;set;}
     public string Snapshot { get;set; }="";
     public string BuildWorkspace { get;set; }="";
     public Dictionary<string,string> SourceHashes { get;set; }=new();
     public string? Error { get;set; }
 }
-record ProcessResult(int Exit,string Log,bool TimedOut);
+record ProcessResult(int Exit,string Log,bool TimedOut,string StandardOutput="");
 
 // Actual worker ownership outlives an outer shell. Derive one canonical lock
 // from Git metadata, independently of the caller's worktree-specific outputs.

@@ -1,0 +1,66 @@
+{
+  "red": {
+    "reason": "original supervisor snapshot omits native/witness/Cargo.toml",
+    "synthetic": true,
+    "raw": "E:/Artifacts/Spice-snapshot-inputs-20261130T091629Z"
+  },
+  "raw": "E:/Artifacts/Spice-snapshot-qualified-20261130T100800Z",
+  "requirements": [
+    "QUAL-SNAPSHOT-INPUTS-001",
+    "QUAL-SNAPSHOT-INPUTS-002"
+  ],
+  "root_cause": "Fixed Endurance allowlist omitted native path crates and root/configuration build inputs",
+  "state": "source_snapshot_verified_real_bootstrap_pending",
+  "tests": {
+    "unit_passed": 25,
+    "stryker_selected_killed": 3,
+    "mutation_scope": "three exact character spans in NUL/empty/duplicate inventory guards; no numerical mutant epoch",
+    "fscheck_replay": "20261130,13",
+    "fscheck_cases": 64,
+    "stryker_selected_survivors": 0,
+    "pester_failed": 0,
+    "stryker_whole_report_compile_invalid": 16,
+    "line_valid": 90,
+    "coverage_scope": "BCL SourceSnapshot helper only; supervisor/native/provider branches not covered by Coverlet",
+    "branch_covered": 105,
+    "stryker_whole_report_ignored": 208,
+    "pester_passed": 7,
+    "line_covered": 90,
+    "unit_failed": 0,
+    "branch_valid": 126
+  },
+  "review": {
+    "disposition": "Corrected; stderr-warning native-transitive fixture, partial-write and cancellation tests pass",
+    "findings": [
+      "Cargo stderr appended to JSON",
+      "missing partial-copy hash observation",
+      "capture cancellation absent"
+    ],
+    "reviewer": "snapshot_review"
+  },
+  "green": {
+    "cases": 28544,
+    "limits": "Synthetic assertion-only property fixture; not simulator or real Proptest score",
+    "synthetic": true,
+    "seed": "42",
+    "status": "budget_exhausted"
+  },
+  "limits": [
+    "Real clean pinned Rust property bootstrap pending",
+    "No new original-deck repairs",
+    "No new Intel/Linux/full numerical qualification",
+    "No claim of OS-atomic snapshots",
+    "Ignored generated/external local required inputs fail explicitly",
+    "Initial tests failed fixture cleanup and even FsCheck gamma; first Pester framework invocation used obsolete assertion syntax; corrected attempts retained"
+  ],
+  "source_base": "e32c002adc56ea764d6d15c4efb9e196ce89635e",
+  "strictdoc": {
+    "unique_uids": 729,
+    "documents": 164
+  },
+  "source_hashes": {
+    "helper": "32bb071bd9f9ba9110dd37c74062229902e4a98303baf096c6cd136d48174e35",
+    "test": "7d901b75e80c7be3e4bbd4f5611eaf415f50d3a74b92e15a2697f914b4a73ec3",
+    "supervisor": "e0b0450809d02ae6116776d2fc34c9f6b4a8cb2996c8bd056b48b3cadbda5062"
+  }
+}

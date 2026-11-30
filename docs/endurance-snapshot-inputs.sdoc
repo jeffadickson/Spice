@@ -1,0 +1,44 @@
+[DOCUMENT]
+TITLE: Endurance working-tree snapshot requirements
+
+[REQUIREMENT]
+UID: QUAL-SNAPSHOT-INPUTS-001
+STATUS: Draft
+TITLE: Complete versioned build-input snapshot
+STATEMENT: >>>
+The Endurance supervisor shall inventory the current Git working tree, including
+tracked and nonignored untracked bytes, rather than a directory allowlist. Before
+building, it shall verify that every resolved local Cargo package manifest and
+target source is represented. Native path packages, transitive local packages,
+root build inputs and configuration shall be retained. Required ignored or
+external inputs, links, submodules, path aliases and inventory/size violations
+shall fail explicitly. Deleted tracked optional files shall remain deleted.
+<<<
+COMMENT: >>>
+Implementation: dotnet/Simulator.CampaignSupport/SourceSnapshot.cs;
+scripts/Endurance.cs. Tests: dotnet/Simulator.CampaignSupport.Tests/SnapshotTests.cs;
+tests/EnduranceFramework.Tests.ps1. Verification entry:
+scripts/Test-CampaignSnapshot.ps1. A Git enumeration is not a complete semantic
+build-dependency analysis. Ignored generated inputs and external dependencies
+require explicit reproducible preparation and are not silently synthesized.
+<<<
+
+[REQUIREMENT]
+UID: QUAL-SNAPSHOT-INPUTS-002
+STATUS: Draft
+TITLE: Provenance, cancellation and preserved partial failures
+STATEMENT: >>>
+Snapshot acquisition shall preserve actual current source hashes, verify final
+source inventory and archive/build copy hashes, and honor campaign cancellation.
+A failed acquisition shall not publish a verified snapshot manifest. Partial
+copies shall remain available with intended-source hash observations. Cargo
+metadata stdout shall be parsed separately from stderr diagnostics. Fresh empty
+destinations are required; existing user files shall not be overwritten.
+<<<
+COMMENT: >>>
+Implementation and tests are shared with QUAL-SNAPSHOT-INPUTS-001. Rechecks catch
+observed races but are not an OS-atomic filesystem transaction or protection
+against a malicious concurrent writer. Large raw artifacts remain local on E:.
+Source/input snapshots do not by themselves qualify actual compiled execution.
+A clean pinned property-only bootstrap is required before nightly admission.
+<<<
