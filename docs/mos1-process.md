@@ -45,3 +45,10 @@ Three-way timings used one warmup and three repetitions per profile under concur
 A first corpus attempt stopped on an access-denied checkpoint replacement. Its partial report is excluded; ownership/cause was not established. Fresh completed runs have valid source/runtime end gates. Source, normal runtime, coverage and mutation artifacts remain separate. Main and CI are unchanged.
 
 Requirements: `mos1-process.sdoc`; bounded evidence: `../evidence/mos1-process.json`; raw logs, failed attempts, exact inputs/commands/tools/runtime hashes and reporting projections: `E:/Artifacts/Spice-mos1-process-20261130T060909Z`. Reproduce with the existing requested-corpus coordinator, managed coverage settings, `Measure-OriginalDeckTimings.ps1`, Intel circuit/probe scripts and pinned external references, using fresh E: outputs.
+
+Artifact correction: ngspice's SOI parameter checker wrote a 127-byte hardcoded
+relative `b4soiv1check.log` in the J: source root during the original-reference
+admission check. It was moved to the raw E: directory with matching SHA256.
+Future direct native diagnostic launches must set the actual process working
+directory to E:; PowerShell location alone is insufficient for the existing
+ProcessProbe helper. No C: bulk output was introduced or unknown files removed.
