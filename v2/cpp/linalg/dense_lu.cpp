@@ -261,24 +261,35 @@ double real_backward_error(
     }
     std::vector<double> ax(n, 0.0);
     std::vector<double> abs_ax(n, 0.0);
+    std::vector<double> row_norm(n, 0.0);
+    double x_inf = 0.0;
     for (std::uint32_t col = 0; col < n; ++col) {
         const double xj = x[col];
         if (!std::isfinite(xj)) return std::numeric_limits<double>::infinity();
+        const double abs_xj = std::abs(xj);
+        x_inf = std::max(x_inf, abs_xj);
         for (std::size_t k = pattern.col_ptr[col]; k < pattern.col_ptr[col + 1]; ++k) {
             const double aij = values[k];
             if (!std::isfinite(aij)) return std::numeric_limits<double>::infinity();
+            const double abs_aij = std::abs(aij);
             const std::uint32_t r = pattern.row_idx[k];
             ax[r] += aij * xj;
-            abs_ax[r] += std::abs(aij) * std::abs(xj);
+            abs_ax[r] += abs_aij * abs_xj;
+            row_norm[r] += abs_aij;
         }
     }
+    /* Arioli-Demmel-Duff / Higham §7.2 regularized componentwise backward error:
+     * prevents exact-zero constraint rows (e.g. converged 1*dx_v = 0 or insulated gates)
+     * from dividing sub-epsilon roundoff (~1e-31) by 1e-30 and reporting O(1) error. */
+    constexpr double kRowNormRegularizer = 1.0e-3;
     double worst = 0.0;
     for (std::uint32_t i = 0; i < n; ++i) {
         if (!std::isfinite(rhs[i]) || !std::isfinite(ax[i]) || !std::isfinite(abs_ax[i])) {
             return std::numeric_limits<double>::infinity();
         }
         const double resid = std::abs(ax[i] - rhs[i]);
-        const double scale = abs_ax[i] + std::abs(rhs[i]) + kBackwardErrorFloor;
+        const double scale =
+            abs_ax[i] + std::abs(rhs[i]) + kRowNormRegularizer * row_norm[i] * x_inf + kBackwardErrorFloor;
         const double err = resid / scale;
         if (!std::isfinite(err)) return std::numeric_limits<double>::infinity();
         worst = std::max(worst, err);
@@ -297,21 +308,28 @@ double complex_backward_error(
     }
     std::vector<Complex> ax(n, Complex{0.0, 0.0});
     std::vector<double> abs_ax(n, 0.0);
+    std::vector<double> row_norm(n, 0.0);
+    double x_inf = 0.0;
     for (std::uint32_t col = 0; col < n; ++col) {
         const Complex xj = x[col];
         if (!std::isfinite(xj.real()) || !std::isfinite(xj.imag())) {
             return std::numeric_limits<double>::infinity();
         }
+        const double abs_xj = std::abs(xj);
+        x_inf = std::max(x_inf, abs_xj);
         for (std::size_t k = pattern.col_ptr[col]; k < pattern.col_ptr[col + 1]; ++k) {
             const Complex aij = values[k];
             if (!std::isfinite(aij.real()) || !std::isfinite(aij.imag())) {
                 return std::numeric_limits<double>::infinity();
             }
+            const double abs_aij = std::abs(aij);
             const std::uint32_t r = pattern.row_idx[k];
             ax[r] += aij * xj;
-            abs_ax[r] += std::abs(aij) * std::abs(xj);
+            abs_ax[r] += abs_aij * abs_xj;
+            row_norm[r] += abs_aij;
         }
     }
+    constexpr double kRowNormRegularizer = 1.0e-3;
     double worst = 0.0;
     for (std::uint32_t i = 0; i < n; ++i) {
         if (!std::isfinite(rhs[i].real()) || !std::isfinite(rhs[i].imag()) ||
@@ -320,7 +338,8 @@ double complex_backward_error(
             return std::numeric_limits<double>::infinity();
         }
         const double resid = std::abs(ax[i] - rhs[i]);
-        const double scale = abs_ax[i] + std::abs(rhs[i]) + kBackwardErrorFloor;
+        const double scale =
+            abs_ax[i] + std::abs(rhs[i]) + kRowNormRegularizer * row_norm[i] * x_inf + kBackwardErrorFloor;
         const double err = resid / scale;
         if (!std::isfinite(err)) return std::numeric_limits<double>::infinity();
         worst = std::max(worst, err);

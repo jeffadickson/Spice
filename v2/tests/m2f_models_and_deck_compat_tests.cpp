@@ -225,6 +225,13 @@ Z1 c g 0 IG1
     REQUIRE(vc_on < 5.0);
     REQUIRE(ic_on > 9.0);
     verify_plan_jacobian_fd(pla, ra.values, 300.15, 1.0e-6, 1.0e-3);
+    for (auto pref : {linalg::BackendPreference::SparseLu, linalg::BackendPreference::DenseLu}) {
+        analysis::AnalysisCommonOptions alt_opt{};
+        alt_opt.backend = pref;
+        analysis::OpResult ra_alt;
+        REQUIRE(analysis::run_op(pla, alt_opt, ra_alt).ok());
+        REQUIRE(std::abs(ra_alt.values[find_signal(pla, "v(c)")] - vc_on) < 1.0e-9);
+    }
 
     /* 3. Transient turn-off tail current verification: TAU=500n produces lingering tail decay. */
     const std::string tran_tail = R"(IGBT Tail
