@@ -16,6 +16,7 @@
 #include <vector>
 #include <cstdio>
 #include <cstdlib>
+#include "homogeneous_zero.hpp"
 
 #ifdef _WIN32
 #define EXPORT extern "C" __declspec(dllexport)
@@ -144,6 +145,7 @@ EXPORT int spice_intel_solve(unsigned n,const double* a,const double* b,double* 
         if(n==0 || n>512 || !a || !b || !output) throw std::runtime_error("Invalid bounded GPU solve dimensions");
         for(unsigned i=0;i<n*n;++i) if(!std::isfinite(a[i])) throw std::runtime_error("Nonfinite GPU matrix");
         for(unsigned i=0;i<n;++i) if(!std::isfinite(b[i])) throw std::runtime_error("Nonfinite GPU RHS");
+        const auto forced_zero=homogeneous_zero_columns(n,a,b);
         initialize();
         std::vector<double> row_scale(n),column_scale(n,0),rhs(n),result(n);
         std::vector<std::map<unsigned,double>> entries(n);
@@ -192,14 +194,11 @@ EXPORT int spice_intel_solve(unsigned n,const double* a,const double* b,double* 
           // Each formulation has one initial solve and at most three GPU
           // corrections. An exhausted physical gate still returns failure.
           for(unsigned correction=0;;++correction) {
-            // An exact homogeneous singleton row is an exact zero constraint.
-            // Restore it without discarding any nonzero matrix coefficient;
-            // every coupled row is still checked after this projection.
-            for(unsigned i=0;i<n;++i) if(b[i]==0) {
-                unsigned count=0,column=0;
-                for(unsigned j=0;j<n;++j) if(a[i*n+j]!=0) {++count;column=j;}
-                if(count==1) result[column]=0;
-            }
+            // Restore exact homogeneous implications, including zero voltage
+            // constraints feeding a reactive KCL row. This changes no matrix
+            // coefficient and supplies no nonzero solution or CPU fallback.
+            // All coupled rows still face the unchanged original-system gate.
+            for(unsigned column=0;column<n;++column) if(forced_zero[column]) result[column]=0;
             // Leave margin below the public acceptance gate so repeated circuit
             // solves and well-conditioned forward-error checks remain useful.
             try {check_residual(n,a,b,result.data(),1e-12);break;}

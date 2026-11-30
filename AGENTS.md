@@ -109,3 +109,6 @@ The authored refined RC witness agrees on CPU but times out on Intel; do not
 promote it to an original-deck gain or whole-waveform GPU qualification.
 Preserve the separate pending tests/meyer_partition_contracts.rs and mutation
 suite inclusion. Frozen4411 outcomes/index counts are unchanged by this work.
+
+- For GPU homogeneous-row failures, inspect the original matrix and exact dependency implications. A tiny normal residual in a zero-RHS row can still have backward error one; do not relax that gate or discard tiny coefficients. Keep all original rows checked after exact-zero propagation.
+- Keep related Intel regression cases inside one process-scoped OpenCL session and shut it down once. Do not assume that reinitialization after shutdown is qualified; retain interrupted lifecycle attempts separately from numerical evidence.

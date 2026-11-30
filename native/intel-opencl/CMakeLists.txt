@@ -4,6 +4,8 @@ if(NOT EXISTS "${VIENNACL_ROOT}/viennacl/linalg/gmres.hpp")
   message(FATAL_ERROR "Supply the pinned ViennaCL root")
 endif()
 add_library(spice_intel_opencl SHARED solver.cpp)
+add_executable(spice_intel_constraints_test tests/homogeneous_zero.cpp)
+target_compile_features(spice_intel_constraints_test PRIVATE cxx_std_17)
 target_compile_features(spice_intel_opencl PRIVATE cxx_std_17)
 # ViennaCL 1.7.1 has no public context-erasure operation. Assigning an empty
 # context is invalid because its handle copy attempts clRetainContext(NULL).

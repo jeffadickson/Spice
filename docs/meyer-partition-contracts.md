@@ -102,3 +102,7 @@ The separate routine Intel circuit/provider gate completed with exit 0 on the
 recorded provider. It does not override the four new strong-inversion failures.
 StrictDoc parsed all 157 requirement documents after this addition.
 
+
+The later bounded adapter correction in [intel-homogeneous-zero.md](intel-homogeneous-zero.md)
+qualifies the four strong-inversion failures recorded above. Those historical
+failures and mutation outcomes remain unchanged in this checkpoint's evidence.

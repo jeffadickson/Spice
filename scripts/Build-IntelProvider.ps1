@@ -42,9 +42,13 @@ try {
     if($LASTEXITCODE){throw 'Intel provider configure failed'}
     & cmake --build $OutputDirectory --parallel 1 --verbose
     if($LASTEXITCODE){throw 'Intel provider compilation failed'}
+    # Exercise exact constraint propagation through the compiled C++ helper,
+    # independently of device availability. This does not qualify GPU solves.
+    & (Join-Path $OutputDirectory 'spice_intel_constraints_test.exe')
+    if($LASTEXITCODE){throw 'Native homogeneous constraint contracts failed'}
     Copy-Item -LiteralPath (Join-Path $ViennaClRoot 'LICENSE') -Destination (Join-Path $OutputDirectory 'VIENNACL-LICENSE.txt')
     $dll=Join-Path $OutputDirectory 'spice_intel_opencl.dll'
     if(!(Test-Path -LiteralPath $dll -PathType Leaf)){throw 'Native provider missing'}
     $headers=[ordered]@{};foreach($directory in @('viennacl','CL')){foreach($header in (Get-ChildItem -LiteralPath (Join-Path $ViennaClRoot $directory) -Recurse -File|Sort-Object FullName)){ $headers[[IO.Path]::GetRelativePath($ViennaClRoot,$header.FullName)]=(Get-FileHash -LiteralPath $header.FullName).Hash.ToLowerInvariant() }}
-    [ordered]@{viennacl_commit=$pin;provider_sha256=(Get-FileHash -LiteralPath $dll).Hash.ToLowerInvariant();solver_source_sha256=(Get-FileHash -LiteralPath (Join-Path $source 'solver.cpp')).Hash.ToLowerInvariant();owned_lifecycle_overlay_sha256=(Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'compat/viennacl/ocl/backend.hpp')).Hash.ToLowerInvariant();dependency_headers=$headers;configuration='Release /O2 /fp:precise; OpenCL FP64 GMRES plus owned context-release overlay; no CPU fallback';driver_loader_sha256=(Get-FileHash -LiteralPath $driver).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'build-manifest.json')
+    [ordered]@{viennacl_commit=$pin;provider_sha256=(Get-FileHash -LiteralPath $dll).Hash.ToLowerInvariant();solver_source_sha256=(Get-FileHash -LiteralPath (Join-Path $source 'solver.cpp')).Hash.ToLowerInvariant();homogeneous_zero_sha256=(Get-FileHash -LiteralPath (Join-Path $source 'homogeneous_zero.hpp')).Hash.ToLowerInvariant();constraint_test_sha256=(Get-FileHash -LiteralPath (Join-Path $source 'tests/homogeneous_zero.cpp')).Hash.ToLowerInvariant();owned_lifecycle_overlay_sha256=(Get-FileHash -LiteralPath (Join-Path $OutputDirectory 'compat/viennacl/ocl/backend.hpp')).Hash.ToLowerInvariant();dependency_headers=$headers;configuration='Release /O2 /fp:precise; OpenCL FP64 GMRES plus owned context-release overlay; no CPU fallback';driver_loader_sha256=(Get-FileHash -LiteralPath $driver).Hash.ToLowerInvariant()} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'build-manifest.json')
 } finally {$env:TEMP=$priorTemp;$env:TMP=$priorTmp}

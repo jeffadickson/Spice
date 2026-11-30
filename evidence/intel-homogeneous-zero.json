@@ -1,0 +1,202 @@
+{
+  "source_base": "ccefc0ac3435910bddb5658183783ab96e76684d",
+  "raw_root": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z",
+  "state": "verified_bounded_profile",
+  "provider_path": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\provider-final\\spice_intel_opencl.dll",
+  "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+  "native_inputs": {
+    "native/intel-opencl/solver.cpp": "3ad8f6c142a22aa155b1af587cdc16182fb5b4d30ca2c6c3997724f63059bb2e",
+    "native/intel-opencl/homogeneous_zero.hpp": "56b3d0ffd1a5e35c4d3215da259df3cdf9720a95e28d5f07fde1aad05a8e63b0",
+    "native/intel-opencl/tests/homogeneous_zero.cpp": "3f3ed00d1d64d483cee61cd42a625dd45613517cd258c2a8a008d3874a981fa3",
+    "native/intel-opencl/CMakeLists.txt": "a6815781a6f039e3a5986f2cfe8ce9de62e17c3c9aa598f7df1bd8136a3fb515",
+    "scripts/Build-IntelProvider.ps1": "ead4608f603152d53e2c41e0f1ac117743ca82f25cfdc93c282a706db8493c75",
+    "tests/intel_capacitive_ac.rs": "f48eec95802f036b4376ee2b3046fb268ef0ffdf2e4d5bd3528675272d53b3b4"
+  },
+  "native_build": {
+    "compiler": "MSVC 19.44.35229",
+    "viennacl_pin": "77e9049d5622d46b6801a725917a931eda096f76",
+    "simd": "Not verified",
+    "flags": "/O2 /Ob2 /DNDEBUG /fp:precise /EHsc",
+    "abi": 1
+  },
+  "cause": "Singleton-only projection missed exact zero implications through a coupled homogeneous gate KCL row; specific vendor defect unproved",
+  "unchanged": [
+    "original coefficients",
+    "native 1e-12 and Rust 1e-10 gates",
+    "two GPU formulations, at most three corrections each",
+    "no CPU linear solver fallback",
+    "device models and controller code"
+  ],
+  "tests": {
+    "routine_failed": 0,
+    "native_deterministic": 4,
+    "routine_passed": 16,
+    "rust_property_seed": 2026112914,
+    "strictdoc_documents": 158,
+    "strictdoc_unique_uids": 717,
+    "native_permuted_known_solutions": 256,
+    "rust_property_cases": 16,
+    "native_seed": 2026113002
+  },
+  "oracles": {
+    "rspice_upstream_comparisons_passed": 8,
+    "intel_agreed": 8,
+    "prior_accumulation_analysis_profiles": 3,
+    "native_capacitance_checks": 96,
+    "prior_accumulation_agreed_rows": 9,
+    "separate_channel_checks_per_backend": 24,
+    "meyer_authored_profiles": 8,
+    "prior_accumulation_checks_per_backend": 208,
+    "lu_agreed": 8,
+    "rspice_scope": "Different upstream comparator contract; no legacy transient third-reference qualification",
+    "faer_agreed": 8,
+    "ngspice_physical_checks_per_backend": 192
+  },
+  "coverage": {
+    "native_tool": "Deprecated installed coverage CLI inspected only; no native collection measured",
+    "branches": null,
+    "unmeasured": [
+      "native C++ including new helper",
+      "PowerShell/CMake",
+      "main/vendor/test sources",
+      "C# oracle helper"
+    ],
+    "scope": "Owned library exercised by named integration test; vendor/test source excluded",
+    "files": [
+      {
+        "lines": {
+          "count": 87,
+          "covered": 72,
+          "percent": 82.75862068965517
+        },
+        "sha256": "c8e4fa62b18301793561c4d02b7867e5fa483d0985a7dc6a88377a6d16f8142e",
+        "file": "src/backend_intel.rs"
+      },
+      {
+        "lines": {
+          "count": 141,
+          "covered": 117,
+          "percent": 82.97872340425532
+        },
+        "sha256": "4dc1dc86f02e83a30e173cbd95bb31c52725e6aad16d7f9bb115be473e1ed9d3",
+        "file": "src/mos1.rs"
+      }
+    ]
+  },
+  "timings": {
+    "scope": "One authored three-frequency body-triode case; warmup excluded; fresh child each sample. Typed JSON dev Rust excludes SPICE preparation/reporting; ngspice parses original deck and writes RAW; cached debug RSpice runner includes its ngspice oracle/comparator. These differing boundaries do not rank pure solver or SPICE frontend speed. No Intel speed advantage on this case.",
+    "medians": [
+      {
+        "samples": 3,
+        "backend": "faer",
+        "median_ms": 18.2959
+      },
+      {
+        "samples": 3,
+        "backend": "intel",
+        "median_ms": 1760.6534000000001
+      },
+      {
+        "samples": 3,
+        "backend": "lu",
+        "median_ms": 17.639200000000002
+      },
+      {
+        "samples": 3,
+        "backend": "ngspice",
+        "median_ms": 99.15
+      },
+      {
+        "samples": 3,
+        "backend": "rspice_with_oracle",
+        "median_ms": 281.3414
+      }
+    ]
+  },
+  "limitations": [
+    "No original-deck gain",
+    "No new frozen-original mutation dispositions or native mutation-framework run",
+    "No long fuzz campaign or formal proof",
+    "No Linux/UI/MCP or general GPU qualification",
+    "Initial two-session Rust test arrangement was stopped and excluded; close/reinitialize in one process remains unqualified"
+  ],
+  "frozen_review_index_unchanged": {
+    "indexed": 475,
+    "outside": 209,
+    "not_a_mutation_score": true
+  },
+  "intel_probe": {
+    "seed": 18117,
+    "driver": "31.0.101.2141",
+    "scope": "Independent hardware FP64 SpMV plus validation/corruption/NaN/shape self-tests; distinct from the native circuit-provider tests",
+    "device": "Intel(R) UHD Graphics 630",
+    "matrix_cases": 6,
+    "opencl": "OpenCL 3.0 NEO ",
+    "runtime": ".NET 10.0.15"
+  },
+  "reproduction": {
+    "probe": {
+      "script": "scripts/Run-ParallelProbe.ps1",
+      "Probe": "Intel",
+      "ArtifactRoot": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z"
+    },
+    "routine": {
+      "TargetDirectory": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target",
+      "Provider": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\provider-final\\spice_intel_opencl.dll",
+      "script": "scripts/Test-IntelCircuits.ps1",
+      "ArtifactRoot": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z"
+    },
+    "red": {
+      "cargo_args": [
+        "test",
+        "--manifest-path",
+        "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\snapshot\\Cargo.toml",
+        "--locked",
+        "--offline",
+        "--features",
+        "intel-opencl",
+        "--test",
+        "intel_capacitive_ac",
+        "--",
+        "--test-threads=1"
+      ],
+      "provider": "E:/Artifacts/Spice-intel-capacitive-ac-20261129T215639Z/provider-fixed/spice_intel_opencl.dll",
+      "expected": "NumericalFailure, row=1, backward error=1"
+    },
+    "native_build": {
+      "ViennaClRoot": "E:/Artifacts/Spice-Intel-decks-42e5356-20261114/viennacl",
+      "script": "scripts/Build-IntelProvider.ps1",
+      "OutputDirectory": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\provider-final"
+    },
+    "coverage": {
+      "Output": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\coverage",
+      "Features": [
+        "intel-opencl"
+      ],
+      "script": "scripts/Measure-RustIntegrationCoverage.ps1",
+      "TargetDirectory": "E:/Artifacts/Spice-backlog-findings-20261118T195605Z/target",
+      "Repository": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\snapshot",
+      "Test": "intel_capacitive_ac",
+      "WorkingDirectory": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z",
+      "AdditionalCrates": [
+        "num_complex",
+        "spice_intel_host"
+      ]
+    },
+    "limits": "Reproduction requires fresh output directories; these recorded directories are preserved evidence and must not be overwritten.",
+    "oracle": {
+      "ngspice": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+      "cached_helper": "E:/Artifacts/Spice-meyer-partition-20261130T000442Z/dotnet/bin/debug/CheckMeyerPartition.dll",
+      "provider": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\provider-final\\spice_intel_opencl.dll",
+      "engine": "E:/Artifacts/Spice-meyer-partition-20261130T000442Z/baseline-engine.exe",
+      "output": "E:\\Artifacts\\Spice-intel-row-diagnostic-20261130T030306Z\\native-final",
+      "command": "dotnet",
+      "source": "evaluation/CheckMeyerPartition.cs"
+    }
+  },
+  "executable_hashes": {
+    "engine": "a1e2cfa4872c58a690f8ee42c47d912fae71e9a45f25d37eed59ed2f819f6928",
+    "cached_oracle_helper": "41f4e954f5673da1338d5a4c27dca270add393d9ac8cf6e5c2a2af53dfa34a62",
+    "copied_unmutated_test": "f589729509fc60a1edf87aa3ba14101bc566bf32d2123343b95b5ca986602d7f"
+  }
+}

@@ -1,0 +1,27 @@
+[DOCUMENT]
+TITLE: Exact homogeneous implications in the Intel adapter
+
+[REQUIREMENT]
+UID: INTEL-HOMOGENEOUS-ZERO-001
+STATUS: Draft
+TITLE: Restore only exact homogeneous zero implications before verification
+STATEMENT: >>>
+For admitted finite original matrix and load data, the Intel adapter may restore
+an exactly zero variable implied by a homogeneous singleton row, and propagate
+that implication through other homogeneous rows until no further implication
+is available. Every nonzero coefficient shall remain a dependency regardless
+of magnitude. A nonhomogeneous row or a cycle without an initial implication
+shall not force a zero. This operation shall not supply a nonzero solution,
+invoke a CPU solver, change coefficients or weaken the original-system residual
+gate. All rows shall still pass that gate before output is published.
+<<<
+COMMENT: >>>
+Inferred bounded numerical contract, not a proof of arbitrary GPU convergence.
+Implementation: native/intel-opencl/homogeneous_zero.hpp and solver.cpp.
+Verification: native/intel-opencl/tests/homogeneous_zero.cpp (deterministic
+and seeded permuted known solutions), tests/intel_capacitive_ac.rs, and
+evaluation/CheckMeyerPartition.cs independent ngspice fixtures.
+Evidence and limitations: docs/intel-homogeneous-zero.md and
+evidence/intel-homogeneous-zero.json. Native coverage and formal verification
+remain unavailable unless separately measured and reported there.
+<<<

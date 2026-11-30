@@ -9,9 +9,40 @@ impl Drop for Session {
     fn drop(&mut self) { spice_intel_host::shutdown().unwrap(); }
 }
 
+fn actual_gpu_preserves_implied_zero_gate_current_in_body_biased_mos_ac() {
+    for fixture in [include_str!("../compat/ngspice/meyer-body-triode-n-forward.request.json"),
+                    include_str!("../compat/ngspice/meyer-body-triode-n-reverse.request.json"),
+                    include_str!("../compat/ngspice/meyer-body-triode-p-forward.request.json"),
+                    include_str!("../compat/ngspice/meyer-body-triode-p-reverse.request.json")] {
+        let mut request: Request = serde_json::from_str(fixture).unwrap();
+        request.backend = "lu".into();
+        let reference = api::run(&request).unwrap();
+        request.backend = "intel".into();
+        let actual = api::run(&request).unwrap();
+        assert!(actual.complete && actual.backend.gpu);
+        assert_eq!(actual.signals.len(), reference.signals.len());
+        assert_eq!(actual.ac_samples.len(), 3);
+        for (sample, expected) in actual.ac_samples.iter().zip(&reference.ac_samples) {
+            assert_eq!(sample.values.len(), expected.values.len());
+            for (value, expected) in sample.values.iter().zip(&expected.values) {
+                assert!((value.real - expected.real).abs() < 1e-10);
+                assert!((value.imag - expected.imag).abs() < 1e-10);
+            }
+            // Gate displacement is imaginary for a real drive. The real KCL
+            // row implies exactly zero gate current through zero AC voltages,
+            // despite that row containing multiple nonzero coefficients.
+            let gate = actual.signals.iter().position(|s| s.id == "i(VG)").unwrap();
+            assert_eq!(sample.values[gate].real, 0.);
+        }
+    }
+}
+
 #[test]
 fn actual_gpu_solves_pure_capacitive_constraints_and_mos_accumulation() {
     let _session = Session;
+    // The adapter owns one process-scoped OpenCL context. Keep all related
+    // contracts in that lifetime and release it once, including on a panic.
+    actual_gpu_preserves_implied_zero_gate_current_in_body_biased_mos_ac();
     for json in [include_str!("../compat/ngspice/meyer-accumulation-linear-capacitor.request.json"),
                  include_str!("../compat/ngspice/meyer-accumulation-ac.request.json")] {
         let mut request: Request = serde_json::from_str(json).unwrap();

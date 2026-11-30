@@ -1,3 +1,24 @@
+# Intel exact-zero checkpoint — 2026-11-30
+
+Read docs/intel-homogeneous-zero.md/.sdoc and evidence/intel-homogeneous-zero.json.
+The four body-triode Meyer AC refusals are corrected within the tested profile:
+propagate exact homogeneous zero implications before unchanged residual gates.
+No coefficients, device laws, two GPU formulations, correction counts or CPU
+fallback policy changed. Final DLL SHA588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4
+is under E:/Artifacts/Spice-intel-row-diagnostic-20261130T030306Z/provider-final.
+Rebuild/select the external DLL; Rust rebuild alone cannot update it. Old ad5
+module remains an intact negative control for the four strong-inversion cases.
+Sixteen routine tests, eight full ngspice AC profiles on three backends, prior
+accumulation AC/transient regression, and the separate Intel FP64 probe pass.
+C++ helper: 4 deterministic +256 permuted cases, seed2026113002. Rust coverage
+72/87 Intel adapter lines;117/141 MOS1 lines. Native/branch coverage unmeasured.
+Frozen review index unchanged475/209; no new original deck or mutant gain.
+Original fifty-blocked cohort still1/50,49open; RHSTOL33 is the next shared barrier.
+Use work/intel-provider-current.json and actual source/provenance; do not select
+old or rejected experiment modules. Repeated shutdown/reinitialization remains
+unqualified; final tests use one process-scoped context. Cargo owned artifacts
+were cleaned after coverage; saved unmutated binaries remain under the raw root.
+
 # Periodic source timing checkpoint — 2026-11-29
 
 Read docs/periodic-source-contracts.md/.sdoc and evidence/periodic-source-contracts.json.
