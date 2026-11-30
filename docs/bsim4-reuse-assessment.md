@@ -83,7 +83,8 @@ unavailable for these inputs; no fabricated three-way speed ranking is given.
 ## Native integration work still required
 
 1. Extract exact model setup/temperature/current/charge dependencies with full
-   ECL notice and file provenance. Test a fixed-bias kernel before product wiring.
+   ECL notice and file provenance. The bounded fixed-bias kernel below now runs;
+   product wiring and general internal-state evaluation remain open.
 2. Define a typed parameter catalog and opaque process-configured trusted host;
    model cards cannot select code paths. Preserve SPICE geometry/density units.
 3. Describe all internal unknowns and stamps (gate/body/source/drain/NQS) before
@@ -101,3 +102,40 @@ coverage, seeds, full frontend tests, scoped mutations and limitations are in
 is only whole literal TEMP-option preparation; no native numerical law changed.
 
 Verification checkpoint:1337frontend tests pass/47prerequisite skips; managed24460/30480lines(80.24%) and7918/11936branches(66.33%). Candidate5tests pass including64FsCheck cases replay7011,2026113007; worker58/59lines(98.3%),78/108branches(72.22%), third-party physics unmeasured. Four Pester contracts pass; normal+negative orchestration286/319commands(89.66%), not branch coverage. One selected TEMP length-guard mutant is killed;2576out-of-scope compile errors/2236ignored are not kills.167real StrictDoc documents parse. Routine actualIntel circuit/provider gates and independentUHD630FP64 seed18117 pass; no new model-GPU claim. No new broad fuzz campaign, Linux or NativeAOT qualification. The ordinary-grid rerun (with temperature/axis handling corrected) still mismatches point counts on all9decks.
+
+## Exact C fixed-bias extraction checkpoint
+
+The exact official4.8.2 C model now builds and executes in an isolated executable
+on MSVC and LLVM23.1.6. Only model metadata, setup, temperature, load, AC stamps,
+geometry, checking and official device-support functions are linked. Our private
+callbacks allocate internal nodes and matrix entries; they contain no circuit
+solver. Integration requests explicitly fail. The simulator product is unchanged.
+See [probe instructions](../evaluation/Bsim482.Kernel/README.md) and
+[bounded evidence](../evidence/bsim482-kernel-20261130.json).
+
+Each compiler passes23tests, including32FsCheck cases replay7091,2026113011,
+three ngspice default/reverse/PMOS operating points and deterministic signed
+Jacobian checks. Tests distinguish intrinsic query charge from physical terminal
+history charge. Review found polarity and reverse-body history initialization
+bugs; both are corrected. Two authored reversions reproduce actual wrong-bias
+failures: PMOS -1V became -.5V; reverse body0V became -.905469V. These are bounded
+fault-injection checks, not a general C mutation score. Empty/nonfinite bias and
+unsupported parameter/version/NQS states refuse. A gate-resistance fixture retains
+its fifth unknown; it does not establish a solved parasitic operating point.
+
+Owned facade LLVM coverage is83/93lines(89.25%) and120/184branches(65.22%). Compiled
+upstream C is5486/14365lines and2507/6314branches under this small profile; this is
+not full compact-model qualification. Three acquisition/output Pester negatives
+pass; negative-only command coverage17.27% does not measure the complete build.
+167real StrictDoc documents parse. Existing16Intel circuit/provider checks and an
+independentUHD630FP64 probe pass; BSIM4 remains unavailable on those product paths.
+
+The additional50 remains5execute/45refuse/0stock-default agreement/50open. No
+candidate, fixed-bias or authored fixture earns an original-deck gain. Next is a
+trusted opaque native ABI with typed parameters and arbitrary ordered local-node
+biases, connected end-to-end through preparation, MNA, independent audits and
+Newton. The existing BSIM3 four-terminal interface cannot silently replace the
+BSIM4 internal gate/body/drain/source topology. Then rerun the nine unmodified
+original DC decks at their original grids, full signal maps and unchanged bounds.
+Full Q mapping, accepted/trial rollback, product AC/transient, temperature/finger
+profiles, Linux, packaging and speed comparisons remain open.

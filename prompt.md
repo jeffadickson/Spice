@@ -8,7 +8,22 @@ underECL2, SHA04878dcfa5ef22ce50798011cc76d31aa97bcbaaab1e8c52dc1cc5078fe872c2.
 Recommended NEXT: bounded exact-model C adapter exposing full F/Q/G/C and
 internal gate/body topology; Rust retains analyses/Newton/accepted state. Do not
 retype equations, approximate BSIM4 with BSIM3/MOS1 or embed a foreign simulator.
-No extracted C kernel has compiled/executed yet; native support remains open.
+The exact4.8.2 model-only C kernel now compiles and executes with MSVC and LLVM.
+Read evaluation/Bsim482.Kernel/README.md and evidence/bsim482-kernel-20261130.json.
+23tests pass per compiler, including32FsCheck cases seed7091,2026113011,
+signed G/C finite differences and three independent ngspice fixed-bias cases.
+Two authored history faults are detected, not a general C mutation score.
+Owned facade coverage83/93lines(89.25%),120/184branches(65.22%). Upstream compiled
+C5486/14365lines and2507/6314branches is limited profile evidence, not model closure.
+Three acquisition/output Pester negatives pass;167real StrictDoc docs parse.
+Existing16Intel circuit/provider tests and separateUHD630FP64 pass, not BSIM4GPU.
+Review fixed polarity-normalized histories, missing reverse-body histories and
+empty-bias refusal. Do not confuse intrinsic query charge with terminal-historyQ.
+NEXT: opaque trusted native ABI plus parameter metadata and full internal-node
+description into preparation/MNA/audits, then original nine DC sweeps. Existing
+BSIM3 four-terminal stamping cannot silently collapse BSIM4 gate/body topology.
+Rust keeps Newton/analyses/history; NQS and productAC/transient remain unavailable.
+Raw E:/Artifacts/Spice-bsim482-kernel-20261130T150757Z. No original gain;50stillopen.
 
 SpiceSharpBSIM3.2.0/SpiceSharp3.2.3 evaluation executes9original nestedDC sweeps
 on a separately labeled native-grid diagnostic:3300coordinates,5all-column

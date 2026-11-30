@@ -28,3 +28,24 @@ DeclarationExtraction.cs (temperature spelling), BehavioralTemperatureTests.cs,
 StrictDoc/model reuse evidence and engineering assessment. No legacy runtime
 enters the production dependency graph. Candidate packages are isolated to the
 evaluation project; downloaded source/binaries and all build/log output stayE:.
+
+## Exact C kernel checkpoint
+
+The next bounded slice is an evaluation-only fixed-bias executable, not a product
+provider. Producers are upstream metadata and setup/temperature routines; adapters
+allocate every requested internal voltage and matrix entry. Consumers extract DC
+F = G*V - RHS, small-signal G/C at angular frequency1 and separately named intrinsic
+and terminal-history charge. The private compatibility circuit is not exported.
+No Newton, sparse solver, time integrator, command interpreter or analysis loop
+is linked. NIintegrate explicitly fails if reached. One model lives in one child
+process; reentrancy, repeated library initialization and lifecycle ownership remain
+open. NQS is refused in this first slice.
+
+Verification: independent ngspice default/reverse/PMOS operating points; seeded
+central differences of F and terminal-history Q against full G/C; charge/KCL
+identities; preservation of a separate gate-resistance unknown; malformed and
+unsupported parameter refusal; unchanged existing output. Instrument the owned
+facade and exact third-party C separately with LLVM line/branch coverage. Do not
+transfer finite checks to original-deck, product AC/transient, temperature, Linux
+or GPU closure. Native integration must first carry the new internal-node topology
+through preparation, MNA compilation, audits, Newton and history/rollback.

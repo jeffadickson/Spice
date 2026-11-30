@@ -48,3 +48,27 @@ Inspect exact files/dependencies/notices and qualify before redistribution.
 SpiceSharpBSIM candidate assessment is reference evidence only. No product
 current/charge provider, AC, transient, Linux or GPU closure is claimed here.
 <<<
+
+[REQUIREMENT]
+UID: MODEL-BSIM4-KERNEL-001
+STATUS: Draft
+TITLE: Independently checked model-only fixed-bias extraction
+STATEMENT: >>>
+An evaluation kernel for exact Berkeley BSIM4 4.8.2 shall preserve archive and
+compatibility-header identities, reject unknown/nonfinite parameters and other
+declared versions, and keep internal node and matrix entries distinct. It shall
+report intrinsic charge separately from terminal-history charge and evaluate
+current and charge Jacobians without a foreign analysis, Newton or integration
+implementation. Unsupported dynamic states shall fail explicitly. Verification
+shall include independent reference observables, seeded finite differences,
+conservation identities and malformed-input refusals. Passing this evaluation
+shall not imply native deck execution or product-provider qualification.
+<<<
+COMMENT: >>>
+Inferred bounded extraction contract under MODEL-BSIM4-NATIVE-001. Implementation:
+evaluation/Bsim482.Kernel/kernel_probe.c and scripts/Build-Bsim482KernelProbe.ps1.
+Verification: evaluation/Bsim482.Kernel.Tests/KernelContracts.cs. Scope is one
+process-owned model at a fixed bias; NQS, general topology solutions, temperature
+sweeps, AC/transient analyses, lifecycle and packaging remain open. Evidence:
+evidence/bsim482-kernel-20261130.json.
+<<<

@@ -1,0 +1,369 @@
+{
+  "date_utc": "2026-11-30T15:33:34.2361698Z",
+  "base_commit": "59f8c299b0b3aa58b25fa664bceafbf7dee37d5c",
+  "source_dirty": true,
+  "raw_root": "E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z",
+  "scope": "evaluation-only exact BSIM4 4.8.2 fixed-bias kernel; no native deck gain",
+  "original_decks": {
+    "target": 50,
+    "open": 50,
+    "refused": 45,
+    "stock_default_agree": 0,
+    "executing": 5,
+    "new_agreeing_this_checkpoint": 0
+  },
+  "requirement": "MODEL-BSIM4-KERNEL-001",
+  "archive_url": "https://www.bsim.berkeley.edu/BSIM4/BSIM4_4.8.2_20200101.tar.gz",
+  "archive_sha256": "04878dcfa5ef22ce50798011cc76d31aa97bcbaaab1e8c52dc1cc5078fe872c2",
+  "archive_license": "ECL-2.0; copyright2020University of California; LICENSE.txt and NOTICE.txt retained in raw build",
+  "headers_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "owned_source_hashes": [
+    {
+      "path": "evaluation/Bsim482.Kernel/kernel_probe.c",
+      "sha256": "86797f5739b11d36935100b667d82a1003c671a8a69f46a34ffa792cae6a39ce"
+    },
+    {
+      "path": "evaluation/Bsim482.Kernel/include/spice.h",
+      "sha256": "e1ee28dbb8be3263de694d42ff34b4347c85d92dc4134e5148dc57fd6f7c85f0"
+    },
+    {
+      "path": "evaluation/Bsim482.Kernel/include/util.h",
+      "sha256": "6732826c5836701a253de7099f597c8f501b435d59a9ac022cff2ee0074dee91"
+    },
+    {
+      "path": "evaluation/Bsim482.Kernel/include/ngspice/config.h",
+      "sha256": "ac02481cd647e398e68f5d5167034d43f0563f1e0475e4ac52678bab58b62322"
+    },
+    {
+      "path": "evaluation/Bsim482.Kernel.Tests/KernelContracts.cs",
+      "sha256": "45af744d52e86e9dde87b2044fb39d41ff2ebc10f8b02c8e4345cf73060c0ff8"
+    },
+    {
+      "path": "scripts/Build-Bsim482KernelProbe.ps1",
+      "sha256": "0425302390ec05298ab9ba8a4efb429d588f3909242bc4baa4046049d59beb36"
+    },
+    {
+      "path": "scripts/Test-Bsim482KernelFaults.ps1",
+      "sha256": "efbca55546b0bba41bd8ced81166c37c52a95f927af2c08ab71c30f740832751"
+    },
+    {
+      "path": "scripts/tests/Bsim482KernelBuild.Tests.ps1",
+      "sha256": "3579ba85dad1459a00dfeb8cbd96346134f50cae692dfdabc2b26d01ba2c8ba3"
+    }
+  ],
+  "builds": [
+    {
+      "executable_sha256": "42c15400965cec44d2926c3d1e6ee7fff80db217ed586b4e48654bf2815ba0bd",
+      "flags": [
+        "/nologo",
+        "/O2",
+        "/D_CRT_SECURE_NO_WARNINGS",
+        "/clang:-fprofile-instr-generate",
+        "/clang:-fcoverage-mapping",
+        "/clang:-Wno-implicit-function-declaration",
+        "/clang:-Wno-deprecated-non-prototype"
+      ],
+      "archive_sha256": "04878dcfa5ef22ce50798011cc76d31aa97bcbaaab1e8c52dc1cc5078fe872c2",
+      "inputs": [
+        {
+          "path": "b4set.c",
+          "sha256": "082e72c23665b49f957eaa228861b200d89899cd6adf09931fda85407497c32e"
+        },
+        {
+          "path": "b4temp.c",
+          "sha256": "6fa1b9d57429c958f89141d89cc9df1a24749e530c9f6d47b140d8d91a5766b4"
+        },
+        {
+          "path": "b4ld.c",
+          "sha256": "1060163752b2a99f0f3fe0c0bd1eec8cb876ff56f935256249facec0e4a7e8c3"
+        },
+        {
+          "path": "b4geo.c",
+          "sha256": "95be760754b8cd51d22e30d7531335b74ef03e3fa1ed7479a5e236ae6cbe9286"
+        },
+        {
+          "path": "b4check.c",
+          "sha256": "4b28adef1be04bbb9000c0e17aa649947622ffd2823285319fa0bea3906860c7"
+        },
+        {
+          "path": "b4mpar.c",
+          "sha256": "a4fe4f347f0e3d3e6e48925e7e03d6ad68cd8f6f995b5ff50a41d7db23cd38ed"
+        },
+        {
+          "path": "b4par.c",
+          "sha256": "a5d8f3974bb733eb8c03bcc3539a0a03a38606490d455f8208bcde9ce849d8df"
+        },
+        {
+          "path": "b4.c",
+          "sha256": "3cd01f9e34e53846e559a9ee82acc5ef3634bc5369b6423c2b48bce29e881c65"
+        },
+        {
+          "path": "b4acld.c",
+          "sha256": "f9e24503e9ea2dd6bb8d6d0f8e8e65f343bb69fa98c2e3699aa42cdd8aa593bd"
+        },
+        {
+          "path": "devsup.c",
+          "sha256": "d4d7b7f1609e3eb7f8840e3b05a0006b76f7d055d4de831e993816ef3ee5f7cd"
+        },
+        {
+          "path": "kernel_probe.c",
+          "sha256": "8e9544ba3b8ce6e12efad1f213b903d13ce36cca4b468b966f595243ec3d586f"
+        }
+      ],
+      "compiler": "C:\\Program Files\\LLVM\\bin\\clang-cl.exe",
+      "scope": "evaluation-only fixed-bias model kernel",
+      "owned_headers": [
+        {
+          "path": "include\\spice.h",
+          "sha256": "e1ee28dbb8be3263de694d42ff34b4347c85d92dc4134e5148dc57fd6f7c85f0"
+        },
+        {
+          "path": "include\\util.h",
+          "sha256": "6732826c5836701a253de7099f597c8f501b435d59a9ac022cff2ee0074dee91"
+        },
+        {
+          "path": "include\\ngspice\\config.h",
+          "sha256": "ac02481cd647e398e68f5d5167034d43f0563f1e0475e4ac52678bab58b62322"
+        }
+      ],
+      "compiler_file_version": "23.1.6",
+      "coverage_instrumented": true,
+      "headers_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce"
+    },
+    {
+      "owned_headers": [
+        {
+          "path": "include\\spice.h",
+          "sha256": "e1ee28dbb8be3263de694d42ff34b4347c85d92dc4134e5148dc57fd6f7c85f0"
+        },
+        {
+          "path": "include\\util.h",
+          "sha256": "6732826c5836701a253de7099f597c8f501b435d59a9ac022cff2ee0074dee91"
+        },
+        {
+          "path": "include\\ngspice\\config.h",
+          "sha256": "ac02481cd647e398e68f5d5167034d43f0563f1e0475e4ac52678bab58b62322"
+        }
+      ],
+      "flags": [
+        "/nologo",
+        "/O2",
+        "/D_CRT_SECURE_NO_WARNINGS"
+      ],
+      "coverage_instrumented": false,
+      "inputs": [
+        {
+          "path": "b4set.c",
+          "sha256": "082e72c23665b49f957eaa228861b200d89899cd6adf09931fda85407497c32e"
+        },
+        {
+          "path": "b4temp.c",
+          "sha256": "6fa1b9d57429c958f89141d89cc9df1a24749e530c9f6d47b140d8d91a5766b4"
+        },
+        {
+          "path": "b4ld.c",
+          "sha256": "1060163752b2a99f0f3fe0c0bd1eec8cb876ff56f935256249facec0e4a7e8c3"
+        },
+        {
+          "path": "b4geo.c",
+          "sha256": "95be760754b8cd51d22e30d7531335b74ef03e3fa1ed7479a5e236ae6cbe9286"
+        },
+        {
+          "path": "b4check.c",
+          "sha256": "4b28adef1be04bbb9000c0e17aa649947622ffd2823285319fa0bea3906860c7"
+        },
+        {
+          "path": "b4mpar.c",
+          "sha256": "a4fe4f347f0e3d3e6e48925e7e03d6ad68cd8f6f995b5ff50a41d7db23cd38ed"
+        },
+        {
+          "path": "b4par.c",
+          "sha256": "a5d8f3974bb733eb8c03bcc3539a0a03a38606490d455f8208bcde9ce849d8df"
+        },
+        {
+          "path": "b4.c",
+          "sha256": "3cd01f9e34e53846e559a9ee82acc5ef3634bc5369b6423c2b48bce29e881c65"
+        },
+        {
+          "path": "b4acld.c",
+          "sha256": "f9e24503e9ea2dd6bb8d6d0f8e8e65f343bb69fa98c2e3699aa42cdd8aa593bd"
+        },
+        {
+          "path": "devsup.c",
+          "sha256": "d4d7b7f1609e3eb7f8840e3b05a0006b76f7d055d4de831e993816ef3ee5f7cd"
+        },
+        {
+          "path": "kernel_probe.c",
+          "sha256": "8e9544ba3b8ce6e12efad1f213b903d13ce36cca4b468b966f595243ec3d586f"
+        }
+      ],
+      "archive_sha256": "04878dcfa5ef22ce50798011cc76d31aa97bcbaaab1e8c52dc1cc5078fe872c2",
+      "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+      "executable_sha256": "0f867af2bd53d1d18ca613ed240cde5798d5eb94434bba22313ba9e5611a3520",
+      "headers_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+      "compiler_file_version": "19.44.35229.0",
+      "scope": "evaluation-only fixed-bias model kernel"
+    }
+  ],
+  "tests": {
+    "property": {
+      "framework": "FsCheck.Xunit3.5.0",
+      "cases": 32,
+      "replay": "7091,2026113011",
+      "scope": "positive-VDS NMOS central differences plus two signed deterministic G/C witnesses"
+    },
+    "independent_oracle": {
+      "profiles": "default NMOS, reverse NMOS, default PMOS at27C; not original decks",
+      "version": "ngspice47+",
+      "cases": 3,
+      "sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+      "columns": 7,
+      "bounds": "1e-12 absolute for current/derivatives, 1e-22 for intrinsic charge; 1e-7 relative"
+    },
+    "llvm": {
+      "skipped": 0,
+      "seconds_reported": 66,
+      "passed": 23,
+      "log": "contracts-verified.log",
+      "failed": 0
+    },
+    "pester": {
+      "command_coverage_percent": 17.27,
+      "skipped": 0,
+      "failed": 0,
+      "scope": "acquisition/output negative contracts",
+      "limitation": "negative-only orchestration coverage; full build separately executed, not instrumented by Pester",
+      "passed": 3,
+      "command_counts": "19/110",
+      "result": "pester-final-summary.json"
+    },
+    "msvc": {
+      "skipped": 0,
+      "seconds_reported": 28,
+      "passed": 23,
+      "log": "contracts-msvc.log",
+      "failed": 0
+    }
+  },
+  "coverage": {
+    "tool": "LLVM23.1.6",
+    "facade": {
+      "lines": {
+        "count": 93,
+        "covered": 83,
+        "percent": 89.24731182795699
+      },
+      "functions": {
+        "count": 8,
+        "covered": 5,
+        "percent": 62.5
+      },
+      "instantiations": {
+        "count": 8,
+        "covered": 5,
+        "percent": 62.5
+      },
+      "regions": {
+        "count": 491,
+        "covered": 450,
+        "notcovered": 41,
+        "percent": 91.64969450101833
+      },
+      "branches": {
+        "count": 184,
+        "covered": 120,
+        "notcovered": 64,
+        "percent": 65.21739130434783
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    },
+    "scope": "fixed-bias evaluation only; no production Rust, broad model or managed-harness coverage claim",
+    "raw_summary": "coverage-summary-final.json",
+    "upstream_compiled_c": {
+      "branches": 6314,
+      "covered_lines": 5486,
+      "lines": 14365,
+      "covered_branches": 2507
+    }
+  },
+  "fault_injection": {
+    "results": [
+      {
+        "failed_tests": 1,
+        "status": "detected",
+        "name": "polarity",
+        "executable_sha256": "16e5156b344ac9ed06fc194bdbd697b4bfb268d217c3b38106e3018ed741781d",
+        "messages": [
+          "expected -1, actual -0.5"
+        ],
+        "source_sha256": "0ccdf6c17b3201c435b54bd8bab1c9c74156f6ba301fee5c38277db75730fbea"
+      },
+      {
+        "failed_tests": 1,
+        "status": "detected",
+        "name": "reverse_body",
+        "executable_sha256": "5fc8eef76c82cbb5943c2ba34106e0ac5fbe44a5ee2296028fa856eb5d522274",
+        "messages": [
+          "expected 0, actual -0.9054690782069925"
+        ],
+        "source_sha256": "dea71d2a893b39e86d116233c8dbd3d277b02b2a0befb47e1ae7dbcec4c936cf"
+      }
+    ],
+    "method": "two authored history faults; not cargo-mutants, Stryker or a general C mutation score",
+    "baseline_sha256": "42c15400965cec44d2926c3d1e6ee7fff80db217ed586b4e48654bf2815ba0bd"
+  },
+  "intel": {
+    "fp64_passed": true,
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+    "failed": 0,
+    "fp64_seed": 18117,
+    "scope": "existing routine circuit/provider and independent FP64; BSIM4 GPU unavailable",
+    "device": "Intel UHD Graphics630",
+    "circuit_gate_passed": 16
+  },
+  "strictdoc": {
+    "failed": 0,
+    "parsed": 167
+  },
+  "retained_failed_attempts": [
+    "compile-first.log: incompatible default isnan header declaration",
+    "compile-probe.log: facade fatal-name conflict",
+    "red-results: pre-diagnostic tests fail on missing evaluatedBias, not causal model evidence",
+    "faults/polarity/compile.log: clang did not retain temporary object files; corrected fault runner recompiles pinned model sources",
+    "earlier exports contain larger detailed LLVM data and do not replace final summary-only coverage"
+  ],
+  "limitations": [
+    "No product native BSIM4 provider or original deck gain",
+    "No foreign solver, Newton or integration loop linked; NIintegrate explicitly refuses",
+    "Internal topology allocated but not solved; arbitrary supplied internal-node states/fullQ mapping remain open",
+    "No original NF/geometry/temperature sweep qualification",
+    "No product AC/transient history or rollback qualification",
+    "No Linux, NativeAOT, GUI/MCP, whole-deck GPU or speed claim",
+    "Two authored faults are not a maintained C mutation-tool score; no broad new fuzz campaign",
+    "Frozen4411 mutation epoch unchanged"
+  ],
+  "commands": [
+    "./scripts/Build-Bsim482KernelProbe.ps1 -Archive E:/Artifacts/Spice-bsim4-screen-20261130T140827Z/BSIM4_4.8.2_20200101.tar.gz -HeaderCheckout J:/dev/ngspice-ngspice -Output E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/llvm-verified -Coverage",
+    "./scripts/Build-Bsim482KernelProbe.ps1 -Archive E:/Artifacts/Spice-bsim4-screen-20261130T140827Z/BSIM4_4.8.2_20200101.tar.gz -HeaderCheckout J:/dev/ngspice-ngspice -Output E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/msvc-verified",
+    "dotnet test evaluation/Bsim482.Kernel.Tests/Bsim482.Kernel.Tests.csproj --artifacts-path E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/managed-verified --results-directory E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/results-verified --logger trx [SPICE_BSIM482_KERNEL=llvm-verified/code/kernel_probe.exe; SPICE_BSIM482_TEST_ROOT=E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/tests; SPICE_BSIM482_ORACLE=pinned47+; LLVM_PROFILE_FILE=E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/profiles-verified/%p.profraw; TEMP/TMP=E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/tmp]",
+    "dotnet test evaluation/Bsim482.Kernel.Tests/Bsim482.Kernel.Tests.csproj --artifacts-path E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/managed-verified --no-build --no-restore --results-directory E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/results-msvc --logger trx [SPICE_BSIM482_KERNEL=msvc-verified/code/kernel_probe.exe; same test/oracle roots]",
+    "./scripts/Test-Bsim482KernelFaults.ps1 -KernelBuild E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/llvm-verified -TestAssembly E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/managed-verified/bin/Bsim482.Kernel.Tests/debug/Bsim482.Kernel.Tests.dll -HeaderCheckout J:/dev/ngspice-ngspice -Output E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/faults-verified",
+    "llvm-profdata merge -sparse <profiles-verified/*.profraw expanded> -o E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/verified-final.profdata",
+    "llvm-cov export -summary-only E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/llvm-verified/code/kernel_probe.exe -instr-profile=E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z/verified-final.profdata",
+    "Invoke-Pester scripts/tests/Bsim482KernelBuild.Tests.ps1 with Pester5.7.1 CodeCoverage.Path=scripts/Build-Bsim482KernelProbe.ps1; outputs pester-final-* under raw_root",
+    "./scripts/Test-IntelCircuits.ps1 -Provider E:/Artifacts/Spice-intel-row-diagnostic-20261130T030306Z/provider-final/spice_intel_opencl.dll -ArtifactRoot E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z -TargetDirectory E:/Artifacts/Spice-diode-sidewall-20261130T111000Z/target",
+    "./scripts/Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot E:\\Artifacts\\Spice-bsim482-kernel-20261130T150757Z",
+    "StrictDoc SDReader.read(p.read_text(encoding='utf-8-sig'),str(p)) for every docs/**/*.sdoc; installed strictdoc-env/Scripts/python.exe; PYTHONDONTWRITEBYTECODE=1"
+  ],
+  "source_equivalence": {
+    "note": "Only trailing blank lines were removed after tests; compiled artifact copies and hashes remain unchanged. Exact entire source excluding trailing whitespace compared equal.",
+    "compiled_source_sha256": "8e9544ba3b8ce6e12efad1f213b903d13ce36cca4b468b966f595243ec3d586f",
+    "current_source_sha256": "86797f5739b11d36935100b667d82a1003c671a8a69f46a34ffa792cae6a39ce",
+    "trim_end_equal": true
+  }
+}
