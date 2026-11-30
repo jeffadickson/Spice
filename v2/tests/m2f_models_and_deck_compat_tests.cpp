@@ -88,8 +88,8 @@ void verify_plan_jacobian_fd(
     std::vector<std::vector<double>> j_f(n, std::vector<double>(n, 0.0));
     std::vector<std::vector<double>> j_q(n, std::vector<double>(n, 0.0));
     for (std::size_t col = 0; col < n; ++col) {
-        for (std::uint32_t k = plan.pattern.col_ptr[col]; k < plan.pattern.col_ptr[col + 1u]; ++k) {
-            const std::uint32_t row = plan.pattern.row_idx[k];
+        for (std::size_t k = plan.pattern.col_ptr[col]; k < plan.pattern.col_ptr[col + 1u]; ++k) {
+            const std::size_t row = plan.pattern.row_idx[k];
             j_f[row][col] = df0[k];
             j_q[row][col] = dq0[k];
         }
