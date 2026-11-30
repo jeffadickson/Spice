@@ -51,6 +51,7 @@ internal static class Mos1Preparation
     internal static bool AssignmentsAreSupported(BoundInstance call)
     {
         if(call.Status!=BindingStatus.Bound||call.Target is not {} model||model.ModelFamily is not ("nmos" or "pmos")||model.HasOpaqueModelTerms||call.Ports.Length!=4)return false;
+        if(Bsim482Preparation.IsSelector(call))return true;
         var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if(!model.Parameters.All(p=>p.Name!=null&&Allowed.Contains(p.Name)&&names.Add(p.Name)))return false;
         names.Clear();

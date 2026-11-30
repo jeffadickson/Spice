@@ -75,3 +75,13 @@ fault reversions for topology truncation and internal-node collapse. Collect
 actual LLVM line/branch coverage and retain failed attempts. This slice ends at
 the native ABI; Rust ownership/binding, graph preparation/MNA/audits/Newton and
 original-deck execution remain the next required integration work.
+
+## Implemented DC vertical slice checkpoint
+
+The opaque kernel now feeds the native Rust graph/Newton/current audit and typed
+frontend. The full selected50 replay yields five new original-default agreements;
+see bsim482-rust-20261130.json. Next: diagnose the remaining NMOS gate/drain current
+coordinates against exact model-version/dialect source behavior, then qualify
+additional topologies before AC/charge/history. Do not replace failed values with
+zero, omit gate signals, or claim all50complete. Failed-trial recovery and direct
+public audit guards have independent red/green regressions.

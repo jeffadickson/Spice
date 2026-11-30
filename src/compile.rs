@@ -111,6 +111,7 @@ pub struct CompiledCircuit {
     pub(crate) resistances: Vec<CompiledResistance>,
     pub(crate) scaled_currents: Vec<CompiledScaledCurrent>,
     pub(crate) bsim330: Vec<([NodeId; 4], crate::bsim330::NativeModel)>,
+    pub(crate) bsim482: Vec<(Vec<NodeId>,crate::bsim482::Model)>,
 }
 impl CompiledCircuit {
     pub fn circuit(&self) -> &Circuit {
@@ -143,10 +144,11 @@ impl CompiledCircuit {
             || !self.scaled_currents.is_empty()
             || !self.switches.is_empty()
             || !self.mos1.is_empty()
-            || !self.bsim330.is_empty()
+            || !self.bsim330.is_empty() || !self.bsim482.is_empty()
     }
 
     pub(crate) fn require_dynamic_native_models(&self) -> SimResult<()> {
+        if !self.bsim482.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is DC-only; charge/history unavailable"));}
         if self
             .bsim330
             .iter()
@@ -223,7 +225,9 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
     let mut resistances = Vec::new();
     let mut scaled_currents = Vec::new();
     let mut bsim330 = Vec::new();
+    let mut bsim482 = Vec::new();
     for e in &circuit.elements {
+        if let Some((nodes,model))=e.native_bsim482(){model.native()?;bsim482.push((nodes,model.clone()));continue;}
         if let Some(device) = e.native_mos() {
             bsim330.push(device);
             continue;
@@ -239,7 +243,7 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
             Element::BehavioralResistor {p,n,cp,cn,expression,..} => resistances.push(CompiledResistance {
                 p:*p,n:*n,cp:*cp,cn:*cn,expression:expression.clone(),
             }),
-            Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
+            Element::Bsim482 { .. } | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
                 unreachable!("native MOS handled above")
             }
             Element::Mos1Channel {
@@ -473,5 +477,6 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
         resistances,
         scaled_currents,
         bsim330,
+        bsim482,
     })
 }

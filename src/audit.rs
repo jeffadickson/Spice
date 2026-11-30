@@ -194,7 +194,7 @@ fn dc_currents(circuit: &Circuit, state: &[f64]) -> SimResult<Vec<f64>> {
                     [*p, *gate, *n, *bulk].map(|node| voltage(state, node)),
                 )?,
                 // This scalar path is supplemented by four terminal currents below.
-                Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
+                Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
                 Element::BehavioralResistor {cp,cn,expression,..} => {
                     // Independent value-only expression reconstruction, not the
                     // production AD model or its compiled Jacobian.
@@ -261,6 +261,11 @@ fn kcl_checks(
     let mut sums = vec![0.; circuit.nodes.len()];
     let mut scales = sums.clone();
     for (element, current) in circuit.elements.iter().zip(currents) {
+        if let Some((nodes,model))=element.native_bsim482(){
+            if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 dynamic audit unavailable"));}
+            let trial=model.evaluate(&nodes,state)?;
+            for (node,current) in nodes.iter().zip(trial.currents){sums[node.0]+=current;scales[node.0]+=current.abs();}continue;
+        }
         if let Some((nodes, model)) = element.native_mos() {
             let values = model.evaluate(crate::bsim330::voltages(nodes, state))?;
             let history = charge_history
@@ -441,7 +446,9 @@ fn power_check(
     let mut scale = 0.;
     for (element, current) in circuit.elements.iter().zip(currents) {
         let (p, n) = element.terminals();
-        let power = if let Some((nodes, model)) = element.native_mos() {
+        let power = if let Some((nodes,model))=element.native_bsim482(){
+            let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).map(|(node,current)|voltage(state,*node)*current).sum()
+        } else if let Some((nodes, model)) = element.native_mos() {
             let bias = crate::bsim330::voltages(nodes, state);
             bias.into_iter()
                 .zip(model.evaluate(bias)?.current)
@@ -507,7 +514,7 @@ pub fn backward_euler_step(
                 nonlinear_storage = true;
                 step_s * v * *current
             }
-            Element::Bsim330 { .. } => {
+            Element::Bsim482 {..} | Element::Bsim330 { .. } => {
                 nonlinear_storage = true;
                 0.
             }

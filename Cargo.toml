@@ -17,6 +17,7 @@ required-features = ["mutation-suite"]
 [dependencies]
 spice-intel-host = { path = "native/intel-host", optional = true }
 spice-bsim330-host = { path = "native/bsim330-host" }
+spice-bsim482-host = { path = "native/bsim482-host" }
 nalgebra = { version = "=0.34.1", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 # Preserve binary64 coordinates across the managed/native JSON boundary.

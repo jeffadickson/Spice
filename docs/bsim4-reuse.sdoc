@@ -46,7 +46,8 @@ Open implementation requirement. Prefer bounded extraction of the exact Berkeley
 4.8.2 ECL2 model through a narrow native provider over retyping its equations.
 Inspect exact files/dependencies/notices and qualify before redistribution.
 SpiceSharpBSIM candidate assessment is reference evidence only. No product
-current/charge provider, AC, transient, Linux or GPU closure is claimed here.
+AC, transient, Linux or GPU closure is claimed here. The bounded native DC
+current provider is now implemented under MODEL-BSIM4-RUST-DC-001.
 <<<
 
 [REQUIREMENT]
@@ -94,8 +95,32 @@ COMMENT: >>>
 Inferred bounded ABI gate under MODEL-BSIM4-NATIVE-001. Implementation:
 evaluation/Bsim482.Kernel/provider.h/.c; build selection is an explicit -Provider
 flag. Verification: evaluation/Bsim482.Kernel.Tests/NativeAbiContracts.cs. Calls
-must be serialized by the host. Product Rust binding, graph/MNA/audits/Newton,
-original deck execution, full Q/C, dynamic history and platforms remain open.
+must be serialized by the host. The bounded Rust DC slice is now implemented;
+full Q/C, dynamic history, other topologies and platforms remain open.
 Evidence: evidence/bsim482-abi-20261130.json. The finite-difference overflow
 regression rejects before upstream model mutation and preserves ready state.
+<<<
+
+[REQUIREMENT]
+UID: MODEL-BSIM4-RUST-DC-001
+STATUS: Draft
+TITLE: Full-node native Rust BSIM4 DC binding and recoverable trials
+STATEMENT: >>>
+The Rust engine shall stamp every admitted BSIM4 4.8.2 local current and full
+Jacobian, retaining independent internal gate unknowns. The bounded frontend
+profile admits RGATEMOD zero or one with RDSMOD, RBODYMOD, RSH and NQS disabled.
+Trusted process configuration shall select code and diagnostic paths. Model
+clones shall serialize native access and recreate failed one-shot handles
+before later valid trials without retrying or accepting the failed trial.
+Independent public audits shall mark unavailable dynamic evidence explicitly.
+Original deck qualification shall preserve all requested coordinates and mapped
+voltages and currents, including gate supply current, at unchanged bounds.
+<<<
+COMMENT: >>>
+Inferred bounded vertical slice under MODEL-BSIM4-NATIVE-001. Implementation:
+native/bsim482-host, src/bsim482.rs, circuit/compile/newton/audit consumers and
+Bsim482Preparation.cs. Verification: tests/bsim482.rs, native host tests and
+Bsim482Tests.cs. Five PMOS originals agree; four NMOS originals execute with
+unresolved gate-current differences. Windows x64 DC evidence only; AC, transient,
+Linux and general topology remain open. See evidence/bsim482-rust-20261130.json.
 <<<

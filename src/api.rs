@@ -112,6 +112,9 @@ pub fn run_with_registry(
         tracing::warn!(code = diagnostic.code, subject = %diagnostic.subject, "topology_diagnostic");
     }
     let plan = compile(&request.circuit)?;
+    if !plan.bsim482.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){
+        return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is qualified for DC only"));
+    }
     let junction_probes=crate::junction_observation::prepare(&plan,request.experiment.as_ref().map_or(&[],|e|e.observables.as_slice()))?;
     if plan
         .diodes

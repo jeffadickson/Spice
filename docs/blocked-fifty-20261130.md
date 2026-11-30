@@ -116,3 +116,36 @@ Final verification:60library+826combined native passes (7ignored),8targeted aval
 ## BSIM4 reuse checkpoint
 
 The9BSIM4 originals remain unavailable in the native product. A pinned external SpiceSharpBSIM3.2.0/SpiceSharp3.2.3 candidate executes3300DC points with explicit native-grid replay;5all-map comparisons agree and4NMOS cases retain gate-current differences. RSpice passes9live-reference original print-column comparisons, which do not include gate current. No result is added to our repair totals. The exact official Berkeley4.8.2C archive hasECL2 terms and is the recommended model-only adapter starting point; no extracted kernel is yet compiled/executed. See [assessment](bsim4-reuse-assessment.md) and [evidence](../evidence/bsim4-reuse-20261130.json). Whole literal TEMP options are now prepared, but nondefault semiconductor thermal families remain separately gated. The fresh native50 replay stays5executed/45refused/0agree with a valid source-hash gate.
+
+## Native BSIM4 DC checkpoint
+
+The exact model is now connected through the typed C# frontend, full-node Rust
+MNA/Newton and independent DC audits. RGATEMOD=1 retains its independent gate
+unknown. The full original50 replay is14executed,5agreed,9executed-unqualified
+and36preparation-refused, with valid source provenance;45remain open. This adds
+nine executable originals and five agreements, not fifty completions.
+
+The newly agreeing originals are BSIM4_v4p82/test8, test9, test10, test11 and
+test12:1890coordinates in total. All nine BSIM4 decks execute3300coordinates.
+The four NMOS decks retain gate-current differences; test1 and test3 also each
+retain two drain-current coordinate failures. No signal was omitted and the
+1nA+1e-4relative current bound was not relaxed. Existing diode default-oracle
+differences remain open. Individual-analysis agreement does not claim complete
+control-program or reporting parity.
+
+The std-only host serializes real native calls and recovers failed one-shot
+contexts from immutable configuration before a later trial. A real MODEL5 trial
+followed by valid cloned replay passes; deliberate removal of recovery is caught.
+Public dynamic audits explicitly mark missing charge evidence unavailable.
+AC/transient/NQS, general topology, Linux and BSIM4-original GPU qualification
+remain open. The actual Intel circuit gate16passes and separate FP64 probe pass
+on UHD630; this is separate from nonlinear BSIM4 GPU qualification.
+
+Verification:60library+826aggregate passes (7ignored);5core tests including
+32Proptest cases, seed2026113017;1host unit+4real-native tests;1342managed passes,
+47skips;167real StrictDoc parses. Scoped cargo-mutants27.1:4caught,1compile-invalid,
+0survived. Managed coverage24908/30976lines and7926/11919branches; native host
+106/120lines and new core model24/25lines. Core coverage is a four-test scoped
+run,1313/8611owned lines; stable Rust branch metrics are unavailable. No new
+complete fuzz campaign or frozen4411 rerun is claimed. Raw outputs stay on E:.
+See [bounded evidence](../evidence/bsim482-rust-20261130.json).

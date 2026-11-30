@@ -10,6 +10,8 @@ fn is_unit_factor_offset(value: &f64) -> bool { *value == 1. }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Element {
+    /// DC-only exact BSIM4, with all internal voltages explicit in local order.
+    Bsim482 { id:String,p:NodeId,n:NodeId,gate:NodeId,bulk:NodeId,internal_nodes:Vec<NodeId>,model:crate::bsim482::Model },
     /// Memoryless I(P->N)=(Vp-Vn)/R(Vcp-Vcn), high-impedance control.
     BehavioralResistor {
         id: String, p: NodeId, n: NodeId, cp: NodeId, cn: NodeId,
@@ -172,7 +174,7 @@ pub enum Element {
 impl Element {
     pub fn id(&self) -> &str {
         match self {
-            Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
+            Self::Bsim482 {id,..} | Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
             | Self::Bsim330 { id, .. }
             | Self::Mos1Channel { id, .. }
             | Self::Resistor { id, .. }
@@ -216,10 +218,16 @@ impl Element {
         }
     }
 
+    /// Complete ordered BSIM4 local topology, including all private unknowns.
+    pub(crate) fn native_bsim482(&self)->Option<(Vec<NodeId>,&crate::bsim482::Model)> {
+        if let Self::Bsim482{p,n,gate,bulk,internal_nodes,model,..}=self {
+            let mut nodes=vec![*p,*gate,*n,*bulk];nodes.extend(internal_nodes);Some((nodes,model))
+        } else {None}
+    }
     pub fn terminals(&self) -> (NodeId, NodeId) {
         match self {
             Self::MutualInductance{..} => (NodeId(0),NodeId(0)),
-            Self::BsimSoiFdReference { p, n, .. }
+            Self::Bsim482 {p,n,..} | Self::BsimSoiFdReference { p, n, .. }
             | Self::Bsim330 { p, n, .. }
             | Self::Mos1Channel { p, n, .. }
             | Self::Resistor { p, n, .. }
@@ -310,6 +318,12 @@ impl Circuit {
                 }
             }
             match e {
+                Element::Bsim482{p,n,gate,bulk,internal_nodes,model,..}=>{
+                    model.validate()?;
+                    let mut seen=BTreeSet::new();
+                    if gate.0>=self.nodes.len()||bulk.0>=self.nodes.len()||internal_nodes.len()+4!=model.count(){return Err(SimError::invalid("invalid BSIM4 complete topology"));}
+                    for node in internal_nodes {if node.0==0||node.0>=self.nodes.len()||[*p,*n,*gate,*bulk].contains(node)||!seen.insert(node.0){return Err(SimError::invalid("BSIM4 internal nodes must remain distinct"));}}
+                }
                 Element::BehavioralVoltage {cp,cn,expression,..} | Element::BehavioralResistor {cp,cn,expression,..} => {
                     if cp.0>=self.nodes.len() || cn.0>=self.nodes.len() {
                         return Err(SimError::invalid("invalid behavioral control terminals"));

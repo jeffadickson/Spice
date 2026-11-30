@@ -1,0 +1,1625 @@
+{
+  "scope": "Bounded Windows x64 exact BSIM4 4.8.2 DC integration; individual requested analyses, not complete control/reporting parity",
+  "base_commit": "f33a6948d7107c6617ae51bba579af7e896a5a45",
+  "source_dirty": true,
+  "raw_root": "E:/Artifacts/Spice-bsim482-rust-20261130T171007Z",
+  "full_replay": {
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "elapsed_seconds": 462.8243545,
+    "selected": 50,
+    "executed": 14,
+    "agreed": 5,
+    "executed_unqualified": 9,
+    "preparation_refused": 36,
+    "remaining": 45,
+    "summary_sha256": "e5b8752066f53864a6b6804fcfadef548cf8a3988900c121deaa76971ccb2df9"
+  },
+  "engine_sha256": "5b4fa7cd8b1d42bc7e15a3a91c933cea3cf1d7704b09c0f6e7db71ef995d3b54",
+  "provider_path": "E:/Artifacts/Spice-bsim482-abi-20261130T161255Z/provider-msvc-final/code/spice_bsim482.dll",
+  "provider_sha256": "c2bc9e92f399a2a2a0b919647b319db0be36cb618bf03278c653a4bcd93c4164",
+  "host_source_hashes": {
+    "lib.rs": "4c0a3252452941900c547f91194e6ae5bfb1562898c9b9e655963721094e0ae7",
+    "Cargo.toml": "7cea2dd340d2918ac76ebf4a5e28d3a51ffc62b342d38aee4c9745e46db9fa4a",
+    "tests/native.rs": "410ef741632d4bfb1c2cc8427465ab826fc873a3ec9e9afe316bcc53eae37415",
+    "Cargo.lock": "b1d973b1b7921767f13f6b36b03c9f9784daca4fcc162819ef9a05f48fe605f3"
+  },
+  "coordinator_source_hashes": {
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\AffineVoltageExpressionEvaluator.cs": "5f022d221643235b03c43d84ba48806f7b9cbede6e31f6f4751ef154adf61eab",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\AnalysisSyntax.cs": "beb7a1a9271603e207d0be9c6fcebea16d5bcce5027a60a63c1384dd11aefb09",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\BehavioralSourceSyntax.cs": "9cee8547a9d0e98e361582a81e9fd17e566cedd2d56ef6616e5b2febd5978a6a",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\BilinearVoltageExpressionEvaluator.cs": "4f90f831bbd33157e980ba445f0c5726644e70ec88a1c0d9706acd03f80e1668",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\CapabilityInventory.cs": "b41e919d3c145a33ad237ffb20b6830588a2b2eb93860c56dfdb7c5e383995ca",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ControlExtraction.cs": "b3cef88acb91936ccc4adeb9463826438d4ddfc3a83ff4f0bffe81931a260e55",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ControlReportTarget.cs": "dce85b0f3d19396f3eac6d7576113aaeeb59fe5c1928afb4703b34cfecfa4574",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ControlSyntax.cs": "ceb11ff1815375cee2bd3008689e559565ea8b30a906e9e4ff6968aa33efef5f",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ControlVectorExecution.cs": "188f39d52cbe01d5d246a7c726491de1ab880e542e0c2937d58ff8c7af0cb5ea",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\DeckSyntax.cs": "39cd42b5eeb8fce040ef0e54e6143821ecac463b2f905f1a7cac4fd495abd2ed",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\DeclarationCatalog.cs": "6fb39c00800e15c163296bf0894576b96c32aaa6c61b369ea367b48b38b3157f",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\DeclarationExtraction.cs": "0160a1581f498b36076f50af9276ad714f09f0d7e452180bab8436df5d417b2d",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\DeclarationSummary.cs": "0b8ad5c10b475f14a0f478d366c7262288ee44be359d0ba4727fb82e8d31a8a3",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\FeatureExtraction.cs": "bf2fc543ed6c90b46ea07ec86166bfeb5b55dc0efffcb8ca042b87d2ec9d02cc",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\GrammarImplementationInventory.cs": "99c7321832edc94381fef0c27e6b5effdd5bb5316cbbe6b4d28986ebc3dbd26a",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\InitialConditionSyntax.cs": "752b1ecc02ed58cf1449e65482b859820b48175cb51f7d9e0f984a4ad34327f8",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\InstanceBinding.cs": "48c7f176300f3db67094fba9f806404e4f4b2707539a898c6e839149ce4258ef",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\InstanceExtraction.cs": "348aedc0693432f25738de243aaf2e401506d3dab889a595223895069cb5cc3a",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\NetlistConditionalSelection.cs": "2dad3d3e6eda5ee743d7fc609f68b1e5f5a3d1269d8693844c5d2811e5e969f2",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\packages.lock.json": "712947c27eeba85385138fbad6d87a89cbb34b8a9b7909be93f40c3cb4d5e4bf",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ParameterEvaluator.cs": "a37b64e851f61fefc0c3ab97e05bb1ffa00730da98e5f120ee4eaad325ff3748",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ParserLimits.cs": "cc69d5625d61399df2d7ae82b56d0a61b3cfc582b6c8a19201e6ab481c3b22ba",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\PrimitiveSyntax.cs": "f18f7bf9040d3ec2ec636491e287549d650c873fe39e6e00196ba33a2f8a11e0",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ResistorModelSyntax.cs": "e29a12bc3c4dc64aee76ee19e3cd9bf5ece744363cf248e5eb9afecbb2a56ed6",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ResourceResolver.cs": "75dcf57738243528ae1db7a96867a9a5d36b048f4aef5f291a14cf4db5f38b3d",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\ScalarVectorExtraction.cs": "085ffe8489b4532032dbe5b9a64a2c4947f6b9e1137a1fbf041fc4f46022d253",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\SemanticSummary.cs": "461869527e6c3d75bc931bd1f0bac3d313699455c3c18902b3bca872fc2c9499",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\Simulator.Syntax.csproj": "7fbce32d17c8df2bb768de542e4f7e40284ee94a90a57018a71a035ff53600f8",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\SingleControlVoltageCompiler.cs": "dd973afae329c0e1624f0f635f24022ee1f0593eca2c4b35f94f6f3029cc5a8b",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\SourceProfileExtraction.cs": "8620a46bbd9e5f328e876ead9eb48cad08a60b5510a8301dcee7a261b09bb3d0",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\XspiceSyntax.cs": "5ec8216aa0b9cb9bf12880c9ca23331a80ee5f2fdbb26cc74013961c115965ad",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Client\\BehavioralExpression.cs": "971d9d839cf5575cbde07954bbe93f50642ed46bab26ee7a1c098a40d65022cd",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Client\\Client.cs": "bbb468eac785721db08cdf27fd50b3f62fc7370756feaab9453c3b4114859433",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Client\\Requests.cs": "d633b7c7876cc7decafa59c66921bdaddad56787c11720937883d33ce2c9552e",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Client\\Results.cs": "7885261b576b49670948669a50a986b8683d7a58fe16fe92c6f13706096ce89a",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Client\\Simulator.Client.csproj": "b01de3547a871f19037abf9422dc7a8a4be5d6a2da58f075b7964fb8fa9936f5",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Client\\SweepResults.cs": "010b1dfc4fff874ece61c258c44a36db736f41c28dc2209984ff8b2c94291857",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Client\\WireContext.cs": "09d813fad7bfb2d190679244de3a074482ddcd93d9038ff5cf6d84532b8a6be9",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\BehavioralResistanceLowering.cs": "14a33dcff86fae060e29901ff2403d6998df8a6d44f00897af25ac6099f6b9d1",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\BehavioralSourceLowering.cs": "aa9959ca16faa8f1e07ba6ca5f75a4521bc072a3f8bb24503bd61ee7e35a38b1",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\BjtPreparation.cs": "7b60a9380b828fcae4dbf8abc60d522c5848bfb9b361bd9ffcde0306ef950bcb",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\Bsim330Preparation.cs": "c3bededeca8fb1d0450910dd7f6e8a1579bb2415bcbf9489e46b281afdda4b61",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\Bsim482Preparation.cs": "eb08e05feb2111435af2c2056bc9b2e458a15f16195bbf7d69aeb057ba340267",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\BsimSoiFdPreparation.cs": "7bae9fe706e78c9688c82fb3c972dcdad854e26db0c3b7df6de512c08036ea31",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\CapacitorModelLowering.cs": "cd654c8ef0922671ba9d7d967a8d853c7d3d7b69efe0b78e74ed8d9204dca4c3",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\CircuitReadiness.cs": "37c6194ee4b752532605ea11ff99ecab4e8af9470c2ce7d183549aa2e7c2f402",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\ControlSuffixAdmission.cs": "5a39fa512e17ff2c5be574795cf5b0894f2306971bf211699ce0a343c3e80a2e",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\GroundAliasPolicy.cs": "9d9a02a475de0a60e13c6e5ffa92839dab40b2b1e494b236f8695ed90bc6c185",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\GroundBinding.cs": "bbeaa2a7cc80eceac70a35146df8a0f6e92e973c723458d87e4725e947622c9c",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\InductorModelLowering.cs": "91e16af64909f413931ea99c3c88a0d18b3c54306c13b88f0d919c45d6a3c749",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\JfetPreparation.cs": "d7e973ac3fc30ee8d73272523ace522370b304872d5c81e81a503dda56c5549a",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\Mos1Preparation.cs": "0fcd008a008e579b2ab7d252957e3dab0ddc02d964d903c0a310ba57c3f33417",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\Mos1ProcessPreparation.cs": "f83c5b39037be3f53a7b4415beac859785cfc03fdb28520fae8cc2448c3b297e",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\OperatingPointBridge.cs": "789febec5effd8e30762cbe1f029df4e87813bb5f74d39c82fade52c101bfc60",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\OperatingPointSelection.cs": "12b3a32d81f99d9bc2d3bf671b232e4e7cb055d5b916066b5d4e69b93d7ba6a0",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\OrderedControlPreparation.cs": "90c54e685f1a3b7ddd69657c06b4b7683395ddb2ce953af55eb13aac37806efc",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\OrderedControlReporting.cs": "d8d35fb7893a25cca253d62088feaf0731e372ef120b404570546ef1e7bb7420",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\packages.lock.json": "097ec0a0dbc1583feddcf74a69e4068ad9b2f417807b40a7f084099c256f12e4",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\PoleZeroSelection.cs": "ea14920d38198ce01ecee2b254fe105542e33736a7f60fc8b44db9f8f57acdcd",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedAnalysis.cs": "06af8130b9a5826199ce3df27fb60a7bb437852a96a552bd0c66bf0310e1677b",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedControlConstants.cs": "e06a63897d04175d3a937a6af849baf59e9332b7eded9c31a060133bd0c18e78",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedControlPreparation.cs": "3b69fc671ab8c1a064a49aad3712deeaf8e9cdd5d3e4f8ec7dde12cc6ad3719b",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedControlReporting.cs": "a4d4367bd919708169ae854a3513da9f2192650a3ba7cc8ae25670798d3fd391",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedDcSourceBinding.cs": "6aebf83cd9d048a7dd062bb28d177e238c11e0086f567cf010a06cf7524e448d",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedExcessPhasePreparation.cs": "ef6de5fffcd90bb4752f0dfa3c29bc970f45553a1dbd8059c92dcaa9d19648bc",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedInitialConditions.cs": "47f775528b9076a123ddfdcc01fdcda69c51ba85c76897a90d0491658ac88727",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedNonlinTransientPreparation.cs": "b1d16fc5fae7cf518743bc320692f2e11a57fbce4de0359d416d2c6e44fe7c77",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedSourceDcCapture.cs": "ee4b649f1bb8a522552ef425e9ac752d9f74395dd960ff8f09341adbbe495753",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedSourceParameterBinding.cs": "62c0fa11e81ded38899d4c416d8ca2bae863194b063a360b3cd34525242bd9ac",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedSourceResolution.cs": "adf8f4a76fe5c31e7b56e92190e6a1ce9be376ab28bf9c93837415c61a6d9562",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedTemperaturePreparation.cs": "5c41ecb40f13b0bc137b0b3e15b3e5175d7fe3745ad81c9aa8bad6b98131547c",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedTimeintPreparation.cs": "d9f62d8541673513bf6f9552141926712af44904df3b5e95eb842e730d8da7b8",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedUicStartup.cs": "43147dab793719657a4cc58c438391f842d0103dae471f5ba33569ec9e9fb7d6",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\RequestedVoltageTolerance.cs": "fec48ba11a78ca948d5f6e840f31b4be55f7b4c3c6d5735f0fe52d70c5e98c82",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\ResistorModelLowering.cs": "eb23fd1608ec8bba7cc9eb397f79fb6a45692a67d3eea3b113cabc8931704f13",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\SelectedDcBias.cs": "2bc8fb277043e5a5189acdf2bc5aa4344f29b95ffe1317546694632d9e14c122",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\SemiconductorPreparation.cs": "167237c060ed17a3ad2105e5a4de6922c614f6a9bbc3abc6ad619b8aedf1beb2",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\SensitivitySelection.cs": "8eb0c17ab46c3e9e4839e3e36c8d38195825e427991900cf4a9b437909b11174",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\Simulator.Frontend.csproj": "78909cf4a02cad2674040921bb089ab1c822e3adb2c7aafd3e933386fbe4250f",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\SourceWaveformPreparation.cs": "8a3ebec1859e57507a83ed58c225e51cf4ee3ba27cc2110ad1adc4174aadd494",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\TransferFunctionSelection.cs": "0c2240b860fb19b600dbe68a957d694c1ad7a92199bd04da540579890d11ab25",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\TransientSelection.cs": "ccdc8c1ede1961325fa766af8ddd18f667d943c59469a3b8fc54d3bb45c56681",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\XspiceGainLowering.cs": "f888571b71cc44a7c9a4e7438d114c2e6d69b48eae2cea2033bb27a12cb3175b",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\XspiceSummerLowering.cs": "5f7eb348433cebee027cd4e6d13dd7640cf9b0b21d86e2415c68260280c5f3d6",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\AssemblyInfo.cs": "276831bee8be51c8cdcdf1d6afcbf22974e0eaecc72470e40e78533d84018f46",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\CorpusBlockerRanking.cs": "08d0339c5c7ef66385eb866fe218df6d24a0287d452b5c898944f9736611be4a",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\DeckValidationContract.cs": "fdae4723fa7b8996e924050a031baf549882ce092ac8efa30c096dd3429f0c75",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\MemorylessReference.cs": "3817cf89533ad96a7dcc48bf7fdbf2076b6afc002b18b12330d7bf96a7ce5434",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\packages.lock.json": "9fb39300af7be7f588bc9788e903c05e862a9fcfcfc5ef4ad5216f733bbe8bc3",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\PoleZeroQualification.cs": "b42451a1e4232196b6cf51068e01a9efc2861029dddeb3a038a3c5ea2aa2e2c6",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\QualificationSupport.cs": "2a1915e00d0d85a3133b8870f8aff5bfaa6e93b209309d9354ed57f08c27d442",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\ReferenceGridReplay.cs": "a66dd6d57e0aad2b98ee21f010093ec7d74ad5ff0807793dedd1b76f7d09079a",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\RequestedCorpus.cs": "d49ebb45650d4a1e226e8c5353603cf050fcb265e13aba2681cc8e3da050d55d",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\Simulator.RequestedQualification.csproj": "ce0b8357624b8fc8f5db909e17d56a6364c334f55f19e02cd572ad4087a299c0",
+    "J:\\dev\\spice-deck-next\\dotnet\\Simulator.RequestedQualification\\StopGridQualification.cs": "aef133118cb23764ece8b221a577371fa45c3f138f96384995773fd7ddf3fcaf",
+    "J:\\dev\\spice-deck-next\\dotnet/Simulator.Syntax/Grammar\\SpiceLexer.g4": "a67165dcaf8f7f7cd5833c60af4411c1b0912e6e818ced3bf999c8f210f4da92",
+    "J:\\dev\\spice-deck-next\\dotnet/Simulator.Syntax/Grammar\\SpiceParser.g4": "785595febc41fa01bdd0759595a641cf2e581b22934234fcd3336ca81bc4b9ef",
+    "J:\\dev\\spice-deck-next\\src\\ac.rs": "6a87eaaffaebf03ef84aec71db525c3b1c807b3b1dec5b3cfe57184fb6aba9b6",
+    "J:\\dev\\spice-deck-next\\src\\adaptive.rs": "bb47cd02b9ce42f841c8a6b9b5c5d48e9f66984cdc20a9fa72cb065abc46d106",
+    "J:\\dev\\spice-deck-next\\src\\api.rs": "12e9e583e1f7ae7e32748ec6e4102a8666b2d5546f362b237c53a354659f1f5f",
+    "J:\\dev\\spice-deck-next\\src\\artifact.rs": "71bc73886f4572ea500febc8f998e507504d54672fcdc5ee7aee56ca357cb8a1",
+    "J:\\dev\\spice-deck-next\\src\\assertion.rs": "281e9fa171904df847b2e5ddfb5058995f3d1467e025ce573da20cf03ed58dc6",
+    "J:\\dev\\spice-deck-next\\src\\audit.rs": "a77d87c9099528d02c5ff753c8e8e128e5ef3110ebff8e52b1073db9a1741dcd",
+    "J:\\dev\\spice-deck-next\\src\\audit_ac.rs": "3b58a8d713f9aebe87310275fbcec4b2734fee9be326a6c55823f9bb82a22a54",
+    "J:\\dev\\spice-deck-next\\src\\audit_configured.rs": "57e0ec4d9ed744e4f1152e6cc4b75a16cc4eb45b1d180b900384c30f283f04ad",
+    "J:\\dev\\spice-deck-next\\src\\backend.rs": "06ee42b3d955f562c43b2b1a243726afce4b8c22edabbab9fd288bbcfc006a63",
+    "J:\\dev\\spice-deck-next\\src\\backend_faer.rs": "ec515a20991fa8e8f221efed1c2d449507c14311ba904d7339777181aad807fd",
+    "J:\\dev\\spice-deck-next\\src\\backend_intel.rs": "c8e4fa62b18301793561c4d02b7867e5fa483d0985a7dc6a88377a6d16f8142e",
+    "J:\\dev\\spice-deck-next\\src\\behavioral_resistor.rs": "be5cc6436bd19adf3882850cc611b3897a02bde2ca21f787d58622d838f4ad20",
+    "J:\\dev\\spice-deck-next\\src\\bsim330.rs": "5173d8a3a0879b3b5cdb7d062acc04a78bdcce4e2c70b29ed3e2b31e5cc62d27",
+    "J:\\dev\\spice-deck-next\\src\\bsim482.rs": "3f66d70ea3156775c08feb116c347f8ff7598dbe84bcec56e6f56edf268a0469",
+    "J:\\dev\\spice-deck-next\\src\\campaign.rs": "85fdb9120ab561baee27bbfa79df2e4482a3d257bfb734d5bac1e15690db2f20",
+    "J:\\dev\\spice-deck-next\\src\\charge.rs": "cd7bf56d7ccc1e00c318fbc178b3cdbdb8ff6cbbd4233987f2c6537d58f37888",
+    "J:\\dev\\spice-deck-next\\src\\circuit.rs": "7585846b83275696b34e04439855eb74adbed06069d77727824f3e791b2d1342",
+    "J:\\dev\\spice-deck-next\\src\\compile.rs": "1f9f81398176c82935a3434160bef2ab0fa26dd8d4d3b4fb02609cfc61e749c6",
+    "J:\\dev\\spice-deck-next\\src\\configured.rs": "e3a64b1601fe7836aeb4e360c69d852a8233b02d105308bc7eeffccd7fe22038",
+    "J:\\dev\\spice-deck-next\\src\\dc.rs": "748ad99b4e8132938af33d7e4ab9a6ad102c0d57ca1c40239fa5ac818d0f6da7",
+    "J:\\dev\\spice-deck-next\\src\\error.rs": "c3a30db8d51ba0d0f719115b7c8dd2247284025355f2271fa9ab56ed19a35743",
+    "J:\\dev\\spice-deck-next\\src\\experiment.rs": "924b0f29ed4411386b1c4988f84d967e09f61d350108f230718dcb981bfb9d8c",
+    "J:\\dev\\spice-deck-next\\src\\expression.rs": "4c6983c09be29694b8225a29bf8ab79f15278592dacda68bfd61834a8e8f3fda",
+    "J:\\dev\\spice-deck-next\\src\\grid.rs": "75f8759e71d041fdb85feb97c56b60ade8303f8d7925bd86fafc08da4b72b019",
+    "J:\\dev\\spice-deck-next\\src\\ids.rs": "caeb61d1ae3b430c30a755ef837fe88bc113e175737d462f9481ff8ed32dafad",
+    "J:\\dev\\spice-deck-next\\src\\integrator.rs": "f598443ead5873d6d3aa7df64c155197e3f980307835e44b815dfda989a6e963",
+    "J:\\dev\\spice-deck-next\\src\\junction_observation.rs": "bbd844c531a9dd446a9fa239b3be4161ad7020ddeddab7500475b69569a24aa4",
+    "J:\\dev\\spice-deck-next\\src\\lib.rs": "083dbce38bd0d5a595abfc05a1ce9901ccb923cfebc7c62aa78f15faff86d49d",
+    "J:\\dev\\spice-deck-next\\src\\linalg.rs": "80b2025af7446da1053601151f74ca53f08dc7af8f67a072f8be01020d532e54",
+    "J:\\dev\\spice-deck-next\\src\\linear_dynamic.rs": "fa9002885353d761ab578b362d063eeda836fee88fd034221a30abd12a1eb605",
+    "J:\\dev\\spice-deck-next\\src\\main.rs": "252b74ea7b27398838d079eac8946c8729acf5b4b9467c772892385ffa4c55dd",
+    "J:\\dev\\spice-deck-next\\src\\measurement.rs": "1964eaa0c8c3ef809a660b21402d25f870d7cd955ceb72c984fe509ecddc8a60",
+    "J:\\dev\\spice-deck-next\\src\\model.rs": "1298f9d8780302e65e8d182ed8eddce7f183869a866ec5ada1c10dd1c92e7c12",
+    "J:\\dev\\spice-deck-next\\src\\mos1.rs": "4dc1dc86f02e83a30e173cbd95bb31c52725e6aad16d7f9bb115be473e1ed9d3",
+    "J:\\dev\\spice-deck-next\\src\\mutual_inductance.rs": "9b8d373524cffa2aa8093a9db67bb6645b40864b8fd0047bf08c68d7e8994514",
+    "J:\\dev\\spice-deck-next\\src\\netlist.rs": "759d4d1808ea4431ef20e25723687c51fe4d9344374071e81955f894dcfdf0a5",
+    "J:\\dev\\spice-deck-next\\src\\newton.rs": "eb57b43cc83d763b152f4e4c68501a5c97e409b51d935f7bdef91b6e3c9489f6",
+    "J:\\dev\\spice-deck-next\\src\\ngspice_resistor.rs": "69cd47966d725d8f497dbe896c1114d16718a1976e8cc943eb639f30a5cbb2d3",
+    "J:\\dev\\spice-deck-next\\src\\power.rs": "75b186bf03334185f1fcfe3be2aaef014599e59e480d851f61672681cc10c955",
+    "J:\\dev\\spice-deck-next\\src\\provenance.rs": "bde56fbfd6ba4c33d256f223b0d8d6a2a326e736ed58f38d5cf92bc3ab54592e",
+    "J:\\dev\\spice-deck-next\\src\\pspice_switch.rs": "efaad82ab310566224209a59f92fcfe0429f5c451f1717cc08d3e7128d7c49b9",
+    "J:\\dev\\spice-deck-next\\src\\quantity.rs": "592f2c5caa696ab2f568667cad001822c4698e1dc6d335c36105556de5b19397",
+    "J:\\dev\\spice-deck-next\\src\\registry.rs": "ff1d1bdf7d82f2b4c1fdc254d8679f89cd69cbb0bac4abb72fc4f97372c369a2",
+    "J:\\dev\\spice-deck-next\\src\\sampling.rs": "2cbbdcaa1e01f8cd7dcbbd9122271f59b4dc24cfb3e7a9c6f78a4b8165826196",
+    "J:\\dev\\spice-deck-next\\src\\solver_contract.rs": "895b8d2800c55ae0c87e3c38f9bb5630df1f4e2c7988679eb1179e1db3f21201",
+    "J:\\dev\\spice-deck-next\\src\\sources.rs": "76ba60d9855777612e1a0fd0e0d438ea939d79eaadc000f1ca7aeb7f8ba91091",
+    "J:\\dev\\spice-deck-next\\src\\sparse.rs": "e40375079584ad82330bea4a310bb89a6c5895e15538a950d2685763d697ee40",
+    "J:\\dev\\spice-deck-next\\src\\spice_diode.rs": "59224922f189205b4800796d2cc6fba2825982f8f34527a7402c54a3fbe2c33e",
+    "J:\\dev\\spice-deck-next\\src\\sweep.rs": "84c4fa67e7ac7886c6e0be647eda4dad79a80293f433a3d6d7a2d327bed9416f",
+    "J:\\dev\\spice-deck-next\\src\\topology.rs": "19add45b3a9ce0dfcdea569589ca318495aa18a4e6a827e926773298436d0c04",
+    "J:\\dev\\spice-deck-next\\src\\transient.rs": "c4bb4261eb887c00094040eb1c5aac6d554259e6aa8c6ae01a99c20188b43939",
+    "J:\\dev\\spice-deck-next\\src\\variation.rs": "264c42e4b01421ca6511686c635fd6fdcf70526df0388faa91cccbb97e4ea555",
+    "J:\\dev\\spice-deck-next\\src\\voltage_scaled_cccs.rs": "0941725b00b87d405be1e94be2cbae45898a29f312736c77266902032b74f5e6",
+    "J:\\dev\\spice-deck-next\\src\\waveform.rs": "441c2f34f2454601f13ed63fe0ab5e09ec3c8d27c811d0dfc4d0c232241ad898",
+    "J:\\dev\\spice-deck-next\\Cargo.toml": "e66067159c250490c81754737bdc3ad5caa6f36ce03607085b3cfcf94c6e225b",
+    "J:\\dev\\spice-deck-next\\Cargo.lock": "e023c23ccef4211184e7df41da3126809de8354f77ec5fda4b5849785c38f96b",
+    "J:\\dev\\spice-deck-next\\rust-toolchain.toml": "c946aab8e3eafd93e58303a52f31fc8b9a0caf4bf7a63328ff00195e6a6ad30b",
+    "J:\\dev\\spice-deck-next\\scripts/Run-RequestedCorpus.cs": "7ecfab760d4feebb92d2e5a30450266e86c548b7ed7faf6323a9afa0e666a34e",
+    "J:\\dev\\spice-deck-next\\global.json": "c9c9cae030d639a70a7f7642ee546c9a31dda4bae6492a3a8aa21d08cab83779",
+    "J:\\dev\\spice-deck-next\\compat\\ngspice\\blocked-fifty-20261130-inventory.json": "3ff34675922d5198806872ded8a8b7dfb2bf9e76b0362d8f23047d89206ae13c",
+    "E:\\Artifacts\\Spice-bsim482-rust-20261130T171007Z\\engine-final.exe": "5b4fa7cd8b1d42bc7e15a3a91c933cea3cf1d7704b09c0f6e7db71ef995d3b54",
+    "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "E:\\Artifacts\\Spice-bsim482-rust-20261130T171007Z\\managed\\bin\\Simulator.RequestedQualification\\debug\\Simulator.RequestedQualification.dll": "e4dfb6cc7546db4a26dac498a4ca3f96444da094e1829dfd94aa8eeb50d46db6",
+    "E:\\Artifacts\\Spice-bsim482-rust-20261130T171007Z\\managed\\bin\\Simulator.RequestedQualification\\debug\\Simulator.Frontend.dll": "a1226cca18bd84d68b9719e10687c6e6d831ad323c3033ec06dab849a5c271a3",
+    "E:\\Artifacts\\Spice-bsim482-rust-20261130T171007Z\\managed\\bin\\Simulator.RequestedQualification\\debug\\Simulator.Syntax.dll": "aaf704aabcc1e9d5049d26c9acfb497665728604f9f8f7391e20ff0850847ccc",
+    "E:\\Artifacts\\Spice-bsim482-rust-20261130T171007Z\\managed\\bin\\Simulator.RequestedQualification\\debug\\Simulator.Client.dll": "87e12a3105626048125bee323180fefe8a3345bccfbfb0f3ecd0b892b719004c"
+  },
+  "verification": {
+    "native_library": 60,
+    "aggregate_pass": 826,
+    "aggregate_ignored": 7,
+    "core_final": 5,
+    "proptest_cases": 32,
+    "proptest_seed": 2026113017,
+    "host_unit": 1,
+    "host_native": 4,
+    "managed_pass": 1342,
+    "managed_skip": 47,
+    "strictdoc_documents": 167,
+    "intel_circuit_pass": 16,
+    "intel_fp64_device": "Intel UHD630",
+    "intel_fp64_seed": 18117,
+    "cargo_mutants": {
+      "version": "27.1.0",
+      "caught": 4,
+      "unviable": 1,
+      "missed": 0,
+      "timeout": 0,
+      "scope": "Model::evaluate in isolated native host snapshot",
+      "unviable_reason": "generated Ok(Default::default()) requires Trial:Default; compile invalid, not caught",
+      "raw": "mutations-final/mutants.out/outcomes.json"
+    },
+    "recovery_fault": {
+      "exit": 101,
+      "reason": "Retained failed handle returns STATE2 on subsequent valid clone replay",
+      "raw": "fault-recovery/result.log"
+    }
+  },
+  "coverage": {
+    "managed_lines": [
+      24908,
+      30976
+    ],
+    "managed_branches": [
+      7926,
+      11919
+    ],
+    "host_lines": [
+      106,
+      120
+    ],
+    "core_four_test_lines": [
+      1313,
+      8611
+    ],
+    "bsim482_module_lines": [
+      24,
+      25
+    ],
+    "rust_branches": null,
+    "scope": "Managed full frontend suite; separate native host integration and four-test owned-library scope. Seeded fifth core test ran separately after coverage."
+  },
+  "limitations": [
+    "AC/transient/NQS/general topology/Linux and nonlinear original GPU qualification remain open.",
+    "Coordinator attests engine and root source; native crate source and on-disk DLL hashes supplemented manually. Loaded module memory is not independently attested.",
+    "Four NMOS originals retain gate-current differences; test1 and test3 also each retain two drain-current coordinate failures. Comparison bounds and signal maps unchanged.",
+    "Existing five diode originals remain stock-default unqualified. No refined reference counts as an original-default agreement.",
+    "No new matched timing speed claim; nine-original replay took316.217s and full50 replay462.824s under DEBUG child-process dispatch.",
+    "Frozen4411 mutation campaign unchanged."
+  ],
+  "rows": [
+    {
+      "path": "tests/ngspice/xspice/digital/d_source.cir",
+      "input_sha256": "f6fcc26ec9747baf1903c85ada8a18d97e527e62fe6804419efdc2901f4d5d96",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl_ibm2.cir",
+      "input_sha256": "005cd19569dcfc6d98ecb679ecc1df71112006340741f356bc58f4e9fc71a2fd",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/temp.cir",
+      "input_sha256": "9427b4ecd27c083cee7e02a112d5f8a6eed9f05fd0bb04315b8979dda402a11a",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/FG.cir",
+      "input_sha256": "f0d61870ad35a0d78bec27da123d6562ad5da1dba6fc85a8ecce9aca12838fbc",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/FO.cir",
+      "input_sha256": "82a738391f95ea3e75dab44b6bfba712eee400b3649ca96fec23e7f9c7a02283",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_bjt_profile"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_ram.cir",
+      "input_sha256": "bc8a857fd4b70ad24e904606902a3aed2ae3fd6dc1701baa4655a4217e895ff5",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/sensitivity/diffpair.cir",
+      "input_sha256": "a750c4157e78847d3b51e9b3da3312e32e55426dd17cc1bc1116b6edfa80458c",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_requested_program"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/CEamp.cir",
+      "input_sha256": "79cfdf856253eda56809f72f11f9c45897c1cda1ca4ee01fc5ef9777e619bab5",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_pz_program"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/noise_scale_test.cir",
+      "input_sha256": "d7c170a04c66a3ccbd1bece1bdbb7b278ddcca8b259c08ceca8d07f5bc783c9f",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_bjt_profile",
+        "unsupported_requested_program"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/txl1_1_line.cir",
+      "input_sha256": "40be94a0d077cee9b01afe7c8c912e50a88f5e8936ba74b82db8d3c933064c87",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/misc/test-noise-3.cir",
+      "input_sha256": "0cdd0dab0f5e923d5684e3e8a4fa9215998948912e74726de17e8bd072beb317",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_control_command:noise"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_state.cir",
+      "input_sha256": "e8bee8729bafdadee4f46bb1bb8ebeca93c5531b9e74920940a3e572b9242856",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "input_sha256": "ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "input_sha256": "c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/txl2_3_line.cir",
+      "input_sha256": "b7eefcd2bcfdff5498de39348c51c122fd3ee4dfcbddca0a5d452201c6c4b58f",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl3_4_line.cir",
+      "input_sha256": "91bae2fc54578dc91bf4e5dce2ea09d836a9f57c4d7a2275b759511a0f0922b6",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-ac-1.cir",
+      "input_sha256": "5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-dc-2.cir",
+      "input_sha256": "a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "input_sha256": "685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_source_profile"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-ac-2.cir",
+      "input_sha256": "52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/model/binning-1.cir",
+      "input_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-dc-1.cir",
+      "input_sha256": "4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transient/fourbitadder.cir",
+      "input_sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "node_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/func/func-1.cir",
+      "input_sha256": "d71ad18e517f889fe23b27ac7c3a154d222e12cae65707f26afe683f2f2540dd",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_expression"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/bsim1/test.cir",
+      "input_sha256": "8996a3843bbadf007ce16ceba67cbe6ec227b58389d715b5e325773175ff585d",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_mos1_profile"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/parser/xpressn-3.cir",
+      "input_sha256": "66b119475ae5e26105376826d692f20196a096710b9e80ac239d485d8b74d396",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "non_affine_behavior",
+        "unsupported_conditional_effect:set"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+      "input_sha256": "00b1f5d3d029bb3bfb0f03606e69c23f8d6b65d9199a182705cbcccf129e588e",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "node_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/parser/bxpressn-1.cir",
+      "input_sha256": "826cf97064ce16123a9bc7f4337ce28f0572ea4350160b7e698d937dceb9e201",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "node_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir",
+      "input_sha256": "5e174151c6fa51bbb7a4b9cf8058246aa28c407abf74e7a6208f64fb68c77790",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_nonlin_tran_option"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+      "input_sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "missing_parameter",
+        "current_control_not_voltage_branch"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/GLOBALNODE/global_hspice.cir",
+      "input_sha256": "005fda02a4cf66696b3e2fe79dff08fa8e3cde72b71dd4bf56526641cbc3ac0c",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "transient_step_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test4.cir",
+      "input_sha256": "540faeda82210a5a3dc899d6172b7e06381ac86d934938c76eb0f8edfad0a31b",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 180,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 180,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 180,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 180,
+              "failed": 43,
+              "maximum_absolute_error": 9.036687318391459E-09,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 180,
+              "failed": 0,
+              "maximum_absolute_error": 4.542833059381635E-09,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/TIA/TRAP/ABM/ddt.cir",
+      "input_sha256": "78177ad508e954a8bc756a049d6e07664b5f1bdb8866a59472e09c7021218705",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "non_affine_behavior"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+      "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unknown_parameter_override"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test1.cir",
+      "input_sha256": "207a301aa0fad3679b2722013e1ebd24baff4c72b312077a3d7e17cabcf2739f",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 360,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(b)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 360,
+              "failed": 120,
+              "maximum_absolute_error": 1.0584872536800484E-08,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 360,
+              "failed": 2,
+              "maximum_absolute_error": 5.28996490763497E-09,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 4.976247342820071E-12,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir",
+      "input_sha256": "b4c5533637c0c723c67749017aeba27e39e372c6680160e7848d909350667cbd",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+      "input_sha256": "88e8cf30340314591cd556aaef0da670eb7985f3df19adf0acfada5039871d86",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 360,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.891632073203172E-13,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.8758172638362162E-13,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.118388901524845E-15,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test5.cir",
+      "input_sha256": "94b69bf5051c9e3d23f9c2fd9dbdb2aa150ba48a94c76630cdce8f8ee5ecb8ba",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 450,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 450,
+              "failed": 69,
+              "maximum_absolute_error": 8.815420430051814E-09,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 3.511141890003819E-12,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 4.462450278221175E-09,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/COMPLEX_NUM/test2.cir",
+      "input_sha256": "d81c7d9e097154b286b29b076b80dea66c4be9857a6d3b7e8c56516310066e84",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "nonfinite_parameter"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+      "input_sha256": "a222d6b425c334c42ca1aa95980e45ddc550ff1f11c7c35edb3514a09f2aace2",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+      "input_sha256": "a788ea8138082465382a2432f7598550503293113cbe54f18723dd9c78fe5dad",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 6.350691825254828E-05,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 6.350691825254828E-05,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 10,
+              "maximum_absolute_error": 1.161559301541685E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+      "input_sha256": "cf6eb7353e1658cd862030699de169ffaa74e70ca6650437923baf3b8681c8b9",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 2.3185062757244376E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+      "input_sha256": "f4f5562a0fe15e870dd87a1719bdd6a90669815d8394a969fd691880f21f64b7",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 450,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 1.2410947564659358E-13,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 2.9306379362014914E-14,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 1.241566235766611E-13,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+      "input_sha256": "613cf39729fd6c8d37d6af9b338188facfa5f40a64d207d65f7d3eab1658c98d",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 3.3511192449916216E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+      "input_sha256": "ec927132b6f68ab8bfc2b17f025cbc140ba1c00d4a3baf1359ff210043afbfd1",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 2.1919073069777605E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test3.cir",
+      "input_sha256": "cd38c695fcaa2f2bb886acc53abe6b56d5c6b27c9d3f1f391372379e345bfcf8",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 420,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 420,
+              "failed": 120,
+              "maximum_absolute_error": 1.4437166778994978E-08,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 420,
+              "failed": 2,
+              "maximum_absolute_error": 7.210063726877393E-09,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+      "input_sha256": "ec7a3107f62845b76e6d7ee3f6d9a6ab8f312c2945dc5caecc1f0ef870612d13",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 360,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(b)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 7.743805623230246E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 3.2526065174565133E-18,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.9697238336418972E-22,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+      "input_sha256": "0275bdc4dcf683c3acb2c7a2504de75f5988cfaadc1a0438649f6c463d8a8b68",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 300,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 1.9504542973130048E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 6.645075115163657E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+      "input_sha256": "ccf5bbd48fd16c4641664ce7bab83112235f0d54e1fb2caaf6d742d331969056",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 53,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 53,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 53,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 53,
+              "failed": 10,
+              "maximum_absolute_error": 0.034886998296606464,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 53,
+              "failed": 10,
+              "maximum_absolute_error": 0.034886998296606464,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 53,
+              "failed": 16,
+              "maximum_absolute_error": 4.1322763922542166E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test10.cir",
+      "input_sha256": "f0d17bee3699c35bfbf31dec7d74cefdcf87967cda8f3c2014fce8046caa2996",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 420,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 1.872539971659818E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 3.893641051938568E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -106,7 +106,7 @@ pub fn configured_step(
     if circuit.elements.iter().any(|e| {
         matches!(
             e,
-            Element::Bsim330 { .. }
+            Element::Bsim482 { .. } | Element::Bsim330 { .. }
                 | Element::BsimSoiFdReference { .. }
                 | Element::Mos1Channel { .. }
                 | Element::Diode { .. }
@@ -175,7 +175,7 @@ fn nonlinear_trapezoidal(
     config: &TransientConfig, options: AuditOptions,
 ) -> SimResult<AuditReport> {
     if circuit.elements.iter().any(|e| matches!(e,
-        Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
+        Element::Bsim482{..}|Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
         return Ok(AuditReport { checks: vec![Check::not_checked(
             "independent_physical_audit", "", "native nonlinear trapezoidal charge audit is unavailable")] });
     }

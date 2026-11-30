@@ -1,0 +1,45 @@
+use circuit_simulator::{api,error::ErrorCode};
+fn request()->api::Request{serde_json::from_value(serde_json::json!({"schema_version":"1","case_id":"bsim482-full-gate","backend":"lu","circuit":{"nodes":["0","d","g","m#gate"],"elements":[{"kind":"voltage","id":"vd","p":1,"n":0,"volts":1.0},{"kind":"voltage","id":"vg","p":2,"n":0,"volts":1.0},{"kind":"bsim482","id":"m","p":1,"n":0,"gate":2,"bulk":0,"internal_nodes":[3],"model":{"polarity":1,"temperature_celsius":27.0,"gmin_siemens":1e-12,"model_parameters":{"version":4.82,"rgatemod":1.0},"instance_parameters":{"w":1e-5,"l":1e-6},"internal_node_names":["gate"]}}]},"analysis":{"kind":"operating_point"}})).unwrap()}
+#[test]
+#[ignore="requires trusted BSIM4 provider"]
+fn actual_rust_newton_solves_the_internal_gate_and_audits_all_nodes(){
+    let result=api::run(&request()).unwrap();assert!(!result.consistency.has_failures());
+    assert!((result.samples[0].values[2]-1.).abs()<1e-6);
+}
+#[test]
+fn collapsed_internal_nodes_are_invalid_before_provider_dispatch(){
+    let mut r=request();if let circuit_simulator::circuit::Element::Bsim482{internal_nodes,..}=&mut r.circuit.elements[2]{internal_nodes[0]=circuit_simulator::ids::NodeId(2);}
+    assert_eq!(r.circuit.validate().unwrap_err().code,ErrorCode::InvalidInput);
+}
+#[test]
+#[ignore="requires trusted BSIM4 provider"]
+fn ac_is_explicitly_refused_not_zero_charge(){let mut r=request();r.analysis=api::Analysis::Ac{frequencies_hz:vec![1.],source_phasors:vec![]};assert_eq!(api::run(&r).unwrap_err().code,ErrorCode::Unsupported);}
+#[test]
+fn public_dynamic_audits_do_not_claim_missing_bsim482_charge() {
+    use circuit_simulator::{audit,ac::AcSample,configured::{Method,TransientConfig},transient::Sample};
+    let r=request();
+    let config=TransientConfig{method:Method::Trapezoidal,..Default::default()};
+    let before=Sample{time_s:0.,values:vec![0.;5]};
+    let after=Sample{time_s:1e-6,values:vec![0.;5]};
+    let report=audit::configured_step(&r.circuit,&before,&after,&config,Default::default()).unwrap();
+    assert!(report.checks.iter().all(|c|c.status==audit::CheckStatus::NotChecked));
+    let ac=AcSample{frequency_hz:1.,values:(0..5).map(|_|circuit_simulator::ac::ComplexValue{real:0.,imag:0.}).collect()};
+    let report=audit::ac(&r.circuit,&ac,&[],Default::default()).unwrap();
+    assert!(report.checks.iter().all(|c|c.status==audit::CheckStatus::NotChecked));
+}
+#[test]
+#[ignore="requires trusted BSIM4 provider"]
+fn seeded_full_node_biases_preserve_physical_audits_and_forced_terminals(){
+    use proptest::{prelude::*,test_runner::{Config,RngSeed,TestRunner}};
+    let mut runner=TestRunner::new(Config{cases:32,rng_seed:RngSeed::Fixed(2026113017),failure_persistence:None,..Default::default()});
+    runner.run(&(0.01f64..1.2,0.01f64..1.2),|(drain,gate)|{
+        let mut r=request();
+        if let circuit_simulator::circuit::Element::Voltage{volts,..}=&mut r.circuit.elements[0]{*volts=drain;}
+        if let circuit_simulator::circuit::Element::Voltage{volts,..}=&mut r.circuit.elements[1]{*volts=gate;}
+        let result=api::run(&r).unwrap();
+        prop_assert!(!result.consistency.has_failures());
+        prop_assert!((result.samples[0].values[0]-drain).abs()<1e-8);
+        prop_assert!((result.samples[0].values[1]-gate).abs()<1e-8);
+        Ok(())
+    }).unwrap();
+}
