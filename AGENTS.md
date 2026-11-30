@@ -112,3 +112,5 @@ suite inclusion. Frozen4411 outcomes/index counts are unchanged by this work.
 
 - For GPU homogeneous-row failures, inspect the original matrix and exact dependency implications. A tiny normal residual in a zero-RHS row can still have backward error one; do not relax that gate or discard tiny coefficients. Keep all original rows checked after exact-zero propagation.
 - Keep related Intel regression cases inside one process-scoped OpenCL session and shut it down once. Do not assume that reinitialization after shutdown is qualified; retain interrupted lifecycle attempts separately from numerical evidence.
+
+- Pin both source version and selected nonlinear algorithm before implementing a tolerance name. A manual norm label can differ from a selected normal-convergence predicate, and strict versus inclusive comparisons need representable-boundary witnesses. Do not replace unweighted raw residual bounds with current-only or row-scaled tolerances.

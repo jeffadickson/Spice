@@ -1,0 +1,51 @@
+[DOCUMENT]
+TITLE: Planned transient raw residual safety bound
+
+[REQUIREMENT]
+UID: NUM-TRANSIENT-RHSTOL-001
+STATUS: Draft
+TITLE: Apply an optional raw infinity-residual bound without relaxing physical floors
+STATEMENT: >>>
+An explicitly requested transient raw residual safety tolerance shall be finite
+and positive. Every accepted transient trial shall satisfy a strict infinity
+norm bound on the complete, directly assembled physical MNA residual in addition
+to existing voltage/current scaled residual, update, storage and independent
+audit requirements. The optional bound shall not alter initial operating-point
+policy, linear backend selection or default behavior when absent. Linear,
+backward-Euler, trapezoidal, adaptive half-step and restart paths shall enforce
+the same requested bound before committing a candidate. Failure shall preserve
+committed history and shall not publish a violating trial as accepted. The
+effective bound and its unweighted norm convention shall remain observable.
+<<<
+COMMENT: >>>
+PLANNED, NOT IMPLEMENTED. Raw MNA rows can have different physical dimensions;
+this compatibility scalar is not an amperes-only tolerance. This bounded policy
+does not adopt all Xyce defaults, alternate solver algorithms or its transient
+machine-precision shortcut. Source decision, implementation graph, isolated
+future tests and primary references: nonlin-tran-rhstol-plan.md.
+Review evidence: ../evidence/nonlin-tran-rhstol-plan.json. No requirement closure,
+new simulation agreement or current runtime behavior is implied by this draft.
+<<<
+
+[REQUIREMENT]
+UID: FRONTEND-NONLIN-TRAN-RHSTOL-001
+STATUS: Draft
+TITLE: Bind a whole root nonlinear-transient RHSTOL declaration through typed metadata
+STATEMENT: >>>
+Requested-analysis preparation shall extract a supported whole root NONLIN-TRAN
+or NONLIN-TRANSIENT RHSTOL option through the existing generated parse tree and
+evaluate its value in the root parameter environment. It shall bind the value
+to transient trial safety policy, with an explicit observation of the norm and
+retained stricter physical policies. Duplicates, invalid values, unsupported
+companions, non-root declarations and programs without a transient analysis
+shall be refused atomically. Recognition shall not enable other nonlinear
+solver controls or count as simulation support before runtime verification.
+<<<
+COMMENT: >>>
+PLANNED, NOT IMPLEMENTED. Proposed producer/adapter/consumer trace and required
+negative tests are in nonlin-tran-rhstol-plan.md. The original fifty-deck cohort
+remains one agreeing original with 49 open. Forty-three inputs contain RHSTOL;
+33 were reached first barriers in the prior replay. Neither number is a count
+of decks newly running or agreeing. Exact input hashes were rechecked in the
+review evidence. Additional model/controller barriers can remain after binding.
+<<<

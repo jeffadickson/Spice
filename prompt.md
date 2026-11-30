@@ -1,3 +1,25 @@
+# RHSTOL source decision and next implementation — 2026-11-30
+
+Read docs/nonlin-tran-rhstol-plan.md/.sdoc, evidence/nonlin-tran-rhstol-plan.json
+and docs/superpowers/plans/2026-11-30-nonlin-tran-rhstol.md. Research is complete;
+next work should implement that vertical slice, not repeat the source scout.
+NO OPTION SUPPORT WAS ADDED. Product/runtime remains the bbf1b6e checkpoint.
+At pinned Xyce369a7be860d0d55b147d7fe5defd47c992439859, the unmasked NOX normal
+predicate uses strict infinity residual and weighted-update checks, despite the
+older reference table's two-norm label. The alternate damped path is inclusive;
+tiny-residual shortcuts are separate. RSpice29c28a0 source agrees with strict
+infinity for its Xyce transient branch. Full sources/hashes and four binary64
+predicate witnesses are at E:/Artifacts/Spice-rhstol-contract-20261130T040638Z.
+All fifty corpus hashes rechecked;43 contain RHSTOL,33 were prior first barriers.
+Neither is a new-agreement count. The cohort stays1/50agreeing,49open, issue68.
+Draft NUM-TRANSIENT-RHSTOL-001 and FRONTEND-NONLIN-TRAN-RHSTOL-001 define an
+additional raw safety bound, preserving stricter physical floors and initial
+bias isolation. Trace linear/nonlinear, BE/TRAP, adaptive coarse/fine/restarts,
+request/result/client/preparation and evidence consumers before enabling cards.
+No product tests/mutations/coverage/timings were rerun for this documentation
+checkpoint. Real StrictDoc159docs719UIDs passed. Intel5889 remains qualified
+only for the bounded profiles below; frozen mutation index475/209 unchanged.
+
 # Intel exact-zero checkpoint — 2026-11-30
 
 Read docs/intel-homogeneous-zero.md/.sdoc and evidence/intel-homogeneous-zero.json.

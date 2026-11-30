@@ -1,0 +1,104 @@
+{
+  "state": "source_review_and_plan_only",
+  "product_source_base": "bbf1b6e26043cdb4190dc8ed476e7b940ec54cb6",
+  "production_code_changed": false,
+  "option_implemented": false,
+  "raw_root": "E:\\Artifacts\\Spice-rhstol-contract-20261130T040638Z",
+  "xyce_source_pin": "369a7be860d0d55b147d7fe5defd47c992439859",
+  "xyce_reference_hashes": {
+    "N_NLS_NOX_XyceTests.C": "686f15de82b9a70ef01a8ca722c6a6880d1c16aa1288899f6a184b757a4c4595",
+    "N_NLS_DampedNewton.C": "042069befaced4925dcdf3195066f3f2714573c3e6be16171416a7e1fa3d2a5e",
+    "N_NLS_NOX_ParameterSet.C": "faa55618ca79cb81a46a0de9e6a486e0950b89694bdcf485ef57244b0623d54d"
+  },
+  "references": [
+    "https://xyce.sandia.gov/files/xyce/Xyce_Reference_Guide_7.7.pdf",
+    "https://github.com/Xyce/Xyce/blob/369a7be860d0d55b147d7fe5defd47c992439859/src/NonlinearSolverPKG/N_NLS_NOX_XyceTests.C#L425",
+    "https://github.com/Xyce/Xyce/blob/369a7be860d0d55b147d7fe5defd47c992439859/src/NonlinearSolverPKG/N_NLS_DampedNewton.C#L1313"
+  ],
+  "rspice": {
+    "dirty": [],
+    "residual_source_sha256": "18708b156df3e60a07ccfcad4ce7abdb6cfec2a2109fa34323d5d13951af75c8",
+    "pin": "29c28a022625fd7cc2c56ead1cce2d3066663074"
+  },
+  "decision": "Propose strict raw infinity residual safety bound alongside existing scaled/update/physical checks; no full Xyce algorithm/default/shortcut equivalence claim",
+  "arithmetic_witnesses": [
+    {
+      "two_norm": 0.01131370849898476,
+      "strict_two_accept": false,
+      "bound": 0.01,
+      "inclusive_max_accept": true,
+      "case": "infinity_vs_two_norm",
+      "infinity_norm": 0.008,
+      "residual": [
+        0.008,
+        0.008
+      ],
+      "strict_max_accept": true
+    },
+    {
+      "two_norm": 0.01,
+      "strict_two_accept": false,
+      "bound": 0.01,
+      "inclusive_max_accept": true,
+      "case": "exact_bound",
+      "infinity_norm": 0.01,
+      "residual": [
+        0.01,
+        0.0
+      ],
+      "strict_max_accept": false
+    },
+    {
+      "two_norm": 0.009999999999999998,
+      "strict_two_accept": true,
+      "bound": 0.01,
+      "inclusive_max_accept": true,
+      "case": "just_below",
+      "infinity_norm": 0.009999999999999998,
+      "residual": [
+        0.009999999999999998,
+        0.0
+      ],
+      "strict_max_accept": true
+    },
+    {
+      "two_norm": 0.010000000000000002,
+      "strict_two_accept": false,
+      "bound": 0.01,
+      "inclusive_max_accept": false,
+      "case": "just_above",
+      "infinity_norm": 0.010000000000000002,
+      "residual": [
+        0.010000000000000002,
+        0.0
+      ],
+      "strict_max_accept": false
+    }
+  ],
+  "arithmetic_runtime": ".NET 10.0.14",
+  "corpus": {
+    "verified_unchanged_inputs": 50,
+    "cohort_remaining": 49,
+    "inputs_containing_rhstol": 43,
+    "new_agreeing_this_checkpoint": 0,
+    "cohort_agreeing": 1,
+    "previous_reached_first_barriers": 33
+  },
+  "verification": {
+    "scope": "Pinned source inspection and four deterministic binary64 arithmetic witnesses; not simulator execution or feature tests",
+    "mutations": "Not run; frozen review index unchanged",
+    "fuzz_properties": "Not run",
+    "timings": "No new simulator timing samples",
+    "simulation_tests": "Not rerun",
+    "code_coverage": "No production code changed; witness arithmetic uninstrumented",
+    "strictdoc": {
+      "documents": 159,
+      "unique_uids": 719,
+      "parse": "real SDReader, all documents, duplicate UID check"
+    }
+  },
+  "requirements": [
+    "NUM-TRANSIENT-RHSTOL-001",
+    "FRONTEND-NONLIN-TRAN-RHSTOL-001"
+  ]
+}
