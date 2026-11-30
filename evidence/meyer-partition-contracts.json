@@ -1,0 +1,44 @@
+{
+  "source_base": "8c79861e2d168e130300944fab47c0f6dfc1aa55",
+  "raw_artifacts": "E:/Artifacts/Spice-meyer-partition-20261130T000442Z",
+  "mutation": {
+    "missed": 2,
+    "unviable": 0,
+    "caught": 15,
+    "missed_disposition": "Scoped numerical equivalence review; native Missed retained; not formal IEEE proof",
+    "timeouts": 0,
+    "selected": 17
+  },
+  "tests": {
+    "standalone_passed": 6,
+    "standalone_repeats_aggregate": true,
+    "property_seed": 2026112915,
+    "aggregate_ignored": 7,
+    "aggregate_passed": 796,
+    "library_passed": 63
+  },
+  "coverage": {
+    "branch": null,
+    "line_percent": 43.26,
+    "file": "src/mos1.rs",
+    "helper": "Unmeasured",
+    "covered_lines": 61,
+    "total_lines": 141
+  },
+  "authored_oracles": {
+    "intel_rejected": 4,
+    "lu_agreed": 8,
+    "intel_agreed": 4,
+    "faer_agreed": 8,
+    "native_capacitance_checks": 96,
+    "fixtures": 8,
+    "native_capacitance_failures": 0,
+    "rspice_upstream_comparisons_passed": 8
+  },
+  "intel_gate": {
+    "exit_code": 0,
+    "scope": "Sixteen routine circuit/provider tests; separate from four newly rejected strong-inversion AC requests"
+  },
+  "original_deck_gain": 0,
+  "production_code_changes": false
+}

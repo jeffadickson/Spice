@@ -1,0 +1,33 @@
+[DOCUMENT]
+TITLE: Independent MOS1 Meyer partition contracts
+
+[REQUIREMENT]
+UID: SEMI-MOS1-PARTITION-001
+STATUS: Draft
+TITLE: Qualify partition regions, polarity, source orientation and admission
+STATEMENT: >>>
+For positive effective oxide capacitance, the MOS1 Meyer law shall return
+finite nonnegative gate-source, gate-drain and gate-bulk incremental
+capacitances for admitted finite biases. It shall implement the Berkeley
+accumulation, depletion, weak-inversion, triode and saturation branches,
+including the 25 mV saturation-voltage floor. Body bias shall use the effective
+source. Reversing the effective source shall exchange the physical gate-source
+and gate-drain capacitances. Invalid nonfinite biases and nonrepresentable
+voltage differences in the active law shall refuse rather than publish values.
+The zero-oxide static profile shall retain zero intrinsic capacitance.
+<<<
+COMMENT: >>>
+Inferred bounded law-verification requirement, not global charge/energy or
+semiconductor-family closure. Implementation: src/mos1.rs, unchanged.
+Verification: tests/meyer_partition_contracts.rs and its aggregate inclusion;
+evaluation/CheckMeyerPartition.cs, using independent closed/polynomial values
+and actual ngspice AC source currents. Evidence:
+evidence/meyer-partition-contracts.json; docs/meyer-partition-contracts.md.
+Both CPU providers agree on eight authored NMOS/PMOS and source-orientation
+profiles. Intel weak-inversion profiles agree; four strong-inversion profiles
+refuse at the existing numerical gate. An external provider failure shall
+not be reclassified as agreement or repaired by weakening the bounds.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SEMI-MOS1-MEYER-001

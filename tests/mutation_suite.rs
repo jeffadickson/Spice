@@ -262,3 +262,6 @@ mod suite_periodic_waveform_contracts;
 
 #[path = "meyer_companion_contracts.rs"]
 mod suite_meyer_companion_contracts;
+
+#[path = "meyer_partition_contracts.rs"]
+mod suite_meyer_partition_contracts;
