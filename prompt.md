@@ -1,3 +1,45 @@
+# Current affine-function checkpoint — 2026-11-30
+
+Supersedes prior counts/NEXT: full frozen50Faer replay completes565.938s with
+18execute,13agree,5executed-unqualified,32requested refusals;37remain open.
+Content provenance is valid with no changed paths. Read
+[bounded evidence](evidence/affine-runtime-functions-20261130.json) and
+[function contracts](docs/affine-runtime-functions.md).
+One new unchanged original regression/func/func-1.cir agrees onLU/Faer/Intel:
+requestedOP, all68root voltage/branch-current observables, no exclusions.
+RSpice fresh-ngspice upstream comparison also passes0mismatches. Conditional
+console loops remain separately omitted by our ordinary-analysis profile.
+Thirteen is cumulative, not12plus13; authored/refined fixtures earn no gain.
+
+DONE: preparation-only generated-ANTLR affine function expansion, numeric
+formals separate from literal v()/i() names, definition function lookup separate
+from actual caller numeric frame, scalar short-circuiting and bound-aware
+runtime-like formal names. Expanded origins conservatively identify the whole
+original call expression. Existing single-control nonlinear dispatch preserved.
+Three automated review findings have regressions and causal fault witnesses.
+24focused tests,64FsCheck cases(replay8121,2026113027),1419frontend pass/47skip,
+563syntax pass/1skip. Coverlet25106/31163lines8263/12225branches, separate syntax
+7543/11760lines2913/5438branches; not additive. Helper108/108lines120/140branches.
+170StrictDoc documents/750IDs/423parents parse. FourPester admission tests pass.
+Stryker5instrumentation rolls back the owner: no score, not proof of220bad
+production mutants. Three explicit named binding/namespace fault replays catch
+intended tests after24passing baseline cases; private source restored.
+Authored OP/AC/transient agrees onFaer/Intel,6signals/81native transient points.
+16routineIntel and independentFP64 gates pass. No fullGPU/SPICE/Linux claim.
+
+Raw E:/Artifacts/Spice-runtime-functions-20261130T224352Z. Full replay MUST set
+SPICE_BSIM482_HOST to the pinned compatibility DLL and a valid E: model-log root;
+an earlier unconfigured report retained unavailable model evidence, not regressions.
+Tested tree was modified relative to parent24f72a0; content hashes, not a false
+clean-tree assertion, bind the new checkpoint. Current native engine is reused.
+Post-replay public workflow median206.13ms, prepared child46.30ms,RSpice83.85ms,
+ngspice complete original program42.76ms. Unequal scopes, no release speed claim.
+Next inspect common requested TF/SENS wiring and control plot contexts: existing
+TransferFunctionSelection/SensitivitySelection helpers already exist, so reuse
+and qualify them rather than rebuilding. VBIC/transmission and five stock-default
+numerical gaps remain. Preserve main/CI and the frozen4411mutation epoch.
+
+--- Previous checkpoints retained as history ---
 # Current resistor-current checkpoint — 2026-11-30
 
 Supersedes previous NEXT/counts: frozen50stock-ngspice-default replay completes

@@ -41,15 +41,18 @@ public static class AffineVoltageExpressionEvaluator
         if(syntax.Text.Length>4096)return Failure("expression_budget");
         var validation=ParameterEvaluator.EvaluateValue(catalog,environment,new("0",syntax.Range));
         if(validation.Value==null)return new(null,validation.Diagnostics);
+        var expansion=AffineFunctionExpansion.Expand(catalog,environment,syntax);
+        if(expansion.Error is {} error)return Failure(error);
+        var expressionText=expansion.Text;
         const string prefix="Affine expression\n.param __affine={";
-        var text=prefix+syntax.Text+"}\n.end\n";
+        var text=prefix+expressionText+"}\n.end\n";
         if(DeckParser.Parse(text).Status!="accepted_structure")return Failure("unsupported_behavior_expression");
         var lexer=new SpiceLexer(new AntlrInputStream(text));lexer.RemoveErrorListeners();
         var parser=new SpiceParser(new CommonTokenStream(lexer));parser.RemoveErrorListeners();
         var deck=parser.deck();
         if(deck.statement().Length!=2||deck.statement(0).paramCard()?.assignment().Length!=1)return Failure("unsupported_behavior_expression");
         var expression=deck.statement(0).paramCard().assignment(0).value()?.expression();
-        if(expression==null||expression.Start.StartIndex!=prefix.Length||expression.Stop.StopIndex!=prefix.Length+syntax.Text.Length-1)return Failure("unsupported_behavior_expression");
+        if(expression==null||expression.Start.StartIndex!=prefix.Length||expression.Stop.StopIndex!=prefix.Length+expressionText.Length-1)return Failure("unsupported_behavior_expression");
         var positions=new DeckParser.PhysicalPositions(syntax.Text);
         var visited=0;
         try
@@ -149,6 +152,7 @@ public static class AffineVoltageExpressionEvaluator
         SourceSyntax Capture(ParserRuleContext node)
         {
             var start=node.Start.StartIndex-prefix.Length;var length=node.Stop.StopIndex-node.Start.StartIndex+1;
+            if(expansion.Expanded)return new(expressionText.Substring(start,length),syntax.Range);
             // Reuse the deck physical-offset map: ANTLR itself counts LF only.
             var (localLine,localColumn)=positions.At(start);
             var line=syntax.Range.Line+localLine-1;

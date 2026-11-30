@@ -1,3 +1,17 @@
+# Current additional-fifty status: 13 agree, 37 remain
+
+Complete full50Faer replay:18execute,13agree,5unqualified,32requested preparation
+refusals, valid unchanged source-content provenance. Affine physical-probe
+functions add original regression/func/func-1.cir: requestedOP with68mapped
+observables agrees onLU/Faer/Intel, and RSpice reports0upstream mismatches.
+This is individual-analysis agreement, not whole control-program parity.
+See [evidence](../evidence/affine-runtime-functions-20261130.json) and
+[requirements/implementation](affine-runtime-functions.md).
+Authored OP/AC/transient checks add evidence, never original-deck gains.
+
+![Current additional-fifty burndown](assessments/blocked-fifty-20261130.svg)
+
+Earlier checkpoints below are history.
 # Current stock-ngspice-default status:12agree,38remain
 
 Full50 replay:17execute,12agree,5unqualified,33refused. Physical resistor-current

@@ -1,0 +1,13 @@
+Affine function probes with colliding scalar formal names
+.func voltage(p) '2*v(p)+p'
+.func current(vp) 'vp+1000*i(vp)'
+vp p 0 DC 2 AC 1 PULSE(0 2 0 1u 1u 4u 10u)
+Rin p 0 1k
+Bvoltage out 0 V='voltage(3)'
+Bcurrent sense 0 V='current(17)'
+Rout out 0 1k
+Rsense sense 0 1k
+.op
+.ac lin 3 100 1000
+.tran 1u 20u
+.end

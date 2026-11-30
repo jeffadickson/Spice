@@ -157,6 +157,14 @@ public static class ParameterEvaluator
         return new(result,[]){Catalog=catalog,ScopeId=scopeId,Environments=environments};
     }
     private static ParameterEvaluation Failure(string code,string name,SourceRange range)=>new(Empty,[new(code,name,range)]);
+    // Macro expansion needs independent namespaces: free scalar values come
+    // from the actual caller frame, while function names use the definition's
+    // lexical scope. Reuse the same evaluator and its short-circuit/budget laws.
+    internal static ScalarEvaluation EvaluateMacroScalar(DeclarationCatalog catalog,ParameterEvaluation environment,SourceSyntax syntax,int functionScope,IReadOnlyDictionary<string,double> bindings)
+    {
+        try{return new(Expression(syntax.Text,name=>bindings.TryGetValue(name,out var bound)?bound:environment.Values.TryGetValue(name,out var value)?value:throw new EvaluationFailure("missing_parameter",name),catalog,functionScope),[]);}
+        catch(EvaluationFailure e){return new(null,[new(e.Code,e.Name??"",syntax.Range)]);}
+    }
     private sealed class EvaluationFailure(string code,string? name=null):Exception(code)
     {internal string Code{get;}=code;internal string? Name{get;}=name;internal SourceRange? Range{get;set;}}
 

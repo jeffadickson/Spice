@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" role="img" aria-label="Selected50 deck qualification:9agree,5execute unqualified,36refused"><rect width="1000" height="250" fill="#101827"/><g fill="#e5e7eb" font-family="sans-serif"><text x="30" y="40" font-size="24">Selected50 original decks — native execution</text><text x="30" y="76" font-size="18">9 agree · 5 execute but remain unqualified · 36 refused</text><rect x="30" y="103" width="162" height="42" fill="#22c55e"/><rect x="192" y="103" width="90" height="42" fill="#f59e0b"/><rect x="282" y="103" width="648" height="42" fill="#64748b"/><text x="30" y="177" font-size="15">14 execute;41 still open. Nine BSIM4 originals agree on LU and Faer.</text><text x="30" y="209" font-size="13">Faer: full replay + matched complete tail; raw budget exhaustion retained. DC-only model scope.</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
+<title id="title">Additional fifty original decks: thirteen agree</title>
+<desc id="desc">November30:18execute,13agree,5unqualified,32requested refusals,37remaining. Individual requested analyses only.</desc>
+<rect width="720" height="220" fill="#f5f7fa"/>
+<g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">13 agreeing · 37 remaining · 18 execute</text>
+<rect x="24" y="92" width="660" height="30" rx="4" fill="#d7dfe8"/><rect x="24" y="92" width="171.6" height="30" rx="4" fill="#287c58"/>
+<rect x="195.6" y="92" width="66" height="30" fill="#d59d29"/>
+<text x="24" y="153" font-size="14">0 → 5 → 9 → 10 → 11 → 12 → 13 · affine probe functions</text>
+<text x="24" y="177" font-size="13">32 requested refusals · 5 numerical/unqualified results · no projection</text>
+<text x="24" y="201" font-size="12">Green: agrees · amber: executes but unqualified · gray: refused</text></g></svg>

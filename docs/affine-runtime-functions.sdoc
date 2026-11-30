@@ -1,0 +1,59 @@
+[DOCUMENT]
+TITLE: Affine behavioral functions with physical probes
+
+[REQUIREMENT]
+UID: PREP-AFFINE-FUNCTION-001
+STATUS: Draft
+TITLE: Keep scalar formals separate from physical probe identifiers
+STATEMENT: >>>
+Behavioral affine preparation shall expand visible .func declarations whose
+actual arguments evaluate to finite scalar values. Scalar formals shall bind
+numeric values with preserved precedence. Literal identifiers in v(node),
+v(positive,negative) and i(branch) shall remain physical identifiers even when
+they have the same spelling as a formal. Existing voltage/current affine laws,
+controller validation, polarity and mixed-law restrictions shall still apply.
+<<<
+COMMENT: >>>
+Implementation: AffineFunctionExpansion, AffineVoltageExpressionEvaluator and
+existing BehavioralSourceLowering. Reuses generated ANTLR syntax and immutable
+declaration metadata, not a handwritten parser or a numerical runtime macro.
+Verification: RuntimeFunctionTests and original regression/func/func-1.cir.
+Requested-analysis agreement does not establish full control-program execution.
+<<<
+
+[REQUIREMENT]
+UID: PREP-AFFINE-FUNCTION-002
+STATUS: Draft
+TITLE: Preserve scalar evaluation and definition lookup semantics
+STATEMENT: >>>
+Nested function lookup shall use the defining lexical scope, while free numeric
+values shall retain the actual caller-frame values and formal binding chain.
+Probe-free scalar subtrees shall reuse the scalar evaluator, including inactive
+branch short-circuit behavior. Runtime-like names used as numeric formals shall
+not become time/frequency variables. Runtime conditional branches shall remain
+structurally refused even if an apparent constant condition would hide a probe.
+<<<
+COMMENT: >>>
+Verification includes a root builtin shadowed in a child scope, actual instance
+overrides, inactive recursive scalar branches, and time/temper/hertz formals.
+Existing requested single-control nonlinear function dispatch remains separate
+and shall not regress when the new affine adapter refuses runtime arguments.
+<<<
+
+[REQUIREMENT]
+UID: PREP-AFFINE-FUNCTION-003
+STATUS: Draft
+TITLE: Bound expansion and retain honest physical origins
+STATEMENT: >>>
+Expansion shall be preparation-only, atomic and bounded by 4096 expanded
+characters, 8192 visited scan/render nodes, 64 tree levels and 32 active runtime
+macro expansions, alongside the existing scalar and affine limits. Duplicate
+definitions/formals, invalid arity, malformed syntax and unresolved scalar values
+shall refuse without partial coefficients. Expanded terms and diagnostics shall
+refer conservatively to the original call expression's physical source range,
+never fabricated offsets into generated text or a different declaration.
+<<<
+COMMENT: >>>
+These are bounded-profile limits, not arbitrary macro or full SPICE support.
+Verification/evidence: RuntimeFunctionTests and evidence/affine-runtime-functions-20261130.json.
+<<<

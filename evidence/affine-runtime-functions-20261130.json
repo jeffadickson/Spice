@@ -1,0 +1,695 @@
+{
+  "reproduction": {
+    "SPICE_BSIM482_HOST": "E:/Artifacts/Spice-model-binning-20261130T193912Z/provider/code/spice_bsim4_ngspice47.dll",
+    "arguments": "checkout corpus engine ngspice inventory fresh-E-output 900 faer 100000",
+    "SPICE_BSIM482_LOG_ROOT": "fresh existing E: model log directory",
+    "runner": "scripts/Run-RequestedCorpus.cs",
+    "faults": "scripts/Test-AffineFunctionFaults.ps1 -PrivateRoot <isolated E: snapshot with only RuntimeFunctionTests compiled> -Output <fresh E: output>",
+    "inventory": "compat/ngspice/blocked-fifty-20261130-inventory.json"
+  },
+  "authored_intel": {
+    "path": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\authored-intel\\summary.json",
+    "changed_paths": [],
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "provenance_valid": true,
+    "source_commit": "24f72a0ffc38ba7684f09ffe96d6ea1c6f41e21b",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "sha256": "12f85ad984c5c13eb349c7469af94019d691af83c0e76c4b115f527c286feda8",
+    "state": "completed_with_results",
+    "elapsed_seconds": 27.153312
+  },
+  "original_lu": {
+    "path": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\original-lu\\summary.json",
+    "changed_paths": [],
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "provenance_valid": true,
+    "source_commit": "24f72a0ffc38ba7684f09ffe96d6ea1c6f41e21b",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "sha256": "be51287020dfe077beb405c7e2fc31937fe295d09183b73c0d792e45d1d7fe3f",
+    "state": "completed_with_results",
+    "elapsed_seconds": 3.2556202
+  },
+  "requirements": [
+    "PREP-AFFINE-FUNCTION-001",
+    "PREP-AFFINE-FUNCTION-002",
+    "PREP-AFFINE-FUNCTION-003"
+  ],
+  "timings": {
+    "public_workflow_median_ms": 206.1309,
+    "repetitions": 3,
+    "limits": [
+      "Unequal scopes, ambient load uncontrolled, reused Debug native/core executables: no release or universal speed ranking. Public workflow remains slower here.",
+      "RAW-based timing helper cannot qualify the original program because its control quit suppresses batch RAW; null median retained. Separate complete-program timing validates15 original checks."
+    ],
+    "public_workflow_warmups": 3,
+    "rspice_parse_and_child_median_ms": 83.8541,
+    "ngspice_complete_program_median_ms": 42.7622,
+    "prepared_child_median_ms": 46.2998,
+    "ngspice_original_checks": "All15pass, exit0, warmup plus3samples"
+  },
+  "source_dirty": true,
+  "original_intel": {
+    "path": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\original-intel\\summary.json",
+    "changed_paths": [],
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "provenance_valid": true,
+    "source_commit": "24f72a0ffc38ba7684f09ffe96d6ea1c6f41e21b",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "sha256": "f427aebc0cad6b66ed0fb15d1177ec67282495dd64d17abeb55d7829b8c1666f",
+    "state": "completed_with_results",
+    "elapsed_seconds": 11.4251413
+  },
+  "raw_root": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z",
+  "property": {
+    "cases": 64,
+    "tool": "FsCheck3.5.0",
+    "replay": "8121,2026113027"
+  },
+  "rspice_original": {
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "runner_unchanged": true,
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rows": [
+      {
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "source_unchanged": true,
+        "path": "tests/ngspice/regression/func/func-1.cir",
+        "error": null,
+        "mismatches": 0,
+        "scope": "ngspice",
+        "state": "passed_upstream_comparison",
+        "process_elapsed_seconds": 0.3465001,
+        "upstream_pass": true,
+        "input_sha256": "d71ad18e517f889fe23b27ac7c3a154d222e12cae65707f26afe683f2f2540dd",
+        "analysis": "DC OP",
+        "reference": "fresh ngspice, original numerical controls; no grid locking"
+      }
+    ],
+    "limits": [
+      "Reused pinned-reference executable, not a fresh clean-build attestation.",
+      "Upstream comparator semantics and signal/analysis coverage remain distinct from our full mapped-observer comparator.",
+      "Elapsed includes fresh ngspice reference generation/comparison, so it is not a RSpice solver speed benchmark.",
+      "Skip, expected-unsupported and smoke results are never numerical agreement."
+    ]
+  },
+  "authored": {
+    "excluded_samples": 0,
+    "counted_as_original_gain": false,
+    "analyses": [
+      "op",
+      "ac",
+      "tran"
+    ],
+    "native_transient_points": 81,
+    "path": "examples/qualification/affine-runtime-functions.cir",
+    "observables_per_analysis": 6
+  },
+  "cohort": {
+    "new_this_checkpoint": 1,
+    "requested_refused": 32,
+    "executed": 18,
+    "agreed": 13,
+    "executed_unqualified": 5,
+    "remaining": 37,
+    "total": 50,
+    "scope": "Unchanged frozen50stock-ngspice-default individual requested analyses, not complete control/output-program or Xyce conformance"
+  },
+  "source_base_commit": "24f72a0ffc38ba7684f09ffe96d6ea1c6f41e21b",
+  "intel_gates": {
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+    "seed": 18117,
+    "exit": 0,
+    "independent_fp64": "passed value/corruption/NaN/shape",
+    "device": "Intel UHD Graphics630",
+    "tests": 16
+  },
+  "limits": [
+    "37originals remain open:5execute-unqualified,32requested preparation refusals.",
+    "No long standalone fuzz run, formal proof, Linux/fullGPU/fullSPICE qualification. Native/provider/GPU/PowerShell coverage remains unmeasured.",
+    "Preliminary red/dispatch regressions, interrupted replay, missing-model-provider replay and failed GrammarOutput argument setup remain raw and are not promoted to final success."
+  ],
+  "review": {
+    "kind": "Automated read-only agent review, not external human expert review",
+    "fixed_witnesses": [
+      "Scalar inactive recursive branch",
+      "Definition function scope versus caller values",
+      "Runtime-like numeric formals"
+    ],
+    "verification": "Witness tests and3named causal fault replays pass their expected outcomes"
+  },
+  "tool_versions": {
+    "powershell": "7.6.9",
+    "sdk": "11.0.100"
+  },
+  "original": {
+    "maximum_absolute_error": 0,
+    "control": "Conditional reporting loops remain separately omitted; no whole-program parity claim",
+    "observables": 68,
+    "excluded_samples": 0,
+    "analyses": [
+      "op"
+    ],
+    "path": "tests/ngspice/regression/func/func-1.cir",
+    "sha256": "d71ad18e517f889fe23b27ac7c3a154d222e12cae65707f26afe683f2f2540dd"
+  },
+  "authored_faer": {
+    "path": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\authored-faer\\summary.json",
+    "changed_paths": [],
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "provenance_valid": true,
+    "source_commit": "24f72a0ffc38ba7684f09ffe96d6ea1c6f41e21b",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "sha256": "d5d7d032c12d63d07dc8457bc63a32983b49dbd59c4290112f20d8698a0f913a",
+    "state": "completed_with_results",
+    "elapsed_seconds": 2.7869846
+  },
+  "full_fifty": {
+    "path": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\full-fifty-configured\\summary.json",
+    "changed_paths": [],
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 50,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 23,
+        "refused": 26,
+        "unknown": 1
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 18,
+        "refused": 32,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 13,
+        "refused": 5,
+        "unknown": 32
+      }
+    ],
+    "provenance_valid": true,
+    "source_commit": "24f72a0ffc38ba7684f09ffe96d6ea1c6f41e21b",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "sha256": "7a6b90625f754c821aedbd9f04e0650c3c906b2697ab7e93c1d40fd65ec4576c",
+    "state": "completed_with_results",
+    "elapsed_seconds": 565.9383716
+  },
+  "syntax_tests": {
+    "skipped": 1,
+    "passed": 563,
+    "failed": 0,
+    "coverage": {
+      "branches_covered": 2913,
+      "lines_valid": 11760,
+      "scope": "Final implementation, separate syntax-suite dependency scope; not additive to frontend coverage.",
+      "lines_covered": 7543,
+      "branches_valid": 5438
+    }
+  },
+  "pester": {
+    "TotalCount": 4,
+    "PassedCount": 4,
+    "FailedCount": 0,
+    "SkippedCount": 0
+  },
+  "managed_tests": {
+    "skipped": 47,
+    "passed": 1419,
+    "focused_cases": 24,
+    "failed": 0,
+    "coverage": {
+      "lines_valid": 31163,
+      "branches_valid": 12225,
+      "new_helper": {
+        "file": "AffineFunctionExpansion.cs",
+        "totalLines": 108,
+        "coveredLines": 108,
+        "coveredBranches": 120,
+        "totalBranches": 140
+      },
+      "branches_covered": 8263,
+      "limits": [
+        "Instrumented managed dependency scope; overlapping syntax suite is separate, never additive.",
+        "Native Rust/device/provider/GPU and PowerShell orchestration are not covered by Coverlet.",
+        "Line execution is not path completeness; uncovered helper branches remain."
+      ],
+      "lines_covered": 25106
+    }
+  },
+  "strictdoc": {
+    "documents": 170,
+    "status": "passed",
+    "resolved_parents": 423,
+    "unique_ids": 750,
+    "version": "0.30.4"
+  },
+  "mutation": {
+    "tool": "Stryker.NET5.0",
+    "named_fault_replays": {
+      "method": "Three named macro-contract fault replays; not a Stryker score",
+      "source_restored": true,
+      "baseline_sha256": "b986e7b15015da9b29e86a80b9d51d88d00f5f099f8f0abe4f6b69131ffc15d7",
+      "rows": [
+        {
+          "expected_contract_outcome": true,
+          "name": "baseline",
+          "source_sha256": "b986e7b15015da9b29e86a80b9d51d88d00f5f099f8f0abe4f6b69131ffc15d7",
+          "artifact_profile": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\baseline",
+          "exit": 0,
+          "log": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\baseline.log",
+          "intended_test_failure": false
+        },
+        {
+          "expected_contract_outcome": true,
+          "name": "negated-numeric-binding",
+          "source_sha256": "00b1559664a9632377e3812a4bc5dbae8bd5acc736d51841063032b361082af0",
+          "artifact_profile": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\negated-numeric-binding",
+          "exit": 1,
+          "log": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\negated-numeric-binding.log",
+          "intended_test_failure": true
+        },
+        {
+          "expected_contract_outcome": true,
+          "name": "caller-function-namespace",
+          "source_sha256": "78530a566a5306f0e7081210d7c271ba2eabb93234c13dfd81330147a627e5c4",
+          "artifact_profile": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\caller-function-namespace",
+          "exit": 1,
+          "log": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\caller-function-namespace.log",
+          "intended_test_failure": true
+        },
+        {
+          "expected_contract_outcome": true,
+          "name": "runtime-like-formal-misclassified",
+          "source_sha256": "94c804af16058ee8b8f11c65cda95bf24c7eb97ab8ff1d82d7b8230fbe216744",
+          "artifact_profile": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\runtime-like-formal-misclassified",
+          "exit": 1,
+          "log": "E:\\Artifacts\\Spice-runtime-functions-20261130T224352Z\\macro-faults-verified\\runtime-like-formal-misclassified.log",
+          "intended_test_failure": true
+        }
+      ],
+      "limitations": [
+        "Finite named binding/namespace faults, not general mutation coverage.",
+        "Normal qualification/source/main were never mutated."
+      ]
+    },
+    "status": "unavailable_instrumentation_safe_mode_owner_rollback",
+    "explanation": "Instrumentation definite-assignment errors remove owner method before useful selection. Group rollback statuses are not independently compiler-invalid production mutants, detected faults, or coverage.",
+    "limits": "No observed runaway single worker; peak memory unmeasured. Frozen4411 epoch unchanged.",
+    "native_helper": {
+      "Ignored": 3,
+      "CompileError": 220
+    },
+    "native_global": {
+      "Ignored": 2417,
+      "CompileError": 2827
+    },
+    "score": null
+  },
+  "remaining": [
+    {
+      "path": "tests/ngspice/xspice/digital/d_source.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl_ibm2.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/temp.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/FG.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/FO.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_bjt_profile"
+      ]
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_ram.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "path": "tests/ngspice/sensitivity/diffpair.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_requested_program"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/CEamp.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_pz_program"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/noise_scale_test.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_bjt_profile",
+        "unsupported_requested_program"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/txl1_1_line.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/misc/test-noise-3.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_control_command:noise"
+      ]
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_state.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/txl2_3_line.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl3_4_line.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-ac-1.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-dc-2.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_source_profile"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-ac-2.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-dc-1.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transient/fourbitadder.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "node_budget"
+      ]
+    },
+    {
+      "path": "tests/ngspice/bsim1/test.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_mos1_profile"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/parser/xpressn-3.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "non_affine_behavior",
+        "unsupported_conditional_effect:set"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "node_budget"
+      ]
+    },
+    {
+      "path": "tests/ngspice/regression/parser/bxpressn-1.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "node_budget"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_nonlin_tran_option"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/GLOBALNODE/global_hspice.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "transient_step_budget"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/TIA/TRAP/ABM/ddt.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "non_affine_behavior"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/COMPLEX_NUM/test2.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "nonfinite_parameter"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+      "status": "requested_preparation_refused",
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+      "status": "requested_executed_not_fully_qualified",
+      "diagnostics": []
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+      "status": "requested_executed_not_fully_qualified",
+      "diagnostics": []
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+      "status": "requested_executed_not_fully_qualified",
+      "diagnostics": []
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+      "status": "requested_executed_not_fully_qualified",
+      "diagnostics": []
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+      "status": "requested_executed_not_fully_qualified",
+      "diagnostics": []
+    }
+  ],
+  "changed_source_hashes": {
+    "dotnet/Simulator.Syntax/AffineFunctionExpansion.cs": "b986e7b15015da9b29e86a80b9d51d88d00f5f099f8f0abe4f6b69131ffc15d7",
+    "tests/AffineFunctionFaults.Tests.ps1": "d8faf7c7c1b523f20cc667bf596fff161a636c7d1ba87e38c67dc612ce89caa9",
+    "dotnet/Simulator.Frontend.Tests/RuntimeFunctionTests.cs": "e118e0a741d5de274db022c071787eb4af8aac220eefeb64c7c814f84d8fec91",
+    "scripts/Test-AffineFunctionFaults.ps1": "46d3e1721298b1646245e920c81dec5f899f738dd1b1ae6b433d4f6853ec0d80",
+    "dotnet/Simulator.Syntax/AffineVoltageExpressionEvaluator.cs": "7337fd559c47bd5d33e33eb8ace545d56e9db731e2dbe1cdf4317e67337850f8",
+    "dotnet/Simulator.Syntax/ParameterEvaluator.cs": "f47480556b1eed9e0931a6e11500b850076010a0e247f27cfc98b101cee728c1"
+  },
+  "model_provider": {
+    "Algorithm": "SHA256",
+    "Hash": "DBE5970973B97510B8CBE6010B2DFF50C4F2D69947C94EA006E60154149F0617",
+    "Path": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z\\provider\\code\\spice_bsim4_ngspice47.dll"
+  },
+  "post_verification_whitespace_only": {
+    "file": "scripts/Test-AffineFunctionFaults.ps1",
+    "change": "Remove trailing blank lines only; tests/logic unchanged",
+    "tested_sha256": "46d3e1721298b1646245e920c81dec5f899f738dd1b1ae6b433d4f6853ec0d80",
+    "committed_sha256": "44073d79222ea69b958b78f9086008185b5585150c899e7f321b49dc8c4e7bfb"
+  }
+}
