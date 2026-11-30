@@ -1,0 +1,1681 @@
+{
+  "requirements": [
+    "PREP-SUBCKT-MULT-001",
+    "PREP-SUBCKT-MULT-PASSIVE-001"
+  ],
+  "source_base_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+  "source_dirty": true,
+  "raw_root": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z",
+  "changed_source_hashes": [
+    {
+      "sha256": "82fc7d8e21cacf19b530afe83a405018ec9de17afc91104a62fe5e9d5f4da4d1",
+      "path": "dotnet/Simulator.Syntax/ParameterEvaluator.cs"
+    },
+    {
+      "sha256": "046de0fcb9025c65a3e7521d5362d388ebc8700e0b65679efb6d7b204af7ed5a",
+      "path": "dotnet/Simulator.Frontend/OperatingPointBridge.cs"
+    },
+    {
+      "sha256": "a8094f0e5e6ffcb5bc966200f22514b6b62971241b3474e1501d90ee1e5a9f65",
+      "path": "dotnet/Simulator.Frontend.Tests/SubcircuitMultiplicityTests.cs"
+    },
+    {
+      "sha256": "dd928ffd457c6e65eaeb9eafeea9e4f59dc93ff76685cbc22293ccc997efa913",
+      "path": "dotnet/Simulator.Frontend.Tests/subckt-multiplier-stryker.json"
+    }
+  ],
+  "cohort": {
+    "agreed": 11,
+    "new_this_checkpoint": 1,
+    "preparation_refused": 34,
+    "executed_unqualified": 5,
+    "executed": 16,
+    "remaining": 39,
+    "total": 50
+  },
+  "full_fifty": {
+    "path": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/full-fifty-faer-final/summary.json",
+    "sha256": "50666c49cf92209b070f836f3d144c6e1edd83fbc3c055f5040b0e080e22f9f9",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+    "elapsed_seconds": 587.4566295,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 50,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 21,
+        "refused": 28,
+        "unknown": 1
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 16,
+        "refused": 34,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 11,
+        "refused": 5,
+        "unknown": 34
+      }
+    ]
+  },
+  "original_lu": {
+    "path": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/original-lu-final/summary.json",
+    "sha256": "8c74277148b7a2c4164db1018868b1c19c9432c8e7c1666bc6b8adc0a70c3bae",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+    "elapsed_seconds": 4.4891435,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+        "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": [],
+        "operations": [
+          {
+            "kind": "dc",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(1)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.1102230246251565E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(2)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 5.551115123125783E-17,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(3)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.3877787807814457E-17,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(Vin)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "f4379fd89318810c3a3efe0fb4a0581b09d17acdad369ee3676ec83963a6f65e",
+            "native_projection_sha256": "ba3baec0a3f4e5436fa1d4e1a8e10db3e21c8774d36c2dca259e855990e3f062"
+          }
+        ]
+      }
+    ]
+  },
+  "original_intel": {
+    "path": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/original-intel-final/summary.json",
+    "sha256": "136db05060fac5dbb7f1091862d49b142882e1f5bb69e47b10ac1659de6cfc0a",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+    "elapsed_seconds": 8.9959488,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+        "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": [],
+        "operations": [
+          {
+            "kind": "dc",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(1)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.220446049250313E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(2)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.8041124150158794E-15,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(3)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.498001805406602E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(Vin)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 4.440892098500626E-16,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "fe918211ee531a61b437a5323ab60146e236d8651de3a3e301d49b4af2aa174f",
+            "native_projection_sha256": "ba3baec0a3f4e5436fa1d4e1a8e10db3e21c8774d36c2dca259e855990e3f062"
+          }
+        ]
+      }
+    ]
+  },
+  "rspice_reference": {
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "runner_unchanged": true,
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rows": [
+      {
+        "upstream_pass": true,
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "source_unchanged": true,
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "analysis": "DC Sweep",
+        "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+        "process_elapsed_seconds": 1.2787505,
+        "state": "passed_upstream_comparison",
+        "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+        "mismatches": 0,
+        "error": null,
+        "scope": "ngspice"
+      }
+    ],
+    "limits": [
+      "Reused pinned-reference executable, not a fresh clean-build attestation.",
+      "Upstream comparator semantics and signal/analysis coverage remain distinct from our full mapped-observer comparator.",
+      "Elapsed includes fresh ngspice reference generation/comparison, so it is not a RSpice solver speed benchmark.",
+      "Skip, expected-unsupported and smoke results are never numerical agreement."
+    ]
+  },
+  "authored_cpu_coarse_and_uic": {
+    "path": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/authored-faer-corrected/summary.json",
+    "sha256": "d69612497d05f3944a4ce47bafd2875e29bfe757e931c645c12d42e31144b781",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+    "elapsed_seconds": 4.5933695,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 2,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 2,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 2,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 1,
+        "unknown": 0
+      }
+    ],
+    "rows": [
+      {
+        "path": "examples/qualification/subckt-multiplied-rlc.cir",
+        "input_sha256": "5f2b201d24d227abc4cfc9db7212e6e06494f75f4fd8f650331c8460da6982d2",
+        "status": "requested_executed_not_fully_qualified",
+        "requested_executed": true,
+        "native_agreed": false,
+        "diagnostics": [],
+        "operations": [
+          {
+            "kind": "op",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "dd7a5dd4178641cb6408da7df28fe98d3274bdab8c460d64aed79522aaeb1876",
+            "native_projection_sha256": "6fca116537a65b5ca33293bf4e8eb4bbaf0b32d8b70b4ed005f0e55f4c6b49ad"
+          },
+          {
+            "kind": "ac",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.2247786310271853E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.787728152484798E-17,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "4f60a9236f222f12c0e00caa31174625efb15cfdc8977a6fae317d3495434f8d",
+            "native_projection_sha256": "39fd3d937cd44d421ed0bb761274b861f93fbce777e8ee78142ff93844eb09af"
+          },
+          {
+            "kind": "tran",
+            "status": "numerical_disagreement",
+            "detail": null,
+            "comparison": {
+              "status": "numerical_disagreement",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 216,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.0077133720809428E-06,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 216,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.1102230246251565E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 216,
+                  "failed": 13,
+                  "maximum_absolute_error": 1.0077133721271163E-07,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 429,
+              "analytical_reference": null,
+              "agreed": false
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "d45dea5fd4bcbb10e609abb2df069bfbdc0b4b10690cb3a77b742b825b01bcac",
+            "native_projection_sha256": "bbd73cb8a515b1ffa77fa7a4d9da4b3dfdf0ab46403327bb227869abb94c8f9b"
+          }
+        ]
+      },
+      {
+        "path": "examples/qualification/subckt-multiplied-uic.cir",
+        "input_sha256": "d94760674113c236774f6ae6583a9ad26195dfa9c61f0f943b83339d78e99fbe",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": [],
+        "operations": [
+          {
+            "kind": "tran",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(a)",
+                  "unit": "V",
+                  "points": 61,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.2391588623261729E-11,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 1,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 51,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "05bd90224dcd9de210dfcffbe2d30d61a671449c93b3fd86b0bf0c5297dc5e5a",
+            "native_projection_sha256": "d94760674113c236774f6ae6583a9ad26195dfa9c61f0f943b83339d78e99fbe"
+          }
+        ]
+      }
+    ],
+    "snapshot_role": "Historical preliminary runtime, before later reviewed conductance guard. Final repeated source-matched outcomes recorded separately."
+  },
+  "authored_cpu_refined_final": {
+    "path": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/authored-faer-refined-final/summary.json",
+    "sha256": "990d59ac5ce0b2be8df3edfa4d839ac22b185eef2a36fe39a588cd3030bf78f2",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+    "elapsed_seconds": 6.023527,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      }
+    ],
+    "rows": [
+      {
+        "path": "examples/qualification/subckt-multiplied-rlc-refined.cir",
+        "input_sha256": "ef316a1a835ce2abc966be05d4c473c89394828344e935e6172c8323d514f995",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": [],
+        "operations": [
+          {
+            "kind": "op",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(x)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(y)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "d4d6452fcd8928bc0f42115ee03749cd9f530e6c61a629ee488551eef290d81e",
+            "native_projection_sha256": "a14db92ea525e117c89240d098cd3c7096de1235827622a46419ff1c631eb59a"
+          },
+          {
+            "kind": "ac",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.2247786310271853E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(x)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 3.469446951953614E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(y)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 3.775166431889533E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.787728152484798E-17,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "3f2ab007256fd648272df4f7135dd39b4190876b7e5d2be6d81268a5a8e543af",
+            "native_projection_sha256": "c2bd5ba7dc5de0aaee76c5c2d6ea9a7d9c4e565ee50fb8c5f186064299905a2d"
+          },
+          {
+            "kind": "tran",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 2015,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.035915486724548E-08,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 2015,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.6653345369377348E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(x)",
+                  "unit": "V",
+                  "points": 2015,
+                  "failed": 0,
+                  "maximum_absolute_error": 4.1436620357160336E-08,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(y)",
+                  "unit": "V",
+                  "points": 2015,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.2379117819966372E-10,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 2015,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.0359154849301933E-09,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 4017,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "76364b2aa1e2d80e83b5f4c02c37c07a2447b122d79db0f19b88398055109005",
+            "native_projection_sha256": "c002edb233d6213967d3d39138b34697afc983793646d6fe1cfa5e4b5e61f636"
+          }
+        ]
+      }
+    ]
+  },
+  "authored_intel_refined_final": {
+    "path": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/authored-intel-refined-final/summary.json",
+    "sha256": "acc8b1eaab0c299643b24f3dc121eea075f190be2d02c4e53834a3b36d1f0616",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "source_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+    "elapsed_seconds": 34.136652,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 1,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 0,
+        "refused": 1,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 0,
+        "refused": 0,
+        "unknown": 1
+      }
+    ],
+    "rows": [
+      {
+        "path": "examples/qualification/subckt-multiplied-rlc-refined.cir",
+        "input_sha256": "ef316a1a835ce2abc966be05d4c473c89394828344e935e6172c8323d514f995",
+        "status": "requested_execution_failed",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [],
+        "operations": [
+          {
+            "kind": "op",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(x)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(y)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "beee28a0df316523d8b9c33cef204a418e10ad15018289a9be5964708a207cd4",
+            "native_projection_sha256": "a14db92ea525e117c89240d098cd3c7096de1235827622a46419ff1c631eb59a"
+          },
+          {
+            "kind": "ac",
+            "status": "agreed",
+            "detail": null,
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 4.215797286309863E-14,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.220446049250313E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n3)",
+                  "native_signal": "v(x)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.0571876956457566E-13,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n4)",
+                  "native_signal": "v(y)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 9.455588128021885E-14,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.1007536910826668E-14,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "completed",
+                "detail": null
+              }
+            ],
+            "native_raw_sha256": "d05d949af85c1bb25a0c35156426647e0c40604da0c15c04e0b50b4403bc00f6",
+            "native_projection_sha256": "c2bd5ba7dc5de0aaee76c5c2d6ea9a7d9c4e565ee50fb8c5f186064299905a2d"
+          },
+          {
+            "kind": "tran",
+            "status": "engine_operation_failed_atomically",
+            "detail": null,
+            "comparison": null,
+            "point_outcomes": [
+              {
+                "index": 0,
+                "status": "timeout",
+                "detail": "OperationCanceledException"
+              }
+            ],
+            "native_raw_sha256": null,
+            "native_projection_sha256": null
+          }
+        ]
+      }
+    ]
+  },
+  "managed_tests": {
+    "branches_covered": "8069",
+    "passed": 1384,
+    "coverage": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/managed-results-final/afb4fce4-3d4e-418c-aabc-3089c7d7d960/coverage.cobertura.xml",
+    "focused_tests": 22,
+    "branches_valid": "12075",
+    "failed": 0,
+    "skipped": 47,
+    "lines_covered": "24980",
+    "lines_valid": "31046",
+    "total": 1431
+  },
+  "syntax_tests": {
+    "branches_covered": "2913",
+    "passed": 563,
+    "coverage": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/syntax-results/cee14538-1af6-4459-8026-d1ddd0ddba3c/coverage.cobertura.xml",
+    "branches_valid": "5288",
+    "failed": 0,
+    "skipped": 1,
+    "lines_covered": "7543",
+    "lines_valid": "11644",
+    "total": 564
+  },
+  "coverage_limits": [
+    "Separate overlapping dependency scopes, not additive whole-project metrics",
+    "Generated ANTLR and unexecuted external/native fixtures remain distinct; no new native/Rust code instrumentation",
+    "One syntax file-link escape fixture skipped; native fixture47skips not numerical passes"
+  ],
+  "properties": {
+    "replay": "8105,2026113023",
+    "framework": "FsCheck.Xunit3.5.0",
+    "cases": 64
+  },
+  "mutation": {
+    "state": "completed",
+    "tool": "Stryker.NET5.0.0",
+    "selected": 1,
+    "killed": 1,
+    "survived": 0,
+    "timeouts": 0,
+    "selected_compile_errors": 0,
+    "no_coverage": 0,
+    "baseline_tests": 21,
+    "raw_score_percent": 100,
+    "mutation": {
+      "id": "3494",
+      "mutatorName": "MultiplyAssignmentExpression to DivideAssignmentExpression mutation",
+      "replacement": "parallel/=factor.Value.Value",
+      "location": {
+        "start": {
+          "line": 70,
+          "column": 13
+        },
+        "end": {
+          "line": 70,
+          "column": 41
+        }
+      },
+      "status": "Killed",
+      "static": false,
+      "coveredBy": [
+        "aa393c3c-9b1d-1f5c-8bae-6953c669ee0f",
+        "62362ddf-fb99-c01e-d3d4-1de98aa98cbb",
+        "775ee09d-ac72-8357-8bc4-baa20aa861bb",
+        "ebeff8ef-664e-8beb-037f-7cbfa4d3497e",
+        "aab9383f-82e9-3540-5a65-69c1542c494a",
+        "0a858756-3aa3-3446-84e2-bd140e74a9d3",
+        "198ae41b-1ccb-05bb-7d06-afddabbd9769",
+        "fd2be715-7d01-b53d-e738-6f9eda4c5d0e",
+        "cc9c586b-0028-b7e8-f653-26da6085a141",
+        "28961c24-892f-e8f1-0f96-3c23924993e4",
+        "34cd037f-29db-635b-590c-359590a71c64",
+        "a7102f8c-7531-7911-0f8d-f85ba6ab7c65",
+        "41540472-08fd-6f4a-f99d-b18ee9fcdde4",
+        "14fa5aa2-e4a9-2c22-3e20-f9391e7cc887"
+      ],
+      "killedBy": [
+        "aab9383f-82e9-3540-5a65-69c1542c494a",
+        "34cd037f-29db-635b-590c-359590a71c64",
+        "a7102f8c-7531-7911-0f8d-f85ba6ab7c65",
+        "41540472-08fd-6f4a-f99d-b18ee9fcdde4"
+      ]
+    },
+    "intended_failing_tests": [
+      {
+        "id": "41540472-08fd-6f4a-f99d-b18ee9fcdde4",
+        "name": "Simulator.Frontend.Tests.SubcircuitMultiplicityTests.Implicit_M_is_parallel_conductance_not_an_unknown_formal_override"
+      },
+      {
+        "id": "a7102f8c-7531-7911-0f8d-f85ba6ab7c65",
+        "name": "Simulator.Frontend.Tests.SubcircuitMultiplicityTests.Nested_factors_compose_and_siblings_do_not_share_a_multiplier"
+      },
+      {
+        "id": "34cd037f-29db-635b-590c-359590a71c64",
+        "name": "Simulator.Frontend.Tests.SubcircuitMultiplicityTests.Capacitive_charge_and_inductive_flux_follow_parallel_equivalence"
+      },
+      {
+        "id": "aab9383f-82e9-3540-5a65-69c1542c494a",
+        "name": "Simulator.Frontend.Tests.SubcircuitMultiplicityTests.Integer_parallel_copies_preserve_total_passive_admittance"
+      }
+    ],
+    "private_source_sha256": "0f264e20fe6d5ac14d88123934f116c812ca3b08e05e2380ac02bf2edeee267e",
+    "final_source_sha256": "82fc7d8e21cacf19b530afe83a405018ec9de17afc91104a62fe5e9d5f4da4d1",
+    "owner_method_exact_equal": true,
+    "owner_method_sha256": "ec50bd5c06ad4f98e544e782257d0461c137f4a85703026de2449ea14cf13a65",
+    "whole_file_difference": "Public XML remarks corrected outside exact matched owner method. Private frontend snapshot predates later scaled-resistance boundary guard; that guard is not mutation-qualified by this run.",
+    "raw_report": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/stryker/reports/mutation-report.json",
+    "raw_report_sha256": "40a3b9d46b03198101e3cb69cb0160388d42885c27d91916828d45ff54e8d2cf",
+    "outside_selected_compile_errors": 2601,
+    "outside_selected_ignored": 2407,
+    "limitations": "One multiplicative composition mutant only; not full parser, model, admission or frontend scaling mutation coverage. Baseline21 tests plus64FsCheck cases; final full suite22focused tests separately."
+  },
+  "strictdoc": {
+    "documents": 168,
+    "unique_ids": 744,
+    "tool": "StrictDoc0.30.4",
+    "resolved_parents": 423,
+    "report": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/requirements-report.json"
+  },
+  "intel_gates": {
+    "routine_tests_passed": 16,
+    "refined_transient": "Timed out under unchanged30second child deadline, no dynamic GPU agreement claimed",
+    "routine_log": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/intel-gates.log",
+    "fp64_log": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/intel-fp64.log",
+    "fp64": "Value, corruption, NaN and shape checks passed on Intel UHD Graphics630"
+  },
+  "timings": {
+    "state": "completed",
+    "cohort_total": 1,
+    "selected_count": 1,
+    "only_agreed": false,
+    "qualification_sha256": "989befc6c87dce7927183a9d5269c1af09f2901d3dd98a6ac65914c5d9e15044",
+    "source_commit": "a9e3954ed4818d03eaa3cd411e992af59a03d51e",
+    "repetitions": 3,
+    "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",
+    "engine_sha256": "e11ef788def75b5c5e297a07436a1f57b5db93fb0b5e7be166196f92dd88d9e8",
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rspice_probe_sha256": "d51adedfd6c01facc533bac71d386fd3226bc9d0099e6f786ffff66cc1484acb",
+    "tool_paths": {
+      "engine": "E:\\Artifacts\\Spice-model-binning-20261130T193912Z\\engine.exe",
+      "ngspice": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+      "rspice_probe": "E:\\Artifacts\\Spice-another-twenty-20261115T233944Z\\rspice-timing-probe.exe"
+    },
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+        "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+        "qualification_status": "all_individual_requested_analyses_agreed",
+        "request_processes": 1,
+        "providers": {
+          "ours_prepared_native": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 38.1417,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 35.1914,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 53.479,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 35.5575,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 35.5575
+          },
+          "ngspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 144.0037,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 133.6052,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 140.2081,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 124.1906,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 133.6052
+          },
+          "rspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 235.2327,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": {
+                "state": "completed",
+                "parse_ms": 19.302799999999998,
+                "analysis_ms": 170.61399999999998,
+                "operations": 1,
+                "points": 1
+              }
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 91.3015,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 4.3071,
+                  "analysis_ms": 49.95249999999999,
+                  "operations": 1,
+                  "points": 1
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 86.0122,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 3.9090000000000003,
+                  "analysis_ms": 48.1383,
+                  "operations": 1,
+                  "points": 1
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 78.3129,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 3.0563000000000002,
+                  "analysis_ms": 41.887,
+                  "operations": 1,
+                  "points": 1
+                }
+              }
+            ],
+            "median_ms": 86.0122
+          }
+        }
+      }
+    ]
+  },
+  "normal_entry_timings": {
+    "median_ms": 4530.0316,
+    "rows": [
+      {
+        "output": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/normal-entry-0",
+        "exit": 0,
+        "warmup": true,
+        "index": 0,
+        "wall_ms": 5485.0217
+      },
+      {
+        "output": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/normal-entry-1",
+        "exit": 0,
+        "warmup": false,
+        "index": 1,
+        "wall_ms": 4277.2296
+      },
+      {
+        "output": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/normal-entry-2",
+        "exit": 0,
+        "warmup": false,
+        "index": 2,
+        "wall_ms": 5568.8063
+      },
+      {
+        "output": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/normal-entry-3",
+        "exit": 0,
+        "warmup": false,
+        "index": 3,
+        "wall_ms": 4530.0316
+      }
+    ],
+    "scope": "Normal public requested-deck entry: .NET process startup, include resolution, generated parsing, preparation, native child simulation and JSON archive output. Three measured samples after one warmup. Not native solver-only timing."
+  },
+  "warm_pipeline": {
+    "state": "completed",
+    "repetitions": 3,
+    "warmups_per_case": 3,
+    "recognition_mode": "reuse",
+    "engine_sha256": "e11ef788def75b5c5e297a07436a1f57b5db93fb0b5e7be166196f92dd88d9e8",
+    "inventory_sha256": "1df1944fb1dc4364888afad128d02269f90d5abca3e1e57a3eb1e52c1f00ad97",
+    "frontend_sha256": "abd6c617429345d2ba8ab1cdd8be3aa6839e4ad799383a08a5fcddd524974066",
+    "runtime": ".NET 11.0.0",
+    "scope": "Public .NET resource resolution + generated parsing + requested preparation + native child execution/reporting. Recorded unmeasured warmups, then samples; no guarantee of fully steady tiered-JIT state. Fresh mode forces duplicate resolved-text recognition as a same-build baseline. Helper compilation/startup and independent oracle comparison excluded. Not equivalent to cold CLI startup or prepared-native-only timing.",
+    "rows": [
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+        "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+        "warmups": [
+          {
+            "resolve_ms": 357.0861,
+            "parse_ms": 0.3288,
+            "prepare_ms": 216.7372,
+            "execute_ms": 322.0163,
+            "total_ms": 896.1809,
+            "operations": 1,
+            "synthetic_expression_preparations": 0,
+            "complete_deck_preparations": 1
+          },
+          {
+            "resolve_ms": 20.0365,
+            "parse_ms": 0.0011,
+            "prepare_ms": 3.227,
+            "execute_ms": 36.2596,
+            "total_ms": 59.5254,
+            "operations": 1,
+            "synthetic_expression_preparations": 0,
+            "complete_deck_preparations": 1
+          },
+          {
+            "resolve_ms": 14.4733,
+            "parse_ms": 0.0013,
+            "prepare_ms": 3.7955,
+            "execute_ms": 32.6749,
+            "total_ms": 50.9461,
+            "operations": 1,
+            "synthetic_expression_preparations": 0,
+            "complete_deck_preparations": 1
+          }
+        ],
+        "samples": [
+          {
+            "resolve_ms": 14.8651,
+            "parse_ms": 0.0017,
+            "prepare_ms": 2.288,
+            "execute_ms": 32.3188,
+            "total_ms": 49.4746,
+            "operations": 1,
+            "synthetic_expression_preparations": 0,
+            "complete_deck_preparations": 1
+          },
+          {
+            "resolve_ms": 19.8424,
+            "parse_ms": 0.0009,
+            "prepare_ms": 2.0574,
+            "execute_ms": 34.3168,
+            "total_ms": 56.2202,
+            "operations": 1,
+            "synthetic_expression_preparations": 0,
+            "complete_deck_preparations": 1
+          },
+          {
+            "resolve_ms": 11.5381,
+            "parse_ms": 0.0011,
+            "prepare_ms": 1.9356,
+            "execute_ms": 35.3602,
+            "total_ms": 48.8361,
+            "operations": 1,
+            "synthetic_expression_preparations": 0,
+            "complete_deck_preparations": 1
+          }
+        ]
+      }
+    ]
+  },
+  "review": {
+    "kind": "Read-only collaboration code review",
+    "important_finding": "Positive finite subnormal scaledR can overflow reciprocal conductance",
+    "red": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/review-boundary-red.log",
+    "fix": "Check finite scaled reciprocal before publishing a multiplied R law",
+    "final_full_suite": "1384pass/47skip includes repaired intended regression"
+  },
+  "retained_failed_attempts": {
+    "interrupted_preliminary_full": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/preliminary-full-stop.json",
+    "invalid_authored_scope": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/authored-faer.log",
+    "compile_scope_error": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/green.log",
+    "coarse_transient": "13current mismatches retained; authored refined witness is separate, never an original-deck gain",
+    "valid_red": "4failed/9passed13total before implementation",
+    "overbroad_DC_open_guard": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/managed-full.log",
+    "invalid_fscheck_gamma": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/red.log"
+  },
+  "limitations": [
+    "Individual requested analyses, not full input control/output-program parity",
+    "Only bounded positive finite implicit hierarchy factors on qualified R/C/L/V; nonlinear/current/controlled/coupling/localM and scalar-name collision extensions remain refused",
+    "No standalone new fuzz campaign; malformed cases and seeded properties plus full syntax suite ran",
+    "Raw data remain local onE:; source/main unchanged; no CI",
+    "Authored refined witness does not erase coarse default transient disagreement; Intel timeout remains unavailable evidence",
+    "No full-SPICE, full-GPU, Linux, production or formal qualification claim"
+  ],
+  "authored_cpu_coarse_uic_final": {
+    "path": "E:\\Artifacts\\Spice-subckt-multiplier-20261130T204127Z/authored-faer-coarse-uic-final/summary.json",
+    "sha256": "2341d06f2a7bdefe84b2f700dca50474fd1497a2c8678297c7a078a5a1268596",
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "rows": [
+      {
+        "operations": [
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 1,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "op",
+            "status": "agreed"
+          },
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.2247786310271853E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 0,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 3,
+                  "failed": 0,
+                  "maximum_absolute_error": 2.787728152484798E-17,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "original_requested_coordinates_v1",
+              "engine_samples_retained": null,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "ac",
+            "status": "agreed"
+          },
+          {
+            "comparison": {
+              "status": "numerical_disagreement",
+              "observables": [
+                {
+                  "engine_signal": "v(n2)",
+                  "native_signal": "v(bus)",
+                  "unit": "V",
+                  "points": 216,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.0077133720809428E-06,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(in)",
+                  "unit": "V",
+                  "points": 216,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.1102230246251565E-16,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                },
+                {
+                  "engine_signal": "i(e0)",
+                  "native_signal": "i(V1)",
+                  "unit": "A",
+                  "points": 216,
+                  "failed": 13,
+                  "maximum_absolute_error": 1.0077133721271163E-07,
+                  "absolute_tolerance": 1E-09,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 0,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 429,
+              "analytical_reference": null,
+              "agreed": false
+            },
+            "kind": "tran",
+            "status": "numerical_disagreement"
+          }
+        ],
+        "path": "examples/qualification/subckt-multiplied-rlc.cir",
+        "status": "requested_executed_not_fully_qualified"
+      },
+      {
+        "operations": [
+          {
+            "comparison": {
+              "status": "agreed",
+              "observables": [
+                {
+                  "engine_signal": "v(n1)",
+                  "native_signal": "v(a)",
+                  "unit": "V",
+                  "points": 61,
+                  "failed": 0,
+                  "maximum_absolute_error": 1.2391588623261729E-11,
+                  "absolute_tolerance": 1E-06,
+                  "relative_tolerance": 0.0001
+                }
+              ],
+              "gaps": [],
+              "excluded_startup_samples": 1,
+              "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+              "engine_samples_retained": 51,
+              "analytical_reference": null,
+              "agreed": true
+            },
+            "kind": "tran",
+            "status": "agreed"
+          }
+        ],
+        "path": "examples/qualification/subckt-multiplied-uic.cir",
+        "status": "all_individual_requested_analyses_agreed"
+      }
+    ]
+  },
+  "timing_request_matches_final_serialized_request": true,
+  "runtime_build_scope": {
+    "aot": "Managed helpers, not NativeAOT; ANTLR trimming/AOT remains unqualified.",
+    "native": "Reused verified Debug CPU/Intel engines; Rust source and provider inputs unchanged. Native child hashes retained in summaries.",
+    "managed": "Final separate uninstrumented qualification runtime, .NET11.0.100SDK pinned by existing global.json; existing .NET10 libraries/tests unchanged target frameworks."
+  },
+  "corpus_pin_revalidation": {
+    "coordinator_corpus_commit": "",
+    "commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "command": "git -c safe.directory=<exact-owned-exFAT-corpus> -C <corpus> rev-parse HEAD",
+    "limits": "Plain git ownership discovery can fail on exFAT; per-call explicit trusted path used, no global trust setting changed. Input/source-content hashes remain authoritative."
+  }
+}

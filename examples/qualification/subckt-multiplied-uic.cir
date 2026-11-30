@@ -1,0 +1,8 @@
+Total branch IC under passive subcircuit multiplicity
+R0 a 0 1
+X1 a 0 cell M=4
+.subckt cell a b
+L1 a b 8m IC=2m
+.ends
+.tran 1u 10u uic
+.end

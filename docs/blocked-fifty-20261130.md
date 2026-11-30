@@ -1,3 +1,14 @@
+# Current additional-fifty status: 11 agree, 39 remain
+
+Full50 Faer replay completed:16execute,11agree,5executed-unqualified,34refused,
+valid source-content provenance. Passive X-call multiplicity adds unchanged
+ISSUE_267/test_a2.cir: complete DC root map agrees with ngspice onLU/Faer/Intel;
+RSpice also passes its fresh reference comparator. This is11cumulative and
+individual requested-analysis agreement, not whole control/output-program parity.
+See [bounded evidence](../evidence/subckt-multiplier-20261130.json) and
+[profile/limits](subcircuit-multiplicity.md). Authored refined fixtures earn no gain.
+
+Previous checkpoints/baselines below remain historical evidence.
 # Current additional-fifty status: 10 agree, 40 remain
 
 The latest full50 Faer replay completed:15execute,10agree,5executed-unqualified,

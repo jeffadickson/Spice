@@ -13,6 +13,9 @@ public sealed record ParameterEvaluation(ImmutableDictionary<string,double> Valu
 {
     /// <summary>True only when all requested scope parameters were evaluated.</summary>
     public bool Success=>Diagnostics.IsEmpty;
+    /// <summary>Effective positive parallel factor of the actual expansion frame.
+    /// This is instance metadata, not an undeclared scalar parameter named M.</summary>
+    public double ParallelMultiplicity { get; internal init; } = 1;
     // Per-scope snapshots retain actual enclosing-instance overrides. They are
     // catalog-branded so unrelated or modified caller results cannot be reused.
     internal DeclarationCatalog? Catalog { get; init; }
@@ -42,7 +45,11 @@ public static class ParameterEvaluator
     }
 
     /// <summary>Evaluates named call overrides in the caller, then defaults/dependencies in the callee.</summary>
-    /// <remarks>Overrides must name header defaults. Collision with a local .param is explicitly unsupported. Caller must be an unmodified evaluation from this catalog and the call scope; evaluated lexical ancestors preserve enclosing-instance overrides.</remarks>
+    /// <remarks>Ordinary overrides must name header defaults. An undeclared M
+    /// is bounded parallel-frame metadata; scalar-M collisions and mixed nested
+    /// formal-M ownership refuse. Collision with a local .param is explicitly
+    /// unsupported. Caller must be an unmodified evaluation from this catalog
+    /// and call scope; lexical ancestors preserve enclosing-instance overrides.</remarks>
     public static ParameterEvaluation ForInstance(DeclarationCatalog catalog,BoundInstance call,ParameterEvaluation caller)
     {
         ArgumentNullException.ThrowIfNull(catalog);ArgumentNullException.ThrowIfNull(call);ArgumentNullException.ThrowIfNull(caller);
@@ -51,9 +58,26 @@ public static class ParameterEvaluator
         if(!caller.Success||!ReferenceEquals(caller.Catalog,catalog)||caller.ScopeId!=call.Header.ScopeId||!caller.Environments.TryGetValue(call.Header.ScopeId,out var callerValues)||!ReferenceEquals(callerValues,caller.Values)||caller.Values.Any(p=>!double.IsFinite(p.Value)))return Failure("invalid_caller_parameters",call.Header.Name,call.Header.Range);
         if(call.Header.Parameters.Length>4096)return Failure("parameter_budget",call.Header.Name,call.Header.Range);
         var values=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
+        var parallel=caller.ParallelMultiplicity;
+        var formalM=call.Target.Parameters.Any(p=>StringComparer.OrdinalIgnoreCase.Equals(p.Name,"m"));
+        if(formalM&&parallel!=1)return Failure("unsupported_nested_formal_multiplier",call.Header.Name,call.Header.Range);
+        var implicitM=call.Header.Parameters.Where(p=>StringComparer.OrdinalIgnoreCase.Equals(p.Name,"m")&&!formalM).ToArray();
+        if(implicitM.Length>1)return Failure("duplicate_subcircuit_multiplier",call.Header.Name,implicitM[1].Range);
+        if(implicitM.Length==1)
+        {
+            // A scalar M in either environment has dialect-dependent ownership.
+            // Refuse that unqualified case rather than injecting a hidden value.
+            if(caller.Values.ContainsKey("m")||catalog.Parameters.Any(p=>p.ScopeId==scope&&StringComparer.OrdinalIgnoreCase.Equals(p.Syntax.Name,"m")))
+                return Failure("ambiguous_subcircuit_multiplier",call.Header.Name,implicitM[0].Range);
+            var factor=EvaluateValue(catalog,caller,implicitM[0].Value);
+            if(factor.Value is not >0)return Failure("invalid_subcircuit_multiplier",call.Header.Name,implicitM[0].Range);
+            parallel*=factor.Value.Value;
+        }
+        if(!double.IsFinite(parallel)||parallel<=0)return Failure("invalid_subcircuit_multiplier",call.Header.Name,call.Header.Range);
         foreach(var parameter in call.Header.Parameters)
         {
             if(parameter.Name==null)return Failure("opaque_parameter_target",call.Header.Name,parameter.Range);
+            if(!formalM&&StringComparer.OrdinalIgnoreCase.Equals(parameter.Name,"m"))continue;
             if(!call.Target.Parameters.Any(p=>StringComparer.OrdinalIgnoreCase.Equals(p.Name,parameter.Name)))
                 return Failure("unknown_parameter_override",parameter.Name,parameter.Range);
             if(catalog.Parameters.Any(p=>p.ScopeId==scope&&p.Origin=="param_card"&&StringComparer.OrdinalIgnoreCase.Equals(p.Syntax.Name,parameter.Name)))
@@ -61,7 +85,7 @@ public static class ParameterEvaluator
             try{values[parameter.Name]=Expression(parameter.Value.Text,name=>caller.Values.TryGetValue(name,out var value)?value:throw new EvaluationFailure("missing_parameter",name),catalog,caller.ScopeId);}
             catch(EvaluationFailure e){return Failure(e.Code,e.Name??parameter.Name,parameter.Range);}
         }
-        return EvaluateScope(catalog,scope,values,caller);
+        return EvaluateScope(catalog,scope,values,caller) with { ParallelMultiplicity=parallel };
     }
     /// <summary>Evaluates a source expression in an unmodified environment belonging to this catalog. An optional declaration scope selects a retained lexical ancestor snapshot, preserving enclosing instance overrides.</summary>
     public static ScalarEvaluation EvaluateValue(DeclarationCatalog catalog,ParameterEvaluation environment,SourceSyntax syntax,int? declarationScopeId=null)

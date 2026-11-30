@@ -1,3 +1,47 @@
+# Current passive-hierarchy checkpoint — 2026-11-30
+
+Supersedes previous NEXT items/counts. Additional50: **16execute,11agree,
+5executed-unqualified,34refused,39remaining**. Complete full50 Faer replay has
+valid source-content provenance and no changed paths. One new unchanged original,
+ISSUE_267/test_a2.cir, now agrees on its complete one-point requested DC grid:
+three root voltages plus source current, LU/Faer/Intel. A separate pinned RSpice
+runner also agrees with fresh ngspice,0mismatches. This is11cumulative, not10plus11.
+Authored diagnostic/refined fixtures never earn original-deck gains.
+
+Read evidence/subckt-multiplier-20261130.json, docs/subcircuit-multiplicity.md/.sdoc.
+Undeclared X-call M is immutable frame metadata for qualified R/C/L/V hierarchy.
+R/L divide,C multiplies; total authored inductor IC stays unchanged. Formal M
+retains scalar meaning; scalar collisions, nonlinear/current/controlled/coupled
+and local primitive-M composition remain explicit refusals. Do not redo this slice.
+
+1384frontend tests pass/47skip and563syntax tests pass/1skip, separately covered.
+22focused cases include64FsCheck cases replay8105,2026113023. One selected
+multiply-to-divide assignment mutant catches on intended parallel-equivalence
+assertions after21passing baseline tests. Owner method exactly matches current
+source; whole-file XML/private-frontend differences are explicitly recorded.
+Coverage scopes24980/31046lines8069/12075branches and7543/11644lines2913/5288branches
+are overlapping, not additive.168StrictDoc docs/744IDs/423parents validate.
+16routine Intel plus independentFP64 pass. Reviewer found positive-subnormalR
+reciprocal overflow; intended regression red then green, included final full suite.
+
+Authored RLC OP/AC agree; coarse transient retains13current mismatches. Separate
+.01us refined witness agrees on2015CPU transient coordinates/all5root observables.
+UIC agrees on61common coordinates;1startup sample excluded under existing policy.
+Intel refined OP/AC agree, but transient times out at30s: no dynamicGPU pass.
+Warm public .NET pipeline49.47ms median, prepared child35.56ms, stock ngspice
+133.61ms, RSpice probe86.01ms. Cold archive CLI4.53s; scopes differ, no speedup claim.
+
+Raw E:/Artifacts/Spice-subckt-multiplier-20261130T204127Z. Initial partial full50
+was stopped as superseded; only full-fifty-faer-final supplies current counts.
+Plain exFAT corpus Git ownership lookup fails; exact per-call safe.directory
+revalidation confirms29c28a022625fd7cc2c56ead1cce2d3066663074, while raw coordinator
+corpus_commit remains empty. Input/source hashes remain intact; no global trust
+setting changed. Repair this metadata omission in a later coherent tool checkpoint.
+Continue actual remaining shared physical/model/control blockers and preserve
+five diode stock-default differences. General multiplicity, dynamicBSIM4,
+broader topology, Linux/fullGPU/production/fullSPICE qualification remain open.
+
+--- Previous checkpoint retained as history ---
 # Current geometry-binning checkpoint — 2026-11-30
 
 Selected additional50: **15 execute,10 agree,5 executed-unqualified,35 refused;

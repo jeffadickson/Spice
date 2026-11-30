@@ -1,0 +1,44 @@
+[DOCUMENT]
+TITLE: Bounded passive subcircuit parallel multiplicity
+
+[REQUIREMENT]
+UID: PREP-SUBCKT-MULT-001
+STATUS: Draft
+TITLE: Preserve parallel passive networks through instance frames
+STATEMENT: >>>
+An undeclared X-call M override shall be evaluated as a positive finite parallel
+factor, independently of ordinary named formal parameters. Ancestor factors
+shall compose multiplicatively in the actual immutable instance frame; siblings
+shall not share factors. A declared formal M shall keep ordinary parameter
+semantics. Unsupported collisions with ambient or body scalar M and nested
+formal-M ownership shall refuse explicitly instead of guessing a dialect.
+<<<
+COMMENT: >>>
+Inferred bounded slice. ParameterEvaluator.ForInstance and the existing generated
+ANTLR declaration contracts are reused; no new parser or dependency is needed.
+RSpice multiplicity tests/source and pinned ngspice inpcom.c document parallel
+factor semantics and formal-M precedence. General dialect differences remain open.
+<<<
+
+[REQUIREMENT]
+UID: PREP-SUBCKT-MULT-PASSIVE-001
+STATUS: Draft
+TITLE: Scale passive laws and state consistently or refuse atomically
+STATEMENT: >>>
+For a multiplied passive frame, resistance and inductance shall divide by its
+parallel factor and capacitance shall multiply by it. AC resistance shall scale
+with DC resistance. Authored total initial inductor current shall retain the
+existing device IC convention without a second multiplication. Ideal independent voltage sources shall retain their voltage law.
+Nonfinite or unrepresentable scaled laws, nonlinear devices, behavioral laws,
+current/controlled sources and coupled windings outside the qualified profile
+shall refuse the entire prepared plan. No partial unscaled network shall be
+published. Units and original hierarchical observables shall be preserved.
+<<<
+COMMENT: >>>
+Verification: SubcircuitMultiplicityTests, independently constructed parallel
+passive admittance identities, negative profiles, seeded FsCheck and unchanged
+ISSUE_267/test_a2.cir against stock ngspice. Requested AC/transient verification
+shall retain complete signal maps and established bounds. Implementation and
+verification evidence are recorded in evidence/subckt-multiplier-20261130.json.
+No semiconductor or general subcircuit multiplicity qualification is inferred.
+<<<

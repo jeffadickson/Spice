@@ -1,0 +1,14 @@
+Parallel passive network - original authored AC and transient witness
+V1 in 0 DC 0 AC 1 PWL(0 0 1u 1 20u 1)
+R0 in bus 10
+X1 bus 0 cell M=3
+.subckt cell a b
+R1 a x 90
+L1 x y 9m
+C1 y b 3u
+R2 y b 300
+.ends
+.op
+.ac lin 3 100 1000
+.tran .1u 20u
+.end

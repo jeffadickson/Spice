@@ -1,0 +1,19 @@
+{
+  "stryker-config": {
+    "reporters": [
+      "json",
+      "cleartext"
+    ],
+    "thresholds": {
+      "break": 0,
+      "low": 60,
+      "high": 80
+    },
+    "project": "Simulator.Syntax.csproj",
+    "mutate": [
+      "**/ParameterEvaluator.cs{5986..6015}"
+    ],
+    "additional-timeout": 5000,
+    "concurrency": 1
+  }
+}

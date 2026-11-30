@@ -159,6 +159,15 @@ public static class OperatingPointBridge
             var frame=frames-1;var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             try
             {
+                // A multiplied frame is qualified only as a passive network.
+                // Reject before publication; unsupported devices must never
+                // retain their unscaled law inside an otherwise scaled frame.
+                var parallel=environment.ParallelMultiplicity;
+                if(parallel!=1&&(primitives[scope].Any(p=>p.Family is not ("R" or "C" or "L" or "V")||p.BehavioralResistance!=null||
+                        (p.ResistorModel?.Parameters??[]).Concat(p.StorageParameters).Any(a=>string.Equals(a.Name,"m",StringComparison.OrdinalIgnoreCase)))||
+                    bound[scope].Any(c=>c.Header.Family!="X")||catalog.BehavioralSources.Any(b=>b.ScopeId==scope)||
+                    catalog.XspiceInstances.Any(x=>x.ScopeId==scope)||cards[scope].Any(c=>c.Coupling!=null)))
+                    throw new BridgeFailure("unsupported_multiplied_subcircuit",catalog.Scopes[scope].Range);
                 // Reject every instruction not supported or explicitly recorded
                 // by the selection adapter; physical aliases/devices stay strict.
                 foreach(var card in cards[scope])
@@ -245,6 +254,15 @@ public static class OperatingPointBridge
                         value*=factor;
                         if(!double.IsFinite(value))throw new BridgeFailure("invalid_source_multiplier",multiplier.Range);
                     }
+                    // R and L divide by M, while C multiplies. An authored
+                    // inductor IC remains the total branch-current hint under
+                    // the existing native device contract, rather than being
+                    // interpreted again as a per-copy current. V is unchanged.
+                    if(primitive.Family is "R" or "L")value/=parallel;
+                    else if(primitive.Family=="C")value*=parallel;
+                    if(acOhms is {} parallelAcResistance)acOhms=parallelAcResistance/parallel;
+                    if(parallel!=1&&(!dcOpen&&(!double.IsFinite(value)||primitive.Family=="R"&&!double.IsFinite(1/value))||
+                        acOhms is {} ac&&(!double.IsFinite(ac)||ac<=0||!double.IsFinite(1/ac))))throw new BridgeFailure("invalid_subcircuit_scaled_law",primitive.Range);
                     if(primitive.Family=="R"&&(value==0||value<0&&(!requested||!double.IsFinite(1/value))))throw new BridgeFailure("invalid_resistance",primitive.Range);
                     if(primitive.Family=="C"&&value<=0)throw new BridgeFailure("invalid_capacitance",primitive.Range);
                     if(primitive.Family=="L"&&value<=0)throw new BridgeFailure("invalid_inductance",primitive.Range);
