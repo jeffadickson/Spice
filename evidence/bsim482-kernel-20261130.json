@@ -36,7 +36,7 @@
     },
     {
       "path": "evaluation/Bsim482.Kernel.Tests/KernelContracts.cs",
-      "sha256": "45af744d52e86e9dde87b2044fb39d41ff2ebc10f8b02c8e4345cf73060c0ff8"
+      "sha256": "4c077f274bbe88084d01ce2ab5f20382a9a28b7197025d2b261c2178cdc0a21b"
     },
     {
       "path": "scripts/Build-Bsim482KernelProbe.ps1",
@@ -44,7 +44,7 @@
     },
     {
       "path": "scripts/Test-Bsim482KernelFaults.ps1",
-      "sha256": "efbca55546b0bba41bd8ced81166c37c52a95f927af2c08ab71c30f740832751"
+      "sha256": "181c1eaa26eba6df831b24587c20a0ae363eb4b5258547935e7036e54ada249b"
     },
     {
       "path": "scripts/tests/Bsim482KernelBuild.Tests.ps1",
@@ -222,9 +222,9 @@
     },
     "llvm": {
       "skipped": 0,
-      "seconds_reported": 66,
-      "passed": 23,
-      "log": "contracts-verified.log",
+      "seconds_reported": 32,
+      "passed": 24,
+      "log": "contracts-guarded.log",
       "failed": 0
     },
     "pester": {
@@ -294,28 +294,28 @@
   "fault_injection": {
     "results": [
       {
-        "failed_tests": 1,
-        "status": "detected",
-        "name": "polarity",
-        "executable_sha256": "16e5156b344ac9ed06fc194bdbd697b4bfb268d217c3b38106e3018ed741781d",
         "messages": [
           "expected -1, actual -0.5"
         ],
-        "source_sha256": "0ccdf6c17b3201c435b54bd8bab1c9c74156f6ba301fee5c38277db75730fbea"
+        "status": "detected",
+        "failed_tests": 1,
+        "source_sha256": "0ccdf6c17b3201c435b54bd8bab1c9c74156f6ba301fee5c38277db75730fbea",
+        "executable_sha256": "13e4418c421196a7ab220ecadc71d23de1fa25bf4a044ddc2f27bdbf10bec8bb",
+        "name": "polarity"
       },
       {
-        "failed_tests": 1,
-        "status": "detected",
-        "name": "reverse_body",
-        "executable_sha256": "5fc8eef76c82cbb5943c2ba34106e0ac5fbe44a5ee2296028fa856eb5d522274",
         "messages": [
           "expected 0, actual -0.9054690782069925"
         ],
-        "source_sha256": "dea71d2a893b39e86d116233c8dbd3d277b02b2a0befb47e1ae7dbcec4c936cf"
+        "status": "detected",
+        "failed_tests": 1,
+        "source_sha256": "dea71d2a893b39e86d116233c8dbd3d277b02b2a0befb47e1ae7dbcec4c936cf",
+        "executable_sha256": "a951505c015b04a3f5f9366a2a52aff51aab0907b054ba0b7208eb0b8a96e785",
+        "name": "reverse_body"
       }
     ],
-    "method": "two authored history faults; not cargo-mutants, Stryker or a general C mutation score",
-    "baseline_sha256": "42c15400965cec44d2926c3d1e6ee7fff80db217ed586b4e48654bf2815ba0bd"
+    "baseline_sha256": "42c15400965cec44d2926c3d1e6ee7fff80db217ed586b4e48654bf2815ba0bd",
+    "method": "two authored history faults; not cargo-mutants, Stryker or a general C mutation score"
   },
   "intel": {
     "fp64_passed": true,
@@ -365,5 +365,6 @@
     "compiled_source_sha256": "8e9544ba3b8ce6e12efad1f213b903d13ce36cca4b468b966f595243ec3d586f",
     "current_source_sha256": "86797f5739b11d36935100b667d82a1003c671a8a69f46a34ffa792cae6a39ce",
     "trim_end_equal": true
-  }
+  },
+  "replay_guard_followup": "24 LLVM tests include artifact-root refusal; MSVC23 predates this harness-only extra test. Replay now accepts only EOF-equivalent owned facade and verifies compiled model/executable hashes and unchanged pinned header checkout. Two authored faults replayed in faults-guarded."
 }

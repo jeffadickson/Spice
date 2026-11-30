@@ -35,6 +35,13 @@ public sealed class KernelContracts
     [Fact] public void Existing_output_is_preserved()
     { using var c=new Case("model version 4.82");File.WriteAllText(c.Output,"sentinel");Assert.Equal(34,c.Child(Environment.GetEnvironmentVariable("SPICE_BSIM482_KERNEL")!,[c.ParametersPath,"1","1","0",c.Output],"preserve"));Assert.Equal("sentinel",File.ReadAllText(c.Output)); }
 
+    [Fact] public void Scratch_outside_artifact_root_is_refused_before_creation()
+    {
+        var previous=Environment.GetEnvironmentVariable("SPICE_BSIM482_TEST_ROOT");
+        try { Environment.SetEnvironmentVariable("SPICE_BSIM482_TEST_ROOT",Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));Assert.Throws<InvalidOperationException>(()=>new Case("model version 4.82")); }
+        finally { Environment.SetEnvironmentVariable("SPICE_BSIM482_TEST_ROOT",previous); }
+    }
+
     [Theory]
     [InlineData(false,-1.0,1.0,0.0)]
     [InlineData(true,-1.0,-1.0,0.0)]
@@ -128,7 +135,14 @@ public sealed class KernelContracts
         private string Parameters=>Path.Combine(Directory,"parameters.txt");
         public string ParametersPath=>Parameters;
         public JsonElement Result{get{using var doc=JsonDocument.Parse(File.ReadAllText(Output));return doc.RootElement.Clone();}}
-        public Case(string parameters){var root=Environment.GetEnvironmentVariable("SPICE_BSIM482_TEST_ROOT")??throw new InvalidOperationException("Set E: test root");if(!System.IO.Directory.Exists(root))throw new DirectoryNotFoundException(root);Directory=Path.Combine(root,Guid.NewGuid().ToString("N"));System.IO.Directory.CreateDirectory(Directory);File.WriteAllText(Parameters,parameters+"\n");}
+        public Case(string parameters)
+        {
+            var root=Path.GetFullPath(Environment.GetEnvironmentVariable("SPICE_BSIM482_TEST_ROOT")??throw new InvalidOperationException("Set E: test root"));
+            var artifacts=Path.GetFullPath(Environment.GetEnvironmentVariable("CODEX_ARTIFACT_ROOT")??"E:/Artifacts").TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            if(!root.Equals(artifacts,StringComparison.OrdinalIgnoreCase)&&!root.StartsWith(artifacts+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Test scratch must stay under artifact root");
+            if(!System.IO.Directory.Exists(root))throw new DirectoryNotFoundException(root);
+            Directory=Path.Combine(root,Guid.NewGuid().ToString("N"));System.IO.Directory.CreateDirectory(Directory);File.WriteAllText(Parameters,parameters+"\n");
+        }
         public int Run(double d,double g,double b){if(File.Exists(Output))File.Delete(Output);return Child(Environment.GetEnvironmentVariable("SPICE_BSIM482_KERNEL")??throw new InvalidOperationException("Set kernel executable"),[Parameters,d.ToString("R",CultureInfo.InvariantCulture),g.ToString("R",CultureInfo.InvariantCulture),b.ToString("R",CultureInfo.InvariantCulture),Output],"kernel");}
         public int Child(string exe,string[] arguments,string label)
         {

@@ -18,8 +18,19 @@ if(![IO.Path]::GetFullPath($Output).StartsWith($root.TrimEnd('\','/')+'\',[Strin
 $source=Get-Content -LiteralPath (Join-Path $KernelBuild 'code/kernel_probe.c') -Raw
 $manifest=Get-Content -LiteralPath (Join-Path $KernelBuild 'build-manifest.json') -Raw|ConvertFrom-Json
 if(!$manifest.coverage_instrumented){throw 'This fault linker expects the LLVM-instrumented baseline'}
+$headerPin=(& git -C $HeaderCheckout rev-parse HEAD).Trim()
+if($LASTEXITCODE -ne 0 -or $headerPin -ne $manifest.headers_commit){throw 'Fault header checkout pin differs from baseline'}
+if(& git -C $HeaderCheckout status --porcelain -- src/include/ngspice){throw 'Fault header checkout has modified headers'}
 $owned=Join-Path (Split-Path $PSScriptRoot -Parent) 'evaluation/Bsim482.Kernel/kernel_probe.c'
-if((Get-FileHash -LiteralPath $owned).Hash -ne (Get-FileHash -LiteralPath (Join-Path $KernelBuild 'code/kernel_probe.c')).Hash){throw 'Baseline facade no longer matches owned source'}
+# Source-control EOF cleanup may remove trailing blank lines without changing a
+# compiled statement. Validate the entire remaining text, and retain exact hashes
+# for the compiled baseline rather than rewriting its provenance.
+if((Get-Content -LiteralPath $owned -Raw).TrimEnd() -cne $source.TrimEnd()){throw 'Baseline facade no longer matches owned source'}
+foreach($inputFile in $manifest.inputs){
+ if([IO.Path]::GetFileName($inputFile.path) -ne $inputFile.path){throw 'Invalid baseline source path'}
+ if((Get-FileHash -LiteralPath (Join-Path $KernelBuild ('code/'+$inputFile.path))).Hash -ne $inputFile.sha256){throw 'Compiled baseline input hash differs'}
+}
+if((Get-FileHash -LiteralPath (Join-Path $KernelBuild 'code/kernel_probe.exe')).Hash -ne $manifest.executable_sha256){throw 'Compiled baseline executable hash differs'}
 $start=$source.IndexOf('  /* Berkeley''s history voltages')
 $stop=$source.IndexOf('  c.CKTmode=MODEDCOP',$start)
 if($start -lt 0 -or $stop -le $start){throw 'History block was not found uniquely'}

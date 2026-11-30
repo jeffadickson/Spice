@@ -12,6 +12,7 @@ The exact4.8.2 model-only C kernel now compiles and executes with MSVC and LLVM.
 Read evaluation/Bsim482.Kernel/README.md and evidence/bsim482-kernel-20261130.json.
 23tests pass per compiler, including32FsCheck cases seed7091,2026113011,
 signed G/C finite differences and three independent ngspice fixed-bias cases.
+Followup24LLVM tests add enforced artifact-root refusal;MSVC23remain separate.
 Two authored history faults are detected, not a general C mutation score.
 Owned facade coverage83/93lines(89.25%),120/184branches(65.22%). Upstream compiled
 C5486/14365lines and2507/6314branches is limited profile evidence, not model closure.

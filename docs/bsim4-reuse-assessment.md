@@ -139,3 +139,8 @@ BSIM4 internal gate/body/drain/source topology. Then rerun the nine unmodified
 original DC decks at their original grids, full signal maps and unchanged bounds.
 Full Q mapping, accepted/trial rollback, product AC/transient, temperature/finger
 profiles, Linux, packaging and speed comparisons remain open.
+
+Followup:24LLVM tests include refusal before creating scratch outside the artifact
+root; MSVC23 above remains separate. The replay helper validates compiled input and
+executable hashes and pinned unchanged headers, while allowing EOF-only source
+cleanup. Both authored faults were replayed after these safeguards.
