@@ -8967,6 +8967,41 @@
                         "not": {
                           "type": "null"
                         }
+                      },
+                      "breakdown": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "knee_volts": {
+                            "type": "number",
+                            "not": {
+                              "type": "null"
+                            },
+                            "exclusiveMinimum": 0
+                          },
+                          "thermal_volts": {
+                            "type": "number",
+                            "not": {
+                              "type": "null"
+                            }
+                          },
+                          "current_scale": {
+                            "type": "number",
+                            "default": 1,
+                            "not": {
+                              "type": "null"
+                            },
+                            "exclusiveMinimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "knee_volts",
+                          "thermal_volts"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -9068,6 +9103,9 @@
                         "not": {
                           "type": "null"
                         }
+                      },
+                      "breakdown": {
+                        "$ref": "#/properties/circuit/properties/elements/items/anyOf/16/properties/model/properties/breakdown"
                       }
                     },
                     "required": [

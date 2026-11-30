@@ -6,7 +6,7 @@ use proptest::{prelude::*,test_runner::{Config,RngSeed,TestRunner}};
 
 fn circuit(element:Element)->Circuit {Circuit{nodes:vec!["0".into(),"a".into()],elements:vec![element]}}
 fn rejected(element:Element) {assert_eq!(circuit(element).validate().unwrap_err().code,ErrorCode::InvalidInput);}
-fn junction()->SpiceDiodeModel {SpiceDiodeModel{saturation_amps:1e-15,thermal_volts:0.02585,
+fn junction()->SpiceDiodeModel {SpiceDiodeModel { breakdown: None, saturation_amps:1e-15,thermal_volts:0.02585,
     junction_farads:1e-12,junction_volts:1.,grading:0.5,forward_coefficient:0.5,transit_seconds:0.}}
 fn bulk()->Model {Model{polarity:1,tox:15e-9,nch:1.7e17,nsub:6e16,vth0:0.7,w:1e-5,l:1e-6,
     pd:0.,ps:0.,ad:0.,source_area:0.}}

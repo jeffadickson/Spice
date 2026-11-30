@@ -1,6 +1,6 @@
 //! Independent product-rule and terminal-coupling checks for forward Early charge.
 use circuit_simulator::spice_diode::SpiceDiodeModel;
-fn model() -> SpiceDiodeModel { SpiceDiodeModel { saturation_amps:1e-15,thermal_volts:0.02585,
+fn model() -> SpiceDiodeModel { SpiceDiodeModel { breakdown: None, saturation_amps:1e-15,thermal_volts:0.02585,
     junction_farads:2e-12,junction_volts:0.75,grading:0.33,forward_coefficient:0.5,transit_seconds:2e-9 } }
 #[test]
 fn early_charge_has_both_exact_partials_and_preserves_depletion() {

@@ -5,7 +5,7 @@ use circuit_simulator::{audit::{self,AuditOptions,CheckStatus},circuit::{Circuit
 use circuit_simulator::{configured::{TransientConfig,Method},transient::Sample,error::ErrorCode};
 use proptest::{prelude::*,test_runner::{Config,RngSeed,TestRunner}};
 
-fn model()->SpiceDiodeModel {SpiceDiodeModel {saturation_amps:1e-15,thermal_volts:0.02585,
+fn model()->SpiceDiodeModel {SpiceDiodeModel { breakdown: None, saturation_amps:1e-15,thermal_volts:0.02585,
     junction_farads:3e-6,junction_volts:1.,grading:0.,forward_coefficient:0.5,transit_seconds:0.}}
 
 #[test]
@@ -72,7 +72,7 @@ fn finite_supported_early_domains_preserve_stationary_conservation() {
 fn zero_transport_charge_does_not_overflow_a_discarded_parameter_product() {
     // Finite-domain stress, not realistic device qualification: I(0)=0 and
     // dI/dV=IS/VT=1, so Q=TT*0=0 and dQ/dV=TT remain finite.
-    let model=SpiceDiodeModel{saturation_amps:1e200,thermal_volts:1e200,
+    let model=SpiceDiodeModel { breakdown: None, saturation_amps:1e200,thermal_volts:1e200,
         transit_seconds:1e200,junction_farads:0.,..model()};
     let circuit=Circuit{nodes:vec!["0".into(),"a".into()],elements:vec![
         Element::Voltage{id:"V".into(),p:N(1),n:N(0),volts:0.},

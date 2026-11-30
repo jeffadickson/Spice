@@ -13,8 +13,7 @@ fn charge_only_has_zero_dc_conduction() {
 #[test]
 fn charge_only_ac_uses_depletion_and_transport_derivative() {
     let result=run(&request(serde_json::json!({"kind":"ac","frequencies_hz":[1e6],"source_phasors":[{"id":"V1","real":1.,"imag":0.}]}))).unwrap();
-    let m = circuit_simulator::spice_diode::SpiceDiodeModel {
-        saturation_amps: 1e-14,
+    let m = circuit_simulator::spice_diode::SpiceDiodeModel { breakdown: None, saturation_amps: 1e-14,
         thermal_volts: 0.02585,
         junction_farads: 2e-12,
         junction_volts: 0.8,

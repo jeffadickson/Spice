@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200" role="img" aria-labelledby="title desc">
 <title id="title">Additional fifty blocked originals: baseline</title>
-<desc id="desc">November 30 baseline: zero verified repairs, fifty remaining. No projection of future completion.</desc>
+<desc id="desc">November30 current: five execute, zero stock-default agreements, fifty remaining. No projection of future completion.</desc>
 <rect width="720" height="200" fill="#f5f7fa"/>
-<g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">Baseline: 0 repaired · 50 remaining</text>
+<g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">Current: 0 agreeing · 50 remaining · 5 execute</text>
 <rect x="24" y="92" width="660" height="30" rx="4" fill="#d7dfe8"/>
-<text x="24" y="153" font-size="14">2026-11-30 · all 50 preparation failures reproduced</text>
+<text x="24" y="153" font-size="14">2026-11-30 · 45 preparation refusals · 5 numerical disagreements</text>
 <text x="24" y="177" font-size="13">Oracle availability and numerical agreement are separate gates.</text></g>
 </svg>

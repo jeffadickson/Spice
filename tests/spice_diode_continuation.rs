@@ -11,8 +11,7 @@ use circuit_simulator::{
 fn circuit(amps: f64) -> Circuit {
     Circuit { nodes: vec!["0".into(), "out".into()], elements: vec![
         Element::Current { id:"I1".into(),p:NodeId(0),n:NodeId(1),amps },
-        Element::SpiceDiode { id:"D1".into(),p:NodeId(1),n:NodeId(0),model:SpiceDiodeModel {
-            saturation_amps:1e-12,thermal_volts:0.02585,junction_farads:2e-12,
+        Element::SpiceDiode { id:"D1".into(),p:NodeId(1),n:NodeId(0),model:SpiceDiodeModel { breakdown: None, saturation_amps:1e-12,thermal_volts:0.02585,junction_farads:2e-12,
             junction_volts:0.8,grading:0.5,forward_coefficient:0.5,transit_seconds:1e-9,
         }},
     ]}

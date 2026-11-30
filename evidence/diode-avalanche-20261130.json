@@ -1,0 +1,724 @@
+{
+  "requirement": "MODEL-DIODE-AVALANCHE-001",
+  "parent_commit": "12bd6bf904c09ce95c444ef03bd1ee0a061028b0",
+  "source_dirty": true,
+  "raw_root": "E:\\Artifacts\\Spice-diode-avalanche-20261130T131137Z",
+  "input": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+  "input_sha256": "ccf5bbd48fd16c4641664ce7bab83112235f0d54e1fb2caaf6d742d331969056",
+  "native_engine": {
+    "path": "E:\\Artifacts\\Spice-diode-avalanche-20261130T131137Z/engine-corrected.exe",
+    "sha256": "0423cd8fb17ea29986ca6f98d03cb523c54c19558eb640de8f87ff6890934adc",
+    "profile": "debug; separate ordinary target; source current_scale/forward-VT correction included"
+  },
+  "source_hashes": {
+    "src/newton.rs": "07e09d3f6638df8ce5f65232ad7d16d896b223f08a37b6beeeb118c86a433f94",
+    "src/model.rs": "1298f9d8780302e65e8d182ed8eddce7f183869a866ec5ada1c10dd1c92e7c12",
+    "src/audit.rs": "bd073ce39f005bc686683632560de38c23a2e6778e8865f4627dfe4a8d4f1dec",
+    "dotnet/Simulator.Client/Requests.cs": "c4177335d846c2c0e725da8f595a017968f44eac9083d49d5c15d8f92393141b",
+    "src/spice_diode.rs": "59224922f189205b4800796d2cc6fba2825982f8f34527a7402c54a3fbe2c33e",
+    "src/circuit.rs": "70dbe0c0d2cb39d8c89e8518f7ae392741058aea3cb9ef3c98df0da8cab049dd",
+    "dotnet/Simulator.Frontend.Tests/DiodeAvalanchePreparationTests.cs": "7c3becd3dbcc2f1894fef381a51740bdae4732d19fbe5aedd47f988992fd9a39",
+    "tests/diode_avalanche.rs": "a623b7426d710c04f82363a375e80d3a8660e72e706d0ab42bfed2a6668e4ac0",
+    "dotnet/Simulator.Frontend/SemiconductorPreparation.cs": "167237c060ed17a3ad2105e5a4de6922c614f6a9bbc3abc6ad619b8aedf1beb2"
+  },
+  "original": {
+    "faer": {
+      "status": "numerical_disagreement",
+      "observables": [
+        {
+          "engine_signal": "v(n1)",
+          "native_signal": "v(1)",
+          "unit": "V",
+          "points": 53,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "v(n2)",
+          "native_signal": "v(2)",
+          "unit": "V",
+          "points": 53,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "i(e0)",
+          "native_signal": "i(VIN)",
+          "unit": "A",
+          "points": 53,
+          "failed": 10,
+          "maximum_absolute_error": 0.034886998296606464,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "i(e1)",
+          "native_signal": "i(VMON)",
+          "unit": "A",
+          "points": 53,
+          "failed": 10,
+          "maximum_absolute_error": 0.034886998296606464,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "c_junction(e2)",
+          "native_signal": "@d1[cd]",
+          "unit": "F",
+          "points": 53,
+          "failed": 16,
+          "maximum_absolute_error": 4.1322763922542166E-19,
+          "absolute_tolerance": 1E-24,
+          "relative_tolerance": 1E-06
+        }
+      ],
+      "gaps": [],
+      "excluded_startup_samples": 0,
+      "coordinate_policy": "original_requested_coordinates_v1",
+      "engine_samples_retained": null,
+      "analytical_reference": null,
+      "agreed": false
+    },
+    "points": 53,
+    "backends": [
+      "lu",
+      "faer"
+    ],
+    "provenance_valid": true,
+    "lu": {
+      "status": "numerical_disagreement",
+      "observables": [
+        {
+          "engine_signal": "v(n1)",
+          "native_signal": "v(1)",
+          "unit": "V",
+          "points": 53,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "v(n2)",
+          "native_signal": "v(2)",
+          "unit": "V",
+          "points": 53,
+          "failed": 0,
+          "maximum_absolute_error": 0,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "i(e0)",
+          "native_signal": "i(VIN)",
+          "unit": "A",
+          "points": 53,
+          "failed": 10,
+          "maximum_absolute_error": 0.034886998296606464,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "i(e1)",
+          "native_signal": "i(VMON)",
+          "unit": "A",
+          "points": 53,
+          "failed": 10,
+          "maximum_absolute_error": 0.034886998296606464,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "c_junction(e2)",
+          "native_signal": "@d1[cd]",
+          "unit": "F",
+          "points": 53,
+          "failed": 16,
+          "maximum_absolute_error": 4.1322763922542166E-19,
+          "absolute_tolerance": 1E-24,
+          "relative_tolerance": 1E-06
+        }
+      ],
+      "gaps": [],
+      "excluded_startup_samples": 0,
+      "coordinate_policy": "original_requested_coordinates_v1",
+      "engine_samples_retained": null,
+      "analytical_reference": null,
+      "agreed": false
+    }
+  },
+  "fifty": {
+    "remaining": 50,
+    "stock_default_agree": 0,
+    "executed": 5,
+    "provenance_valid": true,
+    "refused": 45
+  },
+  "refined_diagnostic": {
+    "counts_as_original_gain": false,
+    "comparison": [
+      {
+        "points": 53,
+        "absolute": 1E-09,
+        "max_error": 6.137317676291332E-08,
+        "relative": 0.0001,
+        "signal": "i(e0)",
+        "failed": 0
+      },
+      {
+        "points": 53,
+        "absolute": 1E-24,
+        "max_error": 8.984470955915991E-25,
+        "relative": 1E-06,
+        "signal": "c_junction(e2)",
+        "failed": 0
+      }
+    ],
+    "options": "reltol1e-8 abstol1e-14 vntol1e-10"
+  },
+  "verification": {
+    "native_combined_passed": 826,
+    "native_library_passed": 60,
+    "native_combined_ignored": 7,
+    "managed_lines": {
+      "total": 30475,
+      "covered": 24455,
+      "percent": 80.24
+    },
+    "intel_circuit_exit": 0,
+    "intel_fp64_seed": 18117,
+    "managed_passed": 1328,
+    "targeted_passed": 8,
+    "new_reverse_cubic_test_pending": false,
+    "native_focused_coverage": {
+      "branches": null,
+      "lines": {
+        "count": 7994.0,
+        "covered": 1416.0,
+        "percent": 17.713284963722792
+      },
+      "scope": "Eight diode avalanche integration tests; owned native src maps only",
+      "files": [
+        {
+          "source_sha256": "6a87eaaffaebf03ef84aec71db525c3b1c807b3b1dec5b3cfe57184fb6aba9b6",
+          "lines": {
+            "count": 142,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\ac.rs"
+        },
+        {
+          "source_sha256": "bb47cd02b9ce42f841c8a6b9b5c5d48e9f66984cdc20a9fa72cb065abc46d106",
+          "lines": {
+            "count": 57,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\adaptive.rs"
+        },
+        {
+          "source_sha256": "fbb13132d406dc32e6a60f1725e5f461200b7ca850e366136d4aa7591959f78f",
+          "lines": {
+            "count": 410,
+            "covered": 149,
+            "percent": 36.34146341463415
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\api.rs"
+        },
+        {
+          "source_sha256": "71bc73886f4572ea500febc8f998e507504d54672fcdc5ee7aee56ca357cb8a1",
+          "lines": {
+            "count": 99,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\artifact.rs"
+        },
+        {
+          "source_sha256": "281e9fa171904df847b2e5ddfb5058995f3d1467e025ce573da20cf03ed58dc6",
+          "lines": {
+            "count": 11,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\assertion.rs"
+        },
+        {
+          "source_sha256": "bd073ce39f005bc686683632560de38c23a2e6778e8865f4627dfe4a8d4f1dec",
+          "lines": {
+            "count": 593,
+            "covered": 205,
+            "percent": 34.56998313659359
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\audit.rs"
+        },
+        {
+          "source_sha256": "0e015c2b2f5d6489f3c8886d22cb2eb10729900c479233978b0e9b236ece8438",
+          "lines": {
+            "count": 135,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\audit_ac.rs"
+        },
+        {
+          "source_sha256": "6ebcdfc4afa2f4fbd8580832d44258ec7ea890fd7cc1909470e0b97c2c6f400c",
+          "lines": {
+            "count": 175,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\audit_configured.rs"
+        },
+        {
+          "source_sha256": "06ee42b3d955f562c43b2b1a243726afce4b8c22edabbab9fd288bbcfc006a63",
+          "lines": {
+            "count": 313,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\backend.rs"
+        },
+        {
+          "source_sha256": "ec515a20991fa8e8f221efed1c2d449507c14311ba904d7339777181aad807fd",
+          "lines": {
+            "count": 338,
+            "covered": 69,
+            "percent": 20.414201183431953
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\backend_faer.rs"
+        },
+        {
+          "source_sha256": "be5cc6436bd19adf3882850cc611b3897a02bde2ca21f787d58622d838f4ad20",
+          "lines": {
+            "count": 29,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\behavioral_resistor.rs"
+        },
+        {
+          "source_sha256": "5173d8a3a0879b3b5cdb7d062acc04a78bdcce4e2c70b29ed3e2b31e5cc62d27",
+          "lines": {
+            "count": 109,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\bsim330.rs"
+        },
+        {
+          "source_sha256": "85fdb9120ab561baee27bbfa79df2e4482a3d257bfb734d5bac1e15690db2f20",
+          "lines": {
+            "count": 37,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\campaign.rs"
+        },
+        {
+          "source_sha256": "cd7bf56d7ccc1e00c318fbc178b3cdbdb8ff6cbbd4233987f2c6537d58f37888",
+          "lines": {
+            "count": 16,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\charge.rs"
+        },
+        {
+          "source_sha256": "70dbe0c0d2cb39d8c89e8518f7ae392741058aea3cb9ef3c98df0da8cab049dd",
+          "lines": {
+            "count": 195,
+            "covered": 44,
+            "percent": 22.564102564102566
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\circuit.rs"
+        },
+        {
+          "source_sha256": "5c277284738cd45fd6fc42999a352a87cf952022837560b2afcbdab17804f908",
+          "lines": {
+            "count": 341,
+            "covered": 118,
+            "percent": 34.60410557184751
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\compile.rs"
+        },
+        {
+          "source_sha256": "e3a64b1601fe7836aeb4e360c69d852a8233b02d105308bc7eeffccd7fe22038",
+          "lines": {
+            "count": 429,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\configured.rs"
+        },
+        {
+          "source_sha256": "748ad99b4e8132938af33d7e4ab9a6ad102c0d57ca1c40239fa5ac818d0f6da7",
+          "lines": {
+            "count": 101,
+            "covered": 15,
+            "percent": 14.85148514851485
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\dc.rs"
+        },
+        {
+          "source_sha256": "c3a30db8d51ba0d0f719115b7c8dd2247284025355f2271fa9ab56ed19a35743",
+          "lines": {
+            "count": 12,
+            "covered": 9,
+            "percent": 75
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\error.rs"
+        },
+        {
+          "source_sha256": "924b0f29ed4411386b1c4988f84d967e09f61d350108f230718dcb981bfb9d8c",
+          "lines": {
+            "count": 154,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\experiment.rs"
+        },
+        {
+          "source_sha256": "4c6983c09be29694b8225a29bf8ab79f15278592dacda68bfd61834a8e8f3fda",
+          "lines": {
+            "count": 112,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\expression.rs"
+        },
+        {
+          "source_sha256": "75f8759e71d041fdb85feb97c56b60ade8303f8d7925bd86fafc08da4b72b019",
+          "lines": {
+            "count": 15,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\grid.rs"
+        },
+        {
+          "source_sha256": "caeb61d1ae3b430c30a755ef837fe88bc113e175737d462f9481ff8ed32dafad",
+          "lines": {
+            "count": 3,
+            "covered": 3,
+            "percent": 100
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\ids.rs"
+        },
+        {
+          "source_sha256": "f598443ead5873d6d3aa7df64c155197e3f980307835e44b815dfda989a6e963",
+          "lines": {
+            "count": 81,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\integrator.rs"
+        },
+        {
+          "source_sha256": "bbd844c531a9dd446a9fa239b3be4161ad7020ddeddab7500475b69569a24aa4",
+          "lines": {
+            "count": 35,
+            "covered": 9,
+            "percent": 25.71428571428571
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\junction_observation.rs"
+        },
+        {
+          "source_sha256": "80b2025af7446da1053601151f74ca53f08dc7af8f67a072f8be01020d532e54",
+          "lines": {
+            "count": 173,
+            "covered": 25,
+            "percent": 14.450867052023122
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\linalg.rs"
+        },
+        {
+          "source_sha256": "fa9002885353d761ab578b362d063eeda836fee88fd034221a30abd12a1eb605",
+          "lines": {
+            "count": 52,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\linear_dynamic.rs"
+        },
+        {
+          "source_sha256": "1964eaa0c8c3ef809a660b21402d25f870d7cd955ceb72c984fe509ecddc8a60",
+          "lines": {
+            "count": 28,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\measurement.rs"
+        },
+        {
+          "source_sha256": "1298f9d8780302e65e8d182ed8eddce7f183869a866ec5ada1c10dd1c92e7c12",
+          "lines": {
+            "count": 106,
+            "covered": 60,
+            "percent": 56.60377358490566
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\model.rs"
+        },
+        {
+          "source_sha256": "4dc1dc86f02e83a30e173cbd95bb31c52725e6aad16d7f9bb115be473e1ed9d3",
+          "lines": {
+            "count": 141,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\mos1.rs"
+        },
+        {
+          "source_sha256": "9b8d373524cffa2aa8093a9db67bb6645b40864b8fd0047bf08c68d7e8994514",
+          "lines": {
+            "count": 30,
+            "covered": 8,
+            "percent": 26.666666666666668
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\mutual_inductance.rs"
+        },
+        {
+          "source_sha256": "759d4d1808ea4431ef20e25723687c51fe4d9344374071e81955f894dcfdf0a5",
+          "lines": {
+            "count": 553,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\netlist.rs"
+        },
+        {
+          "source_sha256": "07e09d3f6638df8ce5f65232ad7d16d896b223f08a37b6beeeb118c86a433f94",
+          "lines": {
+            "count": 1174,
+            "covered": 389,
+            "percent": 33.13458262350937
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\newton.rs"
+        },
+        {
+          "source_sha256": "69cd47966d725d8f497dbe896c1114d16718a1976e8cc943eb639f30a5cbb2d3",
+          "lines": {
+            "count": 3,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\ngspice_resistor.rs"
+        },
+        {
+          "source_sha256": "ac25369c845b434d6efb599da77e050a374ac167b868edf765c3268923093406",
+          "lines": {
+            "count": 108,
+            "covered": 39,
+            "percent": 36.11111111111111
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\power.rs"
+        },
+        {
+          "source_sha256": "bde56fbfd6ba4c33d256f223b0d8d6a2a326e736ed58f38d5cf92bc3ab54592e",
+          "lines": {
+            "count": 22,
+            "covered": 4,
+            "percent": 18.181818181818183
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\provenance.rs"
+        },
+        {
+          "source_sha256": "efaad82ab310566224209a59f92fcfe0429f5c451f1717cc08d3e7128d7c49b9",
+          "lines": {
+            "count": 42,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\pspice_switch.rs"
+        },
+        {
+          "source_sha256": "592f2c5caa696ab2f568667cad001822c4698e1dc6d335c36105556de5b19397",
+          "lines": {
+            "count": 43,
+            "covered": 4,
+            "percent": 9.30232558139535
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\quantity.rs"
+        },
+        {
+          "source_sha256": "ff1d1bdf7d82f2b4c1fdc254d8679f89cd69cbb0bac4abb72fc4f97372c369a2",
+          "lines": {
+            "count": 30,
+            "covered": 17,
+            "percent": 56.666666666666664
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\registry.rs"
+        },
+        {
+          "source_sha256": "2cbbdcaa1e01f8cd7dcbbd9122271f59b4dc24cfb3e7a9c6f78a4b8165826196",
+          "lines": {
+            "count": 81,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\sampling.rs"
+        },
+        {
+          "source_sha256": "895b8d2800c55ae0c87e3c38f9bb5630df1f4e2c7988679eb1179e1db3f21201",
+          "lines": {
+            "count": 166,
+            "covered": 18,
+            "percent": 10.843373493975903
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\solver_contract.rs"
+        },
+        {
+          "source_sha256": "76ba60d9855777612e1a0fd0e0d438ea939d79eaadc000f1ca7aeb7f8ba91091",
+          "lines": {
+            "count": 109,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\sources.rs"
+        },
+        {
+          "source_sha256": "e40375079584ad82330bea4a310bb89a6c5895e15538a950d2685763d697ee40",
+          "lines": {
+            "count": 188,
+            "covered": 115,
+            "percent": 61.170212765957444
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\sparse.rs"
+        },
+        {
+          "source_sha256": "59224922f189205b4800796d2cc6fba2825982f8f34527a7402c54a3fbe2c33e",
+          "lines": {
+            "count": 108,
+            "covered": 83,
+            "percent": 76.85185185185185
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\spice_diode.rs"
+        },
+        {
+          "source_sha256": "84c4fa67e7ac7886c6e0be647eda4dad79a80293f433a3d6d7a2d327bed9416f",
+          "lines": {
+            "count": 250,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\sweep.rs"
+        },
+        {
+          "source_sha256": "e08fee8153a6c701de145a0707acb866db960eb06162315a81f6286bdf699932",
+          "lines": {
+            "count": 45,
+            "covered": 33,
+            "percent": 73.33333333333333
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\topology.rs"
+        },
+        {
+          "source_sha256": "c4bb4261eb887c00094040eb1c5aac6d554259e6aa8c6ae01a99c20188b43939",
+          "lines": {
+            "count": 80,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\transient.rs"
+        },
+        {
+          "source_sha256": "c7c7b353f039e07b5f9136b4b3a405338851e1256a55616329dd18eb6aa3fe0d",
+          "lines": {
+            "count": 192,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\variation.rs"
+        },
+        {
+          "source_sha256": "0941725b00b87d405be1e94be2cbae45898a29f312736c77266902032b74f5e6",
+          "lines": {
+            "count": 38,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\voltage_scaled_cccs.rs"
+        },
+        {
+          "source_sha256": "441c2f34f2454601f13ed63fe0ab5e09ec3c8d27c811d0dfc4d0c232241ad898",
+          "lines": {
+            "count": 290,
+            "covered": 0,
+            "percent": 0
+          },
+          "file": "J:\\dev\\spice-deck-next\\src\\waveform.rs"
+        }
+      ]
+    },
+    "strictdoc_documents": 166,
+    "proptest_seed": "2026113005",
+    "mutation": {
+      "source_snapshot": "E:\\Artifacts\\Spice-diode-avalanche-20261130T131137Z/mutation-source",
+      "initial_caught": 2,
+      "initial_termination": "Intentional bounded stop to repair survivor; preserve initial report",
+      "initial_selected": 10,
+      "initial_completed": 3,
+      "initial_setup_failure": "Missing private native path dependencies; baseline failed, zero mutants tested; retained separately",
+      "target": "separate mutants-target cleaned owned package before both invocations",
+      "replay_missed": 0,
+      "replay_selected": 2,
+      "causal_failure": "avalanche_profile_preserves_the_prebreakdown_reverse_cubic",
+      "memory": "Observed cargo-mutants12.6MB; no runaway intervention",
+      "initial_survived": 1,
+      "replay_caught": 2,
+      "replay_invalid": 0,
+      "initial_unfinished": 7
+    },
+    "intel_max_errors": 0,
+    "intel_device": "Intel UHD Graphics630",
+    "managed_branches": {
+      "total": 11918,
+      "covered": 7904,
+      "percent": 66.31
+    },
+    "managed_skipped": 47,
+    "proptest_cases": 256,
+    "review": "Read-only reviewer found forward-VT domain coupling and omitted-NBV default; red regressions, fixes and green verification. Original sidewall dialect correction independently source-checked."
+  },
+  "timing": {
+    "ours_ms": 2179.1304999999998,
+    "rspice_complete_value_comparison_available": false,
+    "repetitions": 3,
+    "rspice_ms": 97.1808,
+    "ngspice_ms": 136.702,
+    "scope": "Contended debug child timings; ours53processes versus one ngspice/RSpice; unequal output/preparation scope; no core speed ranking"
+  },
+  "limitations": [
+    "No new stock-default agreeing original",
+    "Refined diagnostic changes oracle controls and earns no cohort closure",
+    "TT0/27C/same-emission only; no general avalanche transport qualification",
+    "No Linux or whole-deck Intel avalanche conformance",
+    "Stable Rust branch coverage unavailable; targeted native line scope only",
+    "No fresh general fuzz or full4411mutation rerun; isolated properties/negative/mutation tests only"
+  ],
+  "commands": [
+    "cargo test --locked --features mutation-suite --lib --test mutation_suite --test diode_avalanche",
+    "cargo test --locked --test diode_avalanche; PROPTEST_CASES=256 PROPTEST_RNG_SEED=2026113005",
+    "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <raw>/managed -p:GrammarOutput=<raw>/grammar -p:AntlrJar=<canonical>/.tools/antlr/antlr-4.13.1-complete.jar --no-restore --collect:\"XPlat Code Coverage\" --results-directory <raw>/managed-nbv-final",
+    "RequestedCorpus.RunAsync(checkout,corpus,engine-corrected.exe,ngspice_con.exe,original-inventory.json,original-final-faer|lu,900,backend,100000)",
+    "RequestedCorpus.RunAsync(checkout,corpus,engine-corrected.exe,ngspice_con.exe,compat/ngspice/blocked-fifty-20261130-inventory.json,fifty-final-faer,900,faer,100000)",
+    "cargo-mutants mutants --in-place --file src/spice_diode.rs --re src/spice_diode.rs:131:27: --output <raw>/reverse-replay --jobserver-tasks 2 --timeout 60 -C --test -C diode_avalanche",
+    "scripts/Test-IntelCircuits.ps1 -Provider <trusted provider> -ArtifactRoot <raw> -TargetDirectory <ordinary target>",
+    "scripts/Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot <raw>",
+    "SDReader.read(text,path) over docs/**/*.sdoc"
+  ],
+  "tools": {
+    "cpu_sparse": "Faer0.24.4",
+    "ngspice": "47+ build2026-10-24",
+    "coverage": "Coverlet XPlat; rustc instrument-coverage and matching LLVM",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "dotnet": "10.0.404",
+    "cargo_mutants": "27.1.0"
+  },
+  "final_summary": "E:\\Artifacts\\Spice-diode-avalanche-20261130T131137Z/fifty-final-faer/summary.json"
+}

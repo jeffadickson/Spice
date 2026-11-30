@@ -1,0 +1,37 @@
+[DOCUMENT]
+TITLE: Bounded effective diode avalanche current
+
+[REQUIREMENT]
+UID: MODEL-DIODE-AVALANCHE-001
+STATUS: Draft
+TITLE: Explicit calibrated reverse knee, derivative and guarded preparation
+STATEMENT: >>>
+An optional effective reverse knee and avalanche thermal voltage shall extend
+the SPICE diode current without changing absent-field wire/default behavior.
+The bounded profile shall provide reverse conduction and its voltage derivative,
+preserve separately evaluated depletion charge, and introduce no physical Gmin
+or exponential clipping. Unsupported transport and parameter domains shall
+refuse. Declared BV/IBV/NBV preparation shall calibrate with merged bottom/sidewall saturation current under the ngspice
+profile. An explicit current scale shall distinguish avalanche saturation from
+merged forward saturation for omitted NS; explicit equal NS retains both.
+Omitted NBV shall inherit forward emission N. Forward exponential limits shall
+retain forward thermal voltage even when NBV is small. Distinct-emission,
+temperature and low-current clamping profiles remain unqualified and refuse.
+The independent current audit shall reconstruct the new law without calling the
+production current evaluator. Newton shall bound reverse exponential growth
+while scaling the complete MNA trial vector and retaining existing acceptance
+tolerances. Original-deck qualification requires every requested output and
+coordinate against the declared independent reference; no altered input or
+weakened tolerance earns agreement.
+<<<
+COMMENT: >>>
+Inferred bounded subset for diode_with_sidewall_nbv.cir (BV15/NBV.3/PJ.5).
+Design/reuse assessment docs/diode-avalanche-plan.md. MIT SpiceSharp3.2.3
+Diodes/Biasing.cs and Temperature.cs complement the existing MIT-derived charge
+model; ngspice parameter semantics are independently checked. Restricted RSpice
+and GPL Xyce implementations are not copied. Implementation src/spice_diode.rs,
+src/model.rs, src/newton.rs, src/audit.rs, SemiconductorPreparation.cs and typed
+client/schema. Verification tests/diode_avalanche.rs and
+DiodeAvalanchePreparationTests.cs; full original and other profile closure
+requires separately recorded execution evidence. TT0/27C/root-ASCII only.
+<<<

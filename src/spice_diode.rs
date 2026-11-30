@@ -8,7 +8,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 
 /// Validated junction law. Series resistance is represented by explicit topology;
-/// temperature scaling and avalanche parameters are separate qualification work.
+/// parameters are effective at the evaluation temperature. Avalanche support is
+/// an explicit, bounded TT=0 profile; absent preserves the earlier law.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpiceDiodeModel {
@@ -20,6 +21,20 @@ pub struct SpiceDiodeModel {
     pub grading: f64,
     pub forward_coefficient: f64,
     pub transit_seconds: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breakdown: Option<SpiceBreakdownModel>,
+}
+fn unit_current_scale()->f64{1.}
+/// Effective reverse knee after BV/IBV matching, and NBV*kT/q in volts.
+/// Current scale separates forward and avalanche saturation contributions.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpiceBreakdownModel {
+    /// Effective avalanche current divided by merged forward saturation current.
+    #[serde(default="unit_current_scale")]
+    pub current_scale: f64,
+    pub knee_volts: f64,
+    pub thermal_volts: f64,
 }
 /// Junction charge and its full scalar derivative. No electrostatic energy is
 /// inferred from transport charge; unavailable energy audits remain explicit.
@@ -72,6 +87,13 @@ impl SpiceDiodeModel {
     /// Reject unsupported mathematical domains rather than clipping physical data.
     pub fn validate(self) -> SimResult<()> {
         self.conduction().validate()?;
+        if let Some(b)=self.breakdown {
+            if !b.knee_volts.is_finite() || !b.thermal_volts.is_finite()
+                || !b.current_scale.is_finite() || b.current_scale<=0. || b.current_scale>1. || b.thermal_volts<=0. || b.knee_volts<=3.*self.thermal_volts
+                || self.transit_seconds!=0. {
+                return Err(SimError::invalid("invalid or unqualified diode avalanche profile"));
+            }
+        }
         if !self.junction_farads.is_finite()
             || self.junction_farads < 0.
             || !self.junction_volts.is_finite()
@@ -98,6 +120,23 @@ impl SpiceDiodeModel {
     /// Physical conduction current and exact voltage derivative; no implicit Gmin.
     pub fn linearize(self, volts: f64) -> SimResult<DiodeLinearization> {
         self.validate()?;
+        if !volts.is_finite(){return Err(SimError::invalid("nonfinite junction voltage"));}
+        if let Some(b)=self.breakdown {
+            if volts < -b.knee_volts {
+                let magnitude=(self.saturation_amps*b.current_scale)*((-b.knee_volts-volts)/b.thermal_volts).exp();
+                let conductance=magnitude/b.thermal_volts;
+                if !magnitude.is_finite()||!conductance.is_finite(){return Err(SimError::invalid("avalanche exponential overflow"));}
+                return Ok(DiodeLinearization{current_amps:-magnitude,conductance_siemens:conductance});
+            }
+            if volts < -3.*self.thermal_volts {
+                // SPICE's deep-reverse continuation, adapted from MIT SpiceSharp
+                // Biasing.cs. Gmin is deliberately excluded from the physical law.
+                let a=3.*self.thermal_volts/(volts*std::f64::consts::E);
+                let cube=a*a*a;
+                return Ok(DiodeLinearization{current_amps:-self.saturation_amps*(1.+cube),
+                    conductance_siemens:self.saturation_amps*3.*cube/volts});
+            }
+        }
         self.conduction().linearize(volts)
     }
     /// Depletion integral plus transport charge TT*I; derivative includes TT*dI/dV.

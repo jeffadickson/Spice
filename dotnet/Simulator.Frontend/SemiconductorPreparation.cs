@@ -20,7 +20,7 @@ internal static class SemiconductorPreparation
     }
     private static string? Canonical(string? name)=>name switch {"CJ0"=>"CJO","ISW"=>"JSW","CJP"=>"CJSW","VJSW"=>"PHP",_=>name};
     private static bool SupportsDiodeAssignment([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? name) =>
-        name is "IS" or "N" or "CJO" or "VJ" or "M" or "FC" or "TT" or "TNOM" or "RS" or "JSW" or "CJSW" or "NS" or "PHP" or "MJSW" or "FCS" or "NBV";
+        name is "IS" or "N" or "CJO" or "VJ" or "M" or "FC" or "TT" or "TNOM" or "RS" or "JSW" or "CJSW" or "NS" or "PHP" or "MJSW" or "FCS" or "NBV" or "BV" or "IBV";
 
     internal static bool TryDiode(DeclarationCatalog catalog,ParameterEvaluation environment,
         BoundInstance call,out SpiceDiodeModel? result,out double seriesOhms,out PreparedSidewall? sidewall,out BridgeDiagnostic? diagnostic,double celsius=27)
@@ -76,12 +76,48 @@ internal static class SemiconductorPreparation
         if(!double.IsFinite(current)||!double.IsFinite(charge)||!double.IsFinite(emission*kOverQ*kelvin)||emission*kOverQ*kelvin<=0){result=null;diagnostic=new("invalid_sidewall_scaling",model.Range);return false;}
         if((current>0||charge>0)&&(tt!=0||celsius!=27)){result=null;diagnostic=new("unsupported_sidewall_transport_or_temperature",model.Range);return false;}
         var nbv=model.Parameters.FirstOrDefault(p=>string.Equals(p.Name,"NBV",StringComparison.OrdinalIgnoreCase));
-        if(current>0||charge>0||nbv!=null||call.Header.Parameters.Length>0||values.Keys.Any(k=>k is "JSW" or "CJSW" or "NS" or "PHP" or "MJSW" or "FCS")){
+        var hasBreakdown=values.TryGetValue("BV",out var bv);
+        if(hasBreakdown){
+            var ibv=Value("IBV",1e-3);var baseThermal=kOverQ*kelvin;
+            var avalancheThermal=Value("NBV",n)*baseThermal;
+            // This profile can merge equal-emission currents exactly. Charge
+            // stays distinct. ngspice calibrates total IS but omitted NS uses
+            // only bottom IS during avalanche (no separate RSW is admitted).
+            if(tt!=0||celsius!=27||emission!=n||!double.IsFinite(isat+current)
+                ||!TryBreakdownKnee(bv,ibv,isat+current,baseThermal,avalancheThermal,out var knee)||knee<=3*vt){
+                result=null;diagnostic=new("unsupported_or_invalid_diode_avalanche_profile",model.Range);return false;
+            }
+            result=result with{SaturationAmps=isat+current,Breakdown=new(knee,avalancheThermal,values.ContainsKey("NS")?1:isat/(isat+current))};
+            current=0;
+        }else if(values.ContainsKey("IBV")){
+            result=null;diagnostic=new("unsupported_ibv_without_bv",model.Range);return false;
+        }
+        if(current>0||charge>0||nbv!=null||hasBreakdown||call.Header.Parameters.Length>0||values.Keys.Any(k=>k is "JSW" or "CJSW" or "NS" or "PHP" or "MJSW" or "FCS")){
             // Reuse the declared bottom current parameters for the charge-only
             // term: TT=0 makes them mathematically inactive, with no invented IS.
             sidewall=new(current>0?new(current,emission*kOverQ*kelvin,0,1,.5,.5,0):null,
-                charge>0?new(isat,vt,charge,potential,grading,forward,0):null,nbv?.Range);
+                charge>0?new(isat,vt,charge,potential,grading,forward,0):null,hasBreakdown?null:nbv?.Range);
         }
         return true;
+    }
+
+    // Effective-parameter matching adapted from MIT SpiceSharp3.2.3
+    // Diodes/Temperature.cs. NBV scales the exponential thermal voltage;
+    // the linear matching term retains bare kT/q, as in the reference model.
+    private static bool TryBreakdownKnee(double bv,double ibv,double isat,double vt,double brk,out double knee)
+    {
+        knee=0;
+        if(!double.IsFinite(bv)||bv<=0||!double.IsFinite(ibv)||ibv<=0||!double.IsFinite(brk)||brk<=0
+            ||ibv<isat*bv/vt||!double.IsFinite(ibv/isat))return false;
+        knee=bv-brk*Math.Log(1+ibv/isat);
+        for(var i=0;i<25;i++){
+            var argument=ibv/isat+1-knee/vt;
+            if(!double.IsFinite(argument)||argument<=0)return false;
+            knee=bv-brk*Math.Log(argument);
+            var matched=isat*(Math.Exp((bv-knee)/brk)-1+knee/vt);
+            if(!double.IsFinite(knee)||knee<=0||!double.IsFinite(matched))return false;
+            if(Math.Abs(matched-ibv)<=ibv*1e-12)return true;
+        }
+        return false;
     }
 }

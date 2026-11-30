@@ -274,3 +274,6 @@ mod suite_meyer_trapezoidal;
 
 #[path = "junction_capacitance_probe.rs"]
 mod suite_junction_capacitance_probe;
+
+#[path = "diode_avalanche.rs"]
+mod suite_diode_avalanche;

@@ -33,6 +33,9 @@ pub enum DiodeProfile {
 impl DiodeProfile {
     /// Validate both independent parameter domains before compilation.
     pub fn validate(self) -> SimResult<()> {
+        if matches!(self,Self::JunctionStorage(m) if m.breakdown.is_some()) {
+            return Err(crate::error::SimError::invalid("charge-only junction cannot carry avalanche conduction"));
+        }
         if let Self::Spice(model) | Self::JunctionStorage(model) = self {
             return model.validate();
         }
@@ -63,6 +66,13 @@ impl DiodeProfile {
     /// Existing thermal-voltage trial limiting applies to the conduction equation.
     pub fn thermal_volts(self) -> f64 {
         self.reference_junction().thermal_volts
+    }
+    /// Reverse exponential growth is bounded separately from the ordinary
+    /// reverse floor. Far from the knee, retain useful reverse-bias progress.
+    pub(crate) fn avalanche_reverse_headroom(self, voltage:f64)->Option<f64>{
+        if let Self::Spice(m)=self {
+            return m.breakdown.map(|b|(voltage+b.knee_volts).max(0.)+2.*b.thermal_volts);
+        }None
     }
     /// Explicit constant parallel capacitance, absent for a legacy diode.
     pub fn capacitance(self) -> Option<f64> {

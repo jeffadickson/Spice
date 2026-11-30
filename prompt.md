@@ -1,3 +1,26 @@
+## Current additional-fifty checkpoint: bounded diode avalanche, 2026-11-30
+
+User objective remains50 more original blocked decks, not50 syntax admissions.
+Current additional-fifty cohort:5execute/45refuse/0stock-default agree/50open.
+BV/IBV/NBV native law, independent KCL audit and reverse growth guard now run
+all53points of diode_with_sidewall_nbv.cir on LU/Faer. Current ngspice profile
+calibrates merged IS; omitted NS uses bottom avalanche scaling. Omitted NBV
+inherits N. Forward VT stays separate from reverse VT. Refined diagnostic agrees
+but stock10current and16cap coordinates fail; do not count an original gain.
+Read docs/diode-avalanche-plan.md/.sdoc and evidence/diode-avalanche-20261130.json.
+Native8targeted tests/256Proptest seed2026113005 pass;826combined+60library
+pass with7ignored integration cases; all final native checks are observed.
+Managed1328pass/47skip, coverage80.24%line/66.31%branch. Actual Intel circuit
+and separate FP64 checks pass, not whole-original GPU qualification. Initial
+mutation selection10:2caught/1missed/7unfinished; new cubic assertion catches both
+scoped replay candidates. Preserve initial outcomes; no4411epoch rewrite.
+Three-way contended debug timing is recorded; ours uses53child launches and
+is materially slower. RSpice probe establishes point counts, not full values.
+Next shared physical blocker: assess qualified BSIM4 reuse/provider integration,
+then distributed-line families; do not substitute simplifiedMOS for BSIM4.
+Artifacts E:/Artifacts/Spice-diode-avalanche-20261130T131137Z. Preserve main,
+unknown work and the terminal frozen campaign. No CI dispatch. All bulk remainsE:.
+
 # Current checkpoint: bounded sidewall dynamic references — 2026-11-30
 
 Read docs/diode-sidewall-dynamics.md, docs/diode-sidewall.sdoc and

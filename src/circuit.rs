@@ -412,9 +412,9 @@ impl Circuit {
                         "diode parameters must be finite and positive",
                     ));
                 }
-                Element::SpiceDiode { model, .. } | Element::JunctionStorage { model, .. } => {
-                    model.validate()?
-                }
+                Element::SpiceDiode { model, .. } => model.validate()?,
+                Element::JunctionStorage { model, .. } =>
+                    crate::model::DiodeProfile::JunctionStorage(*model).validate()?,
                 _ => {}
             }
         }

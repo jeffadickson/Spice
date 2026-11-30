@@ -17,7 +17,7 @@ public sealed class DiodeSidewallTests
  }
  [Theory][InlineData("PJ=-1","")][InlineData("PJ=NaN","")][InlineData("PJ=.5 PJ=.4","")]
  [InlineData("PJ=.5","NS=0")][InlineData("PJ=.5","FCS=1")][InlineData("PJ=.5","MJSW=1")]
- [InlineData("PJ=.5","PHP=0")][InlineData("PJ=.5","BV=5")]
+ [InlineData("PJ=.5","PHP=0")][InlineData("PJ=.5","BV=5 TT=1n")]
  public void Invalid_or_unqualified_profiles_refuse_atomically(string instance,string option){
   var plan=RequestedAnalysis.Prepare(DeckParser.Parse(Deck(option,instance),collectDeclarations:true));Assert.False(plan.Success);Assert.Empty(plan.Operations);
  }

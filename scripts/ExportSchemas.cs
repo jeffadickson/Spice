@@ -24,7 +24,9 @@ void Constrain(JsonNode node)
             foreach(var(key,value) in properties.ToArray())
             {
                 if(value is not JsonObject field)continue;
-                if(key is not ("experiment" or "initial_state" or "adaptive"))field["not"]=JsonNode.Parse("{\"type\":\"null\"}");
+                if(key is not ("experiment" or "initial_state" or "adaptive" or "breakdown"))field["not"]=JsonNode.Parse("{\"type\":\"null\"}");
+                if(key=="knee_volts")field["exclusiveMinimum"]=0;
+                if(key=="current_scale"){field["exclusiveMinimum"]=0;field["maximum"]=1;}
                 if(key is "id" or "case_id"){field["minLength"]=1;field["maxLength"]=256;}
                 if(key=="signal")field["maxLength"]=512;
                 if(key=="unit")field["maxLength"]=64;

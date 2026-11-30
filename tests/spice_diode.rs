@@ -1,8 +1,7 @@
 //! Independent junction integrals and derivative checks for the native SPICE profile.
 use circuit_simulator::spice_diode::SpiceDiodeModel;
 fn model() -> SpiceDiodeModel {
-    SpiceDiodeModel {
-        saturation_amps: 1e-14,
+    SpiceDiodeModel { breakdown: None, saturation_amps: 1e-14,
         thermal_volts: 0.02585,
         junction_farads: 2e-12,
         junction_volts: 0.8,

@@ -205,7 +205,15 @@ fn dc_currents(circuit: &Circuit, state: &[f64]) -> SimResult<Vec<f64>> {
                 Element::Resistor { ohms, .. } => v / ohms,
                 Element::JunctionStorage { .. } => 0.,
                 Element::SpiceDiode { model, .. } => {
-                    model.saturation_amps * (v / model.thermal_volts).exp_m1()
+                    if let Some(b)=model.breakdown {
+                        if v < -b.knee_volts {
+                            // Independently reconstruct avalanche in log space.
+                            -(model.saturation_amps.ln()+b.current_scale.ln()+(-v-b.knee_volts)/b.thermal_volts).exp()
+                        } else if v < -3.*model.thermal_volts {
+                            let ratio=3.*model.thermal_volts/(-v*std::f64::consts::E);
+                            -model.saturation_amps+model.saturation_amps*ratio.powi(3)
+                        } else {model.saturation_amps*(v/model.thermal_volts).exp_m1()}
+                    } else {model.saturation_amps * (v / model.thermal_volts).exp_m1()}
                 }
                 Element::Capacitor { .. } => 0.,
                 Element::Current { amps, .. } => *amps,

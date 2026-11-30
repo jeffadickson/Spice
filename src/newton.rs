@@ -888,6 +888,11 @@ fn limited_candidate(
     for diode in &plan.diodes {
         let old = voltage(current, diode.p, diode.n);
         let change = voltage(delta, diode.p, diode.n);
+        if change<0. {
+            if let Some(headroom)=diode.model.avalanche_reverse_headroom(old) {
+                if -change>headroom{limit=limit.min(headroom/-change);}
+            }
+        }
         // Forward growth needs thermal-voltage scaling to bound the exponential.
         // While establishing independent voltage constraints, reverse bias has
         // no exponential growth: use the classic SPICE reverse

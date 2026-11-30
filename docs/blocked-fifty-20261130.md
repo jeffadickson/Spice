@@ -1,6 +1,6 @@
 # Additional fifty blocked originals - 2026-11-30 baseline
 
-**0 stock-default agreeing repairs / 50 remaining.** Four sidewall originals now execute all61DC coordinates and expose physical capacitance. Four refined-reference diagnostics agree, separately from the failing stock-default comparisons. See [sidewall evidence](../evidence/diode-sidewall-20261130.json). The baseline below is historical. This initial checkpoint selected and reproduced failures;
+**0 stock-default agreeing repairs / 50 remaining.** Five sidewall originals now execute (four with61DC coordinates, one with53) and expose physical capacitance. Five refined-reference diagnostics agree, separately from the failing stock-default comparisons. See [sidewall evidence](../evidence/diode-sidewall-20261130.json). The baseline below is historical. This initial checkpoint selected and reproduced failures;
 it changes no simulator behavior. Previous incomplete cohorts are not retired. See the [baseline burndown](assessments/blocked-fifty-20261130.svg).
 
 The hash-frozen inventory contains 28 original ngspice-tree inputs and 22
@@ -104,3 +104,11 @@ A seeded Proptest run (seed2026113001,256cases) passes the independent
 depletion-derivative property. A single cargo-mutants27.1 replay caught the
 parallel-terminal guard mutant after a fresh passing baseline. This is one
 scoped replay, not a new completion claim for the frozen4411 campaign.
+
+## Bounded avalanche checkpoint
+
+BV/IBV/NBV now executes the fifth original on LU and Faer, including all53points and requested junction capacitance. The current47+ ngspice profile uses merged saturation for knee calibration and separate effective avalanche scaling for omitted NS. This differs from older ngspice and Xyce; no other dialect is implied. Both CPU comparisons retain10current-coordinate and16capacitance-coordinate stock-default failures, so the stock-default burndown remains0/50. Tighter-reference diagnostics agree at unchanged comparison bounds, separately from original qualification. See [bounded evidence](../evidence/diode-avalanche-20261130.json).
+
+The rerun of all50 reports5executed-unqualified and45preparation refusals with valid source provenance. No source/model family is silently approximated. Three-sample contended DEBUG child medians: ours2179.13ms (53processes), ngspice136.70ms, cached-debug RSpice97.18ms. This exposes CLI dispatch cost, not comparable solver-core speed or complete RSpice-value conformance.
+
+Final verification:60library+826combined native passes (7ignored),8targeted avalanche tests including256Proptest cases,1328managed passes (47skips),166real StrictDoc parses. Managed line/branch coverage24455/30475 (80.24%)/7904/11918 (66.31%); focused native8test scope1416/7994lines (17.71%), not full-suite coverage, branches unavailable. Initial mutation run2caught/1survived/7unfinished; independent reverse-cubic regression then catches both scoped replay mutants, with causal failure retained. No frozen-campaign results rewritten. Review findings (forward ceiling and NBV default) have red/green regressions. Actual Intel circuit checks/FP64 probe pass; nonlinear avalanche originalGPU remains unqualified.

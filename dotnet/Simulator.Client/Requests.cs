@@ -69,7 +69,14 @@ public sealed record Diode(string Id, int P, int N, double SaturationAmps, doubl
 /// <summary>Effective SI junction parameters at a fixed temperature. Depletion
 /// and diffusion charge use CJO,VJ,M,FC,TT; no series resistance is hidden in Q.</summary>
 public sealed record SpiceDiodeModel(double SaturationAmps,double ThermalVolts,double JunctionFarads,
-    double JunctionVolts,double Grading,double ForwardCoefficient,double TransitSeconds);
+    double JunctionVolts,double Grading,double ForwardCoefficient,double TransitSeconds)
+{
+    /// <summary>Optional effective avalanche parameters. Absent preserves the earlier model.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SpiceBreakdownModel? Breakdown {get;init;}
+}
+/// <summary>Effective reverse knee and thermal voltage in volts; dimensionless current scale.</summary>
+public sealed record SpiceBreakdownModel(double KneeVolts,double ThermalVolts,double CurrentScale=1);
 /// <summary>Junction with nonlinear SPICE depletion and diffusion storage.
 /// The i_conduction observable excludes displacement current.</summary>
 public sealed record SpiceDiode(string Id,int P,int N,SpiceDiodeModel Model):Element(Id,P,N);
