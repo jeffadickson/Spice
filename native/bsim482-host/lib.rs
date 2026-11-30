@@ -1,5 +1,12 @@
 //! Safe ownership boundary for the trusted, DC-only exact BSIM4 device ABI.
 use std::fmt;
+/// Compiled model lineage, independently checked through the versioned C ABI.
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum Lineage { Berkeley482, Ngspice47Bsim483 }
+impl Lineage {
+    /// Stable human-readable identity for reports; card VERSION is a separate input.
+    pub fn name(self)->&'static str {match self{Self::Berkeley482=>"Berkeley BSIM4 4.8.2",Self::Ngspice47Bsim483=>"ngspice47+ BSIM4 4.8.3 compatibility (VERSION=4.82)"}}
+}
 /// Scalar parameter namespace in the upstream compact-model catalog.
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Scope { Model, Instance }
@@ -24,18 +31,20 @@ pub struct Model { inner:std::sync::Arc<Prepared> }
 #[derive(Debug)]
 struct Prepared {
     instance:std::sync::Mutex<Option<platform::Instance>>,
-    names:Vec<String>, polarity:i32, parameters:Vec<Parameter>, temperature:f64, gmin:f64,
+    names:Vec<String>, lineage:Lineage, polarity:i32, parameters:Vec<Parameter>, temperature:f64, gmin:f64,
 }
 impl Model {
     /// Prepares one trusted native model; process configuration supplies code/log paths.
     pub fn new(polarity:i32,parameters:&[Parameter],temperature:f64,gmin:f64)->Result<Self,Error> {
         validate(polarity,parameters,temperature,gmin)?;
         let instance=platform::Instance::new(polarity,parameters,temperature,gmin)?;
-        let names=instance.names.clone();
-        Ok(Self{inner:std::sync::Arc::new(Prepared{instance:std::sync::Mutex::new(Some(instance)),names,polarity,parameters:parameters.to_vec(),temperature,gmin})})
+        let names=instance.names.clone();let lineage=instance.lineage();
+        Ok(Self{inner:std::sync::Arc::new(Prepared{instance:std::sync::Mutex::new(Some(instance)),names,lineage,polarity,parameters:parameters.to_vec(),temperature,gmin})})
     }
     /// Returns every ordered local node, including all internal voltage unknowns.
     pub fn nodes(&self)->&[String] { &self.inner.names }
+    /// Actual compiled source lineage; never guessed from model parameters.
+    pub fn lineage(&self)->Lineage {self.inner.lineage}
     /// Evaluates a finite complete bias. A failed native trial is never retried or
     /// accepted; its one-shot handle is discarded, preserving later valid trials.
     pub fn evaluate(&self,bias:&[f64])->Result<Trial,Error> {
@@ -43,7 +52,7 @@ impl Model {
         let mut slot=self.inner.instance.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if slot.is_none() {
             let instance=platform::Instance::new(self.inner.polarity,&self.inner.parameters,self.inner.temperature,self.inner.gmin)?;
-            if instance.names!=self.inner.names {return Err(Error::Unavailable("recreated native topology changed".into()));}
+            if instance.names!=self.inner.names||instance.lineage()!=self.inner.lineage {return Err(Error::Unavailable("recreated native topology changed".into()));}
             *slot=Some(instance);
         }
         let result=slot.as_ref().expect("prepared above").evaluate(bias);
@@ -80,7 +89,7 @@ mod platform {
         fn LoadLibraryExW(path:*const u16,file:*mut c_void,flags:u32)->*mut c_void;
         fn GetProcAddress(module:*mut c_void,name:*const u8)->*mut c_void;
     }
-    struct Library { _module:usize,serial:Mutex<()>,create:Create,destroy:Destroy,real:Real,integer:Integer,prepare:Prepare,node:Node,evaluate:Evaluate,error:LastError,kinds:[std::collections::BTreeMap<String,i32>;2] }
+    struct Library { _module:usize,lineage:Lineage,serial:Mutex<()>,create:Create,destroy:Destroy,real:Real,integer:Integer,prepare:Prepare,node:Node,evaluate:Evaluate,error:LastError,kinds:[std::collections::BTreeMap<String,i32>;2] }
     static LIBRARY:OnceLock<Result<Arc<Library>,Error>>=OnceLock::new();
     static LOG_SEQUENCE:AtomicU64=AtomicU64::new(0);
     impl Library {
@@ -97,13 +106,14 @@ mod platform {
                 let module=LoadLibraryExW(wide.as_ptr(),std::ptr::null_mut(),0x800);
                 if module.is_null(){return Err(Error::Unavailable("could not load BSIM4 provider".into()));}
                 macro_rules! bind {($name:literal,$kind:ty)=>{{let p=GetProcAddress(module,concat!("bsim482_",$name,"\0").as_ptr());if p.is_null(){return Err(Error::Unavailable(concat!("missing BSIM4 symbol ",$name).into()));}std::mem::transmute::<*mut c_void,$kind>(p)}};}
-                let version=bind!("abi_version",Version);if version()!=0x00010000{return Err(Error::Unavailable("BSIM4 DC ABI version mismatch".into()));}
+                let version=bind!("abi_version",Version);if version()!=0x00010001{return Err(Error::Unavailable("BSIM4 DC ABI version mismatch".into()));}
+                let lineage=match bind!("source_lineage",Version)(){0x00000482=>Lineage::Berkeley482,0x00470483=>Lineage::Ngspice47Bsim483,_=>return Err(Error::Unavailable("unknown BSIM4 source lineage".into()))};
                 let count=bind!("parameter_count",Count);let info=bind!("parameter_info",Info);
                 let mut kinds=std::array::from_fn(|_|std::collections::BTreeMap::new());
                 for scope in 0..2 {let mut n=u32::MAX;if count(scope,&mut n)!=0||n>4096{return Err(Error::Unavailable("invalid native scalar catalog".into()));}
                     for index in 0..n {let mut text=[0xff;128];let mut kind=i32::MIN;if info(scope,index,text.as_mut_ptr(),128,&mut kind)!=0||!(1..=3).contains(&kind){return Err(Error::Unavailable("invalid native scalar metadata".into()));}let name=decode(&text)?;if name.is_empty()||kinds[scope as usize].insert(name,kind).is_some(){return Err(Error::Unavailable("duplicate native scalar metadata".into()));}}
                 }
-                Ok(Arc::new(Self{_module:module as usize,serial:Mutex::new(()),create:bind!("create",Create),destroy:bind!("destroy",Destroy),real:bind!("set_real",Real),integer:bind!("set_integer",Integer),prepare:bind!("prepare",Prepare),node:bind!("node_name",Node),evaluate:bind!("evaluate_dc",Evaluate),error:bind!("last_error",LastError),kinds}))
+                Ok(Arc::new(Self{_module:module as usize,lineage,serial:Mutex::new(()),create:bind!("create",Create),destroy:bind!("destroy",Destroy),real:bind!("set_real",Real),integer:bind!("set_integer",Integer),prepare:bind!("prepare",Prepare),node:bind!("node_name",Node),evaluate:bind!("evaluate_dc",Evaluate),error:bind!("last_error",LastError),kinds}))
             }
         }
         fn check(&self,handle:*mut c_void,code:i32)->Result<(),Error>{
@@ -137,6 +147,7 @@ mod platform {
     pub(super) struct Instance { library:Arc<Library>,handle:usize,pub(super) names:Vec<String> }
     impl fmt::Debug for Instance {fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result{f.debug_struct("Bsim482Instance").field("nodes",&self.names).finish_non_exhaustive()}}
     impl Instance {
+        pub(super) fn lineage(&self)->Lineage {self.library.lineage}
         pub(super) fn new(polarity:i32,parameters:&[Parameter],temperature:f64,gmin:f64)->Result<Self,Error>{
             let library=Library::get()?;let path=log_path()?;let mut handle=std::ptr::null_mut();let names;
             {
@@ -201,6 +212,7 @@ mod platform {
     use super::*;
     #[derive(Debug)]pub(super) struct Instance{pub(super) names:Vec<String>}
     impl Instance {
+        pub(super) fn lineage(&self)->Lineage {Lineage::Berkeley482}
         pub(super) fn new(_:i32,_:&[Parameter],_:f64,_:f64)->Result<Self,Error>{Err(Error::Unavailable("BSIM4 Rust binding qualified only on Windows x64".into()))}
         pub(super) fn evaluate(&self,_:&[f64])->Result<Trial,Error>{Err(Error::Unavailable("BSIM4 native platform unavailable".into()))}
     }

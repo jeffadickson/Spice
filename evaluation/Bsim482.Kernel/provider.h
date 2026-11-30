@@ -20,6 +20,8 @@ enum { BSIM482_REAL=1, BSIM482_INTEGER=2, BSIM482_FLAG=3 };
 
 /* ABI1 exposes DC residual/Jacobian only; it does not advertise AC/transient. */
 BSIM482_API uint32_t bsim482_abi_version(void);
+/* ABI1.1: actual compiled source lineage, independent of card VERSION. */
+BSIM482_API uint32_t bsim482_source_lineage(void);
 BSIM482_API int bsim482_create(int polarity,const char *diagnostic_path,bsim482_context **out);
 BSIM482_API void bsim482_destroy(bsim482_context *context);
 /* Metadata includes only scalar input parameters actually supported by setters. */

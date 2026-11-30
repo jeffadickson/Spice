@@ -177,3 +177,24 @@ No original deck was repaired by this interface alone: the additional50 remains
 complete graph/MNA/audit/Newton integration and then the nine original DC decks.
 See evidence/bsim482-abi-20261130.json; raw artifacts remain under
 E:/Artifacts/Spice-bsim482-abi-20261130T161255Z. Model equations were not rewritten.
+
+## Executed lineage resolution
+
+The exact4.8.2 adapter now executes nine original DC decks, but four NMOS decks
+differ from the stock47+ oracle. Inspection of the pinned b4set.c:207 dispatch
+shows that VERSION4.82 matches the earlier prefix4.8 and selects4.8.3. A model-only
+compatibility extraction preserving that upstream branch removes the first
+deck's43gate-current failures without solver or tolerance changes. Subsequent
+complete LU and logically resumed Faer replays agree on all nine originals and
+3300coordinates. This is native Rust circuit solving with a reused C model,
+not foreign simulator analysis execution. Full maps, including gate current,
+are retained. The configured provider's ABI1.1 lineage is explicit in results.
+
+The compatibility source retains its ECL2/header notices and the ngspice source
+pin. Owned glue bridges metadata, memory/diagnostics and terminal initialization;
+no equations or VERSION dispatch are changed. A diagnostic-list cleanup patch
+preserves the original allocation owner. Malformed geometry exposed an unbound
+IFerrorf callback and a real crash; unchanged negative tests pass after binding
+it. See evidence/bsim4-lineage-20261130.json and the updated50-deck burndown.
+Nine of50agree;41remain open. General model/dynamic/platform/packaging and speed
+qualification remain separate; the exact4.8.2 model lineage is not relabelled.

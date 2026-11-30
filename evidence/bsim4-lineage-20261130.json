@@ -1,0 +1,1628 @@
+{
+  "requirements": [
+    "MODEL-BSIM4-LINEAGE-001",
+    "MODEL-BSIM4-RUST-DC-001"
+  ],
+  "source_base_commit": "d7e6eb9e4ec9be15e647da005994982157fd3fd9",
+  "source_dirty": true,
+  "raw_root": "E:\\Artifacts\\Spice-bsim4-dialect-20261130T175105Z",
+  "lineage": "ngspice47+ model-only BSIM4 4.8.3 compatibility, card VERSION=4.82",
+  "upstream_source_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "dispatch_cause": "b4set.c:207 prefix4.8 matches4.82 before the4.8.2 branch; upstream dispatch preserved",
+  "provider_manifest": {
+    "lineage": "ngspice47+ BSIM4 4.8.3, VERSION=4.82 dispatch preserved",
+    "source_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "original": [
+      {
+        "path": "src/spicelib/devices/bsim4/b4set.c",
+        "sha256": "2d0e63f904cd18d2a4c430f8ee8ddb5ec719c759dd08723a695310dc25d4adf0"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/b4temp.c",
+        "sha256": "cbc21721f1b71264f3d639b5e710235e383a2f5c4bc66610722bfa92630bf514"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/b4ld.c",
+        "sha256": "1c350c669cd615ca334100533a9e8b3e37b2d7a694204df40bc6cf4331589182"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/b4geo.c",
+        "sha256": "0bf51eca4a26cd97d2f10029f099f71f1d349550e67611f030f3d65b5aa790d3"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/b4check.c",
+        "sha256": "67a2d6712bf6ce611b529e0b88a5973c5433a32b019ab368af3d65cfa1f94fef"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/b4mpar.c",
+        "sha256": "4dbc7eee411cb99c1a0a939ba7ba7cabcc24dd4ec2182c08d607f2b24aa16889"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/b4par.c",
+        "sha256": "ceea6c63d99b56aaec682943f428b08e977ee3a4701dd4698978a0d81c50acfa"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/b4.c",
+        "sha256": "93b79e1106a3e13cc1a3103c33447965584e25c349ff447ee2ab9216810b3a9e"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/bsim4def.h",
+        "sha256": "538a610fdd8740b6aded8122d326624ce990f849f13387bc9f1f24f1bc780532"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/bsim4ext.h",
+        "sha256": "483794d4c56b36a8c3303610704e14fc26843937e8ff3e633f93b29369dda505"
+      },
+      {
+        "path": "src/spicelib/devices/bsim4/bsim4itf.h",
+        "sha256": "1053a6b70253cf78f8a2b2bc13fead88ace571a29f7d347b46953be44930ab2c"
+      }
+    ],
+    "compiled": [
+      {
+        "path": "b4.c",
+        "sha256": "93b79e1106a3e13cc1a3103c33447965584e25c349ff447ee2ab9216810b3a9e"
+      },
+      {
+        "path": "b4check.c",
+        "sha256": "8b580e054ae626368a008dc5df87806a2162b8f3af6468858dec478372167f02"
+      },
+      {
+        "path": "b4geo.c",
+        "sha256": "0bf51eca4a26cd97d2f10029f099f71f1d349550e67611f030f3d65b5aa790d3"
+      },
+      {
+        "path": "b4ld.c",
+        "sha256": "1c350c669cd615ca334100533a9e8b3e37b2d7a694204df40bc6cf4331589182"
+      },
+      {
+        "path": "b4mpar.c",
+        "sha256": "4dbc7eee411cb99c1a0a939ba7ba7cabcc24dd4ec2182c08d607f2b24aa16889"
+      },
+      {
+        "path": "b4par.c",
+        "sha256": "ceea6c63d99b56aaec682943f428b08e977ee3a4701dd4698978a0d81c50acfa"
+      },
+      {
+        "path": "b4set.c",
+        "sha256": "2d0e63f904cd18d2a4c430f8ee8ddb5ec719c759dd08723a695310dc25d4adf0"
+      },
+      {
+        "path": "b4temp.c",
+        "sha256": "cbc21721f1b71264f3d639b5e710235e383a2f5c4bc66610722bfa92630bf514"
+      },
+      {
+        "path": "bsim4def.h",
+        "sha256": "538a610fdd8740b6aded8122d326624ce990f849f13387bc9f1f24f1bc780532"
+      },
+      {
+        "path": "bsim4ext.h",
+        "sha256": "483794d4c56b36a8c3303610704e14fc26843937e8ff3e633f93b29369dda505"
+      },
+      {
+        "path": "bsim4itf.h",
+        "sha256": "1053a6b70253cf78f8a2b2bc13fead88ace571a29f7d347b46953be44930ab2c"
+      },
+      {
+        "path": "devsup.c",
+        "sha256": "23c8dcbe47a94c5ce862a26d6cfb67b3757dffb8bdf83e442e79f249d4380be8"
+      },
+      {
+        "path": "ngspice_glue.c",
+        "sha256": "e0be612287a4dab7017aece3d1e5a49079a65f1f255ea3b639280d28840534ac"
+      },
+      {
+        "path": "provider.c",
+        "sha256": "0deba383ae6b9caa9bc2f87645744ad3cecb77acb04c51b5719144a5db5f07f9"
+      },
+      {
+        "path": "provider.h",
+        "sha256": "22c9e75e9c7c3422ad31eda0e0ae5de24f41965c55c935262e9270dbf7cf40fe"
+      }
+    ],
+    "flags": [
+      "/nologo",
+      "/O2",
+      "/D_CRT_SECURE_NO_WARNINGS",
+      "/DSPICE_NGSPICE_BSIM4",
+      "/LD"
+    ],
+    "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+    "provider_sha256": "2f3b4e8f8b847c1bbd73fee89264dd094fabc616c0d543786079490fc2c3e8fb",
+    "coverage": false,
+    "scope": "model-only DC; no foreign circuit/analysis/Newton/integration solver",
+    "changes": [
+      "GEN terminal initialization/metadata and diagnostic ownership",
+      "Typed VERSION double4.82 becomes exact spelling4.82 for the upstream string selector",
+      "Preserve original diagnostic list owner before freeing"
+    ],
+    "owned_headers": [
+      {
+        "path": "include\\spice.h",
+        "sha256": "e1ee28dbb8be3263de694d42ff34b4347c85d92dc4134e5148dc57fd6f7c85f0"
+      },
+      {
+        "path": "include\\util.h",
+        "sha256": "6732826c5836701a253de7099f597c8f501b435d59a9ac022cff2ee0074dee91"
+      },
+      {
+        "path": "include\\ngspice\\config.h",
+        "sha256": "ac02481cd647e398e68f5d5167034d43f0563f1e0475e4ac52678bab58b62322"
+      }
+    ],
+    "header_attestation": "Supplemented after read-only review; actual copied build headers retained and unchanged. Binary not rebuilt or replaced."
+  },
+  "engine_sha256": "62ba26a56df818099e8c1e6e6e1a5ed3608f3eae9b06357e7d390cdcb42d8b4e",
+  "host_source_hashes": {
+    "lib.rs": "38d079f90d0c33c44687d29ab5bd657b0028049b0d38d7931fa9cf605fa00525",
+    "Cargo.lock": "b1d973b1b7921767f13f6b36b03c9f9784daca4fcc162819ef9a05f48fe605f3",
+    "Cargo.toml": "7cea2dd340d2918ac76ebf4a5e28d3a51ffc62b342d38aee4c9745e46db9fa4a",
+    "tests/native.rs": "a51ca6526f51c228bb92cddbbdfdec5a252d5e508899c32d7fdde7cdef27c31c"
+  },
+  "logical_faer_cohort": {
+    "selected": 50,
+    "executed": 14,
+    "agreed": 9,
+    "executed_unqualified": 5,
+    "refused": 36,
+    "remaining": 41,
+    "method": "Preserve completed full-run cases; replace only unfinished test10 with complete matched-source/runtime/input tail. No raw summary overwritten.",
+    "full_run_state": "budget_exhausted",
+    "full_run_seconds": 700.3826035,
+    "tail_state": "completed_with_results",
+    "tail_seconds": 40.0472448,
+    "common_source_runtime_hashes_matched": true,
+    "full_summary_sha256": "b471d4b249988c2d39f728746825f3e40934eb8407ea90cea6e66e5168b04e33",
+    "tail_summary_sha256": "ad8ad29a547c92b924ee5052ac3608230fe73c245dc4014c0ab8860dd68233b6"
+  },
+  "lu": {
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "originals": 9,
+    "agreed": 9,
+    "points": 3300,
+    "seconds": 672.3941871,
+    "summary_sha256": "02b6fb09cebe3f351dba359d6ca4fac6b8d50f05a9f4ae89c5afff6e0bc42229"
+  },
+  "verification": {
+    "library_pass": 60,
+    "aggregate_pass": 828,
+    "aggregate_ignored": 10,
+    "host_unit": 1,
+    "host_native_each_lineage": 5,
+    "abi_each_lineage": 16,
+    "instrumented_abi": 16,
+    "manifest_smoke": 2,
+    "core": 5,
+    "proptest_cases": 32,
+    "proptest_seed": 2026113017,
+    "abi_fscheck_cases": 16,
+    "abi_fscheck_replay": "7093,2026113013",
+    "build_negative_pester": 4,
+    "strictdoc_documents": 167,
+    "intel_circuit_gate": 16,
+    "intel_full_node_mos_witness": 1,
+    "intel_fp64_seed": 18117,
+    "rust_mutations": {
+      "selected": 2,
+      "caught": 2,
+      "survived": 0,
+      "unviable": 0,
+      "timeout": 0,
+      "tool": "cargo-mutants27.1.0",
+      "scope": "ABI version guard and compatibility-lineage arm"
+    },
+    "legacy_abi_cli": {
+      "exit": 2,
+      "status": "failed",
+      "complete": false,
+      "error": "unsupported",
+      "reason": "ABI version mismatch"
+    }
+  },
+  "coverage": {
+    "compatibility_c_provider_lines": {
+      "count": 184,
+      "covered": 165,
+      "percent": 89.67391304347827
+    },
+    "compatibility_c_provider_branches": {
+      "count": 282,
+      "covered": 176,
+      "notcovered": 106,
+      "percent": 62.4113475177305
+    },
+    "rust_host_lines": [
+      109,
+      124
+    ],
+    "rust_core_scope": {
+      "covered": 1317.0,
+      "count": 8615.0,
+      "tests": 5,
+      "branches": null
+    },
+    "rust_branches": null,
+    "managed": "Unchanged production C# retains separately collected1342pass/47skip and24908/30976line,7926/11919branch evidence from preceding checkpoint; not a new managed coverage run."
+  },
+  "failures_and_limits": [
+    "Initial ABI run omitted required test environment and failed14setup cases; corrected environment then exposed a real fatal-geometry callback crash. Bound IFerrorf and reran unchanged16 ABI tests successfully.",
+    "Original concurrent full/focused replays exhausted budgets; preserved all raw states. Final LU completes9; final Faer full run completed8 plus matched complete tail1. No budget exhaustion called passing.",
+    "Coverage helper initially selected a stale then ambiguous proptest rlib. It now uses the exact Cargo test artifact graph; retained failures and successful five-test measurement.",
+    "Native-model C library executes equations; Rust owns circuit Newton/assembly and selected CPU/GPU linear provider. No foreign circuit solver linked.",
+    "Core Rust branch metrics unavailable; C coverage is16-test scoped and broad upstream equations remain partial.",
+    "One synthetic full-node MOS circuit is verified on Intel; full original BSIM4 GPU corpus, speedup, AC, charge/transient, NQS, other topologies, Linux and production packaging remain unqualified.",
+    "No new whole-campaign fuzz or frozen4411 rerun. Exact482 and compatibility lineages remain separate.",
+    "Loaded module memory is not independently attested; on-disk hashes and source/build manifests retained."
+  ],
+  "rows": [
+    {
+      "path": "tests/ngspice/xspice/digital/d_source.cir",
+      "input_sha256": "f6fcc26ec9747baf1903c85ada8a18d97e527e62fe6804419efdc2901f4d5d96",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl_ibm2.cir",
+      "input_sha256": "005cd19569dcfc6d98ecb679ecc1df71112006340741f356bc58f4e9fc71a2fd",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/temp.cir",
+      "input_sha256": "9427b4ecd27c083cee7e02a112d5f8a6eed9f05fd0bb04315b8979dda402a11a",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/FG.cir",
+      "input_sha256": "f0d61870ad35a0d78bec27da123d6562ad5da1dba6fc85a8ecce9aca12838fbc",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/FO.cir",
+      "input_sha256": "82a738391f95ea3e75dab44b6bfba712eee400b3649ca96fec23e7f9c7a02283",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_bjt_profile"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_ram.cir",
+      "input_sha256": "bc8a857fd4b70ad24e904606902a3aed2ae3fd6dc1701baa4655a4217e895ff5",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/sensitivity/diffpair.cir",
+      "input_sha256": "a750c4157e78847d3b51e9b3da3312e32e55426dd17cc1bc1116b6edfa80458c",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_requested_program"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/CEamp.cir",
+      "input_sha256": "79cfdf856253eda56809f72f11f9c45897c1cda1ca4ee01fc5ef9777e619bab5",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_pz_program"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/noise_scale_test.cir",
+      "input_sha256": "d7c170a04c66a3ccbd1bece1bdbb7b278ddcca8b259c08ceca8d07f5bc783c9f",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_bjt_profile",
+        "unsupported_requested_program"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/txl1_1_line.cir",
+      "input_sha256": "40be94a0d077cee9b01afe7c8c912e50a88f5e8936ba74b82db8d3c933064c87",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/misc/test-noise-3.cir",
+      "input_sha256": "0cdd0dab0f5e923d5684e3e8a4fa9215998948912e74726de17e8bd072beb317",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_control_command:noise"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_state.cir",
+      "input_sha256": "e8bee8729bafdadee4f46bb1bb8ebeca93c5531b9e74920940a3e572b9242856",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "input_sha256": "ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "input_sha256": "c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/txl2_3_line.cir",
+      "input_sha256": "b7eefcd2bcfdff5498de39348c51c122fd3ee4dfcbddca0a5d452201c6c4b58f",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl3_4_line.cir",
+      "input_sha256": "91bae2fc54578dc91bf4e5dce2ea09d836a9f57c4d7a2275b759511a0f0922b6",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_active_card"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-ac-1.cir",
+      "input_sha256": "5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-dc-2.cir",
+      "input_sha256": "a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "input_sha256": "685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_source_profile"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-ac-2.cir",
+      "input_sha256": "52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/model/binning-1.cir",
+      "input_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/sens/sens-dc-1.cir",
+      "input_sha256": "4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_control_command:setplot"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/transient/fourbitadder.cir",
+      "input_sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "node_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/func/func-1.cir",
+      "input_sha256": "d71ad18e517f889fe23b27ac7c3a154d222e12cae65707f26afe683f2f2540dd",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_expression"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/bsim1/test.cir",
+      "input_sha256": "8996a3843bbadf007ce16ceba67cbe6ec227b58389d715b5e325773175ff585d",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_mos1_profile"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/parser/xpressn-3.cir",
+      "input_sha256": "66b119475ae5e26105376826d692f20196a096710b9e80ac239d485d8b74d396",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "non_affine_behavior",
+        "unsupported_conditional_effect:set"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+      "input_sha256": "00b1f5d3d029bb3bfb0f03606e69c23f8d6b65d9199a182705cbcccf129e588e",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "node_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/ngspice/regression/parser/bxpressn-1.cir",
+      "input_sha256": "826cf97064ce16123a9bc7f4337ce28f0572ea4350160b7e698d937dceb9e201",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "node_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir",
+      "input_sha256": "5e174151c6fa51bbb7a4b9cf8058246aa28c407abf74e7a6208f64fb68c77790",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_nonlin_tran_option"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+      "input_sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "missing_parameter",
+        "current_control_not_voltage_branch"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/GLOBALNODE/global_hspice.cir",
+      "input_sha256": "005fda02a4cf66696b3e2fe79dff08fa8e3cde72b71dd4bf56526641cbc3ac0c",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "transient_step_budget"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test4.cir",
+      "input_sha256": "540faeda82210a5a3dc899d6172b7e06381ac86d934938c76eb0f8edfad0a31b",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 180,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 180,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 180,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 180,
+              "failed": 0,
+              "maximum_absolute_error": 3.0883509471161434E-17,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 180,
+              "failed": 0,
+              "maximum_absolute_error": 2.381775332516156E-15,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/TIA/TRAP/ABM/ddt.cir",
+      "input_sha256": "78177ad508e954a8bc756a049d6e07664b5f1bdb8866a59472e09c7021218705",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "non_affine_behavior"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+      "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unknown_parameter_override"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test1.cir",
+      "input_sha256": "207a301aa0fad3679b2722013e1ebd24baff4c72b312077a3d7e17cabcf2739f",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 360,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(b)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 8.854030103693281E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.3010426069826053E-17,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 6.772541265277914E-24,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir",
+      "input_sha256": "b4c5533637c0c723c67749017aeba27e39e372c6680160e7848d909350667cbd",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+      "input_sha256": "88e8cf30340314591cd556aaef0da670eb7985f3df19adf0acfada5039871d86",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 360,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.891632073203172E-13,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.8758172638362162E-13,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.118388901524845E-15,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test5.cir",
+      "input_sha256": "94b69bf5051c9e3d23f9c2fd9dbdb2aa150ba48a94c76630cdce8f8ee5ecb8ba",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 450,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 3.415048907894167E-17,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 6.548168524122905E-22,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 2.8189256484623115E-17,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/COMPLEX_NUM/test2.cir",
+      "input_sha256": "d81c7d9e097154b286b29b076b80dea66c4be9857a6d3b7e8c56516310066e84",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "nonfinite_parameter"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+      "input_sha256": "a222d6b425c334c42ca1aa95980e45ddc550ff1f11c7c35edb3514a09f2aace2",
+      "status": "requested_preparation_refused",
+      "executed": false,
+      "agreed": null,
+      "diagnostics": [
+        "unsupported_physical_directive"
+      ],
+      "operations": []
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+      "input_sha256": "a788ea8138082465382a2432f7598550503293113cbe54f18723dd9c78fe5dad",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 6.350691825254828E-05,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 6.350691825254828E-05,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 10,
+              "maximum_absolute_error": 1.161559301541685E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+      "input_sha256": "cf6eb7353e1658cd862030699de169ffaa74e70ca6650437923baf3b8681c8b9",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 2.3185062757244376E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+      "input_sha256": "f4f5562a0fe15e870dd87a1719bdd6a90669815d8394a969fd691880f21f64b7",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 450,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(3)",
+              "unit": "V",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 3.0902302938786434E-14,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 2.9306379362014914E-14,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 450,
+              "failed": 0,
+              "maximum_absolute_error": 1.1183889000714225E-15,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+      "input_sha256": "613cf39729fd6c8d37d6af9b338188facfa5f40a64d207d65f7d3eab1658c98d",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 3.3511192449916216E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+      "input_sha256": "ec927132b6f68ab8bfc2b17f025cbc140ba1c00d4a3baf1359ff210043afbfd1",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 61,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 61,
+              "failed": 0,
+              "maximum_absolute_error": 1.9984014443252818E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 0.00010332750136474167,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 61,
+              "failed": 4,
+              "maximum_absolute_error": 2.1919073069777605E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test3.cir",
+      "input_sha256": "cd38c695fcaa2f2bb886acc53abe6b56d5c6b27c9d3f1f391372379e345bfcf8",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 420,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 2.596473620689651E-17,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 3.9898639947466563E-17,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+      "input_sha256": "ec7a3107f62845b76e6d7ee3f6d9a6ab8f312c2945dc5caecc1f0ef870612d13",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 360,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n3)",
+              "native_signal": "v(b)",
+              "unit": "V",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 7.743805623230246E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 3.2526065174565133E-18,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e2)",
+              "native_signal": "i(vb)",
+              "unit": "A",
+              "points": 360,
+              "failed": 0,
+              "maximum_absolute_error": 1.9697238336418972E-22,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+      "input_sha256": "0275bdc4dcf683c3acb2c7a2504de75f5988cfaadc1a0438649f6c463d8a8b68",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 300,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 1.9504542973130048E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 300,
+              "failed": 0,
+              "maximum_absolute_error": 6.645075115163657E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+      "input_sha256": "ccf5bbd48fd16c4641664ce7bab83112235f0d54e1fb2caaf6d742d331969056",
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "agreed": false,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": false,
+          "native_points": 53,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 53,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 53,
+              "failed": 0,
+              "maximum_absolute_error": 0,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(VIN)",
+              "unit": "A",
+              "points": 53,
+              "failed": 10,
+              "maximum_absolute_error": 0.034886998296606464,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(VMON)",
+              "unit": "A",
+              "points": 53,
+              "failed": 10,
+              "maximum_absolute_error": 0.034886998296606464,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "c_junction(e2)",
+              "native_signal": "@d1[cd]",
+              "unit": "F",
+              "points": 53,
+              "failed": 16,
+              "maximum_absolute_error": 4.1322763922542166E-19,
+              "absolute_tolerance": 1E-24,
+              "relative_tolerance": 1E-06
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test10.cir",
+      "input_sha256": "f0d17bee3699c35bfbf31dec7d74cefdcf87967cda8f3c2014fce8046caa2996",
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "diagnostics": [],
+      "operations": [
+        {
+          "kind": "dc",
+          "executed": true,
+          "agreed": true,
+          "native_points": 420,
+          "observables": [
+            {
+              "engine_signal": "v(n1)",
+              "native_signal": "v(1)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 2.220446049250313E-16,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "v(n2)",
+              "native_signal": "v(2)",
+              "unit": "V",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 1.1102230246251565E-15,
+              "absolute_tolerance": 1E-06,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e0)",
+              "native_signal": "i(vg)",
+              "unit": "A",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 1.872539971659818E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            },
+            {
+              "engine_signal": "i(e1)",
+              "native_signal": "i(vd)",
+              "unit": "A",
+              "points": 420,
+              "failed": 0,
+              "maximum_absolute_error": 3.893641051938568E-16,
+              "absolute_tolerance": 1E-09,
+              "relative_tolerance": 0.0001
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

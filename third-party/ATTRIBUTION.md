@@ -30,3 +30,25 @@ BJT profile/default source reference: SpiceSharp3.2.3 ModelParameters.cs and Dyn
 ## Evaluation-only BSIM4 candidate references
 
 The evaluation/SpiceSharp.Bsim4Reuse project references SpiceSharp3.2.3 and SpiceSharpBSIM3.2.0 (NuGet metadata declares MIT, SvenBoulanger; source01110d6f7bb579af950fcdc6cf92d5b35263dbcf). It invokes public APIs; no package source/assets or binaries are copied into the product. The exact Berkeley4.8.2 archive was inspected under ECL2/copyright2020UC with NOTICE; no Berkeley source is redistributed in this checkpoint. VA-Models BSIM4 source header declares CC-BY-NC4.0; it is inspected only and not integrated. RSpice PersonalUse1.1 source is inspected and its external conformance binary executed; no code/equations copied. Exact source/archive hashes, executed scope and unresolved native-provider licensing/integration work are recorded in docs/bsim4-reuse-assessment.md and evidence/bsim4-reuse-20261130.json.
+
+## Model-only ngspice BSIM4 compatibility lineage
+
+- Build inputs: ngspice commit e8285746c73a8229cf922487c8ccfcf6bea61bce,
+  src/spicelib/devices/bsim4 b4set/temp/ld/geo/check/mpar/par/table and headers,
+  src/spicelib/devices/devsup.c and selected ngspice headers. Model files retain
+  Copyright2025 University of California and ECL2 statements. Support/header
+  notices and the upstream mixed-license inventory are retained in
+  NGSPICE-COPYING.txt and every generated source snapshot.
+- Source: https://github.com/ngspice/ngspice/tree/e8285746c73a8229cf922487c8ccfcf6bea61bce
+- Repository glue: evaluation/Bsim482.Kernel/ngspice_glue.c string duplication
+  and diagnostic-word-list ownership adapt the small interfaces/algorithms in
+  ngspice src/misc/string.c and wlist.c (Regents of the University of California;
+  wlist author Wayne A.Christopher). Retain NGSPICE-COPYING.txt with redistribution.
+  Other glue uses standard C facilities and explicit fixed SI/session defaults.
+- Changes: standalone full-node DC context, source-lineage ABI, VERSION numeric
+  spelling bridge, fatal callback bindings and diagnostic-list-owner cleanup.
+  No model equation, VERSION dispatch, foreign analysis/Newton/integration or
+  sparse-solver implementation is copied into our Rust solver.
+- Upstream model sources/binaries stay in E: build artifacts, outside Git.
+  Build manifests record original and compiled hashes and the cleanup patch.
+  The exact Berkeley4.8.2 archive lineage remains separately selectable.

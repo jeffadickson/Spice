@@ -25,3 +25,19 @@ MODEL5 failure followed by valid replay through a clone. No fake provider is use
 The scoped mutation evidence and platform/coverage limits are recorded in
 ../../evidence/bsim482-rust-20261130.json. AC, charge, transient and NQS are absent
 from this ABI and must not be approximated as zero charge.
+## Explicit source lineages (ABI1.1)
+
+The same DC ownership boundary admits two checked source identities:
+0x00000482 is the exact Berkeley4.8.2 archive;0x00470483 is the pinned ngspice47+
+BSIM4 4.8.3 compatibility kernel with upstream VERSION=4.82 dispatch preserved.
+Old ABI1.0 and unknown lineage values refuse before model execution. The selected
+trusted DLL remains fixed for the process lifetime. Successful engine manifests
+report actual source identity separately from the model-card VERSION number.
+
+Build the compatibility module using scripts/Build-Bsim4NgspiceProvider.ps1 with
+an existing pinned SourceCheckout and a fresh Output under the artifact root.
+The builder validates directories, source pin and pristine inputs, retaining
+headers, compiler/binary hashes and notices. Configure SPICE_BSIM482_HOST to
+that returned DLL; retain the existing diagnostic-root configuration. The exact
+archive builder remains separate. Native tests require the independently chosen
+SPICE_BSIM482_EXPECTED_LINEAGE value ngspice47 or berkeley482.

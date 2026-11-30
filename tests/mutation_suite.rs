@@ -277,3 +277,7 @@ mod suite_junction_capacitance_probe;
 
 #[path = "diode_avalanche.rs"]
 mod suite_diode_avalanche;
+// Provider-independent topology/audit refusals run in maintained mutation campaigns;
+// real native execution stays explicit and ignored unless its provider is configured.
+#[path = "bsim482.rs"]
+mod suite_bsim482;

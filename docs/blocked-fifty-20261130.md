@@ -149,3 +149,38 @@ Verification:60library+826aggregate passes (7ignored);5core tests including
 run,1313/8611owned lines; stable Rust branch metrics are unavailable. No new
 complete fuzz campaign or frozen4411 rerun is claimed. Raw outputs stay on E:.
 See [bounded evidence](../evidence/bsim482-rust-20261130.json).
+
+## Model-lineage checkpoint: nine newly agreeing originals
+
+The remaining four BSIM4 current mismatches were a model-lineage difference.
+Pinned ngspice b4set.c:207 selects4.8.3 for the spelling4.82 via an earlier4.8
+prefix check. The named compatibility provider preserves that dispatch; it does
+not rewrite equations or relax tolerances. The exact Berkeley4.8.2 provider is
+retained separately. ABI1.1 checks actual source lineage, and successful circuit
+results expose it in a device_model_lineage information diagnostic.
+
+All nine BSIM4 originals now agree on all3300 requested DC points on LU and
+Faer, retaining every mapped gate/drain/body current. This is four further gains,
+nine cumulative in this selected50. Logical Faer accounting is14execute,
+9agree,5executed-unqualified,36refused:41remain open. The full Faer run exhausted
+its budget at the final deck; its420-point tail was completed separately after
+matching source, runtime and exact input identities. Raw budget-exhausted reports
+remain intact; no unfinished row is labelled passing. LU completed all nine.
+
+Negative ABI testing caught an actual invalid-geometry crash from an unbound
+formatted fatal callback. Both fatal callbacks are now bound.16real ABI tests
+pass for each lineage and the instrumented compatibility build. Independent
+review found a missing owned-header hash; the builder now records headers and
+compiler identity, and existing build snapshots were supplemented transparently.
+
+Current checks:60library,828aggregate (10ignored),5core including32Proptest
+cases,1host unit+5native per lineage,4Pester negatives,167StrictDoc parses.
+Two scoped Rust ABI/lineage mutants are caught. Actual Intel full-node MOS
+matches LU/Faer;16routine Intel gates and separateFP64 pass. Native C provider
+coverage165/184lines and176/282branches; Rust host109/124lines and focused
+five-test core1317/8615lines, branches unavailable. Coverage selection now uses
+Cargo's actual dev-dependency graph, fixing stale/ambiguous proptest artifacts.
+Unchanged managed coverage remains historical from the preceding checkpoint.
+
+AC/transient/charge, NQS, broader topology, Linux, full originalGPU corpus and
+speed qualification remain open. See evidence/bsim4-lineage-20261130.json.

@@ -36,3 +36,14 @@ fn failed_native_trial_does_not_poison_clones_or_later_valid_biases() {
     assert_eq!(baseline.currents,clone.evaluate(&[1.,1.,0.,0.]).unwrap().currents);
     assert_eq!(baseline.currents,model.evaluate(&[1.,1.,0.,0.]).unwrap().currents);
 }
+#[test]
+#[ignore="requires trusted BSIM4 provider and explicit lineage ABI"]
+fn selected_kernel_lineage_is_explicit_not_inferred_from_card_version(){
+    let model=Model::new(1,&parameters(),27.,1e-12).unwrap();
+        let expected=match std::env::var("SPICE_BSIM482_EXPECTED_LINEAGE").as_deref(){
+        Ok("berkeley482")=>spice_bsim482_host::Lineage::Berkeley482,
+        Ok("ngspice47")=>spice_bsim482_host::Lineage::Ngspice47Bsim483,
+        _=>panic!("set independent expected kernel lineage for this native gate"),
+    };
+    assert_eq!(model.lineage(),expected);
+}

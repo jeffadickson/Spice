@@ -4,6 +4,7 @@ fn request()->api::Request{serde_json::from_value(serde_json::json!({"schema_ver
 #[ignore="requires trusted BSIM4 provider"]
 fn actual_rust_newton_solves_the_internal_gate_and_audits_all_nodes(){
     let result=api::run(&request()).unwrap();assert!(!result.consistency.has_failures());
+    let identity=result.diagnostics.iter().find(|d|d.code=="device_model_lineage").expect("actual source lineage required");assert_eq!(identity.severity,"info");assert_eq!(identity.subject,"m");assert!(identity.message.contains("BSIM4"));
     assert!((result.samples[0].values[2]-1.).abs()<1e-6);
 }
 #[test]
@@ -42,4 +43,17 @@ fn seeded_full_node_biases_preserve_physical_audits_and_forced_terminals(){
         prop_assert!((result.samples[0].values[1]-gate).abs()<1e-8);
         Ok(())
     }).unwrap();
+}
+#[cfg(feature="intel-opencl")]
+#[test]
+#[ignore="requires real Intel and BSIM4 provider"]
+fn actual_full_gate_circuit_matches_both_cpu_providers_on_intel(){
+    let r=request();let cpu=api::run(&r).unwrap();
+    for backend in ["faer","intel"] {
+        let mut compared=r.clone();compared.backend=backend.into();
+        let result=api::run(&compared).unwrap();assert!(!result.consistency.has_failures());
+        for (a,b) in cpu.samples[0].values.iter().zip(&result.samples[0].values){assert!((a-b).abs()<=1e-10+1e-8*a.abs(),"{backend}: {a} != {b}");}
+        assert_eq!(result.diagnostics.iter().find(|d|d.code=="device_model_lineage").unwrap().message,cpu.diagnostics.iter().find(|d|d.code=="device_model_lineage").unwrap().message);
+    }
+    spice_intel_host::shutdown().unwrap();
 }

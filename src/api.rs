@@ -101,7 +101,7 @@ pub fn run_with_registry(
         experiment.validate()?;
     }
     let solver: &dyn LinearSolver = provider.as_ref();
-    let diagnostics = crate::topology::inspect(&request.circuit)?;
+    let mut diagnostics = crate::topology::inspect(&request.circuit)?;
     if let Some(diagnostic) = diagnostics.iter().find(|d| d.severity == "error") {
         return Err(SimError::invalid(format!(
             "{}: {}",
@@ -112,6 +112,13 @@ pub fn run_with_registry(
         tracing::warn!(code = diagnostic.code, subject = %diagnostic.subject, "topology_diagnostic");
     }
     let plan = compile(&request.circuit)?;
+    // A model-card spelling is not proof of the compiled compact-model version.
+    // Record the runtime's checked ABI lineage alongside each affected device.
+    for element in &request.circuit.elements {
+        if let crate::circuit::Element::Bsim482{id,model,..}=element {
+            diagnostics.push(crate::topology::Diagnostic{code:"device_model_lineage",severity:"info",subject:id.clone(),message:model.native()?.lineage().name().to_owned()});
+        }
+    }
     if !plan.bsim482.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){
         return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is qualified for DC only"));
     }

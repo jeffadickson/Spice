@@ -124,3 +124,30 @@ Bsim482Tests.cs. Five PMOS originals agree; four NMOS originals execute with
 unresolved gate-current differences. Windows x64 DC evidence only; AC, transient,
 Linux and general topology remain open. See evidence/bsim482-rust-20261130.json.
 <<<
+
+[REQUIREMENT]
+UID: MODEL-BSIM4-LINEAGE-001
+STATUS: Draft
+TITLE: Distinguish card VERSION from compiled model lineage
+STATEMENT: >>>
+A supported model provider shall expose a checked ABI and compiled source lineage
+independently of the input model-card VERSION spelling. Exact Berkeley 4.8.2 and
+pinned ngspice47+ BSIM4 4.8.3 compatibility shall remain separately identified.
+Unsupported legacy ABI or unknown lineage shall refuse before model execution.
+Successful circuit results shall report the checked lineage. The compatibility
+build shall preserve upstream VERSION dispatch and model equations; numerical
+bounds or signal maps shall not be weakened to conceal lineage differences.
+Both legacy and formatted fatal callbacks shall return structured setup failure.
+Fresh diagnostic ownership and all context allocations shall survive repeated
+lifetimes and failed admission. Immutable artifact builds shall retain source,
+compiler, modification and binary identities under the artifact root.
+<<<
+COMMENT: >>>
+Inferred native-model boundary requirement. Implementation: provider.c/.h,
+ngspice_glue.c, Build-Bsim4NgspiceProvider.ps1, native/bsim482-host and API diagnostics.
+Verification: NativeAbiContracts.cs, host native tests, tests/bsim482.rs and original
+BSIM4_v4p82 deck replays. The initial formatted-callback omission caused a real
+invalid-geometry crash; the corrected provider passes the unchanged negative test.
+Evidence: evidence/bsim4-lineage-20261130.json. No AC/transient, general topology,
+Linux, full GPU corpus or production closure follows from the DC witnesses.
+<<<

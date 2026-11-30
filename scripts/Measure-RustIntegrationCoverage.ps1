@@ -20,6 +20,12 @@ $before=Get-Location
 try{
  Set-Location -LiteralPath $Repository
  $env:CARGO_TARGET_DIR=$TargetDirectory;$env:CARGO_BUILD_JOBS='2';$env:PROPTEST_RNG_SEED='88320261103'
+ # Obtain this test's exact dev-dependency graph. Incremental targets may retain
+ # multiple valid feature variants; selecting a filename can pick stale metadata.
+ $devMessages=@(cargo test --locked --test $Test @cargoFeatures --no-run --message-format=json 2> (Join-Path $Output 'dev-build.log'))
+ if($LASTEXITCODE){throw 'Coverage dev-dependency preparation failed'}
+ $devMessages|Set-Content -LiteralPath (Join-Path $Output 'dev-build.jsonl')
+ $devGraph=@($devMessages|ForEach-Object{$_|ConvertFrom-Json}|Where-Object {$_.reason -eq 'compiler-artifact'})
  $messages=@(cargo rustc --locked --lib @cargoFeatures --message-format=json -- -C instrument-coverage 2> (Join-Path $Output 'build.log'))
  if($LASTEXITCODE){throw 'Instrumented library build failed'}
  $messages|Set-Content -LiteralPath (Join-Path $Output 'build.jsonl')
@@ -28,8 +34,8 @@ try{
  $library=@($artifacts.filenames|Where-Object {$_ -like '*.rlib'})
  if($library.Count -ne 1){throw 'Expected exact owned instrumented rlib'}
  $deps=Join-Path $TargetDirectory 'debug/deps'
- $proptest=@(Get-ChildItem -LiteralPath $deps -Filter 'libproptest-*.rlib' -File)
- if($proptest.Count -ne 1){throw 'Expected unique existing proptest rlib'}
+ $proptest=@($devGraph|Where-Object {$_.target.name -eq 'proptest'}|ForEach-Object {$_.filenames}|Where-Object {$_ -like '*.rlib'}|Select-Object -Unique)
+ if($proptest.Count -ne 1){throw 'Expected exact Cargo-selected proptest rlib'}
  $json=@($graph|Where-Object {$_.target.name -eq 'serde_json'}|ForEach-Object {$_.filenames}|Where-Object {$_ -like '*.rlib'}|Select-Object -Unique)
  if($json.Count -ne 1){throw 'Expected exact current serde_json rlib'}
  $extra=@();foreach($crate in $AdditionalCrates){
@@ -40,7 +46,7 @@ try{
   $extra+=@('--extern',"$crate=$($dependency[0])")
  }
  $binary=Join-Path $Output 'instrumented-tests.exe'
- & rustc --edition=2024 --test $inputTest --crate-name=spice_integration_coverage @testFeatures -C instrument-coverage --extern "circuit_simulator=$($library[0])" --extern "proptest=$($proptest[0].FullName)" --extern "serde_json=$($json[0])" @extra -L "dependency=$deps" -o $binary 2> (Join-Path $Output 'test-build.log')
+ & rustc --edition=2024 --test $inputTest --crate-name=spice_integration_coverage @testFeatures -C instrument-coverage --extern "circuit_simulator=$($library[0])" --extern "proptest=$($proptest[0])" --extern "serde_json=$($json[0])" @extra -L "dependency=$deps" -o $binary 2> (Join-Path $Output 'test-build.log')
  if($LASTEXITCODE){throw 'Instrumented integration test build failed'}
  $env:LLVM_PROFILE_FILE=Join-Path $Output '%m-%p.profraw'
  # Some tests use relative artifact paths. Keep their working tree explicitly

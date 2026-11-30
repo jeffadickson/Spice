@@ -8,6 +8,7 @@
 #include "const.h"
 #include "sperror.h"
 #include <float.h>
+#include <stdarg.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +26,7 @@ struct bsim482_context {
     CKTnode nodes[N];
     char names[N][24],log_path[1024],error[512];
     uint32_t count;
-    int phase,fatal,integrations,io_error;
+    int phase,fatal,integrations,io_error,log_reserved;
 };
 /* Caller serializes calls. TLS routes context-free upstream diagnostics. */
 #ifdef _MSC_VER
@@ -57,11 +58,18 @@ static int copy_text(const char *value,char *out,uint32_t capacity) {
 static void diagnostic(int severity,char *message,IFuid *names) {
     (void)names;if(active){fail(active,BSIM482_MODEL,message);if(severity&ERR_FATAL)active->fatal=1;}
 }
+/* Current ngspice uses the formatted callback on fatal geometry paths. Binding
+ * only the legacy IFerror callback would turn a model refusal into a crash. */
+static void diagnosticf(int severity,const char *format,...) {
+    char text[512];va_list arguments;va_start(arguments,format);
+    vsnprintf(text,sizeof(text),format,arguments);va_end(arguments);
+    diagnostic(severity,text,NULL);
+}
 FILE *newfopen(const char *name,const char *mode) {
     FILE *file;
     if(!active||strcmp(name,"bsim4.out")||strcmp(mode,"w"))return NULL;
     /* Never create an implicit file in the host working directory. */
-    file=fopen(active->log_path,"wx");
+    file=fopen(active->log_path,active->log_reserved?"a":"wx");
     if(!file){active->io_error=active->fatal=1;fail(active,BSIM482_IO,"Fresh model diagnostic file unavailable");}
     return file;
 }
@@ -80,7 +88,26 @@ int CKTdltNNum(CKTcircuit *c,int node) { (void)c;(void)node;return OK; }
 int NIintegrate(CKTcircuit *c,double *g,double *i,double cap,int state) {
     (void)g;(void)i;(void)cap;(void)state;++((bsim482_context*)c)->integrations;return E_BADPARM;
 }
-uint32_t bsim482_abi_version(void) { return 0x00010000u; }
+uint32_t bsim482_abi_version(void) { return 0x00010001u; }
+uint32_t bsim482_source_lineage(void) {
+#ifdef SPICE_NGSPICE_BSIM4
+    return 0x00470483u;
+#else
+    return 0x00000482u;
+#endif
+}
+#ifdef SPICE_NGSPICE_BSIM4
+/* Upstream setup asks for nodeset metadata. Our fixed-bias DC owner has real
+ * terminal identities and zero nodeset hints; it does not invent blank nodes. */
+int CKTinst2Node(CKTcircuit *ckt,void *instance,int terminal,CKTnode **node,IFuid *name) {
+    bsim482_context *c=(bsim482_context*)ckt;
+    if(!c||!instance||!node||!name||terminal<1||terminal>4)return E_NOTERM;
+    int number=GENnode((GENinstance*)instance)[terminal-1];
+    if(number<1||(uint32_t)number>c->count)return E_NOTFOUND;
+    c->nodes[number].number=number;c->nodes[number].name=c->names[number];
+    *node=&c->nodes[number];*name=c->names[number];return OK;
+}
+#endif
 int bsim482_create(int polarity,const char *path,bsim482_context **out) {
     bsim482_context *c;size_t length;
     if(!out)return BSIM482_INPUT;*out=NULL;
@@ -96,13 +123,25 @@ int bsim482_create(int polarity,const char *path,bsim482_context **out) {
     if(!c->model||!c->instance){bsim482_destroy(c);return BSIM482_MEMORY;}
     strcpy(c->log_path,path);c->count=4;
     strcpy(c->names[1],"d");strcpy(c->names[2],"g");strcpy(c->names[3],"s");strcpy(c->names[4],"b");
+    #ifdef SPICE_NGSPICE_BSIM4
+    ((GENmodel*)c->model)->GENinstances=(GENinstance*)c->instance;
+    ((GENmodel*)c->model)->GENmodName="model";
+#else
     c->model->BSIM4instances=c->instance;c->model->BSIM4modName="model";
+#endif
     c->model->BSIM4type=polarity;c->model->BSIM4typeGiven=1;
+#ifdef SPICE_NGSPICE_BSIM4
+    ((GENinstance*)c->instance)->GENmodPtr=(GENmodel*)c->model;
+    ((GENinstance*)c->instance)->GENname="m1";
+    /* GENnode is upstream's documented initialization view of const terminals. */
+    for(int terminal=0;terminal<4;terminal++)GENnode((GENinstance*)c->instance)[terminal]=terminal+1;
+#else
     c->instance->BSIM4modPtr=c->model;c->instance->BSIM4name="m1";
     c->instance->BSIM4dNode=1;c->instance->BSIM4gNodeExt=2;c->instance->BSIM4sNode=3;c->instance->BSIM4bNode=4;
+#endif
     c->sparse.SPmatrix=(MatrixFrame*)c;c->circuit.CKTrhs=c->rhs;
     c->circuit.CKTrhsOld=c->bias;c->circuit.CKTstate0=c->states;
-    empty_circuit.ci_curTask=&empty_task;frontend.IFerror=diagnostic;
+    empty_circuit.ci_curTask=&empty_task;frontend.IFerror=diagnostic;frontend.IFerrorf=diagnosticf;
     *out=c;return BSIM482_OK;
 }
 void bsim482_destroy(bsim482_context *c) {
@@ -113,10 +152,17 @@ void bsim482_destroy(bsim482_context *c) {
         struct bsim4SizeDependParam *p=c->model->pSizeDependParamKnot;
         while(p){struct bsim4SizeDependParam *next=p->pNext;free(p);p=next;}
     }
+    #ifdef SPICE_NGSPICE_BSIM4
+    if(c->model)free(c->model->BSIM4version);
+#endif
     free(c->instance);free(c->model);free(c);
 }
 static int kind_of(IFparm *p) {
     int type=p->dataType&IF_VARTYPES;if(!(p->dataType&IF_SET))return 0;
+#ifdef SPICE_NGSPICE_BSIM4
+    /* Preserve the typed numeric card VERSION while ngspice stores its spelling. */
+    if(type==IF_STRING&&!strcmp(p->keyword,"version"))return BSIM482_REAL;
+#endif
     return type==IF_REAL?BSIM482_REAL:type==IF_INTEGER?BSIM482_INTEGER:type==IF_FLAG?BSIM482_FLAG:0;
 }
 static IFparm *table_for(int scope,int *size) {
@@ -144,6 +190,12 @@ static int set_parameter(bsim482_context *c,int scope,const char *name,double va
         if(integer?(kind!=BSIM482_INTEGER&&kind!=BSIM482_FLAG):kind!=BSIM482_REAL)return fail(c,BSIM482_INPUT,"Wrong scalar type");
         if(scope==0&&!strcmp(name,"version")&&value!=4.82)return fail(c,BSIM482_UNSUPPORTED,"Only exact version4.82 is supported");
         if(scope==1&&(!strcmp(name,"w")||!strcmp(name,"l")||!strcmp(name,"nf")||!strcmp(name,"m"))&&value<=0)return fail(c,BSIM482_INPUT,"Geometry and multiplicity must be positive");
+        #ifdef SPICE_NGSPICE_BSIM4
+        if(scope==0&&!strcmp(name,"version")) {
+            v.sValue=copy("4.82");if(!v.sValue)return fail(c,BSIM482_MEMORY,"Version allocation failed");
+            free(c->model->BSIM4version);
+        }else
+#endif
         if(integer)v.iValue=(int)value;else v.rValue=value;
         status=scope==0?BSIM4mParam(table[i].id,&v,(GENmodel*)c->model):BSIM4param(table[i].id,&v,(GENinstance*)c->instance,NULL);
         return status?fail(c,BSIM482_MODEL,"Upstream parameter setter refused input"):BSIM482_OK;
@@ -157,7 +209,16 @@ int bsim482_prepare(bsim482_context *c,double temperature,double gmin,uint32_t *
     if(!c||!nodes||!isfinite(temperature)||temperature<=-273.15||!isfinite(gmin)||gmin<0)return BSIM482_INPUT;
     if(c->phase)return fail(c,BSIM482_STATE,"Model setup is one-shot");
     if(c->model->BSIM4trnqsMod||c->model->BSIM4acnqsMod||c->instance->BSIM4trnqsMod||c->instance->BSIM4acnqsMod)return fail(c,BSIM482_UNSUPPORTED,"NQS is not qualified by DC ABI1");
-    c->phase=2;c->circuit.CKTtemp=temperature+273.15;c->circuit.CKTnomTemp=300.15;
+    c->phase=2;
+#ifdef SPICE_NGSPICE_BSIM4
+    /* The newer checker emits a file only for warnings. Reserve ownership even
+     * for clean models so missing/unwritable/colliding diagnostics still refuse. */
+    FILE *fresh=fopen(c->log_path,"wx");
+    if(!fresh)return fail(c,BSIM482_IO,"Fresh model diagnostic file unavailable");
+    if(fclose(fresh))return fail(c,BSIM482_IO,"Model diagnostic reservation failed");
+    c->log_reserved=1;
+#endif
+    c->circuit.CKTtemp=temperature+273.15;c->circuit.CKTnomTemp=300.15;
     c->circuit.CKTgmin=gmin;c->circuit.CKTreltol=1e-3;c->circuit.CKTabstol=1e-12;c->circuit.CKTvoltTol=1e-6;
     active=c;status=BSIM4setup(&c->sparse,(GENmodel*)c->model,&c->circuit,&states);
     if(!status&&states>0&&states<S)status=BSIM4temp((GENmodel*)c->model,&c->circuit);else status=E_BADPARM;

@@ -11,7 +11,8 @@ public sealed class NativeAbiContracts
     private static readonly Lazy<nint> Library=new(()=>NativeLibrary.Load(Environment.GetEnvironmentVariable("SPICE_BSIM482_PROVIDER")??throw new InvalidOperationException("Set trusted native provider")));
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate uint Version();
     [Fact] public void Version_identifies_DC_only_ABI_1()
-    { var version=Marshal.GetDelegateForFunctionPointer<Version>(NativeLibrary.GetExport(Library.Value,"bsim482_abi_version"));Assert.Equal(0x00010000u,version()); }
+    { var version=Marshal.GetDelegateForFunctionPointer<Version>(NativeLibrary.GetExport(Library.Value,"bsim482_abi_version"));Assert.Equal(0x00010001u,version());
+      var lineage=Bind<Version>("source_lineage")();Assert.Contains(lineage,new uint[]{0x00000482u,0x00470483u}); }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(int polarity,[MarshalAs(UnmanagedType.LPUTF8Str)]string path,out nint handle);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void Destroy(nint handle);
