@@ -50,6 +50,8 @@ public sealed record IntegrationInfo(string Method, string Initialization, int A
     public bool? MemorylessInterpolationControl {get;init;}
     /// <summary>Effective relative step-Newton bound, independently of integration-error control.</summary>
     public double? EffectiveRelativeTolerance {get;init;}
+    /// <summary>Effective strict raw infinity-residual bound, absent when not requested or from older engines.</summary>
+    public double? EffectiveRawResidualInfTolerance {get;init;}
 }
 /// <summary>Selected provider capabilities and version, without implying full numerical qualification.</summary>
 public sealed record BackendInfo(string Id, string Placement, int MaxUnknowns, bool Sparse, bool Gpu,

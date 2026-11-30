@@ -109,6 +109,8 @@ public static partial class RequestedAnalysis
   if(voltageTolerance.Error is {} voltageError)return Fail(voltageError.Code,voltageError.Range);
   var timeint=RequestedTimeintPreparation.Prepare(catalog,hasTransient&&control.Directives.All(d=>d.Analysis.Kind=="tran"),abstolCards.Length!=0,limits.TemperatureCelsius,hasTransient);
   if(timeint.Error is {} timeintError)return Fail(timeintError.Code,timeintError.Range);
+  var nonlinTransient=RequestedNonlinTransientPreparation.Prepare(catalog,hasTransient,limits.TemperatureCelsius);
+  if(nonlinTransient.Error is {} nonlinError)return Fail(nonlinError.Code,nonlinError.Range);
   if(timeint.Method is {} namespacedMethod){
    if(requestedMethod!=null)return Fail("ambiguous_transient_method",methodCards[0].Range);
    requestedMethod=namespacedMethod;
@@ -122,7 +124,7 @@ public static partial class RequestedAnalysis
   var excessPhase=RequestedExcessPhasePreparation.Prepare(catalog);
   if(excessPhase.Error is {} phaseError)return Fail(phaseError.Code,phaseError.Range);
   var handledPhysicalStarts=
-      temperature.Handled.Union(timeint.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(backendCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
+      temperature.Handled.Union(timeint.Handled).Union(nonlinTransient.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(backendCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
   var selected=OperatingPointSelection.SelectRequested(syntax,limits,backend,handledPhysicalStarts);
   if(!selected.Success)return new([],selected.Prepared.Diagnostics);
   var prepared=selected.Prepared;var baseRequest=prepared.Request!;
@@ -321,6 +323,7 @@ public static partial class RequestedAnalysis
       }
       options=options with{CurrentAbsoluteTolerance=abstol,VoltageAbsoluteTolerance=vntol};
       options=options with{RelativeTolerance=timeint.Relative};
+      options=options with{RawResidualInfTolerance=nonlinTransient.Bound};
       // Native MOS decks default to trapezoidal. The runtime records source-
       // corner BE restarts and reconstructs junction current with that method.
       if(!usesUic && requestedMethod is null && transientRequest.Circuit.Elements.Any(e=>e is Mos1Channel) &&
@@ -352,6 +355,8 @@ public static partial class RequestedAnalysis
    }
   }catch(PreparationFailure e){return Fail(e.Code,e.Range);}
   var observations=selected.Omissions.Where(o=>o.Kind=="extension").ToImmutableArray();
+  if(nonlinTransient.Bound!=null)observations=observations.AddRange(catalog.Cards.Where(c=>!c.NonlinTransientOptions.IsEmpty).Select(c=>
+      new OperatingPointOmission(c.ScopeId,"extension",c.Name,"raw_transient_infinity_residual_cap_with_physical_floors",c.Range)));
   if(timeint.InactiveMethod)observations=observations.AddRange(catalog.Cards.Where(c=>!c.TimeintOptions.IsEmpty).Select(c=>
       new OperatingPointOmission(c.ScopeId,"extension",c.Name,"transient_method_inactive_without_transient_analysis",c.Range)));
   observations=observations.AddRange(backendCards.Select(c=>new OperatingPointOmission(c.ScopeId,"extension",c.Name,

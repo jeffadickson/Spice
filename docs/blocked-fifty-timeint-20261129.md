@@ -111,3 +111,8 @@ and replay reports remain under
 `evidence/blocked-fifty-timeint-20261129.json`. Preserve the pending Meyer mutation
 tests and frozen 4,411-mutant ledger; neither is part of this deck count. Canonical
 main, CI and previously archived artifacts remain unchanged.
+
+RHSTOL implementation checkpoint: cohort remains 1/50, 49 blocked, zero new
+original agreements. Full regression preserves 52/202. See
+[the qualification report](transient-raw-residual.md) and
+[updated burndown](assessments/blocked-fifty-rhstol-20261130.svg).

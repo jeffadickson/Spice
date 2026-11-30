@@ -91,8 +91,9 @@ public static class OriginalProjection
  // Preserve physical source cards even when a particular analysis has no use
  // for them. The independent engine must see the original temperature and IC.
  private static IEnumerable<ProjectionOmission> ReportingOmissions(RequestedAnalysisPlan plan) =>
-  plan.Observations.Where(o=>o.Reason is not ("fixed_default_temperature" or "initial_conditions_not_used_by_requested_analyses"))
-      // Preserve policy disclosures through the evidence boundary. Masking is
+  plan.Observations.Where(o=>o.Reason is not ("fixed_default_temperature" or "initial_conditions_not_used_by_requested_analyses" or "raw_transient_infinity_residual_cap_with_physical_floors"))
+      // Numerical RHSTOL disclosures remain in plan observations but never mask
+      // the authored oracle control. Reporting-only masking is
       // still driven only by the original validated range, never by its label.
       .Select(o=>new ProjectionOmission(o.Kind,
           o.Reason=="transient_method_inactive_without_transient_analysis"||

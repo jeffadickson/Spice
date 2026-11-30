@@ -1,0 +1,168 @@
+{
+  "state": "implemented_bounded_subset_not_fifty_decks_complete",
+  "source_base": "b7596668b259930ee07f8b8d5e810fdc7253e93a",
+  "raw_artifacts": "E:\\Artifacts\\Spice-rhstol-implementation-20261130T050557Z",
+  "requirements": [
+    "NUM-TRANSIENT-RHSTOL-001",
+    "FRONTEND-NONLIN-TRAN-RHSTOL-001"
+  ],
+  "selected_originals": {
+    "new_agreements_this_checkpoint": 0,
+    "preparation_refused": 49,
+    "agreeing": 1,
+    "total": 50,
+    "backends": [
+      "lu",
+      "faer"
+    ]
+  },
+  "full_regression": {
+    "note": "Pre-final projection fix; no RHSTOL-containing deck newly agreed. Final LU/Faer fifty replay follows projection fix.",
+    "executed_not_qualified": 44,
+    "execution_failed": 2,
+    "total": 202,
+    "preparation_refused": 104,
+    "agreeing": 52,
+    "provenance_valid": true
+  },
+  "tests": {
+    "rust_broad_passed": 799,
+    "fscheck_replay": "3841,2026113003",
+    "managed_passed": 1269,
+    "focused_passed": 6,
+    "adaptive_seed": "2026113004",
+    "projection_red_failed": 1,
+    "rust_library_passed": 60,
+    "rust_broad_ignored": 7,
+    "managed_skipped": 45,
+    "adaptive_property_cases": 8,
+    "initial_rust_red": "Carrier-only numerical acceptance at zero below existing current floor failed independent load-balance witness"
+  },
+  "mutations": {
+    "rust_new_helpers": {
+      "caught": 4,
+      "missed": 0,
+      "timeout": 0,
+      "unviable": 0
+    },
+    "stryker_adapter": {
+      "compile_invalid": 3,
+      "timeout": 0,
+      "limitations": "Six defensive control-range candidates uncovered; invalid patterns break scalar definite assignment. Out-of-scope report entries excluded.",
+      "uncovered": 6,
+      "ignored": 2,
+      "killed": 7,
+      "survived": 0
+    },
+    "frozen_epoch": "unchanged; new helper mutations are not frozen identities"
+  },
+  "coverage": {
+    "managed_adapter_lines_hit": 22,
+    "managed_principal_adapter_branch_percent": 91.66,
+    "limitations": [
+      "Named-test whole-file Rust coverage, not changed-line coverage",
+      "Native provider coverage and UI/MCP/Linux execution unavailable",
+      "First shared collector failed restoration; isolated collector succeeded"
+    ],
+    "rust_files": [
+      {
+        "file": "src/configured.rs",
+        "lines": {
+          "count": 420,
+          "covered": 290,
+          "percent": 69.04761904761905
+        },
+        "sha256": "1097df8790ebe071f014c9320469638d56f75938ff7d8642c5858d654778b38d"
+      },
+      {
+        "file": "src/newton.rs",
+        "lines": {
+          "count": 1170,
+          "covered": 444,
+          "percent": 37.94871794871795
+        },
+        "sha256": "742b746b5a382f6c805aea50ad1f7c1050a75aa9bbaff0bb6bc1299c42cb341e"
+      }
+    ],
+    "rust_branches": null,
+    "managed_adapter_lines_total": 22
+  },
+  "intel": {
+    "routine_tests_passed": 16,
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+    "fp64_probe_exit": 0,
+    "new_raw_policy_gpu_qualified": false
+  },
+  "authored_witness": {
+    "note": "Loose generic corpus comparison is not threshold qualification; tight independent Rust witnesses establish that. Not an original-deck gain.",
+    "path": "examples/transient-raw-residual.cir",
+    "max_voltage_difference": 8.599999999901534E-15,
+    "raw_bound": 1E-14,
+    "comparison_relative_tolerance": 0.0001,
+    "comparison_absolute_tolerance": 1E-06,
+    "native_coordinates": 59
+  },
+  "provenance": {
+    "overlay_hashes": {
+      "tests/mutual_inductance.rs": "8d4c4e299eca1cce48c121413e5d41e911128523395a31256a2b1d301ce094c7",
+      "dotnet/Simulator.Syntax/PrimitiveSyntax.cs": "f18f7bf9040d3ec2ec636491e287549d650c873fe39e6e00196ba33a2f8a11e0",
+      "dotnet/Simulator.Syntax/DeclarationExtraction.cs": "5bb795fac7096c9554d072f830486a3881f602866456efc471015791540885fe",
+      "dotnet/Simulator.Client/Results.cs": "7885261b576b49670948669a50a986b8683d7a58fe16fe92c6f13706096ce89a",
+      "dotnet/Simulator.Frontend.Tests/NonlinTransientTests.cs": "eb4688d9ac93acee490a3728c50633f53fdd8fb0c93842cf0551420e19eb80fc",
+      "dotnet/Simulator.Frontend/RequestedNonlinTransientPreparation.cs": "b1d16fc5fae7cf518743bc320692f2e11a57fbce4de0359d416d2c6e44fe7c77",
+      "tests/transient_raw_residual.rs": "12207ee49a694f798eaf41e1a0fd5fc2e86476fe07f80a0d9c78d482e2dd5322",
+      "tests/sparse_qualification.rs": "533c9656e5b1403842bd5e00dd089fa1e192b220da5e4c04968c08a2829990d1",
+      "examples/transient-raw-residual.cir": "b57c13f5b8f1366e0c25ac5d09b8d5624a31b427e5cde05fac5aba3f9a4107f9",
+      "tests/analysis_audits.rs": "c0d0389de315799202d77b8fefa55e48745ac4c7b289b046e9e228e33f2a242f",
+      "src/configured.rs": "1097df8790ebe071f014c9320469638d56f75938ff7d8642c5858d654778b38d",
+      "dotnet/Simulator.RequestedQualification/QualificationSupport.cs": "7692c270d3ac2712fb30c5e2011a6696ce14184c2fa92c8cb71ea3cc09ac9e62",
+      "src/newton.rs": "742b746b5a382f6c805aea50ad1f7c1050a75aa9bbaff0bb6bc1299c42cb341e",
+      "dotnet/Simulator.Client/Requests.cs": "f94a11b912cd22947078390c8bcd5f019886b6d08b0e4e8b781a5bb3ec6dbb4c",
+      "dotnet/Simulator.Frontend/RequestedAnalysis.cs": "584c3f2ddea679a975e92e12d6537ca2433693067639188cbeda39d2d7d26e18",
+      "tests/nonlinear.rs": "3eaee393c3eae2bd72153bf337e20f281daa0474e8d55c4840687028e437c607",
+      "tests/mutation_suite.rs": "0e34877c5ecc7f217be0f8f75924dbc1547d75f8e5037d03fa8442f2cd3ed1b2"
+    },
+    "managed_runtime_hashes": [
+      {
+        "sha256": "5159c73814d02072400c27977fda3aee8bb857190e77dc76985d33cd8af9ff9a",
+        "name": "Simulator.Client.dll"
+      },
+      {
+        "sha256": "883554e06504cc097723182de5f225c59cda82b7250da3428392bb552c65eeff",
+        "name": "Simulator.Frontend.dll"
+      },
+      {
+        "sha256": "69cb5f6bb7f8bd6f691c838c3016cbeb32b10318afbea83a4545a48b8e0b578b",
+        "name": "Simulator.RequestedQualification.dll"
+      },
+      {
+        "sha256": "83128497ed47a08b28b14b0c0bf982ea91318e521b25897e5d46d909ff15a1b3",
+        "name": "Simulator.Syntax.dll"
+      }
+    ],
+    "mutable_snapshot": "E:\\Artifacts\\Spice-rhstol-implementation-20261130T050557Z\\mutable",
+    "source_base": "b7596668b259930ee07f8b8d5e810fdc7253e93a",
+    "engine_sha256": "8e012a8d3fa892d4df3d5af2f85c7f1f239d6cf646cc3474d78a0fe3eafd42dd",
+    "qualified_snapshot": "E:\\Artifacts\\Spice-rhstol-implementation-20261130T050557Z\\qualified-source",
+    "managed_mutable_snapshot": "E:\\Artifacts\\Spice-rhstol-implementation-20261130T050557Z\\dotnet-mutable"
+  },
+  "limitations": [
+    "Full GP BJT, additional MOS profiles and TIMEINT ERROPTION remain blocked",
+    "No complete control-program, Xyce-policy, full-SPICE or production qualification",
+    "Runtime qualification before snapshot freeze; final hashes retained separately; mutation/coverage never used as engine executable",
+    "No new performance speedup established; performance measurements separate"
+  ],
+  "strictdoc": {
+    "unique_uids": 719,
+    "state": "passed",
+    "documents": 159
+  },
+  "review": {
+    "findings": [
+      "Oracle numerical-card masking fixed",
+      "Interior-corner restart witness now excludes initialization-only success"
+    ],
+    "remaining": "UI/MCP and additional model/controller qualification open",
+    "kind": "fresh-context source review"
+  }
+}

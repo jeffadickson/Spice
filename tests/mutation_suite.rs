@@ -3,6 +3,9 @@
 //! Normal test targets and product builds do not enable this feature.
 //! The inventory contract prevents silently omitting a newly added suite.
 
+#[path = "transient_raw_residual.rs"]
+mod suite_transient_raw_residual;
+
 #[path = "ac_bias_reuse.rs"]
 mod suite_ac_bias_reuse;
 #[path = "accepted_time_grid.rs"]

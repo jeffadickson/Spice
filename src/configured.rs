@@ -41,6 +41,10 @@ pub struct TransientConfig {
     /// error. Existing stricter physical floors are retained and reported.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relative_tolerance: Option<f64>,
+    /// Optional strict infinity bound on the unweighted physical transient MNA
+    /// residual, independent of current/voltage floors and initial DC policy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raw_residual_inf_tolerance: Option<f64>,
     #[serde(default)]
     pub sources: Vec<SourceOverride>,
     #[serde(default)]
@@ -71,6 +75,7 @@ impl Default for TransientConfig {
             current_absolute_tolerance: None,
             voltage_absolute_tolerance: None,
             relative_tolerance: None,
+            raw_residual_inf_tolerance: None,
             sources: Vec::new(),
             adaptive: None,
             accepted_times_s: None,
@@ -81,6 +86,7 @@ impl Default for TransientConfig {
 }
 impl TransientConfig {
     pub fn validate(&self) -> SimResult<()> {
+        if let Some(bound)=self.raw_residual_inf_tolerance {positive(bound,"raw_residual_inf_tolerance")?;}
         positive(self.stop_s, "stop_s")?;
         positive(self.max_step_s, "max_step_s")?;
         if let Some(tolerance) = self.current_absolute_tolerance {
@@ -148,6 +154,10 @@ pub struct IntegrationReport {
     pub memoryless_interpolation_control: bool,
     /// Actual relative step-Newton bound, separate from integration error bounds.
     pub effective_relative_tolerance: f64,
+    /// Authored strict unweighted infinity residual cap; absent means no added
+    /// cap. Physical row tolerances and initial bias remain separate policies.
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub effective_raw_residual_inf_tolerance: Option<f64>,
     /// Number of accepted fine-step midpoints retained for audits/observers.
     pub retained_midpoints: usize,
     /// Failed nonlinear trial intervals rejected before publishing any state.
@@ -429,15 +439,16 @@ pub fn run_observed(
         // Numerical failure of a trial is recoverable only inside an explicit
         // adaptive budget. Shrink the whole interval, retaining its committed
         // state/RHS/restart flag. Invalid inputs and cancellation stay terminal.
-        macro_rules! nonlinear_trial {
-            ($old:expr,$step:expr,$rhs:expr,$before_rhs:expr) => {{
-                match nonlinear_step(plan,&trial_provider,step_policy,$old,$step,$rhs,$before_rhs,trial_method) {
+        macro_rules! trial_result {
+            ($attempt:expr) => {{
+                match $attempt {
                     Ok(value)=>value,
                     Err(error)=>{
                         if let Some(adaptive)=&options.adaptive {
                             if matches!(error.code,ErrorCode::NumericalFailure|ErrorCode::SingularMatrix) && h>adaptive.min_step_s
                                 && time+(h/2.).max(adaptive.min_step_s)<next {
-                                rejected+=1;failed_nonlinear_trials+=1;
+                                rejected+=1;
+                                if plan.has_nonlinear_devices(){failed_nonlinear_trials+=1;}
                                 proposed=(h/2.).max(adaptive.min_step_s);
                                 tracing::debug!(time_s=time,step_s=h,next_step_s=proposed,reason=%error,"adaptive_newton_trial_rejected");
                                 continue 'intervals;
@@ -448,19 +459,30 @@ pub fn run_observed(
                 }
             }};
         }
+        macro_rules! nonlinear_trial {
+            ($old:expr,$step:expr,$rhs:expr,$before_rhs:expr) => {
+                trial_result!(nonlinear_step(plan,&trial_provider,step_policy,$old,$step,$rhs,$before_rhs,trial_method,options.raw_residual_inf_tolerance))
+            };
+        }
+        macro_rules! linear_trial {
+            ($old:expr,$step:expr,$rhs:expr,$before_rhs:expr) => {{
+                let trial=linear_trial_stepper.advance($old,$step,crate::integrator::RhsPair{previous:$before_rhs,current:$rhs})
+                    .and_then(|values| {
+                        crate::newton::check_dynamic_raw_residual(plan,&values,$old,$step,$rhs,$before_rhs,
+                            trial_method==Method::Trapezoidal,options.raw_residual_inf_tolerance)?;
+                        Ok(values)
+                    });
+                // Preserve historical linear failure behavior when no new
+                // policy was requested; capped trials share bounded rollback.
+                if options.raw_residual_inf_tolerance.is_some(){trial_result!(trial)}else{trial?}
+            }};
+        }
         let (coarse, _coarse_solves) = if plan.has_nonlinear_devices() {
             let (values, report) = nonlinear_trial!(&state,h,&new_rhs,&old_rhs);
             (values, report.linear_solves)
         } else {
             (
-                linear_trial_stepper.advance(
-                    &state,
-                    h,
-                    crate::integrator::RhsPair {
-                        previous: &old_rhs,
-                        current: &new_rhs,
-                    },
-                )?,
+                linear_trial!(&state,h,&new_rhs,&old_rhs),
                 0,
             )
         };
@@ -479,14 +501,7 @@ pub fn run_observed(
                 (values, report.linear_solves)
             } else {
                 (
-                    linear_trial_stepper.advance(
-                        &state,
-                        h / 2.,
-                        crate::integrator::RhsPair {
-                            previous: &old_rhs,
-                            current: &mid_rhs,
-                        },
-                    )?,
+                    linear_trial!(&state,h/2.,&mid_rhs,&old_rhs),
                     0,
                 )
             };
@@ -495,14 +510,7 @@ pub fn run_observed(
                 (values, report.linear_solves)
             } else {
                 (
-                    linear_trial_stepper.advance(
-                        &half,
-                        next - mid,
-                        crate::integrator::RhsPair {
-                            previous: &mid_rhs,
-                            current: &new_rhs,
-                        },
-                    )?,
+                    linear_trial!(&half,next-mid,&new_rhs,&mid_rhs),
                     0,
                 )
             };
@@ -581,6 +589,7 @@ pub fn run_observed(
             effective_voltage_absolute_tolerance: step_policy.voltage_absolute_tolerance,
             memoryless_interpolation_control: options.adaptive.is_some() && memoryless_output,
             effective_relative_tolerance: step_policy.relative_tolerance,
+            effective_raw_residual_inf_tolerance: options.raw_residual_inf_tolerance,
             retained_midpoints: midpoint_count,
             failed_nonlinear_trials,
             initialization: if options.initial_state.is_some() {
@@ -605,11 +614,11 @@ pub fn run_observed(
 fn nonlinear_step(
     plan: &CompiledCircuit, solver: &dyn LinearSolver,
     policy: crate::newton::NewtonOptions, previous: &[f64], h: f64,
-    rhs: &[f64], old_rhs: &[f64], method: Method,
+    rhs: &[f64], old_rhs: &[f64], method: Method, raw_bound:Option<f64>,
 ) -> SimResult<(Vec<f64>, crate::newton::NewtonReport)> {
     match method {
-        Method::BackwardEuler => crate::newton::solve_backward_euler_step(plan,solver,policy,previous,h,rhs),
-        Method::Trapezoidal => crate::newton::solve_trapezoidal_step(plan,solver,policy,previous,h,rhs,old_rhs),
+        Method::BackwardEuler => crate::newton::solve_backward_euler_step_with_raw_bound(plan,solver,policy,previous,h,rhs,raw_bound),
+        Method::Trapezoidal => crate::newton::solve_trapezoidal_step_with_raw_bound(plan,solver,policy,previous,h,rhs,old_rhs,raw_bound),
     }
 }
 

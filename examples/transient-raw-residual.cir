@@ -1,0 +1,8 @@
+Transient raw residual safety cap below the usual current floor
+I1 0 out PWL(0 0 1 1e-13)
+R1 out 0 1
+D1 out 0 tiny
+.model tiny D(IS=1e-100 N=4)
+.options nonlin-tran rhstol=1e-14
+.tran 0.1 1
+.end

@@ -1,5 +1,5 @@
 [DOCUMENT]
-TITLE: Planned transient raw residual safety bound
+TITLE: Transient raw residual safety bound
 
 [REQUIREMENT]
 UID: NUM-TRANSIENT-RHSTOL-001
@@ -18,13 +18,14 @@ committed history and shall not publish a violating trial as accepted. The
 effective bound and its unweighted norm convention shall remain observable.
 <<<
 COMMENT: >>>
-PLANNED, NOT IMPLEMENTED. Raw MNA rows can have different physical dimensions;
+Implemented bounded subset; qualification evidence in transient-raw-residual.md
+and ../evidence/transient-raw-residual.json. Raw MNA rows can have different physical dimensions;
 this compatibility scalar is not an amperes-only tolerance. This bounded policy
 does not adopt all Xyce defaults, alternate solver algorithms or its transient
 machine-precision shortcut. Source decision, implementation graph, isolated
-future tests and primary references: nonlin-tran-rhstol-plan.md.
-Review evidence: ../evidence/nonlin-tran-rhstol-plan.json. No requirement closure,
-new simulation agreement or current runtime behavior is implied by this draft.
+original test plan and primary references: nonlin-tran-rhstol-plan.md.
+Historical plan: ../evidence/nonlin-tran-rhstol-plan.json. Current bounded runtime
+evidence is named above; complete compatibility remains open.
 <<<
 
 [REQUIREMENT]
@@ -42,7 +43,8 @@ shall be refused atomically. Recognition shall not enable other nonlinear
 solver controls or count as simulation support before runtime verification.
 <<<
 COMMENT: >>>
-PLANNED, NOT IMPLEMENTED. Proposed producer/adapter/consumer trace and required
+Implemented bounded frontend/runtime path; actual evidence and limitations are
+in transient-raw-residual.md and ../evidence/transient-raw-residual.json. Producer/adapter/consumer trace and required
 negative tests are in nonlin-tran-rhstol-plan.md. The original fifty-deck cohort
 remains one agreeing original with 49 open. Forty-three inputs contain RHSTOL;
 33 were reached first barriers in the prior replay. Neither number is a count

@@ -1280,7 +1280,15 @@ pub fn solve_backward_euler_step(
     step_s: f64,
     rhs: &[f64],
 ) -> SimResult<(Vec<f64>, NewtonReport)> {
-    solve_dynamic_step(plan, solver, options, previous, step_s, rhs, None)
+    solve_dynamic_step(plan, solver, options, previous, step_s, rhs, None, None)
+}
+
+/// Configured transient safety policy is separate from initial DC policy.
+pub(crate) fn solve_backward_euler_step_with_raw_bound(
+    plan:&CompiledCircuit, solver:&dyn LinearSolver, options:NewtonOptions,
+    previous:&[f64], step_s:f64, rhs:&[f64], raw_bound:Option<f64>,
+) -> SimResult<(Vec<f64>,NewtonReport)> {
+    solve_dynamic_step(plan,solver,options,previous,step_s,rhs,None,raw_bound)
 }
 
 /// Solve Q(x)-Q(old) with the trapezoidal endpoint current balance. The
@@ -1295,6 +1303,13 @@ pub fn solve_trapezoidal_step(
     rhs: &[f64],
     previous_rhs: &[f64],
 ) -> SimResult<(Vec<f64>, NewtonReport)> {
+    solve_trapezoidal_step_with_raw_bound(plan,solver,options,previous,step_s,rhs,previous_rhs,None)
+}
+
+pub(crate) fn solve_trapezoidal_step_with_raw_bound(
+    plan:&CompiledCircuit, solver:&dyn LinearSolver, options:NewtonOptions,
+    previous:&[f64], step_s:f64, rhs:&[f64], previous_rhs:&[f64],raw_bound:Option<f64>,
+) -> SimResult<(Vec<f64>,NewtonReport)> {
     options.validate()?;
     require_trapezoidal_models(plan)?;
     let old = linearize_with_rhs(plan, previous, previous_rhs)?.residual;
@@ -1309,7 +1324,7 @@ pub fn solve_trapezoidal_step(
             return Err(SimError::invalid("trapezoidal history violates an algebraic voltage constraint"));
         }
     }
-    solve_dynamic_step(plan, solver, options, previous, step_s, rhs, Some(&old))
+    solve_dynamic_step(plan, solver, options, previous, step_s, rhs, Some(&old),raw_bound)
 }
 
 // Keep configured and direct public Newton admission identical. Exact native
@@ -1350,6 +1365,57 @@ fn grounded_behavior_seed(plan:&CompiledCircuit, solver:&dyn LinearSolver, rhs:&
     }
     Ok(Some(crate::dc::solve_csc_verified(plan.conductance_sparse(),&excitation,solver)?.0))
 }
+// Full physical residual, shared by Newton stopping and cached linear trials.
+// TRAP uses Fold + Fnew + 2*(Qnew-Qold)/h, never J(x)*x as a substitute.
+fn dynamic_system(plan:&CompiledCircuit,trial:&[f64],previous:&[f64],step_s:f64,
+    rhs:&[f64],old_conduction:Option<&[f64]>) -> SimResult<LinearizedSystem> {
+    let h=if old_conduction.is_some(){step_s/2.}else{step_s};
+    let mut system=linearize_backward_euler(plan,trial,previous,h,rhs)?;
+    if let Some(old)=old_conduction {
+        for (value,before) in system.residual.iter_mut().zip(old){*value+=before;}
+        if system.residual.iter().any(|v|!v.is_finite()){return Err(SimError::invalid("nonfinite trapezoidal residual"));}
+    }
+    Ok(system)
+}
+
+fn raw_residual_met(residual:&[f64],bound:Option<f64>)->SimResult<bool> {
+    match bound {
+        None=>Ok(true),
+        Some(bound)=>{crate::quantity::positive(bound,"raw_residual_inf_tolerance")?;Ok(norm_inf(residual)?<bound)}
+    }
+}
+
+/// Audit a cached linear trial before it can affect adaptive/history state.
+/// With no authored cap this performs no assembly or new numerical work.
+pub(crate) fn check_dynamic_raw_residual(plan:&CompiledCircuit,trial:&[f64],previous:&[f64],
+    step_s:f64,rhs:&[f64],previous_rhs:&[f64],trap:bool,bound:Option<f64>)->SimResult<()> {
+    if bound.is_none(){return Ok(());}
+    let old=if trap{Some(linearize_with_rhs(plan,previous,previous_rhs)?.residual)}else{None};
+    let system=dynamic_system(plan,trial,previous,step_s,rhs,old.as_deref())?;
+    if !raw_residual_met(&system.residual,bound)? {
+        return Err(SimError::new(ErrorCode::NumericalFailure,format!("transient raw residual {} exceeds strict bound {}",norm_inf(&system.residual)?,bound.unwrap())));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod raw_residual_contracts {
+    use super::raw_residual_met;
+    #[test]
+    fn strict_infinity_bound_is_not_a_two_norm_or_inclusive_comparison() {
+        let t=1e-13_f64;
+        assert!(raw_residual_met(&[0.8*t,0.8*t],Some(t)).unwrap());
+        assert!(raw_residual_met(&[1.],None).unwrap());
+        assert!(!raw_residual_met(&[t],Some(t)).unwrap());
+        assert!(raw_residual_met(&[t.next_down()],Some(t)).unwrap());
+        assert!(!raw_residual_met(&[t.next_up()],Some(t)).unwrap());
+        assert!(!raw_residual_met(&[-t],Some(t)).unwrap());
+        assert!(raw_residual_met(&[0.],Some(f64::from_bits(1))).unwrap());
+        assert!(raw_residual_met(&[f64::NAN],Some(t)).is_err());
+        for invalid in [0.,-1.,f64::NAN,f64::INFINITY] {assert!(raw_residual_met(&[0.],Some(invalid)).is_err());}
+    }
+}
+
 fn solve_dynamic_step(
     plan: &CompiledCircuit,
     solver: &dyn LinearSolver,
@@ -1357,9 +1423,10 @@ fn solve_dynamic_step(
     previous: &[f64],
     step_s: f64,
     rhs: &[f64],
-    old_conduction: Option<&[f64]>,
+    old_conduction: Option<&[f64]>, raw_bound: Option<f64>,
 ) -> SimResult<(Vec<f64>, NewtonReport)> {
     options.validate()?;
+    if let Some(bound)=raw_bound {crate::quantity::positive(bound,"raw_residual_inf_tolerance")?;}
     if options.continuation.is_some()
         || options.gmin_continuation.is_some()
         || options.gmin_siemens.is_some()
@@ -1379,17 +1446,7 @@ fn solve_dynamic_step(
     // BE contributes (Q-Qold)/h. Halving h and adding Fold gives the
     // trapezoidal identity Fnew+Fold+2*(Q-Qold)/h=0, including source/inductor
     // rows and each nonlinear junction charge derivative.
-    let linearize = |trial: &[f64]| -> SimResult<LinearizedSystem> {
-        let h = if old_conduction.is_some() { step_s / 2. } else { step_s };
-        let mut system = linearize_backward_euler(plan, trial, previous, h, rhs)?;
-        if let Some(old) = old_conduction {
-            for (value, before) in system.residual.iter_mut().zip(old) { *value += before; }
-            if system.residual.iter().any(|v| !v.is_finite()) {
-                return Err(SimError::invalid("nonfinite trapezoidal residual"));
-            }
-        }
-        Ok(system)
-    };
+    let linearize = |trial: &[f64]| dynamic_system(plan,trial,previous,step_s,rhs,old_conduction);
     let mut damped_steps = 0;
     let mut last_update = f64::INFINITY;
     for iteration in 0..=options.max_iterations {
@@ -1397,7 +1454,7 @@ fn solve_dynamic_step(
         let residual = norm_inf(&system.residual)?;
         tracing::trace!(iteration, residual_inf = residual, "newton_iteration");
         let scaled_residual = scaled_residual_norm(plan, &system.residual, rhs, options)?;
-        if scaled_residual <= 1. && (iteration == 0 || last_update <= 1.) {
+        if scaled_residual <= 1. && raw_residual_met(&system.residual,raw_bound)? && (iteration == 0 || last_update <= 1.) {
             return Ok((
                 values,
                 NewtonReport {

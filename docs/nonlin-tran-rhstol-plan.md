@@ -95,3 +95,8 @@ Raw pinned references, fifty-input hash/card inventory and arithmetic witnesses:
 
 The executable task checklist is [the implementation plan](superpowers/plans/2026-11-30-nonlin-tran-rhstol.md).
 Real StrictDoc parsing passed for 159 documents and 719 unique UIDs.
+
+Implementation update: the bounded raw infinity cap is now implemented. Actual
+checks, remaining model/controller barriers, failed attempts and unchanged
+original-deck counts are recorded in [the implementation checkpoint](transient-raw-residual.md).
+The historical source-review-only measurements above remain historical.
