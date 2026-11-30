@@ -258,20 +258,40 @@ Diagnostic run_dc_sweep(
     devices::CompiledPlan& plan,
     const DcSweepOptions& opts,
     DcSweepResult& out_result) {
-    if (!std::isfinite(opts.start) || !std::isfinite(opts.stop) || !std::isfinite(opts.step) ||
-        opts.step == 0.0) {
-        return Diagnostic::error(StatusCode::InvalidArgument, "invalid DC sweep bounds or step");
-    }
-    const double span = opts.stop - opts.start;
-    if ((span > 0.0 && opts.step < 0.0) || (span < 0.0 && opts.step > 0.0)) {
-        return Diagnostic::error(StatusCode::InvalidArgument, "DC sweep step sign disagrees with range");
-    }
-    const double approx_steps = std::abs(span / opts.step);
-    if (!std::isfinite(approx_steps) || approx_steps + 1.0 > static_cast<double>(opts.max_points)) {
-        return Diagnostic::error(StatusCode::ResourceExhausted, "DC sweep exceeds max_points budget");
+    std::vector<double> sweep_vals;
+    if (!opts.explicit_values.empty()) {
+        if (opts.explicit_values.size() > opts.max_points) {
+            return Diagnostic::error(StatusCode::ResourceExhausted, "DC sweep exceeds max_points budget");
+        }
+        for (double v : opts.explicit_values) {
+            if (!std::isfinite(v)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "nonfinite explicit DC sweep value");
+            }
+        }
+        sweep_vals = opts.explicit_values;
+    } else {
+        if (!std::isfinite(opts.start) || !std::isfinite(opts.stop) || !std::isfinite(opts.step) ||
+            opts.step == 0.0) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "invalid DC sweep bounds or step");
+        }
+        const double span = opts.stop - opts.start;
+        if ((span > 0.0 && opts.step < 0.0) || (span < 0.0 && opts.step > 0.0)) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "DC sweep step sign disagrees with range");
+        }
+        const double approx_steps = std::abs(span / opts.step);
+        if (!std::isfinite(approx_steps) || approx_steps + 1.0 > static_cast<double>(opts.max_points)) {
+            return Diagnostic::error(StatusCode::ResourceExhausted, "DC sweep exceeds max_points budget");
+        }
+        const std::size_t n_pts = static_cast<std::size_t>(std::floor(approx_steps + 1.0e-12)) + 1u;
+        sweep_vals.reserve(n_pts);
+        for (std::size_t k = 0; k < n_pts; ++k) {
+            double v = opts.start + static_cast<double>(k) * opts.step;
+            if ((opts.step > 0.0 && v > opts.stop) || (opts.step < 0.0 && v < opts.stop)) v = opts.stop;
+            sweep_vals.push_back(v);
+        }
     }
 
-    if (auto d = plan.set_dc_source_override(opts.source_id, opts.start); !d.ok()) return d;
+    if (auto d = plan.set_dc_source_override(opts.source_id, sweep_vals.front()); !d.ok()) return d;
     OverrideGuard guard{plan, opts.source_id};
 
     const std::uint32_t dim = plan.unknown_count();
@@ -281,14 +301,11 @@ Diagnostic run_dc_sweep(
 
     DcSweepResult res{};
     res.backend_name = solver->name();
-    const std::size_t n_pts = static_cast<std::size_t>(std::floor(approx_steps + 1.0e-12)) + 1u;
-    res.points.reserve(n_pts);
+    res.points.reserve(sweep_vals.size());
 
     if (plan.has_nonlinear) {
         std::vector<double> x_guess(dim, 0.0);
-        for (std::size_t k = 0; k < n_pts; ++k) {
-            double v = opts.start + static_cast<double>(k) * opts.step;
-            if ((opts.step > 0.0 && v > opts.stop) || (opts.step < 0.0 && v < opts.stop)) v = opts.stop;
+        for (double v : sweep_vals) {
             if (auto d = plan.set_dc_source_override(opts.source_id, v); !d.ok()) return d;
 
             solver::NewtonProblem prob{};
@@ -314,9 +331,7 @@ Diagnostic run_dc_sweep(
         if (auto d = solver->factor(g_vals); !d.ok()) return d;
 
         std::vector<double> rhs(dim);
-        for (std::size_t k = 0; k < n_pts; ++k) {
-            double v = opts.start + static_cast<double>(k) * opts.step;
-            if ((opts.step > 0.0 && v > opts.stop) || (opts.step < 0.0 && v < opts.stop)) v = opts.stop;
+        for (double v : sweep_vals) {
             if (auto d = plan.set_dc_source_override(opts.source_id, v); !d.ok()) return d;
             if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;
             for (std::uint32_t i = 0; i < dim; ++i) rhs[i] = -f0[i];

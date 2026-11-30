@@ -1319,5 +1319,68 @@ public sealed class M1PlatformTests
         Assert.InRange(Math.Abs(sample.Real - 2.0), 0.0, 1e-5);
         Assert.InRange(Math.Abs(sample.Imaginary - expectedImag), 0.0, 1e-4);
     }
+
+    [Fact]
+    public async Task NativeCppBackend_ExecutesM2hAkoModelPatWaveformSourceParasiticsAndConnect()
+    {
+        // Live C++20 OP test: .MODEL AKO: inheritance + .CONNECT + R=val with DTEMP + V/I source Rser/Rpar
+        const string opDeck = """
+            Wave M2h AKO Connect and Source Parasitics OP
+            .MODEL Q_BASE NPN(IS=1e-14 BF=100 VAF=100)
+            .MODEL Q_HI AKO:Q_BASE NPN(BF=250)
+            VCC vcc 0 DC 10
+            .CONNECT vcc vcc_tie
+            IB 0 b DC 10u
+            RC vcc_tie c 1k
+            Q1 c b 0 Q_HI
+            VS n1 0 DC 10 Rser=50
+            RL n1 0 50
+            Rtmp vcc_tie n2 R=1k TC1=2e-3 DTEMP=50 NOISELESS
+            Rbot n2 0 1k
+            .END
+            """;
+
+        using var backend = new NativeCppBackend(enableAudits: true);
+        var opRes = await backend.RunSpiceDeckAsync("m2h_ako_connect_op", opDeck, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, opRes.Status);
+        Assert.NotNull(opRes.RealData);
+        Assert.InRange(opRes.RealData!.SignalValues["v(n1)"][0], 4.999, 5.001);
+        // Rtmp = 1.1k, Rbot = 1k -> v(n2) = 10 * 1 / 2.1 = 4.76190476 V
+        Assert.InRange(opRes.RealData!.SignalValues["v(n2)"][0], 4.761, 4.763);
+        // Q_HI BF=250, Ib=10u -> Ic ~ 2.5mA -> Vc ~ 7.3..7.6 V
+        Assert.InRange(opRes.RealData!.SignalValues["v(c)"][0], 7.1, 7.7);
+
+        // Live C++20 Transient test: PAT(...) digital bit-pattern waveform + PULSE Ncycles burst
+        const string tranDeck = """
+            Wave M2h PAT and PULSE Ncycles Transient
+            Vpat p_in 0 PAT(3.3 0 1n 0.2n 0.2n 2n b1010)
+            Rpat p_in 0 1k
+            Vpls pl_in 0 PULSE(0 5 0 0.1n 0.1n 0.8n 2n 1)
+            Rpls pl_in 0 1k
+            .END
+            """;
+        var trRes = await backend.RunSpiceDeckAsync(
+            "m2h_pat_burst_tran",
+            tranDeck,
+            AnalysisKind.Transient,
+            new SpiceDeckExecutionOptions(NumericOptions: new Dictionary<string, double>
+            {
+                ["step_s"] = 0.2e-9,
+                ["stop_s"] = 6.0e-9
+            }));
+        Assert.Equal(RunTerminalStatus.Succeeded, trRes.Status);
+        Assert.NotNull(trRes.RealData);
+        var times = trRes.RealData!.AxisValues;
+        var patVals = trRes.RealData!.SignalValues["v(p_in)"];
+        var plsVals = trRes.RealData!.SignalValues["v(pl_in)"];
+        // At t = 2ns (bit 1 of b1010), v(p_in) == 3.3V; at t = 4ns (bit 0), v(p_in) == 0V
+        var idx2n = Enumerable.Range(0, times.Count).MinBy(i => Math.Abs(times[i] - 2.0e-9));
+        var idx4n = Enumerable.Range(0, times.Count).MinBy(i => Math.Abs(times[i] - 4.0e-9));
+        Assert.InRange(patVals[idx2n], 3.2, 3.4);
+        Assert.InRange(patVals[idx4n], -0.1, 0.1);
+        // PULSE Ncycles=1, period=2ns -> at t = 4ns must hold v1 = 0V
+        Assert.InRange(plsVals[idx4n], -0.1, 0.1);
+    }
 }
+
 

@@ -533,6 +533,113 @@ print vend
     r26_ng = run_ngspice(d26_ng)
     check(".IC I(L1)=2.0 UIC TRAN v(nl,100u)", float(rows26[-1]["v(nl)"]), parse_ngspice_scalar(r26_ng, "vend"), 1e-2, 1e-2)
 
+    # Case 27: .MODEL AKO: chained inheritance vs ngspice equivalent explicit model
+    d27_v2 = """AKO Inheritance OP
+.MODEL Q_BASE NPN(IS=1e-14 BF=100 VAF=100)
+.MODEL Q_FAST AKO:Q_BASE NPN(BF=250)
+VCC vcc 0 DC 10
+IB 0 b DC 10u
+RC vcc c 1k
+Q1 c b 0 Q_FAST
+.OP
+.END
+"""
+    d27_ng = """AKO Inheritance OP
+.MODEL Q_FAST NPN(IS=1e-14 BF=250 VAF=100)
+VCC vcc 0 DC 10
+IB 0 b DC 10u
+RC vcc c 1k
+Q1 c b 0 Q_FAST
+.control
+op
+print v(c)
+.endc
+.END
+"""
+    r27_v2, _ = run_spice_v2(cli_path, d27_v2)
+    r27_ng = run_ngspice(d27_ng)
+    check(".MODEL AKO: BJT OP v(c)", v2_op_signal(r27_v2, "v(c)"), parse_ngspice_scalar(r27_ng, "v(c)"), 1e-4, 1e-4)
+
+    # Case 28: R=val + TC1 + DTEMP + .CONNECT OP vs ngspice
+    d28_v2 = """R Keyword DTEMP and Connect OP
+V1 in 0 DC 10
+.CONNECT in mid
+R1 mid out R=1k TC1=2e-3 DTEMP=50
+R2 out 0 1k
+.OP
+.END
+"""
+    d28_ng = """R Keyword DTEMP and Connect OP
+V1 in 0 DC 10
+Vtie in mid DC 0
+R1 mid out 1k TC1=2e-3 DTEMP=50
+R2 out 0 1k
+.control
+op
+print v(out)
+.endc
+.END
+"""
+    r28_v2, _ = run_spice_v2(cli_path, d28_v2)
+    r28_ng = run_ngspice(d28_ng)
+    check("R=val+DTEMP+.CONNECT OP v(out)", v2_op_signal(r28_v2, "v(out)"), parse_ngspice_scalar(r28_ng, "v(out)"), 1e-6, 1e-6)
+
+    # Case 29: .AC LIST RC lowpass complex AC phasor vs ngspice
+    d29_v2 = """AC LIST RC Filter
+V1 in 0 AC 1
+R1 in out 1k
+C1 out 0 159.154943n
+.AC LIST 100 1k 10k
+.END
+"""
+    d29_ng = """AC LIST RC Filter
+V1 in 0 AC 1
+R1 in out 1k
+C1 out 0 159.154943n
+.control
+ac dec 1 100 10k
+let m1k = mag(v(out))[1]
+print m1k
+.endc
+.END
+"""
+    _, rows29 = run_spice_v2(cli_path, d29_v2)
+    r29_ng = run_ngspice(d29_ng)
+    v2_m1k = math.hypot(float(rows29[1]["v(out)_re"]), float(rows29[1]["v(out)_im"]))
+    check(".AC LIST 1kHz |v(out)|", v2_m1k, parse_ngspice_scalar(r29_ng, "m1k"), 1e-4, 1e-4)
+
+    # Case 30: LTspice V/I source Rser/Rpar/Cpar parasitics AC vs ngspice explicit RLC network
+    d30_v2 = """Source Parasitics AC
+V1 n1 0 DC 10 AC 1 Rser=50 Cpar=1n
+Rload n1 0 50
+I1 0 n2 DC 10m AC 1m Rpar=1k Cpar=159.154943p
+.AC LIST 1Meg
+.END
+"""
+    d30_ng = """Source Parasitics AC
+V1 n1i 0 DC 10 AC 1
+Rser n1 n1i 50
+Cpar1 n1 0 1n
+Rload n1 0 50
+I1 0 n2 DC 10m AC 1m
+Rpar2 n2 0 1k
+Cpar2 n2 0 159.154943p
+.control
+ac dec 1 1Meg 10Meg
+let mn1 = mag(v(n1))[0]
+let mn2 = mag(v(n2))[0]
+print mn1
+print mn2
+.endc
+.END
+"""
+    _, rows30 = run_spice_v2(cli_path, d30_v2)
+    r30_ng = run_ngspice(d30_ng)
+    v2_mn1 = math.hypot(float(rows30[0]["v(n1)_re"]), float(rows30[0]["v(n1)_im"]))
+    v2_mn2 = math.hypot(float(rows30[0]["v(n2)_re"]), float(rows30[0]["v(n2)_im"]))
+    check("Source V Rser/Cpar AC |v(n1)|", v2_mn1, parse_ngspice_scalar(r30_ng, "mn1"), 1e-4, 1e-4)
+    check("Source I Rpar/Cpar AC |v(n2)|", v2_mn2, parse_ngspice_scalar(r30_ng, "mn2"), 1e-4, 1e-4)
+
     print("ALL differential checks vs. ngspice PASSED!")
     return 0
 

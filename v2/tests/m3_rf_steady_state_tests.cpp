@@ -74,7 +74,7 @@ TEST_CASE(".HB Harmonic Balance matches exact linear AC phasor and nonlinear cub
         c.name = "hb_rc";
         const auto n_in = c.get_or_add_node("in");
         const auto n_out = c.get_or_add_node("out");
-        core::SineWaveform sine{0.0, 2.0, f0, 0.0, 0.0, 0.0};
+        core::SineWaveform sine{0.0, 2.0, f0, 0.0, 0.0, 0.0, std::nullopt};
         c.elements.push_back(core::VoltageSourceSpec{"V1", n_in, gnd, 0.0, {0.0, 0.0}, sine});
         c.elements.push_back(core::ResistorSpec{"R1", n_in, n_out, r});
         c.elements.push_back(core::CapacitorSpec{"C1", n_out, gnd, cap, std::nullopt});
@@ -108,7 +108,7 @@ TEST_CASE(".HB Harmonic Balance matches exact linear AC phasor and nonlinear cub
         nl.name = "hb_vs_pss_diode";
         const auto n_in = nl.get_or_add_node("in");
         const auto n_d = nl.get_or_add_node("d");
-        core::SineWaveform sine{0.5, 1.5, f0, 0.0, 0.0, 0.0};
+        core::SineWaveform sine{0.5, 1.5, f0, 0.0, 0.0, 0.0, std::nullopt};
         nl.elements.push_back(core::VoltageSourceSpec{"V1", n_in, gnd, 0.5, {0.0, 0.0}, sine});
         nl.elements.push_back(core::ResistorSpec{"R1", n_in, n_d, 1000.0});
         nl.elements.push_back(core::CapacitorSpec{"C1", n_d, gnd, 0.1e-6, std::nullopt});
@@ -170,7 +170,7 @@ TEST_CASE(".PSS Shooting rapidly converges slow-RC diode peak detector and execu
         const auto n_in = c.get_or_add_node("in");
         const auto n_a = c.get_or_add_node("a");
         const auto n_out = c.get_or_add_node("out");
-        core::SineWaveform sine{0.0, 5.0, f0, 0.0, 0.0, 0.0};
+        core::SineWaveform sine{0.0, 5.0, f0, 0.0, 0.0, 0.0, std::nullopt};
         c.elements.push_back(core::VoltageSourceSpec{"V1", n_in, gnd, 0.0, {0.0, 0.0}, sine});
         c.elements.push_back(core::ResistorSpec{"Rs", n_in, n_a, 10.0});
         core::DiodeSpec d{};
@@ -216,7 +216,7 @@ TEST_CASE(".PSS Shooting rapidly converges slow-RC diode peak detector and execu
         oc.name = "osdi_rf_mixer_diode";
         const auto n_in = oc.get_or_add_node("in");
         const auto n_d = oc.get_or_add_node("d");
-        core::SineWaveform sine{0.4, 0.8, f0, 0.0, 0.0, 0.0};
+        core::SineWaveform sine{0.4, 0.8, f0, 0.0, 0.0, 0.0, std::nullopt};
         oc.elements.push_back(core::VoltageSourceSpec{"V1", n_in, gnd, 0.4, {0.0, 0.0}, sine});
         oc.elements.push_back(core::ResistorSpec{"R1", n_in, n_d, 500.0});
         core::OsdiInstanceSpec inst{};
@@ -300,7 +300,7 @@ TEST_CASE(".PAC frequency conversion and .PXF adjoint reciprocity match on a pum
     const auto n_rf = c.get_or_add_node("rf");
     const auto n_out = c.get_or_add_node("out");
 
-    core::SineWaveform lo_wave{0.4, 0.8, f_lo, 0.0, 0.0, 0.0};
+    core::SineWaveform lo_wave{0.4, 0.8, f_lo, 0.0, 0.0, 0.0, std::nullopt};
     c.elements.push_back(core::VoltageSourceSpec{"Vlo", n_lo, gnd, 0.4, {0.0, 0.0}, lo_wave});
     c.elements.push_back(core::VoltageSourceSpec{"Vrf", n_rf, gnd, 0.0, {1.0, 0.0}, std::nullopt});
     c.elements.push_back(core::ResistorSpec{"Rlo", n_lo, n_out, 500.0});
@@ -392,7 +392,7 @@ TEST_CASE(".PNOISE matches stationary .NOISE at zero LO and captures cyclostatio
         c.name = "pnoise_diode";
         const auto n_in = c.get_or_add_node("in");
         const auto n_out = c.get_or_add_node("out");
-        core::SineWaveform lo{0.7, lo_amp, f_lo, 0.0, 0.0, 0.0};
+        core::SineWaveform lo{0.7, lo_amp, f_lo, 0.0, 0.0, 0.0, std::nullopt};
         c.elements.push_back(core::VoltageSourceSpec{"Vlo", n_in, gnd, 0.7, {1.0, 0.0}, lo});
         c.elements.push_back(core::ResistorSpec{"R1", n_in, n_out, 1000.0});
         c.elements.push_back(core::CapacitorSpec{"C1", n_out, gnd, 50.0e-12, std::nullopt});

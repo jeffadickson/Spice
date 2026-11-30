@@ -586,9 +586,13 @@ private:
         if (lower == "sinh") return parse_unary_fn(CompiledExpr::Op::Sinh);
         if (lower == "cosh") return parse_unary_fn(CompiledExpr::Op::Cosh);
         if (lower == "tanh") return parse_unary_fn(CompiledExpr::Op::Tanh);
+        if (lower == "asinh") return parse_unary_fn(CompiledExpr::Op::Asinh);
+        if (lower == "acosh") return parse_unary_fn(CompiledExpr::Op::Acosh);
+        if (lower == "atanh") return parse_unary_fn(CompiledExpr::Op::Atanh);
         if (lower == "exp") return parse_unary_fn(CompiledExpr::Op::Exp);
         if (lower == "log" || lower == "ln") return parse_unary_fn(CompiledExpr::Op::Log);
         if (lower == "log10") return parse_unary_fn(CompiledExpr::Op::Log10);
+        if (lower == "db") return parse_unary_fn(CompiledExpr::Op::Db);
         if (lower == "sqrt") return parse_unary_fn(CompiledExpr::Op::Sqrt);
         if (lower == "abs") return parse_unary_fn(CompiledExpr::Op::Abs);
         if (lower == "sgn") return parse_unary_fn(CompiledExpr::Op::Sgn);
@@ -917,6 +921,34 @@ Diagnostic CompiledExpr::evaluate(
                 for (double& dk : a.d) dk *= sech2;
                 break;
             }
+            case Op::Asinh: {
+                auto& a = stack.back();
+                const double inv = 1.0 / std::hypot(1.0, a.val);
+                a.val = std::asinh(a.val);
+                for (double& dk : a.d) dk *= inv;
+                break;
+            }
+            case Op::Acosh: {
+                auto& a = stack.back();
+                if (a.val < 1.0) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "acosh() domain error (x < 1)");
+                }
+                const double denom = std::sqrt(std::max(1.0e-30, a.val * a.val - 1.0));
+                const double inv = 1.0 / denom;
+                a.val = std::acosh(a.val);
+                for (double& dk : a.d) dk *= inv;
+                break;
+            }
+            case Op::Atanh: {
+                auto& a = stack.back();
+                if (std::abs(a.val) >= 1.0) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "atanh() domain error (|x| >= 1)");
+                }
+                const double inv = 1.0 / std::max(1.0e-30, 1.0 - a.val * a.val);
+                a.val = std::atanh(a.val);
+                for (double& dk : a.d) dk *= inv;
+                break;
+            }
             case Op::Exp: {
                 auto& a = stack.back();
                 if (a.val > 700.0) {
@@ -945,6 +977,15 @@ Diagnostic CompiledExpr::evaluate(
                 const double inv = 1.0 / (a.val * std::numbers::ln10);
                 a.val = std::log10(a.val);
                 for (double& dk : a.d) dk *= inv;
+                break;
+            }
+            case Op::Db: {
+                auto& a = stack.back();
+                const double mag = std::max(1.0e-30, std::abs(a.val));
+                const double sgn = (a.val < 0.0) ? -1.0 : ((a.val > 0.0) ? 1.0 : 0.0);
+                const double slope = (20.0 / (mag * std::numbers::ln10)) * sgn;
+                a.val = 20.0 * std::log10(mag);
+                for (double& dk : a.d) dk *= slope;
                 break;
             }
             case Op::Sqrt: {

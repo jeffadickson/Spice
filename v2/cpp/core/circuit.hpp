@@ -27,6 +27,7 @@ struct PulseWaveform {
     double fall_s{0.0};
     double width_s{0.0};
     double period_s{0.0}; /* 0 means non-periodic single pulse */
+    std::optional<std::size_t> ncycles; /* Optional LTspice burst cycle limit */
 };
 
 struct SineWaveform {
@@ -36,6 +37,7 @@ struct SineWaveform {
     double delay_s{0.0};
     double damping_per_s{0.0};
     double phase_deg{0.0};
+    std::optional<std::size_t> ncycles; /* Optional LTspice burst cycle limit */
 };
 
 struct PwlPoint {
@@ -88,6 +90,22 @@ struct TrNoiseWaveform {
     std::uint64_t seed{1337u};
 };
 
+/*
+ * HSPICE / ngspice / RSpice digital bit-pattern waveform:
+ *   PAT(v_hi v_lo td tr tf tbit b<bits> [r=<N>])
+ * repeat_count == 0 plays once, > 0 repeats N additional times, < 0 repeats forever.
+ */
+struct PatWaveform {
+    double v_hi{1.0};
+    double v_lo{0.0};
+    double delay_s{0.0};
+    double rise_s{1.0e-12};
+    double fall_s{1.0e-12};
+    double bit_period_s{1.0e-9};
+    std::string bits;
+    int repeat_count{0};
+};
+
 using Waveform = std::variant<
     DcWaveform,
     PulseWaveform,
@@ -96,7 +114,8 @@ using Waveform = std::variant<
     ExpWaveform,
     SffmWaveform,
     AmWaveform,
-    TrNoiseWaveform>;
+    TrNoiseWaveform,
+    PatWaveform>;
 
 [[nodiscard]] Diagnostic validate_waveform(const Waveform& wf, const std::string& subject);
 [[nodiscard]] double evaluate_waveform(const Waveform& wf, double time_s) noexcept;

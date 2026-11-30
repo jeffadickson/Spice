@@ -135,6 +135,22 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
                         StatusCode::InvalidArgument, "invalid TRNOISE waveform parameters", subject);
                 }
                 return Diagnostic::success();
+            },
+            [&](const PatWaveform& w) -> Diagnostic {
+                if (!std::isfinite(w.v_hi) || !std::isfinite(w.v_lo) || !std::isfinite(w.delay_s) ||
+                    !std::isfinite(w.rise_s) || !std::isfinite(w.fall_s) || !std::isfinite(w.bit_period_s) ||
+                    w.delay_s < 0.0 || w.rise_s < 0.0 || w.fall_s < 0.0 || w.bit_period_s <= 0.0 ||
+                    w.bits.empty()) {
+                    return Diagnostic::error(
+                        StatusCode::InvalidArgument, "invalid PAT waveform parameters", subject);
+                }
+                for (char c : w.bits) {
+                    if (c != '0' && c != '1') {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "PAT bit string must contain only '0' and '1'", subject);
+                    }
+                }
+                return Diagnostic::success();
             }},
         wf);
 }
@@ -147,6 +163,11 @@ double evaluate_waveform(const Waveform& wf, double time_s) noexcept {
                 if (time_s <= w.delay_s) return w.v1;
                 double t = time_s - w.delay_s;
                 if (w.period_s > 0.0) {
+                    if (w.ncycles.has_value()) {
+                        if (*w.ncycles == 0u || t >= static_cast<double>(*w.ncycles) * w.period_s) {
+                            return w.v1;
+                        }
+                    }
                     t = std::fmod(t, w.period_s);
                     if (t < 0.0) t += w.period_s;
                 }
@@ -167,7 +188,11 @@ double evaluate_waveform(const Waveform& wf, double time_s) noexcept {
                 if (time_s < w.delay_s) {
                     return w.offset + w.amplitude * std::sin(phase_rad);
                 }
-                const double dt = time_s - w.delay_s;
+                double dt = time_s - w.delay_s;
+                if (w.ncycles.has_value() && w.freq_hz > 0.0) {
+                    const double max_dt = static_cast<double>(*w.ncycles) / w.freq_hz;
+                    if (dt >= max_dt) dt = max_dt;
+                }
                 return w.offset + w.amplitude * std::exp(-w.damping_per_s * dt) *
                                       std::sin(2.0 * std::numbers::pi * w.freq_hz * dt + phase_rad);
             },
@@ -245,6 +270,31 @@ double evaluate_waveform(const Waveform& wf, double time_s) noexcept {
                     val += w.namp * (pink / 2.449489742783178); /* / sqrt(6) normalization */
                 }
                 return val;
+            },
+            [time_s](const PatWaveform& w) noexcept -> double {
+                if (w.bits.empty() || w.bit_period_s <= 0.0) return w.v_lo;
+                if (time_s <= w.delay_s) return w.v_lo;
+                const double t = time_s - w.delay_s;
+                const std::size_t n_bits = w.bits.size();
+                const auto raw_idx = static_cast<std::uint64_t>(std::floor(t / w.bit_period_s));
+                const double local_t = t - static_cast<double>(raw_idx) * w.bit_period_s;
+                if (w.repeat_count >= 0) {
+                    const std::uint64_t total_bits =
+                        static_cast<std::uint64_t>(n_bits) * static_cast<std::uint64_t>(1 + w.repeat_count);
+                    if (raw_idx >= total_bits) {
+                        return (w.bits.back() == '1') ? w.v_hi : w.v_lo;
+                    }
+                }
+                const char cur_bit = w.bits[static_cast<std::size_t>(raw_idx % n_bits)];
+                const char prev_bit = (raw_idx == 0u)
+                                          ? '0'
+                                          : w.bits[static_cast<std::size_t>((raw_idx - 1u) % n_bits)];
+                const double v_cur = (cur_bit == '1') ? w.v_hi : w.v_lo;
+                const double v_prev = (prev_bit == '1') ? w.v_hi : w.v_lo;
+                if (cur_bit == prev_bit) return v_cur;
+                const double ramp = (cur_bit == '1') ? w.rise_s : w.fall_s;
+                if (ramp <= 0.0 || local_t >= ramp) return v_cur;
+                return v_prev + (v_cur - v_prev) * (local_t / ramp);
             }},
         wf);
 }
@@ -273,7 +323,8 @@ void collect_waveform_breakpoints(
                     return;
                 }
                 std::size_t added = 0;
-                for (std::size_t k = 0; added < kMaxBreakpointsPerSource; ++k) {
+                const std::size_t max_k = w.ncycles.value_or(kMaxBreakpointsPerSource);
+                for (std::size_t k = 0; k < max_k && added < kMaxBreakpointsPerSource; ++k) {
                     const double base = w.delay_s + static_cast<double>(k) * w.period_s;
                     if (base >= t_stop) break;
                     for (double off : offsets) {
@@ -281,9 +332,15 @@ void collect_waveform_breakpoints(
                         ++added;
                     }
                 }
+                if (w.ncycles.has_value()) {
+                    push_if_in_range(w.delay_s + static_cast<double>(*w.ncycles) * w.period_s);
+                }
             },
             [&](const SineWaveform& w) {
                 if (w.delay_s > 0.0) push_if_in_range(w.delay_s);
+                if (w.ncycles.has_value() && w.freq_hz > 0.0) {
+                    push_if_in_range(w.delay_s + static_cast<double>(*w.ncycles) / w.freq_hz);
+                }
             },
             [&](const PwlWaveform& w) {
                 for (const auto& pt : w.points) push_if_in_range(w.delay_s + pt.time_s);
@@ -324,6 +381,31 @@ void collect_waveform_breakpoints(
                     if (t >= t_stop) break;
                     push_if_in_range(t);
                     ++added;
+                }
+            },
+            [&](const PatWaveform& w) {
+                if (w.bits.empty() || w.bit_period_s <= 0.0) return;
+                const std::size_t n_bits = w.bits.size();
+                const std::uint64_t total_bits =
+                    (w.repeat_count < 0)
+                        ? static_cast<std::uint64_t>(kMaxBreakpointsPerSource)
+                        : static_cast<std::uint64_t>(n_bits) * static_cast<std::uint64_t>(1 + w.repeat_count);
+                std::size_t added = 0;
+                char prev = '0';
+                for (std::uint64_t idx = 0; idx < total_bits && added < kMaxBreakpointsPerSource; ++idx) {
+                    const double t_edge = w.delay_s + static_cast<double>(idx) * w.bit_period_s;
+                    if (t_edge >= t_stop) break;
+                    const char cur = w.bits[static_cast<std::size_t>(idx % n_bits)];
+                    if (cur != prev) {
+                        const double ramp = (cur == '1') ? w.rise_s : w.fall_s;
+                        push_if_in_range(t_edge);
+                        ++added;
+                        if (ramp > 0.0) {
+                            push_if_in_range(t_edge + ramp);
+                            ++added;
+                        }
+                    }
+                    prev = cur;
                 }
             }},
         wf);

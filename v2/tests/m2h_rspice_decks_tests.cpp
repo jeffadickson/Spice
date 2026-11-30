@@ -1,0 +1,479 @@
+#include "analysis/analyses.hpp"
+#include "analysis/m2c_analyses.hpp"
+#include "core/circuit.hpp"
+#include "devices/linear_devices.hpp"
+#include "parser/spice_parser.hpp"
+
+#include <cmath>
+#include <complex>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <numbers>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#if defined(SPICE_V2_USE_CATCH2)
+#  include <catch2/catch_test_macros.hpp>
+#else
+namespace {
+int g_failed_checks = 0;
+std::vector<std::pair<std::string, void (*)()>>& test_registry() {
+    static std::vector<std::pair<std::string, void (*)()>> tests;
+    return tests;
+}
+struct TestRegistrar {
+    TestRegistrar(const char* name, void (*fn)()) { test_registry().emplace_back(name, fn); }
+};
+}  // namespace
+
+#  define SPICE_CAT_IMPL(a, b) a##b
+#  define SPICE_CAT(a, b) SPICE_CAT_IMPL(a, b)
+#  define TEST_CASE(name)                                                               \
+      static void SPICE_CAT(spice_m2h_fn_, __LINE__)();                                 \
+      static const TestRegistrar SPICE_CAT(spice_m2h_reg_, __LINE__)(                   \
+          name, &SPICE_CAT(spice_m2h_fn_, __LINE__));                                   \
+      static void SPICE_CAT(spice_m2h_fn_, __LINE__)()
+#  define REQUIRE(expr)                                                                 \
+      do {                                                                              \
+          if (!(expr)) {                                                                \
+              std::cerr << "FAIL " << __FILE__ << ":" << __LINE__ << " REQUIRE("        \
+                        << #expr << ")\n";                                              \
+              ++g_failed_checks;                                                        \
+              return;                                                                   \
+          }                                                                             \
+      } while (false)
+#endif
+
+namespace {
+
+using namespace spice;
+
+int run_shell_cmd(const std::string& cmd) {
+#if defined(_WIN32)
+    return std::system(("\"" + cmd + "\"").c_str());
+#else
+    return std::system(cmd.c_str());
+#endif
+}
+
+std::size_t find_sig(const devices::CompiledPlan& plan, const std::string& id) {
+    for (std::size_t i = 0; i < plan.signals.size(); ++i) {
+        if (plan.signals[i].id == id) return i;
+    }
+    return plan.signals.size();
+}
+
+void verify_plan_jacobian_fd(devices::CompiledPlan& plan, const std::vector<double>& x, double time_s = 0.0,
+                             double tol = 1.0e-5) {
+    const std::size_t n = plan.unknown_count();
+    const std::size_t nnz = plan.pattern.nnz();
+    std::vector<double> f0(n, 0.0), q0(n, 0.0), g(nnz, 0.0), c(nnz, 0.0);
+    dae::EvalContext ctx0{time_s, 300.15, dae::AnalysisMode::Transient, x};
+    dae::StampTarget t0{f0, q0, g, c};
+    REQUIRE(plan.evaluate_all(ctx0, t0).ok());
+
+    for (std::size_t col = 0; col < n; ++col) {
+        const double h = 1.0e-6 * std::max(1.0, std::abs(x[col]));
+        std::vector<double> xp = x, xm = x;
+        xp[col] += h;
+        xm[col] -= h;
+        std::vector<double> fp(n, 0.0), qp(n, 0.0), gp(nnz, 0.0), cp(nnz, 0.0);
+        std::vector<double> fm(n, 0.0), qm(n, 0.0), gm(nnz, 0.0), cm(nnz, 0.0);
+        dae::EvalContext ctxp{time_s, 300.15, dae::AnalysisMode::Transient, xp};
+        dae::EvalContext ctxm{time_s, 300.15, dae::AnalysisMode::Transient, xm};
+        dae::StampTarget tp{fp, qp, gp, cp};
+        dae::StampTarget tm{fm, qm, gm, cm};
+        REQUIRE(plan.evaluate_all(ctxp, tp).ok());
+        REQUIRE(plan.evaluate_all(ctxm, tm).ok());
+
+        for (std::size_t p = static_cast<std::size_t>(plan.pattern.col_ptr[col]);
+             p < static_cast<std::size_t>(plan.pattern.col_ptr[col + 1u]); ++p) {
+            const std::size_t row = static_cast<std::size_t>(plan.pattern.row_idx[p]);
+            const double fd_g = (fp[row] - fm[row]) / (2.0 * h);
+            const double err_g = std::abs(g[p] - fd_g);
+            const double scale_g = std::max(1.0, std::abs(fd_g));
+            REQUIRE(err_g <= tol * scale_g);
+        }
+    }
+}
+
+double extract_json_number(const std::string& js, const std::string& key) {
+    const std::string needle = "\"" + key + "\": ";
+    const std::size_t pos = js.find(needle);
+    if (pos == std::string::npos) return std::nan("");
+    return std::strtod(js.c_str() + pos + needle.size(), nullptr);
+}
+
+}  // namespace
+
+/* 1. .MODEL AKO: inheritance (single-level, typed, chained 3-level, and fail-closed unknown base) */
+TEST_CASE("M2h: .MODEL AKO: inheritance and chained overrides") {
+    const std::string deck_txt = R"(AKO Inheritance Test
+.MODEL D_BASE D(IS=1e-12 N=1.0 RS=10)
+.MODEL D_LOWRS AKO:D_BASE (RS=1)
+.MODEL D_HIGHN AKO:D_LOWRS D(N=1.5)
+.MODEL Q_BASE NPN(IS=1e-14 BF=100 VAF=100)
+.MODEL Q_FAST AKO:Q_BASE NPN(BF=300)
+V1 s 0 DC 5
+R1 s a1 100
+D1 a1 0 D_BASE
+R2 s a2 100
+D2 a2 0 D_LOWRS
+R3 s a3 100
+D3 a3 0 D_HIGHN
+VCC vcc 0 DC 10
+IB1 0 b1 DC 10u
+RC1 vcc c1 1k
+Q1 c1 b1 0 Q_BASE
+IB2 0 b2 DC 10u
+RC2 vcc c2 1k
+Q2 c2 b2 0 Q_FAST
+.OP
+.END
+)";
+    parser::ParsedDeck deck;
+    REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+    analysis::OpResult op;
+    REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+
+    const double va1 = op.values[find_sig(plan, "v(a1)")];
+    const double va2 = op.values[find_sig(plan, "v(a2)")];
+    const double va3 = op.values[find_sig(plan, "v(a3)")];
+    /* Lower RS gives lower forward voltage; higher N gives higher forward voltage. */
+    REQUIRE(va2 < va1 - 0.15);
+    REQUIRE(va3 > va2 + 0.15);
+
+    /* Q_BASE BF=100 => Ic ~ 1 mA => Vc1 ~ 9.0 V; Q_FAST BF=300 => Ic ~ 3 mA => Vc2 ~ 7.0 V. */
+    const double vc1 = op.values[find_sig(plan, "v(c1)")];
+    const double vc2 = op.values[find_sig(plan, "v(c2)")];
+    REQUIRE(std::abs(vc1 - 8.91) < 0.2);
+    REQUIRE(std::abs(vc2 - 6.8) < 0.35);
+
+    /* Fail-closed unknown AKO base model */
+    parser::ParsedDeck bad;
+    REQUIRE(!parser::parse_spice_deck("Bad AKO\n.MODEL D2 AKO:NONEXISTENT (RS=1)\n.OP\n.END\n", bad).ok());
+}
+
+/* 2. PAT(...) digital bit-pattern waveform & LTspice PULSE/SIN Ncycles burst waveforms */
+TEST_CASE("M2h: PAT digital pattern waveform and PULSE/SIN Ncycles burst") {
+    const std::string deck_txt = R"(PAT and Burst Waveforms
+Vpat p_in 0 PAT(3.3 0 1n 0.2n 0.2n 2n b1010)
+Rpat p_in p_out 100
+Cpat p_out 0 1p
+Vpls pl_in 0 PULSE(0 5 0 0.1n 0.1n 0.8n 2n 2)
+Rpls pl_in 0 1k
+Vsin sn_in 0 SIN(1 2 500Meg 0 0 0 1)
+Rsin sn_in 0 1k
+.TRAN 0.1n 10n
+.END
+)";
+    parser::ParsedDeck deck;
+    REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+
+    analysis::TransientOptions topts{};
+    topts.step_s = 0.05e-9;
+    topts.stop_s = 10.0e-9;
+    topts.adaptive = true;
+    analysis::TransientResult tr;
+    REQUIRE(analysis::run_transient(plan, topts, tr).ok());
+
+    const std::size_t idx_pin = find_sig(plan, "v(p_in)");
+    const std::size_t idx_pl = find_sig(plan, "v(pl_in)");
+    const std::size_t idx_sn = find_sig(plan, "v(sn_in)");
+
+    auto sample_near = [&](double target_t, std::size_t sig_idx) -> double {
+        double best_dt = 1e9;
+        double best_v = 0.0;
+        for (const auto& s : tr.samples) {
+            const double dt = std::abs(s.time_s - target_t);
+            if (dt < best_dt) {
+                best_dt = dt;
+                best_v = s.values[sig_idx];
+            }
+        }
+        return best_v;
+    };
+
+    /* PAT(3.3 0 1n 0.2n 0.2n 2n b1010):
+     *   t < 1n -> 0V, [1n,3n) -> bit 1 (3.3V), [3n,5n) -> bit 0 (0V), [5n,7n) -> bit 1 (3.3V), [7n,9n) -> bit 0 (0V). */
+    REQUIRE(std::abs(sample_near(0.5e-9, idx_pin) - 0.0) < 0.05);
+    REQUIRE(std::abs(sample_near(2.0e-9, idx_pin) - 3.3) < 0.05);
+    REQUIRE(std::abs(sample_near(4.0e-9, idx_pin) - 0.0) < 0.05);
+    REQUIRE(std::abs(sample_near(6.0e-9, idx_pin) - 3.3) < 0.05);
+    REQUIRE(std::abs(sample_near(8.0e-9, idx_pin) - 0.0) < 0.05);
+
+    /* PULSE with Ncycles=2 and T=2n: high at t=0.5n and t=2.5n, clamped to 0V at t=4.5n and t=6.5n. */
+    REQUIRE(std::abs(sample_near(0.5e-9, idx_pl) - 5.0) < 0.05);
+    REQUIRE(std::abs(sample_near(2.5e-9, idx_pl) - 5.0) < 0.05);
+    REQUIRE(std::abs(sample_near(4.5e-9, idx_pl) - 0.0) < 0.05);
+    REQUIRE(std::abs(sample_near(6.5e-9, idx_pl) - 0.0) < 0.05);
+
+    /* SIN(1 2 500Meg 0 0 0 1): 1 cycle = 2ns; peak 3V at 0.5ns, clamped to offset 1V after 2ns. */
+    REQUIRE(std::abs(sample_near(0.5e-9, idx_sn) - 3.0) < 0.15);
+    REQUIRE(std::abs(sample_near(4.0e-9, idx_sn) - 1.0) < 0.05);
+}
+
+/* 3. RF Port element P + implicit .SP LIST + V/I source Rser/Rpar/Cpar parasitics */
+TEST_CASE("M2h: RF Port P element, implicit .SP LIST, and source Rser/Rpar/Cpar") {
+    /* Pure 2-port resistive Pi attenuator using P1 and P2 without repeating PORT= on .SP */
+    const std::string sp_deck = R"(RF Port P-Element 2-Port S-Parameters
+P1 p1 0 PORT=1 Z0=50 AC 1
+Rser p1 p2 50
+P2 p2 0 PORT=2 Z0=50
+.SP LIST 1Meg 100Meg
+.END
+)";
+    parser::ParsedDeck deck;
+    REQUIRE(parser::parse_spice_deck(sp_deck, deck).ok());
+    REQUIRE(deck.analyses.size() == 1u);
+    const auto* sp = std::get_if<parser::SpCommand>(&deck.analyses[0]);
+    REQUIRE(sp != nullptr);
+    REQUIRE(sp->ports.size() == 2u);
+    REQUIRE(sp->frequencies_hz.size() == 2u);
+    REQUIRE(std::abs(sp->frequencies_hz[0] - 1.0e6) < 1.0);
+    REQUIRE(std::abs(sp->frequencies_hz[1] - 1.0e8) < 1.0);
+
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+    /* Note: P1/P2 already embed Z0=50 inside the circuit; verify OP/AC behavior with P1 AC=1 */
+    analysis::AcOptions ac_opts{};
+    ac_opts.frequencies_hz = sp->frequencies_hz;
+    analysis::AcResult ac_res;
+    REQUIRE(analysis::run_ac(plan, ac_opts, ac_res).ok());
+    /* Voltage divider: P1(50) -> Rser(50) -> P2(50) => total R = 150 Ohm => v(p2) = 50/150 = 1/3 V */
+    const double vp2 = std::abs(ac_res.points[0].values[find_sig(plan, "v(p2)")]);
+    REQUIRE(std::abs(vp2 - (1.0 / 3.0)) < 1.0e-9);
+
+    /* LTspice V source Rser/Cpar and I source Rpar/Cpar */
+    const std::string par_deck = R"(Source Parasitics Test
+V1 n1 0 DC 10 AC 1 Rser=50 Cpar=1n
+Rload1 n1 0 50
+I1 0 n2 DC 10m AC 1m Rpar=1k Cpar=159.154943p
+.OP
+.AC LIST 1k 1Meg
+.END
+)";
+    parser::ParsedDeck pdeck;
+    REQUIRE(parser::parse_spice_deck(par_deck, pdeck).ok());
+    devices::CompiledPlan pplan;
+    REQUIRE(devices::compile_circuit(pdeck.circuit, pplan).ok());
+    analysis::OpResult op;
+    REQUIRE(analysis::run_op(pplan, analysis::AnalysisCommonOptions{}, op).ok());
+    REQUIRE(std::abs(op.values[find_sig(pplan, "v(n1)")] - 5.0) < 1.0e-9);
+    REQUIRE(std::abs(op.values[find_sig(pplan, "v(n2)")] - 10.0) < 1.0e-9);
+
+    const auto* ac_cmd = std::get_if<parser::AcCommand>(&pdeck.analyses[1]);
+    REQUIRE(ac_cmd != nullptr);
+    analysis::AcOptions pac_opts{};
+    pac_opts.frequencies_hz = ac_cmd->frequencies_hz;
+    analysis::AcResult pac_res;
+    REQUIRE(analysis::run_ac(pplan, pac_opts, pac_res).ok());
+    /* At f = 1 MHz, Rpar=1k || Cpar=1/(2*pi*1k*1M) => |Z| = 1k / sqrt(2), I=1mA => |v(n2)| = 1/sqrt(2) V */
+    const double vn2_1m = std::abs(pac_res.points[1].values[find_sig(pplan, "v(n2)")]);
+    REQUIRE(std::abs(vn2_1m - std::sqrt(0.5)) < 1.0e-5);
+}
+
+/* 4. .CONNECT, R=val with TC1/DTEMP/NOISELESS, .IC bare node, and expr_vm asinh/acosh/atanh/db FD Jacobian */
+TEST_CASE("M2h: .CONNECT, R=val+DTEMP, .IC bare node, and new math functions FD Jacobian") {
+    const std::string deck_txt = R"(Connect and Math Test
+.PARAM X0={asinh(1.0) + acosh(2.0) + atanh(0.5) + db(10.0) + flat(5.0) + mc(2.0, 0.1) + wc(3.0, 0.05)}
+.SUBCKT TIE_BOX a b
+  .CONNECT a b
+.ENDS
+V1 in 0 DC 10
+Xtie in tied TIE_BOX
+.CONNECT tied mid
+R1 mid out R=1k TC1=2e-3 DTEMP=50 NOISELESS
+R2 out 0 1k
+V2 b_in 0 DC 0.5
+Bmath b_out 0 V = asinh(v(b_in)) + acosh(1.5 + v(b_in)) + atanh(0.5*v(b_in)) + 0.05*db(1.0 + v(b_in))
+Rbm b_out 0 1k
+.IC out=4.0
+.OP
+.END
+)";
+    parser::ParsedDeck deck;
+    REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+    REQUIRE(deck.options.initial_conditions.size() == 1u);
+    REQUIRE(std::abs(deck.options.initial_conditions[0].second - 4.0) < 1.0e-12);
+
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+    analysis::OpResult op;
+    REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+
+    /* R1 = 1k * (1 + 2e-3 * 50) = 1.1k, R2 = 1k -> v(out) = 10 * 1k / 2.1k = 4.7619047619 V */
+    const double v_out = op.values[find_sig(plan, "v(out)")];
+    REQUIRE(std::abs(v_out - (10.0 / 2.1)) < 1.0e-9);
+    REQUIRE(std::abs(op.values[find_sig(plan, "v(mid)")] - 10.0) < 1.0e-9);
+
+    const double expected_b =
+        std::asinh(0.5) + std::acosh(2.0) + std::atanh(0.25) + 0.05 * (20.0 * std::log10(1.5));
+    REQUIRE(std::abs(op.values[find_sig(plan, "v(b_out)")] - expected_b) < 1.0e-9);
+
+    /* Central finite-difference Jacobian verification of asinh/acosh/atanh/db autodiff */
+    verify_plan_jacobian_fd(plan, op.values, 0.0, 1.0e-5);
+}
+
+/* 5. .DC DEC / LIST source sweeps, .DC TEMP, .DC PARAM, .DATA tables, and expression-aware .MEAS via live CLI */
+TEST_CASE("M2h: .DATA tables, .DC TEMP/PARAM/DEC/LIST, and expression-aware .MEAS via CLI") {
+    namespace fs = std::filesystem;
+    const std::string suffix = std::to_string(std::hash<std::string>{}(SPICE_V2_CLI_PATH)) + "_m2h";
+    const fs::path tmp_dir = fs::temp_directory_path() / ("spice_v2_m2h_" + suffix);
+    fs::create_directories(tmp_dir);
+
+    /* (a) .DC DEC and .DC LIST direct engine verification */
+    {
+        const std::string dc_list_deck = R"(DC List Test
+V1 in 0 DC 0
+R1 in out 1k
+R2 out 0 1k
+.DC V1 LIST 0 2 5 10
+.END
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(dc_list_deck, deck).ok());
+        const auto* dc = std::get_if<parser::DcCommand>(&deck.analyses[0]);
+        REQUIRE(dc != nullptr);
+        REQUIRE(dc->sweep_values.size() == 4u);
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::DcSweepOptions opts{};
+        opts.source_id = dc->source_id;
+        opts.explicit_values = dc->sweep_values;
+        analysis::DcSweepResult res;
+        REQUIRE(analysis::run_dc_sweep(plan, opts, res).ok());
+        REQUIRE(res.points.size() == 4u);
+        const std::size_t io = find_sig(plan, "v(out)");
+        REQUIRE(std::abs(res.points[0].values[io] - 0.0) < 1e-12);
+        REQUIRE(std::abs(res.points[1].values[io] - 1.0) < 1e-12);
+        REQUIRE(std::abs(res.points[2].values[io] - 2.5) < 1e-12);
+        REQUIRE(std::abs(res.points[3].values[io] - 5.0) < 1e-12);
+    }
+
+    /* (b) .DATA table PVT corners via live CLI */
+    {
+        const fs::path deck_path = tmp_dir / "data_corners.cir";
+        const fs::path out_json = tmp_dir / "data_corners.json";
+        {
+            std::ofstream ofs(deck_path);
+            ofs << "PVT Corner DATA Table\n"
+                << ".DATA corners vdd rload temp\n"
+                << "+ 1.62 1k 125\n"
+                << "+ 1.80 2k 27\n"
+                << "+ 1.98 4k -40\n"
+                << ".ENDDATA\n"
+                << "V1 in 0 DC {vdd}\n"
+                << "R1 in out 1k\n"
+                << "R2 out 0 {rload}\n"
+                << ".DC DATA=corners\n"
+                << ".END\n";
+        }
+        const std::string cmd =
+            "\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + deck_path.string() +
+            "\" --json \"" + out_json.string() + "\"";
+        REQUIRE(run_shell_cmd(cmd) == 0);
+        std::ifstream ifs(out_json);
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        const std::string js = oss.str();
+        REQUIRE(js.find("\"data_table\": \"corners\"") != std::string::npos);
+        REQUIRE(js.find("\"row\": 0") != std::string::npos);
+        REQUIRE(js.find("\"row\": 1") != std::string::npos);
+        REQUIRE(js.find("\"row\": 2") != std::string::npos);
+        /* Row 0: 1.62 * 1/2 = 0.81; Row 1: 1.80 * 2/3 = 1.20; Row 2: 1.98 * 4/5 = 1.584 */
+        REQUIRE(js.find("0.81") != std::string::npos);
+        REQUIRE(js.find("1.2") != std::string::npos);
+        REQUIRE(js.find("1.584") != std::string::npos);
+    }
+
+    /* (c) Expression-aware .MEAS in .AC (db(), ph(), FIND..WHEN) and .TRAN (v(a)-v(b), TD=) via live CLI */
+    {
+        const fs::path deck_path = tmp_dir / "meas_ac.cir";
+        const fs::path out_json = tmp_dir / "meas_ac.json";
+        {
+            std::ofstream ofs(deck_path);
+            ofs << "RC Lowpass AC MEAS\n"
+                << "V1 in 0 AC 1\n"
+                << "R1 in out 1k\n"
+                << "C1 out 0 159.15494309n\n"
+                << ".AC DEC 40 10 100k\n"
+                << ".MEAS AC gain0 MAX db(v(out))\n"
+                << ".MEAS AC f3db WHEN db(v(out))=-3.0103\n"
+                << ".MEAS AC ph3db FIND ph(v(out)) WHEN db(v(out))=-3.0103\n"
+                << ".END\n";
+        }
+        const std::string cmd =
+            "\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + deck_path.string() +
+            "\" --json \"" + out_json.string() + "\"";
+        REQUIRE(run_shell_cmd(cmd) == 0);
+        std::ifstream ifs(out_json);
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        const std::string js = oss.str();
+        const double gain0 = extract_json_number(js, "gain0");
+        const double f3db = extract_json_number(js, "f3db");
+        const double ph3db = extract_json_number(js, "ph3db");
+        REQUIRE(std::isfinite(gain0) && std::abs(gain0) < 0.01);
+        REQUIRE(std::isfinite(f3db) && std::abs(f3db - 1000.0) < 15.0);
+        REQUIRE(std::isfinite(ph3db) && std::abs(ph3db - (-45.0)) < 0.8);
+    }
+
+    /* (d) .DC TEMP + .MEAS TRAN multi-signal expression + TD= via live CLI */
+    {
+        const fs::path deck_path = tmp_dir / "dc_temp_and_tran_meas.cir";
+        const fs::path out_json = tmp_dir / "dc_temp_and_tran_meas.json";
+        {
+            std::ofstream ofs(deck_path);
+            ofs << "DC TEMP and TRAN Expression MEAS\n"
+                << "V1 in 0 DC 5 PULSE(0 5 0 0.1n 0.1n 2n 4n)\n"
+                << "R1 in out 1k TC1=1e-2\n"
+                << "R2 out 0 1k\n"
+                << ".DC TEMP 27 127 50\n"
+                << ".TRAN 0.1n 8n\n"
+                << ".MEAS DC vout_hot FIND v(out) AT=127\n"
+                << ".MEAS TRAN vdiff_max MAX v(in)-v(out)\n"
+                << ".MEAS TRAN t_second WHEN v(out)=1.25 TD=3n RISE=1\n"
+                << ".END\n";
+        }
+        const std::string cmd =
+            "\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + deck_path.string() +
+            "\" --json \"" + out_json.string() + "\"";
+        REQUIRE(run_shell_cmd(cmd) == 0);
+        std::ifstream ifs(out_json);
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        const std::string js = oss.str();
+        /* At T=127C (dT=100): R1 = 1k*(1+1) = 2k, R2 = 1k => v(out) = 5 * 1/3 = 1.666667 V */
+        const double vout_hot = extract_json_number(js, "vout_hot");
+        const double vdiff_max = extract_json_number(js, "vdiff_max");
+        const double t_second = extract_json_number(js, "t_second");
+        REQUIRE(std::isfinite(vout_hot) && std::abs(vout_hot - (5.0 / 3.0)) < 1e-4);
+        REQUIRE(std::isfinite(vdiff_max) && std::abs(vdiff_max - 2.5) < 0.05);
+        /* Second rising edge starts at t=4.0ns, reaches 1.25V (half of 2.5V) at 4.05ns (skipping t=0.05ns via TD=3n) */
+        REQUIRE(std::isfinite(t_second) && t_second > 3.9e-9 && t_second < 4.2e-9);
+    }
+}
+
+#if !defined(SPICE_V2_USE_CATCH2)
+int main() {
+    for (const auto& [name, fn] : test_registry()) {
+        std::cout << "[RUN ] " << name << "\n";
+        fn();
+    }
+    if (g_failed_checks != 0) {
+        std::cerr << "FAILED checks: " << g_failed_checks << "\n";
+        return 1;
+    }
+    std::cout << "ALL " << test_registry().size() << " M2h RSpice deck compatibility test suites PASSED.\n";
+    return 0;
+}
+#endif

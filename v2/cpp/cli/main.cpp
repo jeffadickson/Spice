@@ -449,7 +449,63 @@ int main(int argc, char** argv) {
             last_op = std::move(res);
         } else if (const auto* dc = std::get_if<spice::parser::DcCommand>(&acmd)) {
             std::size_t total_points = 0;
-            if (dc->source2_id.has_value()) {
+            if (dc->kind == spice::parser::DcSweepKind::Temp || dc->kind == spice::parser::DcSweepKind::Param) {
+                std::vector<double> sw_vals = dc->sweep_values;
+                if (sw_vals.empty()) {
+                    spice::parser::StepSpec st{};
+                    st.sweep_type = spice::parser::StepSweepType::Linear;
+                    st.start = dc->start;
+                    st.stop = dc->stop;
+                    st.step_or_points = dc->step;
+                    if (auto d = spice::parser::expand_step_values(st, sw_vals); !d.ok()) {
+                        std::cerr << "DC error: " << d.message << "\n";
+                        return kExitParseOrValidate;
+                    }
+                }
+                spice::analysis::DcSweepResult res{};
+                res.backend_name = "re-elaborated-op";
+                res.points.reserve(sw_vals.size());
+                for (double sv : sw_vals) {
+                    spice::parser::ParseOptions dc_opts = parse_opts;
+                    if (dc->kind == spice::parser::DcSweepKind::Temp) {
+                        dc_opts.temp_override_c = sv;
+                    } else {
+                        dc_opts.param_overrides[dc->source_id] = sv;
+                    }
+                    spice::parser::ParsedDeck ddeck;
+                    if (auto d = spice::parser::parse_spice_deck(text, ddeck, dc_opts); !d.ok()) {
+                        std::cerr << "DC sweep parse error: " << d.message << "\n";
+                        return kExitParseOrValidate;
+                    }
+                    spice::devices::CompiledPlan dplan;
+                    if (auto d = spice::devices::compile_circuit(ddeck.circuit, dplan); !d.ok()) {
+                        std::cerr << "DC sweep compile error: " << d.message << "\n";
+                        return kExitParseOrValidate;
+                    }
+                    spice::analysis::AnalysisCommonOptions dcommon = common;
+                    dcommon.temperature_k = ddeck.options.temperature_c + 273.15;
+                    spice::analysis::OpResult dop;
+                    if (auto d = spice::analysis::run_op(dplan, dcommon, dop); !d.ok()) {
+                        std::cerr << "DC sweep OP error: " << d.message << "\n";
+                        return kExitSolverError;
+                    }
+                    res.worst_backward_error = std::max(res.worst_backward_error, dop.backward_error);
+                    res.points.push_back(spice::analysis::DcSweepPoint{sv, std::move(dop.values)});
+                }
+                total_points = res.points.size();
+                if (!csv_written && !csv_out_path.empty()) {
+                    csv << "sweep";
+                    for (const auto& sig : plan.signals) csv << "," << sig.id;
+                    csv << "\n";
+                    for (const auto& pt : res.points) {
+                        csv << pt.sweep_value;
+                        for (double v : pt.values) csv << "," << v;
+                        csv << "\n";
+                    }
+                    csv_written = true;
+                }
+                last_dc = std::move(res);
+            } else if (dc->source2_id.has_value()) {
                 const double dir2 = (dc->stop2 >= dc->start2) ? 1.0 : -1.0;
                 const double s2 = std::abs(dc->step2) * dir2;
                 if (s2 == 0.0) {
@@ -466,6 +522,7 @@ int main(int argc, char** argv) {
                     opts.start = dc->start;
                     opts.stop = dc->stop;
                     opts.step = dc->step;
+                    opts.explicit_values = dc->sweep_values;
                     opts.common = common;
                     spice::analysis::DcSweepResult res;
                     if (auto d = spice::analysis::run_dc_sweep(plan, opts, res); !d.ok()) {
@@ -483,6 +540,7 @@ int main(int argc, char** argv) {
                 opts.start = dc->start;
                 opts.stop = dc->stop;
                 opts.step = dc->step;
+                opts.explicit_values = dc->sweep_values;
                 opts.common = common;
                 spice::analysis::DcSweepResult res;
                 if (auto d = spice::analysis::run_dc_sweep(plan, opts, res); !d.ok()) {
@@ -826,36 +884,156 @@ int main(int argc, char** argv) {
         bool first_m = true;
         std::unordered_map<std::string, double> meas_results;
 
+        auto make_node_resolver = [&]() {
+            return [&](const std::string& nm, std::int32_t& out_u) -> bool {
+                const std::string low = to_lower_str(nm);
+                if (low == "0" || low == "gnd") {
+                    out_u = -1;
+                    return true;
+                }
+                const auto idx = find_signal_index(plan, "v(" + low + ")");
+                if (!idx.has_value()) return false;
+                out_u = static_cast<std::int32_t>(*idx);
+                return true;
+            };
+        };
+        auto make_branch_resolver = [&]() {
+            return [&](const std::string& br, std::uint32_t& out_u) -> bool {
+                const auto idx = find_signal_index(plan, "i(" + to_lower_str(br) + ")");
+                if (!idx.has_value()) return false;
+                out_u = static_cast<std::uint32_t>(*idx);
+                return true;
+            };
+        };
+
+        auto eval_real_expr_at = [&](const std::string& expr_str, const std::vector<double>& vals, double t_s,
+                                     double& out_val) -> bool {
+            if (const auto idx = find_signal_index(plan, expr_str); idx.has_value()) {
+                out_val = vals[*idx];
+                return true;
+            }
+            spice::devices::CompiledExpr ce;
+            if (!spice::devices::CompiledExpr::compile(expr_str, make_node_resolver(), make_branch_resolver(), ce).ok()) {
+                return false;
+            }
+            spice::devices::ExprEvalResult er;
+            if (!ce.evaluate(vals, t_s, er, deck.options.temperature_c).ok()) return false;
+            out_val = er.value;
+            return true;
+        };
+
+        auto parse_ac_accessor = [&](const std::string& raw, std::string& mode, std::size_t& sig_idx) -> bool {
+            const std::string s = to_lower_str(raw);
+            auto try_prefix = [&](const std::string& pfx, const std::string& m, bool bare_node) -> bool {
+                if (s.size() > pfx.size() + 2u && s.rfind(pfx + "(", 0) == 0 && s.back() == ')') {
+                    const std::string inner = s.substr(pfx.size() + 1u, s.size() - pfx.size() - 2u);
+                    const std::string lookup = bare_node ? ("v(" + inner + ")") : inner;
+                    if (const auto idx = find_signal_index(plan, lookup); idx.has_value()) {
+                        mode = m;
+                        sig_idx = *idx;
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (try_prefix("vdb", "db", true) || try_prefix("db", "db", false)) return true;
+            if (try_prefix("vm", "mag", true) || try_prefix("mag", "mag", false)) return true;
+            if (try_prefix("vp", "ph", true) || try_prefix("ph", "ph", false) || try_prefix("phase", "ph", false)) return true;
+            if (try_prefix("vr", "re", true) || try_prefix("re", "re", false) || try_prefix("real", "re", false)) return true;
+            if (try_prefix("vi", "im", true) || try_prefix("im", "im", false) || try_prefix("imag", "im", false)) return true;
+            if (const auto idx = find_signal_index(plan, s); idx.has_value()) {
+                mode = "mag";
+                sig_idx = *idx;
+                return true;
+            }
+            return false;
+        };
+
         auto extract_series = [&](const std::string& domain, const std::string& sig_name,
                                   std::vector<double>& xs, std::vector<double>& ys) -> bool {
-            const auto sig_idx = find_signal_index(plan, sig_name);
-            if (!sig_idx.has_value()) return false;
             xs.clear();
             ys.clear();
+            if (domain == "ac" && last_ac.has_value()) {
+                std::string ac_mode;
+                std::size_t sig_idx = 0u;
+                if (!parse_ac_accessor(sig_name, ac_mode, sig_idx)) return false;
+                xs.reserve(last_ac->points.size());
+                ys.reserve(last_ac->points.size());
+                constexpr double kRadToDeg = 180.0 / 3.14159265358979323846;
+                for (const auto& p : last_ac->points) {
+                    const auto z = p.values[sig_idx];
+                    xs.push_back(p.frequency_hz);
+                    if (ac_mode == "db") {
+                        ys.push_back(20.0 * std::log10(std::max(1.0e-30, std::abs(z))));
+                    } else if (ac_mode == "ph") {
+                        ys.push_back(std::atan2(z.imag(), z.real()) * kRadToDeg);
+                    } else if (ac_mode == "re") {
+                        ys.push_back(z.real());
+                    } else if (ac_mode == "im") {
+                        ys.push_back(z.imag());
+                    } else {
+                        ys.push_back(std::abs(z));
+                    }
+                }
+                return !xs.empty();
+            }
+
+            const auto direct_idx = find_signal_index(plan, sig_name);
+            spice::devices::CompiledExpr ce;
+            const bool use_expr = !direct_idx.has_value();
+            if (use_expr) {
+                if (!spice::devices::CompiledExpr::compile(sig_name, make_node_resolver(), make_branch_resolver(), ce).ok()) {
+                    return false;
+                }
+            }
             if (domain == "tran" && last_tran.has_value()) {
                 xs.reserve(last_tran->samples.size());
                 ys.reserve(last_tran->samples.size());
+                spice::devices::ExprEvalResult er;
                 for (const auto& s : last_tran->samples) {
                     xs.push_back(s.time_s);
-                    ys.push_back(s.values[*sig_idx]);
+                    if (!use_expr) {
+                        ys.push_back(s.values[*direct_idx]);
+                    } else {
+                        if (!ce.evaluate(s.values, s.time_s, er, deck.options.temperature_c).ok()) return false;
+                        ys.push_back(er.value);
+                    }
                 }
                 return !xs.empty();
             }
             if (domain == "dc" && last_dc.has_value()) {
+                xs.reserve(last_dc->points.size());
+                ys.reserve(last_dc->points.size());
+                spice::devices::ExprEvalResult er;
                 for (const auto& p : last_dc->points) {
                     xs.push_back(p.sweep_value);
-                    ys.push_back(p.values[*sig_idx]);
-                }
-                return !xs.empty();
-            }
-            if (domain == "ac" && last_ac.has_value()) {
-                for (const auto& p : last_ac->points) {
-                    xs.push_back(p.frequency_hz);
-                    ys.push_back(std::abs(p.values[*sig_idx]));
+                    if (!use_expr) {
+                        ys.push_back(p.values[*direct_idx]);
+                    } else {
+                        if (!ce.evaluate(p.values, 0.0, er, deck.options.temperature_c).ok()) return false;
+                        ys.push_back(er.value);
+                    }
                 }
                 return !xs.empty();
             }
             return false;
+        };
+
+        auto interp_or_deriv = [](const std::vector<double>& xs, const std::vector<double>& ys,
+                                  double target_x, bool is_deriv) -> double {
+            if (xs.size() == 1u) return is_deriv ? 0.0 : ys.front();
+            std::size_t idx = 1u;
+            while (idx + 1u < xs.size() && xs[idx] < target_x) ++idx;
+            const double dx = xs[idx] - xs[idx - 1u];
+            const double dy = ys[idx] - ys[idx - 1u];
+            if (is_deriv) return (std::abs(dx) > 0.0) ? (dy / dx) : 0.0;
+            const double frac = (std::abs(dx) > 0.0) ? std::clamp((target_x - xs[idx - 1u]) / dx, 0.0, 1.0) : 0.0;
+            return ys[idx - 1u] + frac * dy;
+        };
+
+        auto merge_min_x = [](std::optional<double> a, std::optional<double> b) -> std::optional<double> {
+            if (a.has_value() && b.has_value()) return std::max(*a, *b);
+            return a.has_value() ? a : b;
         };
 
         auto find_crossing = [](const std::vector<double>& xs, const std::vector<double>& ys,
@@ -933,37 +1111,35 @@ int main(int argc, char** argv) {
                 if (m.target_val.has_value() && m.targ_val.has_value() &&
                     extract_series(m.domain, m.signal, xs1, ys1) &&
                     extract_series(m.domain, m.targ_signal, xs2, ys2)) {
-                    const auto t1 = find_crossing(xs1, ys1, *m.target_val, m.edge_mode, m.edge_occurrence, m.from_x, m.to_x);
-                    const auto t2 = find_crossing(xs2, ys2, *m.targ_val, m.targ_edge_mode, m.targ_edge_occurrence, m.from_x, m.to_x);
+                    const auto t1 = find_crossing(
+                        xs1, ys1, *m.target_val, m.edge_mode, m.edge_occurrence, merge_min_x(m.from_x, m.td_x), m.to_x);
+                    const auto t2 = find_crossing(
+                        xs2, ys2, *m.targ_val, m.targ_edge_mode, m.targ_edge_occurrence,
+                        merge_min_x(m.from_x, m.targ_td_x), m.to_x);
                     if (t1.has_value() && t2.has_value()) val = *t2 - *t1;
                 }
+            } else if ((m.func == "find_when" || m.func == "deriv_when") && m.target_val.has_value()) {
+                std::vector<double> c_xs, c_ys, t_xs, t_ys;
+                if (extract_series(m.domain, m.when_signal, c_xs, c_ys) &&
+                    extract_series(m.domain, m.signal, t_xs, t_ys)) {
+                    const auto x_cross = find_crossing(
+                        c_xs, c_ys, *m.target_val, m.edge_mode, m.edge_occurrence, merge_min_x(m.from_x, m.td_x), m.to_x);
+                    if (x_cross.has_value()) {
+                        val = interp_or_deriv(t_xs, t_ys, *x_cross, m.func == "deriv_when");
+                    }
+                }
             } else if (m.domain == "op" && last_op.has_value()) {
-                const auto sig_idx = find_signal_index(plan, m.signal);
-                if (sig_idx.has_value()) val = last_op->values[*sig_idx];
+                double op_v = 0.0;
+                if (eval_real_expr_at(m.signal, last_op->values, 0.0, op_v)) val = op_v;
             } else {
                 std::vector<double> raw_xs, raw_ys;
                 if (extract_series(m.domain, m.signal, raw_xs, raw_ys)) {
                     if (m.func == "when" && m.target_val.has_value()) {
-                        val = find_crossing(raw_xs, raw_ys, *m.target_val, m.edge_mode, m.edge_occurrence, m.from_x, m.to_x);
+                        val = find_crossing(
+                            raw_xs, raw_ys, *m.target_val, m.edge_mode, m.edge_occurrence,
+                            merge_min_x(m.from_x, m.td_x), m.to_x);
                     } else if ((m.func == "find" || m.func == "deriv") && m.at_x.has_value()) {
-                        const double target_x = *m.at_x;
-                        if (raw_xs.size() == 1u) {
-                            val = (m.func == "find") ? raw_ys.front() : 0.0;
-                        } else {
-                            /* Find bracketing interval [i-1, i] for linear interpolation / derivative. */
-                            std::size_t idx = 1u;
-                            while (idx + 1u < raw_xs.size() && raw_xs[idx] < target_x) ++idx;
-                            const double dx = raw_xs[idx] - raw_xs[idx - 1u];
-                            const double dy = raw_ys[idx] - raw_ys[idx - 1u];
-                            if (m.func == "deriv") {
-                                val = (std::abs(dx) > 0.0) ? (dy / dx) : 0.0;
-                            } else {
-                                const double frac = (std::abs(dx) > 0.0)
-                                    ? std::clamp((target_x - raw_xs[idx - 1u]) / dx, 0.0, 1.0)
-                                    : 0.0;
-                                val = raw_ys[idx - 1u] + frac * dy;
-                            }
-                        }
+                        val = interp_or_deriv(raw_xs, raw_ys, *m.at_x, m.func == "deriv");
                     } else {
                         /* Apply optional [FROM, TO] windowing. */
                         std::vector<double> xs, ys;
@@ -1111,6 +1287,66 @@ int main(int argc, char** argv) {
                 json << "}";
             }
             json << "}";
+        }
+        json << "\n  ]";
+    }
+    if (!deck.data_tables.empty()) {
+        const spice::parser::DataTableSpec* dt = &deck.data_tables.front();
+        if (!deck.active_data_table.empty()) {
+            for (const auto& cand : deck.data_tables) {
+                if (cand.name == deck.active_data_table) {
+                    dt = &cand;
+                    break;
+                }
+            }
+        }
+        json << ",\n  \"data_table\": \"" << json_escape(dt->name) << "\",\n"
+             << "  \"data_rows\": [\n";
+        for (std::size_t ri = 0; ri < dt->rows.size(); ++ri) {
+            if (ri > 0u) json << ",\n";
+            spice::parser::ParseOptions row_opts = parse_opts;
+            for (std::size_t ci = 0; ci < dt->param_names.size(); ++ci) {
+                const std::string& pn = dt->param_names[ci];
+                const double pv = dt->rows[ri][ci];
+                if (pn == "temp") {
+                    row_opts.temp_override_c = pv;
+                } else {
+                    row_opts.param_overrides[pn] = pv;
+                }
+            }
+            spice::parser::ParsedDeck rdeck;
+            if (auto d = spice::parser::parse_spice_deck(text, rdeck, row_opts); !d.ok()) {
+                std::cerr << "DATA row " << ri << " parse error: " << d.message << "\n";
+                return kExitParseOrValidate;
+            }
+            spice::devices::CompiledPlan rplan;
+            if (auto d = spice::devices::compile_circuit(rdeck.circuit, rplan); !d.ok()) {
+                std::cerr << "DATA row " << ri << " compile error: " << d.message << "\n";
+                return kExitParseOrValidate;
+            }
+            spice::analysis::AnalysisCommonOptions rcommon = common;
+            rcommon.temperature_k = rdeck.options.temperature_c + 273.15;
+            spice::analysis::OpResult rop;
+            if (auto d = spice::analysis::run_op(rplan, rcommon, rop); !d.ok()) {
+                std::cerr << "DATA row " << ri << " OP error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"row\": " << ri << ", \"params\": {";
+            for (std::size_t ci = 0; ci < dt->param_names.size(); ++ci) {
+                if (ci > 0u) json << ", ";
+                json << "\"" << json_escape(dt->param_names[ci]) << "\": " << dt->rows[ri][ci];
+            }
+            json << "}, \"signals\": [";
+            for (std::size_t k = 0; k < rplan.signals.size(); ++k) {
+                if (k > 0u) json << ", ";
+                json << "\"" << json_escape(rplan.signals[k].id) << "\"";
+            }
+            json << "], \"op_values\": [";
+            for (std::size_t k = 0; k < rop.values.size(); ++k) {
+                if (k > 0u) json << ", ";
+                json << rop.values[k];
+            }
+            json << "]}";
         }
         json << "\n  ]";
     }

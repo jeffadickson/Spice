@@ -37,11 +37,19 @@ struct OpCommand {
     int reserved{0};
 };
 
+enum class DcSweepKind : std::uint8_t {
+    Source = 0,
+    Temp = 1,
+    Param = 2,
+};
+
 struct DcCommand {
-    std::string source_id;
+    DcSweepKind kind{DcSweepKind::Source};
+    std::string source_id; /* Source ID, "temp", or lowercase parameter name */
     double start{0.0};
     double stop{0.0};
     double step{0.0};
+    std::vector<double> sweep_values; /* Non-empty for DEC/OCT/LIST sweeps */
     /* Optional nested second sweep source (SPICE3f5 .DC src1 start1 stop1 step1 src2 start2 stop2 step2). */
     std::optional<std::string> source2_id;
     double start2{0.0};
@@ -186,12 +194,15 @@ using AnalysisCommand = std::variant<
 struct MeasCommand {
     std::string domain;   /* "tran", "dc", "ac", "op" */
     std::string name;     /* Measurement identifier */
-    std::string func;     /* "max", "min", "avg", "rms", "integ", "pp", "find", "deriv", "when", "trig_targ", "param" */
-    std::string signal;   /* Primary signal e.g. "v(out)" or param expression */
+    std::string func;     /* "max", "min", "avg", "rms", "integ", "pp", "find", "find_when", "deriv", "when", "trig_targ", "param" */
+    std::string signal;   /* Primary signal/expression e.g. "v(out)", "db(v(out))", "v(a)-v(b)", or param expr */
     std::optional<double> at_x;
     std::optional<double> from_x;
     std::optional<double> to_x;
+    std::optional<double> td_x;      /* Optional TD=<delay> start threshold for WHEN/TRIG */
+    std::optional<double> targ_td_x; /* Optional TD=<delay> start threshold for TARG */
     /* WHEN / TRIG crossing criteria */
+    std::string when_signal;        /* For FIND <signal> WHEN <when_signal>=<target_val> */
     std::optional<double> target_val;
     std::string edge_mode{"cross"}; /* "cross", "rise", "fall" */
     int edge_occurrence{1};         /* 1-based; -1 = LAST */
@@ -251,6 +262,12 @@ struct StepSpec {
     std::vector<double> list_values;
 };
 
+struct DataTableSpec {
+    std::string name;
+    std::vector<std::string> param_names;
+    std::vector<std::vector<double>> rows;
+};
+
 struct SpefSummary {
     std::size_t nets_annotated{0};
     std::size_t resistors_added{0};
@@ -266,6 +283,8 @@ struct AlterDeck {
     std::vector<MeasCommand> measurements;
     std::vector<StepSpec> steps;
     DeckOptions options;
+    std::vector<DataTableSpec> data_tables;
+    std::string active_data_table;
 };
 
 struct ParsedDeck {
@@ -278,6 +297,8 @@ struct ParsedDeck {
     SpefSummary spef_summary;
     Dialect detected_dialect{Dialect::Best};
     std::vector<AlterDeck> alter_decks;
+    std::vector<DataTableSpec> data_tables;
+    std::string active_data_table;
 };
 
 struct ParseOptions {

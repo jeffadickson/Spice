@@ -36,6 +36,7 @@ struct DcSweepOptions {
     double start{0.0};
     double stop{0.0};
     double step{0.0};
+    std::vector<double> explicit_values; /* Non-empty overrides start/stop/step (for .DC DEC/OCT/LIST) */
     std::size_t max_points{100'000};
     AnalysisCommonOptions common{};
 };
