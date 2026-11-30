@@ -45,8 +45,14 @@ public static class AsciiRaw
    for(var v=0;v<variables;v++){
     var row=reader.ReadLine();if(v==0)while(row!=null&&string.IsNullOrWhiteSpace(row))row=reader.ReadLine();
     var words=Words(row);if(words.Length!=(v==0?2:1)||v==0&&words[0]!=i.ToString(CultureInfo.InvariantCulture))throw new InvalidDataException("invalid_raw_point_index_or_shape");
-    var pair=words[^1].Split(',');if(pair.Length!=(complex.Value?2:1))throw new InvalidDataException("invalid_raw_complex_shape");
-    values[v]=new(Number(pair[0]),complex.Value?Number(pair[1]):0);
+    var pair=words[^1].Split(',');
+    // The pinned ngspice batch stream writes model capacitance as a real
+    // bias scalar even in an AC plot. Its saved-plot writer may pad the same
+    // scalar with an explicit zero imaginary component. Accept both only for
+    // this known dimension; a missing voltage/current phasor remains invalid.
+    var scalarCapacitance=complex.Value&&names[v].Dimension=="capacitance"&&pair.Length==1;
+    if(pair.Length!=(complex.Value?2:1)&&!scalarCapacitance)throw new InvalidDataException("invalid_raw_complex_shape");
+    values[v]=new(Number(pair[0]),complex.Value&&!scalarCapacitance?Number(pair[1]):0);
    }
    points.Add(values);
   }

@@ -1,3 +1,33 @@
+# Current checkpoint: bounded sidewall dynamic references — 2026-11-30
+
+Read docs/diode-sidewall-dynamics.md, docs/diode-sidewall.sdoc and
+evidence/diode-sidewall-dynamics-20261130.json. This section supersedes older
+current sections. Authored AC and transient charge witnesses agree on LU/Faer;
+21frequencies and8019 positive native times, including a sidewall continuation
+threshold crossing. The transient explicitly reports from1ps: native time-zero
+Cd was uninitialized; its failed earlier comparison is preserved. These are NOT
+new original-deck gains. The additional-fifty cohort remains four executing,
+zero stock-default agreeing originals. Track it in issue69, separately from68.
+
+The batch RAW reader now accepts a real capacitance scalar in a complex plot,
+without inventing missing voltage/current components or discarding explicit
+quadrature.1318managed tests pass/47skip;13targeted passes include256FsCheck
+cases, replays3841,2026113003 and7741,2026113003 (gamma must be odd). Seven
+selected scalar-decoder Stryker mutants are killed;81out-of-scope compile errors
+and1043ignored cases are not kills. Rust numerical code and frozen4411 results
+are unchanged. Draft requirements and other platform/GPU gaps stay open.
+
+Child-wall timings are unequal-scope debug measurements, not release rankings:
+AC ours55.19ms/ngspice185.38ms/RSpice114.84ms; transient5005.90/282.56/1087.82ms.
+The RSpice core probe completes but does not independently export/compare all
+waveform values. Its pinned executable is
+E:/Artifacts/Spice-another-twenty-20261115T233944Z/rspice-timing-probe.exe,
+SHAd51adedfd6c01facc533bac71d386fd3226bc9d0099e6f786ffff66cc1484acb.
+Timing manifests now retain absolute tool paths. All raw outputs are on E:.
+Next: actual diode BV/NBV avalanche or shared BSIM4 provider reuse assessment;
+SENS needs full plot/control semantics, not just erasing setplot. Do not spend
+an unbounded wake tuning accurate physics to approximate default-oracle error.
+
 # Current checkpoint: complete property snapshots qualified — 2026-11-30
 
 Read docs/endurance-snapshot-inputs.md/.sdoc and evidence/endurance-snapshot-inputs.json.

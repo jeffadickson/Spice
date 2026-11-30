@@ -1,0 +1,19 @@
+{
+  "rows": [
+    {
+      "scope": "repository",
+      "path": "examples/diode-sidewall-ac.cir",
+      "result": {
+        "Sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f"
+      }
+    },
+    {
+      "scope": "repository",
+      "path": "examples/diode-sidewall-transient.cir",
+      "result": {
+        "Sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262"
+      }
+    }
+  ],
+  "scope": "Two authored dynamic charge witnesses, never new original RSpice deck gains"
+}

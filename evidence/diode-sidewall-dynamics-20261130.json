@@ -1,0 +1,1560 @@
+{
+  "raw_root": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z",
+  "source_dirty_when_tested": true,
+  "timings": {
+    "state": "completed",
+    "cohort_total": 2,
+    "selected_count": 2,
+    "only_agreed": true,
+    "qualification_sha256": "ffcd0b4248d590999dd3f55d1db8829e97cc395fd5f534c54ba18abad1e159ee",
+    "source_commit": "3ea5922310dcfd2f2d25f3a2101cd05ba8fef443",
+    "repetitions": 3,
+    "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",
+    "engine_sha256": "696753a59ed02c20a9e144e613a4bbb5cb899de6a9db91c74b376bfbbb848f97",
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rspice_probe_sha256": "d51adedfd6c01facc533bac71d386fd3226bc9d0099e6f786ffff66cc1484acb",
+    "tool_paths": {
+      "engine": "E:\\Artifacts\\Spice-diode-sidewall-20261130T111000Z\\engine.exe",
+      "ngspice": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+      "rspice_probe": "E:\\Artifacts\\Spice-another-twenty-20261115T233944Z\\rspice-timing-probe.exe"
+    },
+    "rows": [
+      {
+        "path": "examples/diode-sidewall-ac.cir",
+        "input_sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+        "qualification_status": "all_individual_requested_analyses_agreed",
+        "request_processes": 1,
+        "providers": {
+          "ours_prepared_native": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 68.6796,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 55.1946,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 53.8967,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 59.0874,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 55.1946
+          },
+          "ngspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 163.0856,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 185.377,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 169.7384,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 188.2309,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 185.377
+          },
+          "rspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 125.153,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": {
+                "state": "completed",
+                "parse_ms": 6.2693,
+                "analysis_ms": 56.4929,
+                "operations": 1,
+                "points": 21
+              }
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 116.8123,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 7.5795,
+                  "analysis_ms": 59.1022,
+                  "operations": 1,
+                  "points": 21
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 114.8414,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 5.4990000000000006,
+                  "analysis_ms": 55.8435,
+                  "operations": 1,
+                  "points": 21
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 112.6218,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 5.7917000000000005,
+                  "analysis_ms": 59.26349999999999,
+                  "operations": 1,
+                  "points": 21
+                }
+              }
+            ],
+            "median_ms": 114.8414
+          }
+        }
+      },
+      {
+        "path": "examples/diode-sidewall-transient.cir",
+        "input_sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+        "qualification_status": "all_individual_requested_analyses_agreed",
+        "request_processes": 1,
+        "providers": {
+          "ours_prepared_native": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 5302.9166,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 4903.3263,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 5005.8957,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 5028.6523,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 5005.8957
+          },
+          "ngspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 282.816,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 273.3847,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 289.0651,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              },
+              {
+                "Completed": true,
+                "WallMs": 282.556,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": null
+              }
+            ],
+            "median_ms": 282.556
+          },
+          "rspice_original": {
+            "warmup": {
+              "Completed": true,
+              "WallMs": 1103.0819,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": {
+                "state": "completed",
+                "parse_ms": 6.2157,
+                "analysis_ms": 1045.5753000000002,
+                "operations": 1,
+                "points": 8020
+              }
+            },
+            "samples": [
+              {
+                "Completed": true,
+                "WallMs": 1070.9104,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 5.2193,
+                  "analysis_ms": 1015.6771,
+                  "operations": 1,
+                  "points": 8020
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 1087.8172,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 5.5783,
+                  "analysis_ms": 1018.2656999999999,
+                  "operations": 1,
+                  "points": 8020
+                }
+              },
+              {
+                "Completed": true,
+                "WallMs": 1088.5237,
+                "Exit": 0,
+                "Timeout": false,
+                "Error": "",
+                "Detail": {
+                  "state": "completed",
+                  "parse_ms": 5.2698,
+                  "analysis_ms": 1038.6439,
+                  "operations": 1,
+                  "points": 8020
+                }
+              }
+            ],
+            "median_ms": 1087.8172
+          }
+        }
+      }
+    ]
+  },
+  "requirement": "ORACLE-MIXED-CAPACITANCE-001",
+  "original_fifty": {
+    "requested_executed": 4,
+    "additional_agreements": 0,
+    "remaining_stock_default": 50
+  },
+  "source_parent": "3ea5922310dcfd2f2d25f3a2101cd05ba8fef443",
+  "mutations": {
+    "limitations": "81 compile-invalid cases are outside selected decoder lines;1043 ignored are not attempted kills",
+    "span": {
+      "source_sha256": "2A1915E00D0D85A3133B8870F8AFF5BFAA6E93B209309D9354ED57F08C27D442",
+      "end": 4342,
+      "start": 4046,
+      "scope": "Scalar-capacitance mixed AC decoder only"
+    },
+    "location_lines": "53..55",
+    "decoder_ids": [
+      "185",
+      "186",
+      "187",
+      "188",
+      "189",
+      "190",
+      "191"
+    ],
+    "decoder_counts": [
+      {
+        "Name": "Killed",
+        "Count": 7
+      }
+    ],
+    "all_counts": [
+      {
+        "Name": "CompileError",
+        "Count": 81
+      },
+      {
+        "Name": "Ignored",
+        "Count": 1043
+      },
+      {
+        "Name": "Killed",
+        "Count": 7
+      }
+    ]
+  },
+  "review": {
+    "important_findings": 0,
+    "kind": "Internal AI read-only review, not external review"
+  },
+  "tests": {
+    "full_skipped": 47,
+    "targeted_skipped": 0,
+    "full_passed": 1318,
+    "replays": [
+      "3841,2026113003",
+      "7741,2026113003"
+    ],
+    "fscheck_cases": 256,
+    "targeted_passed": 13
+  },
+  "limits": [
+    "Authored witnesses are not new original-deck gains",
+    "Transient reports from1ps; native time-zero Cd remains unavailable and its original failed comparison is preserved",
+    "RSpice probe reports completed operations/point counts; its complete waveform and capacitance values are not independently compared",
+    "Timing scopes/build profiles differ: ours debug prepared JSON, ngspice parser/RAW, RSpice optimized glue with cached debug core and no waveform serialization",
+    "Prior even-gamma FsCheck configuration aborted host with4passes;256cases only claimed from final successful replay",
+    "First native witnesses failed due mixed scalar RAW and uninitialized time-zero Cd; raw artifacts preserved",
+    "All81Stryker compile-invalid cases lie outside selected decoder lines;1043ignored are not kills"
+  ],
+  "coverage": {
+    "path": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\full-coverage\\23a166d7-073b-46ab-9cf8-cebeba40d1e6\\coverage.cobertura.xml",
+    "unmeasured": [
+      "Rust/native model bodies unchanged",
+      "Timing helper line and branch coverage",
+      "Other platform/GPU whole-deck coverage"
+    ],
+    "lines_covered": 24301,
+    "branch_rate": "0.662",
+    "scope": "Full frontend managed suite, native-prerequisite tests explicitly skipped",
+    "branches_valid": 11858,
+    "lines_valid": 30308,
+    "line_rate": "0.8018000000000001",
+    "branches_covered": 7850
+  },
+  "source_hashes": {
+    "compat/ngspice/diode-sidewall-dynamics-inventory.json": "06b3bb0c481291a5a84ca51fc5b74714e9584cec1e884d281bc5ae7bb7a6f670",
+    "examples/diode-sidewall-ac.cir": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+    "dotnet/Simulator.RequestedQualification/QualificationSupport.cs": "2a1915e00d0d85a3133b8870f8aff5bfaa6e93b209309d9354ed57f08c27d442",
+    "examples/diode-sidewall-transient.cir": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+    "dotnet/Simulator.Frontend.Tests/MixedScalarRawTests.cs": "fdfe8199ff3c5f7112b03386e5455f0b04fb4db1949dfe1b44ae3f12cb726a18",
+    "dotnet/Simulator.Frontend.Tests/SidewallDynamicNativeTests.cs": "6a42000a097632c99ead838af5f45a57714a299fb2a5cfc96d6b1c2439fc1919",
+    "scripts/Measure-OriginalDeckTimings.cs": "2306e9c5f27f23502f19f0e3385814ef38af3a62369ef9c3e813e8a8b8563a4d"
+  },
+  "authored_witnesses": [
+    {
+      "rows": [
+        {
+          "input_sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+          "path": "examples/diode-sidewall-ac.cir",
+          "operations": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "output_start_s": 0,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999957294706825E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 0,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999957294706825E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999785918431887E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999885911084695E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.9579323740099537E-19,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "original_requested_coordinates_v1",
+                "engine_samples_retained": null,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "input_sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+          "path": "examples/diode-sidewall-transient.cir",
+          "operations": [
+            {
+              "kind": "tran",
+              "native_points": 8019,
+              "output_start_s": 1E-12,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 4.440892098500626E-16,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966962051068E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966968747922E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 6.753245581769859E-17,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+                "engine_samples_retained": 8001,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "summary": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\sidewall-faer-1a41c860781d42a1bbe17f8fdb8c75e8\\summary.json",
+      "sha256": "fd182cc7aa5330c04e4008de030b1bd0feb16b12adff898c7576b289d6722693",
+      "backend": "faer",
+      "provenance_valid": true,
+      "updated": "2026-11-30T04:16:26.9958587-08:00"
+    },
+    {
+      "rows": [
+        {
+          "input_sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+          "path": "examples/diode-sidewall-ac.cir",
+          "operations": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "output_start_s": 0,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999957294706825E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 0,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999957294706825E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999785918431887E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999885911084695E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.9579323740099537E-19,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "original_requested_coordinates_v1",
+                "engine_samples_retained": null,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "input_sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+          "path": "examples/diode-sidewall-transient.cir",
+          "operations": [
+            {
+              "kind": "tran",
+              "native_points": 8019,
+              "output_start_s": 1E-12,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 4.440892098500626E-16,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966962051068E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966968747922E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 6.753245581769859E-17,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+                "engine_samples_retained": 8001,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "summary": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\sidewall-faer-55f59acb50c447f1a1e5ece881a4fdcd\\summary.json",
+      "sha256": "e49017e8d8746ebcc6985e8cf47b2e0985afca728d145595122be9cbae961ba7",
+      "backend": "faer",
+      "provenance_valid": true,
+      "updated": "2026-11-30T04:21:12.7382051-08:00"
+    },
+    {
+      "rows": [
+        {
+          "input_sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+          "path": "examples/diode-sidewall-ac.cir",
+          "operations": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "output_start_s": 0,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999957294706825E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 0,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999957294706825E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999785918431887E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999885911084695E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.9579323740099537E-19,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "original_requested_coordinates_v1",
+                "engine_samples_retained": null,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "input_sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+          "path": "examples/diode-sidewall-transient.cir",
+          "operations": [
+            {
+              "kind": "tran",
+              "native_points": 8019,
+              "output_start_s": 1E-12,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 4.440892098500626E-16,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966962051068E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966968747922E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 6.753245581769859E-17,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+                "engine_samples_retained": 8001,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "summary": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\sidewall-faer-f002c74ae60a4f5583d505d5e435be15\\summary.json",
+      "sha256": "ffcd0b4248d590999dd3f55d1db8829e97cc395fd5f534c54ba18abad1e159ee",
+      "backend": "faer",
+      "provenance_valid": true,
+      "updated": "2026-11-30T04:23:11.7274941-08:00"
+    },
+    {
+      "rows": [
+        {
+          "input_sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+          "path": "examples/diode-sidewall-ac.cir",
+          "operations": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "output_start_s": 0,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999958626987814E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 0,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999958626987814E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999791582704049E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999791981986574E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.9579323740099537E-19,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "original_requested_coordinates_v1",
+                "engine_samples_retained": null,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "input_sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+          "path": "examples/diode-sidewall-transient.cir",
+          "operations": [
+            {
+              "kind": "tran",
+              "native_points": 8019,
+              "output_start_s": 1E-12,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 4.440892098500626E-16,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966962051068E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966968747922E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 6.753245581769859E-17,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+                "engine_samples_retained": 8001,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "summary": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\sidewall-lu-4140c0b03f3248dbb2befdf22cd45cb5\\summary.json",
+      "sha256": "fc7adc48f178bc1a6c08c3a24f7ede182b8c61e85003992c2f816ab313c37ed1",
+      "backend": "lu",
+      "provenance_valid": true,
+      "updated": "2026-11-30T04:16:32.4479706-08:00"
+    },
+    {
+      "rows": [
+        {
+          "input_sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+          "path": "examples/diode-sidewall-ac.cir",
+          "operations": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "output_start_s": 0,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999958626987814E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 0,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999958626987814E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999791582704049E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999791981986574E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.9579323740099537E-19,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "original_requested_coordinates_v1",
+                "engine_samples_retained": null,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "input_sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+          "path": "examples/diode-sidewall-transient.cir",
+          "operations": [
+            {
+              "kind": "tran",
+              "native_points": 8019,
+              "output_start_s": 1E-12,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 4.440892098500626E-16,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966962051068E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966968747922E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 6.753245581769859E-17,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+                "engine_samples_retained": 8001,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "summary": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\sidewall-lu-9d8efe49c2664446ab802dc3b9f62c56\\summary.json",
+      "sha256": "414ff9f8996e4d7bfecbf046ad1068a2225378c4d799bcf073de27155c3107a9",
+      "backend": "lu",
+      "provenance_valid": true,
+      "updated": "2026-11-30T04:21:18.4876937-08:00"
+    },
+    {
+      "rows": [
+        {
+          "input_sha256": "29097fcfd9bd8ea90ce9abd5b11b47847c75c57f406c2bbe413705b7ed7d2f9f",
+          "path": "examples/diode-sidewall-ac.cir",
+          "operations": [
+            {
+              "kind": "ac",
+              "native_points": 21,
+              "output_start_s": 0,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999958626987814E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 0,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.999958626987814E-09,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999791582704049E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 9.999791981986574E-13,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 21,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.9579323740099537E-19,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "original_requested_coordinates_v1",
+                "engine_samples_retained": null,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        },
+        {
+          "input_sha256": "e33778dd694da01d839c71a173e2ccfdbc384b59e45857a4440a17e7cf51b262",
+          "path": "examples/diode-sidewall-transient.cir",
+          "operations": [
+            {
+              "kind": "tran",
+              "native_points": 8019,
+              "output_start_s": 1E-12,
+              "comparison": {
+                "status": "agreed",
+                "observables": [
+                  {
+                    "engine_signal": "v(n3)",
+                    "native_signal": "v(anode)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n1)",
+                    "native_signal": "v(drive)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 4.440892098500626E-16,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "v(n2)",
+                    "native_signal": "v(sense)",
+                    "unit": "V",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 3.596793392290909E-08,
+                    "absolute_tolerance": 1E-06,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e0)",
+                    "native_signal": "i(VDRIVE)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966962051068E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "i(e2)",
+                    "native_signal": "i(VMON)",
+                    "unit": "A",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 1.7983966968747922E-11,
+                    "absolute_tolerance": 1E-09,
+                    "relative_tolerance": 0.0001
+                  },
+                  {
+                    "engine_signal": "c_junction(e3)",
+                    "native_signal": "@d1[cd]",
+                    "unit": "F",
+                    "points": 8019,
+                    "failed": 0,
+                    "maximum_absolute_error": 6.753245581769859E-17,
+                    "absolute_tolerance": 1E-24,
+                    "relative_tolerance": 1E-06
+                  }
+                ],
+                "gaps": [],
+                "excluded_startup_samples": 0,
+                "coordinate_policy": "native_accepted_times_engine_linear_interpolation_v2",
+                "engine_samples_retained": 8001,
+                "analytical_reference": null,
+                "agreed": true
+              }
+            }
+          ],
+          "status": "all_individual_requested_analyses_agreed"
+        }
+      ],
+      "summary": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\sidewall-lu-b48c0ab7167b4d4abbd0fca3a87f306c\\summary.json",
+      "sha256": "7496717cd5c6d7f1f428a2826cd790d3198968d8ddba7620f114ceec0a80242b",
+      "backend": "lu",
+      "provenance_valid": true,
+      "updated": "2026-11-30T04:23:16.9225918-08:00"
+    }
+  ],
+  "tools": {
+    "native_engine_profile": "debug, default features; uninstrumented Rust executable from3ea5922 scope",
+    "antlr_jar": "C:\\Users\\jeffd\\Documents\\Codex\\2026-10-24\\how\\outputs\\rust-circuit-simulator\\.tools\\antlr\\antlr-4.13.1-complete.jar",
+    "dotnet_sdk": "10.0.404",
+    "ngspice_version": "47+",
+    "fscheck": "repository-pinned .NET package",
+    "antlr_sha256": "bc13a9c57a8dd7d5196888211e5ede657cb64a3ce968608697e4f668251a8487",
+    "rspice_probe_sha256": "d51adedfd6c01facc533bac71d386fd3226bc9d0099e6f786ffff66cc1484acb",
+    "stryker": "5.0.0",
+    "rspice_source_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074"
+  },
+  "commands": [
+    {
+      "environment": {
+        "SPICE_CORPUS_NGSPICE": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+        "TEMP": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/tmp",
+        "SPICE_REQUESTED_ARTIFACTS": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z",
+        "SPICE_CORPUS_ENGINE": "E:/Artifacts/Spice-diode-sidewall-20261130T111000Z/engine.exe",
+        "TMP": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/tmp"
+      },
+      "executable": "dotnet",
+      "working_directory": "J:/dev/spice-deck-next",
+      "arguments": [
+        "test",
+        "dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj",
+        "--artifacts-path",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/managed",
+        "-p:GrammarOutput=E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/grammar",
+        "-p:AntlrJar=C:\\Users\\jeffd\\Documents\\Codex\\2026-10-24\\how\\outputs\\rust-circuit-simulator\\.tools\\antlr\\antlr-4.13.1-complete.jar",
+        "--filter",
+        "FullyQualifiedName~MixedScalarRawTests|FullyQualifiedName~SidewallDynamicNativeTests",
+        "--collect",
+        "XPlat Code Coverage",
+        "--results-directory",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/coverage-final"
+      ]
+    },
+    {
+      "environment": {
+        "SPICE_CORPUS_NGSPICE": null,
+        "TEMP": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/tmp",
+        "SPICE_REQUESTED_ARTIFACTS": null,
+        "SPICE_CORPUS_ENGINE": null,
+        "TMP": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/tmp"
+      },
+      "executable": "dotnet",
+      "working_directory": "J:/dev/spice-deck-next",
+      "arguments": [
+        "test",
+        "dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj",
+        "--artifacts-path",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/managed",
+        "-p:GrammarOutput=E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/grammar",
+        "-p:AntlrJar=C:\\Users\\jeffd\\Documents\\Codex\\2026-10-24\\how\\outputs\\rust-circuit-simulator\\.tools\\antlr\\antlr-4.13.1-complete.jar",
+        "--no-build",
+        "--collect",
+        "XPlat Code Coverage",
+        "--results-directory",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/full-coverage"
+      ]
+    },
+    {
+      "executable": "dotnet",
+      "working_directory": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/mutation-snapshot",
+      "arguments": [
+        "C:\\Users\\jeffd\\.nuget\\packages\\dotnet-stryker\\5.0.0\\tools\\net10.0\\any\\Stryker.CLI.dll",
+        "--config-file",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/mutation-snapshot/mutations.json",
+        "--test-project",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/mutation-snapshot/dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj",
+        "--output",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/mutation-reports"
+      ]
+    },
+    {
+      "executable": "pwsh",
+      "working_directory": "J:/dev/spice-deck-next",
+      "arguments": [
+        "-File",
+        "scripts/Measure-OriginalDeckTimings.ps1",
+        "-Summary",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z\\sidewall-faer-f002c74ae60a4f5583d505d5e435be15\\summary.json",
+        "-Corpus",
+        "J:/dev/spice-deck-next",
+        "-Engine",
+        "E:/Artifacts/Spice-diode-sidewall-20261130T111000Z/engine.exe",
+        "-Ngspice",
+        "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+        "-RspiceProbe",
+        "E:/Artifacts/Spice-another-twenty-20261115T233944Z/rspice-timing-probe.exe",
+        "-Output",
+        "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/timings",
+        "-Repetitions",
+        "3",
+        "-OnlyAgreed"
+      ]
+    }
+  ],
+  "strictdoc": {
+    "log": "E:\\Artifacts\\Spice-sidewall-dynamics-20261130T120852Z/strictdoc.log",
+    "documents": 165,
+    "unique_uids": 733,
+    "status": "parsed and duplicate checked"
+  }
+}

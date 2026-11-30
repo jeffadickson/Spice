@@ -42,10 +42,34 @@ Acceptance shall retain all original requested DC coordinates and named outputs,
 plus independent AC/transient charge witnesses and explicit reference dialect.
 <<<
 COMMENT: >>>
-Planned profile PJ, JSW/CJSW, NS/PHP/FCS/MJSW at27C, TT=0 for active sidewalls.
+Implemented bounded profile PJ, JSW/CJSW, NS/PHP/FCS/MJSW at27C, TT=0 for active sidewalls.
 NBV needs explicit inactive-without-BV disclosure or actual avalanche behavior;
-no avalanche qualification is claimed. Four originals now execute61DC coordinates each, but stock-ngspice comparisons remain outside bounds; the NBV/BV original remains refused. Refined-reference diagnostics are separate and do not qualify the original default run.
+no avalanche qualification is claimed. Dynamic witnesses: docs/diode-sidewall-dynamics.md and evidence/diode-sidewall-dynamics-20261130.json. These authored witnesses do not add original gains. Four originals now execute61DC coordinates each, but stock-ngspice comparisons remain outside bounds; the NBV/BV original remains refused. Refined-reference diagnostics are separate and do not qualify the original default run.
 Reference https://ngspice.sourceforge.io/docs/ngspice-manual.pdf and source
 assessment work/diode-sidewall-next-assessment.json. RSpice is behavioral guidance;
 its Personal Use1.1 source is not copied. No GPL Xyce implementation is copied.
+<<<
+
+[REQUIREMENT]
+UID: ORACLE-MIXED-CAPACITANCE-001
+STATUS: Draft
+TITLE: Explicit real capacitance in a complex batch reference plot
+STATEMENT: >>>
+The reference reader shall accept a finite real capacitance scalar in a complex
+AC plot, retaining its capacitance dimension and defined zero quadrature. It
+shall also retain explicit complex values without discarding their imaginary
+part. Missing components for voltage, current or unknown dimensions, malformed
+tuples and nonfinite values shall refuse. A zero or unavailable initial reference
+capacitance shall not silently remove an original requested comparison point.
+<<<
+COMMENT: >>>
+Inferred from executed ngspice47+ batch RAW output, retained in the sidewall
+dynamic verification artifacts. The generic saved-plot writer rawfile.c pads
+real vectors in a complex plot; the observed batch stream instead emits one
+real Cd field. Both encodings are tested, not claimed universal RAW support.
+Implementation dotnet/Simulator.RequestedQualification/QualificationSupport.cs;
+verification MixedScalarRawTests and SidewallDynamicNativeTests. Authored
+transient fixture explicitly requests TSTART=1ps because the observed native
+time-zero Cd is uninitialized. This does not qualify time-zero Cd or change
+the frozen original-deck inputs, tolerances or agreement counts.
 <<<
