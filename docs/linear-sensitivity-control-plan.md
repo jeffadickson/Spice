@@ -1,7 +1,8 @@
 # Linear sensitivity/control implementation plan
 
 Status: named plots, typed plot bookmarks/strcmp and terminal literal-name loops
-are implemented as bounded step1 subsets. Templates and other steps remain open.
+and generated safe identity templates/substitution are implemented as bounded
+step1 subsets. The sensitivity inventory/driver steps remain open.
 This control slice adds no new original; the latest complete numerical replay is
 16/50 agreeing with34 remaining. Requirements are Draft in
 `linear-sensitivity-control.sdoc`.

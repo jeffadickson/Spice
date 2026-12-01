@@ -23,7 +23,13 @@ public sealed record ControlCommandSyntax(string Name,string Kind,AnalysisSyntax
     public ControlBookmarkSyntax? Bookmark { get; init; }
     /// <summary>Ordinal string comparison with a numeric command-variable result.</summary>
     public ControlStringComparisonSyntax? StringComparison { get; init; }
+    /// <summary>Generated data-only vector identity assignment, independent of simulator options.</summary>
+    public ControlIdentityAssignmentSyntax? IdentityAssignment {get;init;}
 }
+/// <summary>One literal or variable fragment from the generated identity grammar.</summary>
+public sealed record ControlIdentityFragment(bool IsVariable,string Value);
+/// <summary>A bounded reporting string target and immutable identity fragments.</summary>
+public sealed record ControlIdentityAssignmentSyntax(string Target,ImmutableArray<ControlIdentityFragment> Fragments);
 /// <summary>Reporting-only target and source variable names, without dollar prefixes.</summary>
 public sealed record ControlBookmarkSyntax(string Target,string Source);
 /// <summary>Comparison result variable and two reporting string variable names.</summary>

@@ -132,9 +132,10 @@ EXPR_NUMERIC_NAME: [0-9]+ [a-z_] [a-z_0-9.]* -> type(WORD);
 // Voltage arguments are node spellings, not arithmetic operands. Keep this
 // generated-mode boundary local to expressions and retain original offsets.
 EXPR_VREF_OPEN: 'v' LOGICAL_SPACE* '(' -> pushMode(VOLTAGE_REFERENCE);
+EXPR_CONTROL_VARIABLE: {ControlSemantic}? '$' [a-z_] [a-z_0-9]* -> type(CONTROL_VARIABLE);
 EXPR_WORD: [a-z_@$#\u0080-\uffff] [a-z_0-9.$#\u0080-\uffff]* -> type(WORD);
 EXPR_WS: [ \t\f]+ -> channel(HIDDEN);
-EXPR_COMMENT: (';' | DOLLAR_MARKER | '//') ~[\r\n]* -> channel(HIDDEN);
+EXPR_COMMENT: (';' | {!ControlSemantic}? DOLLAR_MARKER | '//') ~[\r\n]* -> channel(HIDDEN);
 EXPR_CONT: ('\r\n' | '\r' | '\n') [ \t]* '+' -> channel(HIDDEN);
 EXPR_NL: ('\r\n' | '\r' | '\n') -> type(NL), popMode;
 EXPR_LPAREN: '(' -> type(LPAREN);

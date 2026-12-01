@@ -28,12 +28,13 @@ internal static partial class RequestedControlPreparation
         var observations=ImmutableArray.CreateBuilder<OperatingPointOmission>();
         var branches=new Stack<bool>();var quit=false;var inLoop=false;string? loopVariable=null;
         var locals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var namedProfile=block.Commands.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare");
+        var namedProfile=block.Commands.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare" or "identity_set");
         var plotNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"const"};
         var plotNumbers=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         var plotLocals=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase){["const"]=locals};
         var currentPlot="const";
         var bookmarks=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        var identityNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void RegisterPlot(string kind)
         {
             var next=plotNumbers.GetValueOrDefault(kind)+1;plotNumbers[kind]=next;
@@ -110,6 +111,16 @@ internal static partial class RequestedControlPreparation
                         return Fail("unsupported_reporting_loop_shape",command.Range);
                     inLoop=true;loopVariable=command.Foreach.Variable;break;
                 case "loop_set" when inLoop:break;
+                case "identity_set":
+                    if(!inLoop||branches.Count!=0||command.IdentityAssignment is not {} assignment)
+                        return Fail("unsupported_control_identity_assignment",command.Range);
+                    if(assignment.Target.Equals(loopVariable,StringComparison.OrdinalIgnoreCase))return Fail("control_loop_variable_assignment",command.Range);
+                    foreach(var fragment in assignment.Fragments.Where(f=>f.IsVariable))
+                        if(!fragment.Value.Equals(loopVariable,StringComparison.OrdinalIgnoreCase)
+                            &&!fragment.Value.Equals("curplot",StringComparison.OrdinalIgnoreCase)
+                            &&!bookmarks.ContainsKey(fragment.Value)&&!identityNames.Contains(fragment.Value))
+                            return Fail("unknown_control_identity_variable:"+fragment.Value,command.Range);
+                    identityNames.Add(assignment.Target);break;
                 case "postprocessing":
                     if(!inLoop&&command.Postprocessing?.Expression?.Text.Contains('$')==true)
                         return Fail("control_loop_reference_outside_loop",command.Range);

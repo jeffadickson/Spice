@@ -1,0 +1,172 @@
+{
+  "coverage": [
+    {
+      "assembly": "Simulator.Syntax",
+      "test_scope": "syntax",
+      "line_rate": 0.7490000000000001,
+      "branch_rate": 0.5879
+    },
+    {
+      "assembly": "Simulator.Syntax",
+      "test_scope": "frontend",
+      "line_rate": 0.8089,
+      "branch_rate": 0.6518
+    },
+    {
+      "assembly": "Simulator.Frontend",
+      "test_scope": "frontend",
+      "line_rate": 0.8687999999999999,
+      "branch_rate": 0.7989
+    }
+  ],
+  "source_sha256": {
+    "dotnet/Simulator.Syntax/ControlIdentityTemplates.cs": "3f8d5a7d91bf86bc522a983f4a164bba995f96906860f42647133ecccf5941ae",
+    "dotnet/Simulator.Syntax.Tests/ControlIdentityTemplateTests.cs": "ff02fa863328995494742cee8c0fe01ed2068b2171a97886ab9ee848e0dc35d7",
+    "dotnet/Simulator.Syntax/Grammar/SpiceLexer.g4": "43d48e2ee51244fcc43debe2365cb846de7b58d2852d396472f579ce809044e4",
+    "dotnet/Simulator.Syntax/Grammar/ControlIdentityLexer.g4": "ccddef748137d76dd0f89c01b7623b8eccdca430558826e24c2666c996a805c2",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "d60252dcfc3570a4671b4c0c5bbcc0119a931e561529fdb2dcaf558b0a050446",
+    "dotnet/Simulator.Frontend.Tests/ControlIdentityFrontendTests.cs": "5bbc594fd438d808f6d64830447ed01c62a40908e69c1c4d0dd7f80c11fa7401",
+    "dotnet/Simulator.Frontend/RequestedControlPreparation.cs": "63bd12c31adb2ceefd9b35baae0442eaae5606a2b80842276a419c3e6b4003fc",
+    "dotnet/Simulator.Syntax/Grammar/ControlIdentityParser.g4": "f13202057cd42c4a7e5188c6568ea0752cc88f19a1d5c287c8185bec0fa3abf6",
+    "dotnet/Simulator.Syntax/ControlReferenceTokens.cs": "79e1dbbd3d7b6be5e8d3f03fde8a5f8b20e86d88fe776e93409717f3a450998d",
+    "dotnet/Simulator.Syntax/ControlExtraction.cs": "b9e0033c177ec167757c1115477b06546eedddf592ffd0c6a6c7456472ed1cb8",
+    "dotnet/Simulator.Frontend/OrderedControlPreparation.cs": "6082ff0d01d980bc3f81c4a5d4439a7081d928c4f3a22eccd4a69c6661c53309",
+    "dotnet/Simulator.Syntax/ControlSyntax.cs": "bb045cb2890973adcfa5fa339c1c77771b306176f0a4cee8f503f5faae25defb",
+    "dotnet/Simulator.Syntax/ControlReportingVariables.cs": "7f5bc2fc2cf447d7bb5cf30c90ec23cc7da8d4a7a8f565358112b7db34984e07",
+    "dotnet/Simulator.Syntax/Simulator.Syntax.csproj": "5efc790046bed4d141f4edda8d05395063119abbbe2aa87401338c34e8c29e3e"
+  },
+  "schema_version": 1,
+  "coverage_limits": [
+    "Overlapping managed assembly scopes, not summed.",
+    "Generated ANTLR files excluded.",
+    "Native fixture separate from managed coverage; no new Rust coverage.",
+    "No standalone fuzz campaign this checkpoint."
+  ],
+  "documentation": {
+    "tool": "Sphinx 9.1.0",
+    "warnings_as_errors": true
+  },
+  "tests": {
+    "property": {
+      "cases": 32,
+      "framework": "FsCheck",
+      "replay": "407,20261201"
+    },
+    "syntax": {
+      "passed": 657,
+      "skipped": 1,
+      "failed": 0
+    },
+    "frontend": {
+      "passed": 1536,
+      "skipped": 51,
+      "failed": 0
+    },
+    "native_fixture": {
+      "backends": [
+        "lu",
+        "faer",
+        "intel"
+      ],
+      "oracle": "ngspice47+",
+      "passed": 6,
+      "failed": 0
+    }
+  },
+  "latest_full_cohort": {
+    "execute": 21,
+    "preparation_refusal": 28,
+    "operation_timeout": 1,
+    "agree": 16,
+    "remaining": 34,
+    "numeric_mismatch": 5
+  },
+  "known_limits": [
+    "No sensitivity driver or complete344-vector outputs yet.",
+    "Bounded terminal-loop private identities only.",
+    "Adjacent variable-minus spelling is an extension rejected by ngspice; identical authored oracle fixture uses spaces.",
+    "First authored oracle run failed on adjacent spelling; original corpus inputs unchanged.",
+    "No full50 rerun: numerical implementation unchanged."
+  ],
+  "new_original_agreeing_decks": 0,
+  "review": {
+    "concrete_findings": 0,
+    "not_external_expert": true,
+    "perspective": "read-only automated source review"
+  },
+  "parent_commit": "f7c4c3453fba6244162936c6c3060560fb868c12",
+  "requirements": {
+    "documents": 178,
+    "unique_ids": 771,
+    "tool": "StrictDoc 0.30.4",
+    "parents": 444
+  },
+  "raw_root": "E:/Artifacts/Spice-identity-templates-20261201T231132Z",
+  "mutation": {
+    "offscope_ignored": 2870,
+    "timeout": 0,
+    "offscope_compile_errors": 3134,
+    "uncovered": 0,
+    "survived": 0,
+    "tool": "Stryker.NET5.0.0",
+    "scope": "ControlIdentityTemplates expanded length128 boundary, UTF16 source span",
+    "state": "complete",
+    "killed": 3,
+    "report_sha256": "76ad5a77d06e0200ee355137d37602f5f81713cd74b79e2159b0b29f6aceed96",
+    "not_global_score": true,
+    "causal_tests": [
+      {
+        "id": "1301",
+        "tests": [
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Literal_name_substitution_preserves_the_entire_identity",
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Missing_bindings_and_vectors_never_become_zero",
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Expanded_identity_length_boundary_is_independent_of_source_length",
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Generated_templates_resolve_current_and_saved_complex_vectors_as_data"
+        ]
+      },
+      {
+        "id": "1302",
+        "tests": [
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Expanded_identity_length_boundary_is_independent_of_source_length"
+        ]
+      },
+      {
+        "id": "1303",
+        "tests": [
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Literal_name_substitution_preserves_the_entire_identity",
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Missing_bindings_and_vectors_never_become_zero",
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Expanded_identity_length_boundary_is_independent_of_source_length",
+          "Simulator.Syntax.Tests.ControlIdentityTemplateTests.Generated_templates_resolve_current_and_saved_complex_vectors_as_data"
+        ]
+      }
+    ]
+  },
+  "tools": {
+    "ngspice": {
+      "sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+      "path": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe"
+    },
+    "stryker": "5.0.0",
+    "sdk": "10.0.404",
+    "engine": {
+      "sha256": "5d12fea6431727d93fa70dfa22f29f2cb15b9c0c47173c63b4a92db494021f9b",
+      "path": "E:/Artifacts/Spice-nearest-even-20261201T213833Z/engine-release.exe"
+    },
+    "antlr": {
+      "sha256": "bc13a9c57a8dd7d5196888211e5ede657cb64a3ce968608697e4f668251a8487",
+      "path": "E:/Artifacts/Spice-model-binning-20261130T193912Z/mutation-source/.tools/antlr/antlr-4.13.1-complete.jar"
+    },
+    "intel_provider": {
+      "sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+      "path": "E:/Artifacts/Spice-intel-row-diagnostic-20261130T030306Z/provider-final/spice_intel_opencl.dll"
+    }
+  },
+  "commands": [
+    "dotnet test dotnet/Simulator.Syntax.Tests/Simulator.Syntax.Tests.csproj --artifacts-path <raw>/build -p:GrammarOutput=<raw>/grammar -p:AntlrJar=<tools.antlr> --collect \"XPlat Code Coverage\" --settings <raw>/coverage.runsettings --results-directory <raw>/coverage/syntax",
+    "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <raw>/build -p:GrammarOutput=<raw>/grammar -p:AntlrJar=<tools.antlr> --collect \"XPlat Code Coverage\" --settings <raw>/coverage.runsettings --results-directory <raw>/coverage/frontend",
+    "Native same project/settings, filter FullyQualifiedName~ControlIdentityFrontendTests; SPICE_CORPUS_ENGINE/NGSPICE/INTEL_HOST and all TEMP/cache paths under raw E root.",
+    "scripts/Observe-MutationRun.ps1 -Script <raw>/run-mutation.ps1 -RunDirectory <raw>/mutation-observer -TimeoutSeconds420 -SampleSeconds15",
+    "dotnet run --file scripts/ValidateRequirements.cs --artifacts-path <raw>/doc-tools -- --python <installed> --report <raw>/requirements.json",
+    "dotnet run --file scripts/EngineeringDocs.cs --artifacts-path <raw>/doc-tools -- --python <installed> --output <raw>/sphinx --api-xml <raw>/build/bin/Simulator.Syntax/debug/Simulator.Syntax.xml"
+  ]
+}

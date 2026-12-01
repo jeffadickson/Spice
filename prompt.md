@@ -1,3 +1,14 @@
+# Generated reporting identity templates — 2026-12-01
+
+Read docs/control-identity-templates.md and evidence/control-identity-templates-20261201.json.
+Private n_test/n_gold/vector_ assignments bind generated data fragments inside
+unconditional terminal loops. Bare vector-identity references resolve copied plot
+vectors, including physical aliases; missing values are errors. No string-driven
+physical dispatch. Same authored fixture passes LU/Faer/Intel and ngspice, with
+spaces around subtraction (ngspice rejects the adjacent spelling). Zero new
+originals: latest full numerical cohort remains16/50,34remaining. NEXT implement
+the complete344-vector sensitivity driver/result/archive/comparison/control path,
+not another review of done loop/template infrastructure. Requirements stay Draft.
 # Terminal literal-name loops — 2026-12-01
 
 Read docs/literal-control-loops.md and evidence/literal-control-loops-20261201.json.

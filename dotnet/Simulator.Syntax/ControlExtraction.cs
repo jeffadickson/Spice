@@ -25,6 +25,10 @@ internal static class ControlExtraction
    var letCommand=first.Equals("let",StringComparison.OrdinalIgnoreCase);
    var plotCommand=first.Equals("setplot",StringComparison.OrdinalIgnoreCase);
    var stringCommand=first.Equals("set",StringComparison.OrdinalIgnoreCase)||first.Equals("strcmp",StringComparison.OrdinalIgnoreCase);
+   if(letCommand||first.Equals("if",StringComparison.OrdinalIgnoreCase)){
+    tokens=new CommonTokenStream(new ListTokenSource(ControlReferenceTokens.Expand(tokens.GetTokens()).ToArray()));tokens.Fill();
+    if(tokens.Size>256)return new("","unsupported",null,[],physical,"control_token_budget");
+   }
    var visible=tokens.GetTokens().Where(t=>t.Channel==TokenConstants.DefaultChannel).ToArray();
    bool IsLetNodeVariable(IToken token){
     var index=Array.IndexOf(visible,token);
@@ -34,7 +38,7 @@ internal static class ControlExtraction
    }
    var unsafeToken=tokens.GetTokens().FirstOrDefault(t=>t.Type is SpiceLexer.CONTROL_SEPARATOR or SpiceLexer.INVALID or SpiceLexer.SLASH_COMMENT ||
        (echo||print)&&t.Text is ("<" or ">>" or "|" or "&") || echo&&t.Text==">" ||
-       t.Type==SpiceLexer.CONTROL_VARIABLE&&(!echo&&!first.Equals("if",StringComparison.OrdinalIgnoreCase)&&!loop&&!((plotCommand||stringCommand)&&ControlReportingVariables.Reference(t.Text))&&!(letCommand&&IsLetNodeVariable(t))||!t.Text.StartsWith('$')));
+       t.Type==SpiceLexer.CONTROL_VARIABLE&&(!echo&&!first.Equals("if",StringComparison.OrdinalIgnoreCase)&&!loop&&!((plotCommand||stringCommand||letCommand)&&ControlReportingVariables.Reference(t.Text))&&!(letCommand&&IsLetNodeVariable(t))||!t.Text.StartsWith('$')));
    if(unsafeToken!=null)return new("","unsupported",null,[],physical,"unsafe_control_separator_variable_or_token");
    tokens.Seek(0);var parser=new SpiceParser(tokens){ErrorHandler=new BailErrorStrategy()};parser.RemoveErrorListeners();
    SourceSyntax Capture(ParserRuleContext context)=>capture(token.StartIndex+context.Start.StartIndex,token.StartIndex+context.Stop.StopIndex);
@@ -42,7 +46,7 @@ internal static class ControlExtraction
     var tree=parser.controlCommandProfile();var item=tree.GetChild(0) as ParserRuleContext;
     if(item==null)return new("","comment",null,[],physical);
     AnalysisSyntax? analysis=null;var name=item.Start.Text.ToLowerInvariant();var kind="unsupported";ImmutableArray<ControlSettingSyntax> settings=[];ControlPostprocessingSyntax? postprocessing=null;string? redirect=null;string? argument=null;ControlForeachSyntax? foreachHeader=null;ControlSourceParameterAlterSyntax? sourceAlter=null;ControlPlotSelectionSyntax? plotSelection=null;
-    ControlBookmarkSyntax? bookmark=null;ControlStringComparisonSyntax? comparison=null;
+    ControlBookmarkSyntax? bookmark=null;ControlStringComparisonSyntax? comparison=null;ControlIdentityAssignmentSyntax? identityAssignment=null;
     switch(item){
      case SpiceParser.ControlBookmarkContext copy:
       var copyTarget=copy.identifier(1).GetText();var copySource=copy.CONTROL_VARIABLE().GetText();
@@ -132,9 +136,13 @@ internal static class ControlExtraction
          (setting.Value==null||setting.Value.Text=="\"\"")) kind="local_set";
       if(settings.Length==1&&settings[0] is {Name: {} target,Value: {} template}
          &&SimpleName(target)&&ControlVectorExecution.IsLoopTemplate(template.Text))kind="loop_set";
+      if(kind=="set"&&settings.Length==1&&settings[0] is {Name: {} identityTarget,Value: {} identityTemplate}
+         &&ControlReportingVariables.IdentityTarget(identityTarget)&&ControlIdentityTemplates.TryParse(identityTemplate.Text,out var fragments)){
+       kind="identity_set";identityAssignment=new(identityTarget,fragments);
+      }
       break;
     }
-    return new(name,kind,analysis,settings,physical,kind=="unsupported"?"unsupported_control_command:"+name:null){GrammarRule=SpiceParser.ruleNames[item.RuleIndex],Postprocessing=postprocessing,Argument=argument??token.Text[(item.Start.StopIndex+1)..].Trim(),RedirectTarget=redirect,Foreach=foreachHeader,SourceParameterAlteration=sourceAlter,PlotSelection=plotSelection,Bookmark=bookmark,StringComparison=comparison};
+    return new(name,kind,analysis,settings,physical,kind=="unsupported"?"unsupported_control_command:"+name:null){GrammarRule=SpiceParser.ruleNames[item.RuleIndex],Postprocessing=postprocessing,Argument=argument??token.Text[(item.Start.StopIndex+1)..].Trim(),RedirectTarget=redirect,Foreach=foreachHeader,SourceParameterAlteration=sourceAlter,PlotSelection=plotSelection,Bookmark=bookmark,StringComparison=comparison,IdentityAssignment=identityAssignment};
    }catch(ParseCanceledException){return new(token.Text,"unsupported",null,[],physical,"unsupported_control_syntax");}
   }
  }

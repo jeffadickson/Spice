@@ -1,0 +1,32 @@
+identity template qualification
+V1 first 0 1
+V2 second 0 2
+R1 first 0 1k
+R2 second 0 1k
+.control
+setplot new
+set gold=$curplot
+let g_first=1
+let g_second=2
+op
+let total=0
+let failures=0
+foreach n first second
+  set n_test="$n"
+  set n_gold="{$gold}.g_$n"
+  let difference=abs($n_test - $n_gold)
+  if difference > 1e-12
+    let failures=failures+1
+  end
+  let total=total+$n_test
+end
+if failures > 0
+  quit 1
+end
+if total ne 3
+  quit 1
+end
+echo template_success
+quit 0
+.endc
+.end

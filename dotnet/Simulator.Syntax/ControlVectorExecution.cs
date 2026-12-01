@@ -182,7 +182,7 @@ public static partial class ControlVectorExecution
         var bound = !activateAtAnalysis;
         // Named plots are an explicit profile. Legacy programs retain their
         // established scalar-session persistence instead of changing silently.
-        var namedPlots=program.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare")
+        var namedPlots=program.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare" or "identity_set")
             ?new ControlPlotStore(values,inputs,constants,InputLimit,VectorLimit):null;
         if(namedPlots!=null&&sourceParameters!=null)
             throw new InvalidDataException("unsupported_named_plot_source_parameters");
@@ -269,6 +269,16 @@ public static partial class ControlVectorExecution
                         variables[command.Settings[0].Name!] = command.Settings[0].Value==null?"TRUE":"";
                     }
                     break;
+                case "identity_set":
+                    if(!active||exit!=null)break;
+                    if(loop==null||command.IdentityAssignment is not {} identityAssignment||!ControlReportingVariables.IdentityTarget(identityAssignment.Target))
+                        throw new InvalidDataException("invalid_control_identity_assignment");
+                    ValidateLoopTarget(identityAssignment.Target);
+                    if(comparisonFlags.ContainsKey(identityAssignment.Target))throw new InvalidDataException("control_variable_type_conflict");
+                    var expandedIdentity=ControlIdentityTemplates.Expand(identityAssignment.Fragments,LookupVariable);
+                    if(!variables.ContainsKey(identityAssignment.Target)&&variables.Count+comparisonFlags.Count>=64)
+                        throw new InvalidDataException("control_variable_budget");
+                    variables[identityAssignment.Target]=expandedIdentity;break;
                 case "foreach":
                     if(loop!=null||stack.Count!=0||!bound||command.Foreach is not {} header||header.Variable is null||header.Vector is null
                         ||variables.ContainsKey(header.Variable)||comparisonFlags.ContainsKey(header.Variable)||!ControlReportingVariables.Simple(header.Variable)
@@ -519,7 +529,7 @@ public static partial class ControlVectorExecution
             var probeParents=new Stack<bool>();
             var inProbe=false;
             IToken? previous=null;
-            foreach(var token in tokens.GetTokens())
+            foreach(var token in ControlReferenceTokens.Expand(tokens.GetTokens()))
             {
                 if(token.Channel!=TokenConstants.DefaultChannel){expanded.Add(token);continue;}
                 if(token.Type==SpiceLexer.CONTROL_VARIABLE&&ControlReportingVariables.Reference(token.Text)
@@ -591,6 +601,16 @@ public static partial class ControlVectorExecution
             else if (node.voltageReference()!=null ||
                 IsProbeIdentifier(node.identifier()?.GetText()) && node.LPAREN()!=null)
                 result=Resolve(node.GetText(),locals);
+            else if(node.CONTROL_VARIABLE()!=null)
+            {
+                var reference=node.GetText();
+                if(!ControlReportingVariables.Reference(reference))throw new InvalidDataException("invalid_control_identity_reference");
+                var identity=LookupVariable(reference[1..]);
+                if(!ControlIdentityTemplates.IsIdentity(identity))throw new InvalidDataException("invalid_control_vector_identity");
+                try{result=Resolve(identity,locals);}
+                catch(InvalidDataException error) when(error.Message=="unknown_control_vector:"+identity)
+                {result=Resolve("v("+identity+")",locals);}
+            }
             else if (node.ChildCount==1)
                 result=node.NUMBER()!=null ? [ParameterEvaluator.Number(node.GetText())] :
                     Resolve(node.GetText().Trim('"'),locals);
