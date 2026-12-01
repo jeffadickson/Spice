@@ -179,6 +179,19 @@ public static partial class ControlVectorExecution
         }
         }
         var bound = !activateAtAnalysis;
+        // Named plots are an explicit profile. Legacy programs retain their
+        // established scalar-session persistence instead of changing silently.
+        var namedPlots=program.Any(c=>c.Kind=="plot_select")
+            ?new ControlPlotStore(values,inputs,constants,InputLimit,VectorLimit):null;
+        if(namedPlots!=null&&sourceParameters!=null)
+            throw new InvalidDataException("unsupported_named_plot_source_parameters");
+        if(namedPlots!=null&&plots==null&&program.Any(c=>c.Kind=="analysis"))
+            throw new InvalidDataException("named_control_requires_source_identified_plots");
+        void RestorePlot(ControlPlotStore.Binding binding)
+        {
+            values=binding.Values;inputs=binding.Inputs;
+            globalValues.Clear();constantOwners.Clear();plotLocals.Clear();bound=true;
+        }
         var stack = new Stack<(bool Parent, bool Condition, bool Else)>();
         var output = ImmutableArray.CreateBuilder<string>();
         var active = true;
@@ -206,7 +219,25 @@ public static partial class ControlVectorExecution
                         throw new InvalidDataException("unsupported_conditional_analysis");
                     if(!plots.TryGetValue(command.Range.Start,out var plot))
                         throw new InvalidDataException("missing_control_analysis_plot");
-                    BindInputs(plot);bound=true;break;
+                    if(namedPlots!=null)
+                        RestorePlot(namedPlots.Create(command.Analysis?.Kind??throw new InvalidDataException("invalid_control_analysis_plot"),values,inputs,plot));
+                    else BindInputs(plot);
+                    bound=true;break;
+                case "plot_select":
+                    if(!active||exit!=null)break;
+                    if(namedPlots==null||command.PlotSelection is not {} selection||!Enum.IsDefined(selection.Kind))
+                        throw new InvalidDataException("invalid_control_plot_selection");
+                    if(selection.Kind==ControlPlotSelectionKind.Create)
+                    {
+                        if(selection.Name!=null||selection.IsVariable)throw new InvalidDataException("invalid_control_plot_selection");
+                        RestorePlot(namedPlots.Create("unknown",values,inputs,new Dictionary<string,Complex[]>()));
+                    }
+                    else
+                    {
+                        var identity=selection.Name??throw new InvalidDataException("invalid_control_plot_selection");
+                        RestorePlot(namedPlots.Select(selection.IsVariable?LookupVariable(identity):identity,values,inputs));
+                    }
+                    break;
                 case "analysis" when !bound && stack.Count==0 && exit is null:
                     BindInputs(); bound=true; break;
                 case "local_set":
@@ -287,8 +318,8 @@ public static partial class ControlVectorExecution
                                 ? declaration.Values.Select(item=>ScalarValue(Evaluate(item.Text))).ToArray()
                                 : Evaluate(declaration.Expression!.Text);
                             Validate(replacement,allowComplex);
-                            if(!bound)constantOwners.Add(name);
-                            if(constantOwners.Contains(name)||replacement.Length==1)
+                            if(!bound&&namedPlots==null)constantOwners.Add(name);
+                            if(namedPlots==null&&(constantOwners.Contains(name)||replacement.Length==1))
                             {
                                 globalValues[name]=replacement;plotLocals.Remove(name);
                             }
@@ -298,6 +329,7 @@ public static partial class ControlVectorExecution
                         catch (InvalidDataException error) when(error.Message.StartsWith("invalid_control_assignment_rhs:",StringComparison.Ordinal))
                         { diagnostics.Add(error.Message); }
                     }
+                    namedPlots?.Capture(values,inputs);
                     break;
                 case "report" or "report_substitution" when command.Name == "echo":
                     if (!active || exit is not null) break;
@@ -350,7 +382,8 @@ public static partial class ControlVectorExecution
 
         void BindLoopValue()=>variables[loop!.Variable]=loopValues[loopIndex].ToString("0",CultureInfo.InvariantCulture);
 
-        string LookupVariable(string name) => variables.TryGetValue(name,out var value)?value:
+        string LookupVariable(string name) => namedPlots!=null&&name.Equals("curplot",StringComparison.OrdinalIgnoreCase)?namedPlots.CurrentId:
+            variables.TryGetValue(name,out var value)?value:
             throw new InvalidDataException("unknown_control_variable:"+name);
 
         bool Condition(string expression)
@@ -371,6 +404,16 @@ public static partial class ControlVectorExecution
         {
             if(locals?.TryGetValue(name,out var local)==true)return local;
             if(values.TryGetValue(name,out var value))return value;
+            if(namedPlots?.TryQualified(name,values,out value)==true)return value;
+            // Both native spellings select a saved physical probe. An actual
+            // current-plot circuit name above keeps its established priority.
+            if(namedPlots!=null&&name.Length>3&&name.EndsWith(')')&&
+                (name.StartsWith("v(",StringComparison.OrdinalIgnoreCase)||name.StartsWith("i(",StringComparison.OrdinalIgnoreCase)))
+            {
+                var terminal=name[2..^1];var dot=terminal.IndexOf('.');
+                if(dot>0&&namedPlots.TryQualified(terminal[..dot]+"."+name[..2]+terminal[(dot+1)..]+")",values,out value))return value;
+            }
+            if(namedPlots?.TryConstant(name,out value)==true)return value;
             if(allowComplex&&name.Equals("pi",StringComparison.OrdinalIgnoreCase))return [Math.PI];
             if(allowComplex&&name.Equals("i",StringComparison.OrdinalIgnoreCase))return [Complex.ImaginaryOne];
             // Native reporting accepts v(name) for a named local vector.
@@ -380,10 +423,18 @@ public static partial class ControlVectorExecution
                 var bare=name[2..^1];
                 if(!constantNames.Contains(bare)&&!inputs.Keys.Contains(bare,StringComparer.OrdinalIgnoreCase)
                     &&values.TryGetValue(bare,out value))return value;
+                if(namedPlots?.TryQualified(bare,values,out value)==true)return value;
             }
             throw new InvalidDataException("unknown_control_vector:"+name);
         }
 
+        bool IsProbeIdentifier(string? identifier)
+        {
+            if(identifier==null)return false;
+            var dot=identifier.LastIndexOf('.');
+            if(dot>=0){if(namedPlots==null)return false;identifier=identifier[(dot+1)..];}
+            return identifier.ToLowerInvariant() is "i" or "v" or "pole" or "zero";
+        }
         // BODY lexing preserves '+' and '-' in names. Reuse the arithmetic lexer
         // for an otherwise unresolved token composed only of bound names and
         // numeric constants. Splice tokens before parsing, rather than evaluating
@@ -484,7 +535,7 @@ public static partial class ControlVectorExecution
             if(node.GetText().StartsWith('@')&&values.TryGetValue(node.GetText(),out var parameter))
                 result=parameter;
             else if (node.voltageReference()!=null ||
-                (node.identifier()?.GetText().ToLowerInvariant() is "i" or "v" or "pole" or "zero") && node.LPAREN()!=null)
+                IsProbeIdentifier(node.identifier()?.GetText()) && node.LPAREN()!=null)
                 result=Resolve(node.GetText(),locals);
             else if (node.ChildCount==1)
                 result=node.NUMBER()!=null ? [ParameterEvaluator.Number(node.GetText())] :

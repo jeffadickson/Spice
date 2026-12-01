@@ -1,0 +1,32 @@
+named plot qualification
+V1 out 0 1
+R1 out 0 1k
+.control
+setplot new
+let golden = 42
+op
+let saved = v(out)
+dc V1 2 2 1
+let saved = v(out)
+if saved ne 2
+  quit 1
+end
+setplot op1
+if saved ne 1
+  quit 1
+end
+if unknown1.golden ne 42
+  quit 1
+end
+echo $curplot
+unlet saved
+setplot dc1
+if saved ne 2
+  quit 1
+end
+unlet saved
+echo $curplot
+echo named_success
+quit 0
+.endc
+.end

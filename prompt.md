@@ -1,3 +1,25 @@
+# Named reporting plots — 2026-12-01
+
+Read docs/named-control-plots.md, docs/linear-sensitivity-control-plan.md and
+ evidence/named-control-plots-20261201.json. Typed setplot new/literal/$curplot,
+source-identified copied complex plots, native unknownN/opN/dcN identities,
+qualified voltage/current probes and independent per-plot local/unlet admission
+are implemented in the bounded profile. Legacy scalar persistence is retained
+separately. Unknown/conditional frontend selectors refuse atomically; no shell
+execution or budget increase. Actual authored OP/DC checks run on Faer and Intel
+OpenCL and in ngspice; complex stored AC vectors are unit-tested. This is ZERO
+new original-deck gains. Last complete frozen cohort remains15/50 agreeing;
+no new full50 or native model qualification is claimed.
+
+NEXT implement typed string bookmarks/strcmp/literal-name loops, then the full
+linear sensitivity parameter/result/archive/control path for the four original
+sens regressions. Their21 checks are not the full344 engineering-vector scope.
+Do not zero-fill unsupported derivatives or recount authored fixtures. Broader
+requirements remain Draft. TTL local limiting/full-step and same-factor sparse
+refinement experiments were rejected; do not repeat them as untested fixes.
+All bulk paths and honest coverage/mutation limits are in bounded evidence.
+
+Prior checkpoints below are historical.
 # ASRC function checkpoint — 2026-12-01
 
 Read docs/asrc-functions.md/.sdoc and evidence/asrc-functions-20261201.json.

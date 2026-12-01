@@ -193,3 +193,13 @@ retained as explicit unexecuted postprocessing. Root observable/axis replacement
 nonlocal deletion and declarations before a later analysis refuse atomically.
 The retained expressions are not evaluated. Individual requested-analysis
 qualification remains separate from full control-program parity.
+
+Named reporting plots
+---------------------
+
+The bounded named-plot profile copies complex snapshots, supports typed
+setplot creation/selection and qualified probes, and isolates local names.
+OP/DC execution is checked on Faer, Intel OpenCL and ngspice; broader string
+control and sensitivity execution remain open. See docs/named-control-plots.md
+and examples/qualification/named-plots.cir in the checkout. The full sensitivity
+requirements remain Draft; authored checks are not original-corpus gains.

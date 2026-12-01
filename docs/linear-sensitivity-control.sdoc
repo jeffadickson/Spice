@@ -16,7 +16,9 @@ cell, command and execution limits shall not be silently increased.
 <<<
 COMMENT: >>>
 Inferred implementation requirement for the four original linear sensitivity
-regressions. Not implemented or closed. Test real and complex plot switches,
+regressions. Literal/$curplot selection, copied named vectors and independent
+local admission are implemented in a bounded subset; broader closure remains
+Draft. Evidence: evidence/named-control-plots-20261201.json. Test real and complex plot switches,
 input copying, unknown/duplicate identities, qualified lookups and aggregate
 budgets through the generated syntax and public reporting entry point.
 <<<

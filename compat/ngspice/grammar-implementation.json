@@ -1488,6 +1488,27 @@
     ]
   },
   {
+    "rule": "controlSetplot",
+    "extraction": "bounded",
+    "preparation": "bounded",
+    "execution": "bounded",
+    "implementation": [
+      "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4",
+      "dotnet/Simulator.Syntax/ControlExtraction.cs",
+      "dotnet/Simulator.Syntax/ControlPlotStore.cs",
+      "dotnet/Simulator.Syntax/ControlVectorExecution.cs",
+      "dotnet/Simulator.Frontend/OrderedControlPreparation.cs",
+      "dotnet/Simulator.Frontend/OrderedControlReporting.cs"
+    ],
+    "requirements": ["REQ-CONTROL-NAMED-PLOTS-001"],
+    "evidence": [
+      "dotnet/Simulator.Syntax.Tests/NamedControlPlotTests.cs",
+      "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs"
+    ],
+    "limitation": "Named copied plots, native unknownN identities, literal and $curplot selection, qualified vectors and unchanged aggregate budgets. Real-solver qualification is OP/DC on Faer/Intel with ngspice; complex AC snapshots are unit-tested. Conditional selection/creation, arbitrary string variables, literal-name loops and sensitivity execution remain outside this frontend profile.",
+    "commands": ["setplot"]
+  },
+  {
     "rule": "controlSet",
     "extraction": "bounded",
     "preparation": "bounded",

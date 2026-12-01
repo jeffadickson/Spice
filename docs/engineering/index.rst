@@ -29,3 +29,4 @@ StrictDoc remains authoritative; Sphinx is an engineering/API projection.
 * :download:`Generated frontend operating-point bridge <requirements/simulation-bridge.sdoc>`
 * :download:`Larger circuit-node and reporting envelope <requirements/node-capacity.sdoc>`
 * :download:`Grounded junction and expression contracts <requirements/grounded-junctions.sdoc>`
+* :download:Named plot and linear sensitivity contracts <requirements/linear-sensitivity-control.sdoc>

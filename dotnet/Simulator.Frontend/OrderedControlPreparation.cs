@@ -16,7 +16,7 @@ internal static partial class RequestedControlPreparation
         if(dispatch.Length is <1 or >128)return Fail("control_analysis_budget",block.Range);
         var first=dispatch[0].Range.Start;var last=dispatch[^1].Range.Start;
         var prefix=block.Commands.Where(c=>c.Range.Start<first).ToArray();
-        if(prefix.Any(c=>c.Kind!="comment"&&c.Postprocessing?.Kind is not (ControlPostprocessingKind.Let or ControlPostprocessingKind.Define)))
+        if(prefix.Any(c=>c.Kind is not ("comment" or "plot_select")&&c.Postprocessing?.Kind is not (ControlPostprocessingKind.Let or ControlPostprocessingKind.Define)))
             return Fail("unsupported_control_prefix_effect",block.Range);
         try{
             var initial=ControlVectorExecution.ExecuteComplex(prefix,new Dictionary<string,Complex[]>(),constants);
@@ -28,6 +28,16 @@ internal static partial class RequestedControlPreparation
         var observations=ImmutableArray.CreateBuilder<OperatingPointOmission>();
         var branches=new Stack<bool>();var quit=false;
         var locals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var namedProfile=block.Commands.Any(c=>c.Kind=="plot_select");
+        var plotNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"const"};
+        var plotNumbers=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+        var plotLocals=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase){["const"]=locals};
+        void RegisterPlot(string kind)
+        {
+            var next=plotNumbers.GetValueOrDefault(kind)+1;plotNumbers[kind]=next;
+            var name=kind+next.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            plotNames.Add(name);locals=new(StringComparer.OrdinalIgnoreCase);plotLocals.Add(name,locals);
+        }
         foreach(var command in block.Commands)
         {
             if(command.Kind=="comment")continue;
@@ -37,8 +47,28 @@ internal static partial class RequestedControlPreparation
             {
                 case "analysis":
                     if(branches.Count!=0)return Fail("conditional_analysis_dispatch",command.Range);
+                    if(namedProfile){RegisterPlot(command.Analysis!.Kind);if(plotNames.Count>128)return Fail("control_plot_budget",command.Range);}
                     result.Add(new(command.Analysis!,new("direct",block.Range,command.Range,null)));
                     continue;
+                case "plot_select":
+                    if(command.PlotSelection is not {} selection||!Enum.IsDefined(selection.Kind))return Fail("invalid_control_plot_selection",command.Range);
+                    if(selection.Kind==ControlPlotSelectionKind.Create)
+                    {
+                        if(selection.Name!=null||selection.IsVariable)return Fail("invalid_control_plot_selection",command.Range);
+                        // Static dispatch keeps native unknownN labels deterministic.
+                        // Conditional creation needs a separate path-sensitive plan.
+                        if(branches.Count!=0)return Fail("unsupported_conditional_plot_creation",command.Range);
+                        RegisterPlot("unknown");if(plotNames.Count>128)return Fail("control_plot_budget",command.Range);
+                    }
+                    else if(selection.Name is not {} plotName)return Fail("invalid_control_plot_selection",command.Range);
+                    else if(branches.Count!=0)return Fail("unsupported_conditional_plot_selection",command.Range);
+                    else if(selection.IsVariable)
+                    {
+                        if(!plotName.Equals("curplot",StringComparison.OrdinalIgnoreCase))return Fail("unsupported_plot_selection_variable",command.Range);
+                    }
+                    else if(!plotNames.Contains(plotName))return Fail("unknown_control_plot:"+plotName,command.Range);
+                    else locals=plotLocals[plotName];
+                    break;
                 case "if":
                     if(branches.Count>=8)return Fail("conditional_depth_budget",command.Range);
                     branches.Push(false);break;

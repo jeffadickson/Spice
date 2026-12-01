@@ -1,6 +1,6 @@
 # Linear sensitivity/control implementation plan
 
-Status: design and reference baseline only; no production implementation, no new
+Status: named plots implemented as a bounded step1 subset; other steps remain open. No new
 agreeing deck. Frozen cohort remains15/50;35 remain. Requirements are Draft in
 `linear-sensitivity-control.sdoc`.
 

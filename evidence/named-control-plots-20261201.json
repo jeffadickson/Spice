@@ -1,0 +1,213 @@
+{
+  "mutation": {
+    "tool": "Stryker.NET5.0.0",
+    "native_report_sha256": "00a351dd4f8b924792650daaf15e56bb70c4aaf28bf1d99ac292a6e573831b2d",
+    "native_selected_timeout": 0,
+    "native_selected_compile_error": 2,
+    "off_scope_in_target_file_compile_error": 3,
+    "memory": "Repository Observe-MutationRun observer, no RAM cap; initial ad-hoc observer cancelled and replaced; raw findings retained.",
+    "scope": "Two source-character spans in ControlPlotStore.cs, see mutation-input.json",
+    "native_selected_survived": 0,
+    "off_scope_in_target_file_ignored": 75,
+    "isolated_valid_operator_witness": "plots.Count<128 compiled; intended positive-boundary test failed1/passed1; restored clean baseline2pass. Native CompileError retained.",
+    "native_selected_killed": 9,
+    "source_sha256": "82930aeb88d2839559b3a2d101476d1bc333c35a59209e587ac0b6b381288b01",
+    "causal_kills": [
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Named_plot_count_includes_the_initial_constant_plot"
+        ],
+        "id": "1238",
+        "replacement": "plots.Count>=128"
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Missing_plot_variables_and_vectors_are_not_zero",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Missing_plot_variables_and_vectors_are_not_zero",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Current_identity_and_inactive_selection_use_the_same_typed_runtime",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Current_identity_and_inactive_selection_use_the_same_typed_runtime",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Aggregate_cell_budget_counts_the_saved_constant_plot",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Typed_selection_validates_names_even_when_bypassing_generated_extraction",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Typed_selection_validates_names_even_when_bypassing_generated_extraction",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Named_plot_count_includes_the_initial_constant_plot"
+        ],
+        "id": "1239",
+        "replacement": "!(plots.Count>128)"
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Named_plot_count_includes_the_initial_constant_plot"
+        ],
+        "id": "1241",
+        "replacement": ";"
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Named_plot_count_includes_the_initial_constant_plot"
+        ],
+        "id": "1242",
+        "replacement": "\"\""
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Aggregate_cell_budget_counts_the_saved_constant_plot",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Analysis_scoped_scalars_do_not_leak_to_the_next_named_plot",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Selecting_an_earlier_plot_restores_its_inputs_and_locals",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Both_qualified_physical_probe_spellings_read_the_saved_plot",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Creates_a_user_plot_and_resolves_its_saved_vector_after_analysis",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Unknown_selection_fails_without_mutating_borrowed_inputs",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Complex_saved_vectors_are_plot_local_and_case_insensitive"
+        ],
+        "id": "1266",
+        "replacement": "cells<1_048_576"
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Aggregate_cell_budget_counts_the_saved_constant_plot"
+        ],
+        "id": "1267",
+        "replacement": "cells>=1_048_576"
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Aggregate_cell_budget_counts_the_saved_constant_plot",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Analysis_scoped_scalars_do_not_leak_to_the_next_named_plot",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Selecting_an_earlier_plot_restores_its_inputs_and_locals",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Both_qualified_physical_probe_spellings_read_the_saved_plot",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Creates_a_user_plot_and_resolves_its_saved_vector_after_analysis",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Unknown_selection_fails_without_mutating_borrowed_inputs",
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Complex_saved_vectors_are_plot_local_and_case_insensitive"
+        ],
+        "id": "1268",
+        "replacement": "!(cells>1_048_576)"
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Aggregate_cell_budget_counts_the_saved_constant_plot"
+        ],
+        "id": "1269",
+        "replacement": ";"
+      },
+      {
+        "killedBy": [
+          "Simulator.Syntax.Tests.NamedControlPlotTests.Aggregate_cell_budget_counts_the_saved_constant_plot"
+        ],
+        "id": "1270",
+        "replacement": "\"\""
+      }
+    ],
+    "invalid_detail": [
+      "plots.Sum is an invalid property replacement.",
+      "plots.Count<128 is valid: separate isolated xUnit witness1failed/1passed, clean restored baseline2passed. Native CompileError not relabeled.",
+      "Other native ignored/compile-error candidates are outside selected spans; raw full report preserved. No global mutation score or frozen4411 epoch change."
+    ]
+  },
+  "rust_changed": false,
+  "verification": {
+    "frontend_pass": 1519,
+    "oracle": "ngspice47+",
+    "native_artifact_root": "E:\\Artifacts\\Spice-named-plots-20261201T201853Z/native",
+    "frontend_skip": 48,
+    "syntax_skip": 1,
+    "coverage_limit": "Separate overlapping scopes, generated grammar excluded. ReportGenerator local tool configured but not restored; raw Coverlet metrics only. No native/GPU/CLI/PowerShell coverage.",
+    "authored_backends": [
+      "faer_sparse_lu",
+      "intel_opencl_viennacl_gmres_experimental"
+    ],
+    "coverage": {
+      "final-Simulator.Syntax.Tests": {
+        "branches": 3477,
+        "latest_report": "E:\\Artifacts\\Spice-named-plots-20261201T201853Z\\coverage\\syntax-complete\\20477769-f3e2-43cc-b536-ade84bc2140d\\coverage.cobertura.xml",
+        "covered_lines": 1704,
+        "covered_branches": 1968,
+        "lines": 2331,
+        "report_sha256": "80a8982b7f1d51dea522ae03095918bdec03156c00328e919762bc2dd1d82ce7"
+      },
+      "final-Simulator.Frontend.Tests": {
+        "lines": 5011,
+        "report_sha256": "6c7ea5f7e4c100a9cbea0eaf64d5a65046ace48015b3036d34276e679a1e992e",
+        "branches": 8192,
+        "covered_branches": 6061,
+        "covered_lines": 4241
+      }
+    },
+    "fscheck_replay": "401,20261201",
+    "native_filter_skip": 0,
+    "named_property_cases": 32,
+    "plot_store_coverage": {
+      "lines": 69,
+      "covered": 68,
+      "covered_branches": 39,
+      "branches": 52
+    },
+    "native_filter_pass": 7,
+    "syntax_pass": 606,
+    "strictdoc": {
+      "documents": 177,
+      "status": "passed",
+      "parents": 442,
+      "ids": 769
+    },
+    "sphinx": {
+      "html": "E:\\Artifacts\\Spice-named-plots-20261201T201853Z/sphinx-pinned/html/index.html",
+      "first_attempt": "Existing StrictDoc environment contained Sphinx9.2.0; pin check rejected it. Reused existing canonical .tools/sphinx9.1 site-packages; no installation or pin change.",
+      "version": "9.1.0",
+      "status": "passed"
+    },
+    "sdk": "10.0.404"
+  },
+  "new_agreeing_originals": 0,
+  "base_commit": "33218c3948aa4de51b73536eb6b8003eb9638019",
+  "source_hashes": {
+    "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs": "594d4d2e2bfa404091258369699cae8e8392d77ed101ec45609cd4d78c27da25",
+    "dotnet/Simulator.Syntax.Tests/NamedControlPlotTests.cs": "7a8143c0473907315b26ebfcc79d4c5b38c8a61051cdde5100940dd1bca66dca",
+    "dotnet/Simulator.Syntax/ControlSyntax.cs": "73ecd25aa2dd1449366ffc8f5afbe81fefe6fd5122dc51613b5033c76dc42533",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "6baaf24ec8dca6c6c1dedb56cba07670a00865e898bb4d6f3dd56560bc0fa88d",
+    "dotnet/Simulator.Syntax/ControlExtraction.cs": "e786043d719a002824bd9ab103347466ce1cb32e77fc3d7bdc2b85d586b68b19",
+    "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4": "a01d8ab008924e644905a90cde0ef3d9f9f4856eb374d0c1ce7e7c139116ca88",
+    "dotnet/Simulator.Frontend/RequestedControlPreparation.cs": "c82dc027a83f64a4bc4589d3e98a42b1b93d46beb647086838b7c27604aac473",
+    "dotnet/Simulator.Syntax/ControlPlotStore.cs": "82930aeb88d2839559b3a2d101476d1bc333c35a59209e587ac0b6b381288b01",
+    "dotnet/Simulator.Syntax.Tests/GrammarImplementationTests.cs": "a636a7b3ab3ce4abe461270ea630e21aa67b972a228c878a224ec9ea842641f4",
+    "dotnet/Simulator.Frontend/OrderedControlPreparation.cs": "31e1c602b9bf958921246a2397dc3e3db4b8fce507f2d23d7aa506fbd7397203"
+  },
+  "open": [
+    "String bookmarks/strcmp/literal-name loops",
+    "All344 declared sensitivity engineering vectors and actual SENS driver",
+    "Conditional plot selection/creation in frontend",
+    "Named plot/source-parameter combined state",
+    "35original decks; no gain claimed for authored fixture"
+  ],
+  "last_complete_frozen_cohort": {
+    "agree": 15,
+    "failed": 1,
+    "remaining": 35,
+    "refused": 29,
+    "unqualified": 5,
+    "execute": 20
+  },
+  "tested_source_dirty_relative_to_base": true,
+  "review": {
+    "findings": [
+      "qualified physical probe dispatch",
+      "per-plot local admission for unlet"
+    ],
+    "disposition": "Both fixed; regression coverage and follow-up source review found no additional concrete issues.",
+    "kind": "read-only agent review, no external experts"
+  },
+  "raw_root": "E:\\Artifacts\\Spice-named-plots-20261201T201853Z",
+  "full50_replayed_this_slice": false,
+  "status": "verified_bounded_named_plot_subset",
+  "source_hashes_kind": "Tested working-tree bytes; canonical LF hashes also recorded for Git checkouts with different line endings.",
+  "normalized_lf_sha256": {
+    "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs": "594d4d2e2bfa404091258369699cae8e8392d77ed101ec45609cd4d78c27da25",
+    "dotnet/Simulator.Syntax.Tests/NamedControlPlotTests.cs": "7a8143c0473907315b26ebfcc79d4c5b38c8a61051cdde5100940dd1bca66dca",
+    "dotnet/Simulator.Syntax/ControlSyntax.cs": "73ecd25aa2dd1449366ffc8f5afbe81fefe6fd5122dc51613b5033c76dc42533",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "fa7841c31717012e6ed3271f281e8a7240b51205d830ceb0e80d0562e0eb26d1",
+    "dotnet/Simulator.Syntax/ControlExtraction.cs": "e786043d719a002824bd9ab103347466ce1cb32e77fc3d7bdc2b85d586b68b19",
+    "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4": "fa044a67c204f1fbe9be3cf3de718275544a20acc2dcd444215702f9124fee90",
+    "dotnet/Simulator.Frontend/RequestedControlPreparation.cs": "c82dc027a83f64a4bc4589d3e98a42b1b93d46beb647086838b7c27604aac473",
+    "dotnet/Simulator.Syntax/ControlPlotStore.cs": "82930aeb88d2839559b3a2d101476d1bc333c35a59209e587ac0b6b381288b01",
+    "dotnet/Simulator.Syntax.Tests/GrammarImplementationTests.cs": "a636a7b3ab3ce4abe461270ea630e21aa67b972a228c878a224ec9ea842641f4",
+    "dotnet/Simulator.Frontend/OrderedControlPreparation.cs": "31e1c602b9bf958921246a2397dc3e3db4b8fce507f2d23d7aa506fbd7397203"
+  }
+}

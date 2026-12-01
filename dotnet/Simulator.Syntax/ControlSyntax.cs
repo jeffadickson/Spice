@@ -17,7 +17,19 @@ public sealed record ControlCommandSyntax(string Name,string Kind,AnalysisSyntax
     public ControlForeachSyntax? Foreach { get; init; }
     /// <summary>Typed source-parameter operation; no physical dispatch occurs during reporting.</summary>
     public ControlSourceParameterAlterSyntax? SourceParameterAlteration { get; init; }
+    /// <summary>Typed selection of a stored reporting plot, without physical dispatch.</summary>
+    public ControlPlotSelectionSyntax? PlotSelection { get; init; }
 }
+/// <summary>Supported reporting plot operations; renaming and deletion are outside this profile.</summary>
+public enum ControlPlotSelectionKind
+{
+    /// <summary>Create the next empty user plot, using the native unknownN identity.</summary>
+    Create,
+    /// <summary>Select an existing plot by literal identity or a string variable.</summary>
+    Select
+}
+/// <summary>A bounded plot identity. Variable names omit the leading dollar sign.</summary>
+public sealed record ControlPlotSelectionSyntax(ControlPlotSelectionKind Kind,string? Name=null,bool IsVariable=false);
 /// <summary>Bounded foreach header over a named real reporting vector.</summary>
 public sealed record ControlForeachSyntax(string Variable,string Vector);
 /// <summary>Recognized local result declarations, independent of any evaluation support.</summary>
