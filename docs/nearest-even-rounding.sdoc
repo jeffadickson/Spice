@@ -1,0 +1,49 @@
+[DOCUMENT]
+TITLE: Bounded nearest-even source and reporting semantics
+
+[REQUIREMENT]
+UID: REQ-ASRC-ROUNDING-001
+STATUS: Draft
+TITLE: Typed nearest-even behavioral rounding
+STATEMENT: >>>
+The bounded voltage-controlled expression profile shall evaluate nint using IEEE
+nearest-integer ties-to-even rounding and an explicit zero selected Newton slope.
+Managed constant evaluation, native evaluation, wire round trips and independent
+physical auditing shall agree. Nonfinite inputs and structural budget violations
+shall remain explicit failures. Pure-time discontinuities shall remain refused
+until a breakpoint contract is implemented.
+<<<
+COMMENT: >>>
+Inferred requirement from the original xpressn-3 regression. A zero selected
+slope at a discontinuity is a model convention, not a classical derivative proof.
+Reuse Rust f64 round_ties_even and .NET Math.Round(ToEven). Reference semantics:
+pinned ngspice ptfuncs.c PTnint and RSpice behavioral_derivative Function::Round.
+Tests: tests/expression_operators.rs, NearestEvenExpressionTests.cs.
+Evidence: evidence/nearest-even-rounding-20261201.json. Broader closure is Draft.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-CONTROL-HIERARCHICAL-ROUNDING-001
+STATUS: Draft
+TITLE: Original hierarchical node and rounding checks
+STATEMENT: >>>
+Terminal and ordered reporting shall expose retained original hierarchical node
+identities without exposing synthetic decomposition nodes. Numeric-loop node
+templates shall permit bounded dotted identifiers without shell or filesystem
+evaluation. Reporting nint shall round real and complex components to even;
+the bounded floor and ceil profile shall preserve real rounding direction.
+Original analysis dispatch, checks and exit status shall execute unchanged.
+<<<
+COMMENT: >>>
+Tests: ReportingRoundingTests.cs and NearestEvenExpressionTests.cs. The original
+xpressn-3 deck checks29 cases in numparam, behavioral sources and reporting,
+87 checks. Root observer comparison and original control-program parity are
+separate gates; neither syntax acceptance nor the upstream analysis-only helper
+alone proves complete execution. Evidence: evidence/nearest-even-rounding-20261201.json.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001

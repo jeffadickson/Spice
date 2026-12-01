@@ -38,7 +38,9 @@ public static partial class RequestedAnalysis
         if(points is <1 or >4096)throw new InvalidDataException("control_reporting_point_budget");
         var samples=manifests.SelectMany(m=>m.Samples).ToArray();
         var inputs=new Dictionary<string,double[]>(StringComparer.OrdinalIgnoreCase);
-        foreach(var (name,wire) in circuit.RootNodes)
+        // Preserve original hierarchical names as well as root terminals.
+        // InternalNodes deliberately excludes synthetic decomposition nodes.
+        foreach(var (name,wire) in circuit.RootNodes.Concat(circuit.InternalNodes))
             Add("v("+name+")","v("+wire+")");
         inputs.TryAdd("v(0)",[0]);
         foreach(var element in circuit.Origins.Where(e=>e.InstancePath.IsEmpty&&e.NativeBranchName!=null))

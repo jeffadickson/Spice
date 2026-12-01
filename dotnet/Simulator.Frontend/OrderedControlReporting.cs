@@ -85,7 +85,7 @@ public static partial class RequestedAnalysis
                         throw new InvalidDataException("ordered_control_signal_metadata");
                     inputs.TryAdd(name,samples.Select(s=>s[column]).ToArray());
                 }
-                foreach(var (name,wire) in circuit.RootNodes)
+                foreach(var (name,wire) in circuit.RootNodes.Concat(circuit.InternalNodes))
                     if(wire=="0")inputs.TryAdd("v("+name+")",[0]);
                     else Add("v("+name+")","v("+wire+")","voltage","V");
                 inputs.TryAdd("v(0)",[0]);

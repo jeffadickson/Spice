@@ -1,3 +1,26 @@
+# Original nearest-even rounding — 2026-12-01
+
+Read docs/nearest-even-rounding.md/.sdoc and evidence/nearest-even-rounding-20261201.json.
+One genuinely new original xpressn-3 now runs and agrees:87mapped root voltages,
+29cases/87original checks, zero failures/exit0 on Faer and LU. RSpice also reports
+zero upstream analysis mismatches. Full frozen50:16agree,21execute,5unqualified,
+1executionfailure,28refused,34remaining;493.866s, valid unchanged content provenance.
+All15previous agreements persist. Source includes typed nearest_even through
+managed/native/audit, real/complex reporting nint, real floor/ceil, dotted numeric
+loop templates and original InternalNodes on both reporting paths. Pure-time
+rounding remains refused. Authored small hierarchies pass LU/Faer/actual Intel;
+no whole-original GPU qualification. Full629Syntax/1skip,1524Frontend/49skip,
+88scoped native,16routine Intel plus FP64 gate pass. One selected cargo-mutants
+match-arm deletion caught on its intended nearest-even test; frozen4411 unchanged.
+Coverage/timings and failed setup attempts are bounded in evidence. Normal mutable
+Cargo target contains instrumented coverage outputs: invalidate/rebuild the owned
+crate before ordinary reuse. The copied engine-release.exe is independently hashed.
+
+NEXT complete generated literal-name loops/templates and the full linear
+sensitivity parameter/result/archive/control path for four sens originals.
+The typed bookmarks/strcmp foundation below is already done; do not repeat it.
+No further original gain, full SPICE, Linux, speedup or production claim.
+
 # Typed reporting bookmarks — 2026-12-01
 
 Read docs/control-bookmarks.md and evidence/control-bookmarks-20261201.json.

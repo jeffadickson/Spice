@@ -42,7 +42,7 @@ public static partial class ControlVectorExecution
     // Physical reports may carry both voltage and current vectors for larger circuits.
     private const int InputLimit = 2048;
     private const int LoopLimit = 256;
-    [GeneratedRegex("^\u0022(?<prefix>[A-Za-z_0-9]+)\\{\\$(?<variable>[A-Za-z_][A-Za-z_0-9]*)\\}(?<suffix>[A-Za-z_0-9]*)\u0022$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^\u0022(?<prefix>[A-Za-z_0-9.]+)\\{\\$(?<variable>[A-Za-z_][A-Za-z_0-9]*)\\}(?<suffix>[A-Za-z_0-9.]*)\u0022$", RegexOptions.CultureInvariant)]
     private static partial Regex LoopTemplate();
     [GeneratedRegex(@"\bv\(\$(?<name>[A-Za-z_][A-Za-z_0-9]*)\)", RegexOptions.CultureInvariant|RegexOptions.IgnoreCase)]
     private static partial Regex DynamicVoltage();
@@ -582,6 +582,9 @@ public static partial class ControlVectorExecution
                     ("length",1)=>[args[0].Length],
                     ("vecmax",1)=>[args[0].Select(Real).Max()],
                     ("abs",1)=>args[0].Select(v=>new Complex(v.Magnitude,0)).ToArray(),
+                    ("nint",1)=>args[0].Select(v=>new Complex(Math.Round(v.Real,MidpointRounding.ToEven),Math.Round(v.Imaginary,MidpointRounding.ToEven))).ToArray(),
+                    ("floor",1)=>args[0].Select(v=>new Complex(Math.Floor(Real(v)),0)).ToArray(),
+                    ("ceil",1)=>args[0].Select(v=>new Complex(Math.Ceiling(Real(v)),0)).ToArray(),
                     ("ln" or "log",1)=>args[0].Select(v=>allowComplex?Complex.Log(v):new Complex(Math.Log(v.Real),0)).ToArray(),
                     ("log10",1)=>args[0].Select(v=>allowComplex?Complex.Log10(v):new Complex(Math.Log10(v.Real),0)).ToArray(),
                     ("unitvec",1)=>Ones(Scalar(args[0])),

@@ -1,4 +1,21 @@
-# Current replay:14agree,36remain — grounded junction and expression fixes
+# Current replay:16 agree,34 remain — original rounding checks execute
+
+Complete frozen50 Faer replay493.866s:21execute,16agree,5executed-unqualified,
+1execution failure and28preparation refusals; exact source-content provenance
+is valid with no changed paths. The only new gain is original xpressn-3:87mapped
+root voltages and all29cases/87original control comparisons agree on Faer and LU.
+RSpice's fresh analysis comparator also reports zero mismatches. All15previously
+agreeing originals remain agreeing. Five unqualified cases are not passes.
+
+![Current burndown](assessments/blocked-fifty-20261130-current.svg)
+
+See [implementation and limits](nearest-even-rounding.md) and
+[bounded evidence](../evidence/nearest-even-rounding-20261201.json).
+Literal-name loops/templates and complete linear sensitivity remain next shared
+control blockers. The rejected TTL convergence experiments are still rejected.
+
+Earlier checkpoints below are historical.
+# Earlier replay:14agree,36remain — grounded junction and expression fixes
 
 Completed full50Faer643.601s:19execute,14agree,5unqualified,31refused.
 Zero new original gain. Grounded RC authoredOP/AC/TRAP agrees on Faer and Intel.

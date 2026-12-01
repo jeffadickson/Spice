@@ -1,0 +1,184 @@
+{
+  "status": "verified_bounded_checkpoint",
+  "source_base": "fdd5dd93c124e179708c658bb31a9a9f164bb572",
+  "source_dirty_during_verification": true,
+  "raw_root": "E:\\Artifacts\\Spice-nearest-even-20261201T213833Z",
+  "requirements": [
+    "REQ-ASRC-ROUNDING-001",
+    "REQ-CONTROL-HIERARCHICAL-ROUNDING-001"
+  ],
+  "new_original": {
+    "control_tolerance": 1E-09,
+    "absolute_tolerance": 1E-06,
+    "original_cases": 29,
+    "rspice_mismatches": 0,
+    "path": "tests/ngspice/regression/parser/xpressn-3.cir",
+    "original_comparisons": 87,
+    "requested_analyses": [
+      "op"
+    ],
+    "root_voltage_observables": 87,
+    "relative_tolerance": 0.0001,
+    "original_control_failures": 0,
+    "input_sha256": "66b119475ae5e26105376826d692f20196a096710b9e80ac239d485d8b74d396",
+    "backends": [
+      "lu",
+      "faer"
+    ],
+    "original_control_exit": 0
+  },
+  "engine": {
+    "profile": "release optimized",
+    "path": "E:\\Artifacts\\Spice-nearest-even-20261201T213833Z/engine-release.exe",
+    "native_source_state": "fdd5dd9 plus exact recorded source hashes; immutable engine copied before coverage/mutation",
+    "features": [
+      "intel-opencl"
+    ],
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+    "sha256": "5d12fea6431727d93fa70dfa22f29f2cb15b9c0c47173c63b4a92db494021f9b"
+  },
+  "tests": {
+    "scope": "native lib, expression operators/extrema/bounds and time waveform; managed full unit suites plus authored LU/Faer/Intel hierarchy on both reporting paths",
+    "syntax_skip": 1,
+    "syntax_pass": 629,
+    "new_native_managed_pass": 3,
+    "frontend_pass": 1524,
+    "proptest_environment_seed": "2026120107",
+    "native_scoped_pass": 88,
+    "native_scoped_fail": 0,
+    "frontend_skip": 49,
+    "expression_properties": {
+      "cases_each": 64,
+      "count": 2
+    },
+    "intel_fp64_gate": "passed",
+    "intel_routine_pass": 16
+  },
+  "managed_coverage": [
+    {
+      "branch_covered": 2054,
+      "scope": "syntax",
+      "sha256": "b1a4a99e8298d3800c7fc7418abcfd1962448348804b223c5e043bbe74d92279",
+      "line_valid": 2358,
+      "line_covered": 1745,
+      "branch_valid": 3537
+    },
+    {
+      "branch_covered": 6123,
+      "scope": "frontend-final",
+      "sha256": "77e0849e9b8a2b61bd3d2ff8feea22df993c86539392eaa5cbf351977b471e19",
+      "line_valid": 5052,
+      "line_covered": 4269,
+      "branch_valid": 8290
+    }
+  ],
+  "rust_coverage": {
+    "scope": "Owned library exercised by named integration test; vendor/test source excluded",
+    "branches": null,
+    "files": [
+      {
+        "file": "src/audit.rs",
+        "lines": {
+          "count": 605,
+          "covered": 0,
+          "percent": 0
+        },
+        "sha256": "11ba1efa2064c94a17799221d3e183c0160649bb7c7411883f83fd94d3a326f1"
+      },
+      {
+        "file": "src/expression.rs",
+        "lines": {
+          "count": 124,
+          "covered": 74,
+          "percent": 59.67741935483871
+        },
+        "sha256": "cd0c9b1fd34abccc622be536df92d4d97598eda29e0dd3f6325fe415c6e7820b"
+      },
+      {
+        "file": "src/waveform.rs",
+        "lines": {
+          "count": 290,
+          "covered": 9,
+          "percent": 3.103448275862069
+        },
+        "sha256": "2638864dafd395c15a2ec51e1b2188689c37fb99a3554984e42dd65896407e47"
+      }
+    ],
+    "environment_seed": "88320261103"
+  },
+  "mutation": {
+    "outcome_sha256": "7d465f820c68b217f84fa07480bbc09e6825a1f06e14baa24de3769dfe8c6c27",
+    "tool": "cargo-mutants27.1.0",
+    "candidate": "src/expression.rs:110:56: delete match arm Self::NearestEven(_) in Expr::inner",
+    "baseline": "Success",
+    "limitations": [
+      "One selected match-arm deletion, not a global mutation score.",
+      "Initial test filter with --exact ran zero tests; corrected exact-name negative witness failed as intended.",
+      "First cargo-mutants argument shape failed baseline before candidate testing; retained separately.",
+      "Private mutable targets must invalidate the owned crate before later reuse."
+    ],
+    "timeout": 0,
+    "total": 1,
+    "unviable": 0,
+    "missed": 0,
+    "restoration": "Same source text after CRLF normalization; one-byte line-ending difference retained. No mutation marker; normal and private mutation targets separate.",
+    "memory_policy": "existing mutation-only process observer; no RAM cap, no intervention",
+    "caught": 1,
+    "causal_test": "nearest_even_rounding_preserves_half_ties_neighbors_and_zero_selected_slope"
+  },
+  "timing": {
+    "rspice_analysis_plus_fresh_oracle_median_ms": 298.358,
+    "limits": [
+      "Different work and concurrent verification load; no fair three-way speed ranking or speedup claim.",
+      "Our warmed pipeline excludes helper startup, independent comparison and managed control-program evaluation.",
+      "RSpice comparator includes fresh ngspice generation/comparison, not solver-only timing.",
+      "ngspice console executes the original controls."
+    ],
+    "rounds": 5,
+    "ngspice_original_full_console_median_ms": 92.0306,
+    "our_prepare_median_ms": 152.8619,
+    "our_execute_median_ms": 33.8509,
+    "our_public_analysis_pipeline_median_ms": 231.858
+  },
+  "source_hashes": {
+    "dotnet/Simulator.Client/BehavioralExpression.cs": "6bd6021719df1da8ec7489a36855f81d484675475aff6d8798ea475fddb99a33",
+    "dotnet/Simulator.Frontend/BehavioralSourceLowering.cs": "4c397b15630892badecbbd2ea3b3f6bcf7af60436153bcc5ffb146d2d16f253c",
+    "dotnet/Simulator.Frontend/OrderedControlReporting.cs": "352cbda5775f921d364da95f3f792374e03c82544ea9650732eb614931f2973c",
+    "dotnet/Simulator.Frontend/RequestedControlReporting.cs": "a24caea6029363f26a0bb09c8e382e2f436a6b92d7dbf0b23a48dce2a696749c",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "5530195d835736f799e69e32d0f5bda2a52583fb9dec32935b4ad4a80910b750",
+    "dotnet/Simulator.Syntax/SingleControlVoltageCompiler.cs": "7cf6fe63a82cebe1fdf726ea7f82e5b0ce09ff99ad3180544b9e6ed2eaa096ce",
+    "src/audit.rs": "11ba1efa2064c94a17799221d3e183c0160649bb7c7411883f83fd94d3a326f1",
+    "src/expression.rs": "cd0c9b1fd34abccc622be536df92d4d97598eda29e0dd3f6325fe415c6e7820b",
+    "src/waveform.rs": "2638864dafd395c15a2ec51e1b2188689c37fb99a3554984e42dd65896407e47",
+    "tests/expression_operators.rs": "c5e8db542a88cb4499f108650208a524a33fc252e8370e7cca33cbc4cbe42863",
+    "dotnet/Simulator.Frontend.Tests/NearestEvenExpressionTests.cs": "4f4c9e29044f484f2958ab18b9f4205ee12649e86e561bb051d77b83df32d799",
+    "dotnet/Simulator.Syntax.Tests/ReportingRoundingTests.cs": "dfabbeab4259041fafa9e0904c0a8af40e157038524d9d4dd7dc1b5bdaa17fce"
+  },
+  "cohort": {
+    "new_originals": [
+      "tests/ngspice/regression/parser/xpressn-3.cir"
+    ],
+    "executed": 21,
+    "executed_unqualified": 5,
+    "provenance_valid": true,
+    "changed_paths": [],
+    "preparation_refused": 28,
+    "agree": 16,
+    "execution_failed": 1,
+    "target": 50,
+    "scope": "Individual requested analyses; whole control-program parity separately verified for the new original only.",
+    "elapsed_seconds": 493.8658923,
+    "lost_agreements": [],
+    "summary_sha256": "be6bc68d9070117a87f0bb6019d71c42e801221f0a26e456f871a9efef327932",
+    "remaining": 34
+  },
+  "limitations": [
+    "Thirty-four cohort inputs remain nonagreeing; this is not fifty completed fixes.",
+    "Five executable cases lack qualified reference evidence and are not passes.",
+    "Native selected original comparison maps87root voltages; retained internal nodes additionally participate in the original87control comparisons.",
+    "No full-original Intel qualification; authored smaller LU/Faer/Intel hierarchies and16routine Intel tests are separate.",
+    "No GPU/C++/driver coverage, stable Rust branch metric, Linux or full SPICE/production qualification.",
+    "Normal mutable Cargo target now contains instrumented library outputs; rebuild/invalidate owned package before later ordinary use. Immutable qualified engine copy is separate.",
+    "Coverage scopes overlap; do not add the two managed totals or compare with earlier different scopes."
+  ]
+}

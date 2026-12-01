@@ -26,6 +26,21 @@ fn rounding_is_piecewise_constant_and_retains_signed_semantics() {
  }
 }
 #[test]
+fn nearest_even_rounding_preserves_half_ties_neighbors_and_zero_selected_slope() {
+ let e=unary("nearest_even",input());
+ for (x,expected) in [(-2.5,-2.),(-1.5,-2.),(-0.5,0.),(0.5,0.),(1.5,2.),(2.5,2.),(2.6,3.),(-2.6,-3.)] {
+  e.validate().unwrap();assert_eq!(e.evaluate(x).unwrap(),(expected,0.));
+ }
+ let half=0.5_f64;
+ assert_eq!(e.evaluate(f64::from_bits(half.to_bits()-1)).unwrap().0,0.);
+ assert_eq!(e.evaluate(f64::from_bits(half.to_bits()+1)).unwrap().0,1.);
+ assert_eq!(e.evaluate(f64::MAX).unwrap(),(f64::MAX,0.));
+ assert!(e.evaluate(f64::INFINITY).is_err());
+ let round:Expr=serde_json::from_value(serde_json::to_value(&e).unwrap()).unwrap();
+ assert_eq!(round.evaluate(-1.5).unwrap(),(-2.,0.));
+ assert!(circuit_simulator::waveform::Waveform::TimeExpression{expression:e}.validate().is_err());
+}
+#[test]
 fn undefined_domains_and_unknown_wire_fields_do_not_invent_values() {
  let sqrt=unary("sqrt",input());for x in [-1.,-f64::from_bits(1)] {assert!(sqrt.evaluate(x).is_err());}
  assert!(sqrt.evaluate(f64::NAN).is_err());
@@ -35,6 +50,12 @@ fn undefined_domains_and_unknown_wire_fields_do_not_invent_values() {
 }
 proptest::proptest! {
  #![proptest_config(proptest::test_runner::Config::with_cases(64))]
+ #[test]
+ fn nearest_half_ties_choose_the_even_integer(n in -1_000_000_i32..1_000_000) {
+  let expected=if n%2==0 {n}else{n+1};
+  let (v,d)=unary("nearest_even",input()).evaluate(n as f64+0.5).unwrap();
+  proptest::prop_assert_eq!(v,expected as f64);proptest::prop_assert_eq!(d,0.);
+ }
  #[test]
  fn derivatives_and_wire_roundtrip_match_centered_differences(x in -1.0_f64..1.0) {
   for op in ["sin","cos","tan","atan"] {

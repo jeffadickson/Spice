@@ -53,6 +53,12 @@ public interface IBoundedExtremaExpressionFactory<T>:IBoundedScalarExpressionFac
     /// <summary>Construct a maximum with explicit native piecewise tie conventions.</summary>
     T Max(T left,T right);
 }
+/// <summary>Optional IEEE nearest-even rounding capability; legacy factories remain supported.</summary>
+public interface IBoundedNearestEvenExpressionFactory<T>:IBoundedScalarExpressionFactory<T> where T:class
+{
+    /// <summary>Round half-integers to the even neighbor with an explicit zero piecewise Newton slope.</summary>
+    T NearestEven(T argument);
+}
 /// <summary>Atomic model lowering result with retained physical control-terminal spellings.</summary>
 public sealed record SingleControlVoltageExpression<T>(T? Expression,SourceSyntax? ControlP,SourceSyntax? ControlN,
     ImmutableArray<ParameterDiagnostic> Diagnostics) where T:class
@@ -174,7 +180,7 @@ public static class SingleControlVoltageCompiler
                 if(children.Length!=1)throw new CompileFailure("unsupported_behavior_function");
                 // Piecewise operators need a separate breakpoint contract. Do
                 // not conceal their corners in a supposedly smooth source law.
-                if(timeInput&&name.ToLowerInvariant() is "abs" or "floor" or "ceil" or "int")
+                if(timeInput&&name.ToLowerInvariant() is "abs" or "floor" or "ceil" or "int" or "nint")
                     throw new CompileFailure("unsupported_time_discontinuity");
                 var argumentValue=Child(0);
                 return name.ToLowerInvariant() switch
@@ -189,6 +195,7 @@ public static class SingleControlVoltageCompiler
                     "floor"=>factory.Floor(argumentValue),
                     "ceil"=>factory.Ceil(argumentValue),
                     "int"=>factory.Truncate(argumentValue),
+                    "nint" when factory is IBoundedNearestEvenExpressionFactory<T> rounding=>rounding.NearestEven(argumentValue),
                     "log10"=>factory.Divide(factory.Log(argumentValue),factory.Constant(Math.Log(10))),
                     _=>throw new CompileFailure("unsupported_behavior_function")
                 };

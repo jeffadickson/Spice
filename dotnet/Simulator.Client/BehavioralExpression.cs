@@ -28,6 +28,7 @@ public sealed record BehavioralResistor(string Id,int P,int N,int Cp,int Cn,Boun
 [JsonDerivedType(typeof(ExpressionFloor),"floor")]
 [JsonDerivedType(typeof(ExpressionCeil),"ceil")]
 [JsonDerivedType(typeof(ExpressionTruncate),"truncate")]
+[JsonDerivedType(typeof(ExpressionNearestEven),"nearest_even")]
 public abstract record BoundedExpression;
 /// <summary>One finite scalar constant.</summary>
 public sealed record ExpressionConstant(double Value):BoundedExpression;
@@ -77,3 +78,5 @@ public sealed record ExpressionCeil(BoundedExpression Argument):BoundedExpressio
 
 /// <summary>Round toward zero; selected piecewise slope is zero.</summary>
 public sealed record ExpressionTruncate(BoundedExpression Argument):BoundedExpression;
+/// <summary>IEEE nearest-integer, ties to even; selected piecewise Newton slope is zero, including discontinuities.</summary>
+public sealed record ExpressionNearestEven(BoundedExpression Argument):BoundedExpression;

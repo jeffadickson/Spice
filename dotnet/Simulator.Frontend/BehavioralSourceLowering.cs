@@ -146,12 +146,13 @@ public static class BehavioralSourceLowering
                 case ExpressionFloor a:pending.Push((a.Argument,item.Depth+1));break;
                 case ExpressionCeil a:pending.Push((a.Argument,item.Depth+1));break;
                 case ExpressionTruncate a:pending.Push((a.Argument,item.Depth+1));break;
+                case ExpressionNearestEven a:pending.Push((a.Argument,item.Depth+1));break;
                 default:return false;
             }
         }
         return true;
     }
-    internal sealed class NativeExpressionFactory:IBoundedExtremaExpressionFactory<BoundedExpression>
+    internal sealed class NativeExpressionFactory:IBoundedExtremaExpressionFactory<BoundedExpression>,IBoundedNearestEvenExpressionFactory<BoundedExpression>
     {
         public BoundedExpression Constant(double value)=>new ExpressionConstant(value);
         public BoundedExpression Input()=>new ExpressionInput();
@@ -173,6 +174,7 @@ public static class BehavioralSourceLowering
         public BoundedExpression Floor(BoundedExpression argument)=>new ExpressionFloor(argument);
         public BoundedExpression Ceil(BoundedExpression argument)=>new ExpressionCeil(argument);
         public BoundedExpression Truncate(BoundedExpression argument)=>new ExpressionTruncate(argument);
+        public BoundedExpression NearestEven(BoundedExpression argument)=>new ExpressionNearestEven(argument);
         public bool TryConstant(BoundedExpression expression,out double value)=>TryRead(expression,null,out value);
         internal bool TryEvaluateAt(BoundedExpression expression,double input,out double value)=>TryRead(expression,input,out value);
         private static bool TryRead(BoundedExpression expression,double? input,out double value) {
@@ -201,6 +203,7 @@ public static class BehavioralSourceLowering
                     ExpressionFloor u=>Math.Floor(F(u.Argument)),
                     ExpressionCeil u=>Math.Ceiling(F(u.Argument)),
                     ExpressionTruncate u=>Math.Truncate(F(u.Argument)),
+                    ExpressionNearestEven u=>Math.Round(F(u.Argument),MidpointRounding.ToEven),
                     _=>double.NaN
                 };
             }

@@ -381,6 +381,7 @@ fn reference_expression(expr:&crate::expression::Expr,input:f64)->SimResult<f64>
             Expr::Atan(a)=>value(a,input,depth+1,left)?.atan(),
             Expr::Sqrt(a)=>value(a,input,depth+1,left)?.sqrt(),
             Expr::Floor(a)=>value(a,input,depth+1,left)?.floor(),
+            Expr::NearestEven(a)=>value(a,input,depth+1,left)?.round_ties_even(),
             Expr::Ceil(a)=>value(a,input,depth+1,left)?.ceil(),
             Expr::Truncate(a)=>value(a,input,depth+1,left)?.trunc(),
             Expr::Abs(a)=>value(a,input,depth+1,left)?.abs(),
