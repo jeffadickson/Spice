@@ -1,11 +1,12 @@
 # Current replay:16 agree,34 remain — original rounding checks execute
 
 Complete frozen50 Faer replay493.866s:21execute,16agree,5executed-unqualified,
-1execution failure and28preparation refusals; exact source-content provenance
+1fourbitadder timeout and28preparation refusals; exact source-content provenance
 is valid with no changed paths. The only new gain is original xpressn-3:87mapped
 root voltages and all29cases/87original control comparisons agree on Faer and LU.
 RSpice's fresh analysis comparator also reports zero mismatches. All15previously
-agreeing originals remain agreeing. Five unqualified cases are not passes.
+agreeing originals remain agreeing. The five unqualified diode cases have actual
+ngspice numerical disagreements; they are not missing-evidence skips or passes.
 
 ![Current burndown](assessments/blocked-fifty-20261130-current.svg)
 
@@ -287,3 +288,4 @@ Unchanged managed coverage remains historical from the preceding checkpoint.
 
 AC/transient/charge, NQS, broader topology, Linux, full originalGPU corpus and
 speed qualification remain open. See evidence/bsim4-lineage-20261130.json.
+

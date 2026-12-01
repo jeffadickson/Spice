@@ -170,11 +170,184 @@
     "elapsed_seconds": 493.8658923,
     "lost_agreements": [],
     "summary_sha256": "be6bc68d9070117a87f0bb6019d71c42e801221f0a26e456f871a9efef327932",
-    "remaining": 34
+    "remaining": 34,
+    "execution_failure": {
+      "point_status": "timeout",
+      "detail": "TaskCanceledException",
+      "scope": "Current complete-cohort per-operation deadline, not a newly measured convergence classification",
+      "path": "tests/ngspice/transient/fourbitadder.cir"
+    },
+    "numerical_disagreements": [
+      {
+        "status": "numerical_disagreement",
+        "failed_observables": [
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(VIN)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 6.350691825254828E-05,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e1)",
+            "native_signal": "i(VMON)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 6.350691825254828E-05,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "c_junction(e2)",
+            "native_signal": "@d1[cd]",
+            "points": 61,
+            "failed": 10,
+            "maximum_absolute_error": 1.161559301541685E-19,
+            "absolute_tolerance": 1E-24,
+            "relative_tolerance": 1E-06
+          }
+        ],
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir"
+      },
+      {
+        "status": "numerical_disagreement",
+        "failed_observables": [
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(VIN)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 0.00010332750136474167,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e1)",
+            "native_signal": "i(VMON)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 0.00010332750136474167,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "c_junction(e2)",
+            "native_signal": "@d1[cd]",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 2.3185062757244376E-19,
+            "absolute_tolerance": 1E-24,
+            "relative_tolerance": 1E-06
+          }
+        ],
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir"
+      },
+      {
+        "status": "numerical_disagreement",
+        "failed_observables": [
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(VIN)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 0.00010332750136474167,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e1)",
+            "native_signal": "i(VMON)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 0.00010332750136474167,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "c_junction(e2)",
+            "native_signal": "@d1[cd]",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 3.3511192449916216E-19,
+            "absolute_tolerance": 1E-24,
+            "relative_tolerance": 1E-06
+          }
+        ],
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir"
+      },
+      {
+        "status": "numerical_disagreement",
+        "failed_observables": [
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(VIN)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 0.00010332750136474167,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e1)",
+            "native_signal": "i(VMON)",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 0.00010332750136474167,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "c_junction(e2)",
+            "native_signal": "@d1[cd]",
+            "points": 61,
+            "failed": 4,
+            "maximum_absolute_error": 2.1919073069777605E-19,
+            "absolute_tolerance": 1E-24,
+            "relative_tolerance": 1E-06
+          }
+        ],
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir"
+      },
+      {
+        "status": "numerical_disagreement",
+        "failed_observables": [
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(VIN)",
+            "points": 53,
+            "failed": 10,
+            "maximum_absolute_error": 0.034886998296606464,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e1)",
+            "native_signal": "i(VMON)",
+            "points": 53,
+            "failed": 10,
+            "maximum_absolute_error": 0.034886998296606464,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "c_junction(e2)",
+            "native_signal": "@d1[cd]",
+            "points": 53,
+            "failed": 16,
+            "maximum_absolute_error": 4.1322763922542166E-19,
+            "absolute_tolerance": 1E-24,
+            "relative_tolerance": 1E-06
+          }
+        ],
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir"
+      }
+    ]
   },
   "limitations": [
     "Thirty-four cohort inputs remain nonagreeing; this is not fifty completed fixes.",
-    "Five executable cases lack qualified reference evidence and are not passes.",
+    "Five executable Xyce diode inputs produce numerical disagreements against the selected ngspice comparison; they are genuine comparison failures, not missing-evidence skips. Cross-dialect cause remains open.",
     "Native selected original comparison maps87root voltages; retained internal nodes additionally participate in the original87control comparisons.",
     "No full-original Intel qualification; authored smaller LU/Faer/Intel hierarchies and16routine Intel tests are separate.",
     "No GPU/C++/driver coverage, stable Rust branch metric, Linux or full SPICE/production qualification.",

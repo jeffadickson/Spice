@@ -4,7 +4,7 @@ Read docs/nearest-even-rounding.md/.sdoc and evidence/nearest-even-rounding-2026
 One genuinely new original xpressn-3 now runs and agrees:87mapped root voltages,
 29cases/87original checks, zero failures/exit0 on Faer and LU. RSpice also reports
 zero upstream analysis mismatches. Full frozen50:16agree,21execute,5unqualified,
-1executionfailure,28refused,34remaining;493.866s, valid unchanged content provenance.
+1fourbitadder timeout,28refused,34remaining;493.866s, valid unchanged content provenance.
 All15previous agreements persist. Source includes typed nearest_even through
 managed/native/audit, real/complex reporting nint, real floor/ceil, dotted numeric
 loop templates and original InternalNodes on both reporting paths. Pure-time
@@ -2883,3 +2883,4 @@ The authored refined RC witness agrees on CPU but times out on Intel; do not
 promote it to an original-deck gain or whole-waveform GPU qualification.
 Preserve the separate pending tests/meyer_partition_contracts.rs and mutation
 suite inclusion. Frozen4411 outcomes/index counts are unchanged by this work.
+
