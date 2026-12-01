@@ -305,15 +305,37 @@ public sealed class SpiceSimulationController
     }
 
     [Expose("max")]
-    public double Max(string signalId) => Series(signalId).Max();
+    public double Max(string signalId) => SimdWaveformOps.Max(LookupRealSpan(signalId));
 
     [Expose("min")]
-    public double Min(string signalId) => Series(signalId).Min();
+    public double Min(string signalId) => SimdWaveformOps.Min(LookupRealSpan(signalId));
+
+    [Expose("pp")]
+    public double PeakToPeak(string signalId) => SimdWaveformOps.PeakToPeak(LookupRealSpan(signalId));
+
+    [Expose("avg")]
+    public double Avg(string signalId) => SimdWaveformOps.Mean(LookupRealSpan(signalId));
+
+    [Expose("rms")]
+    public double Rms(string signalId) => SimdWaveformOps.Rms(LookupRealSpan(signalId));
+
+    [Expose("stddev")]
+    public double StdDev(string signalId) => SimdWaveformOps.MeanAndStdDev(LookupRealSpan(signalId)).StdDev;
+
+    [Expose("integ")]
+    public double Integ(string signalId)
+    {
+        var run = RequireLastRun();
+        if (run.RealData is null) throw new InvalidOperationException("Latest run has no real-valued series data.");
+        return SimdWaveformOps.TrapezoidalIntegral(
+            SimdWaveformOps.AsReadOnlySpan(run.RealData.AxisValues),
+            SimdWaveformOps.AsReadOnlySpan(LookupSignal(run.RealData.SignalValues, signalId)));
+    }
 
     [Expose("final")]
     public double Final(string signalId)
     {
-        var s = Series(signalId);
+        var s = LookupRealSpan(signalId);
         return s.Length > 0 ? s[^1] : double.NaN;
     }
 
@@ -322,23 +344,30 @@ public sealed class SpiceSimulationController
     {
         var run = RequireLastRun();
         if (run.ComplexData is null) throw new InvalidOperationException("Latest run has no complex AC series data.");
-        return LookupSignal(run.ComplexData.SignalValues, signalId)
-            .Select(c => Math.Sqrt(c.Real * c.Real + c.Imaginary * c.Imaginary))
-            .ToArray();
+        return SimdWaveformOps.ComplexMagnitude(LookupSignal(run.ComplexData.SignalValues, signalId));
     }
 
     [Expose("db")]
-    public double[] Db(string signalId) =>
-        Mag(signalId).Select(m => 20.0 * Math.Log10(Math.Max(m, 1e-30))).ToArray();
+    public double[] Db(string signalId)
+    {
+        var run = RequireLastRun();
+        if (run.ComplexData is null) throw new InvalidOperationException("Latest run has no complex AC series data.");
+        return SimdWaveformOps.ComplexMagnitudeDb(LookupSignal(run.ComplexData.SignalValues, signalId));
+    }
 
     [Expose("phase_deg")]
     public double[] PhaseDeg(string signalId)
     {
         var run = RequireLastRun();
         if (run.ComplexData is null) throw new InvalidOperationException("Latest run has no complex AC series data.");
-        return LookupSignal(run.ComplexData.SignalValues, signalId)
-            .Select(c => Math.Atan2(c.Imaginary, c.Real) * (180.0 / Math.PI))
-            .ToArray();
+        return SimdWaveformOps.ComplexPhaseDeg(LookupSignal(run.ComplexData.SignalValues, signalId));
+    }
+
+    private ReadOnlySpan<double> LookupRealSpan(string signalId)
+    {
+        var run = RequireLastRun();
+        if (run.RealData is null) throw new InvalidOperationException("Latest run has no real-valued series data.");
+        return SimdWaveformOps.AsReadOnlySpan(LookupSignal(run.RealData.SignalValues, signalId));
     }
 
     /// <summary>

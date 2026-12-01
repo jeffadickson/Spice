@@ -182,8 +182,7 @@ public static class SpiceCosimBridge
         }
 
         double nominal = series[0];
-        double minV = series.Min();
-        double maxV = series.Max();
+        var (minV, maxV) = SimdWaveformOps.MinMax(SimdWaveformOps.AsReadOnlySpan(series));
         double peakDroop = Math.Max(0.0, nominal - minV);
         double peakOvershoot = Math.Max(0.0, maxV - nominal);
 

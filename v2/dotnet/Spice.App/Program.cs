@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Cameo.Netlist;
@@ -31,6 +32,7 @@ public static class Program
             return args[0].ToLowerInvariant() switch
             {
                 "info" => RunInfo(),
+                "bench-simd" => RunBenchSimd(args[1..]),
                 "serve" => await RunServeAsync(args[1..]),
                 "run" => await RunDeckAsync(args[1..]),
                 "cameo" => await RunCameoAsync(args[1..]),
@@ -60,6 +62,7 @@ public static class Program
             Spice V2 .NET 11 Workbench Host (spice-app)
             Usage:
               spice-app info
+              spice-app bench-simd [--samples 65536] [--iters 200] [--json]
               spice-app serve [--port 5180]
               spice-app run <deck.cir> [--analysis op|dc|ac|tran|noise|hb|pss|sp]
                                        [--source V1] [--start 0] [--stop 1.2] [--step 0.1]
@@ -116,8 +119,348 @@ public static class Program
             klu_available = caps.KluAvailable,
             osdi_available = caps.OsdiAvailable,
             audits_available = caps.AuditsAvailable,
-            dotnet_runtime = Environment.Version.ToString()
+            dotnet_runtime = Environment.Version.ToString(),
+            dotnet_simd_isa = SimdWaveformOps.RuntimeIsaName,
+            dotnet_simd_double_lanes = SimdWaveformOps.DoubleLaneCount
         }, JsonOpts));
+        return 0;
+    }
+
+    private sealed record SimdBenchRow(
+        string Kernel,
+        int Samples,
+        double ScalarUs,
+        double SimdUs,
+        double Speedup,
+        double MaxAbsDelta);
+
+    private static int RunBenchSimd(string[] args)
+    {
+        int n = 65_536;
+        int iters = 200;
+        bool jsonOut = false;
+        for (int i = 0; i < args.Length; ++i)
+        {
+            if (args[i] == "--samples" && i + 1 < args.Length && int.TryParse(args[++i], out var s) && s >= 16) n = s;
+            else if (args[i] == "--iters" && i + 1 < args.Length && int.TryParse(args[++i], out var it) && it >= 1) iters = it;
+            else if (args[i] == "--json") jsonOut = true;
+        }
+
+        var rng = new Random(20261201);
+        var axis = new double[n];
+        var a = new double[n];
+        var b = new double[n];
+        var yScalar = new double[n];
+        var ySimd = new double[n];
+        var mag = new double[n];
+        var outScalar = new double[n];
+        var outSimd = new double[n];
+        var cRef = new ComplexSample[n];
+        var cCand = new ComplexSample[n];
+
+        for (int i = 0; i < n; ++i)
+        {
+            axis[i] = i * 1e-9;
+            a[i] = Math.Sin(i * 0.013) * 2.5 + (rng.NextDouble() - 0.5) * 0.1;
+            b[i] = a[i] + (rng.NextDouble() - 0.5) * 1e-5;
+            mag[i] = Math.Pow(10.0, -6.0 + 8.0 * rng.NextDouble());
+            double re = Math.Cos(i * 0.017) * 1.2 + 0.05;
+            double im = Math.Sin(i * 0.017) * 1.2 - 0.03;
+            cRef[i] = new ComplexSample(re, im);
+            cCand[i] = new ComplexSample(re + (rng.NextDouble() - 0.5) * 1e-5, im + (rng.NextDouble() - 0.5) * 1e-5);
+        }
+
+        double sink = 0.0;
+        var rows = new List<SimdBenchRow>();
+
+        static double MeasureMedianUs(Action fn, int iterations)
+        {
+            // Warmup for Tier-1 RyuJIT optimization
+            for (int w = 0; w < Math.Max(8, iterations / 4); ++w) fn();
+            const int rounds = 5;
+            var samplesUs = new double[rounds];
+            int perRound = Math.Max(1, iterations / rounds);
+            if (iterations >= 50)
+            {
+                // Auto-calibrate so each timing round takes >= 20ms, avoiding coarse VM timer jitter.
+                var cal = Stopwatch.StartNew();
+                for (int k = 0; k < perRound; ++k) fn();
+                cal.Stop();
+                if (cal.Elapsed.TotalMilliseconds < 20.0 && cal.Elapsed.TotalMilliseconds > 0.01)
+                {
+                    int scale = (int)Math.Ceiling(20.0 / cal.Elapsed.TotalMilliseconds);
+                    perRound = Math.Min(perRound * scale, 10_000);
+                }
+            }
+            for (int r = 0; r < rounds; ++r)
+            {
+                var sw = Stopwatch.StartNew();
+                for (int k = 0; k < perRound; ++k) fn();
+                sw.Stop();
+                samplesUs[r] = sw.Elapsed.TotalMicroseconds / perRound;
+            }
+            Array.Sort(samplesUs);
+            return samplesUs[rounds / 2];
+        }
+
+        // 1. MinMax vs LINQ Min()+Max()
+        {
+            double sMin = 0, sMax = 0, vMin = 0, vMax = 0;
+            double tScalar = MeasureMedianUs(() => { sMin = a.Min(); sMax = a.Max(); sink += sMin + sMax; }, iters);
+            double tSimd = MeasureMedianUs(() => { (vMin, vMax) = SimdWaveformOps.MinMax(a); sink += vMin + vMax; }, iters);
+            rows.Add(new("MinMax (vs LINQ Min+Max)", n, tScalar, tSimd, tScalar / tSimd, Math.Max(Math.Abs(sMin - vMin), Math.Abs(sMax - vMax))));
+        }
+
+        // 2. MinMax vs scalar loop
+        {
+            double sMin = 0, sMax = 0, vMin = 0, vMax = 0;
+            double tScalar = MeasureMedianUs(() =>
+            {
+                double lo = a[0], hi = a[0];
+                for (int i = 1; i < a.Length; ++i)
+                {
+                    double v = a[i];
+                    if (v < lo) lo = v;
+                    if (v > hi) hi = v;
+                }
+                sMin = lo; sMax = hi; sink += lo + hi;
+            }, iters);
+            double tSimd = MeasureMedianUs(() => { (vMin, vMax) = SimdWaveformOps.MinMax(a); sink += vMin + vMax; }, iters);
+            rows.Add(new("MinMax (vs scalar loop)", n, tScalar, tSimd, tScalar / tSimd, Math.Max(Math.Abs(sMin - vMin), Math.Abs(sMax - vMax))));
+        }
+
+        // 3. Dot / RMS
+        {
+            double sDot = 0, vDot = 0;
+            double tScalar = MeasureMedianUs(() =>
+            {
+                double acc = 0.0;
+                for (int i = 0; i < a.Length; ++i) acc += a[i] * b[i];
+                sDot = acc; sink += acc;
+            }, iters);
+            double tSimd = MeasureMedianUs(() => { vDot = SimdWaveformOps.Dot(a, b); sink += vDot; }, iters);
+            rows.Add(new("Dot (FMA 4-acc)", n, tScalar, tSimd, tScalar / tSimd, Math.Abs(sDot - vDot)));
+        }
+
+        // 4. TrapezoidalIntegral
+        {
+            double sInt = 0, vInt = 0;
+            double tScalar = MeasureMedianUs(() =>
+            {
+                double acc = 0.0;
+                for (int i = 0; i < a.Length - 1; ++i) acc += 0.5 * (axis[i + 1] - axis[i]) * (a[i + 1] + a[i]);
+                sInt = acc; sink += acc;
+            }, iters);
+            double tSimd = MeasureMedianUs(() => { vInt = SimdWaveformOps.TrapezoidalIntegral(axis, a); sink += vInt; }, iters);
+            rows.Add(new("TrapezoidalIntegral", n, tScalar, tSimd, tScalar / tSimd, Math.Abs(sInt - vInt)));
+        }
+
+        // 5. MeanAndStdDev
+        {
+            double sStd = 0, vStd = 0;
+            double tScalar = MeasureMedianUs(() =>
+            {
+                double sum = 0.0;
+                for (int i = 0; i < a.Length; ++i) sum += a[i];
+                double mean = sum / a.Length;
+                double sq = 0.0;
+                for (int i = 0; i < a.Length; ++i) { double d = a[i] - mean; sq += d * d; }
+                sStd = Math.Sqrt(sq / a.Length); sink += sStd;
+            }, iters);
+            double tSimd = MeasureMedianUs(() => { vStd = SimdWaveformOps.MeanAndStdDev(a).StdDev; sink += vStd; }, iters);
+            rows.Add(new("MeanAndStdDev", n, tScalar, tSimd, tScalar / tSimd, Math.Abs(sStd - vStd)));
+        }
+
+        // 6. Axpy
+        {
+            Array.Copy(a, yScalar, n);
+            Array.Copy(a, ySimd, n);
+            double tScalar = MeasureMedianUs(() =>
+            {
+                for (int i = 0; i < n; ++i) yScalar[i] += 0.125 * b[i];
+                sink += yScalar[0];
+            }, iters);
+            double tSimd = MeasureMedianUs(() =>
+            {
+                SimdWaveformOps.Axpy(ySimd, 0.125, b);
+                sink += ySimd[0];
+            }, iters);
+            Array.Copy(a, yScalar, n);
+            Array.Copy(a, ySimd, n);
+            for (int i = 0; i < n; ++i) yScalar[i] += 0.125 * b[i];
+            SimdWaveformOps.Axpy(ySimd, 0.125, b);
+            double delta = 0.0;
+            for (int i = 0; i < n; ++i) delta = Math.Max(delta, Math.Abs(yScalar[i] - ySimd[i]));
+            rows.Add(new("Axpy (y += alpha*x)", n, tScalar, tSimd, tScalar / tSimd, delta));
+        }
+
+        // 7. ComplexMagnitude (SOA real/imag)
+        {
+            double tScalar = MeasureMedianUs(() =>
+            {
+                for (int i = 0; i < n; ++i) outScalar[i] = Math.Sqrt(a[i] * a[i] + b[i] * b[i]);
+                sink += outScalar[0];
+            }, iters);
+            double tSimd = MeasureMedianUs(() =>
+            {
+                SimdWaveformOps.ComplexMagnitude(a, b, outSimd);
+                sink += outSimd[0];
+            }, iters);
+            double delta = 0.0;
+            for (int i = 0; i < n; ++i) delta = Math.Max(delta, Math.Abs(outScalar[i] - outSimd[i]));
+            rows.Add(new("ComplexMagnitude (SOA)", n, tScalar, tSimd, tScalar / tSimd, delta));
+        }
+
+        // 8. ComplexMagnitude (ComplexSample[] vs LINQ)
+        {
+            double[] linqMag = [];
+            double[] simdMag = [];
+            double tScalar = MeasureMedianUs(() =>
+            {
+                linqMag = cRef.Select(c => Math.Sqrt(c.Real * c.Real + c.Imaginary * c.Imaginary)).ToArray();
+                sink += linqMag[0];
+            }, Math.Max(20, iters / 4));
+            double tSimd = MeasureMedianUs(() =>
+            {
+                simdMag = SimdWaveformOps.ComplexMagnitude(cRef);
+                sink += simdMag[0];
+            }, Math.Max(20, iters / 4));
+            double delta = 0.0;
+            for (int i = 0; i < n; ++i) delta = Math.Max(delta, Math.Abs(linqMag[i] - simdMag[i]));
+            rows.Add(new("ComplexMagnitude (vs LINQ)", n, tScalar, tSimd, tScalar / tSimd, delta));
+        }
+
+        // 9. MagnitudeToDb (20*log10)
+        {
+            double tScalar = MeasureMedianUs(() =>
+            {
+                for (int i = 0; i < n; ++i) outScalar[i] = 20.0 * Math.Log10(Math.Max(mag[i], 1e-30));
+                sink += outScalar[0];
+            }, Math.Max(20, iters / 2));
+            double tSimd = MeasureMedianUs(() =>
+            {
+                SimdWaveformOps.MagnitudeToDb(mag, outSimd, 1e-30);
+                sink += outSimd[0];
+            }, Math.Max(20, iters / 2));
+            double delta = 0.0;
+            for (int i = 0; i < n; ++i) delta = Math.Max(delta, Math.Abs(outScalar[i] - outSimd[i]));
+            rows.Add(new("MagnitudeToDb (FastDb256)", n, tScalar, tSimd, tScalar / tSimd, delta));
+        }
+
+        // 10. CompareRealSeries
+        {
+            double sAbs = 0, vAbs = 0;
+            double tScalar = MeasureMedianUs(() =>
+            {
+                double ma = 0, mr = 0;
+                bool ok = true;
+                for (int i = 0; i < n; ++i)
+                {
+                    double diff = Math.Abs(a[i] - b[i]);
+                    double denom = Math.Max(Math.Abs(a[i]), Math.Abs(b[i]));
+                    double rel = denom > 0.0 ? diff / denom : 0.0;
+                    if (diff > ma) ma = diff;
+                    if (rel > mr) mr = rel;
+                    if (diff > 1e-4 + 1e-3 * denom) ok = false;
+                }
+                sAbs = ma; sink += ma + mr + (ok ? 1.0 : 0.0);
+            }, iters);
+            double tSimd = MeasureMedianUs(() =>
+            {
+                var r = SimdWaveformOps.CompareRealSeries(a, b, 1e-4, 1e-3);
+                vAbs = r.MaxAbsError; sink += r.MaxAbsError + r.MaxRelError + (r.Passed ? 1.0 : 0.0);
+            }, iters);
+            rows.Add(new("CompareRealSeries", n, tScalar, tSimd, tScalar / tSimd, Math.Abs(sAbs - vAbs)));
+        }
+
+        // 11. CompareComplexSeries
+        {
+            double sAbs = 0, vAbs = 0;
+            double tScalar = MeasureMedianUs(() =>
+            {
+                double ma = 0, mr = 0;
+                bool ok = true;
+                for (int i = 0; i < n; ++i)
+                {
+                    double dr = cRef[i].Real - cCand[i].Real;
+                    double di = cRef[i].Imaginary - cCand[i].Imaginary;
+                    double diff = Math.Sqrt(dr * dr + di * di);
+                    double rm = Math.Sqrt(cRef[i].Real * cRef[i].Real + cRef[i].Imaginary * cRef[i].Imaginary);
+                    double cm = Math.Sqrt(cCand[i].Real * cCand[i].Real + cCand[i].Imaginary * cCand[i].Imaginary);
+                    double denom = Math.Max(rm, cm);
+                    double rel = denom > 0.0 ? diff / denom : 0.0;
+                    if (diff > ma) ma = diff;
+                    if (rel > mr) mr = rel;
+                    if (diff > 1e-4 + 1e-3 * denom) ok = false;
+                }
+                sAbs = ma; sink += ma + mr + (ok ? 1.0 : 0.0);
+            }, Math.Max(20, iters / 2));
+            double tSimd = MeasureMedianUs(() =>
+            {
+                var r = SimdWaveformOps.CompareComplexSeries(cRef, cCand, 1e-4, 1e-3);
+                vAbs = r.MaxAbsError; sink += r.MaxAbsError + r.MaxRelError + (r.Passed ? 1.0 : 0.0);
+            }, Math.Max(20, iters / 2));
+            rows.Add(new("CompareComplexSeries", n, tScalar, tSimd, tScalar / tSimd, Math.Abs(sAbs - vAbs)));
+        }
+
+        // 12. MinMaxDecimate
+        {
+            int buckets = Math.Max(1, Math.Min(1024, n / 8));
+            double[] sDec = [];
+            double[] vDec = [];
+            double tScalar = MeasureMedianUs(() =>
+            {
+                var ov = new double[buckets * 2];
+                for (int bk = 0; bk < buckets; ++bk)
+                {
+                    int start = (int)((long)bk * n / buckets);
+                    int end = (int)((long)(bk + 1) * n / buckets);
+                    double lo = a[start], hi = a[start];
+                    for (int j = start + 1; j < end; ++j)
+                    {
+                        double v = a[j];
+                        if (v < lo) lo = v;
+                        if (v > hi) hi = v;
+                    }
+                    ov[bk * 2] = lo;
+                    ov[bk * 2 + 1] = hi;
+                }
+                sDec = ov; sink += ov[0];
+            }, iters);
+            double tSimd = MeasureMedianUs(() =>
+            {
+                var (_, vals) = SimdWaveformOps.MinMaxDecimate(axis, a, buckets);
+                vDec = vals; sink += vals[0];
+            }, iters);
+            double delta = 0.0;
+            for (int i = 0; i < sDec.Length; ++i) delta = Math.Max(delta, Math.Abs(sDec[i] - vDec[i]));
+            rows.Add(new($"MinMaxDecimate ({buckets} bkt)", n, tScalar, tSimd, tScalar / tSimd, delta));
+        }
+
+        if (jsonOut)
+        {
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                dotnet_runtime = Environment.Version.ToString(),
+                dotnet_simd_isa = SimdWaveformOps.RuntimeIsaName,
+                dotnet_simd_double_lanes = SimdWaveformOps.DoubleLaneCount,
+                samples = n,
+                iters,
+                sink_checksum = sink,
+                benchmarks = rows
+            }, JsonOpts));
+        }
+        else
+        {
+            Console.WriteLine($"Spice V2 .NET {Environment.Version} SIMD Benchmarks | ISA={SimdWaveformOps.RuntimeIsaName} ({SimdWaveformOps.DoubleLaneCount}x double lanes) | N={n} | iters={iters}");
+            Console.WriteLine($"{"Kernel",-28} {"Scalar (us)",12} {"SIMD (us)",12} {"Speedup",10} {"MaxAbsDelta",14}");
+            Console.WriteLine(new string('-', 80));
+            foreach (var r in rows)
+            {
+                Console.WriteLine($"{r.Kernel,-28} {r.ScalarUs,12:F2} {r.SimdUs,12:F2} {r.Speedup,9:F2}x {r.MaxAbsDelta,14:E2}");
+            }
+            if (double.IsNaN(sink)) Console.Error.WriteLine("warning: NaN sink");
+        }
         return 0;
     }
 

@@ -130,6 +130,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     osdi_available = caps.OsdiAvailable,
                     audits_available = caps.AuditsAvailable,
                     dotnet_runtime = Environment.Version.ToString(),
+                    dotnet_simd_isa = SimdWaveformOps.RuntimeIsaName,
+                    dotnet_simd_double_lanes = SimdWaveformOps.DoubleLaneCount,
                     library_count = _library.ListAll().Count,
                     custom_library_count = _library.ListCustom().Count,
                     device_kinds = DeviceRegistry.Default.All.Select(d => d.KindId).OrderBy(k => k, StringComparer.Ordinal).ToArray()
@@ -954,7 +956,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
         {
             foreach (var (sig, vals) in res.ComplexData.SignalValues)
             {
-                series[sig] = vals.Select(c => Math.Sqrt(c.Real * c.Real + c.Imaginary * c.Imaginary)).ToArray();
+                series[sig] = SimdWaveformOps.ComplexMagnitude(vals);
             }
             return (res.ComplexData.AxisValues, series);
         }
