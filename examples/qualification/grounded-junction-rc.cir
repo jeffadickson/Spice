@@ -1,0 +1,11 @@
+Grounded junction keeps RC dynamics
+V1 in 0 DC 0 AC 1 PWL(0 0 1m 1)
+R1 in out 1k
+C1 out 0 1u
+Dground 0 0 dm
+.model dm D(IS=1e-14 CJO=2p TT=1n)
+.options method=trap
+.op
+.ac lin 3 100 1000
+.tran 1u 1m
+.end

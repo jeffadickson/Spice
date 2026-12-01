@@ -3,7 +3,7 @@ using Simulator.Client;
 using Simulator.Syntax;
 namespace Simulator.Frontend;
 /// <summary>Expansion/output budgets, bounded by the existing Rust operating-point contract.</summary>
-public sealed record BridgeLimits(int MaxDepth=32,int MaxInstances=128,int MaxElements=1024,int MaxNodes=512)
+public sealed record BridgeLimits(int MaxDepth=32,int MaxInstances=128,int MaxElements=2048,int MaxNodes=512)
 {
     /// <summary>Selected frontend dialect policy. Strict Lower retains its legacy literal-node contract.</summary>
     public GroundAliasPolicy GroundAliases {get;init;}=GroundAliasPolicy.Automatic;
@@ -58,7 +58,7 @@ public static class OperatingPointBridge
     private static BridgeResult LowerCore(DeckSyntax syntax,BridgeLimits? limits,string backend,bool selected,ImmutableHashSet<int>? omittedStarts,bool requested=false)
     {
         ArgumentNullException.ThrowIfNull(syntax);limits??=new();
-        if(limits.MaxDepth<0||limits.MaxDepth>128||limits.MaxInstances<1||limits.MaxElements<1||limits.MaxElements>1024||limits.MaxNodes<1||limits.MaxNodes>512)throw new ArgumentOutOfRangeException(nameof(limits));
+        if(limits.MaxDepth<0||limits.MaxDepth>128||limits.MaxInstances<1||limits.MaxElements<1||limits.MaxElements>2048||limits.MaxNodes<1||limits.MaxNodes>512)throw new ArgumentOutOfRangeException(nameof(limits));
         if(!Enum.IsDefined(limits.GroundAliases))throw new ArgumentOutOfRangeException(nameof(limits));
         BridgeResult Failure(string code,SourceRange? range)=>new(null,ImmutableDictionary.Create<string,string>(StringComparer.OrdinalIgnoreCase),[],[new(code,range)]);
         if(syntax.Status!="accepted_structure"||syntax.Declarations is not {} catalog)return Failure("syntax_not_accepted",null);
@@ -126,6 +126,8 @@ public static class OperatingPointBridge
             var hasFd=elements.Any(e=>e is BsimSoiFdReference);
             if(fdOptions.Length==1 && (!hasFd || elements.Any(e=>e is not (BsimSoiFdReference or Voltage or Current or Resistor))))
                 throw new BridgeFailure("unsupported_bsim_soi_fd_option_context",fdOptions[0].Range);
+            if(nodes.Count-1+elements.Count(e=>e is Voltage or Inductor or Vcvs or Ccvs or BehavioralVoltage)>1535)
+                throw new BridgeFailure("matrix_budget",catalog.Scopes[0].Range);
             Analysis analysis=hasFd
                 ? new OperatingPointNewton(new NewtonOptions(MaxIterations:500,Continuation:new(InitialStep:1)))
                 : hasJfet ? new OperatingPointNewton(new NewtonOptions(MaxIterations:200,Continuation:new(InitialStep:1)))
@@ -604,7 +606,9 @@ public static class OperatingPointBridge
                         if(!SemiconductorPreparation.TryDiode(catalog,environment,call,out var diode,out var seriesOhms,out var sidewall,out var error,limits.TemperatureCelsius))
                             throw new BridgeFailure(error!.Code,error.Range);
                         var p=Node(call.Ports[0].Actual.Text);var n=Node(call.Ports[1].Actual.Text);
-                        if(p==n)throw new BridgeFailure("shorted_primitive",call.Header.Range);
+                        // Keep the validated junction/observations; ground has no matrix unknown.
+                        // Nonground self-stamp cancellation requires separate qualification.
+                        if(p==n&&p!=0)throw new BridgeFailure("shorted_primitive",call.Header.Range);
                         if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
                         var id="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
                         var junctionId=id;

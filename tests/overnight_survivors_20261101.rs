@@ -114,7 +114,7 @@ fn node_and_element_resource_limits_are_independent() {
     );
     let circuit = Circuit {
         nodes: vec!["0".into(), "x".into()],
-        elements: (0..1025)
+        elements: (0..2049)
             .map(|n| Element::Resistor {
                 id: format!("R{n}"),
                 p: NodeId(1),

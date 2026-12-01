@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 /// Maximum declared nodes including ground; independent of source and element limits.
 pub const MAX_CIRCUIT_NODES: usize = 512;
+/// Maximum primitive/expanded elements; nodal and branch unknown budgets remain independent.
+pub const MAX_CIRCUIT_ELEMENTS: usize = 2048;
 fn unit_factor_offset() -> f64 { 1. }
 fn is_unit_factor_offset(value: &f64) -> bool { *value == 1. }
 /// SI terminal conventions: currents flow p -> n, including source and inductor branches.
@@ -264,7 +266,7 @@ impl Circuit {
         if self.nodes.first().map(String::as_str) != Some("0") {
             return Err(SimError::invalid("nodes[0] must be ground 0"));
         }
-        if self.nodes.len() > MAX_CIRCUIT_NODES || self.elements.len() > 1024 {
+        if self.nodes.len() > MAX_CIRCUIT_NODES || self.elements.len() > MAX_CIRCUIT_ELEMENTS {
             return Err(SimError::new(
                 ErrorCode::ResourceExhausted,
                 "reference circuit limit exceeded",
@@ -286,7 +288,11 @@ impl Circuit {
                 ));
             }
             let (p, n) = e.terminals();
-            if !matches!(e,Element::MutualInductance{..}) && (p == n || p.0 >= self.nodes.len() || n.0 >= self.nodes.len()) {
+            // A validated SPICE junction tied entirely to reference ground has no
+            // matrix/RHS slots, but keeps its law, charge and observable identity.
+            // Do not generalize to nonground self-stamps: finite cancellation can erase a row.
+            let grounded_junction = matches!(e,Element::SpiceDiode{..}) && p.0 == 0 && n.0 == 0;
+            if !matches!(e,Element::MutualInductance{..}) && ((!grounded_junction && p == n) || p.0 >= self.nodes.len() || n.0 >= self.nodes.len()) {
                 return Err(SimError::invalid(format!(
                     "invalid terminals on {}",
                     e.id()

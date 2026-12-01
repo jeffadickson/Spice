@@ -75,7 +75,7 @@ pub fn transient_controlled(
         if h <= 0.0 {
             break;
         }
-        let accepted = if plan.has_nonlinear_devices() {
+        let accepted = if plan.has_nodal_nonlinearity() {
             crate::newton::solve_backward_euler_step(
                 plan,
                 solver,

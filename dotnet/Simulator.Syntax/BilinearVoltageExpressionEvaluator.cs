@@ -24,7 +24,7 @@ public static class BilinearVoltageExpressionEvaluator
         var parser=new SpiceParser(new CommonTokenStream(lexer));parser.RemoveErrorListeners();
         var deck=parser.deck();if(deck.statement().Length!=2)return Fail("unsupported_behavior_expression");
         var root=deck.statement(0).paramCard()?.assignment(0).value()?.expression();
-        if(deck.statement().Length!=2||root==null||root.Start.StartIndex!=prefix.Length||root.Stop.StopIndex!=prefix.Length+source.Text.Length-1)return Fail("unsupported_behavior_expression");
+        if(!GeneratedExpressionCoverage.CoversBody(root,source.Text,prefix.Length))return Fail("unsupported_behavior_expression");
         var terms=new Dictionary<string,AffineVoltageTerm>(StringComparer.OrdinalIgnoreCase);var offset=0d;var products=ImmutableArray.CreateBuilder<AffineVoltageProduct>();var visited=0;
         try{Visit(root,1,0);return new(new(new(offset,terms.Values.OrderBy(t=>t.Node.Text,StringComparer.OrdinalIgnoreCase).ToImmutableArray()),products.ToImmutable()),[]);}
         catch(BilinearFailure failure){return Fail(failure.Code);}

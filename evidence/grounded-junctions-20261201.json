@@ -1,0 +1,212 @@
+{
+  "tested_parent": "208295d00fd556db81f1f9834865514acd76e02d",
+  "coverage": {
+    "syntax": {
+      "lines_valid": 11777,
+      "branches_valid": 5470,
+      "branches_covered": 3135,
+      "lines_covered": 7795
+    },
+    "scope": "Separate scopes, not additive; CLI/PowerShell/nativeGPU code coverage not measured",
+    "managed": {
+      "lines_valid": 31240,
+      "branches_valid": 12355,
+      "branches_covered": 8375,
+      "lines_covered": 25173
+    },
+    "native_limits": "Named grounded_diode fixture only; native text parser and legacy transient show0covered lines in this run; other tests separately execute legacy boundary contracts. Stable native branch metrics unavailable.",
+    "native_branches": null,
+    "native_changed_files": [
+      {
+        "sha256": "f5ea0d1e7c35fa6592e7f73a1676df6a12688c202a53c522f47e400ff7c04d04",
+        "lines": {
+          "count": 206,
+          "covered": 62,
+          "percent": 30.097087378640776
+        },
+        "file": "src/circuit.rs"
+      },
+      {
+        "sha256": "43f9d91de0aa935d2867c457835d48c408c3192877a80a967693a412e3807fd1",
+        "lines": {
+          "count": 355,
+          "covered": 178,
+          "percent": 50.140845070422536
+        },
+        "file": "src/compile.rs"
+      },
+      {
+        "sha256": "71769859fef6e2766b85971cbbe6f3316a16af472e1c58245579381bc7340591",
+        "lines": {
+          "count": 429,
+          "covered": 267,
+          "percent": 62.23776223776224
+        },
+        "file": "src/configured.rs"
+      },
+      {
+        "sha256": "a74f7b595738ccd1907ed3f9bf37d489e210dd902ff4929fd3417fcdc299b7d1",
+        "lines": {
+          "count": 52,
+          "covered": 44,
+          "percent": 84.61538461538461
+        },
+        "file": "src/linear_dynamic.rs"
+      },
+      {
+        "sha256": "2407cedc5056b809b650f76190f013a526e4ca37f9a094ca7e9a6bfcffde30da",
+        "lines": {
+          "count": 1055,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "src/netlist.rs"
+      },
+      {
+        "sha256": "0f3449f8c966b940fb76d2d92e60bf58f54cb2d2fb4f85994915f6ecb14f953a",
+        "lines": {
+          "count": 80,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "src/transient.rs"
+      }
+    ]
+  },
+  "authored": {
+    "faer": [
+      "op:agreed",
+      "ac:agreed",
+      "tran:agreed"
+    ],
+    "intel": [
+      "op:agreed",
+      "ac:agreed",
+      "tran:agreed"
+    ],
+    "fixture": "examples/qualification/grounded-junction-rc.cir",
+    "note": "Authored fixture earns no original-deck gain"
+  },
+  "review": "Read-only source review found no important defects; docs corrected to describe retained linear route; reviewer did not execute tests",
+  "limits": [
+    "No additional original gains;36remain",
+    "Nonground self-junctions remain refused",
+    "Legacy transient and native parser code coverage unmeasured by named fixture",
+    "No general fuzz/Dafny/Linux/production/fullSPICE claim",
+    "Frozen4411 epoch unchanged"
+  ],
+  "references": {
+    "source_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "timing_note": "Fresh per-process RSpice timings retained in rspice/summary.json; no newly agreeing original or fair speedup ranking.",
+    "rspice": "Fresh selected three-original upstream comparisons pass0mismatches; full general console parity not inferred"
+  },
+  "raw_root": "E:\\Artifacts\\Spice-shorted-diode-20261201T024501Z",
+  "source_hashes": {
+    "dotnet/Simulator.Syntax/GeneratedExpressionCoverage.cs": "bd35148c768bc7f6c10b58a68bd9513b80139a0e78d54f49d64c9436375af69b",
+    "src/circuit.rs": "f5ea0d1e7c35fa6592e7f73a1676df6a12688c202a53c522f47e400ff7c04d04",
+    "examples/qualification/grounded-junction-rc.cir": "539ffd73a10ecfbaae30c83cadee1fbba520791371de2c43766f82652c748c4d",
+    "dotnet/Simulator.Frontend/OperatingPointBridge.cs": "431ba4da3907ac685ded2389d7ce1b9c11ae45d10132e383b2e7da2c263f8e7b",
+    "tests/overnight_survivors_20261101.rs": "f5bf83b91228cadf6d8872f93b1f36d930eb96d2700fd4b8952c11a93ae21db8",
+    "src/netlist.rs": "2407cedc5056b809b650f76190f013a526e4ca37f9a094ca7e9a6bfcffde30da",
+    "dotnet/Simulator.Frontend.Tests/ExpandedElementTests.cs": "eef6b652a62039d6b2ba4ab386cfb2c050a556dd837453f00a08a464e8835802",
+    "src/configured.rs": "71769859fef6e2766b85971cbbe6f3316a16af472e1c58245579381bc7340591",
+    "docs/grounded-junctions.sdoc": "7733f3154ad33802e5a21211993bbc2b4def004c2d1abc5d462c9e4910411bfc",
+    "dotnet/Simulator.Syntax/BilinearVoltageExpressionEvaluator.cs": "d85eedc83ae473d2309d92cca6920fee1a8cabb90ad386925d3e9d334b608133",
+    "dotnet/Simulator.Frontend.Tests/BridgeTests.cs": "13ee4b423277a055744bf8dc6298598d9f539df787542955ff3bcc33c069525f",
+    "docs/node-capacity.sdoc": "8ca0ca19d75ef96b9577faa052ec22e4a562606e53f2b811e3d9926799d631d0",
+    "tests/grounded_diode.rs": "4bca76d59143e72586fdf6acdc887655ea0a1817d95746d1c1ab246371827c4e",
+    "tests/overnight_survivors_20261029.rs": "c774e0f86a81e3f6280c68326e515a59209c35d0e7ed974f373aee5afe42e3a1",
+    "src/linear_dynamic.rs": "a74f7b595738ccd1907ed3f9bf37d489e210dd902ff4929fd3417fcdc299b7d1",
+    "src/compile.rs": "43f9d91de0aa935d2867c457835d48c408c3192877a80a967693a412e3807fd1",
+    "dotnet/Simulator.Syntax/AffineVoltageExpressionEvaluator.cs": "4889681746fcb4cf047cbc406bc78481063e6b005aadfabc6fecbb77d7dbf8b7",
+    "dotnet/Simulator.Frontend.Tests/GroundedDiodeTests.cs": "720da0883474cab6842138becbf63bca279a110b499d22273d8d171980ab3dce",
+    "dotnet/Simulator.Syntax.Tests/ExpressionWhitespaceTests.cs": "13df87b5d58a4ef28373d332259052645c0f470e4eae05c70e308b07d4c8063e",
+    "tests/expanded_elements.rs": "1a5273422dcdbc7738a3ac4412de6e9bcd19ba0220f5678dfe3a0fa5385ca800",
+    "src/transient.rs": "0f3449f8c966b940fb76d2d92e60bf58f54cb2d2fb4f85994915f6ecb14f953a"
+  },
+  "model_scope": "Only validated SpiceDiode p=n=ground0. Preserve law/current/charge identity; other shorts remain refused. Model presence remains for validation/DC/AC; only nodal effects select transient stepping.",
+  "element_scope": {
+    "maximum_elements": 2048,
+    "intel_unknowns": 256,
+    "note": "Separate preallocation matrix budget; historical1024element profile superseded",
+    "maximum_cpu_unknowns": 1535,
+    "maximum_nodes": 512
+  },
+  "tests": {
+    "syntax": {
+      "skip": 1,
+      "pass": 581,
+      "fail": 0
+    },
+    "native_ground": 5,
+    "sphinx": "Pinned9.1.0 warning-as-error HTML built",
+    "intel": "16routine tests and independent FP64 gate pass; authored real DC/AC/transient comparisons pass",
+    "strictdoc": {
+      "ids": 762,
+      "parents": 435,
+      "version": "0.30.4",
+      "documents": 174
+    },
+    "native_legacy": [
+      15,
+      14
+    ],
+    "red": {
+      "element_managed": "3fail",
+      "element_native": "1fail1pass",
+      "ground_native": "4fail",
+      "whitespace": "4fail3pass after correcting test API name",
+      "constant_conditionals": "2fail",
+      "ground_managed": "1fail6pass"
+    },
+    "native_property": {
+      "cases": 16,
+      "seed": "2026120104"
+    },
+    "mutation": {
+      "baseline": "47sbuild+7stest",
+      "missed": 0,
+      "candidate": "replace CompiledCircuit::has_nodal_nonlinearity -> bool with false",
+      "scope": "One explicitly selected predicate-return mutant; private snapshot/target, owned package cleaned before invocation. Not whole-project coverage.",
+      "selected": 1,
+      "caught": 1,
+      "tool": "cargo-mutants27.1.0"
+    },
+    "invariance_witness": {
+      "time_s": 1E-05,
+      "incorrect_grounded_nonlinear_route_volts": 9.900990099009902E-05,
+      "baseline_rc_volts": 4.975124378109454E-05,
+      "fix": "Preserve linear numerical route for nodally inactive ground junction; paired RC/analytical checks now pass"
+    },
+    "native_element": 2,
+    "frontend": {
+      "skip": 47,
+      "pass": 1455,
+      "fail": 0
+    }
+  },
+  "full_fifty": {
+    "unqualified": 5,
+    "elapsed_seconds": 643.6011723,
+    "refused": 31,
+    "state": "completed_with_results",
+    "remaining": 36,
+    "provenance_valid": true,
+    "agreed": 14,
+    "new_originals": 0,
+    "executed": 19
+  },
+  "next": {
+    "sensitivity": "Full576-column native diffpair population still open",
+    "bxpressn": "Now unsupported_expression after whitespace and constant-condition preparation fixes; further behavioral operators remain.",
+    "fourbitadder": "Now node_budget after ground admission and2048element profile; full original transient still not executed. Measure full composition cardinalities before further capacity changes.",
+    "diode": "Five stock-default numerical disagreements remain"
+  },
+  "tested_worktree_dirty": true,
+  "requirements": [
+    "REQ-GROUND-JUNCTION-001",
+    "REQ-GROUND-JUNCTION-002",
+    "REQ-GENERATED-EXPRESSION-001",
+    "REQ-EXPANDED-ELEMENTS-001"
+  ]
+}

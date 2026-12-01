@@ -5,6 +5,6 @@
 <g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">14 agreeing · 36 remaining · 19 execute</text>
 <rect x="24" y="92" width="660" height="30" rx="4" fill="#d7dfe8"/><rect x="24" y="92" width="184.8" height="30" rx="4" fill="#287c58"/>
 <rect x="208.8" y="92" width="66" height="30" fill="#d59d29"/>
-<text x="24" y="153" font-size="14">13 → 14 · original expression regression and all 118 checks execute</text>
+<text x="24" y="153" font-size="14">14 → 14 · grounded junction and expression fixes; later blockers remain</text>
 <text x="24" y="177" font-size="13">31 not executed · 5 numerical/unqualified results · inputs unchanged</text>
 <text x="24" y="201" font-size="12">Green: agrees · amber: executes but unqualified · gray: refused</text></g></svg>

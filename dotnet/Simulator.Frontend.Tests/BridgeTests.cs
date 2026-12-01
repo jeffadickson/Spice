@@ -61,7 +61,7 @@ public sealed class BridgeTests
     [InlineData(129,128,1024,128)]
     [InlineData(32,0,1024,128)]
     [InlineData(32,128,0,128)]
-    [InlineData(32,128,1025,128)]
+    [InlineData(32,128,2049,128)]
     [InlineData(32,128,1024,0)]
     [InlineData(32,128,1024,513)]
     public void Invalid_budget_contract_is_rejected(int depth,int instances,int elements,int nodes)

@@ -25,7 +25,7 @@ pub fn assemble(
     previous_rhs: &[f64],
     current_rhs: &[f64],
 ) -> SimResult<LinearStepSystem> {
-    if plan.has_nonlinear_devices() {
+    if plan.has_nodal_nonlinearity() {
         return Err(SimError::new(
             ErrorCode::Unsupported,
             "linear assembly cannot omit nonlinear devices",

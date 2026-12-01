@@ -1,3 +1,10 @@
+# Current replay:14agree,36remain — grounded junction and expression fixes
+
+Completed full50Faer643.601s:19execute,14agree,5unqualified,31refused.
+Zero new original gain. Grounded RC authoredOP/AC/TRAP agrees on Faer and Intel.
+Fourbitadder reaches node_budget; bxpressn reaches unsupported_expression.
+[Evidence](../evidence/grounded-junctions-20261201.json). Earlier checkpoints follow.
+
 # Current replay: 14 agree, 36 remain — one additional original runs
 
 The unchanged xpressn-1 original now agrees on all472mapped OP observables and

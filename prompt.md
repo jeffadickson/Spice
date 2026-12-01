@@ -1,3 +1,30 @@
+# Grounded junction/expression checkpoint — 2026-12-01
+
+Read docs/grounded-junctions.md/.sdoc and evidence/grounded-junctions-20261201.json.
+Validated ground-to-ground SpiceDiode now retains identity/laws/observables;
+other shorts still refuse. Fixed a real RC invariance defect: an inactive ground
+junction had changed first trap output49.751uV to99.010uV by selecting BE startup.
+Model presence remains for validation/DC/AC; nodal effects select timestep paths.
+Authored grounded RC OP/AC/TRAP agrees with fresh ngspice on Faer AND actualIntel.
+Surrounding expression whitespace preserves physical ranges; constant conditions
+reuse parameter semantics, excluding runtime references even in inactive branches.
+2048elements now admitted, with separate512node/1535CPUunknown preallocation guards;
+Intel remains256unknowns. Originalfourbitadder now node_budget; originalbxpressn
+now unsupported_expression. Neither completed: ZERO new original gains.
+Full50 completed643.601s, valid content provenance:14agree,19execute,5unqualified,
+31refused,36remaining.1455frontendpass47skip;581syntaxpass1skip;5groundnative,
+2elementnative,29legacyboundary checks pass;16Proptest seed2026120104. One selected
+cargo-mutants27.1 predicate-returnfalse mutant caught with intended active-model
+regression; not global score.174StrictDoc docs762IDs435parents and pinnedSphinx9.1
+HTML pass. Separate coverage scopes and unmeasured native branch/legacy/text/CLI/
+GPU areas documented.16routineIntel+FP64 pass; no speedup/fullGPU claims.
+NEXT measure full TTL model-composition node/element/branch counts in bounded
+private preparation before more capacity escalation. BJT composition creates
+multiple sensor/private nodes per device. Continue bxpressn unsupported expression
+using original ranges and pinnedRSpice source; do not count preprocessing alone.
+Original diffpair SENS576columns and5stock-default diode disagreements remain open.
+
+Prior checkpoints are historical.
 # Larger circuit/reporting checkpoint — 2026-12-01
 
 Read docs/node-capacity.md/.sdoc and evidence/node-capacity-20261201.json.

@@ -52,8 +52,13 @@ public static class AffineVoltageExpressionEvaluator
         var deck=parser.deck();
         if(deck.statement().Length!=2||deck.statement(0).paramCard()?.assignment().Length!=1)return Failure("unsupported_behavior_expression");
         var expression=deck.statement(0).paramCard().assignment(0).value()?.expression();
-        if(expression==null||expression.Start.StartIndex!=prefix.Length||expression.Stop.StopIndex!=prefix.Length+expressionText.Length-1)return Failure("unsupported_behavior_expression");
-        var positions=new DeckParser.PhysicalPositions(syntax.Text);
+        if(!GeneratedExpressionCoverage.CoversBody(expression,expressionText,prefix.Length))return Failure("unsupported_behavior_expression");
+        // Constant-only conditionals/functions share the established parameter semantics.
+        // Generated coverage is validated first; no extra source tokens may be folded away.
+        if(!HasVoltage(expression,true)){
+            var constant=ParameterEvaluator.EvaluateValue(catalog,environment,new(expressionText,syntax.Range));
+            if(constant.Value is {} scalar)return new(new(scalar,[]),[]);
+        }        var positions=new DeckParser.PhysicalPositions(syntax.Text);
         var visited=0;
         try
         {
@@ -110,12 +115,17 @@ public static class AffineVoltageExpressionEvaluator
                 _=>throw new AffineFailure("non_affine_behavior",Capture(node).Range)
             };
         }
-        bool HasVoltage(IParseTree node)
+        bool HasVoltage(IParseTree node,bool allRuntime=false)
         {
             var stack=new Stack<IParseTree>();stack.Push(node);
             while(stack.TryPop(out var child))
             {
                 if(child is SpiceParser.VoltageReferenceContext)return true;
+                if(allRuntime&&child is SpiceParser.ExpressionContext runtime){
+                    var name=runtime.identifier()?.GetText();
+                    if(name!=null&&runtime.LPAREN()!=null&&name.Equals("i",StringComparison.OrdinalIgnoreCase))return true;
+                    if(name!=null&&runtime.LPAREN()==null&&(name.Equals("time",StringComparison.OrdinalIgnoreCase)||name.Equals("temper",StringComparison.OrdinalIgnoreCase)||name.Equals("hertz",StringComparison.OrdinalIgnoreCase))&&ParameterEvaluator.EvaluateValue(catalog,environment,new(name,syntax.Range)).Value is null)return true;
+                }
                 if(currentReferences&&child is SpiceParser.ExpressionContext e&&e.identifier()?.GetText().Equals("i",StringComparison.OrdinalIgnoreCase)==true&&e.LPAREN()!=null)return true;
                 for(var i=0;i<child.ChildCount;i++)stack.Push(child.GetChild(i));
             }

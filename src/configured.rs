@@ -343,7 +343,7 @@ pub fn run_observed(
     // The qualified behavioral-voltage subset has algebraic constitutive rows
     // and no hidden device charge. Do not infer this for arbitrary nonlinear
     // devices merely because their linear charge matrix happens to be empty.
-    let memoryless_output=!has_linear_storage && (!plan.has_nonlinear_devices() ||
+    let memoryless_output=!has_linear_storage && (!plan.has_nodal_nonlinearity() ||
         plan.circuit.elements.iter().all(|e|matches!(e,
             crate::circuit::Element::Resistor{..}|crate::circuit::Element::Voltage{..}|
             crate::circuit::Element::Current{..}|crate::circuit::Element::BehavioralVoltage{..})));
@@ -431,7 +431,7 @@ pub fn run_observed(
         let h = next - time;
         let new_rhs = sources.rhs(next)?;
         let trial_method = if restart && options.method == Method::Trapezoidal
-            && (plan.has_nonlinear_devices() || options.linear_trapezoidal_restarts && has_linear_storage) {
+            && (plan.has_nodal_nonlinearity() || options.linear_trapezoidal_restarts && has_linear_storage) {
             Method::BackwardEuler
         } else { options.method };
         let linear_trial_stepper=if trial_method!=options.method {&mut restart_stepper}else{&mut stepper};
@@ -448,7 +448,7 @@ pub fn run_observed(
                             if matches!(error.code,ErrorCode::NumericalFailure|ErrorCode::SingularMatrix) && h>adaptive.min_step_s
                                 && time+(h/2.).max(adaptive.min_step_s)<next {
                                 rejected+=1;
-                                if plan.has_nonlinear_devices(){failed_nonlinear_trials+=1;}
+                                if plan.has_nodal_nonlinearity(){failed_nonlinear_trials+=1;}
                                 proposed=(h/2.).max(adaptive.min_step_s);
                                 tracing::debug!(time_s=time,step_s=h,next_step_s=proposed,reason=%error,"adaptive_newton_trial_rejected");
                                 continue 'intervals;
@@ -477,7 +477,7 @@ pub fn run_observed(
                 if options.raw_residual_inf_tolerance.is_some(){trial_result!(trial)}else{trial?}
             }};
         }
-        let (coarse, _coarse_solves) = if plan.has_nonlinear_devices() {
+        let (coarse, _coarse_solves) = if plan.has_nodal_nonlinearity() {
             let (values, report) = nonlinear_trial!(&state,h,&new_rhs,&old_rhs);
             (values, report.linear_solves)
         } else {
@@ -496,7 +496,7 @@ pub fn run_observed(
                 ));
             }
             let mid_rhs = sources.rhs(mid)?;
-            let (half, _half_solves) = if plan.has_nonlinear_devices() {
+            let (half, _half_solves) = if plan.has_nodal_nonlinearity() {
                 let (values, report) = nonlinear_trial!(&state,h/2.,&mid_rhs,&old_rhs);
                 (values, report.linear_solves)
             } else {
@@ -505,7 +505,7 @@ pub fn run_observed(
                     0,
                 )
             };
-            let (fine, _fine_solves) = if plan.has_nonlinear_devices() {
+            let (fine, _fine_solves) = if plan.has_nodal_nonlinearity() {
                 let (values, report) = nonlinear_trial!(&half,next-mid,&new_rhs,&mid_rhs);
                 (values, report.linear_solves)
             } else {
@@ -520,7 +520,7 @@ pub fn run_observed(
                 2
             };
             let mut error = if restart && trial_method==Method::BackwardEuler && options.method==Method::Trapezoidal {
-                if plan.has_nonlinear_devices() {adaptive.restart_error(plan,&coarse,&fine,order)?}
+                if plan.has_nodal_nonlinearity() {adaptive.restart_error(plan,&coarse,&fine,order)?}
                 else {adaptive.linear_restart_error(plan,&coarse,&fine,order)?}
             } else {adaptive.error(plan, &coarse, &fine, order)?};
             if memoryless_output {
@@ -563,7 +563,7 @@ pub fn run_observed(
             && options.method == Method::Trapezoidal {
             if let Some(mid) = &accepted_midpoint { backward_euler_restarts.push(mid.time_s); }
             backward_euler_restarts.push(next);
-            tracing::debug!(time_s=time,end_s=next,midpoint=accepted_midpoint.is_some(),nonlinear=plan.has_nonlinear_devices(),"trapezoidal_history_restarted");
+            tracing::debug!(time_s=time,end_s=next,midpoint=accepted_midpoint.is_some(),nonlinear=plan.has_nodal_nonlinearity(),"trapezoidal_history_restarted");
         }
         if accepted_midpoint.is_some() { midpoint_count += 1; }
         midpoint_history.push(accepted_midpoint);

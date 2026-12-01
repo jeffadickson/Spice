@@ -138,15 +138,25 @@ impl CompiledCircuit {
     }
     /// Nonlinear device presence selects Newton operating-point solving.
     pub fn has_nonlinear_devices(&self) -> bool {
-        !self.diodes.is_empty()
-            || !self.behaviors.is_empty()
+        !self.diodes.is_empty() || self.has_other_nonlinear_devices()
+    }
+
+    /// Only nodal nonlinearities require nonlinear timestep/history algorithms.
+    /// Ground-to-ground junctions retain model validation and observables but
+    /// have no matrix/RHS slots; their presence must not change an RC integrator.
+    pub(crate) fn has_nodal_nonlinearity(&self) -> bool {
+        self.diodes.iter().any(|d|d.p.0 != 0 || d.n.0 != 0)
+            || self.has_other_nonlinear_devices()
+    }
+
+    fn has_other_nonlinear_devices(&self) -> bool {
+        !self.behaviors.is_empty()
             || !self.resistances.is_empty()
             || !self.scaled_currents.is_empty()
             || !self.switches.is_empty()
             || !self.mos1.is_empty()
             || !self.bsim330.is_empty() || !self.bsim482.is_empty()
     }
-
     pub(crate) fn require_dynamic_native_models(&self) -> SimResult<()> {
         if !self.bsim482.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is DC-only; charge/history unavailable"));}
         if self
@@ -214,6 +224,10 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
         })
         .collect();
     let dimension = circuit.nodes.len() - 1 + branches.len();
+    // Additional element capacity must not expand the independently qualified matrix envelope.
+    if dimension > crate::linalg::MAX_LINEAR_UNKNOWNS {
+        return Err(SimError::new(crate::error::ErrorCode::ResourceExhausted,"compiled matrix dimension limit exceeded"));
+    }
     let mut a = SparseAccumulator::new(dimension)?;
     let mut charge = SparseAccumulator::new(dimension)?;
     let mut rhs = vec![0.; dimension];

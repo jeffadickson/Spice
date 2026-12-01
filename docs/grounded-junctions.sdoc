@@ -1,0 +1,84 @@
+[DOCUMENT]
+TITLE: Grounded junction and generated expression contracts
+
+[REQUIREMENT]
+UID: REQ-GROUND-JUNCTION-001
+STATUS: Draft
+TITLE: Retain a validated junction tied to reference ground
+STATEMENT: >>>
+Requested preparation and native validation shall admit the SPICE diode profile
+with both terminals at ground0, retaining its model, identity and observables.
+Model/index/cardinality/analysis validation shall remain. Nonground self-connected
+junctions and other formerly rejected shorted-device profiles shall remain refused.
+<<<
+COMMENT: >>>
+Implementation: OperatingPointBridge diode binding, Circuit::validate. Verification:
+GroundedDiodeTests and tests/grounded_diode.rs. Ground terminals own no matrix slots;
+nonground cancellation qualification remains open. No device is silently dropped.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-STATE-003
+
+[REQUIREMENT]
+UID: REQ-GROUND-JUNCTION-002
+STATUS: Draft
+TITLE: Distinguish model presence from nodal nonlinearity
+STATEMENT: >>>
+A ground-only junction shall preserve validation/DC/AC/observable model presence
+but shall not change otherwise linear transient stepping or history. Other active
+junction polarities and nonlinear model families shall retain their numerical
+routes. Verification shall compare DC, AC and trapezoidal RC ramp trajectories,
+zero grounded-junction currents and a separately analytical ramp reference.
+<<<
+COMMENT: >>>
+A regression exposed first-step49.751uV versus99.010uV when a ground-only device
+unnecessarily selected nonlinear BE startup. CompiledCircuit nodal classification
+now retains the existing linear route. Sixteen Proptest cases use seed2026120104.
+No formal/Dafny or universal nonlinear equivalence claim is made.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-005
+
+[REQUIREMENT]
+UID: REQ-GENERATED-EXPRESSION-001
+STATUS: Draft
+TITLE: Consume padded expressions without losing physical ranges
+STATEMENT: >>>
+Affine voltage/current and bilinear adapters shall accept surrounding whitespace
+when the generated AST consumes the entire semantic body, while retaining the
+unchanged source body for physical ranges and rejecting unconsumed nonwhite text.
+Constant-only conditions/functions shall reuse parameter evaluation after coverage
+validation. Runtime probes or unbound time/frequency/temperature references, even
+in inactive branches, shall not be folded into the bounded affine profile.
+<<<
+COMMENT: >>>
+Implementation: GeneratedExpressionCoverage, AffineVoltageExpressionEvaluator and
+BilinearVoltageExpressionEvaluator. ExpressionWhitespaceTests check offsets,
+malformed tails and constant conditionals; RuntimeFunctionTests retain exclusions.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-004
+
+[REQUIREMENT]
+UID: REQ-EXPANDED-ELEMENTS-001
+STATUS: Draft
+TITLE: Enforce independent element and matrix budgets
+STATEMENT: >>>
+The managed/native/text circuit envelope shall admit up to2048elements. The
+512-node and1535-unknown CPU limits shall remain independent. Managed preparation
+and native compilation shall reject excessive joint node/branch unknown count
+before publishing a request or allocating matrices/RHS respectively. Existing
+source, analysis and Intel256-unknown limits shall remain unchanged.
+<<<
+COMMENT: >>>
+The original TTL deck reached element_budget after ground-diode admission.
+ExpandedElementTests and tests/expanded_elements.rs isolate cardinalities from
+node count and check classified matrix refusal. Larger or unfinished originals
+are not numerical agreement. This supersedes the prior1024element envelope only.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-STATE-003
