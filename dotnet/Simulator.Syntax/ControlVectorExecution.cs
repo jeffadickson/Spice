@@ -39,7 +39,9 @@ public readonly record struct ControlComplexValue(double Real,double Imag);
 public static partial class ControlVectorExecution
 {
     private const int VectorLimit = 4096;
-    private const int LoopLimit = 64;
+    // Physical reports may carry both voltage and current vectors for larger circuits.
+    private const int InputLimit = 1024;
+    private const int LoopLimit = 256;
     [GeneratedRegex("^\u0022(?<prefix>[A-Za-z_0-9]+)\\{\\$(?<variable>[A-Za-z_][A-Za-z_0-9]*)\\}(?<suffix>[A-Za-z_0-9]*)\u0022$", RegexOptions.CultureInvariant)]
     private static partial Regex LoopTemplate();
     [GeneratedRegex(@"\bv\(\$(?<name>[A-Za-z_][A-Za-z_0-9]*)\)", RegexOptions.CultureInvariant|RegexOptions.IgnoreCase)]
@@ -68,7 +70,7 @@ public static partial class ControlVectorExecution
         IReadOnlyDictionary<string,double[]> inputs,bool activateAtAnalysis,IReadOnlyDictionary<string,double>? constants,
         IReadOnlyDictionary<string,double[]>? sourceParameters)
     {
-        if(inputs.Count>256)throw new InvalidDataException("control_execution_budget");
+        if(inputs.Count>InputLimit)throw new InvalidDataException("control_execution_budget");
         var converted=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase);
         foreach(var (name,vector) in inputs)
         {
@@ -86,7 +88,7 @@ public static partial class ControlVectorExecution
         IReadOnlyDictionary<string,Complex[]> inputs,IReadOnlyDictionary<string,double>? constants=null)
         =>ExecuteCore(commands,CopyInputs(inputs),false,constants,true,null);
 
-    /// <summary>Activates the matching immutable plot at each original analysis source offset. At most 128 plots and 1048576 complex cells are admitted.</summary>
+    /// <summary>Activates the matching immutable plot at each original analysis source offset. At most 128 plots, 1024 vectors per plot and 1048576 complex cells are admitted.</summary>
     public static ComplexControlVectorReport ExecutePlots(IEnumerable<ControlCommandSyntax> commands,
         IReadOnlyDictionary<int,IReadOnlyDictionary<string,Complex[]>> plots,IReadOnlyDictionary<string,double>? constants=null)
     {
@@ -96,7 +98,7 @@ public static partial class ControlVectorExecution
         var snapshots=new Dictionary<int,IReadOnlyDictionary<string,Complex[]>>();
         foreach(var (offset,plot) in plots)
         {
-            if(offset<0||plot is null||plot.Count>256)throw new InvalidDataException("control_plot_budget");
+            if(offset<0||plot is null||plot.Count>InputLimit)throw new InvalidDataException("control_plot_budget");
             foreach(var vector in plot.Values){Validate(vector,true);cells+=vector.Length;}
             if(cells>1_048_576)throw new InvalidDataException("control_plot_budget");
             snapshots.Add(offset,CopyInputs(plot));
@@ -106,7 +108,7 @@ public static partial class ControlVectorExecution
 
     private static Dictionary<string,Complex[]> CopyInputs(IReadOnlyDictionary<string,Complex[]> inputs)
     {
-        if(inputs.Count>256)throw new InvalidDataException("control_execution_budget");
+        if(inputs.Count>InputLimit)throw new InvalidDataException("control_execution_budget");
         var result=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase);
         foreach(var (name,vector) in inputs)
         {
@@ -122,7 +124,7 @@ public static partial class ControlVectorExecution
     {
         var inputs=initialInputs;
         var program = commands.Take(257).ToArray();
-        if (program.Length > 256 || inputs.Count + (constants?.Count??0) + (sourceParameters?.Count??0) > 256)
+        if (program.Length > 256 || inputs.Count + (constants?.Count??0) + (sourceParameters?.Count??0) > InputLimit)
             throw new InvalidDataException("control_execution_budget");
         var values = new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase);
         var globalValues=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase);

@@ -1,3 +1,4 @@
+use crate::linalg::MAX_LINEAR_UNKNOWNS;
 use crate::{
     error::{SimError, SimResult},
     linalg::Matrix,
@@ -14,7 +15,7 @@ pub(crate) struct SparseAccumulator {
 impl SparseAccumulator {
     pub(crate) fn new(n: usize) -> SimResult<Self> {
         // Validate the bounded profile without allocating a discarded dense matrix.
-        if !(1..=256).contains(&n) {
+        if !(1..=MAX_LINEAR_UNKNOWNS).contains(&n) {
             return Err(SimError::invalid("invalid sparse accumulator dimension"));
         }
         Ok(Self {
@@ -59,7 +60,7 @@ pub struct CscPattern {
 impl CscPattern {
     /// Validates the canonical shape before any adapter receives it.
     pub fn new(n: usize, col_ptr: Vec<usize>, rows: Vec<usize>) -> SimResult<Self> {
-        if !(1..=256).contains(&n)
+        if !(1..=MAX_LINEAR_UNKNOWNS).contains(&n)
             || col_ptr.len() != n + 1
             || rows.len() > n * n
             || col_ptr.first() != Some(&0)
@@ -164,7 +165,7 @@ impl CscMatrix {
         Ok(Self { pattern, values })
     }
     pub fn from_dense(a: &Matrix) -> SimResult<Self> {
-        a.validate(&vec![0.0; a.n.min(256)])?;
+        a.validate(&vec![0.0; a.n.min(MAX_LINEAR_UNKNOWNS)])?;
         let mut pointers = vec![0];
         let mut rows = Vec::new();
         let mut values = Vec::new();

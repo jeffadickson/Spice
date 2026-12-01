@@ -100,7 +100,7 @@ fn sparse_provider_identity_matches_its_public_capability_descriptor() {
 #[test]
 fn node_and_element_resource_limits_are_independent() {
     let circuit = Circuit {
-        nodes: (0..129).map(|n| n.to_string()).collect(),
+        nodes: (0..513).map(|n| n.to_string()).collect(),
         elements: vec![Element::Resistor {
             id: "R1".into(),
             p: NodeId(1),

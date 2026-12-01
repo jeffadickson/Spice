@@ -1,6 +1,6 @@
 use crate::{
     api::{AcSourcePhasor, Analysis, Request},
-    circuit::{Circuit, Element},
+    circuit::{Circuit, Element, MAX_CIRCUIT_NODES},
     error::{ErrorCode, SimError, SimResult},
     ids::NodeId,
     quantity::spice_scalar,
@@ -192,7 +192,7 @@ pub fn parse(text: &str) -> SimResult<Circuit> {
             },
             _ => unreachable!(),
         });
-        if circuit.elements.len() > 1024 || circuit.nodes.len() > 128 {
+        if circuit.elements.len() > 1024 || circuit.nodes.len() > MAX_CIRCUIT_NODES {
             return Err(SimError::new(
                 ErrorCode::ResourceExhausted,
                 "netlist circuit limit exceeded",

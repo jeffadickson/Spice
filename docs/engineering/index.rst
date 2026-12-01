@@ -27,3 +27,4 @@ StrictDoc remains authoritative; Sphinx is an engineering/API projection.
 * :download:`Parsed corpus capability inventory <requirements/capability-inventory.sdoc>`
 * :download:`Declaration catalog <requirements/declaration-catalog.sdoc>`
 * :download:`Generated frontend operating-point bridge <requirements/simulation-bridge.sdoc>`
+* :download:`Larger circuit-node and reporting envelope <requirements/node-capacity.sdoc>`

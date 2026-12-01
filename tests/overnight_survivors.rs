@@ -178,7 +178,7 @@ fn fixed_policy_bounds_accept_the_limit_and_reject_either_invalid_side() {
         .is_ok()
     );
     assert!(Matrix::zeros(0).is_err());
-    assert!(Matrix::zeros(257).is_err());
+    assert!(Matrix::zeros(1536).is_err());
     assert_eq!(Matrix::zeros(256).unwrap().values.len(), 65536);
     let invalid = circuit_simulator::newton::NewtonOptions {
         relative_tolerance: 0.,
@@ -266,7 +266,7 @@ fn artifact_marker_bound_precedes_json_whitespace_acceptance() {
 #[test]
 fn parser_stops_at_its_resource_boundary_before_later_bad_records() {
     let mut text = "title\n".to_owned();
-    for i in 0..128 {
+    for i in 0..512 {
         text.push_str(&format!("R{i} n{i} 0 1k\n"));
     }
     text.push_str("Qunsupported a b c model\n");

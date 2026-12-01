@@ -1,3 +1,4 @@
+use crate::linalg::MAX_LINEAR_UNKNOWNS;
 use crate::{
     error::{ErrorCode, SimError, SimResult},
     linalg::{BackendCapabilities, LinearSolver, Matrix},
@@ -347,7 +348,7 @@ impl LinearSolver for FaerSparseLu {
         BackendCapabilities {
             id: self.name(),
             placement: "cpu",
-            max_unknowns: 256,
+            max_unknowns: MAX_LINEAR_UNKNOWNS,
             sparse: true,
             gpu: false,
             complex: true,

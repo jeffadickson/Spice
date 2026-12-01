@@ -1,0 +1,70 @@
+[DOCUMENT]
+TITLE: Bounded larger circuit-node envelope
+
+[REQUIREMENT]
+UID: REQ-NODE-CAP-001
+STATUS: Draft
+TITLE: Admit up to 512 declared nodes consistently
+STATEMENT: >>>
+The generated managed circuit preparation, structured native circuit validation
+and native text adapter shall admit at most 512 total nodes including ground.
+The 512-node boundary shall be inclusive and a 513th node shall cause classified
+resource refusal before compilation. Caller-selected smaller managed budgets
+shall continue to be enforced atomically. The 1024-element, source override,
+AC phasor and time/point limits shall remain independent and unchanged. CPU matrix/CSC assembly and capability
+limits shall consistently admit up to 1535 unknowns. The existing Intel
+256-unknown profile shall remain explicit and reject larger systems before
+native dispatch, without a CPU fallback.
+<<<
+COMMENT: >>>
+Implementation: BridgeLimits/OperatingPointBridge, circuit::MAX_CIRCUIT_NODES and
+netlist early allocation guard. Tests: NodeCapacityTests, tests/node_capacity.rs
+and legacy independent node/element budget regression. Scope expansion is not
+permission to silently expand other limits or call unsupported models implemented.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-STATE-003
+
+[REQUIREMENT]
+UID: QUAL-NODE-CAP-001
+STATUS: Draft
+TITLE: Qualify physical results beyond the previous node bound
+STATEMENT: >>>
+Larger admitted circuits shall preserve all declared node identities and mapped
+physical results. Verification shall include analytical 512-node resistor ladders
+on independent CPU providers and seeded varying-node tests. Original-deck gains
+shall require unchanged original inputs, requested analyses and complete mapped
+observables against stock ngspice within established bounds; control reporting,
+unsupported physics and unavailable GPU scope shall remain explicit.
+<<<
+COMMENT: >>>
+No universal large-circuit nonlinear/transient convergence or speedup claim follows
+from finite OP tests. Evidence: evidence/node-capacity-20261201.json when available.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-005
+
+[REQUIREMENT]
+UID: REQ-NODE-CAP-002
+STATUS: Draft
+TITLE: Execute larger physical reporting contexts without omitting checks
+STATEMENT: >>>
+Control reporting shall admit up to 1024 borrowed input vectors, including
+immutable plot snapshots, and up to 256 finite nonnegative integer foreach items. All admitted
+items shall execute in order without mutating caller data. A 1025th input or
+257th loop item shall refuse explicitly. Existing 4096-element vector,
+256-command program, 4096 executed-command, 128-plot and 1048576 plot-cell bounds
+shall remain independently enforced. Increasing circuit admission shall not turn
+reporting-budget exhaustion into numerical agreement or silently omit checks.
+<<<
+COMMENT: >>>
+Tests: LargerControlReportTests and ControlReportCapacityProperties (32 FsCheck
+cases, replay 8131,2026120103). The original xpressn-1 control program requires
+118 comparisons and carries additional physical branch vectors. Its execution
+must be verified, separately from ordinary operating-point grid comparison.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-004

@@ -43,7 +43,7 @@ public sealed class RequestedForeachTests
     }
 
     [Theory]
-    [InlineData("let tests=vector(65)\nforeach n $&tests\nend","control_loop_items")]
+    [InlineData("let tests=vector(257)\nforeach n $&tests\nend","control_loop_items")]
     [InlineData("let tests=vector(1)\nforeach n $&tests\nset target=\"missing{$n}\"\nif v($target) > 0\nend\nend","unknown_control_vector:v(missing0)")]
     public void Bounds_and_missing_observables_fail_the_report_atomically(string commands,string code)
     {

@@ -2,6 +2,8 @@ use crate::{
     error::{ErrorCode, SimError, SimResult},
     sparse::CscMatrix,
 };
+/// Maximum CPU system dimension: 511 node voltages plus at most 1024 branch currents.
+pub const MAX_LINEAR_UNKNOWNS: usize = 1535;
 /// Row-major binary64 reference matrix, limited before dense allocation.
 #[derive(Debug, Clone)]
 pub struct Matrix {
@@ -10,8 +12,8 @@ pub struct Matrix {
 }
 impl Matrix {
     pub fn zeros(n: usize) -> SimResult<Self> {
-        if n == 0 || n > 256 {
-            return Err(SimError::invalid("matrix dimension must be 1..256"));
+        if n == 0 || n > MAX_LINEAR_UNKNOWNS {
+            return Err(SimError::invalid("matrix dimension exceeds the bounded CPU envelope"));
         }
         Ok(Self {
             n,
@@ -26,7 +28,7 @@ impl Matrix {
     }
     pub fn validate(&self, rhs: &[f64]) -> SimResult<()> {
         if self.n == 0
-            || self.n > 256
+            || self.n > MAX_LINEAR_UNKNOWNS
             || self.values.len() != self.n * self.n
             || rhs.len() != self.n
         {
@@ -86,8 +88,8 @@ pub trait LinearSolver: Send + Sync {
         imag: &Matrix,
         rhs: &[num_complex::Complex64],
     ) -> SimResult<Vec<num_complex::Complex64>> {
-        real.validate(&vec![0.; real.n.min(256)])?;
-        imag.validate(&vec![0.; imag.n.min(256)])?;
+        real.validate(&vec![0.; real.n.min(MAX_LINEAR_UNKNOWNS)])?;
+        imag.validate(&vec![0.; imag.n.min(MAX_LINEAR_UNKNOWNS)])?;
         if real.n != imag.n {
             return Err(SimError::invalid("complex matrix dimensions differ"));
         }
@@ -108,7 +110,7 @@ pub trait LinearSolver: Send + Sync {
         BackendCapabilities {
             id: self.name(),
             placement: "cpu",
-            max_unknowns: 256,
+            max_unknowns: MAX_LINEAR_UNKNOWNS,
             sparse: false,
             gpu: false,
             complex: false,
@@ -203,7 +205,7 @@ impl PreparedReal {
         matrix: Matrix,
         solve: impl Fn(&[f64]) -> SimResult<Vec<f64>> + 'static,
     ) -> SimResult<Self> {
-        matrix.validate(&vec![0.0; matrix.n.min(256)])?;
+        matrix.validate(&vec![0.0; matrix.n.min(MAX_LINEAR_UNKNOWNS)])?;
         Ok(Self {
             matrix,
             solve: Box::new(solve),

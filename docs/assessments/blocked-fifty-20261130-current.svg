@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
-<title id="title">Additional fifty original decks: thirteen agree</title>
-<desc id="desc">December1:18execute,13agree,5unqualified,32requested refusals,37remaining. Individual requested analyses only.</desc>
+<title id="title">Additional fifty original decks: fourteen agree</title>
+<desc id="desc">December1:19execute,14agree,5unqualified,31notexecuted,36remaining. Individual requested analyses only.</desc>
 <rect width="720" height="220" fill="#f5f7fa"/>
-<g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">13 agreeing · 37 remaining · 18 execute</text>
-<rect x="24" y="92" width="660" height="30" rx="4" fill="#d7dfe8"/><rect x="24" y="92" width="171.6" height="30" rx="4" fill="#287c58"/>
-<rect x="195.6" y="92" width="66" height="30" fill="#d59d29"/>
-<text x="24" y="153" font-size="14">13 → 13 · requested TF executes; SENS still blocks diffpair</text>
-<text x="24" y="177" font-size="13">32 requested refusals · 5 numerical/unqualified results · no projection</text>
+<g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">14 agreeing · 36 remaining · 19 execute</text>
+<rect x="24" y="92" width="660" height="30" rx="4" fill="#d7dfe8"/><rect x="24" y="92" width="184.8" height="30" rx="4" fill="#287c58"/>
+<rect x="208.8" y="92" width="66" height="30" fill="#d59d29"/>
+<text x="24" y="153" font-size="14">13 → 14 · original expression regression and all 118 checks execute</text>
+<text x="24" y="177" font-size="13">31 not executed · 5 numerical/unqualified results · inputs unchanged</text>
 <text x="24" y="201" font-size="12">Green: agrees · amber: executes but unqualified · gray: refused</text></g></svg>

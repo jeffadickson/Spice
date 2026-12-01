@@ -1,0 +1,290 @@
+{
+  "date_utc": "2026-11-30T18:17:02.9839885-08:00",
+  "tested_parent": "6fc128dc54e0a64064822d0e2d19eac4837ddb54",
+  "tested_worktree_dirty": true,
+  "source_hashes": {
+    "src/netlist.rs": "9eb4707577591ac63608666c5bf037d592d057434d8131946c95ff1f8fc3dcca",
+    "src/backend.rs": "e90b8f898d5cd6dff0a9dce316db711d95d1738f7e829360a182f95f4ccdc5bd",
+    "dotnet/Simulator.Frontend/OperatingPointBridge.cs": "745df346d9485f0b26c2034ac13c699bdbe2bd4b3cd40e892b4721d0cab3696f",
+    "tests/overnight_survivors_20261101.rs": "ff2a025823cc3bb7aebb023783cff8228e8f58e0ced0544a2865008972d3d692",
+    "src/backend_faer.rs": "c282eac0de5b3c0ffddf10f19b0e17f7ce22fad193d32f90c4312d8e215bebaa",
+    "dotnet/Simulator.Frontend.Tests/BridgeTests.cs": "9f2dfb3c653f36bb8228cd06b0908401d2bcf9c8b038c258ac9b7240b32e4e79",
+    "src/backend_intel.rs": "866c1a75f52d0cb80f4c8bc2fdcfe6837d4642c910ad2b87bdec37458bf79e21",
+    "dotnet/Simulator.Syntax.Tests/LargerControlReportTests.cs": "f19db06eba3c73d499ff8e67aef571b76852e50ef438af383e87f062551ae28a",
+    "src/linalg.rs": "ce9d4a641d5dde4bfd2233586c6eda8fa841396c3a4d5d52080156ba7e4e350c",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "6d239e4be1e6fe41c67b62e88af4c5897cde277c41fe6afe021fe77bca9b432f",
+    "dotnet/Simulator.Frontend.Tests/NodeCapacityTests.cs": "8beb60c3763b76f2a401f70b050f16cfb9de287427e7eedbaaf2e661990595a7",
+    "tests/overnight_survivors.rs": "183b63476765390a913ae0dde61eee218464c30813b0f8715cd4aaaf68099f69",
+    "docs/engineering/scope.rst": "bcdeed1535d91be1d76670da841d29d4a47523f4366a7e4ecd0ed01deead3fc0",
+    "src/circuit.rs": "a5053f182c40c8ad6370747d5eb55dc79237f3df762a8f1c71f84c9e51c52e6b",
+    "src/sparse.rs": "500626190f9a57440b96b503addb62d0d8dfafa9ca95cb18495e0e86b17ca31c",
+    "docs/node-capacity.sdoc": "172a85d44efbedb103407e450623604efa524c1c59027ce15fea9f12ceb80546",
+    "dotnet/Simulator.Frontend.Tests/RequestedForeachTests.cs": "45ddb5f0a7718d7201608fcd55b6b2ccf94d6a337f36f2459c9e493fcd92efe3",
+    "dotnet/Simulator.Frontend.Tests/ControlReportCapacityProperties.cs": "13927290d9954385797ce1e0bc0b1ca0a40471fa6e63370536123c8265bd8d7c",
+    "docs/engineering/index.rst": "334065bafd209a5cbaba61a5053be298c04827cdd6d40d3f49c6d0f30a3dd5ea",
+    "tests/node_capacity.rs": "bb62e4c3a844ae1662a2e9c85fe2bd1980a995d1ad45d318ad3c59511494869e"
+  },
+  "raw_root": "E:\\Artifacts\\Spice-node-capacity-20261201T014900Z",
+  "requirements": [
+    "REQ-NODE-CAP-001",
+    "QUAL-NODE-CAP-001",
+    "REQ-NODE-CAP-002"
+  ],
+  "limits": {
+    "plots_unchanged": 128,
+    "intel_unknowns_unchanged": 256,
+    "report_input_vectors": 1024,
+    "elements_unchanged": 1024,
+    "executed_commands_unchanged": 4096,
+    "foreach_items": 256,
+    "program_commands_unchanged": 256,
+    "aggregate_plot_cells_unchanged": 1048576,
+    "declared_nodes_including_ground": 512,
+    "vector_length_unchanged": 4096,
+    "cpu_unknowns": 1535
+  },
+  "full_fifty": {
+    "executed": 19,
+    "remaining": 36,
+    "executed_unqualified": 5,
+    "provenance_valid": true,
+    "note": "One new original; 31 not-executed includes classified preparation/control refusals, not a numerical pass",
+    "requested_not_executed": 31,
+    "state": "completed_with_results",
+    "elapsed_seconds": 396.7080667,
+    "new_originals": 1,
+    "agreed": 14,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 50,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 24,
+        "refused": 25,
+        "unknown": 1
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 19,
+        "refused": 31,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 14,
+        "refused": 5,
+        "unknown": 31
+      }
+    ]
+  },
+  "new_original": {
+    "requested": "op",
+    "backend": "faer",
+    "physical_observables": 472,
+    "control_exit_code": 0,
+    "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+    "control_reporting": "executed",
+    "control_checks": 118,
+    "control_failures": 0,
+    "rspice": "Fresh upstream comparison, zero mismatches; this is not general console-language parity",
+    "ngspice": "Fresh unchanged original controls and all mapped OP values",
+    "sha256": "00b1f5d3d029bb3bfb0f03606e69c23f8d6b65d9199a182705cbcccf129e588e"
+  },
+  "tests": {
+    "native_legacy_note": "Use green-envelope-final.log for actual per-binary counts; no aggregate total inferred",
+    "native_proptest": {
+      "cases": 16,
+      "seed": "2026120102"
+    },
+    "syntax": {
+      "skipped": 1,
+      "passed": 572,
+      "failed": 0
+    },
+    "red_to_green": {
+      "native_matrix": "2pass/2fail after raising only node envelope; minimized witness257",
+      "reporting": "7fail/2pass at old reporting limits",
+      "managed_node": "4fail/2pass at old envelope",
+      "native_corrected": "3fail/1pass at old envelope"
+    },
+    "explicit_fault": {
+      "scope": "Private managed513guard mutation; intended Limits_above_native_contract test fails; not a Stryker score",
+      "fault_passed": 5,
+      "restored_passed": 6,
+      "baseline_passed": 6,
+      "fault_failed": 1,
+      "source_restored": true
+    },
+    "native_legacy_regression_counts": [
+      20,
+      15,
+      14
+    ],
+    "stryker": {
+      "viable": 0,
+      "filter_ignored": 4156,
+      "reason": "Stryker safe-mode compile rollback: CS0150 goto case constant instrumentation, CS0165 pattern local definite assignment; intended guard could not be qualified",
+      "note": "Compile-error and excluded candidates are not kills or covered mutants",
+      "score": null,
+      "compile_error": 3556,
+      "version": "5.0.0"
+    },
+    "frontend": {
+      "skipped": 47,
+      "passed": 1445,
+      "failed": 0
+    },
+    "fscheck": {
+      "cases": 32,
+      "replay": "8131,2026120103"
+    },
+    "native_node_contracts": 8
+  },
+  "coverage": {
+    "limits": "Separate scopes, not additive; native branches unsupported by stable instrumentation; CLI/PowerShell/nativeGPU coverage not measured in this checkpoint",
+    "managed": {
+      "branches_valid": 12315,
+      "lines_valid": 31223,
+      "branches_covered": 8337,
+      "lines_covered": 25156
+    },
+    "native_branches": null,
+    "native_scope": "Seven changed owned native modules exercised by the named integration fixture; 7 functions at instrumentation time; later eighth joint compile contract separately passes",
+    "native_changed_files": [
+      {
+        "sha256": "e90b8f898d5cd6dff0a9dce316db711d95d1738f7e829360a182f95f4ccdc5bd",
+        "file": "src/backend.rs",
+        "lines": {
+          "count": 313,
+          "covered": 130,
+          "percent": 41.533546325878596
+        }
+      },
+      {
+        "sha256": "c282eac0de5b3c0ffddf10f19b0e17f7ce22fad193d32f90c4312d8e215bebaa",
+        "file": "src/backend_faer.rs",
+        "lines": {
+          "count": 338,
+          "covered": 151,
+          "percent": 44.67455621301775
+        }
+      },
+      {
+        "sha256": "866c1a75f52d0cb80f4c8bc2fdcfe6837d4642c910ad2b87bdec37458bf79e21",
+        "file": "src/backend_intel.rs",
+        "lines": {
+          "count": 89,
+          "covered": 36,
+          "percent": 40.44943820224719
+        }
+      },
+      {
+        "sha256": "a5053f182c40c8ad6370747d5eb55dc79237f3df762a8f1c71f84c9e51c52e6b",
+        "file": "src/circuit.rs",
+        "lines": {
+          "count": 205,
+          "covered": 49,
+          "percent": 23.902439024390244
+        }
+      },
+      {
+        "sha256": "ce9d4a641d5dde4bfd2233586c6eda8fa841396c3a4d5d52080156ba7e4e350c",
+        "file": "src/linalg.rs",
+        "lines": {
+          "count": 173,
+          "covered": 41,
+          "percent": 23.699421965317917
+        }
+      },
+      {
+        "sha256": "9eb4707577591ac63608666c5bf037d592d057434d8131946c95ff1f8fc3dcca",
+        "file": "src/netlist.rs",
+        "lines": {
+          "count": 1055,
+          "covered": 75,
+          "percent": 7.109004739336493
+        }
+      },
+      {
+        "sha256": "500626190f9a57440b96b503addb62d0d8dfafa9ca95cb18495e0e86b17ca31c",
+        "file": "src/sparse.rs",
+        "lines": {
+          "count": 188,
+          "covered": 101,
+          "percent": 53.72340425531915
+        }
+      }
+    ],
+    "syntax": {
+      "branches_valid": 5442,
+      "lines_valid": 11762,
+      "branches_covered": 2964,
+      "lines_covered": 7608
+    }
+  },
+  "documentation": {
+    "strictdoc": {
+      "ids": 758,
+      "documents": 173,
+      "parents": 431,
+      "version": "0.30.4"
+    },
+    "sphinx": {
+      "earlier_attempt": "Sphinx9.2from sharedStrictDocenvironment rejected by maintained pin; preserved then reused canonical pinned9.1packages successfully",
+      "xml_members": 392,
+      "status": "built_with_warnings_as_errors",
+      "version": "9.1.0"
+    }
+  },
+  "intel": {
+    "device": "Intel UHD Graphics 630",
+    "driver": "31.0.101.2141",
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+    "fp64_seed": 18117,
+    "large_original": "Unavailable: original needs472unknowns, beyond retained256Intelprofile; no fallback or GPU gain claimed",
+    "routine_tests": 16
+  },
+  "timing": {
+    "ours_prepared_child_median_ms": 38.21,
+    "maintained_helper_gap": "Raw-required ngspice timing stays unavailable because original control quit prevents RAW output; separate console-aware timing verifies118checks/exit0 instead",
+    "scope": "Ours excludes SPICE preparation/reporting; RSpice includes parser and cached debug core; console ngspice runs own118checks and exits0. Unequal scopes, no speedup claim.",
+    "rspice_original_child_median_ms": 97.2874,
+    "warmup": 1,
+    "repetitions": 3,
+    "ngspice_original_console_median_ms": 114.4725
+  },
+  "next_blockers": {
+    "sensitivity": "Original diffpair still requires576-column sensitivity population; do not omit model/secondary columns",
+    "bxpressn": {
+      "range": "line10column26, quoted expression whitespace",
+      "rspice": "Fresh unchanged OP upstream comparison passes0mismatches",
+      "status": "unsupported_behavior_expression",
+      "source_hint": "AffineVoltageExpressionEvaluator exact start/stop span check compares untrimmed expansion length; preserve physical ranges when allowing outer expression whitespace"
+    },
+    "fourbitadder": {
+      "rspice": "Fresh unchanged transient upstream comparison passes0mismatches",
+      "status": "shorted_primitive",
+      "original_range": "line12 D1clamp0 1 becomes same-node diode in bound NAND instance",
+      "note": "Investigate safe zero-voltage passive/diode binding; do not drop unknown physics globally"
+    }
+  },
+  "review": {
+    "important_findings": 0,
+    "kind": "Read-only subagent source review, not external expert review",
+    "limits": [
+      "DenseQR capacity descriptor checked but not full1535solve qualification",
+      "ExecutePlots enforces1024perplot, not a combined later snapshot+constant budget; inherited",
+      "Foreach requirement corrected to nonnegative finite integers"
+    ]
+  },
+  "limits_remaining": [
+    "36of50 originals remain",
+    "Stock-default five diode numerical disagreements remain",
+    "No full SPICE/GPU/Linux/production/formal qualification",
+    "Frozen4411mutation epoch unchanged"
+  ]
+}

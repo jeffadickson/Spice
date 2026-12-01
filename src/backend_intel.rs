@@ -57,6 +57,9 @@ impl LinearSolver for IntelOpenCl {
     }
     fn solve(&self, a: &Matrix, b: &[f64]) -> SimResult<Vec<f64>> {
         a.validate(b)?;
+        // The native real block is capped at512; complex embedding doubles n.
+        // Keep the previously qualified shared real/complex profile at256.
+        if a.n > 256 { return Err(SimError::new(ErrorCode::Unsupported,"Intel profile supports at most 256 unknowns")); }
         verified(
             a,
             b,
@@ -76,8 +79,9 @@ impl LinearSolver for IntelOpenCl {
         imag: &Matrix,
         b: &[Complex64],
     ) -> SimResult<Vec<Complex64>> {
-        real.validate(&vec![0.; real.n.min(256)])?;
-        imag.validate(&vec![0.; imag.n.min(256)])?;
+        real.validate(&vec![0.; real.n.min(crate::linalg::MAX_LINEAR_UNKNOWNS)])?;
+        imag.validate(&vec![0.; imag.n.min(crate::linalg::MAX_LINEAR_UNKNOWNS)])?;
+        if real.n > 256 || imag.n > 256 { return Err(SimError::new(ErrorCode::Unsupported,"Intel profile supports at most 256 unknowns")); }
         if real.n != imag.n
             || b.len() != real.n
             || b.iter().any(|v| !v.re.is_finite() || !v.im.is_finite())

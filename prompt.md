@@ -1,3 +1,40 @@
+# Larger circuit/reporting checkpoint — 2026-12-01
+
+Read docs/node-capacity.md/.sdoc and evidence/node-capacity-20261201.json.
+One newly agreeing ORIGINAL: regression/parser/xpressn-1.cir, unchanged input,
+472mapped OP observables plus its118control checks executed,0failures/exit0.
+RSpice fresh upstream comparison also0mismatches. Final frozen50Faer replay
+396.708s:14agree,19execute,5executed-unqualified,31notexecuted,36remaining,
+valid source-content provenance. Do not recount this case on later wakes.
+Root cause was an unnecessarily small128node/256unknown CPU envelope, followed
+by256input/64foreach reporting budgets. Managed/native/text agree on512nodes
+includingground; CPU matrix/CSC/capabilities admit1535unknowns. Other physical
+and source budgets unchanged. Intel remains256unknowns with explicit rejection
+before real/complex host dispatch; large original is NOT GPU qualified.
+8node contracts,16Proptest seed2026120102,49legacy boundary checks pass;
+1445frontend pass47skip,572syntax pass1skip,32FsCheck replay8131,2026120103.
+16routineIntel+independentFP64 pass.173StrictDoc docs758IDs431parents; pinned
+Sphinx9.1 warning-as-error HTML builds. Separate measured line/branch scopes
+and native branch unavailability retained in bounded evidence. Stryker5.0 had
+3556CompileError/4156excluded, ZERO viable/NO score due instrumentation safe-mode
+rollback (goto-case constants and pattern definite assignment). Not kills.
+One private explicit513guard fault:6baselinepass→1intendedfail/5pass→6restoredpass,
+source restored; not a framework mutation score. Frozen4411epoch unchanged.
+Timings: prepared child38.21ms, RSpice original child97.287ms, native original
+console114.473ms with118assertions. Unequal preparation/reporting/build scopes;
+no speedup claim. CLI archives original OP successfully, separate from corpus
+control reporting and independent numerical qualification.
+NEXT: fourbitadder now reaches a same-node diode rejection (D1clamp inside NAND;
+RSpice original transient already passes). Investigate safe zero-voltage diode
+binding without admitting inconsistent voltage sources or dropping physics.
+Bxpressn now reaches quoted-expression whitespace span rejection (line10column26);
+AffineVoltageExpressionEvaluator compares AST endpoints with untrimmed expansion
+length. Preserve source ranges when accepting outer expression whitespace.
+Further dynamic function/physical-model gaps may follow. Original diffpair SENS
+576model/secondary columns and5stock-default diode disagreements remain open.
+Continue remaining36 originals with unchanged inputs/tolerances and honest counts.
+
+Earlier checkpoints below are historical.
 # Requested voltage-transfer execution checkpoint — 2026-12-01
 
 Root `.tf` now binds to the actual prepared circuit and executes in authored

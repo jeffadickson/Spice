@@ -1,3 +1,4 @@
+use crate::linalg::MAX_LINEAR_UNKNOWNS;
 use crate::{
     error::{ErrorCode, SimError, SimResult},
     linalg::{LinearSolver, Matrix},
@@ -66,7 +67,7 @@ impl SparseLinearBackend for DenseLu {
 
 impl LinearSolver for DenseLu {
     fn prepare(&self, a: &Matrix) -> SimResult<Option<crate::linalg::PreparedReal>> {
-        a.validate(&vec![0.0; a.n.min(256)])?;
+        a.validate(&vec![0.0; a.n.min(MAX_LINEAR_UNKNOWNS)])?;
         let matrix = DMatrix::from_row_slice(a.n, a.n, &a.values);
         let lu = matrix.clone().lu();
         if !lu.is_invertible() {
@@ -84,7 +85,7 @@ impl LinearSolver for DenseLu {
         crate::linalg::BackendCapabilities {
             id: self.name(),
             placement: "cpu",
-            max_unknowns: 256,
+            max_unknowns: MAX_LINEAR_UNKNOWNS,
             sparse: false,
             gpu: false,
             complex: true,
@@ -113,8 +114,8 @@ impl LinearSolver for DenseLu {
         imag: &Matrix,
         rhs: &[num_complex::Complex64],
     ) -> SimResult<Vec<num_complex::Complex64>> {
-        real.validate(&vec![0.; real.n.min(256)])?;
-        imag.validate(&vec![0.; imag.n.min(256)])?;
+        real.validate(&vec![0.; real.n.min(MAX_LINEAR_UNKNOWNS)])?;
+        imag.validate(&vec![0.; imag.n.min(MAX_LINEAR_UNKNOWNS)])?;
         if real.n != imag.n {
             return Err(SimError::invalid("complex matrix dimensions differ"));
         }
@@ -283,7 +284,7 @@ impl LinearSolver for DenseQr {
         crate::linalg::BackendCapabilities {
             id: self.name(),
             placement: "cpu",
-            max_unknowns: 256,
+            max_unknowns: MAX_LINEAR_UNKNOWNS,
             sparse: false,
             gpu: false,
             complex: false,

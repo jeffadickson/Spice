@@ -4,6 +4,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+/// Maximum declared nodes including ground; independent of source and element limits.
+pub const MAX_CIRCUIT_NODES: usize = 512;
 fn unit_factor_offset() -> f64 { 1. }
 fn is_unit_factor_offset(value: &f64) -> bool { *value == 1. }
 /// SI terminal conventions: currents flow p -> n, including source and inductor branches.
@@ -262,7 +264,7 @@ impl Circuit {
         if self.nodes.first().map(String::as_str) != Some("0") {
             return Err(SimError::invalid("nodes[0] must be ground 0"));
         }
-        if self.nodes.len() > 128 || self.elements.len() > 1024 {
+        if self.nodes.len() > MAX_CIRCUIT_NODES || self.elements.len() > 1024 {
             return Err(SimError::new(
                 ErrorCode::ResourceExhausted,
                 "reference circuit limit exceeded",

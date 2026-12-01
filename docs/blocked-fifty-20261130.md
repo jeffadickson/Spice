@@ -1,3 +1,21 @@
+# Current replay: 14 agree, 36 remain — one additional original runs
+
+The unchanged xpressn-1 original now agrees on all472mapped OP observables and
+executes its118control checks with zero failures and exit0. Raising the bounded
+node/CPU-system envelope exposed and then removed reporting-cardinality blockers.
+Final full50Faer replay396.708s:19execute,14agree,5executed-unqualified,
+31notexecuted,36remaining; valid source-content provenance. RSpice's fresh
+upstream comparison also reports0mismatches. No large-case GPU claim: its explicit
+256unknown profile remains unchanged.
+
+![Current burndown](assessments/blocked-fifty-20261130-current.svg)
+
+[Requirements, limits and tests](node-capacity.md) and
+[bounded evidence](../evidence/node-capacity-20261201.json).
+Next original blockers include same-node diode binding in fourbitadder and
+quoted-expression whitespace, then further behavioral gaps, in bxpressn.
+
+Prior checkpoints below are historical.
 # Current replay: 13 agree, 37 remain — requested TF executes
 
 Full frozen50 replay418.260s:18execute,13agree,5unqualified,32refused.

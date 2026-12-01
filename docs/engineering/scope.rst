@@ -52,3 +52,21 @@ large-circuit performance or production qualification is claimed.
 Consistency checks and finite oracle sweeps provide evidence within their stated
 domains; they do not bound every physical/model error. Preserve failures and
 unsupported outcomes rather than substituting zero or hiding provider errors.
+
+Larger bounded circuit-node profile
+-----------------------------------
+
+Managed preparation and native validation admit512total nodes including ground.
+CPU matrix/CSC and compiler interfaces admit1535unknowns, covering511voltage
+unknowns plus1024possible branch currents. Element, source-override and analysis
+budgets are separate. Callers can retain tighter preparation budgets. Invalid
+indices and over-limit cardinalities still fail before assembly or publishing a
+partial request. These finite bounds do not qualify arbitrary large nonlinear
+circuits or imply a performance improvement.
+
+The Intel provider retains its256-unknown real/complex profile and explicitly
+refuses larger systems before dispatch. Larger CPU admission does not enlarge
+the native GPU module or select a CPU fallback. Reporting admits1024input vectors
+and256nonnegative integer foreach items while preserving independent execution,
+vector, program, plot and plot-cell limits. Original-deck evidence and remaining
+blockers are maintained in ``docs/node-capacity.md`` and its bounded evidence.
