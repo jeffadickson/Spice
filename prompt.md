@@ -1,3 +1,45 @@
+# Current analytic-result delivery checkpoint — 2026-11-30
+
+Read docs/requested-analytic-archive.md/.sdoc and
+ evidence/requested-analytic-archive-20261130.json. Shared API now refuses an
+unbound empty operation with a typed Diagnostic and observes cancellation;
+normal Run-RequestedDeck archives real PZ execution results instead of deriving
+success from an empty point set. PZ roots previously WERE checked during
+preparation; this fixes delivery/shared boundary behavior, not new PZ physics.
+No invented native point; authored operation order and independent later work
+remain explicit. Future TF/SENS must bind typed operations/results end to end.
+
+Full50Faer replay437.759s:13agree,18execute,5unqualified,32requested refusals,
+37remaining, valid content provenance/no changed paths. ZERO additional original
+count: ac-resistance was already qualified, and is now rechecked byte-identical
+through the normal command and against ngspice onOP/AC/PZ. RSpice upstream is
+SMOKE, not numerical agreement; its timing probe executes2of3requested analyses.
+Do not promote either into complete numerical/timing evidence. Prepared roots
+are distinct from requested execution archives and whole control-program parity.
+
+1422frontend tests pass47skip;3new shared-boundary tests red-to-green;5Pester
+end-to-end checks pass, including protocol failure followed by successfulPZ;
+64FsCheck CLI cases replay8123,2026113031 pass independently of the broader suite.
+Coverlet.Console10.1.0 now pinned in dotnet-tools.json; private runner COPY is
+instrumented with --include-test-assembly and [Run*]*, dependencies excluded,
+then restored/hash-checked. CLI108/111lines114/184branches. Managed dependency
+scope25113/31166lines8266/12227branches is separate, not additive. Native/GPU/
+PowerShell and CLI OS-blocked cancellation paths unmeasured.171realStrictDoc
+files752IDs425parents pass.16routineIntel and independentFP64 pass; no GPU PZ claim.
+Stryker5selected API guard:4viable mutants caught,1redundant candidate tool-ignored;
+100%only for those4, not whole project.3473unrelated compile-error rollbacks and
+4181out-of-filter candidates are NOT covered mutants. Private lost-result fault
+catches4intended missing-artifact failures after5passing cases; source restored.
+Frozen4411epoch unchanged. Raw E:/Artifacts/Spice-analytic-archive-20261130T234606Z.
+
+NEXT actual requested TF/SENS integration: reuse existing selection helpers and
+trace generated metadata, actual options/frames, execution, typed results,
+normal CLI archive, control plots/reporting and full ngspice comparison. Extend
+PZ-only analytic binding explicitly; don't bypass the new empty-operation guard.
+Sensitivity model/secondary columns remain outside the old helper's scope.
+Main/CI remain preserved; small verified skip-ci development pushes authorized.
+
+--- Previous checkpoints retained as history ---
 # Current affine-function checkpoint — 2026-11-30
 
 Supersedes prior counts/NEXT: full frozen50Faer replay completes565.938s with

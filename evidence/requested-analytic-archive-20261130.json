@@ -1,0 +1,345 @@
+{
+  "timing": {
+    "complete_command_median_ms": 1469.3658999999998,
+    "scope": "Compiled complete CLI including resource/preparation/OP/AC/PZ/archive; not comparable to prepared child-only timing",
+    "reference_scope_limits": "Maintained reference timing retains null median for ngspice control-quit RAW gap and RSpice2of3operations. No speedup ranking.",
+    "warmups": 1,
+    "repetitions": 3
+  },
+  "requirements": [
+    "JOB-ANALYTIC-ARCHIVE-001",
+    "JOB-ANALYTIC-ARCHIVE-002"
+  ],
+  "tested_source_hashes": {
+    "scripts/Run-RequestedDeck.cs": "c43295d111c4b7e35344252a6cea6c09b12b84911dda9f4a92c8883423a3e781",
+    "dotnet/Simulator.Frontend/RequestedAnalysis.cs": "c8533bf2aa9c40a950dbea43b5a6f19c5dc12ce648862762dfbfaa6dc440f16e",
+    "dotnet/Simulator.Frontend.Tests/RequestedAnalyticResultTests.cs": "84bc66da9d33ac2cf5c5b23abf88633812d56eec2308a97158742aa77be8b605",
+    "dotnet/Simulator.Frontend.Tests/RequestedAnalyticArchivePropertyTests.cs": "44548775a924381cd60e5119a47b6bf323711adebb411b7f0bb617b4f7cde418"
+  },
+  "intel": {
+    "note": "No numerical equations changed; these are routine Intel gates, not a GPU PZ implementation or whole-deck GPU qualification.",
+    "fp64": "value/corruption/NaN/shape checks pass",
+    "routine_tests": 16
+  },
+  "review": "Automated read-only review found no confirmed important defects; not an external human expert review.",
+  "problem": "PZ roots were checked in preparation but the normal command discarded typed execution results and inferred execution through an empty native point set. Directly constructed unbound empty operations also returned success in the shared API.",
+  "tests": {
+    "frontend": {
+      "fail": 0,
+      "pass": 1422,
+      "skip": 47
+    },
+    "api_green": 3,
+    "api_red": "3 intended failures",
+    "cli_red": "2 missing-result failures,1negative pass",
+    "cli_current": {
+      "fail": 0,
+      "pass": 5,
+      "skip": 0
+    },
+    "coverage": {
+      "limits": [
+        "Separate scopes, not additive; parent-only property collector does not measure child CLI.",
+        "Native Rust/provider/GPU and PowerShell coverage not measured.",
+        "Cooperative API cancellation tested; CLI cancellation/OS-blocked I/O paths not independently timed/proved."
+      ],
+      "managed_dependency_scope": {
+        "lines_valid": "31166",
+        "branches_valid": "12227",
+        "branches_covered": "8266",
+        "lines_covered": "25113"
+      },
+      "cli": {
+        "report": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\final-coverage.cobertura.xml",
+        "branches_covered": "114",
+        "branches_valid": "184",
+        "private_assembly_state": {
+          "exit": 0,
+          "restored": true,
+          "original_sha256": "b1fbcc94ffa0bd8a3ac7e5a0ea6c8182fa228f205472664e3c70cb4c6c69124c"
+        },
+        "tool": "Coverlet.Console10.1.0",
+        "lines_valid": "111",
+        "lines_covered": "108"
+      }
+    },
+    "property": {
+      "replay": "8123,2026113031",
+      "scope": "Compiled normal CLI, independent positive-RC pole identity; not new original decks",
+      "actual_case_directories": 64,
+      "framework": "FsCheck3.5.0",
+      "max_test": 64,
+      "aggregate_tests": 1
+    }
+  },
+  "source_base_commit": "c78ffcbdba2f823f387cd1a2308613d1772c0446",
+  "strictdoc": {
+    "unique_ids": 752,
+    "status": "passed",
+    "documents": 171,
+    "tool": "StrictDoc0.30.4",
+    "parent_relations": 425
+  },
+  "limits": [
+    "37of50remain: no extra original-deck gain from delivery correction.",
+    "Requested analyses/archives are separate from full control/report-program parity.",
+    "No new formal proof, Linux, fullSPICE/fullGPU or production qualification. Earlier dependency-only coverage and pre-final-source runs remain raw, not final claims."
+  ],
+  "source_dirty": true,
+  "reproduction": {
+    "coverage": "Private binary copy, Coverlet --include-test-assembly --include [Run*]* --exclude [Simulator.*]* wrapping the Pester harness; restore/hash-check copy",
+    "properties": "Set SPICE_ARCHIVE_RUNNER, SPICE_ENGINE_EXE, SPICE_ARCHIVE_PROPERTY_ROOT and run RequestedAnalyticArchivePropertyTests",
+    "pester": "scripts/Test-RequestedAnalyticArchive.ps1 -Runner <compiledRunRequestedDeck.dll> -Engine <verifiedengine.exe> -Output <freshEpath> -Corpus <pinnedRSpiceroot>",
+    "model_host": "Full50requires SPICE_BSIM482_HOST compatibility DLL and valid E: SPICE_BSIM482_LOG_ROOT"
+  },
+  "mutation": {
+    "scope": "Only selected unbound-empty-operation guard, not whole project qualification",
+    "timeouts": 0,
+    "selected_mutants": [
+      {
+        "id": "4960",
+        "status": "Killed",
+        "mutatorName": "Negate expression",
+        "replacement": "!(operation.Requests.IsEmpty)",
+        "location": {
+          "start": {
+            "line": 399,
+            "column": 7
+          },
+          "end": {
+            "line": 399,
+            "column": 33
+          }
+        },
+        "killedBy": [
+          "7add02c0-79c4-b49d-86e6-e7228686a501",
+          "1b636a26-d395-46cb-1822-4c47c3bfa957"
+        ],
+        "statusReason": null
+      },
+      {
+        "id": "4961",
+        "status": "Ignored",
+        "mutatorName": "Block removal mutation",
+        "replacement": "{}",
+        "location": {
+          "start": {
+            "line": 399,
+            "column": 34
+          },
+          "end": {
+            "line": 401,
+            "column": 5
+          }
+        },
+        "killedBy": [],
+        "statusReason": "Removed by block already covered filter"
+      },
+      {
+        "id": "4962",
+        "status": "Killed",
+        "mutatorName": "Boolean mutation",
+        "replacement": "true",
+        "location": {
+          "start": {
+            "line": 400,
+            "column": 34
+          },
+          "end": {
+            "line": 400,
+            "column": 39
+          }
+        },
+        "killedBy": [
+          "7add02c0-79c4-b49d-86e6-e7228686a501",
+          "1b636a26-d395-46cb-1822-4c47c3bfa957"
+        ],
+        "statusReason": null
+      },
+      {
+        "id": "4963",
+        "status": "Killed",
+        "mutatorName": "String mutation",
+        "replacement": "\"\"",
+        "location": {
+          "start": {
+            "line": 400,
+            "column": 59
+          },
+          "end": {
+            "line": 400,
+            "column": 87
+          }
+        },
+        "killedBy": [
+          "1b636a26-d395-46cb-1822-4c47c3bfa957"
+        ],
+        "statusReason": null
+      },
+      {
+        "id": "4964",
+        "status": "Killed",
+        "mutatorName": "Statement mutation",
+        "replacement": ";",
+        "location": {
+          "start": {
+            "line": 400,
+            "column": 107
+          },
+          "end": {
+            "line": 400,
+            "column": 116
+          }
+        },
+        "killedBy": [
+          "7add02c0-79c4-b49d-86e6-e7228686a501",
+          "1b636a26-d395-46cb-1822-4c47c3bfa957"
+        ],
+        "statusReason": null
+      }
+    ],
+    "named_archive_fault": {
+      "report": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\fault-replay-final\\summary.json",
+      "baseline_expected": 5,
+      "expected_fault_failures": 4,
+      "scope": "One explicit lost-result replay, not a generic mutation engine or score",
+      "actual": {
+        "source_restored": true,
+        "rows": [
+          {
+            "runner_sha256": "9948d48070f9569407f7263f23e1672001ba2570c7477e4a37f68978a0fa785a",
+            "source_sha256": "c43295d111c4b7e35344252a6cea6c09b12b84911dda9f4a92c8883423a3e781",
+            "exit": 0,
+            "expected_outcome": true,
+            "counts": {
+              "TotalCount": 5,
+              "PassedCount": 5,
+              "FailedCount": 0,
+              "SkippedCount": 0
+            },
+            "name": "baseline"
+          },
+          {
+            "runner_sha256": "0fdb130f97efe8adb0d18945ee465abad951d1ce7a29bfeafb1ea01fe4ec81a6",
+            "source_sha256": "b1d8f7f3741297f6517d07203ee9d0c5d90d1ea00d7514d15093aee4291fc7e9",
+            "exit": 1,
+            "expected_outcome": true,
+            "counts": {
+              "TotalCount": 5,
+              "PassedCount": 1,
+              "FailedCount": 4,
+              "SkippedCount": 0
+            },
+            "name": "discard-analytic-result"
+          }
+        ],
+        "baseline_sha256": "c43295d111c4b7e35344252a6cea6c09b12b84911dda9f4a92c8883423a3e781",
+        "method": "One explicit lost-result replay, not a general mutation engine or Stryker score"
+      },
+      "sha256": "80512ded017e2213296cb7eccdf959107ff60f1f09f9e9eaf182cf5419acac00"
+    },
+    "score_percent": 100,
+    "outside_scope_native_counts": {
+      "CompileError": 3473,
+      "Ignored": 4181
+    },
+    "ignored_selected": 1,
+    "baseline_tests": 3,
+    "survived": 0,
+    "limits": "Unrelated instrumentation rollbacks/filters are not additional qualified mutants. No continuously measured peak-memory evidence; no general memory caps were imposed. Frozen4411 epoch unchanged.",
+    "viable_selected": 4,
+    "framework": "Stryker.NET5.0",
+    "killed": 4,
+    "test_map": [
+      {
+        "id": "1b636a26-d395-46cb-1822-4c47c3bfa957",
+        "name": "Simulator.Frontend.Tests.RequestedAnalyticResultTests.An_unbound_empty_operation_is_an_explicit_failure_without_fake_points"
+      },
+      {
+        "id": "da914972-8753-fe99-67dd-39cb5601bb09",
+        "name": "Simulator.Frontend.Tests.RequestedAnalyticResultTests.Cancellation_is_observed_even_when_an_unbound_operation_has_no_points"
+      },
+      {
+        "id": "7add02c0-79c4-b49d-86e6-e7228686a501",
+        "name": "Simulator.Frontend.Tests.RequestedAnalyticResultTests.A_later_bound_analytic_operation_still_returns_its_real_roots"
+      }
+    ]
+  },
+  "raw_root": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z",
+  "cohort": {
+    "requested_refused": 32,
+    "agree": 13,
+    "new_decks": 0,
+    "sha256": "f70cfa552b2956a771371c599a75477236c8867c83abcb03ae3291065250c308",
+    "elapsed_seconds": 437.7586252,
+    "changed_paths": [],
+    "total": 50,
+    "provenance_valid": true,
+    "remaining": 37,
+    "state": "completed_with_results",
+    "execute": 18,
+    "executed_unqualified": 5,
+    "report": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\full-fifty\\summary.json"
+  },
+  "reports": {
+    "coverage-final-cases/counts.json": {
+      "sha256": "acb971013340665a0862fe9b84080b4e13122cc3094a8c23c5720d73680ed395",
+      "path": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\coverage-final-cases\\counts.json"
+    },
+    "fault-replay-final/summary.json": {
+      "sha256": "80512ded017e2213296cb7eccdf959107ff60f1f09f9e9eaf182cf5419acac00",
+      "path": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\fault-replay-final\\summary.json"
+    },
+    "managed-coverage-summary.json": {
+      "sha256": "4a57d2875b64983dfbbd10d755af84cf4e4b3892d9e0d2179664c665d154fa0c",
+      "path": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\managed-coverage-summary.json"
+    },
+    "trace-requirements.json": {
+      "sha256": "210a5fadfd45b42b8f7384f74563919ee919d71be4194d63ab16b9c0de7067c2",
+      "path": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\trace-requirements.json"
+    },
+    "final-api-cli-cases/counts.json": {
+      "sha256": "acb971013340665a0862fe9b84080b4e13122cc3094a8c23c5720d73680ed395",
+      "path": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\final-api-cli-cases\\counts.json"
+    }
+  },
+  "reference": {
+    "ngspice": "Fresh OP/AC/PZ all agree; see original-final-faer/summary.json",
+    "original_report": "E:\\Artifacts\\Spice-analytic-archive-20261130T234606Z\\original-final-faer\\summary.json",
+    "input_sha256": "67eaee3f9dc985eea530f84e386ba675a6e95494434fe8ba4e2cc7d1977c47a1",
+    "new_original_gain": false,
+    "rspice_disposition": "SMOKE is not numerical agreement; timing probe reports2operations versus3requested, so complete-deck timing unavailable.",
+    "original": "tests/ngspice/regression/pz/ac-resistance.cir",
+    "rspice": {
+      "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+      "runner_unchanged": true,
+      "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+      "rows": [
+        {
+          "input_sha256": "67eaee3f9dc985eea530f84e386ba675a6e95494434fe8ba4e2cc7d1977c47a1",
+          "error": null,
+          "path": "tests/ngspice/regression/pz/ac-resistance.cir",
+          "source_unchanged": true,
+          "scope": "ngspice",
+          "upstream_pass": true,
+          "bounds": {
+            "relative": 0.0001,
+            "absolute": 1E-09
+          },
+          "reference": "fresh ngspice, original numerical controls; no grid locking",
+          "mismatches": 0,
+          "analysis": "SMOKE",
+          "process_elapsed_seconds": 0.0760682,
+          "state": "explicit_skip_or_non_numerical_contract"
+        }
+      ],
+      "limits": [
+        "Reused pinned-reference executable, not a fresh clean-build attestation.",
+        "Upstream comparator semantics and signal/analysis coverage remain distinct from our full mapped-observer comparator.",
+        "Elapsed includes fresh ngspice reference generation/comparison, so it is not a RSpice solver speed benchmark.",
+        "Skip, expected-unsupported and smoke results are never numerical agreement."
+      ]
+    }
+  },
+  "change": "Explicit public API diagnostic/cancellation for unbound empty operations; typed analytic result archival with authored identity/order and no invented native point. TF/SENS integration remains open."
+}

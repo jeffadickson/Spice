@@ -1,3 +1,13 @@
+# Current replay: 13 agree, 37 remain — analytic result delivery corrected
+
+The repeated full50Faer run completed437.759s with unchanged counts:18execute,
+13agree,5executed-unqualified and32requested preparation refusals. Source-content
+provenance is valid. Shared API and normal command now retain explicit analytic
+results and reject unbound empty operations. This is a delivery correction with
+**zero new original-deck gains**. Existing ac-resistance OP/AC/PZ is rechecked.
+See [evidence](../evidence/requested-analytic-archive-20261130.json) and
+[requirements/architecture](requested-analytic-archive.md).
+TF/SENS integration and the remaining37originals remain open.
 # Current additional-fifty status: 13 agree, 37 remain
 
 Complete full50Faer replay:18execute,13agree,5unqualified,32requested preparation

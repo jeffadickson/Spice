@@ -1,0 +1,49 @@
+[DOCUMENT]
+TITLE: Requested analytic operation result archival
+
+[REQUIREMENT]
+UID: JOB-ANALYTIC-ARCHIVE-001
+STATUS: Draft
+TITLE: Publish explicit analytic results at the normal deck entry point
+STATEMENT: >>>
+The normal requested-deck command shall execute each admitted zero-native-request
+analytic operation through the public requested-analysis API, retain its typed
+result with original operation identity, and publish a separate explicit analytic
+outcome. Preparation validation and an empty collection of native points shall
+not by themselves establish an archived executed result. Native point counts
+shall remain zero for analytic operations; no fictitious sample shall be added.
+The shared public execution API shall independently reject unbound empty
+operations with a structured operation diagnostic and preserve cancellation.
+<<<
+COMMENT: >>>
+Implementation: Run-RequestedDeck.cs analytic dispatch and AnalyticArchive.
+Shared boundary: RequestedAnalysis.ExecuteAsync and RequestedOperationResult.Diagnostic.
+The current bounded analytic profile is existing pole-zero analysis. Transfer
+function and sensitivity integration remains separate future work, not support
+claimed by this archival correction. Verification: RequestedAnalyticArchive.Tests.ps1.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-004
+
+[REQUIREMENT]
+UID: JOB-ANALYTIC-ARCHIVE-002
+STATUS: Draft
+TITLE: Preserve order, failure and cancellation of analytic operations
+STATEMENT: >>>
+Mixed native-point and analytic operations shall retain authored order and
+individual identities. Missing/mismatched typed results, refused preparation,
+execution failures, timeouts, cancellation and unattempted analytic work shall
+remain explicit and shall not become success through empty native point sets.
+The normal command shall preserve its existing non-overwrite and immutable
+input/runtime gates and withhold overall execution success for incomplete work.
+<<<
+COMMENT: >>>
+Deadlines are cooperative around bounded synchronous computation and checked
+after archival; they do not promise hard interruption of OS-blocked filesystem
+calls. Numerical conformance is separately established against independent
+references and is never inferred merely from an archive status of executed.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-005

@@ -49,6 +49,27 @@ try{
    foreach(var operation in plan.Operations){
     var ordinal=operations.Count;var archive=new OperationArchive(operation.Id,operation.Kind,ordinal,operation.Requests.Length);operations.Add(archive);
     var folder="operation_"+ordinal.ToString("D4");CreateFolder(folder);
+    if(operation.Requests.IsEmpty){
+     // Analytic operations deliberately have no native point requests. Their
+     // preparation-time validation is not an archived execution result, and
+     // empty-set All() must never manufacture an executed outcome.
+     if(operation.PoleZero is null){archive.Analytic=new("failed","unbound_analytic_operation",null);continue;}
+     if(job.IsCancellationRequested){archive.Analytic=new("unattempted_job_cancelled","job_cancelled",null);continue;}
+     using var deadline=CancellationTokenSource.CreateLinkedTokenSource(job.Token);deadline.CancelAfter(TimeSpan.FromSeconds(pointSeconds));
+     string? resultPath=null;
+     try{
+      var result=(await RequestedAnalysis.ExecuteAsync(plan with{Operations=[operation]},new SimulationClient(engine),deadline.Token)).Single();
+      var relative=folder+"/analytic.result.json";
+      await Save(relative,result,CancellationToken.None);
+      resultPath=relative;
+      deadline.Token.ThrowIfCancellationRequested();
+      var expected=result.Id==operation.Id&&result.Points.IsEmpty&&result.PoleZero is not null;
+      archive.Analytic=new(expected&&result.Success&&result.PoleZero!.Success?"executed":"failed",
+       !expected?"analytic_result_contract":result.PoleZero!.Diagnostic?.Code,resultPath);
+     }catch(OperationCanceledException){archive.Analytic=new(job.IsCancellationRequested?"cancelled":"timeout",job.IsCancellationRequested?"job_cancelled":"point_deadline",resultPath);}
+      catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or JsonException){archive.Analytic=new("failed",e.GetType().Name+": "+e.Message,resultPath);}
+     continue;
+    }
     for(var point=0;point<operation.Requests.Length;point++){
      var original=operation.Requests[point];var stem=folder+"/point_"+point.ToString("D5");
      if(job.IsCancellationRequested){archive.Points.Add(new(point,original.CaseId,"unattempted_job_cancelled",null,null,null,null,null));continue;}
@@ -87,6 +108,7 @@ finally{Console.CancelKeyPress-=cancel;}
 if(plan?.Success==true&&status!="executed")for(var ordinal=0;ordinal<plan.Operations.Length;ordinal++){
  var operation=plan.Operations[ordinal];var archive=operations.SingleOrDefault(o=>o.OriginalOperationOrdinal==ordinal);
  if(archive==null){archive=new(operation.Id,operation.Kind,ordinal,operation.Requests.Length);operations.Add(archive);}
+ if(operation.Requests.IsEmpty&&archive.Analytic is null)archive.Analytic=new(job.IsCancellationRequested?"unattempted_job_cancelled":"unattempted_job_failed_or_refused",failure,null);
  for(var point=0;point<operation.Requests.Length;point++)if(!archive.Points.Any(p=>p.OriginalPointOrdinal==point))archive.Points.Add(new(point,operation.Requests[point].CaseId,job.IsCancellationRequested?"unattempted_job_cancelled":"unattempted_job_failed_or_refused",failure,null,null,null,null));
 }
 
@@ -105,7 +127,7 @@ try{
   deadline_policy="Cooperative deadline checked before/after bounded synchronous preparation and observed during public-client async execution; no hard deadline for OS-blocked filesystem calls.",
   failure,source_changes=sourceChanges,resource_diagnostics=resources?.Diagnostics,preparation_diagnostics=plan?.Diagnostics,
   sources=resources?.Sources.Select(s=>new{s.Path,s.Section,s.Sha256}),operations,
-  archive_policy="Original plan/prepared requests retained. IC materialized once by public API. Single-point ExecuteAsync views preserve returned payloads; aggregate failure withholds an executed label. Cancellation can leave no returned response; unattempted points are explicit. No native oracle or numerical qualification."};
+  archive_policy="Original plan/prepared requests retained. IC materialized once by public API. Single-point ExecuteAsync views preserve returned payloads; analytic operations retain a typed public-API result and explicit outcome, never empty-set success. Aggregate failure withholds an executed label. Cancellation can leave no returned response; unattempted work is explicit. No native oracle or numerical qualification."};
  var temporary=Path.Combine(output,"summary."+Guid.NewGuid().ToString("N")+".tmp");
  await File.WriteAllTextAsync(temporary,JsonSerializer.Serialize(summary,json));File.Move(temporary,Path.Combine(output,"summary.json"));
 }catch(Exception e)when(e is IOException or UnauthorizedAccessException or JsonException){Console.Error.WriteLine("Summary publication failed: "+e.Message);return 2;}
@@ -116,6 +138,8 @@ void CreateFolder(string relative){var path=Path.Combine(output,relative);if(!Di
 async Task SaveText(string relative,string text,CancellationToken token){var path=Path.Combine(output,relative);if(!Directory.Exists(Path.GetDirectoryName(path)))throw new DirectoryNotFoundException();await using var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);await using var writer=new StreamWriter(stream);await writer.WriteAsync(text.AsMemory(),token);}
 async Task Save<T>(string relative,T value,CancellationToken token,bool wire=false){var path=Path.Combine(output,relative);if(!Directory.Exists(Path.GetDirectoryName(path)))throw new DirectoryNotFoundException();await using var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);await JsonSerializer.SerializeAsync(stream,value,wire?WireFormat.Options:json,token);}
 /// <summary>Original operation identity; only complete original point sets receive an executed label.</summary>
-sealed record OperationArchive(string Id,string Kind,int OriginalOperationOrdinal,int RequestedPoints){public List<PointArchive> Points{get;}=[];public string Status=>Points.Count==RequestedPoints&&Points.All(p=>p.Status=="executed")?"executed":"failed";}
+sealed record OperationArchive(string Id,string Kind,int OriginalOperationOrdinal,int RequestedPoints){public List<PointArchive> Points{get;}=[];public AnalyticArchive? Analytic{get;set;}public string Status=>RequestedPoints==0?Analytic?.Status??"unattempted":Points.Count==RequestedPoints&&Points.All(p=>p.Status=="executed")?"executed":"failed";}
+/// <summary>Separate analytic execution outcome and typed result path; no fictitious native point is created.</summary>
+sealed record AnalyticArchive(string Status,string? Failure,string? Result);
 /// <summary>Original point ordinal/case ID with independently archived raw and reporting-window artifacts.</summary>
 sealed record PointArchive(int OriginalPointOrdinal,string CaseId,string Status,string? Failure,string? MaterializedRequest,string? InitializationResponse,string? RawResponse,string? ReportedManifest);

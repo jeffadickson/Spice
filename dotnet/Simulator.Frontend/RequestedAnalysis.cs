@@ -64,6 +64,8 @@ public sealed record RequestedOperationResult(string Id,bool Success,ImmutableAr
 {
  /// <summary>Finite analytical root result for a requested PZ operation, absent for ordinary transport analyses.</summary>
  public PoleZeroResult? PoleZero { get; init; }
+ /// <summary>Operation-level preparation/execution contract failure, without fabricating a native point.</summary>
+ public BridgeDiagnostic? Diagnostic { get; init; }
 }
 
 /// <summary>Immutable, source-identified bounded PZ request sharing the root analysis implementation.</summary>
@@ -387,10 +389,15 @@ public static partial class RequestedAnalysis
   if(!plan.Success)throw new ArgumentException("A complete prepared plan is required.",nameof(plan));
   var results=ImmutableArray.CreateBuilder<RequestedOperationResult>();
   foreach(var operation in plan.Operations){
+   cancellation.ThrowIfCancellationRequested();
    if(operation.PoleZero is {} requestedRoots){
-    cancellation.ThrowIfCancellationRequested();
     var roots=requestedRoots.Execute();
-    results.Add(new(operation.Id,roots.Success,[]){PoleZero=roots});continue;
+    results.Add(new(operation.Id,roots.Success,[]){PoleZero=roots,Diagnostic=roots.Diagnostic});continue;
+   }
+   // Public callers can construct record-based plans directly. An unbound
+   // empty operation is not a completed simulation or an analytic result.
+   if(operation.Requests.IsEmpty){
+    results.Add(new(operation.Id,false,[]){Diagnostic=new("unbound_analytic_operation",operation.Range)});continue;
    }
    var points=ImmutableArray.CreateBuilder<RequestedPointResult>();var success=true;
    foreach(var request in operation.Requests){

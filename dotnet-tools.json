@@ -15,6 +15,13 @@
         "reportgenerator"
       ],
       "rollForward": false
+    },
+    "coverlet.console": {
+      "commands": [
+        "coverlet"
+      ],
+      "version": "10.1.0",
+      "rollForward": false
     }
   }
 }
