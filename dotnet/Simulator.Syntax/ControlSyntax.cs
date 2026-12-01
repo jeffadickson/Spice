@@ -38,8 +38,12 @@ public enum ControlPlotSelectionKind
 }
 /// <summary>A bounded plot identity. Variable names omit the leading dollar sign.</summary>
 public sealed record ControlPlotSelectionSyntax(ControlPlotSelectionKind Kind,string? Name=null,bool IsVariable=false);
-/// <summary>Bounded foreach header over a named real reporting vector.</summary>
-public sealed record ControlForeachSyntax(string Variable,string Vector);
+/// <summary>Bounded foreach over a named real vector or an explicit literal-name list.</summary>
+public sealed record ControlForeachSyntax(string Variable,string Vector)
+{
+    /// <summary>Ordered literal items, preserving duplicates. Nonempty requires an empty Vector; no expression or shell expansion occurs.</summary>
+    public ImmutableArray<string> LiteralItems {get;init;}=[];
+}
 /// <summary>Recognized local result declarations, independent of any evaluation support.</summary>
 public enum ControlPostprocessingKind
 {

@@ -1,3 +1,28 @@
+# Terminal literal-name loops — 2026-12-01
+
+Read docs/literal-control-loops.md and evidence/literal-control-loops-20261201.json.
+Generated foreach now supports ordered simple-name lists with duplicates as well
+as legacy integer-vector loops. Ordered admission permits terminal loops after
+the last physical analysis; nested/conditional loops, plot mutation, analysis
+dispatch and early exits remain refused. Iterator writes and string/numeric CP
+type shadowing explicitly refuse. All existing semantic budgets remain unchanged.
+Authored actual Faer/Intel OP and identical ngspice program pass; normal CLI and
+the unchanged xpressn-3 numeric-loop replay pass. This adds ZERO original decks:
+latest full numerical replay remains16/50,34remaining. Generic string templates,
+vector-identity substitutions and complete sensitivity execution remain open.
+
+647Syntaxpass1skip,1531Frontendpass50skip,targetedNative8pass; FsCheck32 Replay
+405,20261201. Stryker selected literal validator12killed/1nativeignored,0survivors;
+off-scope compile/filter outcomes are not kills or a global score. Scoped target
+and causal tests unchanged across later review fixes. Source review caught a
+comparison flag shadowing an iterator; failing regression and runtime/admission
+guards fix it. Real StrictDoc178docs771IDs444parents and pinned Sphinx pass.
+No Rust/numerical source change or fresh full50/RSpice/GPU routine qualification.
+All raw artifacts remain E:. NEXT implement generated safe templates and vector
+name substitution, then the full344-column sensitivity driver/result/archive
+path for four unchanged sens originals. Do not repeat the completed loop/header,
+named-plot, bookmark/strcmp or nearest-even foundations.
+
 # Original nearest-even rounding — 2026-12-01
 
 Read docs/nearest-even-rounding.md/.sdoc and evidence/nearest-even-rounding-20261201.json.

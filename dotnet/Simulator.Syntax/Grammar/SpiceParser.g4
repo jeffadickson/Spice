@@ -193,7 +193,7 @@ controlCompose: {TokenStream.LT(1).Text.Equals("compose",StringComparison.Ordina
 controlDefine: {TokenStream.LT(1).Text.Equals("define",StringComparison.OrdinalIgnoreCase)}? identifier identifier LPAREN (identifier (COMMA identifier)*)? RPAREN expression;
 controlUnlet: {TokenStream.LT(1).Text.Equals("unlet",StringComparison.OrdinalIgnoreCase)}? identifier identifier+;
 controlIf: {TokenStream.LT(1).Text.Equals("if",StringComparison.OrdinalIgnoreCase)}? identifier (expression | CONTROL_VARIABLE)?;
-controlForeach: {TokenStream.LT(1).Text.Equals("foreach",StringComparison.OrdinalIgnoreCase)}? identifier identifier CONTROL_VARIABLE;
+controlForeach: {TokenStream.LT(1).Text.Equals("foreach",StringComparison.OrdinalIgnoreCase)}? identifier identifier (CONTROL_VARIABLE | identifier+);
 controlBoundary: {TokenStream.LT(1).Text.ToLowerInvariant() is "else" or "end"}? identifier;
 controlEcho: {TokenStream.LT(1).Text.Equals("echo",StringComparison.OrdinalIgnoreCase)}? identifier (~(CONTROL_SEPARATOR | INVALID | SLASH_COMMENT))*;
 controlRedirect: {TokenStream.LT(1).Text.Equals("print",StringComparison.OrdinalIgnoreCase)}? identifier identifier COMPLEX_CLOSE identifier;

@@ -1,0 +1,22 @@
+literal-name circuit loop
+V1 first 0 1
+V2 second 0 2
+R1 first 0 1k
+R2 second 0 1k
+.control
+setplot new
+op
+let count=0
+foreach n first second first
+  if v($n) > 0
+    let count=count+1
+  end
+  echo $n
+end
+if count ne 3
+  quit 1
+end
+echo literal_success
+quit 0
+.endc
+.end

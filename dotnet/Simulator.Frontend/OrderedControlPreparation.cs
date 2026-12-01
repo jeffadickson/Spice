@@ -26,7 +26,7 @@ internal static partial class RequestedControlPreparation
 
         var result=ImmutableArray.CreateBuilder<ControlDirective>();
         var observations=ImmutableArray.CreateBuilder<OperatingPointOmission>();
-        var branches=new Stack<bool>();var quit=false;
+        var branches=new Stack<bool>();var quit=false;var inLoop=false;string? loopVariable=null;
         var locals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var namedProfile=block.Commands.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare");
         var plotNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"const"};
@@ -49,11 +49,12 @@ internal static partial class RequestedControlPreparation
             switch(command.Kind)
             {
                 case "analysis":
-                    if(branches.Count!=0)return Fail("conditional_analysis_dispatch",command.Range);
+                    if(branches.Count!=0||inLoop)return Fail("conditional_analysis_dispatch",command.Range);
                     if(namedProfile){RegisterPlot(command.Analysis!.Kind);if(plotNames.Count>128)return Fail("control_plot_budget",command.Range);}
                     result.Add(new(command.Analysis!,new("direct",block.Range,command.Range,null)));
                     continue;
                 case "plot_select":
+                    if(inLoop)return Fail("unsupported_reporting_loop_plot_selection",command.Range);
                     if(command.PlotSelection is not {} selection||!Enum.IsDefined(selection.Kind))return Fail("invalid_control_plot_selection",command.Range);
                     if(selection.Kind==ControlPlotSelectionKind.Create)
                     {
@@ -79,7 +80,7 @@ internal static partial class RequestedControlPreparation
                 case "plot_bookmark":
                     // A conditional assignment requires path-sensitive binding;
                     // do not guess which plot a later selector would restore.
-                    if(branches.Count!=0)return Fail("unsupported_conditional_plot_bookmark",command.Range);
+                    if(branches.Count!=0||inLoop)return Fail("unsupported_conditional_plot_bookmark",command.Range);
                     if(command.Bookmark is not {} copy)return Fail("invalid_control_bookmark",command.Range);
                     if(copy.Source.Equals("curplot",StringComparison.OrdinalIgnoreCase))bookmarks[copy.Target]=currentPlot;
                     else if(bookmarks.TryGetValue(copy.Source,out var saved))bookmarks[copy.Target]=saved;
@@ -87,6 +88,8 @@ internal static partial class RequestedControlPreparation
                     break;
                 case "string_compare":
                     if(command.StringComparison is not {} compare)return Fail("invalid_control_string_comparison",command.Range);
+                    if(inLoop&&compare.Target.Equals(loopVariable,StringComparison.OrdinalIgnoreCase))
+                        return Fail("control_loop_variable_assignment",command.Range);
                     if(new[]{compare.Left,compare.Right}.Any(n=>!n.Equals("curplot",StringComparison.OrdinalIgnoreCase)&&!bookmarks.ContainsKey(n)))
                         return Fail("unknown_control_comparison_variable",command.Range);
                     break;
@@ -97,11 +100,21 @@ internal static partial class RequestedControlPreparation
                     if(branches.Count==0||branches.Pop())return Fail("invalid_conditional_else",command.Range);
                     branches.Push(true);break;
                 case "end":
+                    if(branches.Count==0&&inLoop){inLoop=false;loopVariable=null;break;}
                     if(branches.Count==0)return Fail("invalid_conditional_end",command.Range);
                     branches.Pop();break;
+                case "foreach":
+                    // A reporting loop cannot alter subsequent physical dispatch.
+                    // Keep nested/conditional loops outside this bounded profile.
+                    if(inLoop||branches.Count!=0||command.Range.Start<=last||command.Foreach==null)
+                        return Fail("unsupported_reporting_loop_shape",command.Range);
+                    inLoop=true;loopVariable=command.Foreach.Variable;break;
+                case "loop_set" when inLoop:break;
                 case "postprocessing":
-                    if(command.Postprocessing?.Expression?.Text.Contains('$')==true)
+                    if(!inLoop&&command.Postprocessing?.Expression?.Text.Contains('$')==true)
                         return Fail("control_loop_reference_outside_loop",command.Range);
+                    if(inLoop&&command.Postprocessing?.Kind!=ControlPostprocessingKind.Let)
+                        return Fail("unsupported_reporting_loop_declaration",command.Range);
                     if(ControlSuffixAdmission.Admit(command,first-1,locals,allowPrefixDefinition:true,allowPrefixScalar:true) is {} invalid)
                         return Fail(invalid,command.Range);
                     break;
@@ -109,6 +122,7 @@ internal static partial class RequestedControlPreparation
                 case "report_substitution":
                 case "report_redirect":break;
                 case "quit":case "quit_status":
+                    if(inLoop)return Fail("unsupported_reporting_loop_exit",command.Range);
                     if(command.Range.Start<last&&(branches.Count==0||command.Kind!="quit_status"||command.Argument!="1"))
                         return Fail("exit_before_last_analysis",command.Range);
                     quit=branches.Count==0;break;
@@ -116,7 +130,7 @@ internal static partial class RequestedControlPreparation
             }
             observations.Add(new(0,"control_ordered_reporting",command.Name,"ordered_reporting_executed_separately",command.Range));
         }
-        if(branches.Count!=0)return Fail("unclosed_reporting_conditional",block.Range);
+        if(branches.Count!=0||inLoop)return Fail("unclosed_reporting_conditional",block.Range);
         observations.AddRange(catalog.Analyses.Select(a=>new OperatingPointOmission(a.ScopeId,a.Kind,"."+a.Kind,"deck_analysis_not_dispatched_by_control",a.Range)));
         return new(result.ToImmutable(),observations.ToImmutable(),"ordered_direct_commands",null);
     }

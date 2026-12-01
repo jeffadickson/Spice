@@ -74,9 +74,15 @@ internal static class ControlExtraction
      case SpiceParser.ControlIfContext:kind="if";break;
      case SpiceParser.ControlForeachContext each:
       var variable=each.identifier(1).GetText();
-      var vector=each.CONTROL_VARIABLE().GetText();
-      if(SimpleName(variable)&&vector.StartsWith("$&",StringComparison.Ordinal)&&SimpleName(vector[2..])){
+      var vector=each.CONTROL_VARIABLE()?.GetText();
+      if(SimpleName(variable)&&vector!=null&&vector.StartsWith("$&",StringComparison.Ordinal)&&SimpleName(vector[2..])){
        kind="foreach";foreachHeader=new(variable,vector[2..]);
+      }
+      else if(SimpleName(variable)&&vector==null){
+       var items=each.identifier().Skip(2).Select(i=>i.GetText()).ToImmutableArray();
+       if(items.Length is >0 and <=256&&items.All(SimpleName)){
+        kind="foreach";foreachHeader=new(variable,""){LiteralItems=items};
+       }
       }
       break;
      case SpiceParser.ControlBoundaryContext:kind=name;break;

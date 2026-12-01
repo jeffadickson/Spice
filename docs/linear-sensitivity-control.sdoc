@@ -41,9 +41,13 @@ numeric-vector loops shall retain their established behavior and limits.
 COMMENT: >>>
 Inferred/partial. Typed reporting identity copies to gold/local_/testvar_ and
 strcmp into __ flags are implemented. Equality and ordering sign are portable;
-nonzero magnitude is intentionally normalized. Arbitrary settings, templates,
-literal-name foreach and complete sensitivity execution remain open. Evidence:
-evidence/control-bookmarks-20261201.json. Verify original $curplot/$gold, strcmp and foreach programs,
+nonzero magnitude is intentionally normalized. Generated literal-name foreach
+is implemented for terminal reporting, including ordered programs after the
+last physical analysis. Iterators retain item order/duplicates and reject writes
+or conflicting string/numeric command-variable types. Nested/conditional loops
+and physical dispatch inside loops refuse. Generic string templates and complete
+sensitivity execution remain open. Evidence: evidence/literal-control-loops-20261201.json
+and evidence/control-bookmarks-20261201.json. Verify original $curplot/$gold, strcmp and foreach programs,
 missing variables, inactive branches, command/depth/loop exhaustion and attempted
 separator injection. Reuse the generated control grammar and existing bounded
 expression evaluator rather than forwarding a command string to a shell.

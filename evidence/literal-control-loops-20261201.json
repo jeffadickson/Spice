@@ -1,0 +1,236 @@
+{
+  "status": "verified_bounded_subset",
+  "source_base": "44f4f59379773635e62eb6702d5c40b79dda7d71",
+  "source_dirty_during_verification": true,
+  "raw_root": "E:\\Artifacts\\Spice-literal-loops-20261201T221122Z",
+  "requirements": [
+    "REQ-CONTROL-STRING-LOOPS-001",
+    "FRONTEND-CONTROL-008"
+  ],
+  "cohort": {
+    "new_originals": 0,
+    "target": 50,
+    "latest_complete_numerical_agree": 16,
+    "fresh_full50": false,
+    "remaining": 34
+  },
+  "tests": {
+    "cli": "executed, no failure",
+    "fscheck_cases": 32,
+    "frontend_skip": 50,
+    "syntax_pass": 647,
+    "frontend_pass": 1531,
+    "fscheck_replay": "405,20261201",
+    "targeted_native_pass": 8,
+    "syntax_skip": 1,
+    "targeted_native_skip": 0,
+    "malformed": "Mixed source, separators/path injection,256/257semantic boundary, nullable/invalid items, readonly names, nested/conditional/dispatch/early-exit shapes, iterator and CP type conflicts"
+  },
+  "native": {
+    "scope": "Authored OP plus reporting on Faer and actual Intel, same ngspice program; native original xpressn-3 numeric-loop replay retained all87root values and29cases/87control comparisons",
+    "intel_backend": "intel_opencl_viennacl_gmres_experimental",
+    "intel_placement": "gpu",
+    "numeric_replay_provenance": true,
+    "numeric_replay_summary_sha256": "5f8d63d2bbdbeb47edcf19a4eedc15c3b84b97fd3ffb4c9a490ccf9375de0dbe",
+    "engine_sha256": "5d12fea6431727d93fa70dfa22f29f2cb15b9c0c47173c63b4a92db494021f9b",
+    "engine_path": "E:/Artifacts/Spice-nearest-even-20261201T213833Z/engine-release.exe",
+    "intel_provider": "ViennaCL1.7.1 OpenCLFP64 ABI1",
+    "engine_numerical_source": "eeca1b3205bfb51825c3e731e10855e1c58715da",
+    "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f"
+  },
+  "coverage": [
+    {
+      "line_covered": 1771,
+      "line_valid": 2383,
+      "branch_covered": 2090,
+      "sha256": "b8f76acf76a601fb4e7d178077c77fe43c6109ec507e209e49008d09fe168de3",
+      "scope": "syntax-reviewed",
+      "branch_valid": 3569
+    },
+    {
+      "line_covered": 4288,
+      "line_valid": 5088,
+      "branch_covered": 6163,
+      "sha256": "dce76b7f6de83b58ecae0384a12fea463d149d0091dacd428de714761f45f8e8",
+      "scope": "frontend-reviewed",
+      "branch_valid": 8358
+    }
+  ],
+  "mutation": {
+    "off_scope_ignored": 2725,
+    "tool": "Stryker.NET5.0.0",
+    "causal_kills": [
+      {
+        "replacement": "header.Vector is not {Length:0}||header.LiteralItems.Length>limit\n            &&header.LiteralItems.Any(v=>v is null||!ControlReportingVariables.Simple(v))",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Mixed_typed_sources_refuse_instead_of_discarding_one_source",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference"
+        ],
+        "id": "1220"
+      },
+      {
+        "replacement": "!(header.Vector is not {Length:0}||header.LiteralItems.Length>limit\n            ||header.LiteralItems.Any(v=>v is null||!ControlReportingVariables.Simple(v)))",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Mixed_typed_sources_refuse_instead_of_discarding_one_source",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_loop_repeats_each_declared_item_once",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_names_select_copied_vectors_in_original_order_and_execute_branches"
+        ],
+        "id": "1221"
+      },
+      {
+        "replacement": "header.Vector is not {Length:0}&&header.LiteralItems.Length>limit",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Mixed_typed_sources_refuse_instead_of_discarding_one_source",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference"
+        ],
+        "id": "1222"
+      },
+      {
+        "replacement": "header.Vector is {Length:0}",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Mixed_typed_sources_refuse_instead_of_discarding_one_source",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_loop_repeats_each_declared_item_once",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_names_select_copied_vectors_in_original_order_and_execute_branches"
+        ],
+        "id": "1223"
+      },
+      {
+        "replacement": "header.LiteralItems.Length<limit",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_loop_repeats_each_declared_item_once",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_names_select_copied_vectors_in_original_order_and_execute_branches"
+        ],
+        "id": "1224"
+      },
+      {
+        "replacement": "header.LiteralItems.Length>=limit",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference"
+        ],
+        "id": "1225"
+      },
+      {
+        "replacement": "header.LiteralItems.All",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration"
+        ],
+        "id": "1226"
+      },
+      {
+        "replacement": "v is null&&!ControlReportingVariables.Simple(v)",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration"
+        ],
+        "id": "1227"
+      },
+      {
+        "replacement": "v is not null",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_loop_repeats_each_declared_item_once",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_names_select_copied_vectors_in_original_order_and_execute_branches"
+        ],
+        "id": "1228"
+      },
+      {
+        "replacement": "ControlReportingVariables.Simple(v)",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_loop_repeats_each_declared_item_once",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Literal_names_select_copied_vectors_in_original_order_and_execute_branches"
+        ],
+        "id": "1229"
+      },
+      {
+        "replacement": ";",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Mixed_typed_sources_refuse_instead_of_discarding_one_source",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference"
+        ],
+        "id": "1230"
+      },
+      {
+        "replacement": "\"\"",
+        "killed_by": [
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Malformed_typed_items_are_domain_failures_before_iteration",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Mixed_typed_sources_refuse_instead_of_discarding_one_source",
+          "Simulator.Syntax.Tests.LiteralControlLoopTests.Typed_literal_loop_budget_is_inclusive_without_parser_token_interference"
+        ],
+        "id": "1231"
+      }
+    ],
+    "target_sha256": "4f0bdb9c8b872eaa09e5eb7783f4b634f38e4c63becda6b221d3498e46493ece",
+    "ignored_reason": "Native block already covered filter",
+    "report_sha256": "1da1082ac6321c775ec24ac77c0cf2fecec85889891800edcb0db714d3544f09",
+    "selected_file": "dotnet/Simulator.Syntax/ControlLoopItems.cs",
+    "selected_timeout": 0,
+    "snapshot_target_sha256": "4f0bdb9c8b872eaa09e5eb7783f4b634f38e4c63becda6b221d3498e46493ece",
+    "selected_compile_error": 0,
+    "selected_ignored": 1,
+    "scope_note": "Snapshot predates later iterator/type-conflict review fixes. Target validator and causal assertions are unchanged; final full tests separately cover reviewed source. No whole-project or frozen-epoch score.",
+    "selected_survived": 0,
+    "observer": "Existing mutation-only process observer, no RAM cap and no intervention",
+    "off_scope_compile_error": 3072,
+    "selected_killed": 12
+  },
+  "review": {
+    "witness": "Failed before fix: expected control_loop_variable_assignment, no exception",
+    "followup": "No remaining concrete findings; reviewer ran no tests",
+    "kind": "read-only source review",
+    "disposition": "All CP assignment paths guard iterator; string/numeric types cannot shadow; ordered admission rejects conflicting comparison target",
+    "finding": "Comparison flag could shadow iterator on later iterations"
+  },
+  "docs": {
+    "sphinx": "9.1.0",
+    "strictdoc_documents": 178,
+    "strictdoc": "0.30.4",
+    "strictdoc_ids": 771,
+    "strictdoc_parents": 444
+  },
+  "limits": [
+    "Zero newly agreeing originals; templates/substitutions and sensitivity numerical/result/archive execution remain open.",
+    "No fresh full50, RSpice console, Rust/GPU routine gate, numerical backend or Linux qualification. This is managed syntax/reporting support.",
+    "Managed coverage scopes overlap; generated grammar/CLI/PowerShell/native/GPU unmeasured. Do not add coverage totals.",
+    "Standalone fuzz campaign not run; malformed-input tests, FsCheck properties and targeted Stryker were executed.",
+    "New authored fixture initially used unsupported gt token; retained failed attempt, used existing native > spelling. Original corpus inputs unmodified.",
+    "Red property minimized to0uy under Replay405,20261201; raw counterexample retained.",
+    "No formal proof, full SPICE or production claim."
+  ],
+  "source_hashes": {
+    "compat/ngspice/grammar-implementation.json": "d8fa2498c05a1bfd4be10485083b704e8a7db68a737ab9dd50c34bdbb0640794",
+    "dotnet/Simulator.Frontend.Tests/LiteralControlFrontendTests.cs": "967cc61577b814b7b01d011aac9e9a62dc3ee0d148c2164ba7ffb0e929ed097a",
+    "dotnet/Simulator.Frontend/OrderedControlPreparation.cs": "d53e214fc2ab602a163678e764fdfb6399897020bd88278b0d10264ab1b979a0",
+    "dotnet/Simulator.Syntax.Tests/LiteralControlLoopTests.cs": "a7cbd369df0680237bc0d8baed772f781097c687ffdb7bbc59a29f32bd696a1b",
+    "dotnet/Simulator.Syntax/ControlExtraction.cs": "931910a9c797ec539417722177f9bb1f5cd894d4ad88b1b75f14ee0e634f4a87",
+    "dotnet/Simulator.Syntax/ControlLoopItems.cs": "4f0bdb9c8b872eaa09e5eb7783f4b634f38e4c63becda6b221d3498e46493ece",
+    "dotnet/Simulator.Syntax/ControlSyntax.cs": "f71c8a11f479d33362b131e5eb34d0705f81cbed13a403935eb429184d973417",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "5f12ca19b2930ff8243d24c4d199f180cda66b0e865e598a04c9df1d0d1639b3",
+    "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4": "b6e2259081c2e26f86e60d8fa13b91c80946042db7a565a26de39700d77bf28d",
+    "examples/qualification/literal-control-loops.cir": "e23409517cc81012c301f8eef4fcb97884137f8df94bb07751e6fa792df340d9"
+  }
+}

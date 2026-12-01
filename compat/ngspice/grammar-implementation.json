@@ -1507,7 +1507,7 @@
       "dotnet/Simulator.Syntax.Tests/NamedControlPlotTests.cs",
       "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs"
     ],
-    "limitation": "Named copied plots, native unknownN identities, literal and $curplot selection, qualified vectors and unchanged aggregate budgets. Real-solver qualification is OP/DC on Faer/Intel with ngspice; complex AC snapshots are unit-tested. Conditional selection/creation, arbitrary string variables, literal-name loops and sensitivity execution remain outside this frontend profile.",
+    "limitation": "Named copied plots, native unknownN identities, literal/$curplot/saved-bookmark selection and qualified vectors with unchanged budgets. Terminal literal-name loops now supported. Conditional plot selection/creation, generic string templates and sensitivity execution remain outside the profile.",
     "commands": [
       "setplot"
     ]
@@ -1567,17 +1567,23 @@
     "preparation": "bounded",
     "execution": "bounded",
     "implementation": [
+      "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4",
       "dotnet/Simulator.Syntax/ControlExtraction.cs",
+      "dotnet/Simulator.Syntax/ControlLoopItems.cs",
+      "dotnet/Simulator.Syntax/ControlVectorExecution.cs",
       "dotnet/Simulator.Frontend/RequestedControlPreparation.cs",
-      "dotnet/Simulator.Syntax/ControlVectorExecution.cs"
+      "dotnet/Simulator.Frontend/OrderedControlPreparation.cs"
     ],
     "requirements": [
-      "FRONTEND-CONTROL-008"
+      "FRONTEND-CONTROL-008",
+      "REQ-CONTROL-STRING-LOOPS-001"
     ],
     "evidence": [
-      "dotnet/Simulator.Frontend.Tests/RequestedForeachTests.cs"
+      "dotnet/Simulator.Frontend.Tests/RequestedForeachTests.cs",
+      "dotnet/Simulator.Syntax.Tests/LiteralControlLoopTests.cs",
+      "dotnet/Simulator.Frontend.Tests/LiteralControlFrontendTests.cs"
     ],
-    "limitation": "Terminal reporting only. Bounded integer vector iteration and node templates. Nested loops and physical effects refuse.",
+    "limitation": "Terminal reporting only, including ordered plots after the last physical analysis. Numeric integer-vector loops or explicit simple-name lists preserve order and duplicates. No nested/conditional loops, analysis dispatch, plot mutation, arbitrary strings or expression templates.",
     "commands": [
       "foreach"
     ]

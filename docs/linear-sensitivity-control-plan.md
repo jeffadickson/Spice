@@ -1,8 +1,9 @@
 # Linear sensitivity/control implementation plan
 
-Status: named plots and typed plot bookmarks/strcmp implemented as bounded step1
-subsets. Literal-name loops/templates and other steps remain open. No new
-agreeing deck. Frozen cohort remains15/50;35 remain. Requirements are Draft in
+Status: named plots, typed plot bookmarks/strcmp and terminal literal-name loops
+are implemented as bounded step1 subsets. Templates and other steps remain open.
+This control slice adds no new original; the latest complete numerical replay is
+16/50 agreeing with34 remaining. Requirements are Draft in
 `linear-sensitivity-control.sdoc`.
 
 ## Actual evidence and reuse decision

@@ -199,7 +199,7 @@ public static partial class ControlVectorExecution
         int? exit = null;
         var nodes = 0;
         ControlForeachSyntax? loop=null;
-        double[] loopValues=[];
+        string[] loopItems=[];
         var loopHeader=0;
         var loopIndex=0;
         var commandsExecuted=0;
@@ -243,6 +243,7 @@ public static partial class ControlVectorExecution
                     if(!active||exit!=null)break;
                     if(command.Bookmark is not {} copy||!ControlReportingVariables.Bookmark(copy.Target)||!ControlReportingVariables.Simple(copy.Source))
                         throw new InvalidDataException("invalid_control_bookmark");
+                    ValidateLoopTarget(copy.Target);
                     var copied=LookupVariable(copy.Source);
                     if(!variables.ContainsKey(copy.Target)&&variables.Count+comparisonFlags.Count>=64)
                         throw new InvalidDataException("control_variable_budget");
@@ -252,6 +253,8 @@ public static partial class ControlVectorExecution
                     if(command.StringComparison is not {} compare||!ControlReportingVariables.Flag(compare.Target)
                         ||!ControlReportingVariables.Simple(compare.Left)||!ControlReportingVariables.Simple(compare.Right))
                         throw new InvalidDataException("invalid_control_string_comparison");
+                    ValidateLoopTarget(compare.Target);
+                    if(variables.ContainsKey(compare.Target))throw new InvalidDataException("control_variable_type_conflict");
                     // C strcmp guarantees zero/equality and the sign of ordering,
                     // not a portable nonzero magnitude. Publish that sign only.
                     var compared=Math.Sign(string.CompareOrdinal(LookupVariable(compare.Left),LookupVariable(compare.Right)));
@@ -261,18 +264,33 @@ public static partial class ControlVectorExecution
                 case "analysis" when !bound && stack.Count==0 && exit is null:
                     BindInputs(); bound=true; break;
                 case "local_set":
-                    if(active && exit is null) variables[command.Settings[0].Name!] = command.Settings[0].Value==null?"TRUE":"";
+                    if(active && exit is null){
+                        ValidateLoopTarget(command.Settings[0].Name!);
+                        variables[command.Settings[0].Name!] = command.Settings[0].Value==null?"TRUE":"";
+                    }
                     break;
                 case "foreach":
-                    if(loop!=null||stack.Count!=0||!bound||command.Foreach is not {} header||variables.ContainsKey(header.Variable))
+                    if(loop!=null||stack.Count!=0||!bound||command.Foreach is not {} header||header.Variable is null||header.Vector is null
+                        ||variables.ContainsKey(header.Variable)||comparisonFlags.ContainsKey(header.Variable)||!ControlReportingVariables.Simple(header.Variable)
+                        ||header.Variable.Equals("curplot",StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("unsupported_reporting_loop_shape");
                     loop=header;
                     loopHeader=cursor;
                     loopIndex=0;
-                    loopValues=exit==null?Resolve(header.Vector,null).Select(Real).ToArray():[];
-                    if(loopValues.Length>LoopLimit||loopValues.Any(v=>!double.IsFinite(v)||v<0||v>int.MaxValue||v!=Math.Truncate(v)))
-                        throw new InvalidDataException("control_loop_items");
-                    active=loopValues.Length>0;
+                    if(!header.LiteralItems.IsDefaultOrEmpty)
+                    {
+                        var literals=ControlLoopItems.Literals(header,LoopLimit);
+                        loopItems=exit==null?literals:[];
+                    }
+                    else
+                    {
+                        if(header.LiteralItems.IsDefault||!ControlReportingVariables.Simple(header.Vector))throw new InvalidDataException("control_loop_items");
+                        var numbers=exit==null?Resolve(header.Vector,null).Select(Real).ToArray():[];
+                        if(numbers.Length>LoopLimit||numbers.Any(v=>!double.IsFinite(v)||v<0||v>int.MaxValue||v!=Math.Truncate(v)))
+                            throw new InvalidDataException("control_loop_items");
+                        loopItems=numbers.Select(v=>v.ToString("0",CultureInfo.InvariantCulture)).ToArray();
+                    }
+                    active=loopItems.Length>0;
                     if(active)BindLoopValue();
                     break;
                 case "loop_set":
@@ -283,6 +301,7 @@ public static partial class ControlVectorExecution
                         if(!match.Success||!match.Groups["variable"].Value.Equals(loop.Variable,StringComparison.OrdinalIgnoreCase)
                             ||string.Equals(setting.Name,loop.Variable,StringComparison.OrdinalIgnoreCase))
                             throw new InvalidDataException("invalid_control_loop_template");
+                        if(comparisonFlags.ContainsKey(setting.Name!))throw new InvalidDataException("control_variable_type_conflict");
                         var node=match.Groups["prefix"].Value+LookupVariable(loop.Variable)+match.Groups["suffix"].Value;
                         if(node.Length>64)throw new InvalidDataException("control_loop_node_budget");
                         variables[setting.Name!]=node;
@@ -301,7 +320,7 @@ public static partial class ControlVectorExecution
                     active = branch.Parent && !branch.Condition;
                     break;
                 case "end" when stack.Count==0&&loop!=null:
-                    if(exit==null&&++loopIndex<loopValues.Length){BindLoopValue();cursor=loopHeader;break;}
+                    if(exit==null&&++loopIndex<loopItems.Length){BindLoopValue();cursor=loopHeader;break;}
                     variables.Remove(loop.Variable);
                     loop=null;
                     active=true;
@@ -400,7 +419,12 @@ public static partial class ControlVectorExecution
         return new(output.ToImmutable(),values.Where(p=>!inputs.Keys.Contains(p.Key,StringComparer.OrdinalIgnoreCase)&&!parameterState.ContainsKey(p.Key))
             .ToImmutableDictionary(p=>p.Key,p=>p.Value.Select(v=>new ControlComplexValue(v.Real,v.Imaginary)).ToImmutableArray(),StringComparer.OrdinalIgnoreCase),exit) {Diagnostics=diagnostics.ToImmutable(),Redirected=redirected.ToImmutable(),SourceParameters=parameterState.ToImmutableDictionary(p=>p.Key,p=>p.Value.Select(v=>v.Real).ToImmutableArray(),StringComparer.OrdinalIgnoreCase)};
 
-        void BindLoopValue()=>variables[loop!.Variable]=loopValues[loopIndex].ToString("0",CultureInfo.InvariantCulture);
+        void BindLoopValue()=>variables[loop!.Variable]=loopItems[loopIndex];
+        void ValidateLoopTarget(string name)
+        {
+            if(loop!=null&&name.Equals(loop.Variable,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("control_loop_variable_assignment");
+        }
 
         string LookupVariable(string name) => namedPlots!=null&&name.Equals("curplot",StringComparison.OrdinalIgnoreCase)?namedPlots.CurrentId:
             comparisonFlags.TryGetValue(name,out var flag)?flag.ToString(CultureInfo.InvariantCulture):
