@@ -1,6 +1,7 @@
 #include "devices/linear_devices.hpp"
 #include "devices/expr_vm.hpp"
 #include "devices/semiconductor_devices.hpp"
+#include "devices/simd_device_banks.hpp"
 #include "osdi/osdi_loader.hpp"
 
 #include <algorithm>
@@ -2499,7 +2500,8 @@ void CompiledPlan::overwrite_frequency_dependent_ac(
 Diagnostic compile_circuit(
     const core::Circuit& circuit,
     CompiledPlan& out_plan,
-    std::uint64_t max_unknowns) {
+    std::uint64_t max_unknowns,
+    bool enable_simd_device_batching) {
     if (auto d = circuit.validate(max_unknowns); !d.ok()) return d;
 
     CompiledPlan plan{};
@@ -2718,6 +2720,8 @@ Diagnostic compile_circuit(
     };
 
     /* 3. Instantiate DAE devices and collect sparse stencils. */
+    std::vector<DiodeBankEntry> simd_diode_entries;
+    std::vector<MosfetL1BankEntry> simd_mosfet_l1_entries;
     for (const auto& elem : circuit.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(r->p);
@@ -2796,7 +2800,11 @@ Diagnostic compile_circuit(
                 p_int = dit->second;
             }
             DiodeDevice::record_stencil(coords, p, n, p_int);
-            plan.devices.push_back(std::make_unique<DiodeDevice>(p, n, *d_spec, p_int));
+            if (enable_simd_device_batching && !p_int.has_value() && is_simd_diode_eligible(*d_spec)) {
+                simd_diode_entries.push_back(DiodeBankEntry{p, n, *d_spec});
+            } else {
+                plan.devices.push_back(std::make_unique<DiodeDevice>(p, n, *d_spec, p_int));
+            }
         } else if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem)) {
             CompiledExpr expr{};
             if (auto d = CompiledExpr::compile(b->expression, resolve_node, resolve_branch, expr);
@@ -2880,7 +2888,12 @@ Diagnostic compile_circuit(
             auto mb = CompiledPlan::node_unknown(m->b);
             const auto& tin = mosfet_int_nodes.at(m->id);
             record_mosfet_stencil(coords, md, mg, ms, mb, tin.n0, tin.n1);
-            plan.devices.push_back(create_mosfet_device(md, mg, ms, mb, *m, tin.n0, tin.n1));
+            if (enable_simd_device_batching && !tin.n0.has_value() && !tin.n1.has_value() &&
+                is_simd_mosfet_l1_eligible(*m)) {
+                simd_mosfet_l1_entries.push_back(MosfetL1BankEntry{md, mg, ms, mb, *m});
+            } else {
+                plan.devices.push_back(create_mosfet_device(md, mg, ms, mb, *m, tin.n0, tin.n1));
+            }
         } else if (const auto* vm = std::get_if<core::VdmosSpec>(&elem)) {
             auto md = CompiledPlan::node_unknown(vm->d);
             auto mg = CompiledPlan::node_unknown(vm->g);
@@ -2937,6 +2950,21 @@ Diagnostic compile_circuit(
                 return d;
             }
             plan.devices.push_back(std::move(dev));
+        }
+    }
+
+    if (simd_diode_entries.size() >= 4u) {
+        plan.devices.push_back(create_simd_diode_bank(std::move(simd_diode_entries)));
+    } else {
+        for (auto& e : simd_diode_entries) {
+            plan.devices.push_back(std::make_unique<DiodeDevice>(e.p, e.n, std::move(e.spec), std::nullopt));
+        }
+    }
+    if (simd_mosfet_l1_entries.size() >= 4u) {
+        plan.devices.push_back(create_simd_mosfet_l1_bank(std::move(simd_mosfet_l1_entries)));
+    } else {
+        for (auto& e : simd_mosfet_l1_entries) {
+            plan.devices.push_back(create_mosfet_device(e.d, e.g, e.s, e.b, e.spec, std::nullopt, std::nullopt));
         }
     }
 

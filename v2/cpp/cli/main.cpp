@@ -156,6 +156,8 @@ int main(int argc, char** argv) {
                   << "  \"contracts_backend\": \"" << spice::core::contracts::kContractsBackendName << "\",\n"
                   << "  \"simd_backend\": \"" << spice::simd::kSimdBackendName << "\",\n"
                   << "  \"simd_double_lanes\": " << spice::simd::kDoubleLanes << ",\n"
+                  << "  \"simd_runtime_isa\": \"" << spice::simd::runtime_isa_name() << "\",\n"
+                  << "  \"simd_active_double_lanes\": " << spice::simd::runtime_double_lanes() << ",\n"
                   << "  \"klu_available\": " << (klu_ok ? "true" : "false") << ",\n"
                   << "  \"osdi_available\": true,\n"
                   << "  \"audits_available\": true\n"

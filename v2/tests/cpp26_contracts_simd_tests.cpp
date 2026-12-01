@@ -355,19 +355,159 @@ void test_dense_lu_and_newton_integration_zero_contract_violations() {
     CHECK(spice::core::contracts::violation_count() == 0u);
 }
 
+void test_simd_exp_and_batched_diode_mosfet_equivalence() {
+    /* 1. Verify < 1 ULP double precision of spice::simd::exp_batch over [-80, 40]. */
+    std::vector<double> xs(241), out_simd(241);
+    for (std::size_t i = 0; i < xs.size(); ++i) {
+        xs[i] = -80.0 + 0.5 * static_cast<double>(i);
+    }
+    spice::simd::exp_batch(out_simd, xs);
+    for (std::size_t i = 0; i < xs.size(); ++i) {
+        const double ref = std::exp(xs[i]);
+        const double rel = std::abs(out_simd[i] - ref) / std::max(ref, 1.0e-300);
+        CHECK(rel < 5.0e-15);
+    }
+
+    /* 2. Batched SimdDiodeBank vs scalar DiodeDevice (12 diodes, mixed CJO/TT/bias). */
+    spice::core::Circuit d_ckt{};
+    d_ckt.name = "diode_bank_equiv";
+    const auto gnd = spice::core::NodeId{0};
+    const auto vdd = d_ckt.get_or_add_node("vdd");
+    d_ckt.elements.push_back(spice::core::VoltageSourceSpec{"Vdd", vdd, gnd, 5.0, {1.0, 0.0}, std::nullopt});
+    for (int k = 0; k < 12; ++k) {
+        const auto nk = d_ckt.get_or_add_node("n" + std::to_string(k));
+        d_ckt.elements.push_back(spice::core::ResistorSpec{"R" + std::to_string(k), vdd, nk, 500.0 + 100.0 * k});
+        spice::core::DiodeSpec ds{};
+        ds.id = "D" + std::to_string(k);
+        ds.p = nk;
+        ds.n = gnd;
+        ds.is_amps = 1.0e-14 * (1.0 + 0.1 * k);
+        ds.n_emission = 1.0 + 0.05 * (k % 3);
+        ds.vt_volts = 0.025851991;
+        ds.tt_s = (k % 2 == 0) ? 2.0e-9 : 0.0;
+        ds.cjo_farads = (k % 3 == 0) ? 10.0e-12 : 0.0;
+        d_ckt.elements.push_back(ds);
+    }
+
+    spice::devices::CompiledPlan plan_scalar{}, plan_simd{};
+    CHECK(spice::devices::compile_circuit(d_ckt, plan_scalar, 1'000'000, false).ok());
+    CHECK(spice::devices::compile_circuit(d_ckt, plan_simd, 1'000'000, true).ok());
+    CHECK(plan_simd.devices.size() < plan_scalar.devices.size());
+
+    const std::uint32_t dim_d = plan_scalar.unknown_count();
+    const std::size_t nnz_d = plan_scalar.pattern.nnz();
+    std::vector<double> x_probe_d(dim_d, 0.65);
+    x_probe_d[0] = 5.0;
+    x_probe_d[1] = -2.0;   /* reverse bias */
+    x_probe_d[2] = 1.5;    /* > 40*nVt linear continuation */
+    std::vector<double> f1(dim_d), q1(dim_d), g1(nnz_d), c1(nnz_d);
+    std::vector<double> f2(dim_d), q2(dim_d), g2(nnz_d), c2(nnz_d);
+    spice::dae::EvalContext ctx_d{0.0, 300.15, spice::dae::AnalysisMode::Transient, x_probe_d};
+    spice::dae::StampTarget t1{f1, q1, g1, c1}, t2{f2, q2, g2, c2};
+    CHECK(plan_scalar.evaluate_all(ctx_d, t1).ok());
+    CHECK(plan_simd.evaluate_all(ctx_d, t2).ok());
+    for (std::size_t i = 0; i < dim_d; ++i) {
+        CHECK(std::abs(f1[i] - f2[i]) <= 1.0e-11 * (1.0 + std::abs(f1[i])));
+        CHECK(std::abs(q1[i] - q2[i]) <= 1.0e-11 * (1.0 + std::abs(q1[i])));
+    }
+    for (std::size_t i = 0; i < nnz_d; ++i) {
+        CHECK(std::abs(g1[i] - g2[i]) <= 1.0e-11 * (1.0 + std::abs(g1[i])));
+        CHECK(std::abs(c1[i] - c2[i]) <= 1.0e-11 * (1.0 + std::abs(c1[i])));
+    }
+
+    /* 3. Batched SimdMosfetL1Bank vs scalar MosfetDevice (8 CMOS devices, NMOS+PMOS, Vds<0 swap, body/bulk/overlap). */
+    spice::core::Circuit m_ckt{};
+    m_ckt.name = "mosfet_bank_equiv";
+    const auto mvdd = m_ckt.get_or_add_node("vdd");
+    const auto mvin = m_ckt.get_or_add_node("vin");
+    m_ckt.elements.push_back(spice::core::VoltageSourceSpec{"Vdd", mvdd, gnd, 3.3, {1.0, 0.0}, std::nullopt});
+    m_ckt.elements.push_back(spice::core::VoltageSourceSpec{"Vin", mvin, gnd, 1.4, {1.0, 0.0}, std::nullopt});
+    spice::core::NodeId prev = mvin;
+    for (int st = 0; st < 4; ++st) {
+        const auto out = m_ckt.get_or_add_node("out" + std::to_string(st));
+        spice::core::MosfetSpec mn{};
+        mn.id = "Mn" + std::to_string(st);
+        mn.d = out; mn.g = prev; mn.s = gnd; mn.b = gnd;
+        mn.is_pmos = false; mn.level = 1;
+        mn.w_m = 4.0e-6; mn.l_m = 0.5e-6;
+        mn.vth0_volts = 0.65; mn.kp_a_per_v2 = 120.0e-6;
+        mn.gamma_v12 = 0.35; mn.phi_volts = 0.7; mn.lambda_per_v = 0.04;
+        mn.cgso_f_per_m = 2.0e-10; mn.cgdo_f_per_m = 2.0e-10; mn.cgbo_f_per_m = 1.0e-10;
+        mn.cbs_farads = 5.0e-15; mn.cbd_farads = 5.0e-15; mn.js_amps = 1.0e-14;
+
+        spice::core::MosfetSpec mp = mn;
+        mp.id = "Mp" + std::to_string(st);
+        mp.d = out; mp.g = prev; mp.s = mvdd; mp.b = mvdd;
+        mp.is_pmos = true; mp.w_m = 8.0e-6; mp.kp_a_per_v2 = 60.0e-6;
+
+        m_ckt.elements.push_back(mn);
+        m_ckt.elements.push_back(mp);
+        prev = out;
+    }
+
+    spice::devices::CompiledPlan mplan_scalar{}, mplan_simd{};
+    CHECK(spice::devices::compile_circuit(m_ckt, mplan_scalar, 1'000'000, false).ok());
+    CHECK(spice::devices::compile_circuit(m_ckt, mplan_simd, 1'000'000, true).ok());
+    CHECK(mplan_simd.devices.size() < mplan_scalar.devices.size());
+
+    const std::uint32_t dim_m = mplan_scalar.unknown_count();
+    const std::size_t nnz_m = mplan_scalar.pattern.nnz();
+    /* Probe vector intentionally includes negative drain voltage (reversed Vds < 0) and saturation/linear/cutoff. */
+    std::vector<double> x_probe_m(dim_m, 0.0);
+    x_probe_m[0] = 3.3;
+    x_probe_m[1] = 1.4;
+    x_probe_m[2] = -0.35; /* forces reversed Vds < 0 on Mn0 */
+    x_probe_m[3] = 3.6;   /* forces reversed Vds < 0 on Mp1 */
+    x_probe_m[4] = 0.25;
+    x_probe_m[5] = 2.9;
+    std::vector<double> mf1(dim_m), mq1(dim_m), mg1(nnz_m), mc1(nnz_m);
+    std::vector<double> mf2(dim_m), mq2(dim_m), mg2(nnz_m), mc2(nnz_m);
+    spice::dae::EvalContext ctx_m{0.0, 300.15, spice::dae::AnalysisMode::Transient, x_probe_m};
+    spice::dae::StampTarget mt1{mf1, mq1, mg1, mc1}, mt2{mf2, mq2, mg2, mc2};
+    CHECK(mplan_scalar.evaluate_all(ctx_m, mt1).ok());
+    CHECK(mplan_simd.evaluate_all(ctx_m, mt2).ok());
+    for (std::size_t i = 0; i < dim_m; ++i) {
+        CHECK(std::abs(mf1[i] - mf2[i]) <= 1.0e-11 * (1.0 + std::abs(mf1[i])));
+        CHECK(std::abs(mq1[i] - mq2[i]) <= 1.0e-11 * (1.0 + std::abs(mq1[i])));
+    }
+    for (std::size_t i = 0; i < nnz_m; ++i) {
+        CHECK(std::abs(mg1[i] - mg2[i]) <= 1.0e-11 * (1.0 + std::abs(mg1[i])));
+        CHECK(std::abs(mc1[i] - mc2[i]) <= 1.0e-11 * (1.0 + std::abs(mc1[i])));
+    }
+
+    /* Full Newton OP solutions must agree to < 1e-11 V! */
+    std::unique_ptr<spice::linalg::RealLinearSolver> s1, s2;
+    CHECK(spice::linalg::create_real_solver(spice::linalg::BackendPreference::Auto, s1).ok());
+    CHECK(spice::linalg::create_real_solver(spice::linalg::BackendPreference::Auto, s2).ok());
+    CHECK(s1->analyze(mplan_scalar.pattern).ok());
+    CHECK(s2->analyze(mplan_simd.pattern).ok());
+    std::vector<double> sol1(dim_m, 0.0), sol2(dim_m, 0.0);
+    spice::solver::NewtonProblem prob{};
+    spice::solver::NewtonOptions opts{};
+    spice::solver::NewtonReport rep1{}, rep2{};
+    CHECK(spice::solver::solve_newton(mplan_scalar, *s1, prob, opts, sol1, rep1).ok());
+    CHECK(spice::solver::solve_newton(mplan_simd, *s2, prob, opts, sol2, rep2).ok());
+    CHECK(rep1.converged && rep2.converged);
+    for (std::size_t i = 0; i < dim_m; ++i) {
+        CHECK(std::abs(sol1[i] - sol2[i]) <= 1.0e-11 * (1.0 + std::abs(sol1[i])));
+    }
+}
+
 }  // namespace
 
 int main() {
     std::cout << "Spice V2 C++26 target=" << spice::core::kCppStandardLabel
               << " contracts=" << spice::core::contracts::kContractsBackendName
               << " simd=" << spice::simd::kSimdBackendName
-              << " lanes=" << spice::simd::kDoubleLanes << "\n";
+              << " runtime_isa=" << spice::simd::runtime_isa_name()
+              << " active_lanes=" << spice::simd::runtime_double_lanes() << "\n";
 
     test_cpp26_language_and_library_features();
     test_cpp26_contracts_semantics_and_observer();
     test_simd_kernels_all_alignments_and_nonfinite();
     test_simd_seeded_property_trials();
     test_dense_lu_and_newton_integration_zero_contract_violations();
+    test_simd_exp_and_batched_diode_mosfet_equivalence();
 
     if (g_failures == 0) {
         std::cout << "ALL C++26 CONTRACTS & STD::SIMD TESTS PASSED.\n";

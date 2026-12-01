@@ -81,6 +81,51 @@ inline constexpr std::size_t kDoubleLanes = 1;
 
 static_assert(kDoubleLanes >= 1, "SIMD double lane count must be at least 1");
 
+namespace detail {
+
+[[nodiscard]] bool runtime_avx2_fma_supported() noexcept;
+[[nodiscard]] std::string_view runtime_isa_name() noexcept;
+[[nodiscard]] std::size_t runtime_double_lanes() noexcept;
+
+void axpy_avx2(double* y, double alpha, const double* x, std::size_t n) noexcept;
+[[nodiscard]] bool linear_combine2_avx2(
+    double* out, double a, const double* x, double b, const double* y, std::size_t n) noexcept;
+[[nodiscard]] bool linear_combine2_add_avx2(
+    double* out, double a, const double* x, double b, const double* y, const double* bias, std::size_t n) noexcept;
+void negated_limiting_rhs_avx2(
+    double* rhs, const double* res, double f_scale, const double* f_lim,
+    double alpha, const double* q_lim, std::size_t n) noexcept;
+[[nodiscard]] double dot_avx2(const double* a, const double* b, std::size_t n) noexcept;
+[[nodiscard]] double max_abs_avx2(const double* x, std::size_t n) noexcept;
+[[nodiscard]] double scaled_residual_segment_avx2(
+    const double* res, const double* x, std::size_t n, double abstol, double reltol) noexcept;
+[[nodiscard]] double scaled_update_segment_avx2(
+    const double* x, const double* dx, std::size_t n, double abstol, double reltol) noexcept;
+void exp_batch_avx2(double* out, const double* x, std::size_t n) noexcept;
+void shockley_diode_batch_avx2(
+    std::size_t count, const double* vd, const double* is_eff, const double* inv_nvt,
+    const double* gmin, const double* tt_s, double* out_i, double* out_g,
+    double* out_q, double* out_c) noexcept;
+void mosfet_l1_channel_batch_avx2(
+    std::size_t count, const double* vgs, const double* vds, const double* vbs,
+    const double* vth0_mag, const double* gamma, const double* phi, const double* sqrt_phi,
+    const double* beta, const double* lambda, const double* c_ox_tot,
+    double* out_ids, double* out_gm, double* out_gds, double* out_gmb,
+    double* out_cgs, double* out_cgd, double* out_cgb) noexcept;
+
+}  // namespace detail
+
+/* Runtime ISA & active lane-width introspection (reports avx2+fma / 4 lanes when CPU supports it). */
+[[nodiscard]] inline bool runtime_avx2_fma_active() noexcept {
+    return detail::runtime_avx2_fma_supported();
+}
+[[nodiscard]] inline std::string_view runtime_isa_name() noexcept {
+    return detail::runtime_isa_name();
+}
+[[nodiscard]] inline std::size_t runtime_double_lanes() noexcept {
+    return detail::runtime_double_lanes();
+}
+
 /*
  * y[i] += alpha * x[i] for i in [0, y.size()).
  * Used in DenseLu row elimination and Newton state updates.
@@ -92,6 +137,10 @@ inline void axpy(
     SPICE_CONTRACT_PRE(y.size() == x.size());
     SPICE_CONTRACT_PRE(std::isfinite(alpha));
     const std::size_t n = y.size();
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        detail::axpy_avx2(y.data(), alpha, x.data(), n);
+        return;
+    }
     std::size_t i = 0;
 
 #if SPICE_SIMD_BACKEND_STD_CPP26
@@ -147,6 +196,9 @@ inline void axpy(
     SPICE_CONTRACT_PRE(out.size() == y.size());
     SPICE_CONTRACT_PRE(std::isfinite(a) && std::isfinite(b));
     const std::size_t n = out.size();
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        return detail::linear_combine2_avx2(out.data(), a, x.data(), b, y.data(), n);
+    }
     std::size_t i = 0;
 
 #if SPICE_SIMD_BACKEND_STD_CPP26
@@ -233,6 +285,9 @@ inline void axpy(
     SPICE_CONTRACT_PRE(out.size() == bias.size());
     SPICE_CONTRACT_PRE(std::isfinite(a) && std::isfinite(b));
     const std::size_t n = out.size();
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        return detail::linear_combine2_add_avx2(out.data(), a, x.data(), b, y.data(), bias.data(), n);
+    }
     std::size_t i = 0;
 
 #if SPICE_SIMD_BACKEND_STD_CPP26
@@ -324,6 +379,10 @@ inline void negated_limiting_rhs(
     SPICE_CONTRACT_PRE(rhs.size() == f_lim.size());
     SPICE_CONTRACT_PRE(rhs.size() == q_lim.size());
     const std::size_t n = rhs.size();
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        detail::negated_limiting_rhs_avx2(rhs.data(), res.data(), f_scale, f_lim.data(), alpha, q_lim.data(), n);
+        return;
+    }
     std::size_t i = 0;
 
 #if SPICE_SIMD_BACKEND_STD_CPP26
@@ -386,6 +445,9 @@ inline void negated_limiting_rhs(
     std::span<const double> b) noexcept {
     SPICE_CONTRACT_PRE(a.size() == b.size());
     const std::size_t n = a.size();
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        return detail::dot_avx2(a.data(), b.data(), n);
+    }
     std::size_t i = 0;
     double sum = 0.0;
 
@@ -438,6 +500,9 @@ inline void negated_limiting_rhs(
  */
 [[nodiscard]] inline double max_abs(std::span<const double> x) noexcept {
     const std::size_t n = x.size();
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        return detail::max_abs_avx2(x.data(), n);
+    }
     std::size_t i = 0;
     double worst = 0.0;
 
@@ -514,6 +579,9 @@ namespace detail {
     double abstol,
     double reltol) noexcept {
     const std::size_t n = res.size();
+    if (n >= 4 && runtime_avx2_fma_supported()) {
+        return scaled_residual_segment_avx2(res.data(), x.data(), n, abstol, reltol);
+    }
     std::size_t i = 0;
     double worst = 0.0;
 
@@ -611,6 +679,9 @@ namespace detail {
     double abstol,
     double reltol) noexcept {
     const std::size_t n = dx.size();
+    if (n >= 4 && runtime_avx2_fma_supported()) {
+        return scaled_update_segment_avx2(x.data(), dx.data(), n, abstol, reltol);
+    }
     std::size_t i = 0;
     double worst = 0.0;
 
@@ -755,6 +826,141 @@ namespace detail {
     const double branch_norm = detail::scaled_update_segment(
         x.subspan(n_nodes), dx.subspan(n_nodes), iabstol, reltol);
     return std::max(node_norm, branch_norm);
+}
+
+/*
+ * Vectorized < 1 ULP double-precision exponential over [-80, 40].
+ */
+inline void exp_batch(std::span<double> out, std::span<const double> x) noexcept {
+    SPICE_CONTRACT_PRE(out.size() == x.size());
+    if (out.size() >= 4 && detail::runtime_avx2_fma_supported()) {
+        detail::exp_batch_avx2(out.data(), x.data(), out.size());
+        return;
+    }
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = std::exp(x[i]);
+    }
+}
+
+/*
+ * Batched SOA Shockley diode physics kernel (I, G, Q_tt, C_tt) across SIMD lanes.
+ */
+inline void shockley_diode_batch(
+    std::span<const double> vd,
+    std::span<const double> is_eff,
+    std::span<const double> inv_nvt,
+    std::span<const double> gmin,
+    std::span<const double> tt_s,
+    std::span<double> out_i,
+    std::span<double> out_g,
+    std::span<double> out_q,
+    std::span<double> out_c) noexcept {
+    const std::size_t n = vd.size();
+    SPICE_CONTRACT_PRE(is_eff.size() == n && inv_nvt.size() == n && gmin.size() == n && tt_s.size() == n);
+    SPICE_CONTRACT_PRE(out_i.size() == n && out_g.size() == n && out_q.size() == n && out_c.size() == n);
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        detail::shockley_diode_batch_avx2(
+            n, vd.data(), is_eff.data(), inv_nvt.data(), gmin.data(), tt_s.data(),
+            out_i.data(), out_g.data(), out_q.data(), out_c.data());
+        return;
+    }
+    constexpr double kExpMaxArg = 40.0;
+    const double exp_max = std::exp(kExpMaxArg);
+    const double expm1_max = std::expm1(kExpMaxArg);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double arg = vd[i] * inv_nvt[i];
+        double id_sh = 0.0;
+        double gd_sh = 0.0;
+        if (arg <= kExpMaxArg) {
+            const double ca = std::max(arg, -80.0);
+            const double ev = std::exp(ca);
+            id_sh = is_eff[i] * std::expm1(ca);
+            gd_sh = (arg < -80.0) ? 0.0 : (is_eff[i] * ev * inv_nvt[i]);
+        } else {
+            gd_sh = is_eff[i] * exp_max * inv_nvt[i];
+            id_sh = is_eff[i] * expm1_max + (is_eff[i] * exp_max) * (arg - kExpMaxArg);
+        }
+        out_i[i] = id_sh + gmin[i] * vd[i];
+        out_g[i] = gd_sh + gmin[i];
+        out_q[i] = tt_s[i] * id_sh;
+        out_c[i] = tt_s[i] * gd_sh;
+    }
+}
+
+/*
+ * Batched SOA MOSFET Level-1 Shichman-Hodges channel + exact analytical derivatives
+ * (ids, gm, gds, gmb) + Meyer capacitances (cgs, cgd, cgb) across SIMD lanes.
+ */
+inline void mosfet_l1_channel_batch(
+    std::span<const double> vgs,
+    std::span<const double> vds,
+    std::span<const double> vbs,
+    std::span<const double> vth0_mag,
+    std::span<const double> gamma,
+    std::span<const double> phi,
+    std::span<const double> sqrt_phi,
+    std::span<const double> beta,
+    std::span<const double> lambda,
+    std::span<const double> c_ox_tot,
+    std::span<double> out_ids,
+    std::span<double> out_gm,
+    std::span<double> out_gds,
+    std::span<double> out_gmb,
+    std::span<double> out_cgs,
+    std::span<double> out_cgd,
+    std::span<double> out_cgb) noexcept {
+    const std::size_t n = vgs.size();
+    SPICE_CONTRACT_PRE(vds.size() == n && vbs.size() == n && vth0_mag.size() == n);
+    SPICE_CONTRACT_PRE(gamma.size() == n && phi.size() == n && sqrt_phi.size() == n);
+    SPICE_CONTRACT_PRE(beta.size() == n && lambda.size() == n && c_ox_tot.size() == n);
+    SPICE_CONTRACT_PRE(out_ids.size() == n && out_gm.size() == n && out_gds.size() == n && out_gmb.size() == n);
+    SPICE_CONTRACT_PRE(out_cgs.size() == n && out_cgd.size() == n && out_cgb.size() == n);
+    if (n >= 4 && detail::runtime_avx2_fma_supported()) {
+        detail::mosfet_l1_channel_batch_avx2(
+            n, vgs.data(), vds.data(), vbs.data(), vth0_mag.data(), gamma.data(),
+            phi.data(), sqrt_phi.data(), beta.data(), lambda.data(), c_ox_tot.data(),
+            out_ids.data(), out_gm.data(), out_gds.data(), out_gmb.data(),
+            out_cgs.data(), out_cgd.data(), out_cgb.data());
+        return;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        const double dx_p = (phi[i] - vbs[i]) - 0.02;
+        const double s_p = std::sqrt(std::max(dx_p * dx_p + 2.5e-5, 1.0e-30));
+        const double phi_m_vbs = 0.02 + 0.5 * (dx_p + s_p);
+        const double d_phi_m_vbs_dvbs = -0.5 * (1.0 + dx_p / s_p);
+        const double sqrt_pmv = std::sqrt(std::max(phi_m_vbs, 1.0e-30));
+        const double vth = vth0_mag[i] + gamma[i] * (sqrt_pmv - sqrt_phi[i]);
+        const double dvth_dvbs = gamma[i] * (0.5 / sqrt_pmv) * d_phi_m_vbs_dvbs;
+
+        const double vov = vgs[i] - vth;
+        const double s_v = std::sqrt(std::max(vov * vov + 1.0e-6, 1.0e-30));
+        const double vov_pos = 0.5 * (vov + s_v);
+        const double dvov_pos_dvov = 0.5 * (1.0 + vov / s_v);
+
+        const double u = vov_pos - vds[i];
+        const double s_u = std::sqrt(std::max(u * u + 1.0e-6, 1.0e-30));
+        const double vds_eff = vov_pos - 0.5 * (u + s_u);
+        const double du_ratio = u / s_u;
+        const double dve_dvovp = 0.5 * (1.0 - du_ratio);
+        const double dve_dvds = 0.5 * (1.0 + du_ratio);
+
+        const double core = vov_pos * vds_eff - 0.5 * vds_eff * vds_eff;
+        const double clm = 1.0 + lambda[i] * vds[i];
+        out_ids[i] = beta[i] * core * clm + 1.0e-12 * vds[i];
+
+        const double v_diff = vov_pos - vds_eff;
+        const double dcore_dvovp = vds_eff + v_diff * dve_dvovp;
+        const double dcore_dvds = v_diff * dve_dvds;
+
+        out_gm[i] = beta[i] * clm * dcore_dvovp * dvov_pos_dvov;
+        out_gmb[i] = -out_gm[i] * dvth_dvbs;
+        out_gds[i] = beta[i] * (clm * dcore_dvds + lambda[i] * core) + 1.0e-12;
+
+        const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp(vov * 20.0, -40.0, 40.0)));
+        out_cgs[i] = c_ox_tot[i] * (0.5 * alpha_inv);
+        out_cgd[i] = (vds[i] < vov_pos) ? out_cgs[i] : 0.0;
+        out_cgb[i] = c_ox_tot[i] * (1.0 - alpha_inv);
+    }
 }
 
 }  // namespace spice::simd

@@ -4,9 +4,11 @@ project(spice_v2 VERSION 0.1.0 LANGUAGES C CXX)
 include(CheckCXXCompilerFlag)
 
 option(SPICE_V2_BUILD_TESTS "Build Spice V2 unit, audit, and scale tests" ON)
+option(SPICE_V2_BUILD_BENCHMARKS "Build Spice V2 C++26 SIMD and circuit benchmark executable" ON)
 option(SPICE_V2_ENABLE_COVERAGE "Enable GCC/Clang coverage instrumentation on owned targets" OFF)
 option(SPICE_V2_BUILD_FUZZER "Build Clang libFuzzer + ASan/UBSan parser target" OFF)
 option(SPICE_V2_ENABLE_NATIVE_CONTRACTS "Enable compiler-native C++26/GCC contracts when supported" ON)
+option(SPICE_V2_ENABLE_NATIVE_SIMD "Enable compile-time -march=native / /arch:AVX2 (runtime AVX2+FMA dispatch is always enabled on x86-64)" OFF)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_C_STANDARD 11)
@@ -18,6 +20,9 @@ if(MSVC)
     target_compile_options(spice_v2_warnings INTERFACE
         $<$<COMPILE_LANGUAGE:CXX>:/std:c++latest>
         /W4 /WX /permissive-)
+    if(SPICE_V2_ENABLE_NATIVE_SIMD)
+        target_compile_options(spice_v2_warnings INTERFACE $<$<COMPILE_LANGUAGE:CXX>:/arch:AVX2>)
+    endif()
     target_compile_definitions(spice_v2_warnings INTERFACE NOMINMAX _CRT_SECURE_NO_WARNINGS)
     message(STATUS "Spice V2: C++26 target enabled via MSVC /std:c++latest")
 else()
@@ -28,6 +33,10 @@ else()
     target_compile_options(spice_v2_warnings INTERFACE
         $<$<COMPILE_LANGUAGE:CXX>:-std=c++26>
         -Wall -Wextra -Wpedantic -Werror)
+    if(SPICE_V2_ENABLE_NATIVE_SIMD)
+        target_compile_options(spice_v2_warnings INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-march=native>)
+        message(STATUS "Spice V2: Compile-time -march=native SIMD ENABLED")
+    endif()
     message(STATUS "Spice V2: C++26 target enabled via -std=c++26 (${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION})")
     if(SPICE_V2_ENABLE_NATIVE_CONTRACTS AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         check_cxx_compiler_flag("-std=c++26 -fcontracts" SPICE_V2_CXX_HAS_FCONTRACTS)
@@ -59,9 +68,10 @@ else()
     message(STATUS "Spice V2: SuiteSparse KLU not found (using built-in SparseLu)")
 endif()
 
-# 1. Core layer: C++26 contracts, std::simd kernels, typed IDs, validated CSC patterns, immutable Circuit IR.
+# 1. Core layer: C++26 contracts, runtime-dispatched std::simd kernels, typed IDs, validated CSC patterns, immutable Circuit IR.
 add_library(spice_core STATIC
     cpp/core/contracts.cpp
+    cpp/core/simd_dispatch.cpp
     cpp/core/types.cpp
     cpp/core/circuit.cpp
 )
@@ -112,11 +122,12 @@ target_link_libraries(spice_osdi
     PRIVATE ${CMAKE_DL_LIBS} spice_v2_warnings
 )
 
-# 5. Built-in linear/nonlinear DAE devices, compiled B-source VM, and CSC pre-binding compiler.
+# 5. Built-in linear/nonlinear DAE devices, SOA SIMD device banks, compiled B-source VM, and CSC pre-binding compiler.
 add_library(spice_devices STATIC
     cpp/devices/expr_vm.cpp
     cpp/devices/linear_devices.cpp
     cpp/devices/semiconductor_devices.cpp
+    cpp/devices/simd_device_banks.cpp
 )
 target_include_directories(spice_devices PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp>
@@ -600,10 +611,25 @@ if(SPICE_V2_BUILD_TESTS)
     add_test(NAME spice_v2_cpp26_contracts_simd_tests COMMAND spice_v2_cpp26_contracts_simd_tests)
 endif()
 
+if(SPICE_V2_BUILD_BENCHMARKS)
+    add_executable(spice_v2_benchmarks
+        benchmarks/cpp26_simd_benchmarks.cpp
+    )
+    target_include_directories(spice_v2_benchmarks PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp
+    )
+    target_link_libraries(spice_v2_benchmarks PRIVATE
+        spice_analysis
+        spice_v2_warnings
+    )
+endif()
+
 if(SPICE_V2_BUILD_FUZZER)
     add_executable(spice_v2_parser_fuzzer
         tests/fuzz_parser_target.cpp
         cpp/core/contracts.cpp
+        cpp/core/simd_dispatch.cpp
         cpp/core/types.cpp
         cpp/core/circuit.cpp
         cpp/parser/spice_parser.cpp

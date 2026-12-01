@@ -85,6 +85,7 @@ struct CompiledPlan {
 [[nodiscard]] core::Diagnostic compile_circuit(
     const core::Circuit& circuit,
     CompiledPlan& out_plan,
-    std::uint64_t max_unknowns = 1'000'000);
+    std::uint64_t max_unknowns = 1'000'000,
+    bool enable_simd_device_batching = true);
 
 }  // namespace spice::devices
