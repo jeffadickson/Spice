@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "kind": "private_rejected_numerical_spike",
+  "base_numerical_commit": "5a70db79d11f71a8e27879bfe8d20fb1e5a741d9",
+  "production_code_changed": false,
+  "new_agreeing_originals": 0,
+  "cohort": {
+    "execution_failed": 1,
+    "executed_unqualified": 5,
+    "preparation_refused": 29,
+    "remaining": 35,
+    "agree": 15,
+    "execute": 20
+  },
+  "raw_root": "E:\\Artifacts\\Spice-local-junction-spike-20261201T160659Z",
+  "request": "E:/Artifacts/Spice-asrc-functions-20261201T045000Z/selected-final/cases/0000/requested_0/00000.request.json",
+  "request_sha256": "bd98d11c3ac005582769fe57dda7bee71f5da95c9545e667a5c796e62e67e032",
+  "private_source_sha256": "233725bc8afbbf43910e0968e2da6250f2a309d879011686ab04dcc9f0d7d690",
+  "private_binary_sha256": "a8f4985a2f7b114ad39eaa44f57f0719d4e55d87e51c8fbbb5f2f6510196909a",
+  "result": {
+    "elapsed_seconds": 3.1366615,
+    "exit_code": 2,
+    "timed_out": false
+  },
+  "failure": {
+    "code": "invalid_input",
+    "message": "nonfinite Newton residual",
+    "trace_max_state": 3.855898763532279E+241,
+    "source_scale": 0.5
+  },
+  "accepted_stages": [
+    {
+      "iterations": 22,
+      "scale": 0.125
+    },
+    {
+      "iterations": 38,
+      "scale": 0.375
+    }
+  ],
+  "scope": "Private DC local-junction evaluation with corrected affine tangent and full updates; stage-local state, unmodified physical residual/update acceptance only when limiter inactive; transient path unchanged. Charge-only checks deferred inside limited DC tangent only, retained in physical acceptance.",
+  "verification": {
+    "features": [
+      "intel-opencl"
+    ],
+    "private_unit_passed": 2,
+    "runaway_monitoring": "No mutation workers launched; no general memory caps",
+    "coverage": "No new line/branch measurement; private exploratory branch only; no production qualification",
+    "filtered": 64,
+    "backend_exercised": "faer",
+    "ngspice": "No fresh oracle run; unchanged original request from recorded oracle comparison",
+    "private_unit_failed": 0,
+    "rustc": "1.99.1",
+    "gpu": "Not exercised",
+    "cargo": "1.99.1",
+    "mutations": "Not run",
+    "strictdoc": {
+      "parents": 439,
+      "version": "0.30.4",
+      "documents": 176,
+      "ids": 766,
+      "status": "passed"
+    }
+  },
+  "attempts": [
+    "Initial automated splice failed compilation (three scope errors), corrected privately; logs retained.",
+    "First executable stopped at source scale0.125 with exponential-domain error: charge-only DC validation used the unbounded trial. Process returned before separate exit-code capture; stdout/stderr retained, no invented timing/exit.",
+    "Limited tangent charge checks deferred; same original request exited2 after3.1366615s with nonfinite residual atscale0.5.",
+    "Separate trace rebuild reproduced nonfinite residual and extreme full-state growth; two local limiter unit tests passed."
+  ],
+  "limitations": [
+    "REJECTED: no production adoption and no original deck gain.",
+    "No bounded feasibility/globalization policy or complete coupled-BJT state limiter is qualified by this spike.",
+    "Raw private helpers are research artifacts, not a supported product interface.",
+    "No speedup claim: fast failure is not comparable to successful execution."
+  ],
+  "reproduction": [
+    "Source snapshot: git archive5a70db79d11f71a8e27879bfe8d20fb1e5a741d9 Cargo.toml Cargo.lock .cargo src native tests; private final src/newton.rs retained in raw/source.",
+    "cargo build --manifest-path <raw>/source/Cargo.toml --release --bin circuit-simulator --features intel-opencl --target-dir <raw>/target -j4",
+    "SPICE_PRIVATE_LOCAL_JUNCTION=1, RUST_LOG=circuit_simulator::newton=trace; run private target/release/circuit-simulator.exe with frozen request as stdin; stdout/stderr redirected to raw;150s process-tree timeout.",
+    "cargo test --manifest-path <raw>/source/Cargo.toml --release --lib private_local_limiter_contracts --features intel-opencl --target-dir <raw>/target -j4",
+    "From J:/dev/spice-deck-next: dotnet run --file scripts/ValidateRequirements.cs --artifacts-path <raw>/req-runner -- --python <installed Python313> --report <raw>/requirements.json; existing StrictDoc PYTHONPATH; TEMP/TMP <raw>/tmp."
+  ],
+  "timed_run_executable_sha256": "0c23e4d1ae971d7929198ed5cedac073f560c5e130a7cf3899719b8508c812a0",
+  "final_binary_scope": "private_binary_sha256/private_source_sha256 identify the later trace rebuild; timed_run_executable_sha256 identifies the earlier 3.1366615s run. Trace instrumentation was added between builds. No same-binary speed comparison."
+}
