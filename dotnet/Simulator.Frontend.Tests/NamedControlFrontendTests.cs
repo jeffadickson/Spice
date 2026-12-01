@@ -13,15 +13,25 @@ public sealed class NamedControlFrontendTests
         R1 out 0 1k
         .control
         setplot new
+        set gold = $curplot
         let golden = 42
         op
+        set local_op = $curplot
         let saved = v(out)
         dc V1 2 2 1
         let saved = v(out)
         if saved ne 2
           quit 1
         end
-        setplot op1
+        strcmp __different $curplot $local_op
+        if $__different = 0
+          quit 1
+        end
+        setplot $local_op
+        strcmp __same $curplot $local_op
+        if $__same ne 0
+          quit 1
+        end
         if saved ne 1
           quit 1
         end
@@ -51,6 +61,27 @@ public sealed class NamedControlFrontendTests
         Assert.Equal("ordered_direct_commands",plan.ControlProfile);
         Assert.Equal(new[]{"op","dc"},plan.Operations.Select(o=>o.Kind));
         Assert.All(plan.Operations,o=>Assert.NotNull(o.ControlOrigin));
+    }
+
+    [Fact]
+    public void Bookmark_without_explicit_setplot_still_uses_source_identified_ordered_execution()
+    {
+        var syntax=DeckParser.Parse("implicit const\nV1 out 0 1\nR1 out 0 1k\n.control\nset gold = $curplot\nop\nstrcmp __flag $curplot $gold\n.endc\n.end\n",collectDeclarations:true);
+        var plan=RequestedAnalysis.Prepare(syntax);
+        Assert.True(plan.Success,string.Join(',',plan.Diagnostics.Select(d=>d.Code)));
+        Assert.Equal("ordered_direct_commands",plan.ControlProfile);
+        Assert.Single(plan.Operations);
+    }
+
+    [Theory]
+    [InlineData("setplot new\nset gold = $missing\nop","unknown_control_variable:missing")]
+    [InlineData("op\nif 1\nset gold = $curplot\nend","unsupported_conditional_plot_bookmark")]
+    public void Unresolved_or_path_dependent_bookmarks_refuse_the_whole_plan(string body,string code)
+    {
+        var syntax=DeckParser.Parse("refuse\nV1 out 0 1\n.control\n"+body+"\n.endc\n.end\n",collectDeclarations:true);
+        var plan=RequestedAnalysis.Prepare(syntax);
+        Assert.False(plan.Success);Assert.Empty(plan.Operations);
+        Assert.Contains(plan.Diagnostics,d=>d.Code==code);
     }
 
     [Theory]

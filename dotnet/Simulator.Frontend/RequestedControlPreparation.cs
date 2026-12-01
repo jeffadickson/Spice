@@ -38,7 +38,7 @@ internal static partial class RequestedControlPreparation
   var result=ImmutableArray.CreateBuilder<ControlDirective>();var omissions=ImmutableArray.CreateBuilder<OperatingPointOmission>();
   var hasRun=block.Commands.Any(c=>c.Kind=="run");var hasDirect=block.Commands.Any(c=>c.Kind=="analysis");
   var phaseReporting=block.Commands.Any(c=>c.Kind is "postprocessing" or "if" or "report_substitution" or "report_redirect"||c is {Kind:"report",Name:"print"});
-  if(!hasRun&&(block.Commands.Count(c=>c.Kind=="analysis")>1&&phaseReporting||block.Commands.Any(c=>c.Analysis?.Kind=="pz")||hasDirect&&block.Commands.Any(c=>c.Kind=="plot_select")))
+  if(!hasRun&&(block.Commands.Count(c=>c.Kind=="analysis")>1&&phaseReporting||block.Commands.Any(c=>c.Analysis?.Kind=="pz")||hasDirect&&block.Commands.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare")))
    return CompileOrdered(catalog,block,constants);
   if(hasRun&&hasDirect)return Fail("unsupported_control_mixed_run_and_direct",block.Range);
   if(hasRun&&catalog.Analyses.GroupBy(a=>a.Kind).Any(g=>g.Count()!=1))return Fail("unsupported_control_run_duplicate_analysis_kind",block.Range);

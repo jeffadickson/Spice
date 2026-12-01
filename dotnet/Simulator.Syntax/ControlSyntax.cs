@@ -19,7 +19,15 @@ public sealed record ControlCommandSyntax(string Name,string Kind,AnalysisSyntax
     public ControlSourceParameterAlterSyntax? SourceParameterAlteration { get; init; }
     /// <summary>Typed selection of a stored reporting plot, without physical dispatch.</summary>
     public ControlPlotSelectionSyntax? PlotSelection { get; init; }
+    /// <summary>Copy of an existing reporting string variable; no command-text evaluation.</summary>
+    public ControlBookmarkSyntax? Bookmark { get; init; }
+    /// <summary>Ordinal string comparison with a numeric command-variable result.</summary>
+    public ControlStringComparisonSyntax? StringComparison { get; init; }
 }
+/// <summary>Reporting-only target and source variable names, without dollar prefixes.</summary>
+public sealed record ControlBookmarkSyntax(string Target,string Source);
+/// <summary>Comparison result variable and two reporting string variable names.</summary>
+public sealed record ControlStringComparisonSyntax(string Target,string Left,string Right);
 /// <summary>Supported reporting plot operations; renaming and deletion are outside this profile.</summary>
 public enum ControlPlotSelectionKind
 {

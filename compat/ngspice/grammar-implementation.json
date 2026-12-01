@@ -1500,13 +1500,17 @@
       "dotnet/Simulator.Frontend/OrderedControlPreparation.cs",
       "dotnet/Simulator.Frontend/OrderedControlReporting.cs"
     ],
-    "requirements": ["REQ-CONTROL-NAMED-PLOTS-001"],
+    "requirements": [
+      "REQ-CONTROL-NAMED-PLOTS-001"
+    ],
     "evidence": [
       "dotnet/Simulator.Syntax.Tests/NamedControlPlotTests.cs",
       "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs"
     ],
     "limitation": "Named copied plots, native unknownN identities, literal and $curplot selection, qualified vectors and unchanged aggregate budgets. Real-solver qualification is OP/DC on Faer/Intel with ngspice; complex AC snapshots are unit-tested. Conditional selection/creation, arbitrary string variables, literal-name loops and sensitivity execution remain outside this frontend profile.",
-    "commands": ["setplot"]
+    "commands": [
+      "setplot"
+    ]
   },
   {
     "rule": "controlSet",
@@ -2122,5 +2126,51 @@
       "tests/configured_relative.rs"
     ],
     "limitation": "Named whole-card TIMEINT ABSTOL/RELTOL/DELMAX/CONSTSTEP=1, DEVICE TEMP and explicitly omitted reporting/debug flags only. Unknown keys/scopes remain physical refusals; generic extension syntax is not general execution support."
+  },
+  {
+    "rule": "controlBookmark",
+    "extraction": "bounded",
+    "preparation": "bounded",
+    "execution": "bounded",
+    "implementation": [
+      "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4",
+      "dotnet/Simulator.Syntax/ControlExtraction.cs",
+      "dotnet/Simulator.Syntax/ControlReportingVariables.cs",
+      "dotnet/Simulator.Syntax/ControlVectorExecution.cs",
+      "dotnet/Simulator.Frontend/OrderedControlPreparation.cs"
+    ],
+    "requirements": [
+      "REQ-CONTROL-STRING-LOOPS-001"
+    ],
+    "evidence": [
+      "dotnet/Simulator.Syntax.Tests/ControlBookmarkTests.cs",
+      "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs"
+    ],
+    "limitation": "Reporting-only plot identity copies to gold/local_/testvar_ names; strcmp into __ flags, equality and ordering sign only. No arbitrary settings, shell expansion, templates, literal-name loops or sensitivity execution.",
+    "commands": []
+  },
+  {
+    "rule": "controlStrcmp",
+    "extraction": "bounded",
+    "preparation": "bounded",
+    "execution": "bounded",
+    "implementation": [
+      "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4",
+      "dotnet/Simulator.Syntax/ControlExtraction.cs",
+      "dotnet/Simulator.Syntax/ControlReportingVariables.cs",
+      "dotnet/Simulator.Syntax/ControlVectorExecution.cs",
+      "dotnet/Simulator.Frontend/OrderedControlPreparation.cs"
+    ],
+    "requirements": [
+      "REQ-CONTROL-STRING-LOOPS-001"
+    ],
+    "evidence": [
+      "dotnet/Simulator.Syntax.Tests/ControlBookmarkTests.cs",
+      "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs"
+    ],
+    "limitation": "Reporting-only plot identity copies to gold/local_/testvar_ names; strcmp into __ flags, equality and ordering sign only. No arbitrary settings, shell expansion, templates, literal-name loops or sensitivity execution.",
+    "commands": [
+      "strcmp"
+    ]
   }
 ]

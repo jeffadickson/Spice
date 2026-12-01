@@ -1,3 +1,16 @@
+# Typed reporting bookmarks — 2026-12-01
+
+Read docs/control-bookmarks.md and evidence/control-bookmarks-20261201.json.
+Generated set/strcmp productions now copy plot identities to gold/local_/testvar_
+and compare them into __ numeric flags. Saved-variable setplot restores frontend
+local admission as well as runtime values. Zero/sign are portable; nonzero strcmp
+magnitude is normalized. Signed flags are atomic under exponentiation. Unknown
+or conditional frontend bookmarks refuse; physical/global set targets are not
+silently interpreted as strings. The authored example runs on Faer/Intel/ngspice.
+ZERO new original gains: frozen50 remains15agree/35remaining. Literal-name loops,
+templates and the complete344-column DC/AC sensitivity driver remain open.
+Continue those, without treating the authored example as an original gain.
+
 # Named reporting plots — 2026-12-01
 
 Read docs/named-control-plots.md, docs/linear-sensitivity-control-plan.md and

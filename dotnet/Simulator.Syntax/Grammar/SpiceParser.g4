@@ -168,7 +168,7 @@ expression: expression (POWER | CARET) expression
 
 // A bounded semantic entry over generated BODY tokens of one COMMAND_LINE.
 // Numeric command arguments deliberately exclude vectors, substitution and state.
-controlCommandProfile: (controlOp | controlAc | controlDc | controlTran | controlPz | controlRun | controlSetplot | controlSet | controlLet | controlAlterSource | controlCompose | controlDefine | controlUnlet | controlIf | controlForeach | controlBoundary | controlEcho | controlRedirect | controlPowerVectorType | controlReport | controlQuit | controlUnknown)? EOF;
+controlCommandProfile: (controlOp | controlAc | controlDc | controlTran | controlPz | controlRun | controlSetplot | controlBookmark | controlStrcmp | controlSet | controlLet | controlAlterSource | controlCompose | controlDefine | controlUnlet | controlIf | controlForeach | controlBoundary | controlEcho | controlRedirect | controlPowerVectorType | controlReport | controlQuit | controlUnknown)? EOF;
 controlOp: {TokenStream.LT(1).Text.Equals("op",StringComparison.OrdinalIgnoreCase)}? identifier;
 controlAc: {TokenStream.LT(1).Text.Equals("ac",StringComparison.OrdinalIgnoreCase)}? identifier identifier controlNumber controlNumber controlNumber;
 controlDc: {TokenStream.LT(1).Text.Equals("dc",StringComparison.OrdinalIgnoreCase)}? identifier identifier controlNumber controlNumber controlNumber (identifier controlNumber controlNumber controlNumber)?;
@@ -177,6 +177,9 @@ controlPz: {TokenStream.LT(1).Text.Equals("pz",StringComparison.OrdinalIgnoreCas
 controlNode: identifier | NUMBER;
 controlRun: {TokenStream.LT(1).Text.Equals("run",StringComparison.OrdinalIgnoreCase)}? identifier;
 controlSetplot: {TokenStream.LT(1).Text.Equals("setplot",StringComparison.OrdinalIgnoreCase)}? identifier (identifier | CONTROL_VARIABLE);
+// Reporting identity copies are separate from simulator option assignments.
+controlBookmark: {TokenStream.LT(1).Text.Equals("set",StringComparison.OrdinalIgnoreCase)}? identifier identifier EQUAL CONTROL_VARIABLE;
+controlStrcmp: {TokenStream.LT(1).Text.Equals("strcmp",StringComparison.OrdinalIgnoreCase)}? identifier identifier CONTROL_VARIABLE CONTROL_VARIABLE;
 controlSet: {TokenStream.LT(1).Text.Equals("set",StringComparison.OrdinalIgnoreCase)}? identifier parameter+;
 // These productions preserve declarations; they do not evaluate result vectors
 // or user functions. The requested compiler qualifies only a reporting suffix.

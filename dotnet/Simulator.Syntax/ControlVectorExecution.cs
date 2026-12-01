@@ -132,6 +132,7 @@ public static partial class ControlVectorExecution
         var plotLocals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var functions = new Dictionary<string,ControlPostprocessingSyntax>(StringComparer.OrdinalIgnoreCase);
         var variables = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        var comparisonFlags = new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         var parameterState=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase);
         var redirected = ImmutableDictionary.CreateBuilder<string,string>(StringComparer.Ordinal);
         var diagnostics = ImmutableArray.CreateBuilder<string>();
@@ -181,7 +182,7 @@ public static partial class ControlVectorExecution
         var bound = !activateAtAnalysis;
         // Named plots are an explicit profile. Legacy programs retain their
         // established scalar-session persistence instead of changing silently.
-        var namedPlots=program.Any(c=>c.Kind=="plot_select")
+        var namedPlots=program.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare")
             ?new ControlPlotStore(values,inputs,constants,InputLimit,VectorLimit):null;
         if(namedPlots!=null&&sourceParameters!=null)
             throw new InvalidDataException("unsupported_named_plot_source_parameters");
@@ -238,6 +239,25 @@ public static partial class ControlVectorExecution
                         RestorePlot(namedPlots.Select(selection.IsVariable?LookupVariable(identity):identity,values,inputs));
                     }
                     break;
+                case "plot_bookmark":
+                    if(!active||exit!=null)break;
+                    if(command.Bookmark is not {} copy||!ControlReportingVariables.Bookmark(copy.Target)||!ControlReportingVariables.Simple(copy.Source))
+                        throw new InvalidDataException("invalid_control_bookmark");
+                    var copied=LookupVariable(copy.Source);
+                    if(!variables.ContainsKey(copy.Target)&&variables.Count+comparisonFlags.Count>=64)
+                        throw new InvalidDataException("control_variable_budget");
+                    variables[copy.Target]=copied;break;
+                case "string_compare":
+                    if(!active||exit!=null)break;
+                    if(command.StringComparison is not {} compare||!ControlReportingVariables.Flag(compare.Target)
+                        ||!ControlReportingVariables.Simple(compare.Left)||!ControlReportingVariables.Simple(compare.Right))
+                        throw new InvalidDataException("invalid_control_string_comparison");
+                    // C strcmp guarantees zero/equality and the sign of ordering,
+                    // not a portable nonzero magnitude. Publish that sign only.
+                    var compared=Math.Sign(string.CompareOrdinal(LookupVariable(compare.Left),LookupVariable(compare.Right)));
+                    if(!comparisonFlags.ContainsKey(compare.Target)&&variables.Count+comparisonFlags.Count>=64)
+                        throw new InvalidDataException("control_variable_budget");
+                    comparisonFlags[compare.Target]=compared;break;
                 case "analysis" when !bound && stack.Count==0 && exit is null:
                     BindInputs(); bound=true; break;
                 case "local_set":
@@ -383,6 +403,7 @@ public static partial class ControlVectorExecution
         void BindLoopValue()=>variables[loop!.Variable]=loopValues[loopIndex].ToString("0",CultureInfo.InvariantCulture);
 
         string LookupVariable(string name) => namedPlots!=null&&name.Equals("curplot",StringComparison.OrdinalIgnoreCase)?namedPlots.CurrentId:
+            comparisonFlags.TryGetValue(name,out var flag)?flag.ToString(CultureInfo.InvariantCulture):
             variables.TryGetValue(name,out var value)?value:
             throw new InvalidDataException("unknown_control_variable:"+name);
 
@@ -391,8 +412,8 @@ public static partial class ControlVectorExecution
             if(expression.Length==0){diagnostics.Add("missing_control_condition");return false;}
             try
             {
-                if(expression.StartsWith('$')&&!expression.StartsWith("$&",StringComparison.Ordinal))
-                    return LookupVariable(expression[1..]).Length!=0;
+                if(ControlReportingVariables.Reference(expression))
+                    return comparisonFlags.TryGetValue(expression[1..],out var flag)?flag!=0:LookupVariable(expression[1..]).Length!=0;
                 return Evaluate(expression,condition:true).Any(v=>Real(v)!=0);
             }
             catch(InvalidDataException error) when(loop==null&&(error.Message.StartsWith("unknown_control_vector:",StringComparison.Ordinal)||
@@ -477,6 +498,15 @@ public static partial class ControlVectorExecution
             foreach(var token in tokens.GetTokens())
             {
                 if(token.Channel!=TokenConstants.DefaultChannel){expanded.Add(token);continue;}
+                if(token.Type==SpiceLexer.CONTROL_VARIABLE&&ControlReportingVariables.Reference(token.Text)
+                    &&comparisonFlags.TryGetValue(token.Text[1..],out var flag))
+                {
+                    // A single typed number atom, never string-spliced command text.
+                    if(flag<0){expanded.Add(new CommonToken(SpiceLexer.LPAREN,"("));expanded.Add(new CommonToken(SpiceLexer.MINUS,"-"));}
+                    expanded.Add(new CommonToken(SpiceLexer.NUMBER,Math.Abs(flag).ToString(CultureInfo.InvariantCulture)));
+                    if(flag<0)expanded.Add(new CommonToken(SpiceLexer.RPAREN,")"));
+                    previous=token;continue;
+                }
                 if(token.Type==SpiceLexer.LPAREN)
                 {
                     probeParents.Push(inProbe);

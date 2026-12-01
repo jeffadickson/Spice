@@ -39,7 +39,11 @@ filesystem or numerical-analysis dispatch through string substitution. Existing
 numeric-vector loops shall retain their established behavior and limits.
 <<<
 COMMENT: >>>
-Inferred/open. Verify original $curplot/$gold, strcmp and foreach programs,
+Inferred/partial. Typed reporting identity copies to gold/local_/testvar_ and
+strcmp into __ flags are implemented. Equality and ordering sign are portable;
+nonzero magnitude is intentionally normalized. Arbitrary settings, templates,
+literal-name foreach and complete sensitivity execution remain open. Evidence:
+evidence/control-bookmarks-20261201.json. Verify original $curplot/$gold, strcmp and foreach programs,
 missing variables, inactive branches, command/depth/loop exhaustion and attempted
 separator injection. Reuse the generated control grammar and existing bounded
 expression evaluator rather than forwarding a command string to a shell.

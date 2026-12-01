@@ -1,0 +1,360 @@
+{
+  "status": "verified_bounded_subset",
+  "source_base": "b09d4bda029881aa831918188a05ae4af9bcd2a7",
+  "raw_root": "E:\\Artifacts\\Spice-control-bookmarks-20261201T212144Z",
+  "new_original_decks": 0,
+  "cohort": {
+    "full_replay": "historical on 5a70db79d11f71a8e27879bfe8d20fb1e5a741d9",
+    "agreed": 15,
+    "remaining": 35,
+    "target": 50
+  },
+  "requirements": [
+    "REQ-CONTROL-NAMED-PLOTS-001",
+    "REQ-CONTROL-STRING-LOOPS-001"
+  ],
+  "tests": {
+    "fscheck_replay": "403,20261201",
+    "frontend_skip": 48,
+    "syntax_pass": 622,
+    "narrow_native_skip": 0,
+    "frontend_pass": 1522,
+    "fscheck_cases": 32,
+    "narrow_native_pass": 10,
+    "syntax_skip": 1
+  },
+  "mutation": {
+    "rerun": "25 killed, zero survived/timeout/compile-invalid in selected helper file",
+    "no_global_score": true,
+    "initial_selected_killed": 20,
+    "scope": "ControlReportingVariables.cs only; Stryker.NET5.0.0",
+    "initial_selected_survived": 5,
+    "final_selected": [
+      {
+        "status": "Killed",
+        "count": 25
+      }
+    ],
+    "report_sha256": "a8284ad7e0f5de96897b2f086a8f437486e0dd312211cc3cf5fcf671bf134c07",
+    "causal_kills": [
+      {
+        "id": "1291",
+        "replacement": "name.Length is >0 and <=64\n        &&(char.IsAsciiLetter(name[0])||name[0]=='_')\n        ||name.All(c=>char.IsAsciiLetterOrDigit(c)||c=='_')",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1292",
+        "replacement": "name.Length is >0 and <=64\n        ||(char.IsAsciiLetter(name[0])||name[0]=='_')",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1293",
+        "replacement": "name.Length is not >0 and <=64",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1294",
+        "replacement": ">0 or <=64",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1295",
+        "replacement": "<0",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1296",
+        "replacement": ">=0",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup"
+        ]
+      },
+      {
+        "id": "1297",
+        "replacement": ">64",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1298",
+        "replacement": "<64",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1299",
+        "replacement": "char.IsAsciiLetter(name[0])&&name[0]=='_'",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1300",
+        "replacement": "name[0]!='_'",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Copied_plot_identity_is_stable_across_later_plot_creation",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Negative_ordering_is_a_signed_numeric_atom_in_conditions",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Bookmark_survives_plot_change_and_comparison_drives_the_original_branch"
+        ]
+      },
+      {
+        "id": "1301",
+        "replacement": "name.Any",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Negative_ordering_is_a_signed_numeric_atom_in_conditions",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Bookmark_survives_plot_change_and_comparison_drives_the_original_branch"
+        ]
+      },
+      {
+        "id": "1302",
+        "replacement": "char.IsAsciiLetterOrDigit(c)&&c=='_'",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Reporting_variable_budget_has_an_isolated_representable_boundary"
+        ]
+      },
+      {
+        "id": "1303",
+        "replacement": "c!='_'",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Reporting_variable_budget_has_an_isolated_representable_boundary",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Reporting_variable_budget_has_an_isolated_representable_boundary",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Copied_plot_identity_is_stable_across_later_plot_creation",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Negative_ordering_is_a_signed_numeric_atom_in_conditions",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Bookmark_survives_plot_change_and_comparison_drives_the_original_branch"
+        ]
+      },
+      {
+        "id": "1304",
+        "replacement": "Simple(name)||(name.Equals(\"gold\",StringComparison.OrdinalIgnoreCase)\n        ||name.StartsWith(\"local_\",StringComparison.OrdinalIgnoreCase)||name.StartsWith(\"testvar_\",StringComparison.OrdinalIgnoreCase))",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides"
+        ]
+      },
+      {
+        "id": "1305",
+        "replacement": "name.Equals(\"gold\",StringComparison.OrdinalIgnoreCase)\n        ||name.StartsWith(\"local_\",StringComparison.OrdinalIgnoreCase)&&name.StartsWith(\"testvar_\",StringComparison.OrdinalIgnoreCase)",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Reporting_variable_budget_has_an_isolated_representable_boundary",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Reporting_variable_budget_has_an_isolated_representable_boundary",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Inactive_bookmark_does_not_resolve_missing_variable",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Copied_plot_identity_is_stable_across_later_plot_creation"
+        ]
+      },
+      {
+        "id": "1306",
+        "replacement": "name.Equals(\"gold\",StringComparison.OrdinalIgnoreCase)\n        &&name.StartsWith(\"local_\",StringComparison.OrdinalIgnoreCase)",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Reporting_variable_budget_has_an_isolated_representable_boundary",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Reporting_variable_budget_has_an_isolated_representable_boundary",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Inactive_bookmark_does_not_resolve_missing_variable",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Copied_plot_identity_is_stable_across_later_plot_creation"
+        ]
+      },
+      {
+        "id": "1307",
+        "replacement": "\"\"",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Forged_source_names_fail_validation_before_lookup",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Typed_bookmark_name_length_keeps_both_boundary_sides",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Inactive_bookmark_does_not_resolve_missing_variable",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Copied_plot_identity_is_stable_across_later_plot_creation"
+        ]
+      },
+      {
+        "id": "1308",
+        "replacement": "\"\"",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments"
+        ]
+      },
+      {
+        "id": "1309",
+        "replacement": "\"\"",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments"
+        ]
+      },
+      {
+        "id": "1310",
+        "replacement": "Simple(name)&&name.StartsWith(\"__\",StringComparison.Ordinal)||name.Length>2",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix"
+        ]
+      },
+      {
+        "id": "1311",
+        "replacement": "Simple(name)||name.StartsWith(\"__\",StringComparison.Ordinal)",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments"
+        ]
+      },
+      {
+        "id": "1312",
+        "replacement": "\"\"",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments"
+        ]
+      },
+      {
+        "id": "1313",
+        "replacement": "name.Length<2",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Copied_plot_identity_is_stable_across_later_plot_creation",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Negative_ordering_is_a_signed_numeric_atom_in_conditions",
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Bookmark_survives_plot_change_and_comparison_drives_the_original_branch"
+        ]
+      },
+      {
+        "id": "1314",
+        "replacement": "name.Length>=2",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Comparison_target_requires_a_name_after_the_private_prefix"
+        ]
+      },
+      {
+        "id": "1315",
+        "replacement": "text.StartsWith('$')||Simple(text[1..])",
+        "killedBy": [
+          "Simulator.Syntax.Tests.ControlBookmarkTests.Unsupported_global_targets_and_injection_are_not_reporting_assignments"
+        ]
+      }
+    ],
+    "off_scope": {
+      "ignored": 2683,
+      "compile_error": 3048,
+      "meaning": "native full-report SafeMode/filter outcomes, not kills or selected qualification"
+    }
+  },
+  "tools": {
+    "sphinx": "9.1.0",
+    "dotnet": "10.0.404",
+    "antlr": "4.13.1",
+    "strictdoc": "0.30.4"
+  },
+  "review": {
+    "disposition": "parenthesized typed numeric atom plus regression",
+    "finding": "Negative strcmp substitution was not atomic under exponentiation",
+    "external_experts": false,
+    "kind": "read-only source review"
+  },
+  "limitations": [
+    "No original-deck gain; literal-name loops/templates and sensitivity numerical driver remain open.",
+    "Coverage excludes generated grammar, native Rust/C++, GPU internals, CLI and PowerShell; overlapping managed scopes must not be added.",
+    "No new RSpice whole-control benchmark or speedup claim.",
+    "First mutation setup lacked pinned ANTLR jar and failed before candidate testing; raw failure retained.",
+    "Authored native fixture initially used != which pinned ngspice does not accept here; changed authored fixture to native ne and required clean log, not merely exit0.",
+    "No formal proof, full SPICE, Linux or production qualification."
+  ],
+  "coverage": [
+    {
+      "branch_valid": 3537,
+      "branch_covered": 2041,
+      "line_valid": 2358,
+      "line_covered": 1732,
+      "sha256": "6fbbc4f10932742cf23825963b67303a78b579019a11fae1d5ba753daf38b6d8",
+      "scope": "syntax-boundaries"
+    },
+    {
+      "sha256": "78f97f18772cd513e21f036b6e2f2ae07596c1f328303d61b0772353aab965ef",
+      "branch_valid": 8286,
+      "scope": "frontend-reviewed",
+      "branch_covered": 6121,
+      "line_covered": 4267,
+      "line_valid": 5049
+    }
+  ],
+  "source_hashes": {
+    "dotnet/Simulator.Syntax/ControlReportingVariables.cs": "259819e4817747a7172b64d8c2133f3949a4780aa0ddfceaa4d535715a7f315e",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "1ce62482f2fa022edb1d7a2798579306dd7e804c224085dd68f5cd17821ddfd1",
+    "dotnet/Simulator.Syntax/ControlExtraction.cs": "4c8a937a11fa91c413dcecd50309778b396434ae62c64b7c7cdb9aa2c8346b66",
+    "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4": "29f7919e437cbb63f9b3b272bdd44afb1547878e974e2c3dcb04ddb9c2969a40",
+    "dotnet/Simulator.Frontend/OrderedControlPreparation.cs": "57a4e64eb476dc000bf3e19b6bcc58d2782254e16fa0620f013c2ac183cf10ab",
+    "dotnet/Simulator.Syntax.Tests/ControlBookmarkTests.cs": "bac803aada65dc757dd63b8e29fdfa4f131e0d2b8d76e8ce5a61cea592149e56",
+    "dotnet/Simulator.Frontend.Tests/NamedControlFrontendTests.cs": "13d8fce16ca2b5cb14d17db721cc433d8166a59390cfa3c3a683cf0ebc1093e6",
+    "examples/qualification/named-plots.cir": "37725f7807c8409f9d27ce2ddb659e4f1b87931f026b64ea235d07a6d02c423e"
+  },
+  "original_sensitivity_replay": {
+    "input": "tests/ngspice/regression/sens/sens-dc-1.cir",
+    "status": "refused",
+    "new_agreeing": 0,
+    "path": "E:\\Artifacts\\Spice-control-bookmarks-20261201T212144Z/original-sens-dc-1/summary.json",
+    "diagnostic": "unsupported_control_command:setplot; no dispatched sens analysis recognized yet"
+  },
+  "native": {
+    "intel_host": {
+      "provider": "ViennaCL1.7.1 OpenCLFP64 ABI1",
+      "placement": "gpu",
+      "backend": "intel_opencl_viennacl_gmres_experimental",
+      "sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4"
+    },
+    "fixture": "examples/qualification/named-plots.cir",
+    "oracle": {
+      "path": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+      "sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f"
+    },
+    "engine": {
+      "path": "E:/Artifacts/Spice-asrc-functions-20261201T045000Z/engine-release.exe",
+      "source_commit": "5a70db79d11f71a8e27879bfe8d20fb1e5a741d9",
+      "sha256": "bffa4b4eb5ed6ca94154d658216bc5afc5e1e23eaf96816e09dd12e273fce8c4"
+    },
+    "scope": "Authored OP/DC, same program ngspice and managed reporting, not new original gains"
+  }
+}

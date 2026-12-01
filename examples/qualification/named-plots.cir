@@ -3,15 +3,25 @@ V1 out 0 1
 R1 out 0 1k
 .control
 setplot new
+set gold = $curplot
 let golden = 42
 op
+set local_op = $curplot
 let saved = v(out)
 dc V1 2 2 1
 let saved = v(out)
 if saved ne 2
   quit 1
 end
-setplot op1
+strcmp __different $curplot $local_op
+if $__different = 0
+  quit 1
+end
+setplot $local_op
+strcmp __same $curplot $local_op
+if $__same ne 0
+  quit 1
+end
 if saved ne 1
   quit 1
 end
