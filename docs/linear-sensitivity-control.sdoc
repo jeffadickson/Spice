@@ -1,0 +1,74 @@
+[DOCUMENT]
+TITLE: Draft linear sensitivity and named plot execution
+
+[REQUIREMENT]
+UID: REQ-CONTROL-NAMED-PLOTS-001
+STATUS: Draft
+TITLE: Source-identified named plot selection
+STATEMENT: >>>
+The bounded named-plot control profile shall create and select plots through typed
+commands, expose the current plot identity, preserve independent copied vectors
+for each plot and resolve qualified references to the selected stored plot.
+Unknown plots and failed commands shall not publish partial state or output.
+Immutable constants shall retain their documented scope. Existing legacy scalar
+persistence shall remain intentional and separately tested. Existing plot, vector,
+cell, command and execution limits shall not be silently increased.
+<<<
+COMMENT: >>>
+Inferred implementation requirement for the four original linear sensitivity
+regressions. Not implemented or closed. Test real and complex plot switches,
+input copying, unknown/duplicate identities, qualified lookups and aggregate
+budgets through the generated syntax and public reporting entry point.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-CONTROL-STRING-LOOPS-001
+STATUS: Draft
+TITLE: Bounded string variables and literal-name loops
+STATEMENT: >>>
+The named-plot profile shall execute typed string assignment, string comparison,
+literal-name foreach loops and bounded variable substitution needed for plot and
+vector identities. It shall preserve original branch conditions, checks and quit
+status, reject unresolved references and unsafe tokens, and perform no shell,
+filesystem or numerical-analysis dispatch through string substitution. Existing
+numeric-vector loops shall retain their established behavior and limits.
+<<<
+COMMENT: >>>
+Inferred/open. Verify original $curplot/$gold, strcmp and foreach programs,
+missing variables, inactive branches, command/depth/loop exhaustion and attempted
+separator injection. Reuse the generated control grammar and existing bounded
+expression evaluator rather than forwarding a command string to a shell.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-SENS-LINEAR-PARAMETERS-001
+STATUS: Draft
+TITLE: Complete declared linear sensitivity parameter population
+STATEMENT: >>>
+A requested bounded linear sensitivity operation shall execute the original DC
+or complex AC sensitivity analysis, preserve parameter identities and derivative
+units and publish its declared complete parameter population. It shall compare
+all mapped outputs and original control checks with the reference. An inactive
+parameter may have a zero derivative only with a documented model-law reason;
+unknown, missing, failed or unsupported derivatives shall never become zero.
+Physical perturbation solves shall converge at two scales or report failure.
+The supported parameter population and remaining model families shall be explicit.
+<<<
+COMMENT: >>>
+Inferred/open. Four original regressions pass 21 authored checks in fresh ngspice.
+Reporting-only diagnostic copies expose 26,149,51,118 engineering vectors,344
+in total, including secondary instance and model fields. These diagnostics are
+not new original-deck passes. Existing SensitivitySelection supports only root
+DC resistor/source values and does not satisfy this requirement. Cover analytic
+RC/RLC derivatives, multiplicity/scale, AC magnitude/phase conventions, inactive
+parameter proofs, near-zero parameters, cancellation and malformed inputs.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001

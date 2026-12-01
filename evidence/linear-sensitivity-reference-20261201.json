@@ -1,0 +1,127 @@
+{
+  "status": "reference_and_draft_plan_only",
+  "diagnostic_engineering_vectors": [
+    26,
+    149,
+    51,
+    118
+  ],
+  "requirements": [
+    "REQ-CONTROL-NAMED-PLOTS-001",
+    "REQ-CONTROL-STRING-LOOPS-001",
+    "REQ-SENS-LINEAR-PARAMETERS-001"
+  ],
+  "authored_checks": [
+    5,
+    7,
+    3,
+    6
+  ],
+  "production_changed": false,
+  "original_runs": [
+    {
+      "elapsed_seconds": 0.2740494,
+      "log": "E:\\Artifacts\\Spice-sensitivity-reference-20261201T191354Z/sens-dc-1.log",
+      "sha256": "4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073",
+      "deck": "sens-dc-1",
+      "input": "E:/Artifacts/RSpice-inspection-20261108T032637Z/source/tests/ngspice/regression/sens/sens-dc-1.cir",
+      "exit_code": 0
+    },
+    {
+      "elapsed_seconds": 0.1160266,
+      "log": "E:\\Artifacts\\Spice-sensitivity-reference-20261201T191354Z/sens-dc-2.log",
+      "sha256": "a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b",
+      "deck": "sens-dc-2",
+      "input": "E:/Artifacts/RSpice-inspection-20261108T032637Z/source/tests/ngspice/regression/sens/sens-dc-2.cir",
+      "exit_code": 0
+    },
+    {
+      "elapsed_seconds": 0.1130213,
+      "log": "E:\\Artifacts\\Spice-sensitivity-reference-20261201T191354Z/sens-ac-1.log",
+      "sha256": "5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa",
+      "deck": "sens-ac-1",
+      "input": "E:/Artifacts/RSpice-inspection-20261108T032637Z/source/tests/ngspice/regression/sens/sens-ac-1.cir",
+      "exit_code": 0
+    },
+    {
+      "elapsed_seconds": 0.1179809,
+      "log": "E:\\Artifacts\\Spice-sensitivity-reference-20261201T191354Z/sens-ac-2.log",
+      "sha256": "52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4",
+      "deck": "sens-ac-2",
+      "input": "E:/Artifacts/RSpice-inspection-20261108T032637Z/source/tests/ngspice/regression/sens/sens-ac-2.cir",
+      "exit_code": 0
+    }
+  ],
+  "source_checkpoint": "70c2ecb9eb2a283af0da394b2bb3aa775754e8d8",
+  "limitations": [
+    "No execution or agreement by our simulator; all four remain refused.",
+    "Diagnostic raw writes are modified reporting copies, separately labeled; unmodified full originals ran independently.",
+    "No new production coverage, property/mutation, GPU or RSpice parity claim; no speed ranking."
+  ],
+  "diagnostic_raw_hashes": [
+    {
+      "engineering": 26,
+      "sha256": "6e35e08dc989c0865450ca1355002e2ec447edc9b6859a514e9f4ba2a2326f6d",
+      "columns": 28,
+      "deck": "sens-dc-1"
+    },
+    {
+      "engineering": 149,
+      "sha256": "7d1b93fd302f820e814721ee3bfff91e6c2b669bfeb8ab720f2536260a3b18cb",
+      "columns": 151,
+      "deck": "sens-dc-2"
+    },
+    {
+      "engineering": 51,
+      "sha256": "4a13395cf40a091f53a6d59a0e5ac096d2f12e907d25652db64eb7ca246a81c2",
+      "columns": 54,
+      "deck": "sens-ac-1"
+    },
+    {
+      "engineering": 118,
+      "sha256": "e5ca8f3b493cb616d78d46b27822520ffcb839a2c5bc4b5ea4aee3df89e208c7",
+      "columns": 121,
+      "deck": "sens-ac-2"
+    }
+  ],
+  "engineering_total": 344,
+  "raw_root": "E:\\Artifacts\\Spice-sensitivity-reference-20261201T191354Z",
+  "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "authored_failures": 0,
+  "oracle": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+  "new_agreeing_originals": 0,
+  "reporting_only_modified_copies": true,
+  "strictdoc": {
+    "parents": 442,
+    "limits": "Parsing/IDs/parents only; requirements remain Draft. Initial missing terminal newline rejected, corrected parse passed.",
+    "ids": 769,
+    "documents": 177,
+    "status": "passed"
+  },
+  "reference_checks": [
+    {
+      "original_golden_checks": 5,
+      "diagnostic_numeric_components": 28,
+      "finite": true,
+      "deck": "sens-dc-1"
+    },
+    {
+      "original_golden_checks": 7,
+      "diagnostic_numeric_components": 151,
+      "finite": true,
+      "deck": "sens-dc-2"
+    },
+    {
+      "original_golden_checks": 3,
+      "diagnostic_numeric_components": 108,
+      "finite": true,
+      "deck": "sens-ac-1"
+    },
+    {
+      "original_golden_checks": 6,
+      "diagnostic_numeric_components": 242,
+      "finite": true,
+      "deck": "sens-ac-2"
+    }
+  ]
+}
