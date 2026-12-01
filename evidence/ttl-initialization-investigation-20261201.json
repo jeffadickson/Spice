@@ -1,0 +1,128 @@
+{
+  "limits": [
+    "Feasible seededDC root, not successful cold start or transient",
+    "No model equivalence or unique root-cause proof",
+    "No new coverage; unchanged-code prior measurements remain historical",
+    "No new GPU/Linux/formal evidence",
+    "No rejected algorithm or changed iteration policy adopted"
+  ],
+  "seed_probe_sha256": "A2F38D4EDAFC0F3CFF34FA5BEB582CA91AFAC9784B259B610ED591A0AF4EBD03",
+  "engine": {
+    "path": "E:/Artifacts/Spice-asrc-functions-20261201T045000Z/engine-release.exe",
+    "sha256": "BFFA4B4EB5ED6CA94154D658216BC5AFC5E1E23EAF96816E09DD12E273FCE8C4"
+  },
+  "cohort_agreeing": 15,
+  "excluded": [
+    "expanded-dc-calibrated withGmin1e-30: no newraw despiteexit0",
+    "seeded-calibrated.json reread stale raw and is nonauthoritative",
+    "expanded-refined: no freshraw despiteexit0",
+    "Private experiment compile failures are infrastructure evidence, not circuit outcomes"
+  ],
+  "schema": "ttl-initialization-investigation-v1",
+  "outcomes": {
+    "op-direct-result.json": {
+      "scope": "Modified analysis/policy diagnostic only; not an original deck gain",
+      "exit": 2,
+      "exited": true,
+      "elapsed": 3.2172102
+    },
+    "op-gmin-cent-result.json": {
+      "exited": true,
+      "scope": "Altered analysis/policy diagnostic only, no original gain",
+      "exit": 2,
+      "elapsed": 3.3482956
+    },
+    "tiny-gmin-result.json": {
+      "exit": 2,
+      "elapsed": 3.2208148,
+      "scope": "Altered analysis/policy diagnostic, not original gain",
+      "exited": true
+    },
+    "op-gmin-result.json": {
+      "scope": "Modified analysis/policy diagnostic only; not an original deck gain",
+      "exit": 2,
+      "exited": true,
+      "elapsed": 3.2134164
+    },
+    "expanded-dc-result.json": {
+      "elapsed": 0.1849788,
+      "scope": "DC diagnostic transformed device decomposition, not original qualification",
+      "thermal_reference": 0.025864925786328753,
+      "exit": 0
+    },
+    "private-junction-flat-result.json": {
+      "exited": true,
+      "elapsed": 106.6071225,
+      "exit": 2
+    },
+    "initial100-result.json": {
+      "error": "Exception calling \"GetResult\" with \"0\" argument(s): \"The operation has timed out.\"",
+      "exited": false
+    },
+    "private-source-merit-result.json": {
+      "elapsed": 107.2449401,
+      "exited": true,
+      "exit": 2
+    },
+    "projection-original-result.json": {
+      "error": "Exception calling \"GetResult\" with \"0\" argument(s): \"The operation has timed out.\"",
+      "exited": false
+    },
+    "private-reverse-floor-result.json": {
+      "elapsed": 119.5744404,
+      "exited": true,
+      "exit": 2
+    },
+    "critical-original-result.json": {
+      "exited": true,
+      "exit": 2,
+      "elapsed": 115.7500511
+    },
+    "expanded-dc-final-result.json": {
+      "exit": 0,
+      "scope": "Transformed DC diagnostic, native defaultGmin1e-12, calibrated thermalvoltage; not original qualification",
+      "elapsed_seconds": 0.1869645
+    },
+    "baseline-result.json": {
+      "elapsed_seconds": 115.1267288,
+      "exit": 2,
+      "exited": true
+    },
+    "op-gmin-one-result.json": {
+      "exited": true,
+      "scope": "Altered analysis/policy diagnostic only, no original gain",
+      "exit": 2,
+      "elapsed": 3.2994058
+    }
+  },
+  "raw_root": "E:\\Artifacts\\Spice-ttl-globalization-20261201T055411Z",
+  "source_commit": "5a70db79d11f71a8e27879bfe8d20fb1e5a741d9",
+  "production_numerics_changed": false,
+  "seeded_dc": [
+    {
+      "input": "DC proxy, changed analysis/model conventions; not original qualification",
+      "report": {
+        "damped_steps": 0,
+        "iterations": 2,
+        "linear_solves": 2,
+        "residual_inf": 2.927937772775683E-17,
+        "update_inf": 0.0010077707038873105
+      },
+      "initial_residual": 6.576557790793913E-06
+    },
+    {
+      "input": "calibrated DC proxy, native defaultGmin; not original qualification",
+      "report": {
+        "damped_steps": 0,
+        "iterations": 2,
+        "linear_solves": 2,
+        "residual_inf": 3.361026734705064E-17,
+        "update_inf": 0.00024195981026832952
+      },
+      "initial_residual": 3.5207675392889826E-06
+    }
+  ],
+  "remaining": 35,
+  "oracle_sha256": "12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F",
+  "new_original_gains": 0
+}

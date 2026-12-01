@@ -1,0 +1,28 @@
+[DOCUMENT]
+TITLE: Inferred Newton limiting ownership contract
+
+[REQUIREMENT]
+UID: REQ-NEWTON-LIMITING-OWNERSHIP-001
+STATUS: Draft
+TITLE: Separate limited model iterates from physical acceptance
+STATEMENT: >>>
+A future local-junction limiting path shall distinguish physical MNA values,
+limited model evaluation values and corrected affine tangents. Exactly one owner
+shall control each limiting step. Accepted operating points shall pass the
+unmodified physical residual and update gates, independent audits and original
+source constraints. Rejected continuation stages shall not retain limited trial
+state. Model-limiter activity or a small limited-model residual shall not by
+itself establish physical convergence.
+<<<
+COMMENT: >>>
+Inferred design requirement, not implemented or closed. The TTL investigation
+reproduces cold-start failure and a feasible nearby seeded DC root. Pinned
+RSpice engine/convergence/solve.rs and damping.rs provide the ownership reference.
+Verification must include corrected-tangent identities, rejected-stage rollback,
+physical-versus-limited residual counterexamples, independent numerical oracles
+and unchanged original-deck comparisons before qualification.
+Evidence: evidence/ttl-initialization-investigation-20261201.json.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-MOD-002
