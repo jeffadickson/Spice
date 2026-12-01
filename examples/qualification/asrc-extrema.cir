@@ -1,0 +1,13 @@
+Bounded single-control extrema - OP and original DC coordinates
+Vdrive input 0 2
+Bmax_left max_left 0 V={max(v(input),0)}
+Bmax_right max_right 0 V={max(0,v(input))}
+Bmin_left min_left 0 V={min(v(input),0)}
+Bmin_right min_right 0 V={min(0,v(input))}
+Rmax_left max_left 0 1k
+Rmax_right max_right 0 1k
+Rmin_left min_left 0 1k
+Rmin_right min_right 0 1k
+.op
+.dc Vdrive -2 2 .5
+.end

@@ -54,9 +54,9 @@ UID: REQ-NODE-CAP-002
 STATUS: Draft
 TITLE: Execute larger physical reporting contexts without omitting checks
 STATEMENT: >>>
-Control reporting shall admit up to 1024 borrowed input vectors, including
+Control reporting shall admit up to 2048 borrowed input vectors, including
 immutable plot snapshots, and up to 256 finite nonnegative integer foreach items. All admitted
-items shall execute in order without mutating caller data. A 1025th input or
+items shall execute in order without mutating caller data. A 2049th input or
 257th loop item shall refuse explicitly. Existing 4096-element vector,
 256-command program, 4096 executed-command, 128-plot and 1048576 plot-cell bounds
 shall remain independently enforced. Increasing circuit admission shall not turn
@@ -67,6 +67,9 @@ Tests: LargerControlReportTests and ControlReportCapacityProperties (32 FsCheck
 cases, replay 8131,2026120103). The original xpressn-1 control program requires
 118 comparisons and carries additional physical branch vectors. Its execution
 must be verified, separately from ordinary operating-point grid comparison.
+The later bxpressn original requires1090terminal aliases/settings. Inclusive2048
+and over-limit2049real/complex/snapshot checks retain the independent bounds;
+evidence/asrc-functions-20261201.json records that expansion when available.
 <<<
 RELATIONS:
 - TYPE: Parent

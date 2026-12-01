@@ -45,6 +45,14 @@ public interface IBoundedScalarExpressionFactory<T> where T:class
     /// <summary>Read a finite input-independent scalar.</summary>
     bool TryConstant(T expression,out double value);
 }
+/// <summary>Optional capability for finite extrema. Existing scalar factories need not claim support for new operators.</summary>
+public interface IBoundedExtremaExpressionFactory<T>:IBoundedScalarExpressionFactory<T> where T:class
+{
+    /// <summary>Construct a minimum with explicit native piecewise tie conventions.</summary>
+    T Min(T left,T right);
+    /// <summary>Construct a maximum with explicit native piecewise tie conventions.</summary>
+    T Max(T left,T right);
+}
 /// <summary>Atomic model lowering result with retained physical control-terminal spellings.</summary>
 public sealed record SingleControlVoltageExpression<T>(T? Expression,SourceSyntax? ControlP,SourceSyntax? ControlN,
     ImmutableArray<ParameterDiagnostic> Diagnostics) where T:class
@@ -108,7 +116,7 @@ public static class SingleControlVoltageCompiler
             var deck=parser.deck();
             if(deck.statement().Length!=2||deck.statement(0).paramCard()?.assignment().Length!=1)throw new CompileFailure("unsupported_behavior_expression");
             var root=deck.statement(0).paramCard().assignment(0).value()?.expression();
-            if(root==null||root.Start.StartIndex!=prefix.Length||root.Stop.StopIndex!=prefix.Length+origin.Text.Length-1)throw new CompileFailure("unsupported_behavior_expression");
+            if(!GeneratedExpressionCoverage.CoversBody(root,origin.Text,prefix.Length))throw new CompileFailure("unsupported_behavior_expression");
             return root;
         }
         T Eval(SpiceParser.ExpressionContext node,int depth,SourceSyntax origin,int lookupScope,ImmutableDictionary<string,Lazy<T>> bindings)
@@ -155,6 +163,13 @@ public static class SingleControlVoltageCompiler
                     activeCalls++;
                     try{return Eval(body,depth+1,function.Body,function.ScopeId,frame.ToImmutable());}
                     finally{activeCalls--;}
+                }
+                if(name.ToLowerInvariant() is "min" or "max")
+                {
+                    if(timeInput)throw new CompileFailure("unsupported_time_discontinuity");
+                    if(children.Length!=2||factory is not IBoundedExtremaExpressionFactory<T> extrema)throw new CompileFailure("unsupported_behavior_function");
+                    var left=Child(0);var right=Child(1);
+                    return name.Equals("min",StringComparison.OrdinalIgnoreCase)?extrema.Min(left,right):extrema.Max(left,right);
                 }
                 if(children.Length!=1)throw new CompileFailure("unsupported_behavior_function");
                 // Piecewise operators need a separate breakpoint contract. Do

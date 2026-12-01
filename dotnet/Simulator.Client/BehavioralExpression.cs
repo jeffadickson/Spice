@@ -13,6 +13,8 @@ public sealed record BehavioralResistor(string Id,int P,int N,int Cp,int Cn,Boun
 [JsonDerivedType(typeof(ExpressionAdd),"add")]
 [JsonDerivedType(typeof(ExpressionMultiply),"multiply")]
 [JsonDerivedType(typeof(ExpressionDivide),"divide")]
+[JsonDerivedType(typeof(ExpressionMin),"min")]
+[JsonDerivedType(typeof(ExpressionMax),"max")]
 [JsonDerivedType(typeof(ExpressionExp),"exp")]
 [JsonDerivedType(typeof(ExpressionLog),"log")]
 [JsonDerivedType(typeof(ExpressionAbs),"abs")]
@@ -37,6 +39,10 @@ public sealed record ExpressionAdd(BoundedExpression Left,BoundedExpression Righ
 public sealed record ExpressionMultiply(BoundedExpression Left,BoundedExpression Right):BoundedExpression;
 /// <summary>Quotient; a zero denominator is an explicit model-domain failure.</summary>
 public sealed record ExpressionDivide(BoundedExpression Left,BoundedExpression Right):BoundedExpression;
+/// <summary>Minimum of two finite operands; retains the left value at ties and selects the right operand's Newton slope.</summary>
+public sealed record ExpressionMin(BoundedExpression Left,BoundedExpression Right):BoundedExpression;
+/// <summary>Maximum of two finite operands; selects the right value and Newton slope at ties. Both operand domains are checked.</summary>
+public sealed record ExpressionMax(BoundedExpression Left,BoundedExpression Right):BoundedExpression;
 /// <summary>Natural exponential; nonfinite values or derivatives are refused.</summary>
 public sealed record ExpressionExp(BoundedExpression Argument):BoundedExpression;
 /// <summary>Natural logarithm with strictly positive real argument.</summary>

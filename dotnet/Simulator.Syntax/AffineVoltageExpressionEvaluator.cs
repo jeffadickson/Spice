@@ -56,7 +56,7 @@ public static class AffineVoltageExpressionEvaluator
         // Constant-only conditionals/functions share the established parameter semantics.
         // Generated coverage is validated first; no extra source tokens may be folded away.
         if(!HasVoltage(expression,true)){
-            var constant=ParameterEvaluator.EvaluateValue(catalog,environment,new(expressionText,syntax.Range));
+            var constant=ParameterEvaluator.EvaluateBehavioralValue(catalog,environment,new(expressionText,syntax.Range));
             if(constant.Value is {} scalar)return new(new(scalar,[]),[]);
         }        var positions=new DeckParser.PhysicalPositions(syntax.Text);
         var visited=0;
@@ -96,7 +96,7 @@ public static class AffineVoltageExpressionEvaluator
             }
             if(!HasVoltage(node))
             {
-                var scalar=ParameterEvaluator.EvaluateValue(catalog,environment,Capture(node));
+                var scalar=ParameterEvaluator.EvaluateBehavioralValue(catalog,environment,Capture(node));
                 if(scalar.Value is not {} value)throw new AffineFailure(scalar.Diagnostics[0].Code,scalar.Diagnostics[0].Range);
                 return new(value,[]);
             }

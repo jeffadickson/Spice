@@ -7,24 +7,24 @@ public sealed class LargerControlReportTests
     private static IReadOnlyList<ControlCommandSyntax> Commands(string body)=>Assert.Single(DeckParser.Parse("Report\nV1 a 0 1\n.control\n"+body+"\n.endc\n.end\n",collectDeclarations:true).Declarations!.ControlBlocks).Commands;
     private static Dictionary<string,double[]> Inputs(int count)=>Enumerable.Range(0,count).ToDictionary(i=>$"v(n{i})",i=>new[]{42d});
     [Theory]
-    [InlineData(257)][InlineData(512)][InlineData(1024)]
+    [InlineData(257)][InlineData(512)][InlineData(1024)][InlineData(1090)][InlineData(2048)]
     public void Real_reporting_retains_more_than_256_physical_vectors(int count)
     {
         var inputs=Inputs(count);var result=ControlVectorExecution.Execute(Commands("print v(n0)"),inputs);
         Assert.Equal("v(n0) = 42",Assert.Single(result.Output));Assert.All(inputs.Values,v=>Assert.Equal(42,v[0]));
     }
     [Fact]
-    public void Real_and_complex_input_cardinality_above_1024_refuses()
+    public void Real_and_complex_input_cardinality_above_2048_refuses()
     {
-        var inputs=Inputs(1025);var commands=Commands("print v(n0)");
+        var inputs=Inputs(2049);var commands=Commands("print v(n0)");
         Assert.Throws<InvalidDataException>(()=>ControlVectorExecution.Execute(commands,inputs));
         Assert.Throws<InvalidDataException>(()=>ControlVectorExecution.ExecuteComplex(commands,inputs.ToDictionary(p=>p.Key,p=>new[]{new Complex(42,0)})));
     }
     [Fact]
-    public void Immutable_plot_snapshot_admits_1024_vectors_without_changing_values()
+    public void Immutable_plot_snapshot_admits_2048_vectors_without_changing_values()
     {
         var commands=Commands("op\nprint v(n0)");
-        var data=Inputs(1024).ToDictionary(p=>p.Key,p=>new[]{new Complex(42,0)});
+        var data=Inputs(2048).ToDictionary(p=>p.Key,p=>new[]{new Complex(42,0)});
         var plots=new Dictionary<int,IReadOnlyDictionary<string,Complex[]>>{[commands[0].Range.Start]=data};
         Assert.Equal("v(n0) = 42",Assert.Single(ControlVectorExecution.ExecutePlots(commands,plots).Output));
         Assert.All(data.Values,v=>Assert.Equal(new Complex(42,0),v[0]));

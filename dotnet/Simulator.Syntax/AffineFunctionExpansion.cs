@@ -56,7 +56,7 @@ internal static class AffineFunctionExpansion
                 // scalar subtrees may use the existing short-circuit evaluator.
                 if((calls>0||expression.identifier()!=null&&expression.LPAREN()!=null)&&!HasRuntime(expression,scope,new(),bindings.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),0))
                 {
-                    var scalar=ParameterEvaluator.EvaluateMacroScalar(catalog,environment,new(expression.GetText(),source.Range),scope,bindings);
+                    var scalar=ParameterEvaluator.EvaluateMacroScalar(catalog,environment,new(expression.GetText(),source.Range),scope,bindings,behavioral:true);
                     if(scalar.Value is not {} value)throw new ExpansionFailure(scalar.Diagnostics[0].Code);
                     expanded=true;return(Literal(value),false);
                 }
@@ -139,7 +139,7 @@ internal static class AffineFunctionExpansion
         }
         double Scalar(string text,int scope,IReadOnlyDictionary<string,double> bindings)
         {
-            var result=ParameterEvaluator.EvaluateMacroScalar(catalog,environment,new(text,source.Range),scope,bindings);
+            var result=ParameterEvaluator.EvaluateMacroScalar(catalog,environment,new(text,source.Range),scope,bindings,behavioral:true);
             return result.Value??throw new ExpansionFailure(result.Diagnostics[0].Code);
         }
     }

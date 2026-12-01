@@ -89,12 +89,17 @@ public static class ParameterEvaluator
     }
     /// <summary>Evaluates a source expression in an unmodified environment belonging to this catalog. An optional declaration scope selects a retained lexical ancestor snapshot, preserving enclosing instance overrides.</summary>
     public static ScalarEvaluation EvaluateValue(DeclarationCatalog catalog,ParameterEvaluation environment,SourceSyntax syntax,int? declarationScopeId=null)
+        =>EvaluateValueCore(catalog,environment,syntax,declarationScopeId,false);
+    /// <summary>Evaluates an input-independent ASRC expression using the generated grammar and ASRC-only builtins. Runtime probes must be excluded structurally by the caller before folding.</summary>
+    public static ScalarEvaluation EvaluateBehavioralValue(DeclarationCatalog catalog,ParameterEvaluation environment,SourceSyntax syntax,int? declarationScopeId=null)
+        =>EvaluateValueCore(catalog,environment,syntax,declarationScopeId,true);
+    private static ScalarEvaluation EvaluateValueCore(DeclarationCatalog catalog,ParameterEvaluation environment,SourceSyntax syntax,int? declarationScopeId,bool behavioral)
     {
         ArgumentNullException.ThrowIfNull(catalog);ArgumentNullException.ThrowIfNull(environment);ArgumentNullException.ThrowIfNull(syntax);
         if(!environment.Success||!ReferenceEquals(environment.Catalog,catalog)||!environment.Environments.TryGetValue(environment.ScopeId,out var values)||!ReferenceEquals(values,environment.Values))
             return new(null,[new("invalid_parameter_environment","",syntax.Range)]);
         if(declarationScopeId is {} scope&&!environment.Environments.TryGetValue(scope,out values))return new(null,[new("invalid_parameter_environment","",syntax.Range)]);
-        try{return new(Expression(syntax.Text,name=>values.TryGetValue(name,out var value)?value:throw new EvaluationFailure("missing_parameter",name),catalog,declarationScopeId??environment.ScopeId),[]);}
+        try{return new(Expression(syntax.Text,name=>values.TryGetValue(name,out var value)?value:throw new EvaluationFailure("missing_parameter",name),catalog,declarationScopeId??environment.ScopeId,behavioral:behavioral),[]);}
         catch(EvaluationFailure e){return new(null,[new(e.Code,e.Name??"",syntax.Range)]);}
     }
     private static ParameterEvaluation EvaluateScope(DeclarationCatalog catalog,int scopeId,IReadOnlyDictionary<string,double>? overrides,ParameterEvaluation? enclosing=null,double? temperature=null)
@@ -160,9 +165,9 @@ public static class ParameterEvaluator
     // Macro expansion needs independent namespaces: free scalar values come
     // from the actual caller frame, while function names use the definition's
     // lexical scope. Reuse the same evaluator and its short-circuit/budget laws.
-    internal static ScalarEvaluation EvaluateMacroScalar(DeclarationCatalog catalog,ParameterEvaluation environment,SourceSyntax syntax,int functionScope,IReadOnlyDictionary<string,double> bindings)
+    internal static ScalarEvaluation EvaluateMacroScalar(DeclarationCatalog catalog,ParameterEvaluation environment,SourceSyntax syntax,int functionScope,IReadOnlyDictionary<string,double> bindings,bool behavioral=false)
     {
-        try{return new(Expression(syntax.Text,name=>bindings.TryGetValue(name,out var bound)?bound:environment.Values.TryGetValue(name,out var value)?value:throw new EvaluationFailure("missing_parameter",name),catalog,functionScope),[]);}
+        try{return new(Expression(syntax.Text,name=>bindings.TryGetValue(name,out var bound)?bound:environment.Values.TryGetValue(name,out var value)?value:throw new EvaluationFailure("missing_parameter",name),catalog,functionScope,behavioral:behavioral),[]);}
         catch(EvaluationFailure e){return new(null,[new(e.Code,e.Name??"",syntax.Range)]);}
     }
     private sealed class EvaluationFailure(string code,string? name=null):Exception(code)
@@ -171,7 +176,7 @@ public static class ParameterEvaluator
     // Reuse the selected grammar, including its resource guards. Only the
     // adapter wrapper is synthetic; diagnostic origins remain real assignments.
     private sealed class FunctionBudget { internal int Visited; internal int ActiveCalls; }
-    private static double Expression(string source,Func<string,double> resolve,DeclarationCatalog? catalog=null,int scopeId=0,int callDepth=0,FunctionBudget? budget=null)
+    private static double Expression(string source,Func<string,double> resolve,DeclarationCatalog? catalog=null,int scopeId=0,int callDepth=0,FunctionBudget? budget=null,bool behavioral=false)
     {
         budget??=new();
         if(callDepth>32)throw new EvaluationFailure("function_depth");
@@ -226,7 +231,7 @@ public static class ParameterEvaluator
                 var functionName=node.identifier().GetText();
                 // Native .func macros shadow builtins in the visible namespace.
                 // Never silently evaluate a declared sin/exp as another function.
-                result=HasUserFunction(functionName)?UserFunction(functionName,args):(functionName.ToLowerInvariant(),args.Length) switch
+                result=HasUserFunction(functionName)?UserFunction(functionName,args):behavioral&&TryBehavioralBuiltin(functionName,args,out var asrc)?asrc:(functionName.ToLowerInvariant(),args.Length) switch
                 {("abs",1)=>Math.Abs(args[0]),("sqrt",1)=>Math.Sqrt(args[0]),("exp",1)=>Math.Exp(args[0]),("ln",1)=>Math.Log(args[0]),
                  // numparam log is natural (unlike some interactive Nutmeg
                  // conventions); nint follows IEEE ties-to-even, int truncates.
@@ -280,11 +285,49 @@ public static class ParameterEvaluator
                 // Bind values rather than text, preserving precedence and formal shadowing.
                 if(budget.ActiveCalls>=32)throw new EvaluationFailure("function_depth",name);
                 budget.ActiveCalls++;
-                try{return Expression(function.Body.Text,n=>bindings.TryGetValue(n,out var v)?v:resolve(n),catalog,function.ScopeId,callDepth+1,budget);}
+                try{return Expression(function.Body.Text,n=>bindings.TryGetValue(n,out var v)?v:resolve(n),catalog,function.ScopeId,callDepth+1,budget,behavioral);}
                 finally{budget.ActiveCalls--;}
             }
             throw new EvaluationFailure("unsupported_expression",name);
         }
+    }
+    // ASRC has a distinct function namespace from numparam. Arguments have
+    // already passed the shared finite/domain/node checks; do not widen .param.
+    private static bool TryBehavioralBuiltin(string name,double[] a,out double value)
+    {
+        var key=name.ToLowerInvariant();
+        if(key=="pwl")
+        {
+            if(a.Length<5||a.Length%2!=1)throw new EvaluationFailure("invalid_behavior_pwl",name);
+            var increasing=a[3]>a[1];
+            for(var i=3;i<a.Length;i+=2)
+                if(increasing?a[i]<=a[i-2]:a[i]>=a[i-2])throw new EvaluationFailure("invalid_behavior_pwl",name);
+            // Select a bounding segment, including the first/last segment
+            // outside the knots. Source-waveform endpoint clamping is different.
+            var lo=0;var hi=(a.Length-1)/2-1;
+            while(hi-lo>1){var mid=lo+(hi-lo)/2;if(increasing?a[1+2*mid]>a[0]:a[1+2*mid]<a[0])hi=mid;else lo=mid;}
+            var span=a[1+2*hi]-a[1+2*lo];var rise=a[2+2*hi]-a[2+2*lo];var distance=a[0]-a[1+2*lo];
+            // A finite final value can conceal an infinite span (finite/inf=0).
+            // Refuse this unqualified numerical range instead of inventing an endpoint.
+            if(!double.IsFinite(span)||!double.IsFinite(rise)||!double.IsFinite(distance)||!double.IsFinite(rise*distance))
+                throw new EvaluationFailure("nonfinite_parameter",name);
+            value=a[2+2*lo]+rise*distance/span;return true;
+        }
+        if(a.Length==2&&key is "min" or "max")
+        {
+            // Preserve authored operand selection, including signed-zero ties.
+            value=key=="min"?(a[0]>a[1]?a[1]:a[0]):(a[0]>a[1]?a[0]:a[1]);return true;
+        }
+        if(a.Length==1)
+        {
+            var x=a[0];
+            double? result=key switch {
+                "u"=>x<0?0:x>0?1:.5,"uramp"=>x<0?0:x,"u2"=>Math.Clamp(x,0,1),
+                "eq0"=>x==0?1:0,"ne0"=>x!=0?1:0,"gt0"=>x>0?1:0,"lt0"=>x<0?1:0,
+                "ge0"=>x>=0?1:0,"le0"=>x<=0?1:0,_=>null};
+            if(result is {} scalar){value=scalar;return true;}
+        }
+        value=0;return false;
     }
     internal static double Number(string text)
     {

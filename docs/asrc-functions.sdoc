@@ -1,0 +1,83 @@
+[DOCUMENT]
+TITLE: Bounded ASRC constant functions and dynamic extrema
+
+[REQUIREMENT]
+UID: REQ-ASRC-SCALAR-001
+STATUS: Draft
+TITLE: Keep ASRC scalar semantics separate from numparam
+STATEMENT: >>>
+Input-independent behavioral expressions shall reuse the generated expression
+grammar and scalar evaluator with an explicit ASRC function profile. That profile
+shall admit u with values0/0.5/1 at negative/zero/positive arguments, uramp, u2
+clamped to[0,1], exact eq0/ne0/gt0/lt0/ge0/le0 comparisons, and PWL over at least
+two strictly monotonic finite knot pairs in either direction. PWL shall interpolate
+between knots and extrapolate using the end segments; source-waveform endpoint
+clamping shall remain distinct. Nonfinite segment spans, ordinate differences,
+distances, products or results shall refuse explicitly; robust evaluation over
+extreme coordinates with overflowing intermediates is outside this profile.
+Normal numparam admission shall not silently
+acquire these functions. Declared functions shall retain precedence, lexical
+scope, numeric formals, short-circuit behavior and existing depth/node guards.
+Inactive runtime probes shall not be folded away as scalar constants.
+<<<
+COMMENT: >>>
+Implementation: ParameterEvaluator explicit behavioral profile, affine constant
+folding and AffineFunctionExpansion. Verification: AsrcScalarTests, existing
+RuntimeFunctionTests and unchanged original bxpressn comparison/reporting.
+Native ngspice ptfuncs uses exact zero comparison; pinned RSpice's EQ0/NE0 epsilon
+differs. This profile follows the stock ngspice oracle, not that epsilon.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-004
+
+[REQUIREMENT]
+UID: REQ-ASRC-EXTREMA-001
+STATUS: Draft
+TITLE: Transport and evaluate finite single-control extrema
+STATEMENT: >>>
+Behavioral single-control min/max shall use typed binary expression nodes across
+managed preparation, wire serialization, native validation/evaluation and the
+independent physical audit. Both operand domains shall be checked. Direct ordered
+comparisons shall avoid overflow from an algebraic abs/difference rewrite.
+Minimum value ties shall retain the left operand; maximum value ties shall retain
+the right operand. The selected Newton slope at ties shall be the right operand's
+for both operators, matching the native oracle's differentiated conditional.
+This convention shall not imply a classical derivative at a nonsmooth corner.
+Independent-time expression admission shall continue to reject these piecewise
+operators until a separate breakpoint contract is qualified. Existing factories
+shall not be forced to claim the new optional construction capability.
+<<<
+COMMENT: >>>
+Verification: ExtremaExpressionTests and tests/expression_extrema.rs cover typed
+round trips, unknown-input folding, finite-domain failures, signed-zero ties,
+huge finite values, numerical derivatives away from corners, LU/Faer execution
+and deliberately corrupted physical-audit outputs. Property seed2026120105.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-MOD-002
+
+[REQUIREMENT]
+UID: QUAL-ASRC-ORIGINAL-001
+STATUS: Draft
+TITLE: Qualify all original behavioral-expression regression checks
+STATEMENT: >>>
+A newly agreeing original shall retain its original input hash, every requested
+analysis, complete mapped numerical observables and all155 original control
+comparisons at their authored bounds. Reporting inputs shall retain all physical
+aliases and independent-source settings; reaching a reporting budget shall not
+count as agreement. A complete frozen-cohort replay, selected mutation checks,
+measured coverage, real StrictDoc parsing and explicit unavailable scopes shall
+accompany a verified checkpoint. Authored fixtures shall not earn original gains.
+<<<
+COMMENT: >>>
+Measured terminal reporting for the original requires1090names:311root nodes,
+311branch identities with two aliases,156independent-source settings and ground.
+REQ-NODE-CAP-002 expands only named input capacity to2048; loop, vector, executed
+command, plot and total plot-cell budgets remain independent and unchanged.
+Evidence: evidence/asrc-functions-20261201.json when available.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-005

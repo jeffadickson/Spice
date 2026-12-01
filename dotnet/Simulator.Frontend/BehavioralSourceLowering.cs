@@ -131,6 +131,8 @@ public static class BehavioralSourceLowering
                 case ExpressionAdd add:pending.Push((add.Left,item.Depth+1));pending.Push((add.Right,item.Depth+1));break;
                 case ExpressionMultiply multiply:pending.Push((multiply.Left,item.Depth+1));pending.Push((multiply.Right,item.Depth+1));break;
                 case ExpressionDivide divide:pending.Push((divide.Left,item.Depth+1));pending.Push((divide.Right,item.Depth+1));break;
+                case ExpressionMin minimum:pending.Push((minimum.Left,item.Depth+1));pending.Push((minimum.Right,item.Depth+1));break;
+                case ExpressionMax maximum:pending.Push((maximum.Left,item.Depth+1));pending.Push((maximum.Right,item.Depth+1));break;
                 case ExpressionExp exp:pending.Push((exp.Argument,item.Depth+1));break;
                 case ExpressionLog log:pending.Push((log.Argument,item.Depth+1));break;
                 case ExpressionAbs a:pending.Push((a.Argument,item.Depth+1));break;
@@ -149,13 +151,15 @@ public static class BehavioralSourceLowering
         }
         return true;
     }
-    internal sealed class NativeExpressionFactory:IBoundedScalarExpressionFactory<BoundedExpression>
+    internal sealed class NativeExpressionFactory:IBoundedExtremaExpressionFactory<BoundedExpression>
     {
         public BoundedExpression Constant(double value)=>new ExpressionConstant(value);
         public BoundedExpression Input()=>new ExpressionInput();
         public BoundedExpression Add(BoundedExpression left,BoundedExpression right)=>new ExpressionAdd(left,right);
         public BoundedExpression Multiply(BoundedExpression left,BoundedExpression right)=>new ExpressionMultiply(left,right);
         public BoundedExpression Divide(BoundedExpression left,BoundedExpression right)=>new ExpressionDivide(left,right);
+        public BoundedExpression Min(BoundedExpression left,BoundedExpression right)=>new ExpressionMin(left,right);
+        public BoundedExpression Max(BoundedExpression left,BoundedExpression right)=>new ExpressionMax(left,right);
         public BoundedExpression Exp(BoundedExpression argument)=>new ExpressionExp(argument);
         public BoundedExpression Log(BoundedExpression argument)=>new ExpressionLog(argument);
         public BoundedExpression Abs(BoundedExpression argument)=>new ExpressionAbs(argument);
@@ -176,9 +180,17 @@ public static class BehavioralSourceLowering
             double Read(BoundedExpression e,int depth) {
                 if(++visited>1024||depth>64)return double.NaN;
                 double F(BoundedExpression child)=>Read(child,depth+1);
+                double Extremum(BoundedExpression left,BoundedExpression right,bool minimum){
+                    var a=F(left);var b=F(right);
+                    // An unknown input or invalid operand must not disappear
+                    // merely because the comparison selected its sibling.
+                    if(!double.IsFinite(a)||!double.IsFinite(b))return double.NaN;
+                    return minimum?(a>b?b:a):(a>b?a:b);
+                }
                 return e switch {
                     ExpressionConstant c=>c.Value,ExpressionInput=>input??double.NaN,ExpressionAdd a=>F(a.Left)+F(a.Right),
                     ExpressionMultiply m=>F(m.Left)*F(m.Right),ExpressionDivide d=>F(d.Left)/F(d.Right),
+                    ExpressionMin m=>Extremum(m.Left,m.Right,true),ExpressionMax m=>Extremum(m.Left,m.Right,false),
                     ExpressionExp u=>Math.Exp(F(u.Argument)),ExpressionLog u=>Math.Log(F(u.Argument)),
                     ExpressionAbs u=>Math.Abs(F(u.Argument)),ExpressionAsin u=>Math.Asin(F(u.Argument)),ExpressionAcos u=>Math.Acos(F(u.Argument)),
                     ExpressionSin u=>Math.Sin(F(u.Argument)),

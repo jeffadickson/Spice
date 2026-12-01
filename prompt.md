@@ -1,3 +1,38 @@
+# ASRC function checkpoint — 2026-12-01
+
+Read docs/asrc-functions.md/.sdoc and evidence/asrc-functions-20261201.json.
+One new agreeing ORIGINAL: regression/parser/bxpressn-1.cir, unchanged hash,
+622mapped OP values and155authored controlchecks,0failures/exit0 onFaer AND LU.
+Fresh RSpice upstream comparison also0mismatches. Full frozen50 release replay
+675.6835393s:15agree,20execute,5executed-unqualified,1executionfailure,29refused,
+35remaining; valid source/content provenance with no changedpaths. Do not recount.
+
+Reuses ANTLR/ParameterEvaluator with an explicit ASRC-only constant profile:
+u/uramp/u2, exact zero comparisons, monotonic ascending/descending PWL with
+extrapolation. Normal numparam is unchanged; macros retain precedence/budgets.
+Nonfinite PWL intermediates explicitlyrefuse rather than hide finite/inf=0.
+Typed native/managed min/max preserve operand-order value/slopes at ties and
+check both domains; puretime profile stillrefuses these nonsmooth operators.
+Measured1090terminal names required reporting2048capacity; loop/vector/command/
+plot/cell bounds unchanged. CPU1535/Intel256unknown limits remain independent.
+
+1513Frontendpass47skip;583Syntaxpass1skip;28nativepass across6targets, including
+4extrema tests and32Proptest cases seed2026120105. Fourselectedcargo-mutants
+value/slope tie mutants CAUGHT with intendedtest failures and freshbaseline;
+no global score/frozen4411epoch change.175StrictDoc docs765IDs438parents;
+pinnedSphinx9.1HTMLpasses.16routineIntel+FP64pass; authored OP/DC100checks per
+Faer/actualIntel agree againstngspice; authoredgain0, fulloriginal aboveGPUlimit.
+Measured coverage scopes/limitations and rejected diagnostic attempts in evidence.
+
+Contended unequal-scope timings are not a speed ranking: medianpreparedFaer57.366ms,
+preparedLU184.211ms, ngspiceoriginalconsole300.152ms, RSpiceanalysisprobe188.836ms;
+normaldefaultLU CLI3157.322ms. Entry preparation/archiving remains material;
+profile matched normal-entry workloads before claiming acceleration.
+NEXT TTL numericalcontinuation failure0.5889892578125 (118.418srelease), shared
+physical/control blockers, full diffpairSENS576outputs and5stockdiode mismatches.
+Allbulk raw: E:/Artifacts/Spice-asrc-functions-20261201T045000Z. Main/CIunchanged.
+
+Prior checkpoints below are historical.
 # Grounded junction/expression checkpoint — 2026-12-01
 
 Read docs/grounded-junctions.md/.sdoc and evidence/grounded-junctions-20261201.json.

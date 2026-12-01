@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 255" role="img" aria-label="Frozen fifty-deck burndown: 14 agreed, 36 remaining">
-<rect width="720" height="255" fill="#101827"/>
-<g font-family="sans-serif" fill="#e5e7eb">
-<text x="40" y="38" font-size="23">Frozen fifty original decks</text>
-<text x="40" y="65" font-size="15">14 / 50 run and agree; 36 remain</text>
-<rect x="40" y="86" width="168" height="32" fill="#22c55e"/>
-<rect x="208" y="86" width="60" height="32" fill="#f59e0b"/>
-<rect x="268" y="86" width="12" height="32" fill="#ef4444"/>
-<rect x="280" y="86" width="360" height="32" fill="#64748b"/>
-<text x="40" y="149" font-size="15">14 agreed; 5 executed but unqualified</text>
-<text x="40" y="175" font-size="15">1 execution failure; 30 preparation refusals</text>
-<text x="40" y="204" font-size="14">New agreeing originals this checkpoint: 0</text>
-<text x="40" y="230" font-size="12">Unchanged original inputs and established numerical bounds; December 1, 2026 UTC</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 255" role="img" aria-label="Frozen fifty-deck burndown: 15 agreed, 35 remaining"><rect width="720" height="255" fill="#101827"/><g font-family="sans-serif" fill="#e5e7eb"><text x="40" y="38" font-size="23">Frozen fifty original decks</text><text x="40" y="65" font-size="15">15 / 50 run and agree; 35 remain</text><rect x="40" y="86" width="180" height="32" fill="#22c55e"/><rect x="220" y="86" width="60" height="32" fill="#f59e0b"/><rect x="280" y="86" width="12" height="32" fill="#ef4444"/><rect x="292" y="86" width="348" height="32" fill="#64748b"/><text x="40" y="149" font-size="15">15 agreed; 5 executed but unqualified</text><text x="40" y="175" font-size="15">1 execution failure; 29 preparation refusals</text><text x="40" y="204" font-size="14">New agreeing originals this checkpoint: 1</text><text x="40" y="230" font-size="12">Unchanged original inputs and established bounds; December 1, 2026 UTC</text></g></svg>

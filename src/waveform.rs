@@ -83,7 +83,7 @@ impl Waveform {
                 fn smooth(e: &crate::expression::Expr) -> SimResult<()> {
                     use crate::expression::Expr;
                     match e {
-                        Expr::Abs(_) | Expr::Floor(_) | Expr::Ceil(_) | Expr::Truncate(_) =>
+                        Expr::Abs(_) | Expr::Floor(_) | Expr::Ceil(_) | Expr::Truncate(_) | Expr::Min(..) | Expr::Max(..) =>
                             Err(SimError::invalid("time expression discontinuity requires a breakpoint contract")),
                         Expr::Add(a,b) | Expr::Multiply(a,b) | Expr::Divide(a,b) => { smooth(a)?; smooth(b) },
                         Expr::Exp(a) | Expr::Log(a) | Expr::Asin(a) | Expr::Acos(a) |

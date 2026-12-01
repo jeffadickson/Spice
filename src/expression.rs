@@ -9,6 +9,10 @@ pub enum Expr {
     Add(Box<Expr>, Box<Expr>),
     Multiply(Box<Expr>, Box<Expr>),
     Divide(Box<Expr>, Box<Expr>),
+    /// Minimum value, retaining the left value on a tie; the selected tie slope is the right operand's.
+    Min(Box<Expr>, Box<Expr>),
+    /// Maximum value; value and selected slope both use the right operand on a tie.
+    Max(Box<Expr>, Box<Expr>),
     Exp(Box<Expr>),
     Log(Box<Expr>),
     Abs(Box<Expr>), Asin(Box<Expr>), Acos(Box<Expr>),
@@ -23,7 +27,7 @@ impl Expr {
             *left -= 1;
             match expr {
                 Expr::Constant(v) if !v.is_finite() => Err(SimError::invalid("nonfinite expression constant")),
-                Expr::Add(a,b) | Expr::Multiply(a,b) | Expr::Divide(a,b) => { visit(a,depth+1,left)?; visit(b,depth+1,left) },
+                Expr::Add(a,b) | Expr::Multiply(a,b) | Expr::Divide(a,b) | Expr::Min(a,b) | Expr::Max(a,b) => { visit(a,depth+1,left)?; visit(b,depth+1,left) },
                 Expr::Exp(a) | Expr::Log(a) | Expr::Abs(a) | Expr::Asin(a) | Expr::Acos(a) | Expr::Sin(a) | Expr::Cos(a) | Expr::Tan(a) | Expr::Atan(a) | Expr::Sqrt(a) | Expr::Floor(a) | Expr::Ceil(a) | Expr::Truncate(a) => visit(a,depth+1,left),
                 _ => Ok(())
             }
@@ -45,6 +49,18 @@ impl Expr {
         let (value, derivative) = match self {
             Self::Constant(v) => (*v, 0.),
             Self::Input => (input, 1.),
+            Self::Min(a,b) | Self::Max(a,b) => {
+                // Evaluate both domains. Direct comparisons avoid overflowing
+                // x-y, unlike an abs-based algebraic rewrite. The nonsmooth
+                // tie slope follows ngspice's differentiated conditional.
+                let (x,dx)=a.inner(input,depth+1,budget)?;
+                let (y,dy)=b.inner(input,depth+1,budget)?;
+                if matches!(self,Self::Min(..)) {
+                    (if x>y {y}else{x},if x<y {dx}else{dy})
+                } else {
+                    (if x>y {x}else{y},if x>y {dx}else{dy})
+                }
+            }
             Self::Add(a, b) => {
                 let (x, dx) = a.inner(input, depth + 1, budget)?;
                 let (y, dy) = b.inner(input, depth + 1, budget)?;
@@ -122,6 +138,8 @@ enum WireExpr {
     Add { left: Box<WireExpr>, right: Box<WireExpr> },
     Multiply { left: Box<WireExpr>, right: Box<WireExpr> },
     Divide { left: Box<WireExpr>, right: Box<WireExpr> },
+    Min { left: Box<WireExpr>, right: Box<WireExpr> },
+    Max { left: Box<WireExpr>, right: Box<WireExpr> },
     Exp { argument: Box<WireExpr> }, Log { argument: Box<WireExpr> },
     Sin { argument: Box<WireExpr> },
     Cos { argument: Box<WireExpr> },
@@ -149,6 +167,8 @@ impl From<WireExpr> for Expr {
             WireExpr::Add{left,right}=>Self::Add(b(left),b(right)),
             WireExpr::Multiply{left,right}=>Self::Multiply(b(left),b(right)),
             WireExpr::Divide{left,right}=>Self::Divide(b(left),b(right)),
+            WireExpr::Min{left,right}=>Self::Min(b(left),b(right)),
+            WireExpr::Max{left,right}=>Self::Max(b(left),b(right)),
             WireExpr::Abs{argument}=>Self::Abs(b(argument)), WireExpr::Asin{argument}=>Self::Asin(b(argument)), WireExpr::Acos{argument}=>Self::Acos(b(argument)),
             WireExpr::Exp{argument}=>Self::Exp(b(argument)), WireExpr::Log{argument}=>Self::Log(b(argument)),
         }
@@ -170,6 +190,8 @@ impl From<Expr> for WireExpr {
             Expr::Add(left,right)=>Self::Add{left:b(left),right:b(right)},
             Expr::Multiply(left,right)=>Self::Multiply{left:b(left),right:b(right)},
             Expr::Divide(left,right)=>Self::Divide{left:b(left),right:b(right)},
+            Expr::Min(left,right)=>Self::Min{left:b(left),right:b(right)},
+            Expr::Max(left,right)=>Self::Max{left:b(left),right:b(right)},
             Expr::Abs(argument)=>Self::Abs{argument:b(argument)}, Expr::Asin(argument)=>Self::Asin{argument:b(argument)}, Expr::Acos(argument)=>Self::Acos{argument:b(argument)},
             Expr::Exp(argument)=>Self::Exp{argument:b(argument)}, Expr::Log(argument)=>Self::Log{argument:b(argument)},
         }

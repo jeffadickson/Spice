@@ -388,6 +388,11 @@ fn reference_expression(expr:&crate::expression::Expr,input:f64)->SimResult<f64>
             Expr::Acos(a)=>value(a,input,depth+1,left)?.acos(),
 
             Expr::Input=>input, Expr::Constant(v)=>*v,
+            Expr::Min(a,b)|Expr::Max(a,b)=>{
+                // Independent value-only audit still checks both domains.
+                let x=value(a,input,depth+1,left)?;let y=value(b,input,depth+1,left)?;
+                if matches!(expr,Expr::Min(..)){if x>y {y}else{x}}else if x>y {x}else{y}
+            },
             Expr::Add(a,b)=>value(a,input,depth+1,left)?+value(b,input,depth+1,left)?,
             Expr::Multiply(a,b)=>value(a,input,depth+1,left)?*value(b,input,depth+1,left)?,
             Expr::Divide(a,b)=>value(a,input,depth+1,left)?/value(b,input,depth+1,left)?,

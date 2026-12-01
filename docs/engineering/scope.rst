@@ -66,7 +66,7 @@ circuits or imply a performance improvement.
 
 The Intel provider retains its256-unknown real/complex profile and explicitly
 refuses larger systems before dispatch. Larger CPU admission does not enlarge
-the native GPU module or select a CPU fallback. Reporting admits1024input vectors
+the native GPU module or select a CPU fallback. Reporting admits2048input vectors
 and256nonnegative integer foreach items while preserving independent execution,
 vector, program, plot and plot-cell limits. Original-deck evidence and remaining
 blockers are maintained in ``docs/node-capacity.md`` and its bounded evidence.
