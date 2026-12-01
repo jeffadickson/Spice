@@ -231,6 +231,10 @@ internal sealed class DeclarationExtraction
         if(card is SpiceParser.XspiceContext codeModel)
         {xspice.Add(XspiceExtraction.Extract(codeModel,owner,Capture));return;}
         if(card is SpiceParser.OpContext)analyses.Add(new(owner,"op",[],[],Range(card)));
+        // The generated extension context retains TF identity; the existing
+        // transfer adapter validates its bounded voltage-port semantics later.
+        if(card is SpiceParser.ExtensionContext transfer&&transfer.Start.Text.Equals(".tf",StringComparison.OrdinalIgnoreCase))
+            analyses.Add(new(owner,"tf",[],[],Range(transfer)));
         if(card is SpiceParser.AcContext ac)analyses.Add(new(owner,"ac",[ac.identifier().GetText()],ac.value().Select(Capture).ToImmutableArray(),Range(card)));
         if(card is SpiceParser.DcContext dc)analyses.Add(new(owner,"dc",dc.identifier().Select(i=>i.GetText()).ToImmutableArray(),dc.value().Select(Capture).ToImmutableArray(),Range(card)));
         if(card is SpiceParser.FunctionContext function)

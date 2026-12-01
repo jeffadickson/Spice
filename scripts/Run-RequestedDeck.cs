@@ -53,7 +53,7 @@ try{
      // Analytic operations deliberately have no native point requests. Their
      // preparation-time validation is not an archived execution result, and
      // empty-set All() must never manufacture an executed outcome.
-     if(operation.PoleZero is null){archive.Analytic=new("failed","unbound_analytic_operation",null);continue;}
+     if(operation.PoleZero is null&&operation.TransferFunction is null){archive.Analytic=new("failed","unbound_analytic_operation",null);continue;}
      if(job.IsCancellationRequested){archive.Analytic=new("unattempted_job_cancelled","job_cancelled",null);continue;}
      using var deadline=CancellationTokenSource.CreateLinkedTokenSource(job.Token);deadline.CancelAfter(TimeSpan.FromSeconds(pointSeconds));
      string? resultPath=null;
@@ -63,9 +63,10 @@ try{
       await Save(relative,result,CancellationToken.None);
       resultPath=relative;
       deadline.Token.ThrowIfCancellationRequested();
-      var expected=result.Id==operation.Id&&result.Points.IsEmpty&&result.PoleZero is not null;
-      archive.Analytic=new(expected&&result.Success&&result.PoleZero!.Success?"executed":"failed",
-       !expected?"analytic_result_contract":result.PoleZero!.Diagnostic?.Code,resultPath);
+      var expected=result.Id==operation.Id&&result.Points.IsEmpty&&
+          (operation.TransferFunction is not null?result.TransferFunction is not null:result.PoleZero is not null);
+      archive.Analytic=new(expected&&result.Success?"executed":"failed",
+       !expected?"analytic_result_contract":result.Diagnostic?.Code,resultPath);
      }catch(OperationCanceledException){archive.Analytic=new(job.IsCancellationRequested?"cancelled":"timeout",job.IsCancellationRequested?"job_cancelled":"point_deadline",resultPath);}
       catch(Exception e)when(e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or JsonException){archive.Analytic=new("failed",e.GetType().Name+": "+e.Message,resultPath);}
      continue;

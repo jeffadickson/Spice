@@ -96,6 +96,7 @@ public static class OriginalProjection
   // analysis controls. Insert before the generated root END range, never by
   // searching user text (which could contain comments or nested declarations).
   var capacitances=plan.CircuitPreparation!.Origins.Where(o=>o.InstancePath.IsEmpty&&o.NativeCapacitanceName!=null).Select(o=>o.NativeCapacitanceName!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+  if(operation.Kind=="tf")return new(text,omissions);
   if(capacitances.Length>0){
    var save=".save all "+string.Join(' ',capacitances)+"\n";
    var terminal=catalog.Cards.FirstOrDefault(c=>c.ScopeId==0&&c.Kind=="endCard");

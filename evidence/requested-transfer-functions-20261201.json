@@ -1,0 +1,152 @@
+{
+  "date_utc": "2026-12-01T01:21:15.8466875+00:00",
+  "tested_parent": "e73d1e69c1b6e8624e772507eab7317c83cf9127",
+  "tested_worktree_dirty": true,
+  "source_hashes": {
+    "docs/requested-transfer-functions.sdoc": "43f9766d8e7f81ba22e766b9d93de4e7aca1955840c5c73f52501a967d2e7e45",
+    "dotnet/Simulator.Frontend.Tests/RequestedTransferFunctionPropertyTests.cs": "610821b047f21f61e29c9d070b807626a8b0cda354d4a96f8cd3500c700aefaf",
+    "dotnet/Simulator.RequestedQualification/QualificationSupport.cs": "086a41226e058e3b4a54d745eccd29c4a3b722a5bd2e55c892dbfe83e9189108",
+    "tests/RequestedTransferFunctionArchive.Tests.ps1": "9fd89afad2ed70ae956272b09885bf305cb3805d37e4d98bc0428626353f714c",
+    "dotnet/Simulator.Frontend.Tests/TransferFunctionQualificationTests.cs": "c7080b4042a52ea7a80aa40531ad3e7c505033931128fb06b6e18fa7eba0452a",
+    "dotnet/Simulator.Frontend/RequestedAnalysis.cs": "b7a40d7decfbab34e699849bdf8f726f1df525ab6aff4a1bafc9373d26598035",
+    "examples/qualification/requested-voltage-transfers.cir": "52e539cd2f0692d4e60e54bbc5c8c3854b2ad1d325b149c4fada04bcddaa08a2",
+    "scripts/Run-RequestedDeck.cs": "a52ef32353f89cb116e8c6f65d00f3a40a548342e62ea21f7755da6cfa3cb9a8",
+    "dotnet/Simulator.Syntax/DeclarationExtraction.cs": "0025edc5d31c5c23b94ffbdeb2fff10a26240a9aa4d143d2e5463fe13f31d9b4",
+    "dotnet/Simulator.RequestedQualification/TransferFunctionQualification.cs": "83e7e66bd55f3e7d8d44bfaeb6da5f8498ae2bc599d323a76330b8856d2a6a1d",
+    "dotnet/Simulator.Frontend.Tests/RequestedTransferFunctionTests.cs": "0c73d593e9965bf6e1f363ff6eb5f5af1c927d91322215e2476cc8a3e2afa571",
+    "scripts/Test-RequestedAnalyticArchive.ps1": "8c50b7d1aa4c27030f719450d9b300f7eac08d0e570ae768b48f16e99e2e2395",
+    "dotnet/Simulator.Frontend/TransferFunctionSelection.cs": "ffd6b0dbc74a88948c1cb9e5f9cf3f0a3c96f71e4e62dc4aa00fb323262a047b",
+    "dotnet/Simulator.RequestedQualification/RequestedCorpus.cs": "1633bdb01773e4f769916de98ec1ad047db0baed243bd6e5e5f005f6b717b0be"
+  },
+  "requirements": [
+    "REQ-TF-001",
+    "REQ-TF-002",
+    "QUAL-TF-001"
+  ],
+  "raw_root": "E:\\Artifacts\\Spice-requested-tf-20261201T004906Z",
+  "full_fifty": {
+    "elapsed_seconds": 418.2601231,
+    "new_originals": 0,
+    "executed": 18,
+    "state": "completed_with_results",
+    "provenance_valid": true,
+    "agreed": 13,
+    "requested_refused": 32,
+    "executed_unqualified": 5,
+    "remaining": 37
+  },
+  "authored": {
+    "tf_tolerance": {
+      "relative": 0.0001,
+      "absolute": 1E-06
+    },
+    "faer": {
+      "operations": [
+        "op",
+        "tf",
+        "ac",
+        "tf"
+      ],
+      "all_agree": true
+    },
+    "note": "Authored fixture is not a newly agreeing original deck",
+    "intel": {
+      "operations": [
+        "op",
+        "tf",
+        "ac",
+        "tf"
+      ],
+      "all_agree": true
+    },
+    "fixture": "examples/qualification/requested-voltage-transfers.cir"
+  },
+  "tests": {
+    "frontend": {
+      "passed": 1438,
+      "failed": 0,
+      "skipped": 47
+    },
+    "intel": {
+      "routine_tests": 16,
+      "fp64_seed": 18117,
+      "device": "Intel UHD Graphics 630",
+      "whole_authored_deck": true
+    },
+    "stryker": {
+      "tool": "Stryker.NET",
+      "initial_viable": 6,
+      "survivors": [
+        "2642 >= boundary",
+        "2644 reciprocal relative scaling"
+      ],
+      "report": "stryker-replay/reports/mutation-report.json",
+      "replay_killed": 6,
+      "scope": "Only selected finite comparison predicate; compile-invalid/filter-excluded candidates not coverage or kills",
+      "replay_tests": 8,
+      "initial_test_count": 6,
+      "filter_ignored": 1930,
+      "initial_survived": 2,
+      "replay_survived": 0,
+      "initial_killed": 4,
+      "compile_error_candidates": 715
+    },
+    "pester": {
+      "passed": 3
+    },
+    "fscheck": {
+      "cases": 32,
+      "scope": "Actual requested transfer API; independent divider identities",
+      "replay": "8129,2026120101"
+    },
+    "strictdoc": {
+      "parents": 428,
+      "documents": 172,
+      "version": "0.30.4",
+      "ids": 755
+    },
+    "syntax": {
+      "passed": 563,
+      "failed": 0,
+      "skipped": 1
+    }
+  },
+  "coverage": {
+    "cli": {
+      "branches_covered": 100,
+      "lines_valid": 112,
+      "lines_covered": 104,
+      "private_copy_restored": true,
+      "branches_valid": 186
+    },
+    "limits": "Scopes are separate and not additive; native/GPU/PowerShell not measured; 47 optional frontend tests skipped; no general fuzz claim",
+    "managed": {
+      "branches_covered": "8337",
+      "lines_valid": "31223",
+      "lines_covered": "25156",
+      "branches_valid": "12315"
+    },
+    "syntax": {
+      "branches_covered": 2916,
+      "lines_valid": 11762,
+      "lines_covered": 7544,
+      "branches_valid": 5442
+    }
+  },
+  "timing": {
+    "rspice": "No complete four-analysis timing/conformance evidence collected for this fixture; no ranking",
+    "complete_cli_median_ms": 1749.3672,
+    "scope": "Authored complete OP/TF/AC/TF; CLI includes preparation plus sixteen perturbation child solves and JSON archives; native uses direct analytic solves and RAW. Not an equal-work solver speed comparison.",
+    "ngspice_batch_median_ms": 74.9991,
+    "warmups": 1,
+    "repetitions": 3
+  },
+  "limits": [
+    "13/50 only; 37 remain",
+    "Both original diffpair decks still atomically refused for unsupported SENS; original general/diffpair native plot contains 576 sensitivity columns",
+    "Root voltage transfer forms only; control TF/current transfers and open-input native sentinel mapping unqualified",
+    "No simulation physics reimplementation; reused selected helper with actual prepared frame",
+    "Frozen 4411 mutation epoch unchanged",
+    "Windows evidence; no Linux or production qualification"
+  ]
+}

@@ -1,3 +1,24 @@
+# Requested voltage-transfer execution checkpoint — 2026-12-01
+
+Root `.tf` now binds to the actual prepared circuit and executes in authored
+order through the shared API, archive command and native qualification runner.
+The authored OP/TF/AC/TF fixture agrees on Faer and actual Intel against ngspice,
+including all three finite port quantities per transfer. No fake native samples.
+Full50 replay418.260s:13agree,18execute,5unqualified,32requested refusals,
+37remain, valid content provenance. ZERO additional original-deck gains:
+both diffpair originals still require SENS (576native columns in inspected case).
+See docs/requested-transfer-functions.md/.sdoc and
+ evidence/requested-transfer-functions-20261201.json for exact scope/hashes.
+1438frontend pass47skip;563syntax pass1skip;3Pester pass;32FsCheck cases replay
+8129,2026120101. Two comparator boundary survivors caught after meaningful
+absolute-boundary/relative-scaling tests;6/6selected Stryker mutants killed,
+715compile-error candidates and1930filter exclusions are not kills or coverage.
+172realStrictDoc documents755IDs428parents pass;16Intel routine checks and
+independentFP64 pass. Coverage and timing limits recorded in bounded evidence.
+NEXT requested SENS/model parameter population and shared control blockers;
+continue the frozen37remaining originals without altering inputs or tolerances.
+
+Prior checkpoints below are historical.
 # Current analytic-result delivery checkpoint — 2026-11-30
 
 Read docs/requested-analytic-archive.md/.sdoc and

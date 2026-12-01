@@ -8,6 +8,8 @@ namespace Simulator.Frontend;
 /// <summary>A source-located voltage transfer about the original DC bias.</summary>
 public sealed record VoltageTransfer(string InputSource, SourceRange Range)
 {
+    /// <summary>Original physical voltage-port spelling, retained for independent oracle identity.</summary>
+    public string Output { get; init; } = "";
     internal SimulationRequest Request { get; init; } = null!;
     internal ImmutableArray<ForwardEarlyEffect> EarlyEffects { get; init; } = [];
     internal Voltage Input { get; init; } = null!;
@@ -40,12 +42,19 @@ public static partial class TransferFunctionSelection
     public static TransferFunctionPlan Prepare(DeckSyntax syntax, string backend = "lu")
     {
         ArgumentNullException.ThrowIfNull(syntax);
+        return Bind(syntax,SelectedDcBias.Prepare(syntax,backend));
+    }
+
+    // Requested execution supplies its already prepared actual options/model
+    // frame. Never silently reprepare that circuit with selected defaults.
+    internal static TransferFunctionPlan Bind(DeckSyntax syntax,BridgeResult prepared)
+    {
+        ArgumentNullException.ThrowIfNull(syntax);
         if (syntax is not { Status: "accepted_structure", Declarations: { } catalog })
             return new([], new("syntax_not_accepted", null));
         var cards = catalog.Cards.Where(c => c.Name.Equals(".tf", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (cards.Length is < 1 or > 16 || cards.Any(c => c.ScopeId != 0) || catalog.Cards.Any(c => c.Kind == "control"))
             return new([], new("unsupported_tf_program", null));
-        var prepared = SelectedDcBias.Prepare(syntax, backend);
         if (!prepared.Success)
             return new([], prepared.Diagnostics[0]);
         var request = prepared.Request!;
@@ -69,6 +78,7 @@ public static partial class TransferFunctionSelection
                 return new([], new("unsupported_tf_voltage_input", card.Range));
             operations.Add(new(name, card.Range)
             {
+                Output="v("+match.Groups[1].Value+(match.Groups[2].Success?","+match.Groups[2].Value:"")+")",
                 Request = request, EarlyEffects = prepared.EarlyEffects, Input = input, Positive = positive, Negative = negative
             });
         }

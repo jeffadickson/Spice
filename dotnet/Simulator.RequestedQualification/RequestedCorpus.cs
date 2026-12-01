@@ -89,6 +89,17 @@ public static class RequestedCorpus
      var result=new OperationRow{Id=row.Id+"/"+operation.Id,Ordinal=row.Operations.Count,Kind=operation.Kind,Range=operation.Range,CoordinateUnit=operation.CoordinateUnit,Arguments=operation.Arguments.ToArray(),RequestedCoordinates=operation.Coordinates.ToArray(),NestedDc=operation.NestedDc,OutputStartS=operation.OutputStartS,UsesUic=operation.UsesUic,InitialConditions=operation.InitialConditions.ToArray(),ControlOrigin=operation.ControlOrigin};row.Operations.Add(result);
      var operationFolder=Path.Combine(folder,operation.Id);Directory.CreateDirectory(operationFolder);var responses=new List<SimulationResponse>();var allExecuted=true;var failed=false;
      PoleZeroResult? controlRoots=null;
+     TransferFunctionResult? transferValue=null;
+     if(operation.TransferFunction is {} requestedTransfer){
+      using var transferDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+      try{
+       transferValue=await TransferFunctionSelection.ExecuteAsync(requestedTransfer,client,transferDeadline.Token);
+       failed=!transferValue.Success;
+       result.AnalyticStatus=failed?"analysis_failed":"completed";result.Detail=transferValue.Diagnostic?.Code;
+       await File.WriteAllTextAsync(Path.Combine(operationFolder,"transfer.json"),JsonSerializer.Serialize(transferValue,Json));
+      }catch(OperationCanceledException){failed=true;result.AnalyticStatus="timeout";result.Detail="tf_deadline";}
+       catch(Exception error)when(error is IOException or InvalidOperationException or System.ComponentModel.Win32Exception){failed=true;result.AnalyticStatus="transport_failed";result.Detail=error.GetType().Name;}
+     }
      if(operation.PoleZero is {} requestedRoots){
       controlRoots=requestedRoots.Execute();failed=!controlRoots.Success;
       result.Points.Add(new(0,failed?"analysis_failed":"completed",controlRoots.Diagnostic?.Code));
@@ -116,7 +127,7 @@ public static class RequestedCorpus
      }
      result.Executed=failed?false:allExecuted?true:null;
      if(result.Executed!=true){result.Status=failed?"engine_operation_failed_atomically":"unattempted_budget";continue;}
-     controlResults.Add(new(operation.Id,true,responses.Select((response,i)=>new RequestedPointResult(i,response,null)).ToImmutableArray()){PoleZero=controlRoots});
+     controlResults.Add(new(operation.Id,true,responses.Select((response,i)=>new RequestedPointResult(i,response,null)).ToImmutableArray()){PoleZero=controlRoots,TransferFunction=transferValue});
      if(operation==plan.Operations[^1]&&row.ProgramOmissions.Any(o=>o.Reason is "conditional_reporting_not_executed" or "prefix_reporting_executed_separately" or "redirect_captured_separately" or "source_parameter_alter_executed_separately")){
       try{
        var reporting=RequestedAnalysis.ExecuteTerminalReporting(syntax,plan,responses);
@@ -136,7 +147,7 @@ public static class RequestedCorpus
       if(native.Exit!=0){result.Status="native_failed";continue;}
       if(!File.Exists(rawPath)||new FileInfo(rawPath).Length>64*1024*1024){result.Status="native_raw_missing_or_oversized";continue;}
       result.NativeRawSha256=Hash(rawPath);var raw=AsciiRaw.Read(await File.ReadAllTextAsync(rawPath));result.NativePoints=raw.Points.Length;
-      result.Comparison=controlRoots==null?RequestedComparison.Compare(operation,circuit,responses,raw,row.ExpandedSha256):PoleZeroQualification.Compare(controlRoots,raw);result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
+      result.Comparison=transferValue!=null?TransferFunctionQualification.Compare(operation.TransferFunction!,transferValue,raw):controlRoots==null?RequestedComparison.Compare(operation,circuit,responses,raw,row.ExpandedSha256):PoleZeroQualification.Compare(controlRoots,raw);result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
      }catch(Exception e)when(e is IOException or InvalidDataException or TimeoutException){result.Status=e is TimeoutException?"native_timeout":"native_result_refused";result.Detail=e.Message;}
     }
     if(plan.ControlProfile=="ordered_direct_commands"){
@@ -220,6 +231,7 @@ public static class RequestedCorpus
  private sealed record LoadedSource(string Path,string? Section,string Sha256);
  private sealed record PointRow(int Index,string Status,string? Detail);
  private sealed class OperationRow{
+  public string? AnalyticStatus{get;set;}
   public string Id{get;set;}="";public int Ordinal{get;set;}public string Kind{get;set;}="";public SourceRange? Range{get;set;}public string? CoordinateUnit{get;set;}public double[] Arguments{get;set;}=[];public double[] RequestedCoordinates{get;set;}=[];public NestedDcSweep? NestedDc{get;set;}public double OutputStartS{get;set;}public bool UsesUic{get;set;}public PreparedNodeInitialCondition[] InitialConditions{get;set;}=[];public RequestedControlOrigin? ControlOrigin{get;set;}public string[] NativeInstrumentation{get;set;}=[];public bool? Executed{get;set;}public bool? Agreed{get;set;}public string Status{get;set;}="pending";public string? Detail{get;set;}public List<PointRow> Points{get;set;}=[];public ProjectionOmission[] Omissions{get;set;}=[];public string? NativeProjectionSha256{get;set;}public string? NativeRawSha256{get;set;}public int? NativeExit{get;set;}public int? NativePoints{get;set;}public string NativeDialect{get;set;}="default";public ComparisonResult? Comparison{get;set;}
  }
  private sealed class CorpusRow{

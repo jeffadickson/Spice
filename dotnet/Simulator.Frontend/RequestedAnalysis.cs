@@ -7,6 +7,8 @@ public sealed record RequestedOperation(string Id,string Kind,SourceRange Range,
 {
  /// <summary>Validated bounded PZ dispatch; its result is computed at execution and is not a Rust transport request.</summary>
  public PreparedPoleZeroAnalysis? PoleZero { get; init; }
+ /// <summary>Bounded original voltage-port transfer about the actual prepared DC circuit.</summary>
+ public VoltageTransfer? TransferFunction { get; init; }
  /// <summary>SI coordinate unit: V/A for DC source sweeps, Hz for AC, s for transient, absent for OP.</summary>
  public string? CoordinateUnit { get; init; }
  /// <summary>Outer DC coordinates in request order, independently identified by the source terminal voltage difference.</summary>
@@ -64,6 +66,8 @@ public sealed record RequestedOperationResult(string Id,bool Success,ImmutableAr
 {
  /// <summary>Finite analytical root result for a requested PZ operation, absent for ordinary transport analyses.</summary>
  public PoleZeroResult? PoleZero { get; init; }
+ /// <summary>Explicit voltage gain and port impedances; absent outside a requested TF operation.</summary>
+ public TransferFunctionResult? TransferFunction { get; init; }
  /// <summary>Operation-level preparation/execution contract failure, without fabricating a native point.</summary>
  public BridgeDiagnostic? Diagnostic { get; init; }
 }
@@ -87,7 +91,7 @@ public static partial class RequestedAnalysis
   if(branches.Diagnostic is {} branchFailure)return Fail(branchFailure.Code,branchFailure.Range);
   syntax=branches.Syntax;
   if(syntax.Status!="accepted_structure"||syntax.Declarations is not {} catalog)return Fail("syntax_not_accepted",null);
-  var forbidden=catalog.Cards.FirstOrDefault(c=>c.Kind=="extension"&&OperatingPointSelection.OmissionReason(c)=="analysis_not_selected"||c.ScopeId!=0&&c.Kind is "op" or "dc" or "ac" or "tran");
+  var forbidden=catalog.Cards.FirstOrDefault(c=>c.Kind=="extension"&&!c.Name.Equals(".tf",StringComparison.OrdinalIgnoreCase)&&OperatingPointSelection.OmissionReason(c)=="analysis_not_selected"||c.ScopeId!=0&&c.Kind is "op" or "dc" or "ac" or "tran");
   if(forbidden!=null)return Fail("unsupported_requested_program",forbidden.Range);
   var temperature=RequestedTemperaturePreparation.Prepare(catalog,limits);
   if(temperature.Diagnostic is {} temperatureError)return Fail(temperatureError.Code,temperatureError.Range);
@@ -134,6 +138,8 @@ public static partial class RequestedAnalysis
   var selected=OperatingPointSelection.SelectRequested(syntax,limits,backend,handledPhysicalStarts);
   if(!selected.Success)return new([],selected.Prepared.Diagnostics);
   var prepared=selected.Prepared;var baseRequest=prepared.Request!;
+  var transfers=catalog.Cards.Any(c=>c.Name.Equals(".tf",StringComparison.OrdinalIgnoreCase))?TransferFunctionSelection.Bind(syntax,prepared):null;
+  if(transfers is {Success:false})return Fail(transfers.Diagnostic!.Code,transfers.Diagnostic.Range);
   var sourceAlterations=catalog.ControlBlocks.SelectMany(b=>b.Commands).Where(c=>c.SourceParameterAlteration!=null).Select(c=>c.SourceParameterAlteration!).ToArray();
   if(sourceAlterations.Length!=0){
    var parameters=RequestedSourceParameterBinding.Bind(prepared,sourceAlterations);
@@ -180,9 +186,13 @@ public static partial class RequestedAnalysis
      if(result.Value is not {} value)throw new PreparationFailure(result.Diagnostics[0].Code,v.Range);
      return value;
     }).ToArray();
-    var requests=ImmutableArray.CreateBuilder<SimulationRequest>();ImmutableArray<double> coordinates=[];string? unit=null;var outputStart=0d;SimulationRequest? initialization=null;NestedDcSweep? nestedDc=null;PreparedPoleZeroAnalysis? poleZero=null;
+    var requests=ImmutableArray.CreateBuilder<SimulationRequest>();ImmutableArray<double> coordinates=[];string? unit=null;var outputStart=0d;SimulationRequest? initialization=null;NestedDcSweep? nestedDc=null;PreparedPoleZeroAnalysis? poleZero=null;VoltageTransfer? transfer=null;
     switch(card.Kind){
      case "op":requests.Add(baseRequest with{CaseId=id});break;
+     case "tf":
+      transfer=transfers?.Operations.SingleOrDefault(t=>t.Range==card.Range)
+          ??throw new PreparationFailure("unbound_requested_tf",card.Range);
+      break;
      case "pz":
       poleZero=new(prepared,card);
       var checkedRoots=poleZero.Execute();
@@ -357,10 +367,10 @@ public static partial class RequestedAnalysis
       requests.Add(transientRequest with{Analysis=new TransientConfigured(options)});break;
      default:throw new PreparationFailure("unsupported_requested_analysis:"+card.Kind,card.Range);
     }
-    operations.Add(new(id,card.Kind,card.Range,requests.ToImmutable(),coordinates) { PoleZero=poleZero,CoordinateUnit=unit,NestedDc=nestedDc,Arguments=values.ToImmutableArray(),OutputStartS=outputStart,InitializationRequest=initialization,InitialConditions=initialConditions,UsesUic=usesUic,InductorInitialCurrents=prepared.InductorInitialCurrents,ControlOrigin=directive.Origin });
+    operations.Add(new(id,card.Kind,card.Range,requests.ToImmutable(),coordinates) { PoleZero=poleZero,TransferFunction=transfer,CoordinateUnit=unit,NestedDc=nestedDc,Arguments=values.ToImmutableArray(),OutputStartS=outputStart,InitializationRequest=initialization,InitialConditions=initialConditions,UsesUic=usesUic,InductorInitialCurrents=prepared.InductorInitialCurrents,ControlOrigin=directive.Origin });
    }
   }catch(PreparationFailure e){return Fail(e.Code,e.Range);}
-  var observations=selected.Omissions.Where(o=>o.Kind=="extension"||o.Reason=="diode_nbv_inactive_without_bv").ToImmutableArray();
+  var observations=selected.Omissions.Where(o=>o.Kind=="extension"&&!control.Directives.Any(d=>d.Analysis.Range==o.Range)||o.Reason=="diode_nbv_inactive_without_bv").ToImmutableArray();
   observations=observations.AddRange(permissionCards.Select(c=>new OperatingPointOmission(c.ScopeId,"extension",c.Name,"native_model_selected_without_simplification",c.Range)));
   if(nonlinTransient.Bound!=null)observations=observations.AddRange(catalog.Cards.Where(c=>!c.NonlinTransientOptions.IsEmpty).Select(c=>
       new OperatingPointOmission(c.ScopeId,"extension",c.Name,"raw_transient_infinity_residual_cap_with_physical_floors",c.Range)));
@@ -390,6 +400,17 @@ public static partial class RequestedAnalysis
   var results=ImmutableArray.CreateBuilder<RequestedOperationResult>();
   foreach(var operation in plan.Operations){
    cancellation.ThrowIfCancellationRequested();
+   if(operation.TransferFunction is not null||operation.Kind=="tf"){
+    if(operation.TransferFunction is not {} transfer||operation.Kind!="tf"||!operation.Requests.IsEmpty||operation.PoleZero is not null){
+     results.Add(new(operation.Id,false,[]){Diagnostic=new("invalid_tf_operation_contract",operation.Range)});continue;
+    }
+    TransferFunctionResult value;
+    try{value=await TransferFunctionSelection.ExecuteAsync(transfer,client,cancellation);}
+    catch(Exception error)when(error is IOException or InvalidOperationException or System.ComponentModel.Win32Exception){
+     value=new(null,null,null,new("tf_transport_failed:"+error.GetType().Name,operation.Range));
+    }
+    results.Add(new(operation.Id,value.Success,[]){TransferFunction=value,Diagnostic=value.Diagnostic});continue;
+   }
    if(operation.PoleZero is {} requestedRoots){
     var roots=requestedRoots.Execute();
     results.Add(new(operation.Id,roots.Success,[]){PoleZero=roots,Diagnostic=roots.Diagnostic});continue;

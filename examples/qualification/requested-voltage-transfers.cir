@@ -1,0 +1,11 @@
+Ordered loaded RLC voltage transfers
+V1 in 0 DC 2 AC 1
+R1 in mid 2k
+L1 mid out 1m
+R2 out 0 4k
+C1 out 0 1n
+.op
+.tf v(out) V1
+.ac lin 3 1k 3k
+.tf v(in,out) V1
+.end

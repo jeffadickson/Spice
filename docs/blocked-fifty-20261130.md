@@ -1,3 +1,12 @@
+# Current replay: 13 agree, 37 remain — requested TF executes
+
+Full frozen50 replay418.260s:18execute,13agree,5unqualified,32refused.
+Authored OP/TF/AC/TF agrees against ngspice on Faer and actual Intel.
+No original gain: diffpair still requires unsupported SENS. See
+[bounded evidence](../evidence/requested-transfer-functions-20261201.json).
+
+Prior checkpoints below are history.
+
 # Current replay: 13 agree, 37 remain — analytic result delivery corrected
 
 The repeated full50Faer run completed437.759s with unchanged counts:18execute,

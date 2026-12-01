@@ -1,0 +1,66 @@
+[DOCUMENT]
+TITLE: Original requested voltage transfer functions
+
+[REQUIREMENT]
+UID: REQ-TF-001
+STATUS: Draft
+TITLE: Bind and execute every admitted original transfer
+STATEMENT: >>>
+Requested execution shall retain generated root .tf identities and authored order
+alongside ordinary analyses, bind up to sixteen voltage-output/independent-voltage
+input transfers against the actual prepared circuit/options/model frame, and
+execute them through the existing transfer helper. Unsupported controls, nested
+transfers, current-output/input forms and sibling unimplemented analyses shall
+refuse atomically rather than become selected operating-point probes.
+<<<
+COMMENT: >>>
+Implementation: DeclarationExtraction, TransferFunctionSelection.Bind,
+RequestedAnalysis. Tests: RequestedTransferFunctionTests and standalone command
+tests. Root-only scope deliberately does not imply control tf or sensitivity.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-004
+
+[REQUIREMENT]
+UID: REQ-TF-002
+STATUS: Draft
+TITLE: Publish typed port results without fabricated native samples
+STATEMENT: >>>
+The public API and normal command shall retain explicit voltage gain, input
+impedance and output impedance results with original operation identity. Analytic
+results shall not manufacture native coordinate points. Directly constructed
+inconsistent TF bindings shall fail explicitly; cancellation shall propagate and
+expected transport failures shall remain structured. The existing helper's two
+symmetric perturbation amplitudes and derivative-consistency gate shall remain.
+<<<
+COMMENT: >>>
+Null input impedance on helper success means known zero incremental input current
+(an open port), not missing data or zero resistance. CLI/archive success remains
+distinct from independent numerical conformance. Raw per-perturbation transport
+archives are not exposed by the reused helper; the typed aggregate is retained.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-004
+
+[REQUIREMENT]
+UID: QUAL-TF-001
+STATUS: Draft
+TITLE: Compare every original finite transfer port quantity
+STATEMENT: >>>
+Independent original-analysis qualification shall require the transfer-function
+plot, one real native result row, and all three correctly identified port values.
+Gain and resistances shall use explicit V/V and ohm units despite native RAW
+voltage-container labels. Each finite scalar shall meet absolute1e-6 plus
+relative1e-4 times the absolute native value. Missing/duplicate/wrong/nonfinite
+values and unqualified open-input saturation mapping shall not count as agreement.
+<<<
+COMMENT: >>>
+Implementation: OriginalProjection and TransferFunctionQualification. Tests:
+TransferFunctionQualificationTests. Scope is finite observed port conformance,
+not a proof of global differentiability or general nonlinear convergence.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-005
