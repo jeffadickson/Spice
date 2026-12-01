@@ -3,7 +3,7 @@ fn elements(count:usize)->Circuit {let mut e=vec![Element::Voltage{id:"V".into()
 #[test]
 fn element_envelope_is_2048_independently_of_nodes_and_matrix_size(){
     for count in [1025,2047,2048]{assert!(elements(count).validate().is_ok());assert_eq!(compile(&elements(count)).unwrap().unknown_count(),2);}
-    assert_eq!(elements(2049).validate().unwrap_err().code,ErrorCode::ResourceExhausted);
+    assert_eq!(elements(4097).validate().unwrap_err().code,ErrorCode::ResourceExhausted);
 }
 #[test]
 fn more_elements_never_expand_the_independent_1535_unknown_envelope(){

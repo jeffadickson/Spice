@@ -340,7 +340,7 @@ fn parser_resource_cap_cannot_be_bypassed_by_going_past_it() {
     }
     assert!(parse(&exact).is_ok());
     let mut deck = String::from("title\n");
-    for i in 0..2050 {
+    for i in 0..4098 {
         deck.push_str(&format!("R{i} x 0 1\n"));
     }
     assert!(parse(&deck).is_err());

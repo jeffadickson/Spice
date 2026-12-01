@@ -4,11 +4,11 @@ TITLE: Bounded larger circuit-node envelope
 [REQUIREMENT]
 UID: REQ-NODE-CAP-001
 STATUS: Draft
-TITLE: Admit up to 512 declared nodes consistently
+TITLE: Admit up to 1024 declared nodes consistently
 STATEMENT: >>>
 The generated managed circuit preparation, structured native circuit validation
-and native text adapter shall admit at most 512 total nodes including ground.
-The 512-node boundary shall be inclusive and a 513th node shall cause classified
+and native text adapter shall admit at most 1024 total nodes including ground.
+The 1024-node boundary shall be inclusive and a 1025th node shall cause classified
 resource refusal before compilation. Caller-selected smaller managed budgets
 shall continue to be enforced atomically. The separately declared element, source override,
 AC phasor and time/point limits shall remain independent. CPU matrix/CSC assembly and capability
@@ -32,7 +32,7 @@ STATUS: Draft
 TITLE: Qualify physical results beyond the previous node bound
 STATEMENT: >>>
 Larger admitted circuits shall preserve all declared node identities and mapped
-physical results. Verification shall include analytical 512-node resistor ladders
+physical results. Verification shall include analytical 1024-node resistor ladders
 on independent CPU providers and seeded varying-node tests. Original-deck gains
 shall require unchanged original inputs, requested analyses and complete mapped
 observables against stock ngspice within established bounds; control reporting,
@@ -40,7 +40,10 @@ unsupported physics and unavailable GPU scope shall remain explicit.
 <<<
 COMMENT: >>>
 No universal large-circuit nonlinear/transient convergence or speedup claim follows
-from finite OP tests. Evidence: evidence/node-capacity-20261201.json when available.
+from finite OP tests. Historical evidence: evidence/node-capacity-20261201.json.
+Current1024-node/4096-element measurements, boundary/property checks, coverage and
+the unresolved original TTL convergence failure are recorded in
+evidence/measured-ttl-envelope-20261201.json.
 <<<
 RELATIONS:
 - TYPE: Parent

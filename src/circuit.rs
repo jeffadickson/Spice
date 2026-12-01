@@ -5,9 +5,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 /// Maximum declared nodes including ground; independent of source and element limits.
-pub const MAX_CIRCUIT_NODES: usize = 512;
+pub const MAX_CIRCUIT_NODES: usize = 1024;
 /// Maximum primitive/expanded elements; nodal and branch unknown budgets remain independent.
-pub const MAX_CIRCUIT_ELEMENTS: usize = 2048;
+pub const MAX_CIRCUIT_ELEMENTS: usize = 4096;
 fn unit_factor_offset() -> f64 { 1. }
 fn is_unit_factor_offset(value: &f64) -> bool { *value == 1. }
 /// SI terminal conventions: currents flow p -> n, including source and inductor branches.

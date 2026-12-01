@@ -2,7 +2,7 @@ use crate::{
     error::{ErrorCode, SimError, SimResult},
     sparse::CscMatrix,
 };
-/// Maximum CPU system dimension: 511 node voltages plus at most 1024 branch currents.
+/// Maximum CPU system dimension, independently bounded from node and element cardinalities.
 pub const MAX_LINEAR_UNKNOWNS: usize = 1535;
 /// Row-major binary64 reference matrix, limited before dense allocation.
 #[derive(Debug, Clone)]

@@ -179,7 +179,7 @@ parameter scopes/overrides and hierarchical port binding. It atomically refuses
 unsupported active analyses/devices/control commands, invalid scalars, recursion
 and budget exhaustion. Only literal `0` is ground. Declaration uncertainty is a
 global prerequisite even in unused definitions. Default limits: depth 32, 128
-frames including the root, 1024 elements and 128 nodes. Wire backend keys are
+frames including the root, 4096 elements and 1024 nodes. Wire backend keys are
 `lu`, `qr`, `faer`; `faer_sparse_lu` is a provider manifest name, not a request key.
 
 For reproducible Windows numerical qualification, use an existing native Rust

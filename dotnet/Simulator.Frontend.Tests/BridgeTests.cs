@@ -61,9 +61,9 @@ public sealed class BridgeTests
     [InlineData(129,128,1024,128)]
     [InlineData(32,0,1024,128)]
     [InlineData(32,128,0,128)]
-    [InlineData(32,128,2049,128)]
+    [InlineData(32,128,4097,128)]
     [InlineData(32,128,1024,0)]
-    [InlineData(32,128,1024,513)]
+    [InlineData(32,128,1024,1025)]
     public void Invalid_budget_contract_is_rejected(int depth,int instances,int elements,int nodes)
         =>Assert.Throws<ArgumentOutOfRangeException>(()=>Lower("R1 a 0 1k",new(depth,instances,elements,nodes)));
     [Fact]

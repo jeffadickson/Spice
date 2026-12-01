@@ -10,7 +10,7 @@ public sealed class ExpandedElementTests
     [Fact]
     public void Element_and_joint_matrix_limits_still_refuse_atomically()
     {
-        var result=OperatingPointBridge.Lower(DeckParser.Parse(Deck(2049),collectDeclarations:true));Assert.False(result.Success);Assert.Null(result.Request);
+        var result=OperatingPointBridge.Lower(DeckParser.Parse(Deck(4097),collectDeclarations:true));Assert.False(result.Success);Assert.Null(result.Request);
         result=OperatingPointBridge.Lower(DeckParser.Parse(Deck(1535,true),collectDeclarations:true));Assert.False(result.Success);Assert.Contains(result.Diagnostics,d=>d.Code=="matrix_budget");Assert.Null(result.Request);
     }
 }

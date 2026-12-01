@@ -67,17 +67,18 @@ UID: REQ-EXPANDED-ELEMENTS-001
 STATUS: Draft
 TITLE: Enforce independent element and matrix budgets
 STATEMENT: >>>
-The managed/native/text circuit envelope shall admit up to2048elements. The
-512-node and1535-unknown CPU limits shall remain independent. Managed preparation
+The managed/native/text circuit envelope shall admit up to4096elements. The
+1024-node and1535-unknown CPU limits shall remain independent. Managed preparation
 and native compilation shall reject excessive joint node/branch unknown count
 before publishing a request or allocating matrices/RHS respectively. Existing
 source, analysis and Intel256-unknown limits shall remain unchanged.
 <<<
 COMMENT: >>>
 The original TTL deck reached element_budget after ground-diode admission.
+Full measured preparation needs982nodes,2066elements and1530joint unknowns.
 ExpandedElementTests and tests/expanded_elements.rs isolate cardinalities from
 node count and check classified matrix refusal. Larger or unfinished originals
-are not numerical agreement. This supersedes the prior1024element envelope only.
+are not numerical agreement. This supersedes the prior2048element envelope only.
 <<<
 RELATIONS:
 - TYPE: Parent

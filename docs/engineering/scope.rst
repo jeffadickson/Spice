@@ -56,9 +56,9 @@ unsupported outcomes rather than substituting zero or hiding provider errors.
 Larger bounded circuit-node profile
 -----------------------------------
 
-Managed preparation and native validation admit512total nodes including ground.
-CPU matrix/CSC and compiler interfaces admit1535unknowns, covering511voltage
-unknowns plus1024possible branch currents. Element, source-override and analysis
+Managed preparation and native validation admit1024total nodes including ground.
+CPU matrix/CSC and compiler interfaces retain1535joint voltage/branch unknowns.
+Element capacity is4096; source-override and analysis
 budgets are separate. Callers can retain tighter preparation budgets. Invalid
 indices and over-limit cardinalities still fail before assembly or publishing a
 partial request. These finite bounds do not qualify arbitrary large nonlinear

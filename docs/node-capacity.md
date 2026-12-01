@@ -1,5 +1,37 @@
 # Larger bounded circuit preparation
 
+## Current measured envelope
+
+The current envelope is 1024 total nodes including ground and 4096 expanded
+elements. The independent CPU limit remains 1535 joint voltage/branch unknowns;
+Intel remains limited to 256. These are independent admission checks, so a
+circuit within both cardinality limits can still exceed the joint matrix limit.
+
+Full preparation of the unchanged four-bit TTL adder measures 982 nodes, 2066
+elements and 549 branch unknowns, or 1530 joint unknowns. This motivated the
+cardinality expansion without enlarging the previously qualified matrix profile.
+It does not establish transient convergence: ordinary qualification reaches its
+30-second operation timeout. A separate unchanged-request release diagnostic
+finished after 118.418 seconds with `numerical_failure`: source continuation
+could not advance beyond scale 0.5889892578125 before exhausting the Newton
+iterations and minimum continuation step. Increasing the transport deadline
+alone therefore does not fix this deck. The original remains unqualified until
+every requested analysis and mapped observable agrees with stock ngspice.
+
+Current verification includes inclusive 1024/1025-node and 4096/4097-element
+boundaries, native text admission, analytical 1024-node ladders on LU and Faer,
+and 16 Proptest cases spanning 513–1024 nodes (seed 2026120102). Historical
+measurements and earlier limits below describe the preceding checkpoints.
+
+The complete frozen-cohort release replay retains 14 agreeing originals out of
+50: 19 execute, five executed decks remain unqualified, one execution fails and
+30 refuse during preparation. This checkpoint adds zero agreeing originals.
+See [bounded evidence](../evidence/measured-ttl-envelope-20261201.json) and the
+[updated burndown](../evidence/blocked-fifty-20261130-burndown.svg). All raw logs
+remain on E:; the 570.052-second cohort replay is not a comparable solver benchmark.
+
+## Historical expansion and findings
+
 The generated parser accepts the original xpressn and bxpressn regression decks,
 but circuit preparation rejects their >128 total nodes before any equation is
 assembled. Existing Faer/nalgebra providers and compiler use dynamically sized

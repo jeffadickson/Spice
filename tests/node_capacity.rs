@@ -7,8 +7,8 @@ fn ladder(count:usize)->Circuit {
     Circuit{nodes:(0..count).map(|i|if i==0{"0".into()}else{format!("n{i}")}).collect(),elements}
 }
 #[test]
-fn node_capacity_is_inclusive_at_512_in_structured_and_text_paths(){
-    for count in [129,256,511,512] {
+fn node_capacity_is_inclusive_at_1024_in_structured_and_text_paths(){
+    for count in [129,256,511,512,1023,1024] {
         let c=ladder(count);assert!(c.validate().is_ok(),"count={count}");
         let mut text=String::from("title: bounded nodes\nV1 n1 0 1\n");
         for i in 1..count {text.push_str(&format!("R{i} n{i} 0 1k\n"));}
@@ -16,10 +16,10 @@ fn node_capacity_is_inclusive_at_512_in_structured_and_text_paths(){
     }
 }
 #[test]
-fn a_513th_node_refuses_without_conflating_element_capacity(){
-    let c=ladder(513);assert_eq!(c.validate().unwrap_err().code,ErrorCode::ResourceExhausted);
+fn a_1025th_node_refuses_without_conflating_element_capacity(){
+    let c=ladder(1025);assert_eq!(c.validate().unwrap_err().code,ErrorCode::ResourceExhausted);
     let mut text=String::from("title: too many nodes\n");
-    for i in 1..513{text.push_str(&format!("R{i} n{i} 0 1k\n"));}
+    for i in 1..1025{text.push_str(&format!("R{i} n{i} 0 1k\n"));}
     assert_eq!(netlist::parse(&text).unwrap_err().code,ErrorCode::ResourceExhausted);
 }
 
@@ -35,12 +35,12 @@ fn check_analytical_ladder(count:usize,backend:&str){
 }
 #[test]
 fn full_limit_ladder_runs_with_independent_physical_reference_on_both_cpu_providers(){
-    for backend in ["lu","faer"] {check_analytical_ladder(512,backend);}
+    for backend in ["lu","faer"] {check_analytical_ladder(1024,backend);}
 }
 proptest::proptest!{
     #![proptest_config(proptest::test_runner::Config{cases:16,rng_seed:proptest::test_runner::RngSeed::Fixed(2026120102),failure_persistence:None,..Default::default()})]
     #[test]
-    fn changing_large_node_counts_preserve_resistor_division(count in 129_usize..=512){check_analytical_ladder(count,"faer");}
+    fn changing_large_node_counts_preserve_resistor_division(count in 513_usize..=1024){check_analytical_ladder(count,"faer");}
 }
 
 #[test]

@@ -1,0 +1,844 @@
+{
+  "schema": "measured-circuit-envelope-v1",
+  "utc": "2026-11-30T20:23:16.0054317-08:00",
+  "base_commit": "15b70fbd1c37b56ba4ee2683bd63b4454371721e",
+  "source_state": "verified uncommitted production delta; exact engine/source hashes retained",
+  "branch": "fix/deck-blocker-implementation",
+  "raw_root": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z",
+  "requirement_ids": [
+    "REQ-NODE-CAP-001",
+    "QUAL-NODE-CAP-001",
+    "REQ-EXPANDED-ELEMENTS-001"
+  ],
+  "profile": {
+    "total_nodes": 1024,
+    "intel_unknowns": 256,
+    "no_cpu_fallback": true,
+    "independent_guards": true,
+    "cpu_joint_unknowns": 1535,
+    "expanded_elements": 4096
+  },
+  "rationale": {
+    "measurement_log_sha256": "4bfc9d1229885613ec7bd282f01fd31918198c095166628724a7ed55bb2ba5a9",
+    "original": "tests/ngspice/transient/fourbitadder.cir",
+    "measured_joint_unknowns": 1530,
+    "preparation_measurement_scope": "Counts independently revalidated from the actual admitted original production request; no execution or deck gain inferred",
+    "measured_nodes": 982,
+    "input_sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f",
+    "measured_elements": 2066,
+    "measured_branches": 549
+  },
+  "engine": {
+    "path": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z\\engine-release.exe",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "build_log": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z\\release-engine-build.log",
+    "profile": "release opt-level=3",
+    "sha256": "617df720b6ee049ebda0911c9aee5bd611a445e7659ae911402b434ea124e07f"
+  },
+  "providers": {
+    "intel": {
+      "path": "E:/Artifacts/Spice-intel-row-diagnostic-20261130T030306Z/provider-final/spice_intel_opencl.dll",
+      "sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4"
+    },
+    "bsim482": {
+      "path": "E:/Artifacts/Spice-model-binning-20261130T193912Z/provider/code/spice_bsim4_ngspice47.dll",
+      "log_root": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z\\model-logs",
+      "sha256": "dbe5970973b97510b8cbe6010b2dff50c4f2d69947c94ea006e60154149f0617"
+    }
+  },
+  "production_hashes": {
+    "bridge": "197851295f586147fb10847e3d93cdf6ca782807badc0efe8bb2b4164c3a5a13",
+    "linalg": "a6060295935d372a2b56c4747ebab03af6119d9e5086ec43735cef7bc38b2b22",
+    "circuit": "d1008660c05a9169a911f2bf380f53ca0f7922b7c09d96f32c098af396b6418c"
+  },
+  "cohort": {
+    "execution_failed": 1,
+    "max_points": 100000,
+    "operation_deadline_seconds": 30,
+    "summary_sha256": "85701d7d27df67a8982b4d0651192cb98a2122c6160ea395deaf2f785c39d904",
+    "new_agreeing_this_checkpoint": 0,
+    "agreed": 14,
+    "executed_unqualified": 5,
+    "state": "completed_with_results",
+    "admission_seconds": 1800,
+    "inventory": "compat/ngspice/blocked-fifty-20261130-inventory.json",
+    "preparation_refused": 30,
+    "elapsed_seconds": 570.0519529,
+    "backend": "faer",
+    "inventory_sha256": "3ff34675922d5198806872ded8a8b7dfb2bf9e76b0362d8f23047d89206ae13c",
+    "provenance_valid": true,
+    "executed": 19,
+    "remaining": 36,
+    "rows": [
+      {
+        "path": "tests/ngspice/xspice/digital/d_source.cir",
+        "input_sha256": "f6fcc26ec9747baf1903c85ada8a18d97e527e62fe6804419efdc2901f4d5d96",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_xspice_model",
+          "unsupported_control_setting:noacct"
+        ]
+      },
+      {
+        "path": "tests/ngspice/transmission/cpl_ibm2.cir",
+        "input_sha256": "005cd19569dcfc6d98ecb679ecc1df71112006340741f356bc58f4e9fc71a2fd",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_active_card"
+        ]
+      },
+      {
+        "path": "tests/ngspice/vbic/temp.cir",
+        "input_sha256": "9427b4ecd27c083cee7e02a112d5f8a6eed9f05fd0bb04315b8979dda402a11a",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive"
+        ]
+      },
+      {
+        "path": "tests/ngspice/vbic/FG.cir",
+        "input_sha256": "f0d61870ad35a0d78bec27da123d6562ad5da1dba6fc85a8ecce9aca12838fbc",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive"
+        ]
+      },
+      {
+        "path": "tests/ngspice/vbic/FO.cir",
+        "input_sha256": "82a738391f95ea3e75dab44b6bfba712eee400b3649ca96fec23e7f9c7a02283",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_bjt_profile"
+        ]
+      },
+      {
+        "path": "tests/ngspice/xspice/digital/d_ram.cir",
+        "input_sha256": "bc8a857fd4b70ad24e904606902a3aed2ae3fd6dc1701baa4655a4217e895ff5",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_xspice_model",
+          "unsupported_control_setting:noacct"
+        ]
+      },
+      {
+        "path": "tests/ngspice/sensitivity/diffpair.cir",
+        "input_sha256": "a750c4157e78847d3b51e9b3da3312e32e55426dd17cc1bc1116b6edfa80458c",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive",
+          "unsupported_requested_program"
+        ]
+      },
+      {
+        "path": "tests/ngspice/vbic/CEamp.cir",
+        "input_sha256": "79cfdf856253eda56809f72f11f9c45897c1cda1ca4ee01fc5ef9777e619bab5",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_pz_program"
+        ]
+      },
+      {
+        "path": "tests/ngspice/vbic/noise_scale_test.cir",
+        "input_sha256": "d7c170a04c66a3ccbd1bece1bdbb7b278ddcca8b259c08ceca8d07f5bc783c9f",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_bjt_profile",
+          "unsupported_requested_program"
+        ]
+      },
+      {
+        "path": "tests/ngspice/transmission/txl1_1_line.cir",
+        "input_sha256": "40be94a0d077cee9b01afe7c8c912e50a88f5e8936ba74b82db8d3c933064c87",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_active_card"
+        ]
+      },
+      {
+        "path": "tests/ngspice/regression/misc/test-noise-3.cir",
+        "input_sha256": "0cdd0dab0f5e923d5684e3e8a4fa9215998948912e74726de17e8bd072beb317",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive",
+          "unsupported_control_command:noise"
+        ]
+      },
+      {
+        "path": "tests/ngspice/xspice/digital/d_state.cir",
+        "input_sha256": "e8bee8729bafdadee4f46bb1bb8ebeca93c5531b9e74920940a3e572b9242856",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_xspice_model",
+          "unsupported_control_setting:noacct"
+        ]
+      },
+      {
+        "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+        "input_sha256": "ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_active_card"
+        ]
+      },
+      {
+        "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+        "input_sha256": "c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_active_card"
+        ]
+      },
+      {
+        "path": "tests/ngspice/transmission/txl2_3_line.cir",
+        "input_sha256": "b7eefcd2bcfdff5498de39348c51c122fd3ee4dfcbddca0a5d452201c6c4b58f",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_active_card"
+        ]
+      },
+      {
+        "path": "tests/ngspice/transmission/cpl3_4_line.cir",
+        "input_sha256": "91bae2fc54578dc91bf4e5dce2ea09d836a9f57c4d7a2275b759511a0f0922b6",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_active_card"
+        ]
+      },
+      {
+        "path": "tests/ngspice/regression/sens/sens-ac-1.cir",
+        "input_sha256": "5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_control_command:setplot"
+        ]
+      },
+      {
+        "path": "tests/ngspice/regression/sens/sens-dc-2.cir",
+        "input_sha256": "a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_control_command:setplot"
+        ]
+      },
+      {
+        "path": "tests/ngspice/vbic/diffamp.cir",
+        "input_sha256": "685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_source_profile"
+        ]
+      },
+      {
+        "path": "tests/ngspice/regression/sens/sens-ac-2.cir",
+        "input_sha256": "52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_control_command:setplot"
+        ]
+      },
+      {
+        "path": "tests/ngspice/regression/model/binning-1.cir",
+        "input_sha256": "b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/ngspice/regression/sens/sens-dc-1.cir",
+        "input_sha256": "4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_control_command:setplot"
+        ]
+      },
+      {
+        "path": "tests/ngspice/transient/fourbitadder.cir",
+        "input_sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f",
+        "status": "requested_execution_failed",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/ngspice/regression/func/func-1.cir",
+        "input_sha256": "d71ad18e517f889fe23b27ac7c3a154d222e12cae65707f26afe683f2f2540dd",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/ngspice/bsim1/test.cir",
+        "input_sha256": "8996a3843bbadf007ce16ceba67cbe6ec227b58389d715b5e325773175ff585d",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_mos1_profile"
+        ]
+      },
+      {
+        "path": "tests/ngspice/regression/parser/xpressn-3.cir",
+        "input_sha256": "66b119475ae5e26105376826d692f20196a096710b9e80ac239d485d8b74d396",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "non_affine_behavior",
+          "unsupported_conditional_effect:set"
+        ]
+      },
+      {
+        "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+        "input_sha256": "00b1f5d3d029bb3bfb0f03606e69c23f8d6b65d9199a182705cbcccf129e588e",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/ngspice/regression/parser/bxpressn-1.cir",
+        "input_sha256": "826cf97064ce16123a9bc7f4337ce28f0572ea4350160b7e698d937dceb9e201",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_expression"
+        ]
+      },
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir",
+        "input_sha256": "5e174151c6fa51bbb7a4b9cf8058246aa28c407abf74e7a6208f64fb68c77790",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive",
+          "unsupported_nonlin_tran_option"
+        ]
+      },
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+        "input_sha256": "ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/GLOBALNODE/global_hspice.cir",
+        "input_sha256": "005fda02a4cf66696b3e2fe79dff08fa8e3cde72b71dd4bf56526641cbc3ac0c",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "transient_step_budget"
+        ]
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test4.cir",
+        "input_sha256": "540faeda82210a5a3dc899d6172b7e06381ac86d934938c76eb0f8edfad0a31b",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/TIA/TRAP/ABM/ddt.cir",
+        "input_sha256": "78177ad508e954a8bc756a049d6e07664b5f1bdb8866a59472e09c7021218705",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive",
+          "non_affine_behavior"
+        ]
+      },
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+        "input_sha256": "b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test1.cir",
+        "input_sha256": "207a301aa0fad3679b2722013e1ebd24baff4c72b312077a3d7e17cabcf2739f",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir",
+        "input_sha256": "b4c5533637c0c723c67749017aeba27e39e372c6680160e7848d909350667cbd",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive"
+        ]
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+        "input_sha256": "88e8cf30340314591cd556aaef0da670eb7985f3df19adf0acfada5039871d86",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test5.cir",
+        "input_sha256": "94b69bf5051c9e3d23f9c2fd9dbdb2aa150ba48a94c76630cdce8f8ee5ecb8ba",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/COMPLEX_NUM/test2.cir",
+        "input_sha256": "d81c7d9e097154b286b29b076b80dea66c4be9857a6d3b7e8c56516310066e84",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "nonfinite_parameter"
+        ]
+      },
+      {
+        "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+        "input_sha256": "a222d6b425c334c42ca1aa95980e45ddc550ff1f11c7c35edb3514a09f2aace2",
+        "status": "requested_preparation_refused",
+        "requested_executed": false,
+        "native_agreed": null,
+        "diagnostics": [
+          "unsupported_physical_directive"
+        ]
+      },
+      {
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+        "input_sha256": "a788ea8138082465382a2432f7598550503293113cbe54f18723dd9c78fe5dad",
+        "status": "requested_executed_not_fully_qualified",
+        "requested_executed": true,
+        "native_agreed": false,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+        "input_sha256": "cf6eb7353e1658cd862030699de169ffaa74e70ca6650437923baf3b8681c8b9",
+        "status": "requested_executed_not_fully_qualified",
+        "requested_executed": true,
+        "native_agreed": false,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+        "input_sha256": "f4f5562a0fe15e870dd87a1719bdd6a90669815d8394a969fd691880f21f64b7",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+        "input_sha256": "613cf39729fd6c8d37d6af9b338188facfa5f40a64d207d65f7d3eab1658c98d",
+        "status": "requested_executed_not_fully_qualified",
+        "requested_executed": true,
+        "native_agreed": false,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+        "input_sha256": "ec927132b6f68ab8bfc2b17f025cbc140ba1c00d4a3baf1359ff210043afbfd1",
+        "status": "requested_executed_not_fully_qualified",
+        "requested_executed": true,
+        "native_agreed": false,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test3.cir",
+        "input_sha256": "cd38c695fcaa2f2bb886acc53abe6b56d5c6b27c9d3f1f391372379e345bfcf8",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+        "input_sha256": "ec7a3107f62845b76e6d7ee3f6d9a6ab8f312c2945dc5caecc1f0ef870612d13",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+        "input_sha256": "0275bdc4dcf683c3acb2c7a2504de75f5988cfaadc1a0438649f6c463d8a8b68",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+        "input_sha256": "ccf5bbd48fd16c4641664ce7bab83112235f0d54e1fb2caaf6d742d331969056",
+        "status": "requested_executed_not_fully_qualified",
+        "requested_executed": true,
+        "native_agreed": false,
+        "diagnostics": []
+      },
+      {
+        "path": "tests/xyce/Netlists/BSIM4_v4p82/test10.cir",
+        "input_sha256": "f0d17bee3699c35bfbf31dec7d74cefdcf87967cda8f3c2014fce8046caa2996",
+        "status": "all_individual_requested_analyses_agreed",
+        "requested_executed": true,
+        "native_agreed": true,
+        "diagnostics": []
+      }
+    ],
+    "original_inputs_unchanged": true
+  },
+  "ttl_diagnostic": {
+    "response": {
+      "complete": false,
+      "error": {
+        "code": "numerical_failure",
+        "message": "source continuation cannot reduce below minimum step 0.0001 after failure at scale 0.5889892578125: Newton iteration limit exceeded"
+      },
+      "schema_version": "1",
+      "status": "failed"
+    },
+    "exited": true,
+    "elapsed_seconds": 118.4178381,
+    "request_sha256": "bd98d11c3ac005582769fe57dda7bee71f5da95c9545e667a5c796e62e67e032",
+    "deadline_seconds": 120,
+    "exit_code": 2,
+    "scope": "Same prepared original request, longer wall-clock diagnostic only; numerical controls unchanged; not an agreeing original",
+    "clipped": false
+  },
+  "rspice": {
+    "runner_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "runner_unchanged": true,
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "rows": [
+      {
+        "process_elapsed_seconds": 4.0856335,
+        "error": null,
+        "upstream_pass": true,
+        "input_sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f",
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "mismatches": 0,
+        "source_unchanged": true,
+        "path": "tests/ngspice/transient/fourbitadder.cir",
+        "analysis": "Transient",
+        "state": "passed_upstream_comparison",
+        "scope": "ngspice"
+      },
+      {
+        "process_elapsed_seconds": 0.5950812,
+        "error": null,
+        "upstream_pass": true,
+        "input_sha256": "00b1f5d3d029bb3bfb0f03606e69c23f8d6b65d9199a182705cbcccf129e588e",
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "mismatches": 0,
+        "source_unchanged": true,
+        "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+        "analysis": "DC OP",
+        "state": "passed_upstream_comparison",
+        "scope": "ngspice"
+      },
+      {
+        "process_elapsed_seconds": 0.624023,
+        "error": null,
+        "upstream_pass": true,
+        "input_sha256": "826cf97064ce16123a9bc7f4337ce28f0572ea4350160b7e698d937dceb9e201",
+        "reference": "fresh ngspice, original numerical controls; no grid locking",
+        "bounds": {
+          "relative": 0.0001,
+          "absolute": 1E-09
+        },
+        "mismatches": 0,
+        "source_unchanged": true,
+        "path": "tests/ngspice/regression/parser/bxpressn-1.cir",
+        "analysis": "DC OP",
+        "state": "passed_upstream_comparison",
+        "scope": "ngspice"
+      }
+    ],
+    "limits": [
+      "Reused pinned-reference executable, not a fresh clean-build attestation.",
+      "Upstream comparator semantics and signal/analysis coverage remain distinct from our full mapped-observer comparator.",
+      "Elapsed includes fresh ngspice reference generation/comparison, so it is not a RSpice solver speed benchmark.",
+      "Skip, expected-unsupported and smoke results are never numerical agreement."
+    ]
+  },
+  "checks": {
+    "review": "Read-only resource-profile review: no actionable correctness issue; text element boundary and stale semantic documentation gaps addressed",
+    "strictdoc": "174 documents,762 stable IDs,435 resolved parents",
+    "sphinx": "Pinned9.1.0 warnings-as-errors HTML build",
+    "mutation": {
+      "total": 2,
+      "unviable": 0,
+      "scope": "Two inclusive node/element > to >= candidates in Circuit::validate; isolated source/target and mutation-only process observation",
+      "baseline": "Skipped only after observed unmutated positive boundary tests; no repository-wide mutation score",
+      "tool": "27.1.0",
+      "missed": 0,
+      "caught": 2,
+      "initial_attempt": "No candidates because snapshot extraction had not finished; retained separately, never counted as attempted mutations",
+      "timeout": 0
+    },
+    "old_red": "Old production envelope:1 native and2 managed failing boundary tests observed before implementation",
+    "native_initial_log": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z\\native-green.log",
+    "native_ladder": "8 passed,0 failed;1024-node LU/Faer analytical all-node reference and16Proptest cases513..1024,seed2026120102",
+    "intel": "16 routine circuit tests passed and low-level FP64 result/corruption/NaN/shape checks passed on Intel UHD630; whole TTL above256unknowns remains unavailable",
+    "managed": "1459 passed,47 skipped,0 failed",
+    "native_boundaries": "2 passed,0 failed;structured/text node/element admission and refusal"
+  },
+  "coverage": {
+    "managed_document": {
+      "branches_valid": "12355",
+      "packages": [
+        {
+          "name": "Simulator.Client",
+          "line-rate": "0.8534999999999999",
+          "branch-rate": "0.4621"
+        },
+        {
+          "name": "Simulator.Syntax",
+          "line-rate": "0.7359",
+          "branch-rate": "0.6389"
+        },
+        {
+          "name": "Simulator.Frontend",
+          "line-rate": "0.87",
+          "branch-rate": "0.8024"
+        },
+        {
+          "name": "Simulator.RequestedQualification",
+          "line-rate": "0.648",
+          "branch-rate": "0.5635"
+        }
+      ],
+      "scope": "Full Frontend.Tests run; included Client,Syntax,Frontend,RequestedQualification only",
+      "lines_valid": "31240",
+      "branches_covered": "8375",
+      "lines_covered": "25173"
+    },
+    "unmeasured": [
+      "Native branch coverage",
+      "CLI/PowerShell orchestration",
+      "GPU native DLL coverage",
+      "Whole-corpus executed path coverage",
+      "TTL transient completion",
+      "Full SPICE conformance"
+    ],
+    "native": {
+      "files": [
+        {
+          "file": "src/circuit.rs",
+          "lines": {
+            "count": 206,
+            "covered": 50,
+            "percent": 24.271844660194176
+          }
+        },
+        {
+          "file": "src/compile.rs",
+          "lines": {
+            "count": 355,
+            "covered": 119,
+            "percent": 33.52112676056338
+          }
+        },
+        {
+          "file": "src/linalg.rs",
+          "lines": {
+            "count": 173,
+            "covered": 41,
+            "percent": 23.699421965317917
+          }
+        },
+        {
+          "file": "src/netlist.rs",
+          "lines": {
+            "count": 1055,
+            "covered": 75,
+            "percent": 7.109004739336493
+          }
+        }
+      ],
+      "scope": "Owned library exercised only by node_capacity integration tests",
+      "initial_attempt": "Unresolved num_complex extern in coverage-only wrapper; rerun with supported AdditionalCrates num_complex succeeded",
+      "branches": null,
+      "lines": {
+        "total": 8717.0,
+        "covered": 1333.0
+      },
+      "limitations": [
+        "Stable Rust instrumentation provides no measured branch coverage.",
+        "Other tests and executable main are outside this run.",
+        "A named test can pin its own seed, overriding the environment seed; retain actual test replay configuration alongside this report."
+      ]
+    }
+  },
+  "limitations": [
+    "No new deck gain is inferred from preparation, increased capacity, explicit refusal or timeout.",
+    "RSpice comparison process time includes fresh ngspice generation/comparison; not a solver speed benchmark.",
+    "First debug full-cohort replay lacked required BSIM log-root configuration and reported provider-unavailable failures; corrected full release replay is authoritative.",
+    "No tolerance weakening, changed inputs, omitted requested analyses, main modification, CI dispatch or raw-artifact upload."
+  ],
+  "reproduction_commands": {
+    "release_build": [
+      "cargo",
+      "build",
+      "--manifest-path",
+      "J:/dev/spice-deck-next/Cargo.toml",
+      "--features",
+      "intel-opencl",
+      "--release",
+      "--bin",
+      "circuit-simulator",
+      "--target-dir",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/target"
+    ],
+    "node_tests": [
+      "cargo",
+      "test",
+      "--manifest-path",
+      "J:/dev/spice-deck-next/Cargo.toml",
+      "--features",
+      "intel-opencl",
+      "--test",
+      "node_capacity",
+      "--target-dir",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/target"
+    ],
+    "boundary_tests": [
+      "cargo",
+      "test",
+      "--manifest-path",
+      "J:/dev/spice-deck-next/Cargo.toml",
+      "--features",
+      "intel-opencl",
+      "--test",
+      "ttl_capacity",
+      "--target-dir",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/target"
+    ],
+    "cohort": [
+      "dotnet",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/runner/bin/Run-RequestedCorpus.cs/debug/Run-RequestedCorpus.dll",
+      "J:/dev/spice-deck-next",
+      "E:/Artifacts/RSpice-inspection-20261108T032637Z/source",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/engine-release.exe",
+      "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+      "J:/dev/spice-deck-next/compat/ngspice/blocked-fifty-20261130-inventory.json",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/full50-release",
+      "1800",
+      "faer",
+      "100000"
+    ],
+    "native_coverage": [
+      "scripts/Measure-RustIntegrationCoverage.ps1",
+      "-Repository",
+      "J:/dev/spice-deck-next",
+      "-TargetDirectory",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/target",
+      "-Output",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/native-coverage-final",
+      "-Test",
+      "node_capacity",
+      "-Features",
+      "intel-opencl",
+      "-AdditionalCrates",
+      "num_complex"
+    ],
+    "mutation": [
+      "cargo-mutants",
+      "mutants",
+      "--dir",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/mutation-source",
+      "--in-place",
+      "--file",
+      "src/circuit.rs",
+      "--re",
+      "src/circuit.rs:269:.*replace > with >=",
+      "--output",
+      "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/mutations-verified",
+      "--profile",
+      "dev",
+      "--baseline",
+      "skip",
+      "--timeout",
+      "30",
+      "--build-timeout",
+      "300",
+      "--jobserver-tasks",
+      "2",
+      "-C",
+      "--test",
+      "-C",
+      "ttl_capacity"
+    ],
+    "environment": {
+      "TMP": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/tmp",
+      "SPICE_BSIM482_HOST": "E:/Artifacts/Spice-model-binning-20261130T193912Z/provider/code/spice_bsim4_ngspice47.dll",
+      "SPICE_BSIM482_LOG_ROOT": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/model-logs",
+      "mutation_target": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/mutation-target",
+      "CARGO_INCREMENTAL": "0",
+      "TEMP": "E:\\Artifacts\\Spice-expression-next-20261201T034456Z/tmp"
+    }
+  }
+}

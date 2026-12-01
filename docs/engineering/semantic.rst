@@ -42,7 +42,7 @@ The initial bridge covers constant DC resistors and independent voltage/current
 sources, including parameterized subcircuits. It refuses unsupported active cards
 atomically. It requires a globally definite declaration catalog even for unused
 conditional/resource declarations. Private nodes are isolated per expansion.
-Default budgets are depth 32, 128 frames including root, 1024 elements and 128
+Default budgets are depth 32, 128 frames including root, 4096 elements and 1024
 nodes. Backend request keys are ``lu``, ``qr`` and ``faer``.
 
 Syntax acceptance, resource resolution, semantic binding, request lowering and

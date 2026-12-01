@@ -266,7 +266,7 @@ fn artifact_marker_bound_precedes_json_whitespace_acceptance() {
 #[test]
 fn parser_stops_at_its_resource_boundary_before_later_bad_records() {
     let mut text = "title\n".to_owned();
-    for i in 0..512 {
+    for i in 0..1024 {
         text.push_str(&format!("R{i} n{i} 0 1k\n"));
     }
     text.push_str("Qunsupported a b c model\n");
