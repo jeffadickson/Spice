@@ -164,3 +164,20 @@ These remain **five original-default disagreements**, not five new passes.
 No model equations, default oracle, input decks or comparison bounds changed.
 See the [bounded audit](blocked-fifty-diode-reference-audit-20261202.md) and
 [checksummed evidence](../../evidence/blocked-fifty-diode-reference-audit-20261202.json).
+## Transmission-line work and optimized-profile check
+
+Both LTRA original failures are 30-second cancellations with no response.
+One separately labelled 90-second DEV diagnostic made progress to 18.28 of
+47 ns, accepting 7,672 intervals and retaining 15,345 records. Nearly 95% of
+observed local-error rejections were line-current dominated. This is active
+fine-step/history work, not an idle hang; individual cost components remain
+unprofiled. The debug trace affects timing and cannot establish an optimized
+speed ranking. See the [bounded work audit](blocked-fifty-ltra-work-audit-20261202.md).
+
+A freshly built normal **release** engine (Cargo default opt-level 3, no custom
+Rust flags) was then checked on both unchanged originals with the standard
+30-second child limit, unchanged controls and complete maps. Both still timed
+out, so neither native stage ran. No gains, per-child completion timings or
+native speed ratios are available. The two-case coordinator took 61.5504746 s;
+its source/provenance gate passed. See the [release check](../../evidence/blocked-fifty-ltra-release-20261202.json).
+Do not replace these results with a larger timeout, weaker LTE or pruned history.

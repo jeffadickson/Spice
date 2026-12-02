@@ -1,0 +1,82 @@
+{
+  "scope": "Same-source optimized profile check on exact two original frozen50 rows; no gain",
+  "state": "completed_with_results",
+  "elapsed_seconds": 61.5504746,
+  "provenance_valid": true,
+  "changed_paths": [],
+  "source_inventory_error": null,
+  "engine_release_sha256": "91b8e817e29bdefffe5cb15e00be3373edb55ddf046dbb9b7e37ca26deb16813",
+  "release_build_commit": "c10a43fba8516714a7879634b83ba629685c5a87",
+  "coordinator_commit": "257d52c58667f84336ab3e91cc16b139566519a6",
+  "release_profile": "Cargo default release opt-level3, RUSTFLAGS/encodedRUSTFLAGS null, features intel-opencl",
+  "previous_profile": "778096 DEV/unoptimized; prior full50/90s diagnostic are not optimized performance qualification",
+  "admission_seconds": 1800,
+  "child_deadline_seconds": 30,
+  "max_points": 100000,
+  "backend": "faer",
+  "original_agreements": 0,
+  "new_agreements": 0,
+  "frozen_fifty_agreements_unchanged": 22,
+  "native_execution_count": 0,
+  "engine_timeout_count": 2,
+  "timing_limit": "Coordinator total61.5504746s measured; separate exact per-child process durations were not emitted. Each cancellation occurred under unchanged30s deadline. No native timing/comparison/work/point counters: engine never returned response, native stage not reached.",
+  "rows": [
+    {
+      "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "status": "requested_execution_failed",
+      "request_sha256": "B3CA7D8F21AFD3FF9DF5987A38F23DB042B689D0B7C4CA388BA7F7D3FD0A7409",
+      "native_points": null,
+      "native_exit": null,
+      "response_present": false,
+      "points": [
+        {
+          "index": 0,
+          "status": "timeout",
+          "detail": "TaskCanceledException"
+        }
+      ],
+      "request_identical_dev": true,
+      "source_sha256": "ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e"
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "status": "requested_execution_failed",
+      "request_sha256": "3DE8EE25BFF2B48BCFDAC1CC31C9A2F9F163C745C7567B654D0E867D0CEDDB49",
+      "native_points": null,
+      "native_exit": null,
+      "response_present": false,
+      "points": [
+        {
+          "index": 0,
+          "status": "timeout",
+          "detail": "TaskCanceledException"
+        }
+      ],
+      "request_identical_dev": true,
+      "source_sha256": "c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352"
+    }
+  ],
+  "rehash_counts": [
+    {
+      "kind": "launch",
+      "count": 25
+    },
+    {
+      "kind": "original_include",
+      "count": 2
+    },
+    {
+      "kind": "source_module",
+      "count": 476
+    }
+  ],
+  "rehash_mismatches": [],
+  "source_commit_difference": [
+    "docs/assessments/blocked-fifty-20261130-current.svg",
+    "docs/assessments/blocked-fifty-reference-audit-20261202.md",
+    "evidence/blocked-fifty-20261202-vbic-regression.json"
+  ],
+  "build_manifest": "E:/Artifacts/Spice-release-qualification-20261202T210532Z/build-manifest.json",
+  "no_new_solve_or_diagnostic": "No additional90s run, no input/control/tolerance/algorithm/history changes",
+  "raw_root": "E:\\Artifacts\\Spice-ltra-release-originals-20261202T210731Z"
+}
