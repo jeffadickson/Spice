@@ -67,9 +67,14 @@ that timing probe does not compare its numerical signals.
 
 These builds, startup counts and input paths differ, and concurrent verification
 was active. This is neither a solver-only speed ratio nor a statistically broad
-benchmark. It does expose a substantial qualification/managed sweep orchestration
-cost. Persistent or native sweep execution merits a separate bounded design and
-verification effort; no batching speedup was implemented in this checkpoint.
+benchmark. A later component profile measured about 23–25 ms for a minimal cold
+process. Debug traces at two BSIM1 coordinates spent about 82 ms between request
+validation and circuit compilation, versus 2–13 ms from compilation to completed
+Newton. These later, less-contended samples do not partition the historical
+178-second total. They identify repeated preparation as well as process startup:
+merely removing launches does not remove all the cost. Persistent or native sweep
+execution with compiled-plan/model-context reuse merits a separate bounded design
+and verification effort; no batching speedup was implemented in this checkpoint.
 See [timings and limitations](../../evidence/bsim1-timings-20261202.json).
 
 ## Scope of the remaining work

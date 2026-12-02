@@ -101,7 +101,7 @@
     }
   ],
   "limitations": "One measured repetition after one warmup under concurrent verification. Ours dev executable executes501cold prepared-JSON child processes; native reference and cached debug RSpice core each executeonecomplete text sweep. RSpice probe reports completion/points,not full numerical-current conformance. No solver-only speed ratio orGPU gain inferred.",
-  "conclusion": "501-process sweep orchestration is a measured end-to-end bottleneck. A persistent/native sweep path is a follow-up architecture task; no speedup was implemented or claimed in this checkpoint.",
+  "conclusion": "Repeated501coldrequests recreate model/circuit preparation. Latercomponentprofiling separatesstartupfrompreparation/solve cost; persistent/native sweep execution withcompiledplan/contextreuse is a follow-up, no speedupimplemented or claimed.",
   "helper_sources": [
     {
       "path": "scripts/Measure-OriginalDeckTimings.ps1",
@@ -115,5 +115,53 @@
       "path": "evaluation/RSpiceTimingProbe.rs",
       "sha256": "1e4d9fcd25465359ff0158d4eddde98f31421641abf16824eba06d9051b18f8d"
     }
-  ]
+  ],
+  "followup_component_profile": {
+    "scope": "Three measured cold-process samples perpath plus two debug-logged actualBSIM1coordinates; separate laterloadcondition, not a partition of historical178s",
+    "modes": [
+      {
+        "mode": "bsim1_point1",
+        "measured": 3,
+        "median_ms": 107.1733,
+        "minimum_ms": 106.931,
+        "maximum_ms": 109.256
+      },
+      {
+        "mode": "capabilities",
+        "measured": 3,
+        "median_ms": 23.0578,
+        "minimum_ms": 22.7847,
+        "maximum_ms": 24.8787
+      },
+      {
+        "mode": "simple",
+        "measured": 3,
+        "median_ms": 23.8499,
+        "minimum_ms": 23.8137,
+        "maximum_ms": 24.403
+      }
+    ],
+    "traces": [
+      {
+        "point": 1,
+        "unknowns": 44,
+        "validation_to_compiled_ms": 81.836,
+        "compiled_to_newton_completed_ms": 2.405,
+        "newton_iterations": 2,
+        "linear_solves": 2
+      },
+      {
+        "point": 500,
+        "unknowns": 44,
+        "validation_to_compiled_ms": 82.292,
+        "compiled_to_newton_completed_ms": 12.758,
+        "newton_iterations": 11,
+        "linear_solves": 11
+      }
+    ],
+    "raw_root": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z\\cold-process-profile-v2",
+    "setup_v1": "Reflection wrapper setup failed before any sample; excluded and retained",
+    "interpretation": "Both coldprocess startup and repeated model/circuit preparation matter; two tracedpointspreparation~82ms versusNewton~2–13ms. Reusing compiledplans/nativecontexts is relevant, not merely removing process launches.",
+    "date_conversion_correction": "Initial summary Parse(DateTime.ToString()) discarded fractional seconds and was invalid; retained separately. Corrected direct DateTimeOffset conversion preserves ticks from JSON-decoded DateTime."
+  }
 }
