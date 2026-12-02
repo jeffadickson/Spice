@@ -1,19 +1,31 @@
 # Frozen 50: execution gaps versus reference differences
 
-The latest complete clean-source full-50 replay has **31 executing originals and
-22 agreeing originals**, with nine strict differences, fifteen preparation
-refusals and four execution failures. It completed in 740.7283231 seconds on
-Faer, retaining every one of the previous complete replay's 21 agreements.
-Independent checks matched all 270 recorded source/module hashes and 52 distinct
-loaded original/include hashes. No deck remains unattempted. The additional
-agreement is the unchanged BUG_981 RC deck, previously verified separately;
-this full replay confirms that cumulative gain rather than counting it twice.
-See the [current checkpoint](../../evidence/blocked-fifty-20261202-recovery.json)
-and [current burndown](blocked-fifty-20261130-current.svg). The
-[older 21-agreement checkpoint](../../evidence/blocked-fifty-20261202-final.json)
-remains historical evidence. The current replay excludes the experimental
-sine-quarter controller described below.
+The latest complete full-50 regression has **31 executing originals and
+22 agreeing originals**, with nine numerical disagreements, fifteen preparation
+refusals, four execution failures and zero unattempted. It completed in
+792.1580103 seconds on Faer, retaining every prior agreement and adding no new
+whole-deck pass. Clean detached source: `257d52c58667f84336ab3e91cc16b139566519a6`.
+The SDK10.0.404 coordinator was freshly compiled there. The normal engine was
+reused from the actual working-checkout build; its 16 runtime/LU source hashes
+match that checkout, with seven detached-checkout line-ending differences
+explicitly checked as normalized text. This is not a claim that the entire
+clean detached commit was rebuilt into the reused engine.
 
+Final provenance passed. The parent independently rehashed all 619 recorded
+source/module, original/include, native RAW/projection and launch records with
+zero mismatches, and independently retained the exact prior 22 original hashes.
+The new VBIC module completes original diffamp AC, but 388 mapped differences
+and unsupported transient still prevent a whole-deck gain. No refined native
+references or startup exclusions replaced the original comparisons.
+
+See the [latest bounded regression evidence](../../evidence/blocked-fifty-20261202-vbic-regression.json)
+and [current burndown](blocked-fifty-20261130-current.svg). The
+[earlier recovery checkpoint](../../evidence/blocked-fifty-20261202-recovery.json)
+recorded the same 22 agreements in 740.7283231 seconds, confirming the unchanged
+BUG_981 RC gain without counting it twice. The
+[older 21-agreement checkpoint](../../evidence/blocked-fifty-20261202-final.json)
+remains historical. No cross-simulator speed ranking follows from campaign wall
+times. The rejected sine-quarter controller remains outside production.
 A separate 39-original exploratory baseline found 29 already agreeing cases,
 three product work-budget failures and seven stock-ngspice refusals for an
 original zero transient step. These are not 29 new repairs. The three budget

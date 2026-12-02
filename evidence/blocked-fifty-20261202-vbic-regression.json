@@ -1,0 +1,116 @@
+{
+  "scope": "Fresh regression, not new gains",
+  "summary": "E:\\Artifacts\\Spice-full50-vbic-phase-a-20261202T203653Z\\results\\summary.json",
+  "summary_sha256": "F949740656BE4C642F62621F90C24D58EA0B8D47CA5332425ACF01B726D96BE4",
+  "state": "completed_with_results",
+  "source_commit": "257d52c58667f84336ab3e91cc16b139566519a6",
+  "provenance_valid": true,
+  "source_inventory_error": null,
+  "changed_paths": [],
+  "elapsed_seconds": 792.1580103,
+  "rows": 50,
+  "requested_executed": 31,
+  "agreed": 22,
+  "row_statuses": [
+    {
+      "count": 22,
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "count": 9,
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "count": 4,
+      "status": "requested_execution_failed"
+    },
+    {
+      "count": 15,
+      "status": "requested_preparation_refused"
+    }
+  ],
+  "operation_statuses": [
+    {
+      "count": 23,
+      "status": "agreed"
+    },
+    {
+      "count": 4,
+      "status": "engine_operation_failed_atomically"
+    },
+    {
+      "count": 10,
+      "status": "numerical_disagreement"
+    }
+  ],
+  "operation_count": 37,
+  "prior_agreed": 22,
+  "retained": 22,
+  "lost": [],
+  "new_agreed_hashes": [],
+  "rehash_counts": [
+    {
+      "count": 25,
+      "kind": "launch_artifact"
+    },
+    {
+      "count": 66,
+      "kind": "native_artifact"
+    },
+    {
+      "count": 52,
+      "kind": "original_or_include"
+    },
+    {
+      "count": 476,
+      "kind": "source_or_module"
+    }
+  ],
+  "rehash_mismatches": [],
+  "partial_rows": [
+    {
+      "operations": [
+        {
+          "ordinal": 0,
+          "kind": "op",
+          "status": "agreed",
+          "executed": true,
+          "agreed": true
+        },
+        {
+          "ordinal": 1,
+          "kind": "tran",
+          "status": "engine_operation_failed_atomically",
+          "executed": false,
+          "agreed": null
+        },
+        {
+          "ordinal": 2,
+          "kind": "ac",
+          "status": "numerical_disagreement",
+          "executed": true,
+          "agreed": false
+        }
+      ],
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "status": "requested_execution_failed"
+    }
+  ],
+  "limitations": [
+    "Trusted normal engine built from main J promoted runtime sources; code correspondence independently checked against runtime11/LU5 and recorded line-ending normalization in detached checkout. Not a rebuild of whole clean257d commit.",
+    "Actual faer full-deck regression; no whole-deck Intel comparison. Intel adapter hash alone does not qualify GPU execution.",
+    "Physical consistency/global_accuracy NotChecked is not a formal accuracy guarantee.",
+    "Historical default numerical differences retained; no refined reference substitution."
+  ],
+  "parent_independent_review": {
+    "current_agreements": 22,
+    "summary_sha256": "F949740656BE4C642F62621F90C24D58EA0B8D47CA5332425ACF01B726D96BE4",
+    "source_gate": true,
+    "verified_utc": "2026-12-02T20:55:35.9761613Z",
+    "prior_agreements": 22,
+    "records": 619,
+    "mismatches": [],
+    "lost": []
+  },
+  "raw_report_sha256": "852a0905bd99e131941afa7c9d0dc96249f2d2c86c83a2353bd8a39aa8c0acc7"
+}
