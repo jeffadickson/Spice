@@ -23,6 +23,12 @@ foreach($project in $(if($Stage -eq 'Bridge'){@('Simulator.Syntax','Simulator.Cl
  # Exclude mutable output directories even when another machine built in-place.
  Get-ChildItem -LiteralPath (Join-Path $root "dotnet/$project")|Where-Object Name -notin @('bin','obj','StrykerOutput')|ForEach-Object{Copy-Item -LiteralPath $_.FullName -Destination $destination -Recurse}
 }
+# Source-relative retained decks are test inputs, not optional build outputs.
+# Keeping them in the snapshot prevents unrelated missing-fixture baseline
+# failures and keeps the replay independent of later checkout edits.
+$compat=Join-Path $root 'compat'
+if(!(Test-Path -LiteralPath $compat -PathType Container)){throw 'Missing retained compatibility fixtures'}
+Copy-Item -LiteralPath $compat -Destination (Join-Path $snapshot 'compat') -Recurse
 $tools=Join-Path $snapshot '.tools';New-Item -ItemType Directory -Path $tools|Out-Null
 $antlr=Join-Path $tools 'antlr';New-Item -ItemType Directory -Path $antlr|Out-Null
 Copy-Item -LiteralPath $AntlrJar -Destination (Join-Path $antlr 'antlr-4.13.1-complete.jar')
