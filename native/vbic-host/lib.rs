@@ -1,4 +1,4 @@
-//! Safe ownership boundary for the trusted, DC-only exact VBIC device ABI.
+//! Safe ownership for legacy VBIC DC and an optional fixed-bias F/G/Q/C ABI.
 use std::fmt;
 /// Compiled model lineage, independently checked through the versioned C ABI.
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
@@ -27,14 +27,49 @@ pub enum CoordinateRole { ElectricalPotential, ExcessPhaseState }
 /// Complete local DC residual and row-major Jacobian.
 #[derive(Debug,Clone)]
 pub struct Trial { pub currents:Vec<f64>,pub jacobian:Vec<f64> }
-/// Prepared, immutable DC model ownership. Dynamic analysis is intentionally absent.
+/// Complete immutable fixed-bias storage evaluation in public normalized units.
+/// Electrical F/Q rows are A/C; auxiliary F/Q rows are dimensionless/seconds.
+/// G and C are full row-major derivatives with respect to the public coordinates.
+#[derive(Debug,Clone)]
+pub struct DynamicTrial {
+    /// Electrical residuals in amperes; normalized auxiliary residuals in 1.
+    pub currents:Vec<f64>,
+    /// Complete row-major dF/dx in the declared mixed row/coordinate units.
+    pub jacobian:Vec<f64>,
+    /// Electrical storage in coulombs; normalized auxiliary storage in seconds.
+    pub charges:Vec<f64>,
+    /// Complete row-major dQ/dx, including cross and auxiliary entries.
+    pub capacitance:Vec<f64>,
+}
+/// Checked additive capability, independent of legacy DC ABI availability.
+#[derive(Debug,Clone,Copy,PartialEq)]
+pub struct DynamicCapability {
+    /// Optional charge ABI version, distinct from the legacy DC ABI.
+    pub version:u32,
+    /// Complete ordered local coordinate count, including private states.
+    pub coordinate_count:usize,
+    /// Fixed one-ampere normalization; all other references are refused.
+    pub reference_current_amperes:f64,
+}
+/// Fixed-width native layout. The facade owns proof-to-public normalization;
+/// the host validates it and never applies a second unit transformation.
+#[repr(C)]
+#[derive(Debug,Clone,Copy)]
+struct QcInfo {struct_bytes:u32,coordinate_count:u32,capability_bits:u32,coordinate_convention:u32,row_convention:u32,policy_flags:u32,reference_current_amperes:f64}
+fn validate_qc_info(info:QcInfo,count:usize)->Result<DynamicCapability,Error>{
+ if info.struct_bytes!=32||info.coordinate_count as usize!=count||info.capability_bits!=1||info.coordinate_convention!=1||info.row_convention!=1||info.policy_flags!=3||info.reference_current_amperes!=1. {
+  return Err(Error::Unavailable("unsupported VBIC public-normalized charge metadata".into()));
+ }
+ Ok(DynamicCapability{version:0x00010000,coordinate_count:count,reference_current_amperes:1.})
+}
+/// Immutable model ownership; optional fixed-bias storage is distinct from an integrator.
 #[derive(Debug,Clone)]
 pub struct Model { inner:std::sync::Arc<Prepared> }
 /// Clones share immutable configuration and serialize trial/recovery ownership.
 #[derive(Debug)]
 struct Prepared {
     instance:std::sync::Mutex<Option<platform::Instance>>,
-    names:Vec<String>, roles:Vec<CoordinateRole>, lineage:Lineage, polarity:i32, parameters:Vec<Parameter>, temperature:f64, gmin:f64,
+    names:Vec<String>, roles:Vec<CoordinateRole>, lineage:Lineage, dynamic:Result<Option<DynamicCapability>,Error>, polarity:i32, parameters:Vec<Parameter>, temperature:f64, gmin:f64,
 }
 impl Model {
     /// Prepares one trusted native model; process configuration supplies code/log paths.
@@ -42,7 +77,8 @@ impl Model {
         validate(polarity,parameters,temperature,gmin)?;
         let instance=platform::Instance::new(polarity,parameters,temperature,gmin)?;
         let names=instance.names.clone();let roles=instance.roles.clone();let lineage=instance.lineage();
-        Ok(Self{inner:std::sync::Arc::new(Prepared{instance:std::sync::Mutex::new(Some(instance)),names,roles,lineage,polarity,parameters:parameters.to_vec(),temperature,gmin})})
+        let dynamic=instance.dynamic_capability();
+        Ok(Self{inner:std::sync::Arc::new(Prepared{instance:std::sync::Mutex::new(Some(instance)),names,roles,lineage,dynamic,polarity,parameters:parameters.to_vec(),temperature,gmin})})
     }
     /// Returns every ordered local node, including all internal voltage unknowns.
     pub fn nodes(&self)->&[String] { &self.inner.names }
@@ -50,6 +86,29 @@ impl Model {
     pub fn roles(&self)->&[CoordinateRole] { &self.inner.roles }
     /// Actual compiled source lineage; never guessed from model parameters.
     pub fn lineage(&self)->Lineage {self.inner.lineage}
+    /// Returns absent for an ABI1-only module; malformed advertised capability
+    /// is an explicit dynamic error while the same model remains usable for DC.
+    pub fn dynamic_capability(&self)->Result<Option<DynamicCapability>,Error>{self.inner.dynamic.clone()}
+    /// Evaluates all F/G/Q/C at one bias without native integration or history.
+    /// Failed native trials are not retried; accepted history belongs to callers.
+    pub fn evaluate_dynamic(&self,bias:&[f64])->Result<DynamicTrial,Error>{
+        if bias.len()!=self.nodes().len()||bias.iter().any(|v|!v.is_finite()){return Err(Error::InvalidInput("complete finite local bias required".into()));}
+        self.dynamic_capability()?.ok_or_else(||Error::Unavailable("VBIC provider has no charge extension".into()))?;
+        let mut slot=self.inner.instance.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if slot.is_none(){
+            let instance=platform::Instance::new(self.inner.polarity,&self.inner.parameters,self.inner.temperature,self.inner.gmin)?;
+            if instance.names!=self.inner.names||instance.roles!=self.inner.roles||instance.lineage()!=self.inner.lineage||instance.dynamic_capability()!=self.inner.dynamic{return Err(Error::Unavailable("recreated native dynamic topology/capability changed".into()));}
+            *slot=Some(instance);
+        }
+        // A prior DC-only recovery may have recreated the shared handle. Check
+        // its complete dynamic identity without poisoning usable legacy DC.
+        if slot.as_ref().expect("prepared above").dynamic_capability()!=self.inner.dynamic {
+            return Err(Error::Unavailable("native dynamic capability changed".into()));
+        }
+        let result=slot.as_ref().expect("prepared above").evaluate_dynamic(bias);
+        if result.is_err(){*slot=None;}
+        result
+    }
     /// Evaluates a finite complete coordinate vector. A failed native trial is never retried or
     /// accepted; its one-shot handle is discarded, preserving later valid trials.
     pub fn evaluate(&self,bias:&[f64])->Result<Trial,Error> {
@@ -90,12 +149,16 @@ mod platform {
     type LastError=unsafe extern "C" fn(*mut c_void,*mut u8,u32)->i32;
     type Count=unsafe extern "C" fn(i32,*mut u32)->i32;
     type Info=unsafe extern "C" fn(i32,u32,*mut u8,u32,*mut i32)->i32;
+    type QcGetInfo=unsafe extern "C" fn(*mut c_void,u32,*mut QcInfo)->i32;
+    type EvaluateDynamic=unsafe extern "C" fn(*mut c_void,*const f64,u32,*mut f64,u32,*mut f64,u32,*mut f64,u32,*mut f64,u32)->i32;
+    #[derive(Clone,Copy)]
+    struct QcApi {info:QcGetInfo,evaluate:EvaluateDynamic}
     #[link(name="kernel32")]
     unsafe extern "system" {
         fn LoadLibraryExW(path:*const u16,file:*mut c_void,flags:u32)->*mut c_void;
         fn GetProcAddress(module:*mut c_void,name:*const u8)->*mut c_void;
     }
-    struct Library { _module:usize,lineage:Lineage,serial:Mutex<()>,create:Create,destroy:Destroy,real:Real,integer:Integer,prepare:Prepare,node:Node,role:NodeRole,evaluate:Evaluate,error:LastError,kinds:[std::collections::BTreeMap<String,i32>;2] }
+    struct Library { _module:usize,lineage:Lineage,qc:Result<Option<QcApi>,Error>,serial:Mutex<()>,create:Create,destroy:Destroy,real:Real,integer:Integer,prepare:Prepare,node:Node,role:NodeRole,evaluate:Evaluate,error:LastError,kinds:[std::collections::BTreeMap<String,i32>;2] }
     static LIBRARY:OnceLock<Result<Arc<Library>,Error>>=OnceLock::new();
     static LOG_SEQUENCE:AtomicU64=AtomicU64::new(0);
     impl Library {
@@ -119,7 +182,19 @@ mod platform {
                 for scope in 0..2 {let mut n=u32::MAX;if count(scope,&mut n)!=0||n>4096{return Err(Error::Unavailable("invalid native scalar catalog".into()));}
                     for index in 0..n {let mut text=[0xff;128];let mut kind=i32::MIN;if info(scope,index,text.as_mut_ptr(),128,&mut kind)!=0||!(1..=3).contains(&kind){return Err(Error::Unavailable("invalid native scalar metadata".into()));}let name=decode(&text)?;if name.is_empty()||kinds[scope as usize].insert(name,kind).is_some(){return Err(Error::Unavailable("duplicate native scalar metadata".into()));}}
                 }
-                Ok(Arc::new(Self{_module:module as usize,lineage,serial:Mutex::new(()),create:bind!("create",Create),destroy:bind!("destroy",Destroy),real:bind!("set_real",Real),integer:bind!("set_integer",Integer),prepare:bind!("prepare",Prepare),node:bind!("node_name",Node),role:bind!("node_role",NodeRole),evaluate:bind!("evaluate_dc",Evaluate),error:bind!("last_error",LastError),kinds}))
+                // Optional symbols are one capability group. A broken extension
+                // is retained as a dynamic error, never a legacy DC bind error.
+                let qc=(||{
+                    let symbols=[c"vbic_qc_abi_version",c"vbic_qc_capabilities",c"vbic_qc_get_info_v1",c"vbic_evaluate_fq_v1"]
+                        .map(|name|GetProcAddress(module,name.as_ptr().cast()));
+                    if symbols.iter().all(|p|p.is_null()){return Ok(None);}
+                    if symbols.iter().any(|p|p.is_null()){return Err(Error::Unavailable("partial VBIC charge extension".into()));}
+                    let version=std::mem::transmute::<*mut c_void,Version>(symbols[0]);
+                    let capabilities=std::mem::transmute::<*mut c_void,Version>(symbols[1]);
+                    if version()!=0x00010000||capabilities()!=1{return Err(Error::Unavailable("VBIC charge extension version/capability mismatch".into()));}
+                    Ok(Some(QcApi{info:std::mem::transmute::<*mut c_void,QcGetInfo>(symbols[2]),evaluate:std::mem::transmute::<*mut c_void,EvaluateDynamic>(symbols[3])}))
+                })();
+                Ok(Arc::new(Self{_module:module as usize,lineage,qc,serial:Mutex::new(()),create:bind!("create",Create),destroy:bind!("destroy",Destroy),real:bind!("set_real",Real),integer:bind!("set_integer",Integer),prepare:bind!("prepare",Prepare),node:bind!("node_name",Node),role:bind!("node_role",NodeRole),evaluate:bind!("evaluate_dc",Evaluate),error:bind!("last_error",LastError),kinds}))
             }
         }
         fn check(&self,handle:*mut c_void,code:i32)->Result<(),Error>{
@@ -154,6 +229,16 @@ mod platform {
     impl fmt::Debug for Instance {fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result{f.debug_struct("VbicInstance").field("nodes",&self.names).finish_non_exhaustive()}}
     impl Instance {
         pub(super) fn lineage(&self)->Lineage {self.library.lineage}
+        pub(super) fn dynamic_capability(&self)->Result<Option<DynamicCapability>,Error>{
+            let Some(qc)=self.library.qc.clone()? else{return Ok(None)};
+            let mut info=QcInfo{struct_bytes:0,coordinate_count:0,capability_bits:0,coordinate_convention:0,row_convention:0,policy_flags:0,reference_current_amperes:f64::NAN};
+            let _lock=self.library.lock();
+            // SAFETY: a live prepared context and exact repr(C) writable layout;
+            // query/evaluation/destruction share the same module-global lock.
+            self.library.check(self.handle as *mut c_void,unsafe{(qc.info)(self.handle as *mut c_void,32,&mut info)})
+                .map_err(|error|Error::Unavailable(format!("VBIC charge metadata query failed: {error}")))?;
+            validate_qc_info(info,self.names.len()).map(Some)
+        }
         pub(super) fn new(polarity:i32,parameters:&[Parameter],temperature:f64,gmin:f64)->Result<Self,Error>{
             let library=Library::get()?;let path=log_path()?;let mut handle=std::ptr::null_mut();let (names,roles);
             {
@@ -210,6 +295,16 @@ mod platform {
             if currents.iter().chain(&jacobian).any(|v|!v.is_finite()){return Err(Error::Unavailable("native success omitted/nonfinite output".into()));}
             Ok(Trial{currents,jacobian})
         }
+        pub(super) fn evaluate_dynamic(&self,bias:&[f64])->Result<DynamicTrial,Error>{
+            let qc=self.library.qc.clone()?.ok_or_else(||Error::Unavailable("VBIC charge extension absent".into()))?;
+            let n=self.names.len();let mut currents=vec![f64::NAN;n];let mut jacobian=vec![f64::NAN;n*n];let mut charges=vec![f64::NAN;n];let mut capacitance=vec![f64::NAN;n*n];
+            let _lock=self.library.lock();
+            // SAFETY: exact complete validated input and four disjoint owned
+            // buffers. Native metadata/ABI and normalized convention were checked.
+            self.library.check(self.handle as *mut c_void,unsafe{(qc.evaluate)(self.handle as *mut c_void,bias.as_ptr(),n as u32,currents.as_mut_ptr(),n as u32,jacobian.as_mut_ptr(),(n*n) as u32,charges.as_mut_ptr(),n as u32,capacitance.as_mut_ptr(),(n*n) as u32)})?;
+            if currents.iter().chain(&jacobian).chain(&charges).chain(&capacitance).any(|v|!v.is_finite()){return Err(Error::Unavailable("native charge success omitted/nonfinite output".into()));}
+            Ok(DynamicTrial{currents,jacobian,charges,capacitance})
+        }
     }
     impl Drop for Instance {fn drop(&mut self){let _lock=self.library.lock();
         // SAFETY: the last Arc owns the only destruction; all evaluations hold a
@@ -227,6 +322,8 @@ mod platform {
         pub(super) fn lineage(&self)->Lineage {Lineage::Ngspice47Vbic12}
         pub(super) fn new(_:i32,_:&[Parameter],_:f64,_:f64)->Result<Self,Error>{Err(Error::Unavailable("VBIC Rust binding qualified only on Windows x64".into()))}
         pub(super) fn evaluate(&self,_:&[f64])->Result<Trial,Error>{Err(Error::Unavailable("VBIC native platform unavailable".into()))}
+        pub(super) fn dynamic_capability(&self)->Result<Option<DynamicCapability>,Error>{Err(Error::Unavailable("VBIC native platform unavailable".into()))}
+        pub(super) fn evaluate_dynamic(&self,_:&[f64])->Result<DynamicTrial,Error>{Err(Error::Unavailable("VBIC native platform unavailable".into()))}
     }
 }
 
@@ -256,3 +353,6 @@ mod platform {
         assert!(matches!(Model::new(1,&[],27.,-1.),Err(Error::InvalidInput(_))));
     }
 }
+
+#[cfg(test)]
+mod qc_tests;

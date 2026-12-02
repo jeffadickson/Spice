@@ -10,6 +10,7 @@ mod configured_checks;
 #[path = "audit_precision.rs"]
 mod precision;
 pub use ac_checks::ac;
+pub(crate) use ac_checks::ac_at_bias;
 pub use configured_checks::configured_step;
 pub(crate) use configured_checks::configured_step_with_lines;
 

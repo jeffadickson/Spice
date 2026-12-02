@@ -51,7 +51,7 @@ pub(crate) fn ac_with_source_phasors_detailed(
     source_phasors: &[AcSourcePhasor],
     solver: &dyn LinearSolver,
 ) -> SimResult<AcSweep> {
-    plan.require_dynamic_native_models()?;
+    plan.require_ac_native_models()?;
     if !plan.behaviors.is_empty() {
         return Err(SimError::new(ErrorCode::Unsupported,"behavioral voltage AC derivative qualification remains unavailable"));
     }
@@ -135,8 +135,9 @@ pub(crate) fn ac_with_source_phasors_detailed(
     {
         return Err(SimError::invalid("AC source assembly overflow"));
     }
-    // DC convergence is still the bounded Newton/reference path; incremental
-    // AC conductance stamps and every subsequent complex solve stay sparse.
+    // DC bias still uses bounded dense Newton assembly. Incremental matrices
+    // are CSC; the selected provider uses its direct CSC path or its documented
+    // same-provider dense adapter. This does not imply sparse OP or GPU assembly.
     let bias = if plan.has_nonlinear_devices() {
         Some(crate::dc::operating_point(plan, solver)?)
     } else { None };
@@ -150,10 +151,7 @@ pub(crate) fn ac_with_source_phasors_detailed(
         &ac_plan
     } else {plan};
     let (conductance_sparse, charge_sparse) = if let Some(bias) = bias.as_deref() {
-        (
-            crate::newton::conductance_at_bias_csc(base_plan, bias)?,
-            crate::newton::charge_at_bias_csc(plan, bias)?,
-        )
+        crate::newton::bias_matrices_csc(base_plan,bias)?
     } else {
         (
             base_plan.conductance_sparse().clone(),

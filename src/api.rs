@@ -125,7 +125,11 @@ pub fn run_with_registry(
             diagnostics.push(crate::topology::Diagnostic{code:"device_model_lineage",severity:"info",subject:id.clone(),message:model.native()?.lineage().name().to_owned()});
         }
     }
-    if !plan.vbic.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC is qualified for DC only"));}
+    if !plan.vbic.is_empty(){match request.analysis {
+        Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}=>{},
+        Analysis::Ac{..}=>{plan.require_ac_native_models()?;diagnostics.push(crate::topology::Diagnostic{code:"device_charge_capability",severity:"info",subject:"VBIC".into(),message:"QC ABI1 fixed-bias F/G/Q/C; public normalized auxiliary units, Iref=1 A; DC bias Newton assembles dense matrices; transient remains unavailable".into()});},
+        _=>return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC transient charge history is not qualified")),
+    }}
     if !plan.bsim482.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){
         return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is qualified for DC only"));
     }
@@ -248,7 +252,7 @@ pub fn run_with_registry(
             let mut report = crate::audit::AuditReport { checks: Vec::new() };
             for sample in &ac_samples {
                 let mut point =
-                    crate::audit::ac(&request.circuit, sample, source_phasors, options)?;
+                    crate::audit::ac_at_bias(&request.circuit, sample, source_phasors, options,ac_bias.as_deref())?;
                 for check in &mut point.checks {
                     check.reason = Some(format!(
                         "{}; frequency_hz={}",

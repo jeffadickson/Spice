@@ -24,6 +24,13 @@ pub fn ac(
     phasors: &[AcSourcePhasor],
     options: AuditOptions,
 ) -> SimResult<AuditReport> {
+    ac_at_bias(circuit,sample,phasors,options,None)
+}
+
+/// Request-local retained bias enables full-node VBIC accounting. This shares
+/// the device law, not assembled global matrices or a second operating solve;
+/// independent native circuit comparisons remain necessary for model physics.
+pub(crate) fn ac_at_bias(circuit:&Circuit,sample:&AcSample,phasors:&[AcSourcePhasor],options:AuditOptions,bias:Option<&[f64]>)->SimResult<AuditReport>{
     options.validate()?;
     circuit.validate()?;
     let omega = std::f64::consts::TAU * sample.frequency_hz;
@@ -41,6 +48,7 @@ pub fn ac(
             "invalid complex audit state/frequency/budget",
         ));
     }
+    if bias.is_some_and(|b|b.len()!=sample.values.len()||b.iter().any(|v|!v.is_finite())){return Err(SimError::invalid("invalid retained AC bias"));}
     let mut overrides = BTreeMap::new();
     for p in phasors {
         if !p.real.is_finite()
@@ -56,9 +64,9 @@ pub fn ac(
         }
     }
     if circuit.elements.iter().any(|e| {
-        matches!(
+        matches!(e,Element::Vbic{..}) && bias.is_none() || matches!(
             e,
-            Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::Bsim330 { .. }
+            Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::Bsim330 { .. }
                 | Element::BsimSoiFdReference { .. }
                 | Element::Mos1Channel { .. }
                 | Element::Diode { .. }
@@ -74,7 +82,8 @@ pub fn ac(
             checks: vec![Check::not_checked(
                 "independent_physical_audit",
                 "",
-                "nonlinear AC incremental bias is not retained in the public result",
+                if bias.is_some(){"incremental physical accounting is unqualified for this model family"}
+                else{"nonlinear AC incremental bias is not retained in the public result"},
             )],
         });
     }
@@ -89,6 +98,21 @@ pub fn ac(
     let mut power_scale = 0.;
     let mut checks = Vec::new();
     for e in &circuit.elements {
+        if let Some((nodes,model))=e.native_vbic(){
+            let bias=bias.ok_or_else(||SimError::invalid("missing retained VBIC bias"))?;
+            let trial=model.evaluate_dynamic(&nodes,bias)?;let reference=model.require_charge()?.reference_current_amperes;
+            for (row,target) in nodes.iter().enumerate(){
+                let mut current=C::default();let mut scale=0.;
+                for (col,input) in nodes.iter().enumerate(){let term=C::new(trial.jacobian[row*nodes.len()+col],omega*trial.capacitance[row*nodes.len()+col])*node(&state,*input);current+=term;scale+=term.norm();}
+                if circuit.is_auxiliary(*target){
+                    checks.push(Check::measured(format!("device_state:{}",circuit.nodes[target.0]),current.norm(),options.current_absolute_a/reference+options.relative*scale,"1"));
+                } else {
+                    sums[target.0]+=current;scales[target.0]+=scale;
+                    let s=0.5*node(&state,*target)*current.conj();power+=s;power_scale+=s.norm();
+                }
+            }
+            continue;
+        }
         let (p, n) = e.terminals();
         let v = node(&state, p) - node(&state, n);
         if let Element::Ltra {p2,n2,model,..}=e {
@@ -167,6 +191,7 @@ pub fn ac(
         power_scale += s.norm();
     }
     for (i, sum) in sums.iter().enumerate() {
+        if circuit.is_auxiliary(crate::ids::NodeId(i)){continue;}
         checks.push(Check::measured(
             format!("kcl:{}", circuit.nodes[i]),
             sum.norm(),

@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "scope": "PhaseA VBIC fixed-bias AC only. No transient history implementation. No original whole-deck gain.",
+  "source_files": [
+    {
+      "sha256": "35c42a253d3a8df4842b5014c7724c8bdef662f79d000476f2138f25771b7bd6",
+      "path": "native/vbic-host/lib.rs"
+    },
+    {
+      "sha256": "cfe1873c52cec9cce80c98f8a6197df5a34f97a8c2bf5fddc3c484ce2cb6d862",
+      "path": "native/vbic-host/qc_tests.rs"
+    },
+    {
+      "sha256": "88d1b5ec54357c3b22532795f488ba766df5bcb8872d153681cc87bd10d02c3b",
+      "path": "src/vbic.rs"
+    },
+    {
+      "sha256": "d6611258cdefe698eab6089243784472503cc7cb8bb5011b2744216187e6c3d1",
+      "path": "src/newton.rs"
+    },
+    {
+      "sha256": "2e1d0b81ff89dbc52ebdb870d84b4a61b6aa872ff11a5874f7ffb54672c6eb49",
+      "path": "src/ac.rs"
+    },
+    {
+      "sha256": "c82090cfe3c4ddc4b84b07af41dac069406f75e813deed0f27b5b853f6daadf1",
+      "path": "src/compile.rs"
+    },
+    {
+      "sha256": "e85a60140a7318ccf06667174cb4891b21ab84019f8c79780c979f5839261820",
+      "path": "src/audit_ac.rs"
+    },
+    {
+      "sha256": "822bc7bcbf46bc865d68c352d4714282bfc7a5eb74569be9f0315297ce0a7bc0",
+      "path": "src/audit.rs"
+    },
+    {
+      "sha256": "141ba5e66fd123fd56b3ad45ca52b2a154ea94814f8160c2c7dcaf07d8f2d51c",
+      "path": "src/api.rs"
+    },
+    {
+      "sha256": "8d872beaee404cfa50d8a477569a6d44484df7efa0769c2d70327ca1abec02db",
+      "path": "tests/vbic.rs"
+    },
+    {
+      "sha256": "b61a5b0932eed874ed311e382a594f0725a4c269650516817e40c21ea56ea681",
+      "path": "tests/vbic_ac.rs"
+    }
+  ],
+  "engine": {
+    "path": "E:/Artifacts/Spice-vbic-ac-runtime-20261202T175713Z/engine-final/circuit-simulator.exe",
+    "sha256": "7769351fb5fa789fb3cd6e41e1721e8f909e5ee9ffe37e241e6f1feec20c8ecb",
+    "command": "cargo build --profile mutants --features intel-opencl --bin circuit-simulator -j2 -vv",
+    "instrumented": false,
+    "op_dense": true
+  },
+  "module": {
+    "path": "E:/Artifacts/Spice-vbic-qc-abi-20261202T175428Z/released-final/spice_vbic_qc_v1.dll",
+    "sha256": "109cd1ae349f635fff7cf21bb42c0d356afe129d54de4215c5c3a48a3ca199e0",
+    "repository_layout_other_module": "3dec module is additional C-only proof; hash difference cause not analyzed; API-qualified109 unchanged"
+  },
+  "regression": {
+    "library_passed": 77,
+    "library_ignored": 2,
+    "affected_passed": 36,
+    "affected_ignored": 4,
+    "command": "cargo test --manifest-path <source>/Cargo.toml --target-dir <ownedEtarget> --profile mutants --features intel-opencl -j2 --lib --test sparse_ac --test sparse_ac_circuits --test analysis_audits --test ac_bias_reuse --test vbic",
+    "log": "final-regression-corrected.log",
+    "qualified_vbic_ac_passed": 7,
+    "qualified_cpu_tests": 6,
+    "qualified_intel_tests": 1,
+    "property_seed": 20261202150,
+    "property_cases": 16
+  },
+  "oracle": {
+    "final_lu_cases": 10,
+    "final_lu_complex_checks": 294,
+    "final_faer_cases": 10,
+    "final_faer_complex_checks": 294,
+    "final_intel_cases": 1,
+    "final_intel_complex_checks": 28,
+    "failures": 0,
+    "clamped_cases_per_cpu": 8,
+    "loaded_cases_per_cpu": 2,
+    "root": "final-api"
+  },
+  "original": {
+    "scope": "Partial exact original diffamp AC only; original OP retained separately; TRAN remainsUnsupported",
+    "checks": 1616,
+    "failed": 388,
+    "status": "numerical_disagreement",
+    "root": "original-diffamp-ac-final",
+    "same_bias_diagnostic": "original-hidden-bias-interactive4/diagnostic-summary.json",
+    "diagnostic_does_not_replace_default_result": true
+  },
+  "coverage": {
+    "core": "core-coverage-final/summary.json",
+    "owner": "owner-coverage/summary.json",
+    "rust_branches": "unmeasured stable-tooling limitation",
+    "owner_canonical_lines": "191/212",
+    "test_source_lines_separate": "275/279",
+    "native_c": "Separate native frozen source instrumented build; not MSVC selected API binary"
+  },
+  "mutation": {
+    "owner_caught": 4,
+    "core_caught": 4,
+    "survived": 0,
+    "unviable": 0,
+    "timeout": 0,
+    "causal_failures": "mutation-causal-failures.json",
+    "initial_core_setup": "mutations-core baseline argument failure, zero mutants executed",
+    "locks": "exclusive actual runner work+canonical endurance leases; released, files preserved"
+  },
+  "review": {
+    "path": "E:/Artifacts/Spice-vbic-rust-ac-source-review-20261202/review.md",
+    "scope": "Independent source-only review, no material findings; not execution",
+    "current_source_match_count": 11
+  },
+  "limits": [
+    "Original AC default mismatch remains388 checks; no whole-deck gain",
+    "Transient remains explicitlyUnsupported",
+    "Dense OP Newton, no direct-sparse end-to-end claim",
+    "Same model constitutive accounting is not independent device physics",
+    "Finite FD conditioning allowance is not a whole-model/libm interval proof",
+    "Optional native Windows positives isolated with explicit required module; default suite ignores qualified provider positives",
+    "Setup failures retained separately; no older binary reused as final qualification"
+  ],
+  "documentation": {
+    "requirements": "requirements-final.json",
+    "documents": 195,
+    "unique_ids": 821,
+    "resolved_parents": 474,
+    "sphinx": "sphinx-final/html/index.html",
+    "scope": "Current J requirements/docs and freshly built frontend XML; E-only Rust runtime does not change managed public signatures"
+  },
+  "intel_routine": {
+    "summary": "Spice-intel-circuit-tests-f2881aad9fc74dd3b27ade5f668b5e31/summary.json",
+    "probe_log": "final-intel-probe.log",
+    "status": "passed"
+  }
+}

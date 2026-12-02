@@ -34,6 +34,17 @@ impl Model {
     pub(crate) fn evaluate(&self,nodes:&[NodeId],state:&[f64])->SimResult<spice_vbic_host::Trial>{
         let bias:Vec<_>=nodes.iter().map(|node|node.unknown().map_or(0.,|i|state[i])).collect();self.native()?.evaluate(&bias).map_err(error)
     }
+    /// Optional fixed-bias storage capability. Exported arrays are already in
+    /// public normalized units (u, normalized auxiliary residual, Qaux seconds).
+    /// The native facade owns normalization; applying it again is incorrect.
+    pub(crate) fn require_charge(&self)->SimResult<spice_vbic_host::DynamicCapability>{
+        self.native()?.dynamic_capability().map_err(error)?.ok_or_else(||SimError::new(ErrorCode::Unsupported,"VBIC provider has no fixed-bias charge extension"))
+    }
+    pub(crate) fn evaluate_dynamic(&self,nodes:&[NodeId],state:&[f64])->SimResult<spice_vbic_host::DynamicTrial>{
+        self.require_charge()?;
+        let bias:Vec<_>=nodes.iter().map(|node|node.unknown().map_or(0.,|i|state[i])).collect();
+        self.native()?.evaluate_dynamic(&bias).map_err(error)
+    }
     pub(crate) fn auxiliary_nodes(&self,nodes:&[NodeId])->Vec<NodeId>{self.internal_node_names.iter().enumerate().filter(|(_,n)|matches!(n.as_str(),"xf1"|"xf2")).map(|(i,_)|nodes[i+4]).collect()}
     pub(crate) fn count(&self)->usize {4+self.internal_node_names.len()}
 }

@@ -75,6 +75,9 @@ not silently acquire zero charge or another library. Actual module hash and
 build/source/header/tool provenance shall accompany qualification. Concurrent
 owners shall serialize through the same module lock as legacy calls.
 <<<
+COMMENT: >>>
+Bounded Phase A ownership: native/vbic-host/lib.rs and src/vbic.rs validate the coherent optional group, complete finite outputs and shared serialization. Legacy DC remains usable. See native/vbic-host/qc_tests.rs and evidence/vbic-ac-runtime-20261202.json. Qualification provenance is specified by REQ-VBIC-QC-PROVENANCE-001. This broader requirement remains Draft.
+<<<
 RELATIONS:
 - TYPE: Parent
   VALUE: REQ-VBIC-DYNAMIC-ABI-001
@@ -94,6 +97,9 @@ separate electrical KCL and normalized auxiliary equations. Same-model stamp
 checks shall be distinguished from independent finite differences, analytical
 limits and reference circuit comparisons. Transient and other-family dynamic
 guards shall remain until separately qualified.
+<<<
+COMMENT: >>>
+Phase A retained-bias AC assembly and accounting: src/newton.rs, src/ac.rs and src/audit_ac.rs; tests/vbic_ac.rs. Authored CPU and Intel linear-provider comparisons agree; model evaluation remains CPU. Evidence/vbic-ac-runtime-20261202.json records exact scope, seeds, mutations and coverage. Original diffamp AC retains 388 of 1616 default reference differences; transient remains unsupported. This requirement remains Draft.
 <<<
 RELATIONS:
 - TYPE: Parent

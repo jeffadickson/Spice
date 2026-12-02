@@ -82,6 +82,9 @@ pub fn conductance_at_bias_csc(
     plan: &CompiledCircuit,
     values: &[f64],
 ) -> SimResult<crate::sparse::CscMatrix> {
+    conductance_at_bias_csc_selected(plan,values,true)
+}
+fn conductance_at_bias_csc_selected(plan:&CompiledCircuit,values:&[f64],include_vbic:bool)->SimResult<crate::sparse::CscMatrix>{
     if values.len() != plan.unknown_count() || values.iter().any(|value| !value.is_finite()) {
         return Err(SimError::invalid("invalid incremental bias vector"));
     }
@@ -126,7 +129,7 @@ pub fn conductance_at_bias_csc(
                 .map(|node|node.unknown().map(|i|values[i]).unwrap_or(0.)))?;
         stamp_mos1(&mut stamps, channel, c.partials_siemens);
     }
-    stamp_bsim_bias(plan, values, &mut stamps, false)?;
+    stamp_bsim_bias(plan, values, &mut stamps, false, include_vbic)?;
     stamps.to_csc()
 }
 
@@ -136,8 +139,11 @@ pub fn charge_at_bias_csc(
     plan: &CompiledCircuit,
     values: &[f64],
 ) -> SimResult<crate::sparse::CscMatrix> {
+    charge_at_bias_csc_selected(plan,values,true)
+}
+fn charge_at_bias_csc_selected(plan:&CompiledCircuit,values:&[f64],include_vbic:bool)->SimResult<crate::sparse::CscMatrix>{
     // AC uses this local charge Jacobian too; its distributed line law is separate.
-    plan.require_dynamic_native_models()?;
+    plan.require_ac_native_models()?;
     if values.len() != plan.unknown_count() || values.iter().any(|v| !v.is_finite()) {
         return Err(SimError::invalid("invalid charge bias vector"));
     }
@@ -159,8 +165,27 @@ pub fn charge_at_bias_csc(
             crate::compile::stamp_pair(&mut stamps, channel.gate, terminal, farads);
         }
     }
-    stamp_bsim_bias(plan, values, &mut stamps, true)?;
+    stamp_bsim_bias(plan, values, &mut stamps, true, include_vbic)?;
     stamps.to_csc()
+}
+
+/// Paired fixed-bias incremental matrices. Each VBIC contributes one coherent
+/// F/G/Q/C trial at the caller's converged immutable bias, including all private
+/// electrical and normalized auxiliary coordinates. OP Newton remains dense.
+pub(crate) fn bias_matrices_csc(plan:&CompiledCircuit,values:&[f64])->SimResult<(crate::sparse::CscMatrix,crate::sparse::CscMatrix)>{
+    plan.require_ac_native_models()?;
+    if plan.vbic.is_empty(){return Ok((conductance_at_bias_csc(plan,values)?,charge_at_bias_csc(plan,values)?));}
+    let mut g=crate::sparse::SparseAccumulator::new(plan.unknown_count())?;
+    let mut c=crate::sparse::SparseAccumulator::new(plan.unknown_count())?;
+    for (r,col,v) in conductance_at_bias_csc_selected(plan,values,false)?.entries(){g.add(r,col,v);}
+    for (r,col,v) in charge_at_bias_csc_selected(plan,values,false)?.entries(){c.add(r,col,v);}
+    for (nodes,model) in &plan.vbic {
+        let trial=model.evaluate_dynamic(nodes,values)?;
+        for (r,row) in nodes.iter().enumerate(){if let Some(i)=row.unknown(){for (col,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){
+            g.add(i,j,trial.jacobian[r*nodes.len()+col]);c.add(i,j,trial.capacitance[r*nodes.len()+col]);
+        }}}}
+    }
+    Ok((g.to_csc()?,c.to_csc()?))
 }
 
 fn stamp_bsim_bias(
@@ -168,11 +193,11 @@ fn stamp_bsim_bias(
     values: &[f64],
     matrix: &mut impl crate::compile::StampMatrix,
     charge: bool,
+    include_vbic:bool,
 ) -> SimResult<()> {
-    for (nodes,model) in &plan.vbic {
-        if charge{return Err(SimError::new(ErrorCode::Unsupported,"VBIC charge Jacobian unavailable"));}
-        let trial=model.evaluate(nodes,values)?;
-        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){matrix.add_stamp(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
+    for (nodes,model) in plan.vbic.iter().filter(|_|include_vbic) {
+        let jacobian=if charge{model.evaluate_dynamic(nodes,values)?.capacitance}else{model.evaluate(nodes,values)?.jacobian};
+        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){matrix.add_stamp(i,j,jacobian[r*nodes.len()+c]);}}}}
     }
     for (nodes,model) in &plan.bsim482 {
         if charge{return Err(SimError::new(ErrorCode::Unsupported,"BSIM4 charge Jacobian unavailable"));}

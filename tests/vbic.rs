@@ -19,8 +19,8 @@ fn full_node_dc_runs_newton_and_physical_audits(){
  assert_eq!(r.circuit.validate().unwrap_err().code,ErrorCode::InvalidInput);
 }
 #[test]
-#[ignore="requires trusted VBIC native module"]
-fn dynamic_analysis_refuses_instead_of_substituting_zero_charge(){
+#[ignore="requires explicitly selected legacy ABI1-only VBIC module; QC modules admit AC"]
+fn legacy_dc_module_dynamic_analysis_refuses_instead_of_substituting_zero_charge(){
  let mut r=request();for analysis in [api::Analysis::Ac{frequencies_hz:vec![1.],source_phasors:vec![]},api::Analysis::Transient{options:circuit_simulator::transient::TransientOptions{stop_s:1e-3,step_s:1e-4,max_steps:20}},api::Analysis::TransientConfigured{options:circuit_simulator::configured::TransientConfig{stop_s:1e-3,max_step_s:1e-4,max_steps:20,..Default::default()}}]{r.analysis=analysis;assert_eq!(api::run(&r).unwrap_err().code,ErrorCode::Unsupported);}
 }
 

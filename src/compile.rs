@@ -170,6 +170,15 @@ impl CompiledCircuit {
         }
         self.require_dynamic_native_models()
     }
+    /// Fixed-bias charge admission is separate from accepted transient history.
+    /// Remaining static native families keep their existing explicit refusal.
+    pub(crate) fn require_ac_native_models(&self) -> SimResult<()> {
+        for (_,model) in &self.vbic {model.require_charge()?;}
+        if !self.bsim482.is_empty() || !self.bsim1.is_empty() || self.bsim330.iter().any(|(_,model)|matches!(model,crate::bsim330::NativeModel::SoiFd)) {
+            return Err(SimError::new(crate::error::ErrorCode::Unsupported,"native model fixed-bias charge unavailable"));
+        }
+        Ok(())
+    }
     pub(crate) fn require_dynamic_native_models(&self) -> SimResult<()> {
         if !self.vbic.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC DC ABI has no dynamic charge/history"));}
         if !self.bsim482.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is DC-only; charge/history unavailable"));}
