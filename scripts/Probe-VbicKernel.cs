@@ -11,7 +11,7 @@ using Simulator.Client;
 using Simulator.Syntax;
 using Simulator.RequestedQualification;
 
-// Evaluation only: the product does not yet admit VBIC. Local nonlinear
+// Historical model-only proof, separate from the product's bounded VBIC DC path. Local nonlinear
 // iterations below call the real Rust public API for linear correction solves.
 // This is neither a second production solver nor an original-deck pass.
 if(args is not [var provider,var engine,var oracle,var input,var output]||

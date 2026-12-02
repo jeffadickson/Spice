@@ -1,0 +1,220 @@
+{
+  "scope": "Bounded full-node VBIC LEVEL4 DC runtime integration; not complete model/analysis/SPICE qualification",
+  "tested_source_parent": "4a928809a520b3f5a2ceec414cea2158720c8b6c",
+  "source_content_provenance_valid": true,
+  "final_content_check": {
+    "changed_paths": [],
+    "scope": "Final current production sources/tools/native modules against completed frozen50 content snapshot",
+    "current_checked_utc": "2026-12-02T04:53:07.5404686Z"
+  },
+  "artifact_root": "E:\\Artifacts\\Spice-vbic-runtime-20261202T041610Z",
+  "engine_sha256": "08ccf457c925f481b372de9ce71f4536da6db7d173599ef1b975ae85b421642c",
+  "vbic_provider_sha256": "199d385f89893094aefa3ec961e17a1704051f4434ca7c3fb2186af7c09595c4",
+  "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "full50": {
+    "execution_failures": 2,
+    "prior_agreements_lost": 0,
+    "executed_numerical_disagreements": 7,
+    "agree": 20,
+    "elapsed_seconds": 682.7332483,
+    "preparation_refused": 21,
+    "new_agree": 0,
+    "remaining": 30,
+    "completed": true,
+    "execute": 27,
+    "new_execute": 1,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 50,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 31,
+        "refused": 18,
+        "unknown": 1
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 27,
+        "refused": 23,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 20,
+        "refused": 7,
+        "unknown": 23
+      }
+    ]
+  },
+  "original_FO": {
+    "input_sha256": "82a738391f95ea3e75dab44b6bfba712eee400b3649ca96fec23e7f9c7a02283",
+    "refined_diagnostic_only": {
+      "settings": "oracle-only reltol=1e-8 abstol=1e-14 vntol=1e-10",
+      "failed": 0,
+      "new_gains": 0,
+      "maximum_absolute_error_a": 2.1584588283385386E-11,
+      "current_values": 2121
+    },
+    "comparison": {
+      "status": "numerical_disagreement",
+      "observables": [
+        {
+          "engine_signal": "v(n3)",
+          "native_signal": "v(Q1_C)",
+          "unit": "V",
+          "points": 707,
+          "failed": 0,
+          "maximum_absolute_error": 9.769962616701378E-15,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "v(n2)",
+          "native_signal": "v(V1_N)",
+          "unit": "V",
+          "points": 707,
+          "failed": 0,
+          "maximum_absolute_error": 2.220446049250313E-16,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "v(n1)",
+          "native_signal": "v(V1_P)",
+          "unit": "V",
+          "points": 707,
+          "failed": 0,
+          "maximum_absolute_error": 2.220446049250313E-16,
+          "absolute_tolerance": 1E-06,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "i(e0)",
+          "native_signal": "i(V1)",
+          "unit": "A",
+          "points": 707,
+          "failed": 12,
+          "maximum_absolute_error": 3.7716963273530524E-06,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "i(e1)",
+          "native_signal": "i(VB)",
+          "unit": "A",
+          "points": 707,
+          "failed": 12,
+          "maximum_absolute_error": 3.7716963273530524E-06,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        },
+        {
+          "engine_signal": "i(e2)",
+          "native_signal": "i(VC)",
+          "unit": "A",
+          "points": 707,
+          "failed": 6,
+          "maximum_absolute_error": 6.715208185981494E-06,
+          "absolute_tolerance": 1E-09,
+          "relative_tolerance": 0.0001
+        }
+      ],
+      "gaps": [],
+      "excluded_startup_samples": 0,
+      "coordinate_policy": "original_requested_coordinates_v1",
+      "engine_samples_retained": null,
+      "analytical_reference": null,
+      "agreed": false
+    },
+    "points": 707
+  },
+  "checks": {
+    "retained_transient_fixtures_repaired": 8,
+    "intel_gate": "16 tests passed in retained existing gate",
+    "bsim482_regression_pass": 5,
+    "bsim482_gpu_test_filtered": 1,
+    "seed": 2026120201,
+    "all_rust_tests_typecheck": "passed with intel-opencl",
+    "intel_fp64_probe": "passed valid/corrupt/NaN/shape checks",
+    "rust_lib_pass": 64,
+    "recovered_fixture_tests_pass": 60,
+    "client_skip": 0,
+    "sphinx": "9.1 build passed",
+    "frontend_pass": 1583,
+    "frontend_skip": 62,
+    "vbic_native_pass": 6,
+    "client_pass": 96,
+    "strictdoc": {
+      "documents": 181,
+      "resolved_parents": 449,
+      "version": "0.30.4",
+      "ids": 780
+    },
+    "cpu_property_cases": 16
+  },
+  "actual_original_intel": {
+    "new_gains": 0,
+    "other_evidence": "All6 authored native checks include actual Intel full-node solve without fallback",
+    "state": "whole-job timeout180s; raw summary remains running and unqualified",
+    "completed_successful_point_responses": 20,
+    "full_case_provenance_unavailable": true,
+    "requested_points": 707
+  },
+  "mutation": {
+    "unviable": 0,
+    "initial_attempts": "Preserved: work lock copy refusal, in-place/jobs CLI refusal, unmutated stale breakpoint fixtures, broad-build cancellation and cargo test separator refusal. Those establish no mutant outcomes. Native baseline was rebuilt and5tests passed before2mutants.",
+    "timeouts": 0,
+    "selected": 2,
+    "caught": 2,
+    "raw": "E:\\Artifacts\\Spice-vbic-runtime-20261202T041610Z/mutation-causal-results/mutants.out",
+    "missed": 0,
+    "scope": "Isolated E snapshot, production source identical; autotests=false and explicit vbic integration target in snapshot manifest only",
+    "frozen4411": "unchanged; no score relabeling",
+    "mutations": [
+      "Model::auxiliary_nodes -> vec![]: exact two state descriptors/residual checks fail",
+      "Model::count ->0: valid complete topology witness fails"
+    ],
+    "baseline_pass": 5,
+    "tool": "cargo-mutants27.1.0"
+  },
+  "coverage": {
+    "managed_vbic_branch_rate": "0.7333",
+    "rust_vbic_line": {
+      "count": 29,
+      "covered": 28,
+      "percent": 96.55172413793103
+    },
+    "limits": "Stable Rust branch coverage unavailable. Native C/vendor/safe-host coverage not remeasured here. These are scoped file metrics, not whole-product qualification.",
+    "scope": "Rust src/vbic.rs under5 instrumented CPU/native tests; managed VbicPreparation under full frontend suite",
+    "rust_branches": null,
+    "managed_vbic_line_rate": "1"
+  },
+  "timings": {
+    "rspice_helper_strict_ms": 2599,
+    "six_deck_vbic_coordinator_seconds": 80.270673,
+    "scope": "Contended single shots, different phases/output maps/bounds; no comparable speedup claim",
+    "rspice_helper_default_ms": 893,
+    "ngspice_FO_internal_elapsed_seconds": 0.073,
+    "rspice_default": "pass at2%rtol/1e-12atol",
+    "rspice_strict": "fails6 selected-output checks at1e-4rtol/1e-9atol; map differs from our complete6signal map",
+    "ngspice_FO_internal_analysis_seconds": 0.0189998
+  },
+  "review": {
+    "deferred_minor": "Advisory topology warning still treats normalized states as lacking an electrical reference path",
+    "important_findings": 0,
+    "accepted": "Assert both auxiliary residual identities; explicit fixed/configured transient refusal witnesses",
+    "kind": "Read-only agent review"
+  },
+  "limitations": [
+    "Windows64 provider only",
+    "DC only; no AC/transient/noise/PZ/active thermal port",
+    "Original FG and temp still blocked by mixed physical/reporting option semantics",
+    "Original FO still not stock-default agreeing; refined results never count",
+    "No Stryker or broad fuzz campaign this checkpoint",
+    "No broad mutation-score or production qualification claim"
+  ]
+}

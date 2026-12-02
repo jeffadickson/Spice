@@ -35,6 +35,7 @@ public sealed record Circuit(string[] Nodes, Element[] Elements);
 [JsonDerivedType(typeof(JunctionStorage), "junction_storage")]
 [JsonDerivedType(typeof(Bsim330), "bsim330")]
 [JsonDerivedType(typeof(Bsim482), "bsim482")]
+[JsonDerivedType(typeof(Vbic), "vbic")]
 [JsonDerivedType(typeof(BsimSoiFdReference), "bsim_soi_fd_reference")]
 [JsonDerivedType(typeof(Mos1Channel), "mos1_channel")]
 public abstract record Element(string Id, int P, int N);
@@ -287,3 +288,9 @@ public sealed record BsimSoiFdReference(string Id,int P,int N,int Gate,int BackG
 
 /// <summary>Signed dimensionless magnetic linkage between two winding IDs. P/N are reserved ground sentinels; this relation has no electrical port.</summary>
 public sealed record MutualInductance(string Id,string First,string Second,double Coefficient):Element(Id,0,0);
+
+/// <summary>Complete-node VBIC DC parameters; executable configuration is never deck data.</summary>
+public sealed record VbicModel(int Polarity,double TemperatureCelsius,double GminSiemens,
+    Dictionary<string,double> ModelParameters,Dictionary<string,double> InstanceParameters,string[] InternalNodeNames);
+/// <summary>Native C/B/E/S VBIC, retaining every internal electrical and excess-phase coordinate.</summary>
+public sealed record Vbic(string Id,int P,int N,int Base,int Substrate,int[] InternalNodes,VbicModel Model):Element(Id,P,N);

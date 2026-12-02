@@ -58,7 +58,7 @@ pub fn ac(
     if circuit.elements.iter().any(|e| {
         matches!(
             e,
-            Element::Bsim482 { .. } | Element::Bsim330 { .. }
+            Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim330 { .. }
                 | Element::BsimSoiFdReference { .. }
                 | Element::Mos1Channel { .. }
                 | Element::Diode { .. }

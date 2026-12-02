@@ -1,3 +1,56 @@
+# Current checkpoint — real VBIC LEVEL4 DC integration — 2026-12-02
+
+This supersedes old NEXT instructions below. Read docs/vbic-runtime-plan.md,
+VBIC-RUNTIME-001/002 in docs/vbic-provider.sdoc and evidence/vbic-runtime-20261202.json.
+Frozen50 complete:20agree(all retained),27execute(+1 originalFO),7numerical
+ disagreements,21preparation refusals,2execution failures,30remain. ZERO new
+stock-default agreements. Source-content provenance valid; final current source,
+module and tool hashes rechecked unchanged. Raw E:/Artifacts/Spice-vbic-runtime-20261202T041610Z.
+Full50 took682.7332483s. Branch remains fix/deck-blocker-implementation; no main/CI.
+
+Typed NPN/PNP LEVEL4 now passes frontend/client/native wire into the actual Rust
+compiler, complete-node Newton and existing selected sparse provider. Exact
+C/B/E/S order, internal ownership and roles verified; normalized excess-phase
+states have explicit dimensionless state signals and separate residual checks,
+no fake port voltage, power or Gmin. Four-terminal thermal port remains ambient.
+AC/fixed/configured transient refuse; no charge/noise/PZ/thermal qualification.
+
+Original FO executes all707 nested DC points. Complete3V+3I map: voltages pass,
+30current-value comparisons fail(default maximum6.715208185981494e-6A). Identical
+saved engine data vs oracle-only tighter stopping:0/2121current failures, max
+2.1584588283385386e-11A. Diagnostic earns0gains. RSpice helper default2%rtol passes
+893ms, strict1e-4rtol/1e-9atol fails6selected outputs in2599ms. Maps/phases differ;
+no equivalence/speedup claim. Our six-deck VBIC coordinator80.270673s vs ngspice
+FO internal0.019analysis/0.073elapsed seconds; process/preparation overhead remains.
+Actual original Intel FO:180s whole-job timeout after20successful point responses;
+707-point GPU run NOT completed/qualified. Raw partial summary stays running.
+Actual16Intel circuit gate, FP64 corruption/NaN/shape probe and authored full-node
+VBIC CPU-vs-real-Intel check pass. GPU has no demonstrated benefit on this small deck.
+
+Verification:1583frontend pass62skip;96client pass;64Rustlib;6VBIC native incl
+16seeded LU/Faer cases(seed2026120201) and actualIntel;5BSIM4 regression pass
+(its separateGPUtest filtered); all Rust integration targets typecheck. Eight
+old TransientConfig constructors lacked breakpoints_s: repaired;60retained tests
+across4suites pass. Fixture repair commit ec1ed51. StrictDoc181docs780IDs449parents,
+Sphinx9.1 pass. New Rust src/vbic.rs line28/29(96.55%), branches unavailable;
+managed VbicPreparation100%lines/scoped branch metric in evidence. No broad fuzz
+or Stryker campaign. Two selected real Cargo mutants caught after fresh5-test
+native baseline:missing aux roles and zero full-node count. Separate E snapshot
+manifest sets autotests=false with explicit vbic target; no production manifest
+change for that selection. Initial infrastructure/CLI/baseline failures retained,
+not mutant outcomes. Frozen4411 unchanged. Read-only agent review:no important
+findings; both residual identities and both transient refusal witnesses added.
+Minor advisory topology warnings still include normalized states: open follow-up.
+
+NEXT implement real composition of physical/reporting options to unlock original
+VBIC FG and temp. Inspect generated grammar/card metadata first. TEMP must reach
+model/environment; GMIN is device junction conductance, not silent global-node
+shunts. Preserve NOACCT reporting classification, duplicate/error/precedence
+handling, original input/output maps and unchanged bounds. Then qualify admitted
+originals on CPU/ngspice and actualIntel with explicit workload deadlines. Continue
+new model/analysis blockers toward50; do not repeat proven FO stopping diagnosis,
+count tighter references/authored fixtures, loosen bounds or fake dynamics.
+
 # Current checkpoint — complete-node VBIC model-only proof — 2026-12-02
 
 This supersedes NEXT instructions below. Product source remains ad6cba6: frozen50

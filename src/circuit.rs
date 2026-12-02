@@ -15,6 +15,8 @@ fn is_unit_factor_offset(value: &f64) -> bool { *value == 1. }
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Element {
     /// DC-only exact BSIM4, with all internal voltages explicit in local order.
+    /// Full-node four-terminal VBIC; base/substrate are physical terminals.
+    Vbic { id:String,p:NodeId,n:NodeId,base:NodeId,substrate:NodeId,internal_nodes:Vec<NodeId>,model:crate::vbic::Model },
     Bsim482 { id:String,p:NodeId,n:NodeId,gate:NodeId,bulk:NodeId,internal_nodes:Vec<NodeId>,model:crate::bsim482::Model },
     /// Memoryless I(P->N)=(Vp-Vn)/R(Vcp-Vcn), high-impedance control.
     BehavioralResistor {
@@ -178,7 +180,7 @@ pub enum Element {
 impl Element {
     pub fn id(&self) -> &str {
         match self {
-            Self::Bsim482 {id,..} | Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
+            Self::Vbic {id,..} | Self::Bsim482 {id,..} | Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
             | Self::Bsim330 { id, .. }
             | Self::Mos1Channel { id, .. }
             | Self::Resistor { id, .. }
@@ -228,10 +230,30 @@ impl Element {
             let mut nodes=vec![*p,*gate,*n,*bulk];nodes.extend(internal_nodes);Some((nodes,model))
         } else {None}
     }
+    /// Complete upstream C/B/E/S and internal coordinate order.
+    pub(crate) fn native_vbic(&self)->Option<(Vec<NodeId>,&crate::vbic::Model)> {
+        if let Self::Vbic{p,n,base,substrate,internal_nodes,model,..}=self {
+            let mut nodes=vec![*p,*base,*n,*substrate];nodes.extend(internal_nodes);Some((nodes,model))
+        }else{None}
+    }
+
+    /// Every referenced electrical/control/private coordinate for ownership checks.
+    fn references_node(&self,node:NodeId)->bool{
+        let (p,n)=self.terminals();if p==node||n==node{return true;}
+        match self {
+            Self::Vbic{base,substrate,internal_nodes,..}=>*base==node||*substrate==node||internal_nodes.contains(&node),
+            Self::Bsim482{gate,bulk,internal_nodes,..}=>*gate==node||*bulk==node||internal_nodes.contains(&node),
+            Self::Bsim330{gate,bulk,..}|Self::Mos1Channel{gate,bulk,..}=>*gate==node||*bulk==node,
+            Self::BsimSoiFdReference{gate,back_gate,..}=>*gate==node||*back_gate==node,
+            Self::Vccs{cp,cn,..}|Self::Vcvs{cp,cn,..}|Self::PspiceSwitch{cp,cn,..}|Self::BehavioralVoltage{cp,cn,..}|Self::BehavioralResistor{cp,cn,..}|Self::VoltageScaledCccs{cp,cn,..}=>*cp==node||*cn==node,
+            Self::JunctionStorage{early_effect:Some(control),..}=>control.cp==node||control.cn==node,
+            _=>false,
+        }
+    }
     pub fn terminals(&self) -> (NodeId, NodeId) {
         match self {
             Self::MutualInductance{..} => (NodeId(0),NodeId(0)),
-            Self::Bsim482 {p,n,..} | Self::BsimSoiFdReference { p, n, .. }
+            Self::Vbic {p,n,..} | Self::Bsim482 {p,n,..} | Self::BsimSoiFdReference { p, n, .. }
             | Self::Bsim330 { p, n, .. }
             | Self::Mos1Channel { p, n, .. }
             | Self::Resistor { p, n, .. }
@@ -262,6 +284,8 @@ pub struct Circuit {
     pub elements: Vec<Element>,
 }
 impl Circuit {
+    /// Normalized native state coordinates are not electrical node potentials.
+    pub(crate) fn is_auxiliary(&self,node:NodeId)->bool{self.elements.iter().any(|e|e.native_vbic().is_some_and(|(nodes,m)|m.auxiliary_nodes(&nodes).contains(&node)))}
     pub fn validate(&self) -> SimResult<()> {
         if self.nodes.first().map(String::as_str) != Some("0") {
             return Err(SimError::invalid("nodes[0] must be ground 0"));
@@ -326,6 +350,13 @@ impl Circuit {
                 }
             }
             match e {
+                Element::Vbic{p,n,base,substrate,internal_nodes,model,..}=>{
+                    model.validate()?;
+                    for node in internal_nodes{if self.elements.iter().any(|other|!std::ptr::eq(e,other)&&other.references_node(*node)){return Err(SimError::invalid("VBIC private coordinate referenced by another element"));}}
+                    let mut seen=BTreeSet::new();
+                    if base.0>=self.nodes.len()||substrate.0>=self.nodes.len()||internal_nodes.len()+4!=model.count(){return Err(SimError::invalid("invalid VBIC complete topology"));}
+                    for node in internal_nodes {if node.0==0||node.0>=self.nodes.len()||[*p,*n,*base,*substrate].contains(node)||!seen.insert(node.0){return Err(SimError::invalid("VBIC internal nodes must remain distinct"));}}
+                }
                 Element::Bsim482{p,n,gate,bulk,internal_nodes,model,..}=>{
                     model.validate()?;
                     let mut seen=BTreeSet::new();

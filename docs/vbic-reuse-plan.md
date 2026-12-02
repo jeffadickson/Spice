@@ -1,3 +1,5 @@
+Current checkpoint: bounded typed LEVEL4 DC integration now uses the safe owner through the ordinary compiler, Newton and selected sparse provider. Original FO executes all707 points but stock-default current comparison still fails; tighter-oracle diagnostics do not earn a gain. The implementation plan below records the initial reuse decision and staged gates; dynamic/thermal/wider analysis gates remain open.
+
 # VBIC model-only reuse and integration plan
 
 The frozen fifty contain six VBIC decks. They need a real level-4 compact model,

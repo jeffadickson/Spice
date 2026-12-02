@@ -13,6 +13,7 @@ pub mod backend_intel;
 pub mod behavioral_resistor;
 pub mod bsim330;
 pub mod bsim482;
+pub mod vbic;
 pub mod campaign;
 pub mod charge;
 pub mod circuit;

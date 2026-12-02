@@ -87,6 +87,7 @@ dependencies = [
  "spice-bsim330-host",
  "spice-bsim482-host",
  "spice-intel-host",
+ "spice-vbic-host",
  "tracing",
  "tracing-subscriber",
 ]
@@ -1041,6 +1042,10 @@ version = "0.1.0"
 
 [[package]]
 name = "spice-intel-host"
+version = "0.1.0"
+
+[[package]]
+name = "spice-vbic-host"
 version = "0.1.0"
 
 [[package]]

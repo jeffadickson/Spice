@@ -115,10 +115,14 @@ pub fn run_with_registry(
     // A model-card spelling is not proof of the compiled compact-model version.
     // Record the runtime's checked ABI lineage alongside each affected device.
     for element in &request.circuit.elements {
+        if let crate::circuit::Element::Vbic{id,model,..}=element {
+            diagnostics.push(crate::topology::Diagnostic{code:"device_model_lineage",severity:"info",subject:id.clone(),message:model.native()?.lineage().name().to_owned()});
+        }
         if let crate::circuit::Element::Bsim482{id,model,..}=element {
             diagnostics.push(crate::topology::Diagnostic{code:"device_model_lineage",severity:"info",subject:id.clone(),message:model.native()?.lineage().name().to_owned()});
         }
     }
+    if !plan.vbic.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC is qualified for DC only"));}
     if !plan.bsim482.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){
         return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is qualified for DC only"));
     }
@@ -308,11 +312,10 @@ pub fn run_with_registry(
         .circuit
         .nodes
         .iter()
-        .skip(1)
-        .map(|name| Signal {
-            id: format!("v({name})"),
-            quantity: "voltage",
-            unit: "V",
+        .skip(1).enumerate().map(|(i,name)| Signal {
+            id: if request.circuit.is_auxiliary(crate::ids::NodeId(i+1)){format!("state({name})")}else{format!("v({name})")},
+            quantity: if request.circuit.is_auxiliary(crate::ids::NodeId(i+1)){"model_state"}else{"voltage"},
+            unit: if request.circuit.is_auxiliary(crate::ids::NodeId(i+1)){"1"}else{"V"},
         })
         .collect();
     signals.extend(plan.branch_ids.iter().map(|id| Signal {

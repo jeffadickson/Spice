@@ -194,7 +194,7 @@ fn dc_currents(circuit: &Circuit, state: &[f64]) -> SimResult<Vec<f64>> {
                     [*p, *gate, *n, *bulk].map(|node| voltage(state, node)),
                 )?,
                 // This scalar path is supplemented by four terminal currents below.
-                Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
+                Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
                 Element::BehavioralResistor {cp,cn,expression,..} => {
                     // Independent value-only expression reconstruction, not the
                     // production AD model or its compiled Jacobian.
@@ -261,6 +261,11 @@ fn kcl_checks(
     let mut sums = vec![0.; circuit.nodes.len()];
     let mut scales = sums.clone();
     for (element, current) in circuit.elements.iter().zip(currents) {
+        if let Some((nodes,model))=element.native_vbic(){
+            if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC dynamic audit unavailable"));}
+            let trial=model.evaluate(&nodes,state)?;
+            for (node,current) in nodes.iter().zip(trial.currents){sums[node.0]+=current;scales[node.0]+=current.abs();}continue;
+        }
         if let Some((nodes,model))=element.native_bsim482(){
             if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 dynamic audit unavailable"));}
             let trial=model.evaluate(&nodes,state)?;
@@ -320,6 +325,7 @@ fn kcl_checks(
     }
     // Include the reference node: its balance is useful even though MNA omits its row.
     for node in 1..circuit.nodes.len() {
+        if circuit.is_auxiliary(crate::ids::NodeId(node)){continue;}
         let shunt = gmin.unwrap_or(0.) * state[node - 1];
         sums[node] += shunt;
         sums[0] -= shunt;
@@ -331,10 +337,10 @@ fn kcl_checks(
         .enumerate()
         .map(|(i, value)| {
             Check::measured(
-                format!("kcl:{}", circuit.nodes[i]),
+                if circuit.is_auxiliary(crate::ids::NodeId(i)){format!("device_state:{}",circuit.nodes[i])}else{format!("kcl:{}", circuit.nodes[i])},
                 *value,
                 options.current_absolute_a + options.relative * scales[i],
-                "A",
+                if circuit.is_auxiliary(crate::ids::NodeId(i)){"1"}else{"A"},
             )
         })
         .collect())
@@ -452,7 +458,9 @@ fn power_check(
     let mut scale = 0.;
     for (element, current) in circuit.elements.iter().zip(currents) {
         let (p, n) = element.terminals();
-        let power = if let Some((nodes,model))=element.native_bsim482(){
+        let power = if let Some((nodes,model))=element.native_vbic(){
+            let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).filter(|(node,_)|!circuit.is_auxiliary(**node)).map(|(node,current)|voltage(state,*node)*current).sum()
+        } else if let Some((nodes,model))=element.native_bsim482(){
             let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).map(|(node,current)|voltage(state,*node)*current).sum()
         } else if let Some((nodes, model)) = element.native_mos() {
             let bias = crate::bsim330::voltages(nodes, state);
@@ -466,7 +474,8 @@ fn power_check(
         sum += power;
         scale += power.abs();
     }
-    for value in state.iter().take(circuit.nodes.len() - 1) {
+    for (i,value) in state.iter().take(circuit.nodes.len() - 1).enumerate() {
+        if circuit.is_auxiliary(crate::ids::NodeId(i+1)){continue;}
         let power = gmin.unwrap_or(0.) * value * value;
         sum += power;
         scale += power.abs();
@@ -520,7 +529,7 @@ pub fn backward_euler_step(
                 nonlinear_storage = true;
                 step_s * v * *current
             }
-            Element::Bsim482 {..} | Element::Bsim330 { .. } => {
+            Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } => {
                 nonlinear_storage = true;
                 0.
             }

@@ -606,6 +606,14 @@ public static class OperatingPointBridge
                     }
                     if(selected&&call.Header.Family=="Q")
                     {
+                        if(VbicPreparation.IsSelector(call)){
+                            if(!VbicPreparation.TryBind(catalog,environment,call,limits.TemperatureCelsius,out var model))throw new BridgeFailure("unsupported_vbic_profile",call.Header.Range);
+                            var qid="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            var collector=Node(call.Ports[0].Actual.Text);var qb=Node(call.Ports[1].Actual.Text);var emitter=Node(call.Ports[2].Actual.Text);var substrate=call.Ports.Length==4?Node(call.Ports[3].Actual.Text):0;
+                            var inner=PrivateNode();var internals=model!.InternalNodeNames.Select(_=>PrivateNode()).ToArray();
+                            if(elements.Count+2>limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
+                            elements.Add(new Voltage(qid,collector,inner,0));elements.Add(new Vbic(qid+"_native",inner,emitter,qb,substrate,internals,model));origins.Add(new(qid,call.Header.Name,path,call.Header.Range));continue;
+                        }
                         if(!BjtPreparation.TryPrepare(catalog,environment,call,out var bjt,out var error))throw new BridgeFailure(error!.Code,error.Range);
                         var c=Node(call.Ports[0].Actual.Text);var b=Node(call.Ports[1].Actual.Text);var e=Node(call.Ports[2].Actual.Text);
                         var id="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);

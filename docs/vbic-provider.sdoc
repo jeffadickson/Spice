@@ -9,7 +9,7 @@ STATEMENT: >>>
 A VBIC model provider shall identify its exact compiled lineage and expose every local residual and Jacobian coordinate, including internal electrical nodes and normalized excess-phase states. The host shall preserve coordinate roles, terminal polarity, scalar catalog types, multiplicity and Celsius operating temperature. Four-terminal evaluation shall hold the thermal port at ambient. Model-only DC evidence shall not establish original-deck execution, AC, transient, noise or active thermal-port support.
 <<<
 COMMENT: >>>
-Candidate implementation: evaluation/Vbic.Kernel and native/vbic-host. Verification: scripts/Probe-VbicKernel.cs checks authored NPN, PNP, elevated temperature and multiplicity cases against independent ngspice OP fixtures; central differences check all full-node Jacobian entries. Runtime compiler/Newton integration remains open. See docs/vbic-reuse-plan.md.
+Candidate implementation: evaluation/Vbic.Kernel and native/vbic-host. Verification: scripts/Probe-VbicKernel.cs checks authored NPN, PNP, elevated temperature and multiplicity cases against independent ngspice OP fixtures; central differences check all full-node Jacobian entries. Runtime compiler/Newton DC integration is implemented under VBIC-RUNTIME-001; stock-default original numerical agreement remains a separate open gate. See docs/vbic-reuse-plan.md.
 <<<
 
 [REQUIREMENT]
@@ -21,4 +21,26 @@ The safe host shall validate complete finite coordinate vectors, serialize share
 <<<
 COMMENT: >>>
 Verification: native/vbic-host tests, C ABI sentinel and valid-after-invalid checks in scripts/Probe-VbicKernel.cs. Failed-native-context recreation and non-Windows execution still require dedicated evidence. Windows x64 candidate only; requirements remain Draft.
+<<<
+
+[REQUIREMENT]
+UID: VBIC-RUNTIME-001
+STATUS: Draft
+TITLE: Execute LEVEL4 VBIC DC through the ordinary compiler and selected solver
+STATEMENT: >>>
+The ordinary generated frontend shall bind bounded three- or four-terminal NPN/PNP LEVEL4 cards to a distinct typed VBIC element, preserving evaluated model/instance scalars, polarity, temperature, C/B/E/S terminal order and every declared internal coordinate. The native setup shall verify actual complete topology and coordinate roles. The Rust compiler and Newton loop shall assemble all full-node residual/Jacobian rows into the selected existing linear provider. Private coordinates shall be distinct and unreferenced by other devices. AC/transient without qualified charge shall refuse explicitly.
+<<<
+COMMENT: >>>
+Implementation: VbicPreparation.cs, Client Requests.cs, src/vbic.rs, circuit/compile/newton/api and the existing native/vbic-host. Verification: VbicTests.cs, tests/vbic.rs, retained original FO nested DC corpus replay. Full requested-original numerical agreement is a separate evidence gate; successful execution alone never closes this requirement for general compatibility. Thermal port held at ambient; dynamic analyses remain unavailable.
+<<<
+
+[REQUIREMENT]
+UID: VBIC-RUNTIME-002
+STATUS: Draft
+TITLE: Distinguish normalized device states from physical voltages and power
+STATEMENT: >>>
+Excess-phase auxiliary coordinates shall retain the pinned model's normalized state convention, use explicit state signal identities with dimensionless units, and receive separate device-state residual checks. They shall not be advertised as physical port voltages or receive artificial node-to-ground Gmin. Electrical coordinates shall retain unchanged KCL and physical power bounds. Native model state residuals use the same numerical absolute threshold under the explicit one-amp normalization; physical consistency does not establish global numerical accuracy.
+<<<
+COMMENT: >>>
+Tests exercise full-node DC audits, explicit state descriptors, private control rejection and seeded CPU agreement. Native coefficient convention: pinned vbicload.c uses Ixf1=Vxf2-Itzf and Ixf2=Vxf2-Vxf1; state values represent the numerical current normalized by one ampere. AC/storage/thermal normalization is not qualified by this static slice.
 <<<
