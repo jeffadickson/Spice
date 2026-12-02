@@ -1,3 +1,62 @@
+# Current checkpoint — exact output points and capacitive increments — 2026-12-02
+
+This supersedes older NEXT instructions below. Read docs/explicit-output-points-plan.md,
+docs/explicit-output-points.sdoc and evidence/explicit-output-points-20261202.json.
+Final frozen50:20agree,26execute,6numerical disagreements,22preparation refusals,
+1TTL timeout and1BUG981 physical-audit failure,30remaining. All20 prior agreements
+retained. ZERO new agreeing/executing originals. Full raw
+E:/Artifacts/Spice-explicit-breakpoints-20261202T021738Z/full50/summary.json completed
+618.187458s with source-content provenance valid. Do not count authored fixtures.
+
+Generated whole-card OUTPUT OUTPUTTIMEPOINTS now binds finite ordered root
+parameter seconds (max1024) through typed BreakpointsS to accepted native events.
+Source corners/adaptive control/work ceilings remain; reporting selects exact
+retained rows and preserves raw history. Missing/duplicate/malformed rows refuse.
+Comparison retains ALL old native-grid checks and adds authored-point checks;
+external RAW is bracketed with no extrapolation. Extra checks are finite sampled
+conformance, not a global waveform guarantee. Cadence, TIMEINT breakpoint syntax
+and ERROPTION remain open. Bare output acceptance is not physical execution.
+
+BUG981 now passes preparation but still fails moving2V/1F physical KCL audit:
+1.0397017951441212e-9A vs1.3905484975952903e-10A. Bounds unchanged. An isolated
+steady2V/1F witness reproduced old1.4043e-8A ghost current; capacitive increment
+coordinates fix it while verifying both increment and absolute equations.
+Only capacitor-containing/no L/no mutual profiles opt in. An unrestricted
+prototype regressed coupled-coil residuals, so flux retains its original form;
+existing coupled test passes. Original moving charge representation remains open.
+The earlier authored EXP/RC diagnostic also disagreed with default ngspice;
+raw retained, no gain. A separate linear PWL driven1k/1u RC has analytical V/I,
+exact4 output rows and complete-map agreement on Faer AND actual Intel against
+stock ngspice. Its identical bytes also pass staged RSpice helper Transient;
+helper criteria/phases differ. One-shot timings retained; no speedup claim.
+
+Full frontend1573pass/62skip,syntax662/1skip,client96pass/0skip. Client first
+attempt had48 harness setup failures: explicit native root/executable and E:
+fixture-copy workaround fixed the rerun. Test csproj fixture-copy still assumes
+default bin paths: track rather than copying to C:. Targeted managed/native16pass
+includes original failure counterexample, not16original passes. Rust64library
+plus4authored/5adaptive/2controlled-charge/8linear-startup tests pass. Two causal
+Cargo mutants caught after fresh baseline (event-count boundary, TRAP increment
+sign); frozen4411 unchanged. Managed line/branch and native scoped line coverage
+recorded; Rust branches unavailable. Actual16Intel circuit gates and FP64 fault
+probe pass. StrictDoc180docs776IDs449parents and Sphinx9.1 pass.
+
+Use explicit release/intel-opencl engine-capacitive.exe under the new raw root,
+SHA3dc5e9a0a3640dcbb7b8f4743ae26b10fa956d6b9c72a6162efa963dadc2141c.
+Build-capacitive-final.json binds configured/integrator/linear_dynamic hashes.
+Normal target rebuilt after coverage; mutation target stays separate. Do not
+reuse older binaries or mistake restored mutation source for unmutated rlibs.
+
+NEXT prioritize shared physical model/analysis capability across the frozen
+refusals, especially a bounded VBIC/model-provider reuse assessment and actual
+native integration, or transmission support. Inspect exact primary sources,
+licenses and existing provider interfaces before implementation; no restricted
+RSpice copying or unapproved legacy-runtime migration. Do not spend another
+wake repeating already diagnosed diode stopping, DDT startup/AC or BUG981 audit
+failures. They remain open; numerical representation work needs a sound design,
+not weaker audits, omitted currents or altered original inputs. Preserve the
+completed sensitivity/control foundations and all20 previous agreements.
+
 # Current authoritative checkpoint — bounded DDT and diode diagnosis — 2026-12-02
 
 This section supersedes older NEXT instructions below. Read

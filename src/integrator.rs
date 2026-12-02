@@ -55,13 +55,28 @@ impl<'a> Stepper<'a> {
             rhs.current,
         )?;
         let matrix = &system.matrix;
-        let b = &system.rhs;
+        // Solving for dx avoids manufacturing capacitor current by rounding a
+        // large DC voltage through alpha*Q history at a tiny startup step.
+        // Keep both increment and original absolute equation verification;
+        // the independent element audit remains the final physical gate.
+        // Capacitive bias cancellation is qualified here. Flux/coupled-winding
+        // profiles retain their existing absolute solve; a tiny increment RHS
+        // can otherwise demand a different residual scale for those rows.
+        let use_increment=self.plan.circuit.elements.iter().any(|e|matches!(e,crate::circuit::Element::Capacitor{..}))
+            && !self.plan.circuit.elements.iter().any(|e|matches!(e,crate::circuit::Element::Inductor{..}|crate::circuit::Element::MutualInductance{..}));
+        let increment=if use_increment{crate::linear_dynamic::increment_rhs(self.plan,self.method,old,rhs.previous,rhs.current)?}else{system.rhs.clone()};
+        let b = &increment;
+        let finish=|delta:Vec<f64>|->SimResult<(Vec<f64>,f64)>{
+            verify_csc_solution(matrix,b,&delta)?;
+            let values:Vec<_>=if use_increment{old.iter().zip(delta).map(|(before,change)|before+change).collect()}else{delta};
+            let error=verify_csc_solution(matrix,&system.rhs,&values)?;
+            Ok((values,error))
+        };
         self.solve_calls += 1;
         let key = h.to_bits();
         if let Some(index) = self.cache.iter().position(|(k, _)| *k == key) {
             self.prepared_reuses += 1;
-            let values = self.cache[index].1.solve(b)?;
-            let backward_error = verify_csc_solution(matrix, b, &values)?;
+            let (values,backward_error) = finish(self.cache[index].1.solve(b)?)?;
             tracing::debug!(
                 step_s = h,
                 backward_error,
@@ -82,14 +97,13 @@ impl<'a> Stepper<'a> {
                 }
                 Factors::Sparse(session)
             }
-            Ok(None) => return Ok(solve_csc_verified(matrix, b, self.solver)?.0),
+            Ok(None) => return Ok(finish(solve_csc_verified(matrix, b, self.solver)?.0)?.0),
             Err(error) if error.code == ErrorCode::Unsupported => {
                 // Preparation can be unavailable while direct uncached CSC is
                 // supported. Only its explicit Unsupported permits dense reference work.
                 match self.solver.solve_csc(matrix, b) {
                     Ok(values) => {
-                        verify_csc_solution(matrix, b, &values)?;
-                        return Ok(values);
+                        return Ok(finish(values)?.0);
                     }
                     Err(error) if error.code == ErrorCode::Unsupported => {}
                     Err(error) => return Err(error),
@@ -97,8 +111,7 @@ impl<'a> Stepper<'a> {
                 let dense = matrix.to_dense()?;
                 let Some(session) = self.solver.prepare(&dense)? else {
                     let values = self.solver.solve(&dense, b)?;
-                    verify_csc_solution(matrix, b, &values)?;
-                    return Ok(values);
+                    return Ok(finish(values)?.0);
                 };
                 if session.matrix().n != dense.n || session.matrix().values != dense.values {
                     return Err(SimError::new(
@@ -111,8 +124,7 @@ impl<'a> Stepper<'a> {
             Err(error) => return Err(error),
         };
         self.prepared_factors += 1;
-        let values = factors.solve(b)?;
-        let backward_error = verify_csc_solution(matrix, b, &values)?;
+        let (values,backward_error) = finish(factors.solve(b)?)?;
         self.cache.push_front((key, factors));
         if self.cache.len() > 2 {
             if let Some((evicted, _)) = self.cache.pop_back() {

@@ -19,6 +19,8 @@ public sealed record RequestedOperation(string Id,string Kind,SourceRange Range,
  public ImmutableArray<double> Arguments { get; init; } = [];
  /// <summary>Requested transient reporting start in seconds; the engine still integrates from zero.</summary>
  public double OutputStartS { get; init; }
+ /// <summary>Exact authored reporting subset, solved as accepted integration endpoints; raw responses remain complete.</summary>
+ public ImmutableArray<double> OutputTimePointsS {get;init;}=[];
  /// <summary>Retained root voltage initial conditions handled through a separate temporary public-client bias solve.</summary>
  public ImmutableArray<PreparedNodeInitialCondition> InitialConditions { get; init; } = [];
  /// <summary>Optional startup consistency solve. Temporary constraints are never part of the original transient circuit.</summary>
@@ -119,6 +121,8 @@ public static partial class RequestedAnalysis
   if(voltageTolerance.Error is {} voltageError)return Fail(voltageError.Code,voltageError.Range);
   var timeint=RequestedTimeintPreparation.Prepare(catalog,hasTransient&&control.Directives.All(d=>d.Analysis.Kind=="tran"),abstolCards.Length!=0,limits.TemperatureCelsius,hasTransient);
   if(timeint.Error is {} timeintError)return Fail(timeintError.Code,timeintError.Range);
+  var outputPoints=RequestedOutputPoints.Prepare(catalog,hasTransient&&control.Directives.All(d=>d.Analysis.Kind=="tran"),limits.TemperatureCelsius);
+  if(outputPoints.Error is {} outputError)return Fail(outputError.Code,outputError.Range);
   var nonlinTransient=RequestedNonlinTransientPreparation.Prepare(catalog,hasTransient,limits.TemperatureCelsius);
   if(nonlinTransient.Error is {} nonlinError)return Fail(nonlinError.Code,nonlinError.Range);
   if(timeint.Method is {} namespacedMethod){
@@ -138,7 +142,7 @@ public static partial class RequestedAnalysis
   var permissionEnvironment=ParameterEvaluator.EvaluateAtTemperature(catalog,limits.TemperatureCelsius);
   if(permissionCards.Any(c=>ParameterEvaluator.EvaluateValue(catalog,permissionEnvironment,c.SimplifiedMosPermission!).Value is not (0 or 1)))return Fail("invalid_model_permission",permissionCards[0].Range);
   var handledPhysicalStarts=
-      permissionCards.Select(c=>c.Range.Start).ToImmutableHashSet().Union(temperature.Handled).Union(timeint.Handled).Union(nonlinTransient.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(backendCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
+      permissionCards.Select(c=>c.Range.Start).ToImmutableHashSet().Union(temperature.Handled).Union(timeint.Handled).Union(outputPoints.Handled).Union(nonlinTransient.Handled).Union(excessPhase.Handled).Union(voltageTolerance.Handled).Union(catalog.InitialConditions.Select(ic=>ic.Range.Start)).Concat(methodCards.Concat(abstolCards).Concat(backendCards).Concat(catalog.Cards.Where(c=>!c.ControlConstants.IsEmpty)).Select(c=>c.Range.Start)).ToImmutableHashSet();
   var selected=OperatingPointSelection.SelectRequested(syntax,limits,backend,handledPhysicalStarts);
   if(!selected.Success)return new([],selected.Prepared.Diagnostics);
   var prepared=selected.Prepared;var baseRequest=prepared.Request!;
@@ -292,6 +296,7 @@ public static partial class RequestedAnalysis
       if(!card.Names.IsEmpty&&!usesUic)throw new PreparationFailure("unsupported_transient_uic",card.Range);
       outputStart=values.Length>2?values[2]:0;
       if(outputStart<0||outputStart>values[1])throw new PreparationFailure("invalid_transient_start",card.Range);
+      if(outputPoints.Times.Any(t=>t<outputStart||t>values[1]))throw new PreparationFailure("output_timepoint_outside_window",card.Range);
       var maximumStep=values.Length>3?values[3]:Math.Min(values[0],(values[1]-outputStart)/50);
       if(timeint.MaxStep is {} ceiling)maximumStep=Math.Min(maximumStep,ceiling);
       var transient=TransientSelection.PrepareRequested(syntax,values[1],values[0],maximumStep,maxPoints,limits,backend,selected);
@@ -377,10 +382,11 @@ public static partial class RequestedAnalysis
            Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps)};
       if(!timeint.Fixed)options=RequestedSourceResolution.Prepare(options,transientRequest.Circuit);
       if(timeint.Fixed)options=options with{Adaptive=null};
+      if(!outputPoints.Times.IsEmpty)options=options with{BreakpointsS=outputPoints.Times.ToArray()};
       requests.Add(transientRequest with{Analysis=new TransientConfigured(options)});break;
      default:throw new PreparationFailure("unsupported_requested_analysis:"+card.Kind,card.Range);
     }
-    operations.Add(new(id,card.Kind,card.Range,requests.ToImmutable(),coordinates) { Sensitivity=sensitivity,PoleZero=poleZero,TransferFunction=transfer,CoordinateUnit=unit,NestedDc=nestedDc,Arguments=values.ToImmutableArray(),OutputStartS=outputStart,InitializationRequest=initialization,InitialConditions=initialConditions,UsesUic=usesUic,InductorInitialCurrents=prepared.InductorInitialCurrents,ControlOrigin=directive.Origin });
+    operations.Add(new(id,card.Kind,card.Range,requests.ToImmutable(),coordinates) { Sensitivity=sensitivity,PoleZero=poleZero,TransferFunction=transfer,CoordinateUnit=unit,NestedDc=nestedDc,Arguments=values.ToImmutableArray(),OutputStartS=outputStart,OutputTimePointsS=card.Kind=="tran"?outputPoints.Times:[],InitializationRequest=initialization,InitialConditions=initialConditions,UsesUic=usesUic,InductorInitialCurrents=prepared.InductorInitialCurrents,ControlOrigin=directive.Origin });
    }
   }catch(PreparationFailure e){return Fail(e.Code,e.Range);}
   var observations=selected.Omissions.Where(o=>o.Kind=="extension"&&!control.Directives.Any(d=>d.Analysis.Range==o.Range)||o.Reason=="diode_nbv_inactive_without_bv").ToImmutableArray();

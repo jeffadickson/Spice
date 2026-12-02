@@ -1,0 +1,444 @@
+{
+  "schema_version": 1,
+  "parent_commit": "74561daa35dc680f705fe0b2636e504da75f2bb5",
+  "raw_root": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z",
+  "source_hashes": {
+    "dotnet/Simulator.Client/Requests.cs": "ad32462036ecf927051824e65821f232dbccd67b04182e20419a82eefd0113fa",
+    "dotnet/Simulator.Syntax/OutputTimePointExtraction.cs": "8986916b5365907403d83fe9f77d57e46ecbb26f80b7b86acf5c782653fadda4",
+    "dotnet/Simulator.Syntax/PrimitiveSyntax.cs": "593fe64d7236cd38f02a7275fd6f62c05b89d2c53f9b53d10be97a2868d3a0a8",
+    "dotnet/Simulator.Syntax/DeclarationExtraction.cs": "6d5f01ee5e157e6f5cc0f3a1958806956de5ea7359c42c0c1c54d58cec9009cf",
+    "src/linear_dynamic.rs": "74dc013ab9483a65e807d306520a1140e8424ce7aa34fb8bfbc9d84ccf64392e",
+    "dotnet/Simulator.Frontend/RequestedOutputPoints.cs": "f04cb7b79f45b769626ba30e5ae34ab0d104f6f11cd8525f376ed8ef2fae52c7",
+    "src/configured.rs": "816e904be4971d9650dfb0fb341e2f788c67403a1f1952227c70ba467da30a08",
+    "tests/authored_breakpoints.rs": "a525b9533a6ad0c60dea0f676661b22366539e2d066df242af26f7e62e72dd92",
+    "dotnet/Simulator.Frontend/RequestedAnalysis.cs": "5ba40f7c79aea8adf4b7bfc688611d60fd974a6c1f2d0f9a6f8629137c293326",
+    "dotnet/Simulator.Frontend/RequestedInitialConditions.cs": "59d778df65b67a1ecaf6ec2103f0d65fe96a35a04f0dd18b6df84bc2f62bcc60",
+    "src/integrator.rs": "1064820dbbec87908f1d17fd9a3524b2d66bc1df6ff6410f28d69c6bd8cbb4d0",
+    "dotnet/Simulator.RequestedQualification/QualificationSupport.cs": "badab1046b3e59bf78a4b6418f847367a7b5e8147ceffcdfb3e85e02d31b5b2b",
+    "dotnet/Simulator.RequestedQualification/RequestedCorpus.cs": "4d511678ae80b45781f41c0c10f7edbbabfd1efdb40e617d1e6d4419c9402de6",
+    "dotnet/Simulator.Frontend.Tests/ExplicitOutputPointTests.cs": "e63bffc9e7c2d70772dc3b3026a5988828eb860f951855832154717bd85e0459"
+  },
+  "build": {
+    "source_sha256": {
+      "configured": "816e904be4971d9650dfb0fb341e2f788c67403a1f1952227c70ba467da30a08",
+      "integrator": "1064820dbbec87908f1d17fd9a3524b2d66bc1df6ff6410f28d69c6bd8cbb4d0",
+      "linear_dynamic": "74dc013ab9483a65e807d306520a1140e8424ce7aa34fb8bfbc9d84ccf64392e"
+    },
+    "features": [
+      "intel-opencl"
+    ],
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "engine_sha256": "3dc5e9a0a3640dcbb7b8f4743ae26b10fa956d6b9c72a6162efa963dadc2141c",
+    "source_dirty": true,
+    "profile": "release",
+    "engine": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z/engine-capacitive.exe",
+    "parent_commit": "74561daa35dc680f705fe0b2636e504da75f2bb5"
+  },
+  "requirements": [
+    "REQ-TRANSIENT-EXPLICIT-OUTPUT-001",
+    "REQ-TRANSIENT-CAPACITIVE-INCREMENT-001"
+  ],
+  "new_agreeing_originals": 0,
+  "new_executing_originals": 0,
+  "newly_prepared_originals": 1,
+  "cohort": {
+    "operation_timeout": 1,
+    "all_prior20_retained": true,
+    "physical_audit_failure": 1,
+    "preparation_refused": 22,
+    "total": 50,
+    "elapsed_seconds": 618.187458,
+    "execution_failed": 2,
+    "provenance_valid": true,
+    "summary_sha256": "98367801d9d21ff1f11098d161a22f2e0a6d0eb704099581f18dadfc11464b6b",
+    "remaining": 30,
+    "agreed": 20,
+    "numerical_disagreements": 6,
+    "executed": 26
+  },
+  "tests": {
+    "frontend_full": {
+      "failed": 0,
+      "passed": 1573,
+      "skipped": 62
+    },
+    "intel_routine": {
+      "failed": 0,
+      "passed": 16,
+      "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4"
+    },
+    "property": {
+      "cases": 32,
+      "framework": "FsCheck",
+      "replay": "413,20261203"
+    },
+    "rust_integration": {
+      "linear_startup": 8,
+      "failed": 0,
+      "controlled_charge": 2,
+      "adaptive": 5,
+      "authored": 4
+    },
+    "syntax_full": {
+      "failed": 0,
+      "passed": 662,
+      "skipped": 1
+    },
+    "intel_probe": {
+      "driver": "31.0.101.2141",
+      "checks": "FP64,corrupt value,NaN,shape",
+      "device": "Intel UHD Graphics630",
+      "seed": 18117
+    },
+    "mutation": {
+      "timeout": 0,
+      "scope": "Two selected contracts only; no broad/Stryker score",
+      "baseline": "Fresh owned-package rebuild/all4tests passed",
+      "caught": 2,
+      "tool": "cargo-mutants27.1.0",
+      "tested": 2,
+      "raw": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z/mutations/mutants.out/outcomes.json",
+      "missed": 0,
+      "observer": "Actual mutation usage observation with PID identities, no RAM caps/admission",
+      "unviable": 0,
+      "causes": [
+        "1024event boundary: >to== rejects valid isolated boundary",
+        "TRAP +=to-= caught by absolute-equation verifier on driven RC path before analytical assertion"
+      ]
+    },
+    "rust_library": 64,
+    "client_full": {
+      "failed": 0,
+      "passed": 96,
+      "skipped": 0,
+      "setup": "SPICE_TEST_ROOT and immutable SPICE_TEST_EXECUTABLE; copy E: transport fixture beside matching test assembly",
+      "first_attempt": "48 setup failures,46pass,1skip retained: missing explicit native root and hardcoded fixture output-copy path. Repaired harness and reran, not product failures or passing coverage."
+    },
+    "native_managed": {
+      "scope": "Actual Faer/Intel authored circuit plus original unresolved-failure counterexample; not16original passes",
+      "failed": 0,
+      "passed": 16,
+      "skipped": 0
+    }
+  },
+  "authored_faer_intel_stock_reference": [
+    {
+      "provenance_valid": true,
+      "summary": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z\\native\\3199518f31824cb0a9582f14aa9822b8\\replay\\summary.json",
+      "comparison": {
+        "status": "agreed",
+        "observables": [
+          {
+            "engine_signal": "v(n1)",
+            "native_signal": "v(1)",
+            "unit": "V",
+            "points": 63,
+            "failed": 0,
+            "maximum_absolute_error": 1.7763568394002505E-15,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(V1)",
+            "unit": "A",
+            "points": 63,
+            "failed": 0,
+            "maximum_absolute_error": 1.0755285551056204E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "gaps": [],
+        "excluded_startup_samples": 0,
+        "coordinate_policy": "native_accepted_plus_exact_engine_requested_outputs_v1",
+        "engine_samples_retained": 123,
+        "analytical_reference": null,
+        "agreed": true
+      },
+      "backend": "intel",
+      "input_sha256": "9b8fc718f5e7e989bc4578d33f6eb9e308a04cad0ebc6884fa38a85b32512b73"
+    },
+    {
+      "provenance_valid": true,
+      "summary": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z\\native\\6306b04af08b43638c5b34cf1299f508\\replay\\summary.json",
+      "comparison": {
+        "status": "agreed",
+        "observables": [
+          {
+            "engine_signal": "v(n1)",
+            "native_signal": "v(1)",
+            "unit": "V",
+            "points": 63,
+            "failed": 0,
+            "maximum_absolute_error": 1.7763568394002505E-15,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(V1)",
+            "unit": "A",
+            "points": 63,
+            "failed": 0,
+            "maximum_absolute_error": 1.1622647289044608E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "gaps": [],
+        "excluded_startup_samples": 0,
+        "coordinate_policy": "native_accepted_plus_exact_engine_requested_outputs_v1",
+        "engine_samples_retained": 123,
+        "analytical_reference": null,
+        "agreed": true
+      },
+      "backend": "faer",
+      "input_sha256": "9b8fc718f5e7e989bc4578d33f6eb9e308a04cad0ebc6884fa38a85b32512b73"
+    }
+  ],
+  "timing": {
+    "rspice_original": {
+      "duration_ms": 2016,
+      "passed": true,
+      "analysis": "Transient",
+      "scope": "Helper criteria, not complete strict root/current audit population"
+    },
+    "rspice_authored": {
+      "duration_ms": 295,
+      "passed": true,
+      "analysis": "Transient",
+      "input": "Same authored bytes hash-checked in owned reference-root staging, no upstream modification"
+    },
+    "ours": [
+      {
+        "backend": "intel",
+        "prepare_seconds": 0.0436253,
+        "execute_seconds": 1.1355195,
+        "scope": "One-shot managed preparation and separate native process/solve/transport; not a steady benchmark or speedup claim",
+        "input": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z/native\\authored-4c3f718828c248838ab1023459abb0e5\\authored-output-points.cir",
+        "engine_sha256": "3dc5e9a0a3640dcbb7b8f4743ae26b10fa956d6b9c72a6162efa963dadc2141c"
+      },
+      {
+        "backend": "faer",
+        "prepare_seconds": 0.0110132,
+        "execute_seconds": 0.022855,
+        "scope": "One-shot managed preparation and separate native process/solve/transport; not a steady benchmark or speedup claim",
+        "input": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z/native\\authored-51adf7c0b025469e87c446f8a84ddbc0\\authored-output-points.cir",
+        "engine_sha256": "3dc5e9a0a3640dcbb7b8f4743ae26b10fa956d6b9c72a6162efa963dadc2141c"
+      }
+    ],
+    "speedup_claim": null,
+    "original_rspice_helper": {
+      "exit": 0,
+      "helper_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+      "wall_seconds": 2.6388642
+    },
+    "limits": "One shots with differing helper/IO phases under concurrent work. Helper includes reference/normalization; its build profile not newly verified. Failed original is not a completed execution speedup.",
+    "authored_rspice_staged": {
+      "scope": "Same authored bytes in explicit owned reference-root staging; no upstream corpus input modified; helper includes ngspice/reference/IO not isolated solver time",
+      "wall_seconds": 0.3481385,
+      "exit": 0,
+      "input_sha256": "9b8fc718f5e7e989bc4578d33f6eb9e308a04cad0ebc6884fa38a85b32512b73"
+    },
+    "authored_oracle_and_unavailable_first_helper": {
+      "input_sha256": "9b8fc718f5e7e989bc4578d33f6eb9e308a04cad0ebc6884fa38a85b32512b73",
+      "ngspice": {
+        "scope": "One process including original authored input, RAW and print output",
+        "exit": 0,
+        "wall_seconds": 0.0958088
+      },
+      "rspice_helper": {
+        "scope": "Conformance helper includes reference/normalization/IO, not isolated simulator time; build profile not newly verified",
+        "exit": 0,
+        "wall_seconds": 0.0631988
+      },
+      "input": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z/native\\authored-51adf7c0b025469e87c446f8a84ddbc0\\authored-output-points.cir",
+      "limitation": "Not matched benchmark phases; one shot under contention, no speedup claim"
+    }
+  },
+  "coverage": {
+    "limits": [
+      "Native scoped4-test owned library coverage, vendor/main excluded; branch coverage unavailable",
+      "Managed full/targeted scopes differ; per-line maximum duplicate branch mappings are not path coverage",
+      "No new broad fuzz or Stryker campaign; malformed regressions and32 seeded properties ran"
+    ],
+    "rust": [
+      {
+        "sha256": "816e904be4971d9650dfb0fb341e2f788c67403a1f1952227c70ba467da30a08",
+        "lines": {
+          "count": 454,
+          "covered": 286,
+          "percent": 62.99559471365639
+        },
+        "file": "src/configured.rs"
+      },
+      {
+        "sha256": "1064820dbbec87908f1d17fd9a3524b2d66bc1df6ff6410f28d69c6bd8cbb4d0",
+        "lines": {
+          "count": 90,
+          "covered": 72,
+          "percent": 80
+        },
+        "file": "src/integrator.rs"
+      },
+      {
+        "sha256": "74dc013ab9483a65e807d306520a1140e8424ce7aa34fb8bfbc9d84ccf64392e",
+        "lines": {
+          "count": 64,
+          "covered": 58,
+          "percent": 90.625
+        },
+        "file": "src/linear_dynamic.rs"
+      }
+    ],
+    "managed": [
+      {
+        "scope": "managed-final-coverage",
+        "metrics": [
+          {
+            "covered_lines": 13,
+            "branches": 26,
+            "file": "dotnet/Simulator.Syntax/OutputTimePointExtraction.cs",
+            "covered_branches": 20,
+            "lines": 13
+          },
+          {
+            "covered_lines": 18,
+            "branches": 20,
+            "file": "dotnet/Simulator.Frontend/RequestedOutputPoints.cs",
+            "covered_branches": 20,
+            "lines": 18
+          },
+          {
+            "covered_lines": 43,
+            "branches": 106,
+            "file": "dotnet/Simulator.Frontend/RequestedInitialConditions.cs",
+            "covered_branches": 72,
+            "lines": 53
+          },
+          {
+            "covered_lines": 226,
+            "branches": 592,
+            "file": "dotnet/Simulator.RequestedQualification/QualificationSupport.cs",
+            "covered_branches": 427,
+            "lines": 243
+          }
+        ],
+        "line_rate": 0.8085,
+        "branch_rate": 0.7012
+      },
+      {
+        "scope": "native-cpu-intel-coverage",
+        "metrics": [
+          {
+            "covered_lines": 13,
+            "branches": 26,
+            "file": "dotnet/Simulator.Syntax/OutputTimePointExtraction.cs",
+            "covered_branches": 19,
+            "lines": 13
+          },
+          {
+            "covered_lines": 18,
+            "branches": 20,
+            "file": "dotnet/Simulator.Frontend/RequestedOutputPoints.cs",
+            "covered_branches": 20,
+            "lines": 18
+          },
+          {
+            "covered_lines": 22,
+            "branches": 106,
+            "file": "dotnet/Simulator.Frontend/RequestedInitialConditions.cs",
+            "covered_branches": 13,
+            "lines": 53
+          },
+          {
+            "covered_lines": 190,
+            "branches": 592,
+            "file": "dotnet/Simulator.RequestedQualification/QualificationSupport.cs",
+            "covered_branches": 254,
+            "lines": 243
+          }
+        ],
+        "line_rate": 0.25,
+        "branch_rate": 0.1452
+      },
+      {
+        "scope": "client-final-coverage",
+        "metrics": [
+          {
+            "covered_lines": 0,
+            "branches": 0,
+            "file": "dotnet/Simulator.Syntax/OutputTimePointExtraction.cs",
+            "covered_branches": 0,
+            "lines": 0
+          },
+          {
+            "covered_lines": 0,
+            "branches": 0,
+            "file": "dotnet/Simulator.Frontend/RequestedOutputPoints.cs",
+            "covered_branches": 0,
+            "lines": 0
+          },
+          {
+            "covered_lines": 0,
+            "branches": 0,
+            "file": "dotnet/Simulator.Frontend/RequestedInitialConditions.cs",
+            "covered_branches": 0,
+            "lines": 0
+          },
+          {
+            "covered_lines": 0,
+            "branches": 0,
+            "file": "dotnet/Simulator.RequestedQualification/QualificationSupport.cs",
+            "covered_branches": 0,
+            "lines": 0
+          }
+        ],
+        "line_rate": 0.9043000000000001,
+        "branch_rate": 0.5542
+      }
+    ],
+    "rust_branches": null
+  },
+  "findings": {
+    "flux": "Unconditional increment prototype regressed coupled-coil residual; retain absolute coordinates for L/mutual profiles; original test passes",
+    "review": "Read-only review accepted increment math/provider/cache identity, signed-zero issue fixed; null-sample concern withdrawn after tracing existing ReadManifest validation. No external expert or execution implied.",
+    "steady_bias": "Isolated2V/1F steady witness reproduces old1.4043334318396012e-8A error and passes increment form without relaxed audit",
+    "first_authored_EXP": "Executed but stock trajectory/interpolated-corner comparison failed. Raw retained; not repaired or counted.",
+    "verified_feature": "Separate linear PWL parallel1k/1u RC, exact4 output rows, analytical voltage/current, complete raw and all mapped ngspice observations checked on Faer and actual Intel",
+    "original": "BUG981 prepares but unchanged moving2V/1F storage still fails physical KCL audit:1.0397017951441212e-9A vs1.3905484975952903e-10A; unqualified"
+  },
+  "documentation": {
+    "strictdoc": "0.30.4",
+    "parents": 449,
+    "sphinx": "9.1.0",
+    "documents": 180,
+    "unique_ids": 776,
+    "status": "passed"
+  },
+  "reproduction": {
+    "mutation_script": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z/run-mutations.ps1",
+    "backend": "faer",
+    "admission_seconds": 900,
+    "required_native_environment": "SPICE_CORPUS_ENGINE,SPICE_CORPUS_NGSPICE,SPICE_REQUESTED_ARTIFACTS,SPICE_OUTPUT_POINTS_DECK; actual GPU adds trustedSPICE_INTEL_HOST/E: caches",
+    "corpus": "E:/Artifacts/RSpice-inspection-20261108T032637Z/source",
+    "max_points": 100000,
+    "coverage_settings": "E:/Artifacts/Spice-linear-sensitivity-20261202T001257Z/coverage-final.runsettings",
+    "oracle": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+    "inventory": "compat/ngspice/blocked-fifty-20261130-inventory.json",
+    "ordinary_target": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "engine": "E:\\Artifacts\\Spice-explicit-breakpoints-20261202T021738Z/engine-capacitive.exe",
+    "native_tests": "authored_breakpoints",
+    "managed_tests": "ExplicitOutputPointTests",
+    "antlr": "E:/Artifacts/Spice-model-binning-20261130T193912Z/mutation-source/.tools/antlr/antlr-4.13.1-complete.jar"
+  },
+  "limitations": [
+    "Zero new agreeing/executing original decks;30remain.",
+    "Original moving biased1F storage requires further representation/current-audit work; bounds and samples unchanged.",
+    "ERROPTION,TIMEINT breakpoint syntax,cadence and broader output namespaces unsupported.",
+    "No fullSPICE,production,Linux or whole-corpus GPU qualification.",
+    "Verified authored circuit is not one of original50.",
+    "Client fixture copy still assumes default output paths; explicit E: harness workaround retained for follow-up."
+  ]
+}

@@ -85,6 +85,8 @@ public sealed record ScopedCard(int ScopeId,string Kind,SourceRange Range)
     public SourceSyntax? TransientVntolOption { get; init; }
     /// <summary>Whole recognized TIMEINT card, without the namespace marker; values remain unevaluated.</summary>
     public ImmutableArray<ParameterSyntax> TimeintOptions { get; init; } = [];
+    /// <summary>Whole generated OUTPUT OUTPUTTIMEPOINTS comma list; integration and reporting admission remain separate.</summary>
+    public ImmutableArray<SourceSyntax> OutputTimePoints {get;init;}=[];
     /// <summary>Whole generated NONLIN-TRAN namespace assignments; numerical admission remains separate.</summary>
     public ImmutableArray<ParameterSyntax> NonlinTransientOptions {get;init;}=[];
     /// <summary>Whole literal LINSOL TYPE=KLU preference. The selected request backend remains authoritative and any override must be reported.</summary>

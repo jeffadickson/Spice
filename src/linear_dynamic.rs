@@ -70,3 +70,20 @@ pub fn assemble(
     }
     Ok(LinearStepSystem { matrix, rhs })
 }
+
+/// RHS for the algebraically identical increment equation A*dx=b-A*x_old.
+/// Assemble it from source/conduction residuals instead of subtracting large
+/// alpha*Q*x_old histories. Call only after `assemble` validates the inputs.
+pub(crate) fn increment_rhs(plan:&CompiledCircuit,method:Method,previous:&[f64],previous_rhs:&[f64],current_rhs:&[f64])->SimResult<Vec<f64>> {
+    let n=plan.unknown_count();let mut conduction=vec![0.;n];let mut dynamic=vec![false;n];
+    for(row,column,value)in plan.conductance_sparse().entries(){conduction[row]+=value*previous[column];}
+    for(row,_,value)in plan.charge_sparse().entries(){dynamic[row]|=value!=0.;}
+    let mut result=Vec::with_capacity(n);
+    for row in 0..n {
+        let mut value=current_rhs[row]-conduction[row];
+        if method==Method::Trapezoidal&&dynamic[row]{value+=previous_rhs[row]-conduction[row];}
+        if !value.is_finite(){return Err(SimError::invalid("linear dynamic increment overflow"));}
+        result.push(value);
+    }
+    Ok(result)
+}

@@ -1,0 +1,60 @@
+[DOCUMENT]
+TITLE: Draft explicit transient output scheduling
+
+[REQUIREMENT]
+UID: REQ-TRANSIENT-EXPLICIT-OUTPUT-001
+STATUS: Draft
+TITLE: Exact authored output endpoints with complete raw history
+STATEMENT: >>>
+The bounded root transient OUTPUT OUTPUTTIMEPOINTS profile shall evaluate a
+whole generated comma list into at most 1024 finite strictly increasing times
+within each requested reporting window. Unknown companions, unsupported scopes,
+duplicate cards, invalid values and exhausted budgets shall refuse atomically.
+The native solver shall accept these times as event endpoints while preserving
+source events, adaptive integration and existing method/work/step ceilings.
+Reporting shall select exact retained rows without interpolation or mutation of
+raw history, and shall fail on missing/duplicate rows or malformed raw grids.
+Qualification shall check every mapped original raw-grid observable plus the
+explicit outputs, without oracle extrapolation or relaxed numerical bounds.
+<<<
+COMMENT: >>>
+Inferred bounded requirement, not full Xyce output compatibility. See
+docs/explicit-output-points-plan.md; implementation: OutputTimePointExtraction,
+RequestedOutputPoints, RequestedInitialConditions, configured.rs and
+QualificationSupport. Tests: ExplicitOutputPointTests and authored_breakpoints.
+BUG_981 reaches an unresolved physical KCL audit failure on its biased 1F
+capacitor. The authored normal RC is separate evidence and earns no original
+gain. OUTPUT cadence, ERROPTION and arbitrary option packages remain open.
+Evidence: evidence/explicit-output-points-20261202.json.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-TRANSIENT-CAPACITIVE-INCREMENT-001
+STATUS: Draft
+TITLE: Bounded capacitive bias cancellation reduction
+STATEMENT: >>>
+The qualified capacitor-containing linear transient profile without inductors
+or mutual inductance shall solve the existing dynamic matrix in increment
+coordinates using source/conduction residuals, avoiding cancellation of large
+DC charge-history terms. It shall verify both increment and reconstructed
+absolute equations, retain provider/cache identity and all independent physical
+audits, and preserve the existing absolute formulation for flux profiles.
+No audit tolerance or physical comparison bound shall be weakened to admit an
+otherwise failing biased storage case.
+<<<
+COMMENT: >>>
+Inferred finite numerical safeguard, not a universal roundoff guarantee.
+BE uses r_new-G*x_old; TRAP dynamic rows additionally use r_old-G*x_old.
+Algebraic rows use only the first residual. Implementation: linear_dynamic.rs
+and integrator.rs. The isolated biased steady 2V/1F witness fails the old
+physical audit at 1.4043e-8A and passes with increments. Moving biased storage
+still reaches a distinct representational/audit limit, which remains open.
+Verification: authored_breakpoints, existing linear_trapezoidal_startup and
+native factor/provider tests. Evidence: evidence/explicit-output-points-20261202.json.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001

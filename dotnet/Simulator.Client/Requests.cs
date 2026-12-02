@@ -169,6 +169,9 @@ public sealed record TransientConfiguration(double StopS, double MaxStepS, int M
     /// non-increasing/oversized grids and steps above MaxStepS are refused.
     /// This is explicit physics replay, not adaptive-controller qualification.</summary>
     public double[]? AcceptedTimesS { get; init; }
+    /// <summary>Finite strictly increasing authored event times in seconds (at most 1024), within zero..StopS. They add exact accepted endpoints without replacing adaptive control or raw samples.</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public double[]? BreakpointsS {get;init;}
 }
 /// <summary>Step-doubling tolerances in relative, volts and amperes, with minimum seconds and attempt budget.
 /// CurrentRelative optionally separates derivative-current accuracy from voltage-state accuracy; null retains Relative.</summary>

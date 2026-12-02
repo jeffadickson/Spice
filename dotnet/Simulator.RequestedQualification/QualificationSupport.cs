@@ -196,7 +196,10 @@ public static class RequestedComparison
     var m=operation.Kind=="tran"?response.ReadManifest():RequestedAnalysis.ReportedManifest(operation,response);var request=operation.Requests[i];
     if(m.CaseId!=request.CaseId||!BackendIdentityMatches(request.Backend,m.Backend)||m.Signals.Select(s=>s.Id).Distinct(StringComparer.Ordinal).Count()!=m.Signals.Length)throw new InvalidDataException("engine_identity_gap");
     if(m.Samples.Any(s=>s is null||s.Values is null||s.Values.Length!=m.Signals.Length)||m.AcSamples.Any(s=>s is null||s.Values is null||s.Values.Length!=m.Signals.Length))throw new InvalidDataException("engine_sample_shape_gap");
-    if(m.Samples.Any(s=>!double.IsFinite(s.TimeS)||s.Values.Any(v=>!double.IsFinite(v)))||m.AcSamples.Any(s=>!double.IsFinite(s.FrequencyHz)||s.Values.Any(v=>!double.IsFinite(v.Real)||!double.IsFinite(v.Imag))))throw new InvalidDataException("nonfinite_engine_samples");return m;
+    if(m.Samples.Any(s=>!double.IsFinite(s.TimeS)||s.Values.Any(v=>!double.IsFinite(v)))||m.AcSamples.Any(s=>!double.IsFinite(s.FrequencyHz)||s.Values.Any(v=>!double.IsFinite(v.Real)||!double.IsFinite(v.Imag))))throw new InvalidDataException("nonfinite_engine_samples");
+    if(operation.Kind=="tran"&&!operation.OutputTimePointsS.IsEmpty)
+        RequestedAnalysis.ReportedManifest(operation,response); // independently require every exact authored endpoint after shape validation
+    return m;
    }).ToArray();
    var expectedPlot=operation.Kind switch{"op"=>"Operating Point","dc"=>"DC transfer characteristic","ac"=>"AC Analysis","tran"=>"Transient Analysis",_=>""};
    if(native.PlotName!=expectedPlot)throw new InvalidDataException("native_plot_identity_gap");
@@ -270,11 +273,28 @@ public static class RequestedComparison
      var error=System.Numerics.Complex.Abs(new(expected.Real-actual.Real,expected.Imag-actual.Imag));var scale=System.Numerics.Complex.Abs(new(expected.Real,expected.Imag));var bound=absolute+signalRelative*scale;
      if(!double.IsFinite(error)||!double.IsFinite(bound))throw new InvalidDataException("nonfinite_comparison");if(error>bound)failed++;maximum=Math.Max(maximum,error);
     }
-    comparisons.Add(new(mapping.Engine,mapping.Native,mapping.Unit,comparedCount,failed,maximum,absolute,signalRelative));
+    // Keep every historical native-coordinate check above, then additionally
+    // qualify the explicitly requested outputs. Engine rows must be exact;
+    // only the external oracle may be bracketed, with no extrapolation.
+    if(operation.Kind=="tran")foreach(var time in operation.OutputTimePointsS){
+     var sample=manifests[0].Samples.Single(s=>s.TimeS==time);
+     var index=Array.BinarySearch(axis,time);double expected;
+     if(index>=0)expected=native.Points[index][column[0]].Real;
+     else{
+      var upper=~index;if(upper==0||upper>=axis.Length)throw new InvalidDataException("requested_output_oracle_bracket_missing");
+      var fraction=(time-axis[upper-1])/(axis[upper]-axis[upper-1]);
+      var left=native.Points[upper-1][column[0]].Real;var right=native.Points[upper][column[0]].Real;
+      expected=left+fraction*(right-left);
+     }
+     var error=Math.Abs(expected-sample.Values[columns[0]]);var bound=absolute+signalRelative*Math.Abs(expected);
+     if(!double.IsFinite(error)||!double.IsFinite(bound))throw new InvalidDataException("nonfinite_comparison");
+     if(error>bound)failed++;maximum=Math.Max(maximum,error);
+    }
+    comparisons.Add(new(mapping.Engine,mapping.Native,mapping.Unit,comparedCount+(operation.Kind=="tran"?operation.OutputTimePointsS.Length:0),failed,maximum,absolute,signalRelative));
    }
    if(mappings.Count==0)gaps.Add("no_root_observables");
    var result=new ComparisonResult(gaps.Count>0?"observable_gap":comparisons.Any(c=>c.Failed>0)?"numerical_disagreement":"agreed",comparisons.ToImmutable(),gaps.ToImmutable()){
-    ExcludedStartupSamples=startupOffset,CoordinatePolicy=operation.Kind=="tran"?"native_accepted_times_engine_linear_interpolation_v2":"original_requested_coordinates_v1",
+    ExcludedStartupSamples=startupOffset,CoordinatePolicy=operation.Kind=="tran"?operation.OutputTimePointsS.IsEmpty?"native_accepted_times_engine_linear_interpolation_v2":"native_accepted_plus_exact_engine_requested_outputs_v1":"original_requested_coordinates_v1",
     EngineSamplesRetained=operation.Kind=="tran"?manifests[0].Samples.Length:null};
    if(expandedSha256!=null&&operation.Kind=="tran"&&!operation.UsesUic&&operation.OutputStartS==0&&operation.ControlOrigin==null)
     result=result with{AnalyticalReference=MemorylessReference.Compare(expandedSha256,result,manifests[0],native)};

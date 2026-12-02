@@ -211,6 +211,7 @@ internal sealed class DeclarationExtraction
                 && directiveParameters[1].assignment()?.referenceName()?.GetText().Equals("newexcessphase",StringComparison.OrdinalIgnoreCase)==true
                 && directiveParameters[1].assignment()?.value()?.GetText() is "0" or "1",
             TimeintOptions = timeint ? directiveParameters.Skip(1).Select(p=>Parameter(p.assignment())).ToImmutableArray() : [],
+            OutputTimePoints=optionCard?OutputTimePointExtraction.Extract(directiveParameters,Capture):[],
             NonlinTransientOptions=nonlinTransient ? directiveParameters.Skip(1).Select(p=>Parameter(p.assignment())).ToImmutableArray() : [],
             LinearSolverPreference = optionCard && directiveParameters.Length==2
                 && directiveParameters[0].value()?.identifier()?.GetText().Equals("linsol",StringComparison.OrdinalIgnoreCase)==true

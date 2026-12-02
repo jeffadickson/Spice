@@ -54,6 +54,10 @@ pub struct TransientConfig {
     /// source-corner steps may silently change this caller-owned sequence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepted_times_s: Option<Vec<f64>>,
+    /// Authored event endpoints in seconds. They add integration stops without
+    /// replacing adaptive work, method policy, source events or raw samples.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breakpoints_s: Vec<f64>,
     /// Opt into SPICE-style BE history establishment for linear storage
     /// circuits requested with TRAP. False preserves the pure linear method.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -79,6 +83,7 @@ impl Default for TransientConfig {
             sources: Vec::new(),
             adaptive: None,
             accepted_times_s: None,
+            breakpoints_s: Vec::new(),
             linear_trapezoidal_restarts: false,
             retain_adaptive_midpoints: false,
         }
@@ -119,6 +124,11 @@ impl TransientConfig {
         if let Some(options) = &self.adaptive {
             options.validate(self.max_step_s)?;
         }
+        if self.breakpoints_s.len()>1024
+            || self.breakpoints_s.iter().any(|t|!t.is_finite()||*t<0.||*t>self.stop_s)
+            || self.breakpoints_s.windows(2).any(|p|p[1]<=p[0]) {
+            return Err(SimError::invalid("invalid authored breakpoints or event budget"));
+        }
         if let Some(times) = &self.accepted_times_s {
             let roundoff = 32. * f64::EPSILON * self.stop_s;
             if self.adaptive.is_some() || times.len() < 2
@@ -128,6 +138,11 @@ impl TransientConfig {
                 || times.windows(2).any(|p| p[1] <= p[0] || p[1]-p[0] > self.max_step_s+roundoff)
             {
                 return Err(SimError::invalid("invalid accepted time grid or conflicting adaptive control"));
+            }
+            // Both signed zeros denote the already required initial endpoint;
+            // total_cmp intentionally distinguishes them, physical time does not.
+            if self.breakpoints_s.iter().filter(|event|**event!=0.).any(|event|times.binary_search_by(|t|t.total_cmp(event)).is_err()) {
+                return Err(SimError::invalid("accepted time grid omits an authored breakpoint"));
             }
         }
         Ok(())
@@ -430,7 +445,15 @@ pub fn run_observed(
         }
         // Prefer the authored corner over a roundoff-adjacent grid point, but
         // never merge two source corners or advance beyond the requested stop.
-        let breakpoint = sources.next_breakpoint(time, if options.accepted_times_s.is_some() {next} else {(next+endpoint_roundoff).min(options.stop_s)});
+        let horizon=if options.accepted_times_s.is_some() {next} else {(next+endpoint_roundoff).min(options.stop_s)};
+        let source_event=sources.next_breakpoint(time,horizon);
+        // The validated list is bounded and ordered. Source and authored
+        // events share the same acceptance/restart path; neither may hide the
+        // other, even when a grid endpoint is one rounding unit away.
+        let authored_event=options.breakpoints_s.iter().copied().find(|t|*t>time&&*t<=horizon);
+        let breakpoint=match(source_event,authored_event){
+            (Some(a),Some(b))=>Some(a.min(b)),(Some(a),None)|(None,Some(a))=>Some(a),(None,None)=>None
+        };
         if let Some(event) = breakpoint {
             next = event;
         }

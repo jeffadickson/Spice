@@ -54,7 +54,20 @@ public static partial class RequestedAnalysis
  /// <summary>Returns an explicit reporting-window view, while the response retains every raw engine sample from zero. No resampling or synthetic TSTART point is introduced.</summary>
  public static ResultManifest ReportedManifest(RequestedOperation operation,SimulationResponse response){
   ArgumentNullException.ThrowIfNull(operation);ArgumentNullException.ThrowIfNull(response);var manifest=response.ReadManifest();
-  if(operation.Kind!="tran"||operation.OutputStartS==0)return manifest;
+  if(operation.Kind!="tran")return manifest;
+  if(!operation.OutputTimePointsS.IsEmpty){
+   if(manifest.Samples.Any(s=>!double.IsFinite(s.TimeS)||s.Values.Any(v=>!double.IsFinite(v)))||
+       manifest.Samples.Zip(manifest.Samples.Skip(1),(a,b)=>b.TimeS<=a.TimeS).Any(invalid=>invalid))
+    throw new InvalidDataException("invalid_raw_requested_output_grid");
+   // Exact equality is intentional: the native event scheduler must have
+   // accepted the authored floating-point endpoint. Never manufacture a row.
+   var selected=operation.OutputTimePointsS.Select(time=>{
+    var rows=manifest.Samples.Where(s=>s.TimeS==time).ToArray();
+    if(rows.Length!=1)throw new InvalidDataException("missing_or_duplicate_requested_output_point");return rows[0];
+   }).ToArray();
+   return manifest with{Samples=selected};
+  }
+  if(operation.OutputStartS==0)return manifest;
   var samples=manifest.Samples.Where(s=>s.TimeS>=operation.OutputStartS).ToArray();if(samples.Length==0)throw new InvalidDataException("empty_requested_reporting_window");return manifest with{Samples=samples};
  }
 }
