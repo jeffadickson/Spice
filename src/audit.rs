@@ -7,6 +7,8 @@ use serde::Serialize;
 mod ac_checks;
 #[path = "audit_configured.rs"]
 mod configured_checks;
+#[path = "audit_precision.rs"]
+mod precision;
 pub use ac_checks::ac;
 pub use configured_checks::configured_step;
 pub(crate) use configured_checks::configured_step_with_lines;
@@ -621,6 +623,7 @@ fn backward_euler_step_with_lines(
         None,
         Some((previous, step_s)), line_currents,
     )?);
+    precision::apply(circuit,previous,state,state,step_s,false,&currents,&mut checks)?;
     if nonlinear_storage {
         checks.push(Check::not_checked(
             "be_energy_balance",
@@ -684,6 +687,11 @@ impl AuditReport {
     /// Retain the worst normalized discrepancy per identifier across a waveform.
     /// Space is bounded by circuit size rather than sample count.
     pub fn merge_worst(&mut self, other: Self) {
+        // A later point cannot erase an earlier unavailable physical claim;
+        // an actual failure always dominates either unavailable or passed data.
+        fn priority(status: CheckStatus) -> u8 {
+            match status {CheckStatus::Passed=>0,CheckStatus::NotChecked=>1,CheckStatus::Failed=>2}
+        }
         fn severity(c: &Check) -> f64 {
             if c.status == CheckStatus::Failed && (c.discrepancy.is_none() || c.tolerance.is_none())
             {
@@ -696,7 +704,9 @@ impl AuditReport {
         }
         for check in other.checks {
             if let Some(existing) = self.checks.iter_mut().find(|c| c.id == check.id) {
-                if severity(&check) > severity(existing) {
+                if priority(check.status)>priority(existing.status)
+                    || (priority(check.status)==priority(existing.status)
+                        && severity(&check)>severity(existing)) {
                     *existing = check;
                 }
             } else {

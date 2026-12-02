@@ -305,6 +305,18 @@ pub fn run_with_registry(
             ),
         ));
     }
+    let representation_limited=consistency.checks.iter().filter(|check|
+        check.status==crate::audit::CheckStatus::NotChecked
+            && check.reason.as_deref().is_some_and(|reason|reason.contains("linear RC endpoint representation"))).count();
+    if representation_limited>0 {
+        // Completion/reference agreement is separate from verification of every
+        // accepted KCL interval. The per-ID unavailable evidence remains in the
+        // consistency report even if a later interval passes.
+        diagnostics.push(crate::topology::Diagnostic {
+            code:"physical_audit_representation_limited",severity:"warning",subject:"linear_rc_kcl".into(),
+            message:format!("{representation_limited} KCL identities retain representation-limited accepted intervals; inspect finite discrepancies, unchanged bounds and reasons in consistency checks; successful execution does not establish those checks passed"),
+        });
+    }
     tracing::debug!(
         checks = consistency.checks.len(),
         "physical_audit_completed"

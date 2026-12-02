@@ -1,0 +1,77 @@
+{
+  "scope": "Unchanged original RC execution repaired, strict reference disagreement retained",
+  "records": [
+    {
+      "backend": "faer",
+      "summary": "E:/Artifacts/Spice-capacitive-audit-20261202T125020Z/original-faer/summary.json",
+      "sha256": "dc0fe8b9ab4a7f3c4f3b29a89d53f4550c231cb652db38885a55c04c9cd3b6ee",
+      "source_count": 268,
+      "independent_rehash_mismatches": 0,
+      "provenance_valid": true,
+      "elapsed_seconds": 2.0637634,
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "native_agreed": false,
+      "samples": 159,
+      "precision_not_checked": 2,
+      "native_grid_points": 59,
+      "comparison_points": 63,
+      "coordinate_policy": "native_accepted_plus_exact_engine_requested_outputs_v1",
+      "analytical": "See parent-analytic-rc-v2.json; no original-default agreement gain"
+    },
+    {
+      "backend": "intel",
+      "summary": "E:/Artifacts/Spice-capacitive-audit-20261202T125020Z/original-intel/summary.json",
+      "sha256": "5edc1f801225564a913ff7089f5c862e16ee526651050582f51b366392bee194",
+      "source_count": 268,
+      "independent_rehash_mismatches": 0,
+      "provenance_valid": true,
+      "elapsed_seconds": 9.0352265,
+      "status": "requested_executed_not_fully_qualified",
+      "executed": true,
+      "native_agreed": false,
+      "samples": 159,
+      "precision_not_checked": 2,
+      "native_grid_points": 59,
+      "comparison_points": 63,
+      "coordinate_policy": "native_accepted_plus_exact_engine_requested_outputs_v1",
+      "analytical": "See parent-analytic-rc-v2.json; no original-default agreement gain"
+    }
+  ],
+  "analytical_reference": {
+    "scope": "Closed-form ideal RC diagnostic at every returned original-deck sample; no original-default agreement gain",
+    "results": [
+      {
+        "backend": "faer",
+        "samples": 159,
+        "checks": 795,
+        "failures": 0,
+        "maximum_voltage_error_V": 7.454910524451464E-07,
+        "maximum_current_error_A": 7.454910520010571E-07,
+        "precision_not_checked": 2
+      },
+      {
+        "backend": "intel",
+        "samples": 159,
+        "checks": 795,
+        "failures": 0,
+        "maximum_voltage_error_V": 7.454908894644063E-07,
+        "maximum_current_error_A": 7.454908894644063E-07,
+        "precision_not_checked": 2
+      }
+    ],
+    "bounds": "Unchanged cohort voltage1e-6/current1e-9 absolute plus1e-4 relative",
+    "limitations": "Finite double-precision analytic evaluation, not a global integration-error proof; precision-limited KCL remains explicitly unavailable."
+  },
+  "analytical_helper": {
+    "positive": "Faer+Intel159samples each,1590scalarchecks0fail",
+    "negative": "Wrong capacitance rejected with structured invalid_reference_input exit2, no result published",
+    "helper_sha256": "1f73595e8793dd508e3ce7d41d9c53d070890d1d6a52fa377fbde0b3f52c2383",
+    "coverage": "Not measured for this standalone numerical verification helper; existing Coverlet project scope excludes it and standalone coverage CLI unavailable",
+    "prior_setups": "PowerShell overload error and initially missing InvalidDataException catch retained as invalid/setup-only; corrected typed C# reference is authoritative"
+  },
+  "interpolation_diagnostic": "E:/Artifacts/Spice-capacitive-audit-20261202T125020Z/reference-source-interpolation-diagnostic.json",
+  "new_execution_gain": 1,
+  "new_original_agreement_gain": 0,
+  "limits": "Source-authored requested observation times are missing from native accepted grid; synthetic interpolation values are not exact native evaluations. No tolerance or input change counted."
+}

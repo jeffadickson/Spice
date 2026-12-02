@@ -168,6 +168,7 @@ pub(crate) fn configured_step_with_lines(
     checks.extend(kcl_checks_with_lines(
         &effective, &mid, &currents, options, None, None, line_currents,
     )?);
+    precision::apply(&effective,&previous.values,&state.values,&mid,h,true,&currents,&mut checks)?;
     if line_currents.is_some(){checks.push(Check::not_checked("trap_energy_balance","J","distributed line stored-energy audit unavailable; KCL and constitutive currents checked"));} else {checks.push(Check::measured(
         "trap_energy_balance",
         energy,

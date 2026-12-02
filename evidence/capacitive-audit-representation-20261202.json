@@ -1,0 +1,208 @@
+{
+  "status": "execution_repaired_explicit_precision_unavailability_reference_agreement_open",
+  "source_head": "00c2ad673fdb2ba79fb568145e02fc231e54f49e",
+  "source_state": "Dirty bounded audit slice; exact candidate source hashes retained",
+  "source_hashes": [
+    {
+      "sha256": "2983d9b9e763616e75777c829d71f1d63f3c0f751b3dccec31de5950dac532ac",
+      "path": "src/audit.rs"
+    },
+    {
+      "sha256": "9131070d053c096bba8dfce246a0c6d38833b1b9a65d1dac8c7e01f4a29d277b",
+      "path": "src/audit_configured.rs"
+    },
+    {
+      "sha256": "11dc75ac7c9923418c610957ae4d81fcf7cff313baccb2b25b2c4d80e25a2071",
+      "path": "src/audit_precision.rs"
+    },
+    {
+      "sha256": "fea6669bc004bb849819d08b2493ee522d17b0874271d1bc3896c26cf0782b5d",
+      "path": "src/api.rs"
+    },
+    {
+      "sha256": "86faab6145e0b702e08fadfb4e4461e262644604f7feacb7d7f3fd076bea3e51",
+      "path": "tests/capacitive_precision.rs"
+    }
+  ],
+  "raw_root": "E:/Artifacts/Spice-capacitive-audit-20261202T125020Z",
+  "causal_raw": "E:/Artifacts/Spice-bug981-diagnostic-20261202T122626Z",
+  "engine": {
+    "sha256": "f608e995854d5be4101fe904ffb5bc320a28241d8c86ddc1bafc6bab6eb4a2b6",
+    "path": "E:\\Artifacts\\Spice-capacitive-audit-20261202T125020Z\\engine-qualified\\circuit-simulator.exe",
+    "profile": "Dev unoptimized Rust; separate Release Intel module"
+  },
+  "original": {
+    "intel": {
+      "executed": true,
+      "elapsed_seconds": 9.0352,
+      "summary": "original-intel/summary.json",
+      "native_agreed": false
+    },
+    "new_agreeing_originals": 0,
+    "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+    "retained_precision_limited_kcl_identities": 2,
+    "scope": "Selected unchanged original only; no new full50 count inferred",
+    "faer": {
+      "executed": true,
+      "elapsed_seconds": 2.0638,
+      "summary": "original-faer/summary.json",
+      "native_agreed": false
+    }
+  },
+  "contract": {
+    "aggregation": "Failed > NotChecked > Passed per identity; physical_audit_representation_limited API warning retained",
+    "exclusions": "No integration, source libm, nonlinear model or global accuracy bound; no compensated state rewrite",
+    "profile": "Only independent-source linear RC circuits and capacitor-incident KCL",
+    "ground": "Reference0 is exact, with no invented voltage uncertainty",
+    "overflow": "Unavailable finite bound is Unsupported, never an infinite allowance; actual nonfinite checks remain failed",
+    "classification": "Inside unchanged T: Passed; beyond outward T+U: Failed; overlap: NotChecked retaining finite discrepancy, tolerance and reason",
+    "envelope": "Finite nearest-rounding cells plus owned current formation, midpoint arithmetic and KCL reduction; model coefficients and accepted h fixed"
+  },
+  "tests": {
+    "causal_red": {
+      "failed": 2,
+      "log": "red-temporal.log",
+      "passed": 1
+    },
+    "qualified": {
+      "skipped": 0,
+      "passed": 10,
+      "log": "green-final-contracts.log",
+      "scope": "BE/TR biased, zero-offset and corrupt-current cases; fault above U; public JSON and temporal warning; invalid time/overflow; actual Intel"
+    },
+    "client": {
+      "skipped": 0,
+      "passed": 101,
+      "log": "client.log",
+      "assembly": "Unchanged managed test assembly with explicit fresh candidate engine"
+    },
+    "intel": {
+      "probe": "E:/Artifacts/Spice-parallel-Intel-e901005abef94ef9a608023e5a301549",
+      "passed": 16,
+      "summary": "E:/Artifacts/Spice-intel-circuit-tests-840c2088e3b34fb5b3ad4f3472a372a0/summary.json",
+      "device": "Intel UHD Graphics630"
+    },
+    "existing_refinement": {
+      "passed": 6,
+      "log": "green-expanded.log"
+    },
+    "public_diagnostic_red": {
+      "failed": 1,
+      "log": "red-public-diagnostic-qualified.log"
+    },
+    "property": {
+      "cases": 96,
+      "seed": 202612020981,
+      "framework": "Proptest"
+    },
+    "root_library": {
+      "ignored": 2,
+      "ignored_reason": "Pre-existing explicit LTRA diagnostics",
+      "passed": 76,
+      "log": "green-expanded.log"
+    }
+  },
+  "coverage": {
+    "branches": null,
+    "raw": "coverage/summary.json",
+    "scope": "Canonical LLVM owned-library file summaries exercised by10 qualified fixtures. Shared files have partial scope; other tests, vendor and main excluded.",
+    "files": [
+      {
+        "sha256": "fea6669bc004bb849819d08b2493ee522d17b0874271d1bc3896c26cf0782b5d",
+        "lines": {
+          "count": 437,
+          "covered": 148,
+          "percent": 33.86727688787185
+        },
+        "file": "src/api.rs"
+      },
+      {
+        "sha256": "2983d9b9e763616e75777c829d71f1d63f3c0f751b3dccec31de5950dac532ac",
+        "lines": {
+          "count": 665,
+          "covered": 256,
+          "percent": 38.496240601503764
+        },
+        "file": "src/audit.rs"
+      },
+      {
+        "sha256": "9131070d053c096bba8dfce246a0c6d38833b1b9a65d1dac8c7e01f4a29d277b",
+        "lines": {
+          "count": 190,
+          "covered": 108,
+          "percent": 56.84210526315789
+        },
+        "file": "src/audit_configured.rs"
+      },
+      {
+        "sha256": "11dc75ac7c9923418c610957ae4d81fcf7cff313baccb2b25b2c4d80e25a2071",
+        "lines": {
+          "count": 208,
+          "covered": 191,
+          "percent": 91.82692307692307
+        },
+        "file": "src/audit_precision.rs"
+      }
+    ]
+  },
+  "mutation": {
+    "selected": 2,
+    "survived": 0,
+    "tool": "cargo-mutants27.1.0",
+    "raw": "mutation-qualified-v2/mutants.out",
+    "launcher": "run-mutations-v2.ps1",
+    "caught": 2,
+    "observer": "mutation-observer-v2",
+    "baseline": "68sbuild+9stest",
+    "causality": "Specific biased NotChecked and above-envelope Failed assertions detect intended mutations",
+    "setup_failure": "Initial selection regex matched0 and executed0; retained separately and excluded",
+    "scope": "CPU-only uncertainty division scaling and beyond-envelope failure inequality"
+  },
+  "documentation": {
+    "sphinx": {
+      "status": "warnings_as_errors_passed",
+      "python": "3.13.15",
+      "xml_members": 663,
+      "raw": "sphinx/verification.json",
+      "version": "9.1.0"
+    },
+    "strictdoc": {
+      "documents": 188,
+      "ids": 804,
+      "raw": "strictdoc.json",
+      "version": "0.30.4",
+      "parents": 458
+    }
+  },
+  "reviews": [
+    {
+      "status": "No important findings",
+      "path": "E:/Artifacts/Spice-bug981-audit-contract-review-20261202/final-review.md",
+      "executed": "No edits, builds, test reruns or formal proof",
+      "scope": "Independent mathematical source review"
+    },
+    {
+      "finding": "Dedicated trapezoidal fixture gap resolved by final biased, zero-offset and corrupt-current scenarios",
+      "path": "E:\\Artifacts\\Spice-capacitive-audit-20261202T125020Z\\fresh-contract-consumer-review.txt",
+      "executed": "Source inspection only",
+      "scope": "Fresh contract and consumer review"
+    }
+  ],
+  "reference_diagnostic": {
+    "native_source_analytic_max_error": 1.7763568394002505E-15,
+    "forced_1ms_analytic": 2.0,
+    "native_points": 59,
+    "path": "reference-source-interpolation-diagnostic.json",
+    "forced_1ms_interpolated": 2.0994018795155123,
+    "scope": "Actual native accepted values against independent EXP law; original, numerical bounds and comparison unchanged"
+  },
+  "limitations": [
+    "KCL overlap retains NotChecked with finite measured metrics. Completion/reference agreement does not establish those checks passed.",
+    "Other device families retain their prior strict audit behavior.",
+    "General fuzzing, OOM, concurrent misuse and formal IEEE proof were not executed.",
+    "Explicit EXP TD1=0 defaults to TSTEP in pinned ngspice vsrcload217–219; this is separate from the audit failure.",
+    "An initial public test fixture omitted max_steps; that setup failure was corrected, retained and excluded from causal pass claims.",
+    "Strict original native agreement still fails reference interpolation; no agreeing-original gain is claimed."
+  ],
+  "parent_original_verification": "evidence/capacitive-audit-original-20261202.json"
+}

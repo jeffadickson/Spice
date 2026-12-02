@@ -1,0 +1,74 @@
+[DOCUMENT]
+TITLE: Linear RC audit representation limits
+
+[TEXT]
+STATEMENT: >>>
+Inferred bounded requirements. Successful execution and reference agreement do
+not imply every physical check was verified. Unknown precision is not a pass.
+<<<
+
+[REQUIREMENT]
+UID: AUDIT-REPRESENTATION-001
+STATUS: Draft
+TITLE: Finite endpoint and audit arithmetic envelope
+STATEMENT: >>>
+For independent-source linear RC circuits, capacitor-incident KCL shall account
+for finite returned-state rounding cells and the owned audit arithmetic. Reference
+ground is exact zero. Model coefficients and the actual positive accepted interval
+are fixed inputs; this is not an integration, libm or nonlinear-model error bound.
+Adjacent representables shall cover sign, powers of two, subnormals and finite
+extrema. Positive bounds shall round outward; bound overflow shall be explicit
+unsupported precision rather than an infinite allowance. Actual nonfinite checks
+shall remain failures. Other circuit families retain their existing audit policy.
+<<<
+COMMENT: >>>
+Implementation: src/audit_precision.rs and BE/TR call sites in audit.rs and
+audit_configured.rs. Endpoint cells, capacitor/resistor/current formation and
+per-node KCL reduction are bounded in the independent element audit, without
+reading compiled matrices. Tests: capacitive_precision.rs and private precision
+unit cases. IEEE nearest rounding with gradual subnormals is assumed.
+<<<
+
+[REQUIREMENT]
+UID: AUDIT-REPRESENTATION-002
+STATUS: Draft
+TITLE: Unavailable physical precision remains visible
+STATEMENT: >>>
+With residual r, unchanged tolerance T and finite conservative envelope U, a
+physical check may pass only when its outward interval is entirely within T.
+Residuals beyond the outward T+U boundary shall fail. Overlap shall be explicit
+not_checked with finite observed discrepancy, unchanged tolerance and reason.
+Per-ID aggregation shall preserve Failed above NotChecked above Passed across
+accepted intervals. API completion shall retain unavailable evidence and a
+representation-limited diagnostic; it shall not imply all KCL checks passed.
+<<<
+COMMENT: >>>
+Implementation: audit_precision.rs classifier, AuditReport.merge_worst and api.rs
+physical_audit_representation_limited warning. Existing CheckStatus and nullable
+wire metrics are retained; no new client enum or field is required. Tests exercise
+early unavailability followed by a passing interval, JSON metrics and diagnostic,
+and a genuine current fault well beyond the envelope. Default dimensional and
+relative audit options remain unchanged.
+<<<
+
+[REQUIREMENT]
+UID: AUDIT-REPRESENTATION-003
+STATUS: Draft
+TITLE: Original and finite-scenario qualification scopes
+STATEMENT: >>>
+Any original-deck gain shall require unchanged inputs, all requested coordinates
+and mapped observables, existing comparison bounds and actual selected solver
+execution. A precision-limited KCL result shall remain distinct from verified
+physical consistency, including when reference waveforms agree. Minimized or
+zero-offset diagnostic circuits shall not count as original gains.
+<<<
+COMMENT: >>>
+Causal witness: bug981A original produces a 6.69814e-10 A first-interval KCL
+residual at unchanged 1.19529e-10 A tolerance after a 2 V capacitor bias is rounded.
+A single BE interval reproduces it; zero bias passes. Adjacent representable
+endpoints do not repair it. Pinned ngspice vsrcload.c independently confirms
+explicit EXP TD1=0 defaults to the authored timestep; that source conversion is
+separate from the representation issue. Tests include 96 Proptest cases with
+seed 202612020981, malformed time/overflow, BE/TR, real Intel and negative faults.
+See docs/capacitive-audit-representation.md and bounded verification evidence.
+<<<
