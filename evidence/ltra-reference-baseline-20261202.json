@@ -1,0 +1,158 @@
+{
+  "scope": "Six unchanged originals; stock ngspice execution, pinned RSpice helper comparison and current explicit product gap",
+  "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "rspice_helper_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+  "rspice_default_bounds": {
+    "absolute": 1E-12,
+    "relative": 0.02
+  },
+  "rspice_strict_bounds": {
+    "absolute": 1E-09,
+    "relative": 0.0001
+  },
+  "limits": [
+    "RSpice uses its selected reference map, not our complete root voltage/branch-current map",
+    "One observed elapsed duration per case; includes startup/reference/reporting overhead",
+    "No performance ratio, speedup, original product pass or full model qualification implied"
+  ],
+  "rows": [
+    {
+      "original": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "input_sha256": "ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e",
+      "stock_ngspice": {
+        "exit_code": 0,
+        "log": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\ltra1_1_line.log",
+        "observed_wall_ms": 296.2092,
+        "raw": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\ltra1_1_line.raw"
+      },
+      "rspice_default": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-originals/ltra1_1_line.json",
+        "observed_wall_ms": 607.4178,
+        "encoded_pass": true
+      },
+      "rspice_strict": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-strict-originals/ltra1_1_line.json",
+        "observed_wall_ms": 670.0996,
+        "encoded_pass": true
+      },
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+    },
+    {
+      "original": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "input_sha256": "c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352",
+      "stock_ngspice": {
+        "exit_code": 0,
+        "log": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\ltra2_2_line.log",
+        "observed_wall_ms": 127.549,
+        "raw": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\ltra2_2_line.raw"
+      },
+      "rspice_default": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-originals/ltra2_2_line.json",
+        "observed_wall_ms": 681.6411,
+        "encoded_pass": true
+      },
+      "rspice_strict": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-strict-originals/ltra2_2_line.json",
+        "observed_wall_ms": 675.7248,
+        "encoded_pass": true
+      },
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+    },
+    {
+      "original": "tests/ngspice/transmission/txl1_1_line.cir",
+      "input_sha256": "40be94a0d077cee9b01afe7c8c912e50a88f5e8936ba74b82db8d3c933064c87",
+      "stock_ngspice": {
+        "exit_code": 0,
+        "log": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\txl1_1_line.log",
+        "observed_wall_ms": 133.1055,
+        "raw": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\txl1_1_line.raw"
+      },
+      "rspice_default": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-originals/txl1_1_line.json",
+        "observed_wall_ms": 521.9399,
+        "encoded_pass": true
+      },
+      "rspice_strict": {
+        "mismatches": 1,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-strict-originals/txl1_1_line.json",
+        "observed_wall_ms": 509.4816,
+        "encoded_pass": false
+      },
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+    },
+    {
+      "original": "tests/ngspice/transmission/txl2_3_line.cir",
+      "input_sha256": "b7eefcd2bcfdff5498de39348c51c122fd3ee4dfcbddca0a5d452201c6c4b58f",
+      "stock_ngspice": {
+        "exit_code": 0,
+        "log": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\txl2_3_line.log",
+        "observed_wall_ms": 115.0065,
+        "raw": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\txl2_3_line.raw"
+      },
+      "rspice_default": {
+        "mismatches": 10,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-originals/txl2_3_line.json",
+        "observed_wall_ms": 549.5922,
+        "encoded_pass": false
+      },
+      "rspice_strict": {
+        "mismatches": 10,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-strict-originals/txl2_3_line.json",
+        "observed_wall_ms": 541.4699,
+        "encoded_pass": false
+      },
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+    },
+    {
+      "original": "tests/ngspice/transmission/cpl_ibm2.cir",
+      "input_sha256": "005cd19569dcfc6d98ecb679ecc1df71112006340741f356bc58f4e9fc71a2fd",
+      "stock_ngspice": {
+        "exit_code": 0,
+        "log": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\cpl_ibm2.log",
+        "observed_wall_ms": 101.0212,
+        "raw": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\cpl_ibm2.raw"
+      },
+      "rspice_default": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-originals/cpl_ibm2.json",
+        "observed_wall_ms": 527.3257,
+        "encoded_pass": true
+      },
+      "rspice_strict": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-strict-originals/cpl_ibm2.json",
+        "observed_wall_ms": 504.6718,
+        "encoded_pass": true
+      },
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+    },
+    {
+      "original": "tests/ngspice/transmission/cpl3_4_line.cir",
+      "input_sha256": "91bae2fc54578dc91bf4e5dce2ea09d836a9f57c4d7a2275b759511a0f0922b6",
+      "stock_ngspice": {
+        "exit_code": 0,
+        "log": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\cpl3_4_line.log",
+        "observed_wall_ms": 116.2448,
+        "raw": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\cpl3_4_line.raw"
+      },
+      "rspice_default": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-originals/cpl3_4_line.json",
+        "observed_wall_ms": 1111.7431,
+        "encoded_pass": true
+      },
+      "rspice_strict": {
+        "mismatches": 0,
+        "result": "E:\\Artifacts\\Spice-line-oracles-20261202T063137Z\\rspice-strict-originals/cpl3_4_line.json",
+        "observed_wall_ms": 1107.8504,
+        "encoded_pass": true
+      },
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+    }
+  ]
+}

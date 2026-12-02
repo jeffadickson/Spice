@@ -1,0 +1,79 @@
+[DOCUMENT]
+TITLE: LTRA accepted-history model boundary - bounded candidate
+
+[REQUIREMENT]
+UID: LTRA-HISTORY-001
+STATUS: Proposed
+TITLE: Caller-owned accepted history and pure trial
+STATEMENT: >>>
+The LTRA model boundary shall evaluate immutable caller-owned accepted samples
+without publishing trial state. Repeated evaluation and evaluation after a
+rejected candidate shall return identical local matrices and right hand sides.
+<<<
+COMMENT: >>>
+Inferred candidate contract. Implementation: provider.c replay loop and lib.rs
+Model::evaluate. Verification: proof.c LC/RLC repeated and rejected trials,
+lib.rs native_replay_preserves_rejected_trials (300 accepted samples). This is
+model-boundary execution evidence, not complete transient requirement closure.
+<<<
+
+[REQUIREMENT]
+UID: LTRA-HISTORY-002
+STATUS: Proposed
+TITLE: ABI1 initialization, delay and local equation convention
+STATEMENT: >>>
+The ABI1 model-only boundary shall initialize from the accepted DC sample at zero, require
+strictly increasing finite sample times and finite coordinates, enforce accepted
+and candidate gaps no greater than delay, and return A*x=b ordered as
+[V1+,V1-,V2+,V2-,I1,I2] with currents entering positive terminals. Future event
+hints shall be strictly later than the trial or positive infinity.
+<<<
+COMMENT: >>>
+Inferred candidate contract. Implementation: provider.c validation, LTRAload
+and LTRAaccept replay, CKTsetBreak callback; lib.rs finite-output validation.
+Verification: proof.c analytical matched-LC launch/delay and invalid time/delay
+cases; native Rust test rejects repeated time and excessive candidate gap.
+Unknown: full integration error, RC/RG/LTE profiles, global compaction, Linux,
+fuzz/mutation campaigns and complete original-deck agreement.
+<<<
+
+[REQUIREMENT]
+UID: LTRA-HISTORY-003
+STATUS: Proposed
+TITLE: Complete model-only reference maps and explicit data failures
+STATEMENT: >>>
+The model-only qualification harness shall compare every retained input voltage,
+output voltage and source current on both its fixed grid and the native oracle's
+accepted grid without substituting missing or nonfinite values. It shall refuse
+missing columns, unordered coordinates and incomplete reference coverage. Native
+grid replay shall be labeled diagnostic and shall not count as product runtime
+or newly agreeing original-deck qualification.
+<<<
+COMMENT: >>>
+Inferred bounded verification contract. Implementation: scripts/Test-LtraHistory.ps1,
+scripts/Probe-LtraHistory.cs and scripts/Compare-LtraHistory.cs. Verification:
+scripts/tests/LtraHistory.Tests.ps1; independent LC/RLC complete-map replay and
+retained fixed-grid corner disagreements. C# helper coverage is unmeasured;
+Pester launcher command coverage does not qualify the C/Rust model or controller.
+<<<
+
+[REQUIREMENT]
+UID: LTRA-HISTORY-004
+STATUS: Proposed
+TITLE: Successor event and numerical-control contract before runtime admission
+STATEMENT: >>>
+Before product transient admission, a successor model ABI shall retain and apply
+admitted REL, COMPACTREL/ABS and step-control semantics, expose the native safe
+maximum step, and report the earliest delayed event after the last accepted time,
+including events crossed inside a trial. The controller shall clip and retry
+before publishing a crossed event, and reject unqualified control combinations.
+<<<
+COMMENT: >>>
+Inferred open integration requirement. ABI1 is insufficient: its event filter
+hides events before the candidate and truncDontCut=true omits maxSafeStep.
+Pinned ltrampar.c, ltratemp.c and ltratrun.c show that COMPACTREL/ABS affect
+maxSafeStep even when global history compaction is disabled. Required evidence:
+version-bound caller/provider tests, crossed delayed-corner clip/retry, actual
+control limits and unchanged original requested analyses against stock ngspice.
+No runtime closure is claimed by ABI1 model-only replay.
+<<<

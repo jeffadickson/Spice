@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "state": "bounded_model_only_qualification",
+  "source_base": "74730dec720bac3c1d1615cd78a350933309f0f5",
+  "source_changed": true,
+  "new_original_decks_agreeing": 0,
+  "production_transient_integrated": false,
+  "scope": "Pure accepted-history LTRA model boundary, independent terminated-port reference harness. Not our transient controller or full original-deck qualification.",
+  "upstream": {
+    "model_only": true,
+    "runtime_reused": false,
+    "commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "rspice_source_copied": false,
+    "repository": "ngspice",
+    "license": "Modified BSD; retain native/ltra-host/NGSPICE-COPYING.txt and original source notices"
+  },
+  "provider": {
+    "platform": "Windows x64",
+    "abi": "0x00010000",
+    "controls": "Quadratic interpolation, REL=1, no history compaction, fixed truncDontCut=true, gap at most delay. Native maxSafeStep control is omitted and unqualified.",
+    "files": [
+      {
+        "sha256": "7c1a5d186d8e4a2b53f5fdae65a7a233bfd7b4ed82cccfa29d4d97a137b18366",
+        "path": "native/ltra-host/lib.rs"
+      },
+      {
+        "sha256": "faf5c59fd5a869a1f0c7329439eb2e365e0db5dedc282080cb6d62f18e92f391",
+        "path": "native/ltra-host/provider.c"
+      },
+      {
+        "sha256": "7376312f4add970d6451ff81f7d56eb4e0796c7057e7aebb62ac08693a582960",
+        "path": "native/ltra-host/abi.h"
+      },
+      {
+        "sha256": "1764d380c008018240f1e5e51fca860ddf3c0ec639e3d6fdef9e52c366ffad0d",
+        "path": "native/ltra-host/Build.ps1"
+      },
+      {
+        "sha256": "cf79921815887cf5f21dc6d7aae3cb89effc6c4b3cc34dea9caca426a6f1d37d",
+        "path": "native/ltra-host/proof.c"
+      },
+      {
+        "sha256": "d82c6a1189c9c5ea87e1a2f3f80d977699b697b9db5e9b1d78df99cd4b543e83",
+        "path": "native/ltra-host/Cargo.toml"
+      }
+    ],
+    "sha256": "461682768992127be8057ae4816c2098839e0abebba56e503d2a832a72ca0941",
+    "parameters": "LC/RLC only: R>=0,L>0,C>0,G=0,positive length in same unit as per-unit parameters",
+    "path": "E:/Artifacts/Spice-ltra-history-20261202T063501Z/production-build-v3/code/spice_ltra_history.dll"
+  },
+  "verification": {
+    "fixed_grid_points_per_family": 201,
+    "voltage_absolute_tolerance": 1E-06,
+    "native_c_assertions": 882,
+    "negative_cases": [
+      "nonfinite native voltage",
+      "missing native current",
+      "duplicate coordinates",
+      "incomplete native interval",
+      "existing evidence preserved",
+      "missing provider"
+    ],
+    "pester_passed": 7,
+    "pester_skipped": 0,
+    "reference_grid_scalar_comparisons": 1284,
+    "fixed_grid_output_failures": {
+      "LC": 2,
+      "RLC": 4
+    },
+    "native_rust_accepted_nonzero_samples": 300,
+    "pester_failed": 0,
+    "current_absolute_tolerance": 1E-09,
+    "native_rust_tests_passed": 1,
+    "reference_grid_points_per_family": 214,
+    "reference_families": 2,
+    "fixed_grid_reason": "Native adaptive output brackets delayed corners; interpolation differs. Preserve both trajectories and failures; no tolerance changes.",
+    "complete_signals_per_family": 3,
+    "reference_grid_failures": 0,
+    "relative_tolerance": 0.0001,
+    "pester_test_sha256": "f7ab65a1a0cf71a47e62c1bb56126ccc651d21757a50688e7a2ca230aa2de6f6"
+  },
+  "coverage": {
+    "branches_hit": 311,
+    "product_runtime": "Not covered by this model-only evidence",
+    "line_percent": 45.6953642384106,
+    "pester_commands_hit": 18,
+    "lines_hit": 690,
+    "pester_command_percent": 11.6883116883117,
+    "scope": "C proof only, not production quadratic provider or Rust",
+    "pester_scope": "Launcher validation commands only",
+    "branch_percent": 42.5444596443228,
+    "lines_total": 1510,
+    "csharp_helper_line_branch": "Unmeasured",
+    "branches_total": 731,
+    "pester_commands_total": 154,
+    "safe_owner_rust_line_branch": "Unmeasured"
+  },
+  "tools": {
+    "helper_mode": "JIT qualification apps; NativeAOT/line/branch helper coverage unmeasured",
+    "oracle": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+    "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "sdk": "10.0.404"
+  },
+  "raw": {
+    "provider_proof": "E:/Artifacts/Spice-ltra-history-20261202T063501Z",
+    "helper_negative_tests": "E:/Artifacts/Spice-ltra-history-helper-pinned-tests-20261202T071000Z",
+    "original_six_oracles": "E:/Artifacts/Spice-line-oracles-20261202T063137Z",
+    "qualification": "E:/Artifacts/Spice-ltra-history-pinned-qualification-20261202T070900Z"
+  },
+  "limits": [
+    "No original-deck gains",
+    "No product transient or controller qualification",
+    "No RC/RG/nondefault control/global compaction support",
+    "No Linux/nativeAOT helper qualification",
+    "No fuzz or mutation qualification of this history wrapper",
+    "Native OOM may abort; no process-isolation guarantee",
+    "Full prefix replay can cause cubic total work; no speedup claim",
+    "ABI1 events strictly after candidate cannot detect already-crossed delayed events; update accepted-time event API/version and clip/retry tests before product transient admission",
+    "COMPACTREL/ABS also affect native maxSafeStep without history compaction; successor ABI must bind actual values and expose/apply this cap before original transient control qualification"
+  ],
+  "requirements": [
+    "LTRA-HISTORY-001",
+    "LTRA-HISTORY-002",
+    "LTRA-HISTORY-003",
+    "LTRA-HISTORY-004"
+  ],
+  "source_review_exceptions": [
+    "Keep upstream license byte content, including one trailing space.",
+    "Preserve already qualified ABI1 provider/helper source bytes; diff-check notes cosmetic provider trailing space and helper final blank lines. No behavioral issue or clean-whitespace claim for this model-only checkpoint."
+  ]
+}

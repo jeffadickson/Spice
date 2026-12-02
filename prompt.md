@@ -18,7 +18,7 @@ Frontend1635pass62skip,syntax662pass1skip,client97pass after explicitEfixture st
 Native ltra116/118lines98.305%; branches unavailable. FsCheck64 Replay2873,2026120201;
 Proptest96 seedbyte42x32. Two scoped Cargo mutants caught; managed one killed/one
 scoped-equivalent nativeSurvived label retained. General mutation/fuzz not qualified.
-StrictDoc183rootdocs784IDs449parents and separate native document parse; Sphinx9.1 pass.
+StrictDoc183rootdocs792IDs457parents and separate native document parse; Sphinx9.1 pass.
 
 Standalone native/ltra-host reuses pinned ngspice LTRA equations only, not its
 solver/runtime; restricted RSpice source is NOT copied. ABI1 pure accepted-prefix

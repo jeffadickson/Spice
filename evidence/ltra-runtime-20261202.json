@@ -253,14 +253,15 @@
         "Compiled XML text projection, not a complete semantic API-compatibility proof.",
         "StrictDoc parsing is a separate required gate.",
         "Python is required by Sphinx; the C# helper executed managed, not NativeAOT."
-      ]
+      ],
+      "latest_post_plan_report": "E:/Artifacts/Spice-ltra-20261202T063125Z/sphinx-transient-plan/verification.json"
     },
     "strictdoc": {
       "status": "passed",
-      "parents": 449,
-      "native_outside_docs": "native/ltra-host/requirements.sdoc separately parsed by same StrictDoc SDReader; root183document/784ID counts exclude that native file",
+      "parents": 457,
+      "native_outside_docs": "native/ltra-host/requirements.sdoc separately parsed with four requirements; excluded from183 rootdocs/792IDs/457parents",
       "documents": 183,
-      "unique_ids": 784,
+      "unique_ids": 792,
       "version": "0.30.4"
     }
   },
