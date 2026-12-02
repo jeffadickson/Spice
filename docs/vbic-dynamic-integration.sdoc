@@ -1,0 +1,165 @@
+[DOCUMENT]
+TITLE: Draft phased VBIC dynamic model integration
+
+[TEXT]
+STATEMENT: >>>
+Active plan, inferred from the remaining original-deck execution gaps. Reuse the
+existing pinned BSD ngspice VBIC model-only provider and the committed fixed-bias
+F/G/Q/C evaluation; do not copy restricted RSpice implementation or introduce a
+foreign Newton, integrator or analysis runtime. The reuse decision is retained
+in evaluation/Vbic.Dynamic.Kernel/README.md and its bounded verification record.
+
+Phase A: additive optional native capability and safe owner, then complete-node
+AC G/C assembly at one retained converged bias, electrical/auxiliary audit and
+CPU/reference/Intel checks. Legacy DC remains usable with the old module. AC is
+a separately verified checkpoint, not a complete original diffamp gain.
+
+Phase B follows a separate review: coupled nonlinear Q history and BE/TR,
+normalized auxiliary dynamic scales, total terminal currents, initialization and
+frontend method/adaptive defaults. Finally run all unchanged original analyses
+and observable maps against the pinned default ngspice oracle. Source/module
+hashes, work, runtime timings, seeds, mutation/coverage scope and refusals remain
+explicit. Retain all failed experiments; do not relax budgets to award gains.
+
+The existing operating-point and transient Newton paths assemble dense global
+Jacobians. Paired AC CSC assembly does not establish end-to-end sparse Newton.
+PZ roots, noise, active thermal ports, Linux and GPU model evaluation are outside
+this plan's initial qualification. No requirement below is closed by the plan.
+<<<
+
+[REQUIREMENT]
+UID: REQ-VBIC-DYNAMIC-ABI-001
+STATUS: Draft
+TITLE: Add a coherent optional fixed-bias dynamic capability
+STATEMENT: >>>
+A trusted provider may expose a separately versioned optional fixed-bias F/G/Q/C
+capability without changing legacy DC ABI1 or its existing behavior. Capability
+metadata shall declare complete prepared dimensions, row/coordinate convention,
+reference current and ambient/serialization policies. Missing and malformed
+optional capabilities shall produce distinct explicit dynamic unavailability;
+valid legacy DC shall remain usable. The capability shall not imply circuit AC,
+accepted-history integration, PZ, noise or active thermal support.
+Caller-owned arrays shall have checked element capacities and address extents,
+input/output and pairwise output disjointness, finite complete inputs and atomic
+publication. Invalid pre-native input shall preserve a ready context and all
+outputs. Native failure shall preserve caller outputs and poison that context;
+a later recreated context shall be independently validated. All calls shall
+share the existing module serialization contract.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-MODEL-QC-BOUNDARY-001
+
+[REQUIREMENT]
+UID: REQ-VBIC-DYNAMIC-HOST-001
+STATUS: Draft
+TITLE: Preserve safe full-node dynamic ownership and provenance
+STATEMENT: >>>
+The safe owner shall validate the entire optional symbol/metadata group and
+complete ordered electrical and auxiliary node inventory before dynamic use.
+It shall allocate bounded owned arrays, preserve model-slot/module lock ordering,
+discard a failed native handle and recreate identical parameters, topology,
+roles and lineage only for a separate later evaluation. Old-module DC use shall
+not silently acquire zero charge or another library. Actual module hash and
+build/source/header/tool provenance shall accompany qualification. Concurrent
+owners shall serialize through the same module lock as legacy calls.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-DYNAMIC-ABI-001
+
+[REQUIREMENT]
+UID: REQ-VBIC-DYNAMIC-AC-001
+STATUS: Draft
+TITLE: Assemble complete coupled small-signal charge at the retained bias
+STATEMENT: >>>
+Qualified AC shall obtain coherent complete local G and C at the exact retained
+converged operating-point bias and scatter every electrical, internal, substrate,
+overlap, cross and enabled auxiliary term into G+j*omega*C. Tied coordinates
+shall add; only actual ground rows/columns shall be omitted. The API-selected
+provider shall solve the resulting system without substitution. Independent
+accounting shall use the same retained bias without rerunning OP, preserving
+separate electrical KCL and normalized auxiliary equations. Same-model stamp
+checks shall be distinguished from independent finite differences, analytical
+limits and reference circuit comparisons. Transient and other-family dynamic
+guards shall remain until separately qualified.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-BIAS-GC-001
+
+[REQUIREMENT]
+UID: REQ-VBIC-DYNAMIC-HISTORY-001
+STATUS: Draft
+TITLE: Keep coupled nonlinear storage and accepted history in the Rust solver
+STATEMENT: >>>
+Qualified transient shall evaluate full nonlinear F,Q,G,C and use actual
+Q(new)-Q(old), not C*x, with the complete coupled BE or TR Jacobian and the
+actual accepted previous conduction/source/history terms. Coarse, half, fine
+and failed Newton trials shall not publish or alter accepted histories.
+BE restarts, source corners and retained private midpoint records shall be
+consistent with accepted integration methods. Total terminal currents shall
+include displacement with the matching BE or TR recurrence. Model evaluations,
+provider solves and failed/recovery work shall remain distinguishable and
+counted. Unsupported methods shall refuse rather than omit charge.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-DYNAMIC-AC-001
+
+[REQUIREMENT]
+UID: REQ-VBIC-TD-SCALES-001
+STATUS: Draft
+TITLE: Carry one-amp auxiliary normalization through dynamic consumers
+STATEMENT: >>>
+The native dynamic facade shall publish the declared public normalized
+convention with I_ref=1 ampere. The owner shall validate it and shall not apply
+a second transform. Electrical coordinates remain volts, electrical residuals
+amperes and electrical Q coulombs; auxiliary coordinates/residuals remain
+dimensionless and auxiliary storage seconds. Mixed G/C block units shall match
+row and coordinate transforms. Dynamic update/error norms, histories, result
+metadata, feasibility, Gmin exclusions and audits shall consume those roles
+together. Legacy DC stopping behavior shall be preserved intentionally.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-NORMALIZED-STORAGE-001
+
+[REQUIREMENT]
+UID: REQ-VBIC-DYNAMIC-AUDIT-001
+STATUS: Draft
+TITLE: Distinguish physical electrical balance from auxiliary model constraints
+STATEMENT: >>>
+Dynamic audits shall reconstruct complete electrical terminal currents and KCL
+from local model contributions and actual accepted method histories, separately
+from normalized auxiliary equations. Auxiliary products shall not be advertised
+as physical electrical charge or watts. General nonlinear stored energy shall
+remain explicitly NotChecked until independently defined and verified; missing
+energy or current data shall not become zero. Independent accounting that
+reuses model laws shall not be described as independent model physics.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-TD-SCALES-001
+- TYPE: Parent
+  VALUE: REQ-VBIC-DYNAMIC-HISTORY-001
+
+[REQUIREMENT]
+UID: QUAL-VBIC-DIFFAMP-DYNAMIC-001
+STATUS: Draft
+TITLE: Require every original differential-amplifier analysis for a deck gain
+STATEMENT: >>>
+An original diffamp gain shall require the byte-identical pinned input to execute
+all OP, transient and AC analyses, preserving controls, complete signal maps,
+comparison bounds and stock-default reference policy. Partial AC, authored
+fixtures, refined-reference or native-grid diagnostics shall remain separately
+labeled and shall not count as original completion. Qualification shall retain
+actual source/module/engine/tool hashes, timings and provider identity, complete
+comparison counts, reproducible negative/property/mutation results and measured
+coverage scope. A historical reference-unsolvable annotation shall not override
+current independently observed oracle behavior. Resource refusal, unavailable
+platforms and incomplete GPU work shall remain explicit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-DYNAMIC-AUDIT-001
