@@ -142,7 +142,7 @@ fn configured_rlc_checks_signed_flux_and_midpoint_stored_energy() {
         parse("RLC\nV1 in 0 1\nR1 in mid 100\nL1 mid out 10m\nC1 out 0 1u\n.end").unwrap();
     let plan = compile(&circuit).unwrap();
     for method in [Method::BackwardEuler, Method::Trapezoidal] {
-        let config = TransientConfig {
+        let config = TransientConfig { breakpoints_s: vec![],
             stop_s: 0.001,
             max_step_s: 1e-5,
             max_steps: 200,
@@ -228,7 +228,7 @@ fn malformed_ac_audit_inputs_are_rejected_and_nonlinear_bias_is_unavailable() {
 }
 
 fn config(method: Method) -> TransientConfig {
-    TransientConfig {
+    TransientConfig { breakpoints_s: vec![],
         method,
         stop_s: 0.004,
         max_step_s: 0.0001,
@@ -411,7 +411,7 @@ fn configured_nonlinear_be_constant_charge_matches_independent_energy() {
             },
         ],
     };
-    let config = TransientConfig {
+    let config = TransientConfig { breakpoints_s: vec![],
         stop_s: 0.001,
         max_step_s: 0.0001,
         max_steps: 100,
@@ -541,7 +541,7 @@ proptest::proptest! {
         proptest::prop_assert!(!audit::ac(&circuit,&sample,&phasors,AuditOptions::default()).unwrap().has_failures());
         for method in [Method::BackwardEuler,Method::Trapezoidal] {
             let h=ohms*farads/16.;
-            let config=TransientConfig{stop_s:4.*h,max_step_s:h,max_steps:10,method,
+            let config=TransientConfig{ breakpoints_s: vec![],stop_s:4.*h,max_step_s:h,max_steps:10,method,
                 current_absolute_tolerance: None, voltage_absolute_tolerance: None, relative_tolerance: None, raw_residual_inf_tolerance: None, accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
                 initial_newton:None, initial_state:Some(vec![1.,0.,-1./ohms]),sources:vec![],adaptive:None};
             let result=run(&plan,&FaerSparseLu,&config,&false.into()).unwrap();

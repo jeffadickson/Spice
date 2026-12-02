@@ -174,6 +174,7 @@ fn transient_config(method: Method, breakpoint: bool) -> TransientConfig {
     TransientConfig {
         method,
         stop_s: 16. * h,
+        breakpoints_s: vec![],
         max_step_s: h,
         max_steps: 32,
         current_absolute_tolerance: None, voltage_absolute_tolerance: None, relative_tolerance: None, raw_residual_inf_tolerance: None,

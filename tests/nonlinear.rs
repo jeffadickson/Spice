@@ -66,7 +66,7 @@ fn configured_backward_euler_accepts_nonlinear_diode_steps() {
     let result = configured_run(
         &compile(&circuit).unwrap(),
         &DenseLu,
-        &TransientConfig {
+        &TransientConfig { breakpoints_s: vec![],
             stop_s: 2e-5,
             max_step_s: 1e-5,
             max_steps: 4,
@@ -1005,7 +1005,7 @@ fn configured_nonlinear_transient_accepts_source_breakpoints_and_adaptive_trials
     let result = configured_run(
         &compile(&circuit).unwrap(),
         &DenseLu,
-        &TransientConfig {
+        &TransientConfig { breakpoints_s: vec![],
             stop_s: 2e-5,
             max_step_s: 1e-5,
             max_steps: 40,
