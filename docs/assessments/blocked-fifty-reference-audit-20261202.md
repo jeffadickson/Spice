@@ -105,3 +105,36 @@ digital/XSPICE models, noise, nonlinear sensitivity/pole-zero execution and
 selected options/resource profiles. The reproducible LTRA history-knot failure
 and original history-budget exhaustion remain open. Requirement parsing, selected
 mutation checks and scoped coverage do not establish full SPICE compatibility.
+
+## Subsequent VBIC and complex LU checkpoint
+
+Commits `7e305a0`, `fcd8bea` and `ae2f458` add compiled-proof provenance,
+full-node VBIC small-signal charge and bounded complex LU residual recovery.
+The actual working-checkout normal engine completes all 101 original diffamp
+AC samples with the default LU provider. Both explicit module capability
+profiles pass: the legacy module refuses AC/TRAN; the qualified charge module
+executes AC and still refuses TRAN. No charge is silently omitted.
+
+The original default-reference AC comparison still has **388 differences among
+1,616 values**. Authored CPU and Intel comparisons pass separately; Intel runs
+the linear solve while device evaluation remains on the CPU. The retained-bias
+diagnostic explains the observed AC discrepancy but is not original-default
+qualification. No new whole original deck is credited by this checkpoint.
+The full-50 counts above remain the last complete replay, not a rerun on these
+later commits.
+
+The solver repair retains every weak matrix term and the existing all-row
+residual bound; it adds no fallback provider or magnitude snapping. Four targeted
+solver mutants were caught. Named-test coverage is scoped to 36/323 backend
+lines and 126/246 shared-contract lines; stable Rust branch coverage was not
+measured. The provenance validator separately covers 93/95 lines and 135/168
+branches, with 77 selected tests passing. Its earlier Stryker run attempted only
+one eligible fault; compile-invalid and ignored candidates are not detections.
+
+See [runtime evidence](../../evidence/vbic-ac-runtime-20261202.json),
+[LU evidence](../../evidence/lu-complex-residual-recovery-20261202.json),
+[provenance evidence](../../evidence/vbic-qc-provenance-20261202.json) and
+[working-checkout admission](../../evidence/vbic-ac-parent-admission-20261202.json).
+Coupled transient storage, role-aware TD norms, accepted histories and physical
+current audits remain open. Private equation-algebra experiments keep public
+transient admission closed until those consumers are verified together.
