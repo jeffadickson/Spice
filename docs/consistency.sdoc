@@ -644,16 +644,28 @@ RELATIONS:
 [REQUIREMENT]
 UID: CONS-MERGE-001
 STATUS: Draft
-TITLE: Retain available physical evidence across waveform intervals
+TITLE: Retain worst physical evidence and unavailable intervals
 STATEMENT: >>>
-For matching audit identifiers, aggregation shall retain the greatest normalized available discrepancy. An unavailable observation shall not displace an available measured result in either arrival order. Nonfinite failed evidence shall retain the highest severity rather than becoming an unavailable pass.
+For matching audit identifiers, aggregation shall preserve Failed above
+NotChecked above Passed in either arrival order. A passing interval shall not
+erase an unavailable interval. Within the same status, aggregation shall retain
+the greatest normalized available discrepancy. Nonfinite failed evidence shall
+retain the highest failed severity rather than becoming an unavailable pass.
 <<<
 COMMENT: >>>
-Inferred clarification of CONS-001 and AuditReport::merge_worst, not a new simulation capability. Implementation: src/audit.rs. Verification: tests/overnight_survivors_20261102.rs::available_audit_evidence_replaces_an_unavailable_observation and existing tests/consistency.rs. Scoped mutation evidence: evidence/rust-survivors-20261102.json. Draft remains subject to broader qualification.
+Reconciled with the already implemented AUDIT-REPRESENTATION-002 policy from
+commit 6b89ecd; no runtime change or new simulation capability. Implementation:
+src/audit.rs. Verification: tests/overnight_survivors_20261102.rs::
+unavailable_audit_evidence_remains_visible_in_both_arrival_orders and existing
+tests/consistency.rs and tests/capacitive_precision.rs. The earlier
+evidence/rust-survivors-20261102.json remains historical to its earlier policy.
+Draft remains subject to broader qualification.
 <<<
 RELATIONS:
 - TYPE: Parent
   VALUE: CONS-001
+- TYPE: Parent
+  VALUE: AUDIT-REPRESENTATION-002
 
 [REQUIREMENT]
 UID: END-006

@@ -101,18 +101,24 @@ fn vcvs_audit_checks_the_control_voltage_equation() {
 }
 
 #[test]
-fn available_audit_evidence_replaces_an_unavailable_observation() {
-    let mut report = AuditReport {
-        checks: vec![Check::not_checked("x", "V", "no evidence")],
-    };
-    report.merge_worst(AuditReport {
-        checks: vec![Check::measured("x", 0.25, 1., "V")],
-    });
-    assert_eq!(report.checks[0].discrepancy, Some(0.25));
-    report.merge_worst(AuditReport {
-        checks: vec![Check::not_checked("x", "V", "later missing")],
-    });
-    assert_eq!(report.checks[0].discrepancy, Some(0.25));
+fn unavailable_audit_evidence_remains_visible_in_both_arrival_orders() {
+    // AUDIT-REPRESENTATION-002 supersedes the old "available replaces missing"
+    // expectation: a passing interval cannot certify an unavailable interval.
+    for unavailable_first in [false, true] {
+        let missing = Check::not_checked("x", "V", "no evidence");
+        let passed = Check::measured("x", 0.25, 1., "V");
+        let (first, second) = if unavailable_first {(missing, passed)} else {(passed, missing)};
+        let mut report = AuditReport { checks: vec![first] };
+        report.merge_worst(AuditReport { checks: vec![second] });
+        assert_eq!(report.checks[0].status, CheckStatus::NotChecked);
+        assert_eq!(report.checks[0].discrepancy, None);
+        assert_eq!(report.checks[0].reason.as_deref(), Some("no evidence"));
+        report.merge_worst(AuditReport { checks: vec![Check::measured("x", 2., 1., "V")] });
+        assert_eq!(report.checks[0].status, CheckStatus::Failed);
+        assert_eq!(report.checks[0].discrepancy, Some(2.));
+        report.merge_worst(AuditReport { checks: vec![Check::not_checked("x", "V", "later missing")] });
+        assert_eq!(report.checks[0].status, CheckStatus::Failed);
+    }
 }
 
 #[test]
