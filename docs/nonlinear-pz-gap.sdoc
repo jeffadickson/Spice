@@ -1,0 +1,50 @@
+[DOCUMENT]
+TITLE: Nonlinear bias and complete complex pole-zero gaps
+
+[TEXT]
+STATEMENT: >>>
+These inferred Draft requirements identify gaps found by source inspection on
+2026-12-02. See docs/assessments/nonlinear-pz-vbic-20261202.md for pinned primary
+sources, existing bounded requirements, implementation boundaries and proposed
+verification. No implementation, fresh numerical execution or closure is claimed.
+<<<
+
+[REQUIREMENT]
+UID: REQ-VBIC-BIAS-GC-001
+STATUS: Draft
+TITLE: Complete-node VBIC small-signal bias matrices
+STATEMENT: >>>
+A qualified VBIC small-signal provider shall return complete local incremental
+conductance G and storage derivative C at one immutable converged bias, preserving
+the pinned model lineage, C/B/E/S order, internal coordinate roles, polarity,
+multiplicity, operating temperature and junction Gmin. All cross derivatives,
+overlap and substrate terms and enabled TD excess-phase xf1/xf2 storage shall be
+retained with their documented normalization. The four-terminal thermal reference
+shall remain ambient unless active thermal behavior is separately qualified.
+The host shall validate finite complete inputs and outputs and publish no partial
+matrices on failure. AC and PZ shall consume this shared G+sC producer; its presence
+shall not imply transient accepted-history support. Verification shall compare
+the complete matrices against pinned native small-signal stamps and challenge
+cross derivatives, TD states, invalid inputs and failed-trial recovery.
+<<<
+
+[REQUIREMENT]
+UID: REQ-PZ-COMPLEX-COMPLETE-001
+STATUS: Draft
+TITLE: Complete nonlinear finite complex transfer roots
+STATEMENT: >>>
+For an explicitly admitted nonlinear PZ profile, the ordinary requested-analysis
+pipeline shall obtain a converged bias, assemble the complete G+sC system, and
+execute the requested current or voltage transfer and pol, zer or pz selection
+with documented port polarity and independent-source suppression. Its typed
+request, result, reporting and native-comparison adapters shall preserve all
+finite complex roots, including conjugate pairs, right-half-plane roots and
+multiplicity, without a four-root truncation or real-only coercion. Singular
+storage matrices, algebraic branches, infinite roots, numerical conditioning and
+failed or indeterminate root searches shall have explicit outcomes. Verification
+shall include independent analytical fixtures, scaled residual/backward-error
+checks, complete order-independent native root matching and unchanged original
+analysis programs with every requested observable. Authored primitive evidence,
+stock-default original comparisons and refined-stopping diagnostics shall remain
+distinct. Unsupported or incomplete execution shall publish no passing result.
+<<<
