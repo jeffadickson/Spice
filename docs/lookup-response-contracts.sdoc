@@ -6,14 +6,21 @@ UID: RESPONSE-MATRIX-ADMISSION-001
 STATUS: Draft
 TITLE: Bound matrix dimensions independently of storage shape
 STATEMENT: >>>
-Matrix admission shall accept dimensions1and256with matching finite storage and
-RHS shape, and reject dimension0or257even when their storage and RHS shapes
-match. Malformed storage/RHS lengths shall independently return InvalidInput.
+CPU matrix admission shall accept dimensions 1 through 1535, including the
+1/256/257/1535 witnesses, with matching finite storage and RHS shape. It shall
+reject dimensions 0 and 1536 even when their storage and RHS shapes match.
+Malformed storage/RHS lengths shall independently return InvalidInput.
 <<<
 COMMENT: >>>
 Verification: matrix_dimension_limits_and_malformed_shapes_are_independent.
 Zero-valued admitted matrices are not claimed solvable; this is validation only.
+This reconciles the earlier assertion with the already approved independent CPU
+envelope in REQ-NODE-CAP-001; it does not expand runtime admission. The separate
+Intel 256-unknown profile and its negative tests remain unchanged.
 <<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-NODE-CAP-001
 
 [REQUIREMENT]
 UID: RESPONSE-COMPLEX-FINITE-001

@@ -8,8 +8,10 @@ use std::sync::atomic::{AtomicUsize,Ordering};
 
 #[test]
 fn matrix_dimension_limits_and_malformed_shapes_are_independent() {
-    for n in [1_usize,256] {Matrix{n,values:vec![0.;n*n]}.validate(&vec![0.;n]).unwrap();}
-    for n in [0_usize,257] {
+    // REQ-NODE-CAP-001 declares the independent CPU envelope as 1535.
+    // Retain 257 as an accepted interior witness, not the obsolete upper bound.
+    for n in [1_usize,256,257,1535] {Matrix{n,values:vec![0.;n*n]}.validate(&vec![0.;n]).unwrap();}
+    for n in [0_usize,1536] {
         assert_eq!(Matrix{n,values:vec![0.;n*n]}.validate(&vec![0.;n]).unwrap_err().code,ErrorCode::InvalidInput);
     }
     for matrix in [Matrix{n:2,values:vec![0.;3]},Matrix{n:2,values:vec![0.;5]}] {
