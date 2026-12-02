@@ -13,7 +13,12 @@ STATEMENT: >>>
 Audits shall expose passed, failed and not_checked outcomes with SI discrepancy, effective tolerance and a reason when unavailable. Invalid tolerance settings shall be rejected and nonfinite check arithmetic shall fail with JSON-safe null metrics.
 <<<
 COMMENT: >>>
-Implementation: src/audit.rs Check, AuditOptions and AuditReport. Verification: tests/consistency.rs::audit_metrics_are_json_safe_and_bounds_are_validated. November 2 mutation follow-up: tests/overnight_survivors_20261102.rs::available_audit_evidence_replaces_an_unavailable_observation independently checks merge ordering.
+Implementation: src/audit.rs Check, AuditOptions and AuditReport. Verification:
+tests/consistency.rs::audit_metrics_are_json_safe_and_bounds_are_validated and
+tests/overnight_survivors_20261102.rs::
+unavailable_audit_evidence_remains_visible_in_both_arrival_orders. The November 2
+mutation evidence remains historical to the earlier aggregation policy; current
+ordering follows CONS-MERGE-001 and AUDIT-REPRESENTATION-002.
 <<<
 RELATIONS:
 - TYPE: Parent

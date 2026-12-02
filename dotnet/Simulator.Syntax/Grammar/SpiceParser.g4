@@ -42,7 +42,7 @@ currentControlProfile: value EOF;
 globalNodesProfile: node (COMMA? node)* EOF;
 // A composite B header is decomposed only by the generated lexer in BODY mode.
 // Resistor model references are identifiers; ordinary scalar evaluation retains precedence.
-resistorModelProfile: identifier assignment* EOF;
+resistorModelProfile: explicitResistance=value? modelReference=identifier assignment* EOF;
 behaviorHeaderProfile: BEHAVIOR_NAME twoNodes identifier EQUAL EOF;
 // Scalar model arrays reuse existing value tokens; arithmetic members are braced.
 scalarVectorProfile: LBRACKET (value ((COMMA | {TokenStream.LT(1).StartIndex > TokenStream.LT(-1).StopIndex + 1}?) value)*)? RBRACKET EOF;
@@ -169,10 +169,11 @@ expression: expression (POWER | CARET) expression
 
 // A bounded semantic entry over generated BODY tokens of one COMMAND_LINE.
 // Numeric command arguments deliberately exclude vectors, substitution and state.
-controlCommandProfile: (controlOp | controlAc | controlDc | controlTran | controlPz | controlSens | controlRun | controlSetplot | controlBookmark | controlStrcmp | controlSet | controlLet | controlAlterSource | controlCompose | controlDefine | controlUnlet | controlIf | controlForeach | controlBoundary | controlEcho | controlRedirect | controlPowerVectorType | controlReport | controlQuit | controlUnknown)? EOF;
+controlCommandProfile: (controlOp | controlNoise | controlAc | controlDc | controlTran | controlPz | controlSens | controlRun | controlSetplot | controlBookmark | controlStrcmp | controlSet | controlLet | controlAlterSource | controlCompose | controlDefine | controlUnlet | controlIf | controlForeach | controlBoundary | controlEcho | controlRedirect | controlPowerVectorType | controlReport | controlQuit | controlUnknown)? EOF;
 // Sensitivity is a distinct typed analysis, never rewritten to OP or AC.
 controlSens: {TokenStream.LT(1).Text.Equals("sens",StringComparison.OrdinalIgnoreCase)}? identifier identifier LPAREN controlNode (COMMA controlNode)? RPAREN identifier (identifier controlNumber controlNumber controlNumber)?;
 controlOp: {TokenStream.LT(1).Text.Equals("op",StringComparison.OrdinalIgnoreCase)}? identifier;
+controlNoise: {TokenStream.LT(1).Text.Equals("noise",StringComparison.OrdinalIgnoreCase)}? identifier identifier LPAREN controlNode (COMMA controlNode)? RPAREN identifier identifier controlNumber controlNumber controlNumber;
 controlAc: {TokenStream.LT(1).Text.Equals("ac",StringComparison.OrdinalIgnoreCase)}? identifier identifier controlNumber controlNumber controlNumber;
 controlDc: {TokenStream.LT(1).Text.Equals("dc",StringComparison.OrdinalIgnoreCase)}? identifier identifier controlNumber controlNumber controlNumber (identifier controlNumber controlNumber controlNumber)?;
 controlTran: {TokenStream.LT(1).Text.Equals("tran",StringComparison.OrdinalIgnoreCase)}? identifier controlNumber controlNumber controlNumber? controlNumber? identifier?;

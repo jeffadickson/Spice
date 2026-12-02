@@ -37,6 +37,7 @@ The five paired benchmark cases are a separate, much smaller scope.
 - Independent numerical libraries: nalgebra dense LU/QR and faer sparse LU (real and complex). Qualified AC and linear transient paths use direct CSC; the reference plan retains dense compatibility matrices and a 256-unknown cap. No large-circuit scaling claim is made.
 - Immutable circuit plans, explicit capabilities, prepared numeric-factor reuse and independent residual checks.
 - R/C/L and independent sources; DC, complex AC, legacy fixed-step transient, and configured backward-Euler/trapezoidal transient.
+- Bounded resistor thermal/flicker noise with explicit geometry, multiplicity and temperature, ASD spectra, integrated RMS and paired control plots: [profile and JSON example](docs/resistor-noise.md).
 - A bounded Shockley diode with damped Newton DC, DC-biased small-signal AC and qualified backward-Euler nonlinear transient paths; broader nonlinear methods remain unsupported.
 - Configured consistent initial states, PWL/sine source overrides, source corners, optional adaptive step doubling, accepted-sample observers and integration statistics.
 - Optional bounded linear accepted-time replay for qualification: [RC wire example](examples/rc-accepted-grid.json), [reference-grid assessment](docs/rc-rlc-transient-results.md). This isolates integration physics from adaptive timing; it does not replace or qualify ordinary free-running control.

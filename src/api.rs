@@ -23,6 +23,7 @@ pub enum Analysis {
         #[serde(default)]
         source_phasors: Vec<AcSourcePhasor>,
     },
+    Noise { frequencies_hz: Vec<f64>, output_p: crate::ids::NodeId, output_n: crate::ids::NodeId, input_source: String, resistors: Vec<crate::noise::ResistorNoiseSpec> },
     TransientConfigured {
         options: crate::configured::TransientConfig,
     },
@@ -72,6 +73,8 @@ pub struct Manifest {
     pub samples: Vec<Sample>,
     pub ac_samples: Vec<crate::ac::AcSample>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub noise: Option<crate::noise::NoiseResult>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub integration: Option<crate::configured::IntegrationReport>,
     pub measurements: Vec<crate::experiment::MeasurementResult>,
     pub assertions: Vec<crate::experiment::AssertionResult>,
@@ -111,6 +114,7 @@ pub fn run_with_registry(
     for diagnostic in &diagnostics {
         tracing::warn!(code = diagnostic.code, subject = %diagnostic.subject, "topology_diagnostic");
     }
+    if let Analysis::Noise{frequencies_hz,output_p,output_n,input_source,resistors}=&request.analysis {crate::noise::validate(&request.circuit,frequencies_hz,*output_p,*output_n,input_source,resistors)?;if request.experiment.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"noise experiments require qualified spectral observations"));}}
     let plan = compile(&request.circuit)?;
     // A model-card spelling is not proof of the compiled compact-model version.
     // Record the runtime's checked ABI lineage alongside each affected device.
@@ -158,6 +162,7 @@ pub fn run_with_registry(
     let mut integration = None;
     let mut line_history=None; let mut midpoint_history = Vec::new();
     let mut newton = None;
+    let mut noise = None;
     let mut samples = match &request.analysis {
         Analysis::OperatingPoint => {
             let (values, report) = operating_point_detailed(&plan, solver)?;
@@ -177,6 +182,7 @@ pub fn run_with_registry(
         }
         Analysis::Transient { options } => transient(&plan, solver, options)?,
         Analysis::Ac { .. } => Vec::new(),
+        Analysis::Noise{frequencies_hz,output_p,output_n,input_source,resistors}=>{let result=crate::noise::run(&plan,frequencies_hz,*output_p,*output_n,input_source,resistors,solver)?;let values=result.bias.clone();noise=Some(result);vec![Sample{time_s:0.,values}]}
         Analysis::TransientConfigured { options } => {
             let result = crate::configured::run(&plan, solver, options, &false.into())?;
             line_history=result.line_history; integration = Some(result.report);
@@ -217,7 +223,7 @@ pub fn run_with_registry(
     // element equations, not the matrices whose assembly it is checking.
     let options = crate::audit::AuditOptions::default();
     let mut consistency = match &request.analysis {
-        Analysis::OperatingPoint | Analysis::OperatingPointNewton { .. } => crate::audit::dc(
+        Analysis::OperatingPoint | Analysis::OperatingPointNewton { .. } | Analysis::Noise{..} => crate::audit::dc(
             &request.circuit,
             &samples[0].values,
             options,
@@ -538,6 +544,7 @@ pub fn run_with_registry(
         signals,
         samples,
         ac_samples,
+        noise,
         integration,
         dc_power,
         newton,

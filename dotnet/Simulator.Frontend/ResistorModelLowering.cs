@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Simulator.Syntax;
+using Simulator.Client;
 namespace Simulator.Frontend;
 
 /// <summary>Qualified scalar resistance provenance; model preparation is distinct from original scalar evaluation.</summary>
@@ -19,6 +20,8 @@ public sealed record PreparedResistor(string Name,SourceSyntax P,SourceSyntax N,
     public double? AcOhms {get;init;}
     /// <summary>True when exact zero effective width yields zero DC conductance and Ohms is positive infinity.</summary>
     public bool DcOpen {get;init;}
+    /// <summary>Complete resistor-noise provenance, independent of conductance reduction.</summary>
+    public ResistorNoiseSpec? Noise {get;init;}
 }
 /// <summary>Atomic resistor admission; a refused profile publishes no approximate or partial value.</summary>
 public sealed record ResistorPreparation(PreparedResistor? Resistor,ImmutableArray<BridgeDiagnostic> Diagnostics)
@@ -41,11 +44,17 @@ public static class ResistorModelLowering
         ArgumentNullException.ThrowIfNull(catalog);ArgumentNullException.ThrowIfNull(primitive);ArgumentNullException.ThrowIfNull(environment);
         ResistorPreparation Fail(string code,SourceRange? range=null)=>new(null,[new(code,range??primitive.Range)]);
         double multiplicity=1,scale=1;
+        var noiseModel=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
+        // Pinned native resistor setup defaults are 10 micrometres for each dimension.
+        // These explicit defaults matter only for thermal-only scalar resistors;
+        // nonzero flicker still requires authored geometry in this profile.
+        var noiseLength=10e-6;var noiseWidth=10e-6;var hasNoiseGeometry=false;
         double? ac=null;
         var instanceTemperature=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
         var modelTemperature=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
         ResistorPreparation Finish(double ohms,ResistorProfile profile,bool dcOpen=false)
         {
+            if(noiseModel.GetValueOrDefault("kf")>0&&!hasNoiseGeometry)return Fail("invalid_resistor_noise_geometry");
             // Temperature coefficients belong to preparation, before both DC
             // and explicit AC conductances are frozen for this analysis point.
             // Celsius differences have the same numerical value as kelvin differences.
@@ -68,7 +77,7 @@ public static class ResistorModelLowering
             var effectiveAc=ac*factor*scale/multiplicity;
             if(!dcOpen&&(!double.IsFinite(effective)||effective<=0))return Fail("invalid_resistance");
             if(effectiveAc is {} a&&(!double.IsFinite(a)||a<=0))return Fail("invalid_ac_resistance");
-            return new(new(primitive.Name,primitive.P,primitive.N,effective,profile,primitive.Range){AcOhms=effectiveAc,DcOpen=dcOpen},[]);
+            return new(new(primitive.Name,primitive.P,primitive.N,effective,profile,primitive.Range){AcOhms=effectiveAc,DcOpen=dcOpen,Noise=dcOpen?null:new ResistorNoiseSpec(primitive.Name,multiplicity,temperatureCelsius+273.15,ohms*factor*scale,noiseLength,noiseWidth,noiseModel.GetValueOrDefault("short"),noiseModel.GetValueOrDefault("narrow"),noiseModel.GetValueOrDefault("lf",1),noiseModel.GetValueOrDefault("wf",1),noiseModel.GetValueOrDefault("kf"),noiseModel.GetValueOrDefault("af",1),noiseModel.GetValueOrDefault("ef",1))},[]);
         }
         if(!catalog.Primitives.Contains(primitive))return Fail("foreign_resistor_instance");
         if(primitive.Family!="R")return Fail("unsupported_resistor_profile");
@@ -93,6 +102,8 @@ public static class ResistorModelLowering
             if(!double.IsFinite(number)||key is ("ac" or "m" or "scale")&&number<=0)return Fail(key=="ac"?"invalid_ac_resistance":"invalid_resistor_instance_parameter",term.Range);
             switch(key){case "ac":ac=number;break;case "m":multiplicity=number;break;case "scale":scale=number;break;default:instanceTemperature.Add(key,number);break;}
         }
+        double? explicitOhms=null;
+        if(syntax.ExplicitResistance is {} explicitSyntax){var r=ParameterEvaluator.EvaluateValue(catalog,environment,explicitSyntax);if(r.Value is not {} resistance)return Fail(r.Diagnostics[0].Code,r.Diagnostics[0].Range);explicitOhms=resistance;}
         var reference=ParameterEvaluator.EvaluateValue(catalog,environment,syntax.Reference);
         if(reference.Value is {} scalarOhms)
             return requested&&geometryTerms.Count==0?Finish(scalarOhms,ResistorProfile.Scalar):Fail("unsupported_resistor_instance_parameter");
@@ -109,6 +120,14 @@ public static class ResistorModelLowering
             // ngspice can apply the settable resistance instance parameter from
             // a model card. The constant-only profile uses the same scalar slot.
             if(name=="resistance")name="r";
+            if(requested&&name=="dlr")name="short";
+            if(requested&&name=="dw")name="narrow";
+            if(requested&&name is ("kf" or "af" or "ef" or "lf" or "wf")){
+                if(noiseModel.ContainsKey(name))return Fail("unsupported_resistor_model_parameter",parameter.Range);
+                var coefficient=ParameterEvaluator.EvaluateValue(catalog,environment,parameter.Value,model.ScopeId);
+                if(coefficient.Value is not {} noiseCoefficient||!double.IsFinite(noiseCoefficient)||name=="kf"&&noiseCoefficient<0)return Fail("invalid_resistor_noise_parameter",parameter.Range);
+                noiseModel.Add(name,noiseCoefficient);continue;
+            }
             if(requested&&name is ("tc1" or "tc2" or "tce" or "tnom"))
             {
                 if(modelTemperature.ContainsKey(name))return Fail("unsupported_resistor_model_parameter",parameter.Range);
@@ -122,13 +141,15 @@ public static class ResistorModelLowering
             if(value.Value is not {} number)return Fail(value.Diagnostics[0].Code,value.Diagnostics[0].Range);
             values.Add(name,number);
         }
-        if(values.TryGetValue("r",out var constant))
+        foreach(var key in new[]{"short","narrow"})if(values.TryGetValue(key,out var edge))noiseModel.Add(key,edge);
+        if(explicitOhms is {} explicitResistance&&geometryTerms.Count==0)return Finish(explicitResistance,ResistorProfile.ConstantModel);
+        if(explicitOhms==null&&values.TryGetValue("r",out var constant))
         {
             if(values.Count!=1)return Fail("unsupported_resistor_model_parameter",model.Range);
             if(geometryTerms.Count!=0)return Fail("unsupported_resistor_instance_parameter");
             return Finish(constant,ResistorProfile.ConstantModel);
         }
-        if(!values.TryGetValue("rsh",out var sheet)||sheet<=0)return Fail("unsupported_resistor_model_parameter",model.Range);
+        if(!values.TryGetValue("rsh",out var sheet)&&explicitOhms==null||explicitOhms==null&&sheet<=0)return Fail("unsupported_resistor_model_parameter",model.Range);
         var geometry=new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
         foreach(var parameter in geometryTerms)
         {
@@ -140,7 +161,8 @@ public static class ResistorModelLowering
         if(!geometry.TryGetValue("l",out var length)||!geometry.TryGetValue("w",out var width)||length<=0||width<=0)return Fail("invalid_resistor_geometry");
         // Preserve native branch selection: an underflowed L*W*RSH would
         // select its 1 mOhm fallback, which this explicit sheet profile refuses.
-        if(length*width*sheet<=0)return Fail("unsupported_resistor_geometry_underflow");
+        noiseLength=length;noiseWidth=width;hasNoiseGeometry=true;
+        if(explicitOhms==null&&length*width*sheet<=0)return Fail("unsupported_resistor_geometry_underflow");
         // ngspice subtracts both etched edges. Finite negative reductions are
         // permitted, but neither effective dimension may vanish or reverse.
         var effectiveLength=length-2*values.GetValueOrDefault("short");var effectiveWidth=width-2*values.GetValueOrDefault("narrow");
@@ -149,6 +171,6 @@ public static class ResistorModelLowering
         // an exact DC open circuit. Preserve that limit without a large fake R.
         if(effectiveWidth==0)return requested&&ac.HasValue
             ?Finish(double.PositiveInfinity,ResistorProfile.SheetModel,dcOpen:true):Fail("invalid_resistor_geometry");
-        return Finish(effectiveLength/effectiveWidth*sheet,ResistorProfile.SheetModel);
+        return Finish(explicitOhms??effectiveLength/effectiveWidth*sheet,ResistorProfile.SheetModel);
     }
 }

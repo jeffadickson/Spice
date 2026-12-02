@@ -280,10 +280,11 @@ public static partial class RequestedAnalysis
        requests.Add(baseRequest with{CaseId=id+"_"+requests.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),Circuit=baseRequest.Circuit with{Elements=elements},Analysis=dcAnalysis});
       }
       break;
+     case "noise":
      case "ac":
       unit="Hz";
       var count=values[0];
-      var mode=card.Names[0].ToLowerInvariant();
+      var mode=card.Names[card.Kind=="noise"?3:0].ToLowerInvariant();
       if(count<1||count!=Math.Truncate(count)||count>maxPoints||values[1]<0||mode!="lin"&&values[1]==0||values[2]<values[1])throw new PreparationFailure("invalid_requested_ac",card.Range);
       if(mode=="lin")coordinates=count==1?[values[1]]:Enumerable.Range(0,(int)count).Select(i=>values[1]+(values[2]-values[1])*i/(count-1)).ToImmutableArray();
       else if(mode is "dec" or "oct"){
@@ -300,6 +301,25 @@ public static partial class RequestedAnalysis
         ?Enumerable.Range(0,points).Select(i=>i==points-1?values[2]:values[1]*Math.Exp(Math.Log(values[2]/values[1])*i/(points-1))).ToImmutableArray()
         :Enumerable.Range(0,points).Select(i=>values[1]*Math.Pow(ratio,i/count)).ToImmutableArray();
       }else throw new PreparationFailure("unsupported_ac_grid",card.Range);
+      if(card.Kind=="noise")
+      {
+       if(card.Names.Length!=4||coordinates.Any(f=>!double.IsFinite(f)||f<=0)||
+          baseRequest.Circuit.Elements.Any(e=>e is not (Resistor or Voltage or Current))||
+          !prepared.AcResistances.IsEmpty||prepared.ResistorNoise.Length!=baseRequest.Circuit.Elements.OfType<Resistor>().Count())
+        throw new PreparationFailure("unsupported_resistor_noise_profile",card.Range);
+       int NoiseNode(string name)
+       {
+        if(name=="0")return 0;
+        if(!prepared.RootNodes.TryGetValue(name,out var wire))throw new PreparationFailure("unknown_noise_output",card.Range);
+        var node=Array.IndexOf(baseRequest.Circuit.Nodes,wire);
+        if(node<0)throw new PreparationFailure("unknown_noise_output",card.Range);return node;
+       }
+       var input=prepared.Origins.SingleOrDefault(o=>o.InstancePath.IsEmpty&&o.LocalName.Equals(card.Names[2],StringComparison.OrdinalIgnoreCase));
+       if(input==null||!baseRequest.Circuit.Elements.Any(e=>e.Id==input.WireId&&e is Voltage or Current))
+        throw new PreparationFailure("unknown_noise_input",card.Range);
+       requests.Add(baseRequest with{CaseId=id,Analysis=new Noise(coordinates.ToArray(),NoiseNode(card.Names[0]),NoiseNode(card.Names[1]),input.WireId,prepared.ResistorNoise.ToArray())});
+       break;
+      }
       var acCircuit=baseRequest.Circuit;
       if(!prepared.AcResistances.IsEmpty){
        // The engine biases and linearizes nonlinear elements from the same

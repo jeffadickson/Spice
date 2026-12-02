@@ -28,7 +28,7 @@ internal static partial class RequestedControlPreparation
         var observations=ImmutableArray.CreateBuilder<OperatingPointOmission>();
         var branches=new Stack<bool>();var quit=false;var inLoop=false;string? loopVariable=null;
         var locals=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var namedProfile=block.Commands.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare" or "identity_set");
+        var namedProfile=block.Commands.Any(c=>c.Analysis?.Kind=="noise")||block.Commands.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare" or "identity_set");
         var plotNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"const"};
         var plotNumbers=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
         var plotLocals=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase){["const"]=locals};
@@ -51,7 +51,7 @@ internal static partial class RequestedControlPreparation
             {
                 case "analysis":
                     if(branches.Count!=0||inLoop)return Fail("conditional_analysis_dispatch",command.Range);
-                    if(namedProfile){RegisterPlot(command.Analysis!.Kind);if(plotNames.Count>128)return Fail("control_plot_budget",command.Range);}
+                    if(namedProfile){RegisterPlot(command.Analysis!.Kind);if(command.Analysis.Kind=="noise")RegisterPlot("noise");if(plotNames.Count>128)return Fail("control_plot_budget",command.Range);}
                     result.Add(new(command.Analysis!,new("direct",block.Range,command.Range,null)));
                     continue;
                 case "plot_select":

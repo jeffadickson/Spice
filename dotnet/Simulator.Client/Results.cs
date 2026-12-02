@@ -5,7 +5,11 @@ public sealed record SimulationError(string Code,string Message);
 public sealed record ResultManifest(string SchemaVersion, string CaseId, string Status, bool Complete,
     SignalInfo[] Signals, RealSample[] Samples, AcSample[] AcSamples, MeasurementValue[] Measurements,
     AssertionValue[] Assertions, IntegrationInfo? Integration, BackendInfo Backend, string RequestSha256, PowerInfo? DcPower=null,
-    NewtonInfo? Newton=null, ConsistencyInfo? Consistency=null, DiagnosticInfo[]? Diagnostics=null);
+    NewtonInfo? Newton=null, ConsistencyInfo? Consistency=null, DiagnosticInfo[]? Diagnostics=null)
+{
+    /// <summary>Optional resistor noise spectrum and RMS totals; absent for other analyses and older engines.</summary>
+    public NoiseInfo? Noise {get;init;}
+}
 /// <summary>Accepted nonlinear convergence evidence; absent for linear analyses.
 /// Iterations and DampedSteps describe the final stage. LinearSolves includes
 /// all real correction calls across accepted/rejected recovery stages.</summary>
@@ -61,7 +65,18 @@ public sealed record IntegrationInfo(string Method, string Initialization, int A
 }
 /// <summary>Selected provider capabilities and version, without implying full numerical qualification.</summary>
 public sealed record BackendInfo(string Id, string Placement, int MaxUnknowns, bool Sparse, bool Gpu,
-    bool Complex, bool PreparedReal, string ProviderVersion);
+    bool Complex, bool PreparedReal, string ProviderVersion)
+{
+    /// <summary>Matches stable provider identity, placement and GPU use to the explicit request selector. This identity check does not establish numerical accuracy.</summary>
+    public bool MatchesRequested(string requested)=>requested switch
+    {
+        "lu"=>Id=="nalgebra_dense_lu_reference"&&!Gpu&&Placement=="cpu",
+        "faer"=>Id=="faer_sparse_lu"&&!Gpu&&Placement=="cpu",
+        "qr"=>Id=="nalgebra_dense_qr_reference"&&!Gpu&&Placement=="cpu",
+        "intel"=>Id=="intel_opencl_viennacl_gmres_experimental"&&Gpu&&Placement=="gpu",
+        _=>false
+    };
+}
 
 
 /// <summary>Independent physical checks with explicit unavailable evidence and SI bounds.</summary>
@@ -70,3 +85,9 @@ public sealed record ConsistencyInfo(ConsistencyCheck[] Checks);
 public sealed record ConsistencyCheck(string Id, string Status, double? Discrepancy, double? Tolerance, string Unit, string? Reason);
 /// <summary>Bounded preflight findings; warnings do not imply full topology classification.</summary>
 public sealed record DiagnosticInfo(string Code, string Severity, string Subject, string Message);
+
+/// <summary>Independent output and input-referred amplitude density, in V/sqrt(Hz) and input-unit/sqrt(Hz), respectively.</summary>
+public sealed record NoiseSample(double FrequencyHz,double OutputDensity,double InputDensity);
+/// <summary>Noise amplitude densities and integrated RMS totals. OutputUnit/InputUnit are the base RMS units (V and A/V); each spectrum sample uses the corresponding base unit per sqrt(Hz). Bias is the unchanged operating-point state.</summary>
+public sealed record NoiseInfo(NoiseSample[] Samples,double OutputTotal,double InputTotal,string OutputUnit,string InputUnit,
+    string Representation,double[] Bias,int ComplexSolves);

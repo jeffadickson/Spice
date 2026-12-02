@@ -1,0 +1,34 @@
+{
+  "schema_version": "1",
+  "case_id": "multiplied_resistor_noise",
+  "backend": "lu",
+  "circuit": {
+    "nodes": ["0", "out"],
+    "elements": [
+      { "kind": "resistor", "id": "R1", "p": 1, "n": 0, "ohms": 50.0 },
+      { "kind": "current", "id": "I1", "p": 1, "n": 0, "amps": 0.01 }
+    ]
+  },
+  "analysis": {
+    "kind": "noise",
+    "frequencies_hz": [1000.0, 10000.0, 100000.0],
+    "output_p": 1,
+    "output_n": 0,
+    "input_source": "I1",
+    "resistors": [{
+      "id": "R1",
+      "multiplicity": 2.0,
+      "temperature_kelvin": 298.15,
+      "per_copy_ohms": 100.0,
+      "length_m": 0.000001,
+      "width_m": 0.00001,
+      "short_m": 0.00000001,
+      "narrow_m": 0.00000001,
+      "length_exponent": 1.0,
+      "width_exponent": 1.0,
+      "flicker_coefficient": 1e-16,
+      "current_exponent": 1.1,
+      "frequency_exponent": 1.0
+    }]
+  }
+}

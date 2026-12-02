@@ -5,7 +5,11 @@ using Simulator.Syntax.Generated;
 namespace Simulator.Syntax;
 
 /// <summary>A generated scalar or model candidate and ordered named assignments. This metadata does not override ordinary scalar resistor syntax.</summary>
-public sealed record ResistorModelSyntax(SourceSyntax Reference,ImmutableArray<ParameterSyntax> Parameters);
+public sealed record ResistorModelSyntax(SourceSyntax Reference,ImmutableArray<ParameterSyntax> Parameters)
+{
+    /// <summary>Explicit resistance preceding a model reference; overrides sheet resistance while retaining noise geometry.</summary>
+    public SourceSyntax? ExplicitResistance {get;init;}
+}
 /// <summary>Source-located resistance law in ohms and its complete explicit attribute tail.</summary>
 public sealed record BehavioralResistanceSyntax(SourceSyntax Expression,ImmutableArray<ParameterSyntax> Parameters);
 
@@ -32,7 +36,7 @@ internal static class ResistorModelExtraction
         try
         {
             var profile=parser.resistorModelProfile();
-            return new(capture(profile.identifier()),profile.assignment().Select(Assignment).ToImmutableArray());
+            return new(capture(profile.modelReference),profile.assignment().Select(Assignment).ToImmutableArray()){ExplicitResistance=profile.explicitResistance is {} resistance?capture(resistance):null};
         }
         catch(ParseCanceledException){return null;}
         ParameterSyntax Assignment(SpiceParser.AssignmentContext a)=>new(a.referenceName()?.GetText(),

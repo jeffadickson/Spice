@@ -164,22 +164,7 @@ pub(crate) fn ac_with_source_phasors_detailed(
         let system = crate::ltra::ac_system(
             SparseComplexSystem::from_real_parts(&conductance_sparse, &charge_sparse, omega)?,
             &plan.circuit,omega)?;
-        system.validate_complex_rhs(&rhs)?;
-        let (x, direct) = match solver.solve_complex_csc(&system, &rhs) {
-            Ok(values) => (values, true),
-            Err(error) if error.code == ErrorCode::Unsupported => {
-                // Fallback adapters must receive the same complete complex line law.
-                let mut conductance=crate::linalg::Matrix::zeros(n)?;
-                let mut imag=crate::linalg::Matrix::zeros(n)?;
-                for ((row,col),value) in system.pattern().slots().zip(system.values()) {
-                    conductance.values[row*n+col]=value.re;
-                    imag.values[row*n+col]=value.im;
-                }
-                (solver.solve_complex_rhs(&conductance, &imag, &rhs)?, false)
-            }
-            Err(error) => return Err(error),
-        };
-        let backward_error = verify_complex_system(&system, &rhs, &x)?;
+        let (x,direct,backward_error)=solve_verified_system(&system,&rhs,solver)?;
         tracing::debug!(
             frequency_hz = frequency,
             direct_sparse = direct,
@@ -208,4 +193,25 @@ pub fn verify_complex_system(
     values: &[Complex64],
 ) -> SimResult<f64> {
     crate::solver_contract::verify_complex_solution(system, rhs, values)
+}
+
+/// Same-provider verified AC solve shared by deterministic and noise drivers.
+pub(crate) fn solve_verified_system(system:&SparseComplexSystem,rhs:&[Complex64],solver:&dyn LinearSolver)->SimResult<(Vec<Complex64>,bool,f64)> {
+    system.validate_complex_rhs(rhs)?;
+        let (x, direct) = match solver.solve_complex_csc(system, rhs) {
+            Ok(values) => (values, true),
+            Err(error) if error.code == ErrorCode::Unsupported => {
+                // Fallback adapters must receive the same complete complex line law.
+                let mut conductance=crate::linalg::Matrix::zeros(system.pattern().dimension())?;
+                let mut imag=crate::linalg::Matrix::zeros(system.pattern().dimension())?;
+                for ((row,col),value) in system.pattern().slots().zip(system.values()) {
+                    conductance.values[row*system.pattern().dimension()+col]=value.re;
+                    imag.values[row*system.pattern().dimension()+col]=value.im;
+                }
+                (solver.solve_complex_rhs(&conductance, &imag, rhs)?, false)
+            }
+            Err(error) => return Err(error),
+        };
+        let backward_error = verify_complex_system(system, rhs, &x)?;
+    Ok((x,direct,backward_error))
 }

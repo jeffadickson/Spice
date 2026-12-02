@@ -1,0 +1,50 @@
+[DOCUMENT]
+TITLE: Bounded resistor noise vertical slice
+
+[REQUIREMENT]
+UID: NOISE-RESISTOR-PHYSICS-001
+STATUS: Draft
+TITLE: Transfer independent resistor thermal and flicker power from one bias
+STATEMENT: >>>
+Qualified resistor noise shall retain explicit resistance, multiplicity,
+temperature and effective geometry provenance and use a complete validated
+noise inventory. Thermal4kTG and native per-copy flicker laws shall produce
+nonnegative finite source PSDs. Independent powers shall be transferred through
+the selected same-bias AC system and summed without coherent cross terms.
+Unknown model noise and zero/nonfinite input transfer shall refuse explicitly.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-EQ-001
+
+[REQUIREMENT]
+UID: NOISE-RESISTOR-RESULTS-001
+STATUS: Draft
+TITLE: Keep density, variance and integrated RMS quantities distinct
+STATEMENT: >>>
+Each thermal/flicker component shall be integrated separately over the retained
+frequency grid with declared power-law/logarithmic limits. Default spectra
+shall be amplitude densities and totals RMS, with explicit output/input units.
+One logical noise operation shall retain both ordered spectrum and integrated
+plots atomically; successive operations shall preserve historical noise1/2 and
+noise3/4 names and the original scalar conditional/exit semantics.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NOISE-RESISTOR-PHYSICS-001
+
+[REQUIREMENT]
+UID: QUAL-NOISE-RESISTOR-ORIGINAL-001
+STATUS: Draft
+TITLE: Qualify the complete unchanged multiplied-resistor noise original
+STATEMENT: >>>
+Qualification shall compare all original spectra and integrated totals against
+the pinned default native reference and execute both original logical analyses
+and their reporting program without omissions. The original relative1e-6
+multiplier equivalence assertion shall remain. Analytic, malformed, randomized,
+mutation, coverage and actual provider evidence shall retain source/units/scope.
+No authored-only check or mere noise syntax acceptance shall count as a gain.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NOISE-RESISTOR-RESULTS-001

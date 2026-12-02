@@ -16,12 +16,38 @@ public static partial class RequestedAnalysis
         if(!plan.Success||plan.ControlProfile!="ordered_direct_commands"||plan.CircuitPreparation is not {} circuit||
             syntax.Declarations?.ControlBlocks is not [{ScopeId:0} block]||results.Count!=plan.Operations.Length)
             throw new InvalidDataException("ordered_control_not_prepared");
-        var plots=new Dictionary<int,IReadOnlyDictionary<string,Complex[]>>();
+        var plots=new Dictionary<int,IReadOnlyList<ControlPlot>>();
         for(var index=0;index<plan.Operations.Length;index++)
         {
             var operation=plan.Operations[index];var result=results[index];
             if(result.Id!=operation.Id||!result.Success||operation.ControlOrigin is not {} origin||origin.BlockRange!=block.Range)
                 throw new InvalidDataException("ordered_control_result_identity");
+            if(operation.Kind=="noise")
+            {
+                if(result.Points.Length!=1||result.Points[0].Response?.Succeeded!=true||result.Points[0].TransportError!=null||operation.Requests.Length!=1)
+                    throw new InvalidDataException("ordered_control_incomplete_noise");
+                var request=operation.Requests[0];
+                if(request.Analysis is not Noise requestedNoise||result.Points[0].Index!=0)
+                    throw new InvalidDataException("ordered_control_noise_request_identity");
+                var selectedInput=request.Circuit.Elements.Where(e=>e.Id==requestedNoise.InputSource).ToArray();
+                if(selectedInput.Length!=1||selectedInput[0] is not (Current or Voltage))
+                    throw new InvalidDataException("ordered_control_noise_input_identity");
+                var manifest=result.Points[0].Response!.ReadManifest();
+                if(manifest.CaseId!=request.CaseId||!manifest.Backend.MatchesRequested(request.Backend)||manifest.Noise is not {} noise||
+                   noise.InputUnit!=(selectedInput[0] is Current?"A":"V")||
+                   !noise.Samples.Select(s=>s.FrequencyHz).SequenceEqual(operation.Coordinates))
+                    throw new InvalidDataException("ordered_control_result_identity");
+                var density=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["frequency"]=noise.Samples.Select(s=>new Complex(s.FrequencyHz,0)).ToArray(),
+                    ["onoise_spectrum"]=noise.Samples.Select(s=>new Complex(s.OutputDensity,0)).ToArray(),
+                    ["inoise_spectrum"]=noise.Samples.Select(s=>new Complex(s.InputDensity,0)).ToArray()
+                };
+                var integrated=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase)
+                    {["onoise_total"]=[noise.OutputTotal],["inoise_total"]=[noise.InputTotal]};
+                plots.Add(origin.CommandRange.Start,[new("noise",density),new("noise",integrated)]);
+                continue;
+            }
             var inputs=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase);
             if(operation.Sensitivity!=null)
             {
@@ -112,8 +138,10 @@ public static partial class RequestedAnalysis
                 }
                 if(operation.Kind=="op")foreach(var (name,value) in circuit.ModelScalars)inputs.TryAdd(name,[value]);
             }
-            plots.Add(origin.CommandRange.Start,inputs);
+            plots.Add(origin.CommandRange.Start,[new(operation.Kind,inputs)]);
         }
-        return ControlVectorExecution.ExecutePlots(block.Commands,plots,plan.ControlConstants);
+        return plan.Operations.Any(o=>o.Kind=="noise")
+            ?ControlVectorExecution.ExecutePlotBundles(block.Commands,plots,plan.ControlConstants)
+            :ControlVectorExecution.ExecutePlots(block.Commands,plots.ToDictionary(p=>p.Key,p=>p.Value.Single().Values),plan.ControlConstants);
     }
 }

@@ -16,6 +16,26 @@ public sealed record NativeRaw(bool Complex,ImmutableArray<RawVariable> Variable
 /// <summary>Bounded ASCII RAW reader. Existing benchmark print-table readers cannot represent descending DC or full complex RAW columns.</summary>
 public static class AsciiRaw
 {
+ /// <summary>Reads a bounded ordered ASCII plot bundle. Each constituent retains the strict single-plot validation.</summary>
+ public static ImmutableArray<NativeRaw> ReadPlots(string text,int expectedPlots)
+ {
+  ArgumentNullException.ThrowIfNull(text);
+  if(text.Length>64*1024*1024||expectedPlots is <1 or >128)throw new InvalidDataException("raw_bundle_budget");
+  var plots=ImmutableArray.CreateBuilder<NativeRaw>();var current=new StringBuilder();
+  using var lines=new StringReader(text);string? line;
+  while((line=lines.ReadLine())!=null)
+  {
+   if(line.StartsWith("Title:",StringComparison.Ordinal)&&current.Length>0)
+   {
+    plots.Add(Read(current.ToString()));current.Clear();
+    if(plots.Count>=expectedPlots)throw new InvalidDataException("unexpected_raw_plot_count");
+   }
+   current.AppendLine(line);
+  }
+  if(current.Length>0)plots.Add(Read(current.ToString()));
+  if(plots.Count!=expectedPlots)throw new InvalidDataException("unexpected_raw_plot_count");
+  return plots.ToImmutable();
+ }
  /// <summary>Reads exactly one plot, refusing binary, non-finite data, duplicate columns, malformed shapes and extra plots.</summary>
  public static NativeRaw Read(string text)
  {
@@ -88,6 +108,22 @@ public static class OriginalProjection
    var observed=AuthoredOutputObserver.Apply(expanded,syntax,operation,projection.Text);
    return projection with{Text=observed.Text,OutputTimeObservation=observed.Manifest,
     Instrumentation=observed.Manifest is {} manifest?projection.Instrumentation.Add(manifest.ObserverCard):projection.Instrumentation};
+  }
+  if(operation.Kind=="noise")
+  {
+   if(plan.Operations.Any(o=>o.Kind!="noise")||operation.ControlOrigin is not {} noiseOrigin||
+      catalog.ControlBlocks is not [{ScopeId:0} noiseBlock]||noiseOrigin.BlockRange!=noiseBlock.Range)
+    throw new InvalidDataException("noise_projection_identity_gap");
+   var ordinal=plan.Operations.IndexOf(operation);
+   if(ordinal<0||!noiseBlock.Commands.Any(c=>c.Analysis?.Kind=="noise"&&c.Range==noiseOrigin.CommandRange))
+    throw new InvalidDataException("noise_projection_identity_gap");
+   // Observation-only v1 captures both actual native plots. All original
+   // analysis/reporting/conditional/quit instructions execute unchanged.
+   ImmutableArray<string> capture=["setplot noise"+(2*ordinal+1),"write native.raw all","set appendwrite",
+       "setplot noise"+(2*ordinal+2),"write native.raw all","unset appendwrite"];
+   var at=noiseOrigin.CommandRange.Start+noiseOrigin.CommandRange.Length;
+   return new(expanded.Insert(at,"\n"+string.Join('\n',capture)+"\n"),[])
+       {RequiresControlWrite=true,Instrumentation=["noise_paired_plots_observer_v1",..capture]};
   }
   if(operation.ControlOrigin is {} controlOrigin)return Observe(Control(expanded,syntax,operation,plan,controlOrigin));
   var batch=plan.ControlProfile=="batchmode_root"&&catalog.ControlBlocks is [{ScopeId:0} block]
@@ -182,13 +218,7 @@ public sealed record ComparisonResult(string Status,ImmutableArray<ObservableCom
 public static class RequestedComparison
 {
  /// <summary>Rejects silent provider substitution, including CPU execution labelled as an Intel GPU request.</summary>
- public static bool BackendIdentityMatches(string requested,BackendInfo actual)=>requested switch{
-  "lu"=>actual.Id=="nalgebra_dense_lu_reference"&&!actual.Gpu&&actual.Placement=="cpu",
-  "faer"=>actual.Id=="faer_sparse_lu"&&!actual.Gpu&&actual.Placement=="cpu",
-  "qr"=>actual.Id=="nalgebra_dense_qr_reference"&&!actual.Gpu&&actual.Placement=="cpu",
-  "intel"=>actual.Id=="intel_opencl_viennacl_gmres_experimental"&&actual.Gpu&&actual.Placement=="gpu",
-  _=>false
- };
+ public static bool BackendIdentityMatches(string requested,BackendInfo actual)=>actual is not null&&actual.MatchesRequested(requested);
  /// <summary>Validates identity, units, shapes, finiteness and complete grids. Transients check every native coordinate against bracketed engine states without extrapolation.</summary>
  public static ComparisonResult Compare(RequestedOperation operation,BridgeResult circuit,IReadOnlyList<SimulationResponse> responses,NativeRaw native,double voltageAbsolute=1e-6,double currentAbsolute=1e-9,double relative=1e-4)
   =>Compare(operation,circuit,responses,native,null,voltageAbsolute,currentAbsolute,relative);

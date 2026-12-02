@@ -1,0 +1,794 @@
+{
+  "schema_version": 1,
+  "status": "selected_original_verified_scoped_checkpoint",
+  "base_commit": "95d3851a4d19fac79c03973e9e8370428508146f",
+  "worktree": "J:/dev/spnoise-1202",
+  "raw_root": "E:/Artifacts/Spice-resistor-noise-20261202T220403Z",
+  "scope": "R/V/I resistor thermal and flicker NOISE, two ordered plots per logical operation",
+  "engine": {
+    "profile": "release; intel-opencl; normal noninstrumented",
+    "path": "E:/Artifacts/Spice-resistor-noise-20261202T220403Z/release-engine/circuit-simulator.exe",
+    "sha256": "a9c0d2e2177b4ad7ae17caa797a86f2cbc185d1595706d824893a21f20ffd22e"
+  },
+  "commands": {
+    "engine": "cargo build --manifest-path J:/dev/spnoise-1202/Cargo.toml --target-dir <raw>/target --release --features intel-opencl --bin circuit-simulator -j2 -vv",
+    "coverage": "scripts/Measure-RustIntegrationCoverage.ps1 -Repository J:/dev/spnoise-1202 -TargetDirectory <raw>/target -Output <raw>/core-coverage -Test noise -AdditionalCrates num_complex -Features intel-opencl",
+    "native": "<raw>/frontend/Run-OriginalNoiseQualification.ps1",
+    "core_test": "cargo test --manifest-path J:/dev/spnoise-1202/Cargo.toml --target-dir <raw>/target --profile mutants --features intel-opencl -j2 --lib --test noise --test sparse_ac --test sparse_ac_circuits",
+    "mutation": "<raw>/Run-CoreMutations-Focused.ps1 (cargo-mutants27.1.0, --cargo-arg=--test=noise applies to build and test)",
+    "intel": "scripts/Test-IntelCircuits.ps1 -Provider <frozen d243> -ArtifactRoot <raw> -TargetDirectory <raw>/target; scripts/Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot <raw>",
+    "final_core": "cargo test --manifest-path J:/dev/spnoise-1202/Cargo.toml --target-dir <raw>/target --profile mutants --features intel-opencl -j2 --lib --test noise --test sparse_ac --test sparse_ac_circuits --test experiment_boundary_contracts"
+  },
+  "tests": {
+    "core": {
+      "noise_pass": 10,
+      "sparse_ac_pass": 11,
+      "fail": 0,
+      "library_pass": 80,
+      "library_ignored": 2,
+      "sparse_ac_circuit_pass": 5
+    },
+    "properties": {
+      "managed_cases": 32,
+      "rust_seed": "202612022204",
+      "rust_cases": 64,
+      "managed_replay": "12345,20261203"
+    },
+    "fixture_compatibility": {
+      "fail": 0,
+      "pass": 7
+    },
+    "intel": {
+      "fail": 0,
+      "skip": 0,
+      "pass": 16
+    },
+    "managed": {
+      "frontend_skip": 3,
+      "broader_syntax": {
+        "skipped": 1,
+        "failed": 0,
+        "passed": 664
+      },
+      "frontend_pass": 289,
+      "client_pass": 43,
+      "client_skip": 0,
+      "failed": 0,
+      "broader_client": "102passed6failed1skip from retained fixture/environment/timeout run, not qualifying evidence",
+      "syntax_pass": 140,
+      "broader_frontend": "Interrupted at637s; incomplete, not a passed suite",
+      "syntax_skip": 0
+    },
+    "all_target_compile": {
+      "log": "core-mutations-retry/mutants.out/log/baseline.log",
+      "command": "cargo test --no-run --profile=mutants --verbose --package=circuit-simulator@0.1.0 --locked",
+      "result": "passed; all package default-feature test targets compile",
+      "noise_baseline_pass": 10
+    },
+    "final_core": {
+      "ignored": 2,
+      "passed": 113,
+      "failed": 0,
+      "log": "final-core-tests.log"
+    },
+    "full_package_runtime": {
+      "status": "all_selected_package_targets_passed",
+      "harnesses": 149,
+      "passed": 1022,
+      "failed": 0,
+      "ignored": 42,
+      "scope": "cargo test all-targets with intel-opencl; ignored optional/native fixtures remain explicit; not doc-tests or nested native-owner crate suites",
+      "exit": {
+        "exit": 0,
+        "timed_out": false,
+        "elapsed_seconds": 80.185032,
+        "finished_utc": "2026-12-02T23:21:26.8244931Z"
+      },
+      "command": "<raw>/Run-FullRust-Verified.ps1: cargo test --profile mutants --features intel-opencl --all-targets --no-fail-fast -j2 -- --test-threads=1"
+    },
+    "previous_complete_full_package_runtime": {
+      "status": "completed_all_runtime_targets_with_two_failures",
+      "harnesses": 149,
+      "passed": 1020,
+      "failed": 2,
+      "ignored": 42,
+      "unattempted": 0,
+      "unchanged_base_proof": [
+        {
+          "path": "tests/meyer_trapezoidal.rs",
+          "current_blob": "34f301a0a67707d025b776638360dd615052f04f",
+          "base_blob": "34f301a0a67707d025b776638360dd615052f04f"
+        },
+        {
+          "path": "src/configured.rs",
+          "current_blob": "245be1e8f6d2f0640b758cfdef42c9cce20abcb9",
+          "base_blob": "245be1e8f6d2f0640b758cfdef42c9cce20abcb9"
+        },
+        {
+          "path": "src/audit.rs",
+          "current_blob": "224342f7bfd03065f4b54cb3ad2c77fc3395155b",
+          "base_blob": "224342f7bfd03065f4b54cb3ad2c77fc3395155b"
+        },
+        {
+          "path": "tests/overnight_survivors_20261102.rs",
+          "current_blob": "582a7279b717bd69bb1de501d66d58dac009cdb1",
+          "base_blob": "582a7279b717bd69bb1de501d66d58dac009cdb1"
+        },
+        {
+          "path": "docs/consistency.sdoc",
+          "current_blob": "964fa449e0ad384a24e36a2792e3c444134b9702",
+          "base_blob": "964fa449e0ad384a24e36a2792e3c444134b9702"
+        }
+      ],
+      "exit": {
+        "exit": 101,
+        "timed_out": false,
+        "elapsed_seconds": 105.4272273,
+        "finished_utc": "2026-12-02T23:10:00.8309597Z"
+      },
+      "failures": [
+        "meyer_trapezoidal::restart_cap_excludes_linear_and_zero_intrinsic_charge_profiles",
+        "overnight_survivors_20261102::available_audit_evidence_replaces_an_unavailable_observation"
+      ],
+      "command": "<raw>/Run-FullRust-Final.ps1: cargo test --profile mutants --features intel-opencl --all-targets --no-fail-fast -j2 -- --test-threads=1"
+    }
+  },
+  "coverage": {
+    "rust_api": {
+      "lines": 445,
+      "scope": "noise-only exercise, not cumulative API coverage",
+      "covered": 119
+    },
+    "rust_ac": {
+      "lines": 153,
+      "scope": "noise-only exercise, not cumulative AC coverage",
+      "covered": 21
+    },
+    "rust_noise": {
+      "lines": 338,
+      "percent": 86.68639053254438,
+      "scope": "canonical whole src/noise.rs via ten named noise integration tests; stable Rust provides no measured branch coverage",
+      "covered": 293,
+      "branches": null
+    },
+    "managed": {
+      "method": "Union source line numbers using hits>0; sum exact covered/valid branch fractions per line after requiring zero repeated branch lines across classes. Class.lines is already the method aggregate; method.lines is not counted again. Each file uses one current-source test scope; no disjoint-branch union across separate runs.",
+      "files": [
+        {
+          "source": "J:\\dev\\spnoise-1202\\dotnet\\Simulator.RequestedQualification\\NoiseQualification.cs",
+          "sha256": "cfdeddf919aa3c76e2b0280b05724bb9071184d668587fe430ccc6e908fb24f7",
+          "classes_including_nested": 2,
+          "unique_lines_valid": 49,
+          "unique_lines_covered": 44,
+          "line_percent": 89.79591836734694,
+          "branches_valid": 90,
+          "branches_covered": 69,
+          "branch_percent": 76.66666666666667,
+          "duplicate_branch_line_groups": 0,
+          "coverage_xml": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\coverage-final-frontend\\13180a87-4e2c-4e28-a391-315da6e852c6\\coverage.cobertura.xml",
+          "coverage_xml_sha256": "29f266a579e4f3f4bb4dfa5fefde58fa5ff466f1f35bed572503a81485d135c0"
+        },
+        {
+          "source": "J:\\dev\\spnoise-1202\\dotnet\\Simulator.Frontend\\ResistorModelLowering.cs",
+          "sha256": "cf90538fd4afb0bfaf1d615ec7ac1164468b7917e7a06ac3214ba047ed05667c",
+          "classes_including_nested": 3,
+          "unique_lines_valid": 119,
+          "unique_lines_covered": 119,
+          "line_percent": 100,
+          "branches_valid": 258,
+          "branches_covered": 227,
+          "branch_percent": 87.98449612403101,
+          "duplicate_branch_line_groups": 0,
+          "coverage_xml": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\coverage-final-frontend\\13180a87-4e2c-4e28-a391-315da6e852c6\\coverage.cobertura.xml",
+          "coverage_xml_sha256": "29f266a579e4f3f4bb4dfa5fefde58fa5ff466f1f35bed572503a81485d135c0"
+        },
+        {
+          "source": "J:\\dev\\spnoise-1202\\dotnet\\Simulator.Client\\Results.cs",
+          "sha256": "5a94d8fe40064d46c9b9477f5b13d021bbd57ba7b163b3703d2da4e91938eefd",
+          "classes_including_nested": 22,
+          "unique_lines_valid": 49,
+          "unique_lines_covered": 21,
+          "line_percent": 42.857142857142854,
+          "branches_valid": 22,
+          "branches_covered": 22,
+          "branch_percent": 100,
+          "duplicate_branch_line_groups": 0,
+          "coverage_xml": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\coverage-final-frontend\\13180a87-4e2c-4e28-a391-315da6e852c6\\coverage.cobertura.xml",
+          "coverage_xml_sha256": "29f266a579e4f3f4bb4dfa5fefde58fa5ff466f1f35bed572503a81485d135c0"
+        },
+        {
+          "source": "J:\\dev\\spnoise-1202\\dotnet\\Simulator.Client\\Client.cs",
+          "sha256": "cd2fb59ae50268a4bd9ce91d9d1adc2c3e8ee1379930f90e4185dc654b816163",
+          "classes_including_nested": 7,
+          "unique_lines_valid": 142,
+          "unique_lines_covered": 54,
+          "line_percent": 38.028169014084504,
+          "branches_valid": 182,
+          "branches_covered": 115,
+          "branch_percent": 63.18681318681319,
+          "duplicate_branch_line_groups": 0,
+          "coverage_xml": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\coverage-final-client\\925cfac2-eead-4af6-87b4-52ecf5b73ad4\\coverage.cobertura.xml",
+          "coverage_xml_sha256": "97b4b18e83c3e6888184d65e44413d5df85010fbefe1411fb2cddcb620722078"
+        },
+        {
+          "source": "J:\\dev\\spnoise-1202\\dotnet\\Simulator.Syntax\\ControlVectorExecution.cs",
+          "sha256": "4d368a192613d6803ac1f002c87dba91f789e04b41bd1496a9704d1051a5093b",
+          "classes_including_nested": 6,
+          "unique_lines_valid": 384,
+          "unique_lines_covered": 324,
+          "line_percent": 84.375,
+          "branches_valid": 644,
+          "branches_covered": 423,
+          "branch_percent": 65.6832298136646,
+          "duplicate_branch_line_groups": 0,
+          "coverage_xml": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\coverage-frozen-syntax\\ac9579ac-ddbd-4b60-b6ae-23b8c7ea21c2\\coverage.cobertura.xml",
+          "coverage_xml_sha256": "60852832d5f0474b8a045baa38789ed72b7d22f5c026b3ebb1d2a7a0ba61416f"
+        }
+      ],
+      "schema_version": 1,
+      "scope": "Canonical whole source files across every Cobertura class, including nested compiler-generated classes whose filename resolves to the actual source. Generated regex/wire files are separate files and excluded.",
+      "limitations": [
+        "Not repository-wide, cumulative, native or generated-code coverage.",
+        "Coverage is execution evidence, not proof of numerical accuracy.",
+        "Other product files are outside this selected whole-file report; full raw XML retained."
+      ]
+    }
+  },
+  "retained_failures": [
+    "public JSON RED unknown noise variant",
+    "native RMS column-wrapper comparison gaps on first original all3runs",
+    "reporting identity forgeries RED before shared guard correction",
+    "mutation unmutated all-target compile failure: synthetic Manifest literal omitted optional noise field; no mutants tested",
+    "broad frontend interrupted after637s: sampled existing VBIC fixture filesystem work, no complete result",
+    "broad client102passed6failed1skipped from fixture/runtime environment; focused43green separate",
+    "E-only timing glue reflection setup rejected wrapped PSObject before any child started; explicit-string correction retained under child-timings-reflection-setup/setup.json.",
+    "Complete full-package runtime:1020passed2failed42ignored; unchanged-base Meyer minimum-step assertion and unavailable-audit aggregation assertion were reconciled in separate requirement/test-only commits; the fresh complete runtime suite passes1022/0/42."
+  ],
+  "rspice": {
+    "profile": "cached DEV/unoptimized",
+    "comparable_noise_timing": false,
+    "binary_sha256": "4f54523100fb57fff20b4944a755812d4b5129d2e6e0eb1bdc43b0a50ac739f8",
+    "result": "SMOKE passed, reported62ms; does not execute or qualify both NOISE operations or their complete plot/control contract",
+    "process_seconds": 0.286809
+  },
+  "limitations": [
+    "Noise profile admits R/V/I only; all other device-family noise explicitly Unsupported.",
+    "Reactive/controlled noise needs separate frequency-dependent input integration qualification.",
+    "Binary64 PSDs outside representable range refuse; no universal arithmetic proof.",
+    "Rust stable branch coverage not measured; C# canonical whole-file coverage scope retained.",
+    "No general byte-level fuzz campaign; finite Proptest64/FsCheck32 cases and malformed negatives are not global proof.",
+    "Broader frontend suite interrupted; broader client setup/timeout failures retained; scoped positive gates are distinct.",
+    "RSpice cached result is SMOKE, not complete NOISE execution; no comparable RSpice noise timing or speed ratio.",
+    "Physical consistency in noise response audits the DC bias, not a stochastic conservation theorem.",
+    "Only selected original qualified; no new whole50 qualification on isolated source."
+  ],
+  "tools": {
+    "cargo_mutants": "27.1.0",
+    "cargo": "1.99.1 (5f94df478 2026-08-27)",
+    "stryker": "5.0.0",
+    "sphinx": "9.1.0",
+    "strictdoc": "0.30.4",
+    "dotnet_sdk": "10.0.404",
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "compatibility": {
+    "rust": "Adding optional Manifest.noise is NOT Rust struct-literal source compatibility: existing literal must initialize noise:None; the repository synthetic fixture was updated and whole-package all-target compilation rechecked.",
+    "json": "Optional absent noise result omitted; existing readers/constructor shapes tested",
+    "source_correspondence": "Frozen release precedes test-only Manifest initializer update; production Rust/managed source hashes remain unchanged. Selected original replay retains its recorded95-plus-noise source epoch. Later commits2892360/8bc6029/d767722 change only three old tests and three requirement documents; final CONS-001 verification-reference correction is documentation-only. Current complete package runtime passes1022/0/42 and real documentation gates198/826/481."
+  },
+  "mutation": {
+    "rust": {
+      "seconds": 108.9900198,
+      "selected": 4,
+      "leases": "Canonical endurance+triage held by actual runner31120, released22:50:40.902Z, exclusive probes confirmed free",
+      "unviable": 0,
+      "timeout": 0,
+      "missed": 0,
+      "caught": 4,
+      "raw": "core-mutations-focused/mutants.out",
+      "mutants": [
+        "src/noise.rs:234:25: replace + with - in integrate_component",
+        "src/noise.rs:317:38: replace * with / in run",
+        "src/noise.rs:325:65: replace - with + in run",
+        "src/noise.rs:329:70: replace * with / in run"
+      ]
+    },
+    "retained": [
+      "First Rust mutation baseline failed compiling existing Manifest literal; zero mutations tested.",
+      "Second Rust baseline compiled whole package and passed10noise tests; first mutant build censored after positively identifying owned runner to restrict expensive build scope. No kill counted.",
+      "Stryker initial unsupported JSON skip-version-check key setup failure; zero mutants before supported CLI correction."
+    ],
+    "managed": {
+      "seconds": 101.1199778,
+      "replacement": "bundle.Count!=0",
+      "leases": "Canonical endurance+triage held by actual runner13428, released22:53:31.133Z, exclusive probes confirmed free",
+      "selected_killed": 1,
+      "global_compile_error": 486,
+      "global_ignored": 2633,
+      "selected_span": "ControlVectorExecution.cs chars8212..8227, line122 cols42..57",
+      "limitation": "Global compile-error/instrumentation rollbacks outside selected span are unviable, not kills or coverage of those mutations",
+      "raw": "frontend/plot-mutation-results/reports/mutation-report.json",
+      "selected_span_compile_error": 0,
+      "selected_eligible": 1,
+      "baseline_tests": 2
+    }
+  },
+  "original": {
+    "native_quit": 0,
+    "native_projection": "Capture paired RAW plots only, preserve original physical/analysis/control cards, restore integrated current plot",
+    "checks_per_backend": 48,
+    "original_relative_condition": 1E-06,
+    "path": "tests/ngspice/regression/misc/test-noise-3.cir",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "failed": 0,
+    "provenance": "All33 declared paths before/after every backend; valid,0changed",
+    "engine_quit": 0,
+    "total_checks": 144,
+    "engine_relerr": -6.661338147750939E-16,
+    "cohort_claim": "One selected original qualifies on isolated source. No new whole50 run on this source; parent integration/replay still required.",
+    "plot_order": [
+      "noise1",
+      "noise2",
+      "noise3",
+      "noise4"
+    ],
+    "sha256": "0cdd0dab0f5e923d5684e3e8a4fa9215998948912e74726de17e8bd072beb317",
+    "backends": [
+      {
+        "backend": "lu",
+        "status": "all_individual_requested_analyses_agreed",
+        "checks": 48.0,
+        "failed": 0.0,
+        "control": "executed",
+        "exit_code": 0,
+        "relerr": -6.661338147750939E-16,
+        "provenance_valid": true,
+        "coordinator_seconds": 5.215402,
+        "native_child_seconds": [
+          0.1704687,
+          0.5871373
+        ],
+        "native_child_scope": "Each selected observer child runs both original noise commands and original let/if/quit; two capture jobs per backend.",
+        "maximum_errors_by_unit": [
+          {
+            "maximum_absolute_error": 2.168404344971009E-18,
+            "unit": "A"
+          },
+          {
+            "maximum_absolute_error": 1.1011428314305904E-20,
+            "unit": "A/sqrt(Hz)"
+          },
+          {
+            "maximum_absolute_error": 1.0755285551056204E-16,
+            "unit": "V"
+          },
+          {
+            "maximum_absolute_error": 5.421010862427522E-19,
+            "unit": "V/sqrt(Hz)"
+          }
+        ],
+        "summary": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\original-final-timed\\lu\\summary.json",
+        "summary_sha256": "136c124ed8e45a86222dc6f2b254bef2d2483204353ad347125baffe6f1218da"
+      },
+      {
+        "backend": "faer",
+        "status": "all_individual_requested_analyses_agreed",
+        "checks": 48.0,
+        "failed": 0.0,
+        "control": "executed",
+        "exit_code": 0,
+        "relerr": -6.661338147750939E-16,
+        "provenance_valid": true,
+        "coordinator_seconds": 2.6683419,
+        "native_child_seconds": [
+          0.3525057,
+          0.1299679
+        ],
+        "native_child_scope": "Each selected observer child runs both original noise commands and original let/if/quit; two capture jobs per backend.",
+        "maximum_errors_by_unit": [
+          {
+            "maximum_absolute_error": 2.168404344971009E-18,
+            "unit": "A"
+          },
+          {
+            "maximum_absolute_error": 1.1011428314305904E-20,
+            "unit": "A/sqrt(Hz)"
+          },
+          {
+            "maximum_absolute_error": 1.0755285551056204E-16,
+            "unit": "V"
+          },
+          {
+            "maximum_absolute_error": 5.421010862427522E-19,
+            "unit": "V/sqrt(Hz)"
+          }
+        ],
+        "summary": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\original-final-timed\\faer\\summary.json",
+        "summary_sha256": "13f1bc4b143cf51cfb9941d3154fc1977450d4b36e1ecee951882a8c27f05fe8"
+      },
+      {
+        "backend": "intel",
+        "status": "all_individual_requested_analyses_agreed",
+        "checks": 48.0,
+        "failed": 0.0,
+        "control": "executed",
+        "exit_code": 0,
+        "relerr": -6.661338147750939E-16,
+        "provenance_valid": true,
+        "coordinator_seconds": 7.2602277,
+        "native_child_seconds": [
+          0.1461626,
+          0.4825346
+        ],
+        "native_child_scope": "Each selected observer child runs both original noise commands and original let/if/quit; two capture jobs per backend.",
+        "maximum_errors_by_unit": [
+          {
+            "maximum_absolute_error": 2.168404344971009E-18,
+            "unit": "A"
+          },
+          {
+            "maximum_absolute_error": 1.1011428314305904E-20,
+            "unit": "A/sqrt(Hz)"
+          },
+          {
+            "maximum_absolute_error": 1.0755285551056204E-16,
+            "unit": "V"
+          },
+          {
+            "maximum_absolute_error": 5.421010862427522E-19,
+            "unit": "V/sqrt(Hz)"
+          }
+        ],
+        "summary": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\original-final-timed\\intel\\summary.json",
+        "summary_sha256": "1da70ffd64894eb7305a3ea4a9f38b1d246403f9418faba3f9949f09fc60d877"
+      }
+    ],
+    "logical_operations": 2
+  },
+  "timings": {
+    "helper": "J:/dev/spnoise-1202/scripts/Measure-OriginalDeckTimings.cs",
+    "helper_sha256": "2306E9C5F27F23502F19F0E3385814EF38AF3A62369EF9C3E813E8A8B8563A4D",
+    "helper_execution": "PowerShell Add-Type managed C#; not NativeAOT",
+    "engine_sha256": "A9C0D2E2177B4AD7AE17CAA797A86F2CBC185D1595706D824893A21F20FFD22E",
+    "native_sha256": "12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F",
+    "original_sha256": "0CDD0DAB0F5E923D5684E3E8A4FA9215998948912E74726DE17E8BD072BEB317",
+    "request_hashes": [
+      {
+        "path": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\original-final-timed\\lu\\cases\\0000\\requested_0\\00000.request.json",
+        "sha256": "C848A45CDC4BD879BFF13AE7CFC86690D61F74844741C2876485AA356A215991"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-resistor-noise-20261202T220403Z\\frontend\\original-final-timed\\lu\\cases\\0000\\requested_1\\00000.request.json",
+        "sha256": "51643B19BC32017BB963ABB1549B234FA216A863AB26AA6D61276257CD68345F"
+      }
+    ],
+    "samples": [
+      {
+        "provider": "ours",
+        "repeat": "warmup",
+        "scope": "Two prepared original LU noise JSON requests, two cold RELEASE engine processes; control program/preparation excluded",
+        "wall_ms": 45.925200000000004,
+        "children": [
+          {
+            "Completed": true,
+            "WallMs": 25.6331,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          {
+            "Completed": true,
+            "WallMs": 20.2921,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          }
+        ]
+      },
+      {
+        "provider": "ngspice",
+        "repeat": "warmup",
+        "scope": "One untouched original deck process, SPICE parsing, both noise analyses and original print/let/if/quit included",
+        "wall_ms": 57.4038,
+        "children": [
+          {
+            "Completed": true,
+            "WallMs": 57.4038,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "Warning: can't find the initialization file spinit.\r\n",
+            "Detail": null
+          }
+        ]
+      },
+      {
+        "provider": "ours",
+        "repeat": "measured",
+        "scope": "Two prepared original LU noise JSON requests, two cold RELEASE engine processes; control program/preparation excluded",
+        "wall_ms": 40.7423,
+        "children": [
+          {
+            "Completed": true,
+            "WallMs": 19.904,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          {
+            "Completed": true,
+            "WallMs": 20.8383,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          }
+        ]
+      },
+      {
+        "provider": "ngspice",
+        "repeat": "measured",
+        "scope": "One untouched original deck process, SPICE parsing, both noise analyses and original print/let/if/quit included",
+        "wall_ms": 44.544,
+        "children": [
+          {
+            "Completed": true,
+            "WallMs": 44.544,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "Warning: can't find the initialization file spinit.\r\n",
+            "Detail": null
+          }
+        ]
+      }
+    ],
+    "limitations": [
+      "One warmup and one measurement, no statistical ranking.",
+      "Prepared JSON and original deck scopes differ; no solver speed ratio.",
+      "No RSpice noise timing: separate cached runner attempt reported SMOKE, not both noise operations."
+    ]
+  },
+  "documentation": {
+    "requirements": {
+      "status": "passed real SDReader/global identity gate",
+      "raw": "frontend/requirements-final-commit.json",
+      "unique_ids": 826,
+      "documents": 198,
+      "parents": 481
+    },
+    "sphinx": {
+      "status": "warnings-as-errors passed",
+      "raw": "frontend/engineering-final-commit/verification.json",
+      "xml_entries": 692
+    }
+  },
+  "reviews": [
+    {
+      "execution": false,
+      "report": "E:/Artifacts/Spice-noise-independent-source-review-20261202/review.md",
+      "scope": "Rust8frozen source paths, source-only",
+      "sha256": "5c83b06aa81162a7bf14b074d1b9e21c0032d5cda4eb1f1e00a14c6fdba91f25",
+      "result": "No material finding"
+    },
+    {
+      "execution": false,
+      "report": "E:/Artifacts/Spice-noise-managed-independent-review-20261202/review.md",
+      "scope": "Managed10final source paths, source-only",
+      "sha256": "513aa4190b043689511fed2302d3944d28be5894f36f57d42ca7c2c65eccf70d",
+      "result": "Initial reporting identity P2 fixed with causal RED/GREEN, no additional material finding"
+    }
+  ],
+  "requirement_trace": {
+    "status": "Draft retained",
+    "verification": [
+      "tests/noise.rs",
+      "dotnet/Simulator.Frontend.Tests/ResistorNoiseFrontendTests.cs",
+      "dotnet/Simulator.Frontend.Tests/NoiseQualificationTests.cs",
+      "dotnet/Simulator.Syntax.Tests/OrderedPlotBundleTests.cs"
+    ],
+    "uids": [
+      "NOISE-RESISTOR-PHYSICS-001",
+      "NOISE-RESISTOR-RESULTS-001",
+      "QUAL-NOISE-RESISTOR-ORIGINAL-001"
+    ],
+    "implementation": [
+      "src/noise.rs",
+      "src/ac.rs",
+      "src/api.rs",
+      "dotnet/Simulator.Frontend/OrderedControlReporting.cs",
+      "dotnet/Simulator.Syntax/ControlVectorExecution.cs",
+      "dotnet/Simulator.RequestedQualification/NoiseQualification.cs"
+    ]
+  },
+  "source_hashes": [
+    {
+      "path": "src/noise.rs",
+      "sha256": "63a413c6949e8154923803925e3a02732dc4144737bdb1d8413c7abfa951c936"
+    },
+    {
+      "path": "src/ac.rs",
+      "sha256": "71a225e3aea3eeca26e918f2594551acbaf1fe42afbff3738041a1a5e93301e2"
+    },
+    {
+      "path": "src/api.rs",
+      "sha256": "50c2e0834a1e98fec14603632b7e99a52feccc4317e64de134dbe719ffc6e2ec"
+    },
+    {
+      "path": "src/lib.rs",
+      "sha256": "fc3ac3ba65d3903eb07558fccfc413e219a7c7d77e5fbb9fd67309ffd725a631"
+    },
+    {
+      "path": "src/main.rs",
+      "sha256": "496c46db1f3208afe5d49163ddc424b6d69573a6590eaaf3ce9fa303a223dd3e"
+    },
+    {
+      "path": "tests/noise.rs",
+      "sha256": "f9f0fcb28198bc0b1a6a182ac07fe9d7b7185ea4e7d81f5906c3a323fa10890d"
+    },
+    {
+      "path": "docs/resistor-noise-plan.md",
+      "sha256": "3c38647739a10f36967cc63a1f4058f7753758f77a5916eb33ff4bae4b4da821"
+    },
+    {
+      "path": "docs/resistor-noise.sdoc",
+      "sha256": "5b4c63b1e1b20ac108db6d69b02f790544dbbada313ff7b2dddd74c3ba159e63"
+    },
+    {
+      "path": "README.md",
+      "sha256": "7e81531011ec9dfd699feb98e3f8b6869d055fca496036bd58ffcee7643c10b6"
+    },
+    {
+      "path": "docs/resistor-noise.md",
+      "sha256": "7b75c499bf9b7f8e8b67e0bc712833f962058fa8857b9e415745d2b61bd2167a"
+    },
+    {
+      "path": "examples/resistor-noise.json",
+      "sha256": "93cb77beb2abcacde846db782300bfbd4dd45d7d5bf2b80f8640ccede562242f"
+    },
+    {
+      "path": "tests/experiment_boundary_contracts.rs",
+      "sha256": "5faf110596b6902e9522757daaf6d62ff20a8eb4da04fc5b2b16036d884345f1"
+    },
+    {
+      "path": "dotnet/Simulator.Client/Client.cs",
+      "sha256": "cd2fb59ae50268a4bd9ce91d9d1adc2c3e8ee1379930f90e4185dc654b816163"
+    },
+    {
+      "path": "dotnet/Simulator.Client/Requests.cs",
+      "sha256": "c0abf9b2bb219ba6939c0c2cba73035a16e5620d97e14b28b07e2dc19e326f14"
+    },
+    {
+      "path": "dotnet/Simulator.Client/Results.cs",
+      "sha256": "5a94d8fe40064d46c9b9477f5b13d021bbd57ba7b163b3703d2da4e91938eefd"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/RequestedControlTests.cs",
+      "sha256": "df1ef037d241639efd15d0d38151f3307143cf2af711720483c7a3d3102a22ef"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/OperatingPointBridge.cs",
+      "sha256": "e842234cebc9f59ed67e81ea51703ba9c2c8ab8eddbe1fea19207b304ccd73ef"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/OrderedControlPreparation.cs",
+      "sha256": "3716fa808924778e06c81ae3b596994cebeefa7c2cb7098bbae1c1f3f609c107"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/OrderedControlReporting.cs",
+      "sha256": "1fa8ba78ee8cc69777e3515407c2e7d1febc16610dc11b4156e2fbffec67865e"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/RequestedAnalysis.cs",
+      "sha256": "71646e795638a6c663c018b2ab764c69a393ddfdc7fc4b3bf3e0bd56c951e191"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/RequestedControlPreparation.cs",
+      "sha256": "6faf42af36144a15202ba725ed02dc2a3b58d27e80378319317ea5cfd95e3977"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/ResistorModelLowering.cs",
+      "sha256": "cf90538fd4afb0bfaf1d615ec7ac1164468b7917e7a06ac3214ba047ed05667c"
+    },
+    {
+      "path": "dotnet/Simulator.RequestedQualification/QualificationSupport.cs",
+      "sha256": "eac74540f9f3cae66406e23d3083fd524682761ae43803c9fd9177f4c2f00f44"
+    },
+    {
+      "path": "dotnet/Simulator.RequestedQualification/RequestedCorpus.cs",
+      "sha256": "ec812fae4eaf6cf3eabef4bb4f192d29106704ff9928ce0f439883db3d543dc3"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax/ControlExtraction.cs",
+      "sha256": "19c7cd5458ea8628a948546b48b3112951c0d63a11fb5dda327a271ac262356e"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax/ControlVectorExecution.cs",
+      "sha256": "4d368a192613d6803ac1f002c87dba91f789e04b41bd1496a9704d1051a5093b"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4",
+      "sha256": "62c317d47cb86b6b2329aec3df656c33f29383246b81a4828c2d52dcb54dd04c"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax/ResistorModelSyntax.cs",
+      "sha256": "3325b396bd7dd4267d035cca7066c885fb6ff6f342acc1d155de0652696f0d67"
+    },
+    {
+      "path": "dotnet/Simulator.Client.Tests/NoiseWireTests.cs",
+      "sha256": "189c7d338a4cb1231c158f279dc6758ef968be6a366f681da71a1145d244d343"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/NoiseQualificationTests.cs",
+      "sha256": "a154b1ce5faebeb934028d4fdc3b760759d7e8d6c6fe0f678b2e07d37cbe2c10"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/ResistorNoiseFrontendTests.cs",
+      "sha256": "a7c1343e1614d9acd7d28061aa47983f48abe95a8755cee35ded11d3c82a2cf6"
+    },
+    {
+      "path": "dotnet/Simulator.RequestedQualification/NoiseQualification.cs",
+      "sha256": "cfdeddf919aa3c76e2b0280b05724bb9071184d668587fe430ccc6e908fb24f7"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax.Tests/OrderedPlotBundleTests.cs",
+      "sha256": "86ae7cabbd60022b3f2f256b1ee3d07e3b48d44d7e9d39de36a986162e191b4d"
+    },
+    {
+      "sha256": "c0605989f940b3c9bdd3f00ed473faa7bc07ca4cc70409738fe9a00af9f6be66",
+      "path": "docs/consistency.sdoc"
+    }
+  ],
+  "reuse": {
+    "native_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "decision": "Reuse existing OP/AC/provider/frequency/RAW/control engines; implement missing typed resistor power/integration glue. No new dependencies, foreign analysis runtime or copied restricted implementation.",
+    "primary_files": [
+      "src/spicelib/devices/res/resnoise.c",
+      "src/spicelib/analysis/ninteg.c",
+      "src/include/ngspice/const.h",
+      "src/include/ngspice/noisedef.h"
+    ],
+    "assessment_sha256": "6656df7d4d14d141ef027a51f19cae56658d4ec07c6d7cc8e5a681e4577690b1"
+  },
+  "maintenance_repair": {
+    "green": "lookup-repair-green.log:7passed0failed",
+    "exact_committed_subset_strictdoc": {
+      "ids": 823,
+      "parents": 477,
+      "documents": 197,
+      "raw": "lookup-repair-requirements.json"
+    },
+    "reason": "Unchanged base assertion rejected257 despite approved independent CPU1535 envelope; no runtime cap/tolerance change",
+    "commit": "28923601517541cabc9a087d306e18890c36b726",
+    "requirement": "RESPONSE-MATRIX-ADMISSION-001 retains UID and gains Parent REQ-NODE-CAP-001",
+    "red": "full-rust-initial-summary.json:78harnesses468passed1failed17ignored, later harnesses unattempted",
+    "paths": [
+      "docs/lookup-response-contracts.sdoc",
+      "tests/lookup_response_contracts.rs"
+    ]
+  },
+  "ci_policy": "No push, merge or CI dispatch by worker; final noise commit must contain [skip ci].",
+  "policy_repairs": [
+    {
+      "commit": "8bc6029aac584318c09d597e2491c2cb1f0c3b42",
+      "paths": [
+        "docs/consistency.sdoc",
+        "tests/overnight_survivors_20261102.rs"
+      ],
+      "verification": "41passed1ignored; exact committed-subset StrictDoc197/823/478",
+      "contract": "CONS-MERGE-001 reconciled with approved6b89ecd/AUDIT-REPRESENTATION-002; both arrival orders and Failed precedence tested"
+    },
+    {
+      "causal_witness": "E-only observed linear negative first1.0196939253478028ns and rc_output=false; earlier OP-profile/ULP hypotheses refuted, no numerical code changed.",
+      "commit": "d767722d2c92f7002f52dc60f066f51c370a57e1",
+      "paths": [
+        "docs/source-corner-restart.sdoc",
+        "tests/meyer_trapezoidal.rs"
+      ],
+      "verification": "13passed including actual Intel; exact committed-subset StrictDoc197/823/478",
+      "contract": "NUM-SOURCE-CORNER-RESTART-001 is a proposed-step cap, not a minimum accepted spacing. Local scoped tracing proves positive/negative policy scope while analytical current checks remain."
+    }
+  ],
+  "noise_parent_commit": "d767722d2c92f7002f52dc60f066f51c370a57e1"
+}

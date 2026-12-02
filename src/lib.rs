@@ -55,3 +55,6 @@ pub mod variation;
 pub mod voltage_scaled_cccs;
 pub mod waveform;
 pub mod mutual_inductance;
+
+/// Resistor-only independent thermal/flicker noise analysis.
+pub mod noise;

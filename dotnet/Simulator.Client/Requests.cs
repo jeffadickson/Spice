@@ -118,6 +118,7 @@ public sealed record DiodeWithCapacitance(string Id, int P, int N, double Satura
 [JsonDerivedType(typeof(OperatingPointNewton), "operating_point_newton")]
 [JsonDerivedType(typeof(Transient), "transient")]
 [JsonDerivedType(typeof(Ac), "ac")]
+[JsonDerivedType(typeof(Noise), "noise")]
 [JsonDerivedType(typeof(TransientConfigured), "transient_configured")]
 public abstract record Analysis;
 /// <summary>Nominal DC excitation, automatically using Newton when nonlinear devices are present.</summary>
@@ -315,3 +316,9 @@ public sealed record Bsim1Model(int Polarity,double TemperatureCelsius,double Gm
     Dictionary<string,double> ModelParameters,Dictionary<string,double> InstanceParameters,string[] InternalNodeNames);
 /// <summary>DC-only BSIM1. Private nodes preserve native drain/source sheet resistance.</summary>
 public sealed record Bsim1(string Id,int P,int N,int Gate,int Bulk,int[] InternalNodes,Bsim1Model Model):Element(Id,P,N);
+/// <summary>Resistor-only noise around the unchanged DC bias; density is amplitude per square root hertz.</summary>
+public sealed record Noise(double[] FrequenciesHz,int OutputP,int OutputN,string InputSource,ResistorNoiseSpec[] Resistors):Analysis;
+/// <summary>Complete native-compatible resistor noise metadata. Resistance includes temperature and scale before multiplicity; geometry is in metres and temperature in kelvin.</summary>
+public sealed record ResistorNoiseSpec(string Id,double Multiplicity,double TemperatureKelvin,double PerCopyOhms,
+    double LengthM,double WidthM,double ShortM,double NarrowM,double LengthExponent,double WidthExponent,
+    double FlickerCoefficient,double CurrentExponent,double FrequencyExponent);

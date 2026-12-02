@@ -36,6 +36,9 @@ public sealed record BridgeResult(SimulationRequest? Request,ImmutableDictionary
     // Requested AC can replace resistance by wire ID after checking linearity.
     internal ImmutableDictionary<string,double> AcResistances {get;init;}=ImmutableDictionary<string,double>.Empty;
     /// <summary>Number of active source headers with an explicitly declared AC amplitude.</summary>
+    /// <summary>Complete resistor noise descriptors keyed by flattened wire identity.</summary>
+    public ImmutableArray<ResistorNoiseSpec> ResistorNoise {get;init;}=[];
+    /// <summary>Count of active source headers declaring an AC amplitude.</summary>
     public int ExplicitAcSources { get; init; }
     /// <summary>Evaluated waveform fields, without an implicit transient analysis or guessed timing defaults.</summary>
     public ImmutableArray<PreparedSourceWaveform> SourceWaveforms {get;init;}=[];
@@ -79,6 +82,7 @@ public static class OperatingPointBridge
         if(rootEnd!=null&&catalog.Cards.Any(c=>c.ScopeId==0&&c.Range.Start>rootEnd.Range.Start))return Failure("unprocessed_end_tail",rootEnd.Range);
         var nodes=new List<string>{"0"};var elements=new List<Element>();var origins=new List<ElementOrigin>();
         var acResistances=ImmutableDictionary.CreateBuilder<string,double>();
+        var resistorNoise=new List<ResistorNoiseSpec>();
         var acSources=new List<AcSourcePhasor>();var explicitAcSources=0;var sourceWaveforms=new List<PreparedSourceWaveform>();
         var timeSources=new List<PreparedTimeSource>();
         var roots=ImmutableDictionary.CreateBuilder<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -135,7 +139,7 @@ public static class OperatingPointBridge
                 : hasJfet ? new OperatingPointNewton(new NewtonOptions(MaxIterations:200,Continuation:new(InitialStep:1)))
                 : new OperatingPoint();
             return new(new("frontend_op",new(nodes.ToArray(),elements.ToArray()),analysis,backend,modelObservables.Count==0?null:new Experiment([],[]){Observables=modelObservables.ToArray()}),roots.ToImmutable(),origins.ToImmutableArray(),[])
-            {InductorInitialCurrents=initialCurrents.ToImmutable(),ModelScalars=modelScalars.ToImmutable(),DevicePolicies=devicePolicies.ToImmutable(),EarlyEffects=earlyEffects.ToImmutable(),InternalNodes=internalNodes.ToImmutable(),AcSources=acSources.ToImmutableArray(),AcResistances=acResistances.ToImmutable(),ExplicitAcSources=explicitAcSources,SourceWaveforms=sourceWaveforms.ToImmutableArray(),TimeSources=timeSources.ToImmutableArray(),GroundAliases=selected?groundBinding!.Policy:GroundAliasPolicy.Disabled};
+            {ResistorNoise=resistorNoise.ToImmutableArray(),InductorInitialCurrents=initialCurrents.ToImmutable(),ModelScalars=modelScalars.ToImmutable(),DevicePolicies=devicePolicies.ToImmutable(),EarlyEffects=earlyEffects.ToImmutable(),InternalNodes=internalNodes.ToImmutable(),AcSources=acSources.ToImmutableArray(),AcResistances=acResistances.ToImmutable(),ExplicitAcSources=explicitAcSources,SourceWaveforms=sourceWaveforms.ToImmutableArray(),TimeSources=timeSources.ToImmutableArray(),GroundAliases=selected?groundBinding!.Policy:GroundAliasPolicy.Disabled};
         }
         catch(BridgeFailure e){return Failure(e.Code,e.Range);}
         void CollectGlobals(int scope,HashSet<int> seen,int depth)
@@ -204,7 +208,7 @@ public static class OperatingPointBridge
                         elements.Add(new BehavioralResistor(wire,rp,rn,Node(resistance.Cp.Text),Node(resistance.Cn.Text),resistance.Expression));
                         origins.Add(new(wire,primitive.Name,path,primitive.Range));continue;
                     }
-                    double value;double? acOhms=null,inductorInitial=null;var dcOpen=false;double magnitude=0,phase=0;SourceWaveformSyntax? waveformSyntax=null;ImmutableArray<double> waveformValues=[];
+                    ResistorNoiseSpec? noiseSpec=null;double value;double? acOhms=null,inductorInitial=null;var dcOpen=false;double magnitude=0,phase=0;SourceWaveformSyntax? waveformSyntax=null;ImmutableArray<double> waveformValues=[];
                     if(selected&&primitive.Family is ("V" or "I")&&primitive.Excitation is {} excitation)
                     {
                         double initial=0;
@@ -243,6 +247,7 @@ public static class OperatingPointBridge
                         {
                             var preparedResistor=requested?ResistorModelLowering.PrepareRequested(catalog,primitive,environment,limits.TemperatureCelsius):ResistorModelLowering.Prepare(catalog,primitive,environment);
                             if(!preparedResistor.Success)throw new BridgeFailure(preparedResistor.Diagnostics[0].Code,preparedResistor.Diagnostics[0].Range);
+                            noiseSpec=preparedResistor.Resistor!.Noise;
                             value=preparedResistor.Resistor!.Ohms;acOhms=preparedResistor.Resistor.AcOhms;dcOpen=preparedResistor.Resistor.DcOpen;
                         }
                     }
@@ -282,6 +287,7 @@ public static class OperatingPointBridge
                         initialCurrents.Add(id,amps);
                     }
                     else if(inductorInitial is {} amps)initialCurrents.Add(id,amps);
+                    if(noiseSpec is {} noise)resistorNoise.Add(noise with{Id=id,Multiplicity=noise.Multiplicity*parallel});
                     if(acOhms is {} acValue)acResistances.Add(id,acValue);
                     if(primitive.Family is "F" or "H")
                     {

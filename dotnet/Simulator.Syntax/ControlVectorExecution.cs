@@ -35,6 +35,9 @@ public sealed record ComplexControlVectorReport(ImmutableArray<string> Output,
 /// <summary>Finite report components without derived magnitude/phase properties that could overflow during serialization.</summary>
 public readonly record struct ControlComplexValue(double Real,double Imag);
 
+/// <summary>One immutable result plot with its analysis-family identity and physical vectors.</summary>
+public sealed record ControlPlot(string Prefix,IReadOnlyDictionary<string,Complex[]> Values);
+
 /// <summary>Executes bounded real-vector reporting against caller-supplied data.</summary>
 public static partial class ControlVectorExecution
 {
@@ -106,6 +109,30 @@ public static partial class ControlVectorExecution
         return ExecuteCore(commands,new Dictionary<string,Complex[]>(),true,constants,true,snapshots);
     }
 
+    /// <summary>Publishes all ordered plots for each physical operation atomically; the final plot becomes current.</summary>
+    public static ComplexControlVectorReport ExecutePlotBundles(IEnumerable<ControlCommandSyntax> commands,
+        IReadOnlyDictionary<int,IReadOnlyList<ControlPlot>> bundles,IReadOnlyDictionary<string,double>? constants=null)
+    {
+        ArgumentNullException.ThrowIfNull(bundles);
+        if(bundles.Count is <1 or >128)throw new InvalidDataException("control_plot_budget");
+        var copies=new Dictionary<int,IReadOnlyList<ControlPlot>>();
+        long cells=0;var count=0;
+        foreach(var (offset,bundle) in bundles)
+        {
+            if(offset<0||bundle is null||bundle.Count==0)throw new InvalidDataException("invalid_control_plot_bundle");
+            var plots=new List<ControlPlot>();
+            foreach(var plot in bundle)
+            {
+                if(plot is null||string.IsNullOrEmpty(plot.Prefix)||!plot.Prefix.All(char.IsAsciiLetter))throw new InvalidDataException("invalid_control_plot_bundle");
+                var values=CopyInputs(plot.Values);
+                cells+=values.Values.Sum(v=>(long)v.Length);
+                if(++count>128||cells>1_048_576)throw new InvalidDataException("control_plot_budget");
+                plots.Add(new(plot.Prefix,values));
+            }
+            copies.Add(offset,plots);
+        }
+        return ExecuteCore(commands,new Dictionary<string,Complex[]>(),true,constants,true,null,null,copies);
+    }
     private static Dictionary<string,Complex[]> CopyInputs(IReadOnlyDictionary<string,Complex[]> inputs)
     {
         if(inputs.Count>InputLimit)throw new InvalidDataException("control_execution_budget");
@@ -120,7 +147,7 @@ public static partial class ControlVectorExecution
 
     /// <summary>Executes a reporting region atomically, returning no output on failure.</summary>
     private static ComplexControlVectorReport ExecuteCore(IEnumerable<ControlCommandSyntax> commands,
-        IReadOnlyDictionary<string,Complex[]> initialInputs, bool activateAtAnalysis, IReadOnlyDictionary<string,double>? constants, bool allowComplex, IReadOnlyDictionary<int,IReadOnlyDictionary<string,Complex[]>>? plots,IReadOnlyDictionary<string,double[]>? sourceParameters=null)
+        IReadOnlyDictionary<string,Complex[]> initialInputs, bool activateAtAnalysis, IReadOnlyDictionary<string,double>? constants, bool allowComplex, IReadOnlyDictionary<int,IReadOnlyDictionary<string,Complex[]>>? plots,IReadOnlyDictionary<string,double[]>? sourceParameters=null,IReadOnlyDictionary<int,IReadOnlyList<ControlPlot>>? bundles=null)
     {
         var inputs=initialInputs;
         var program = commands.Take(257).ToArray();
@@ -182,11 +209,11 @@ public static partial class ControlVectorExecution
         var bound = !activateAtAnalysis;
         // Named plots are an explicit profile. Legacy programs retain their
         // established scalar-session persistence instead of changing silently.
-        var namedPlots=program.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare" or "identity_set")
+        var namedPlots=bundles!=null||program.Any(c=>c.Kind is "plot_select" or "plot_bookmark" or "string_compare" or "identity_set")
             ?new ControlPlotStore(values,inputs,constants,InputLimit,VectorLimit):null;
         if(namedPlots!=null&&sourceParameters!=null)
             throw new InvalidDataException("unsupported_named_plot_source_parameters");
-        if(namedPlots!=null&&plots==null&&program.Any(c=>c.Kind=="analysis"))
+        if(namedPlots!=null&&plots==null&&bundles==null&&program.Any(c=>c.Kind=="analysis"))
             throw new InvalidDataException("named_control_requires_source_identified_plots");
         void RestorePlot(ControlPlotStore.Binding binding)
         {
@@ -212,6 +239,13 @@ public static partial class ControlVectorExecution
             switch (command.Kind)
             {
                 case "comment": break;
+                case "analysis" when bundles!=null:
+                    if(exit==1){cursor=program.Length;break;}
+                    if(stack.Count!=0||loop!=null||!active||exit!=null)throw new InvalidDataException("unsupported_conditional_analysis");
+                    if(!bundles.TryGetValue(command.Range.Start,out var bundle))throw new InvalidDataException("missing_control_analysis_plot");
+                    foreach(var nextPlot in bundle)
+                        RestorePlot(namedPlots!.Create(nextPlot.Prefix,values,inputs,nextPlot.Values));
+                    bound=true;break;
                 case "analysis" when plots!=null:
                     // A conditional failure terminates reporting before the next plot.
                     // Complete physical-result validation belongs to the caller.
@@ -392,7 +426,16 @@ public static partial class ControlVectorExecution
                     break;
                 case "report" when command.Name == "print":
                     if (active && exit is null)
-                        output.Add(argument+" = "+string.Join(' ',Evaluate(argument).Select(v=>Format(v))));
+                    {
+                        // ALL selects actual current-plot vectors, not a vector
+                        // literally named "all" or values from earlier plots.
+                        if(argument.Equals("all",StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach(var (name,vector) in values.Where(p=>!constantNames.Contains(p.Key)&&!parameterState.ContainsKey(p.Key)&&!constantOwners.Contains(p.Key)))
+                                output.Add(name+" = "+string.Join(' ',vector.Select(Format)));
+                        }
+                        else output.Add(argument+" = "+string.Join(' ',Evaluate(argument).Select(v=>Format(v))));
+                    }
                     break;
                 case "report_redirect":
                     if(active && exit is null)

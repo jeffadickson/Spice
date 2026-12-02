@@ -18,7 +18,7 @@ fn data(points:&[(f64,f64)])->Manifest {
             sparse:false,gpu:false,complex:false,prepared_real:false,provider_version:"none"},
         request_sha256:"not-a-simulation".into(),signals:vec![Signal{id:"v(test)".into(),quantity:"voltage",unit:"V"}],
         samples:points.iter().map(|&(time_s,value)|Sample{time_s,values:vec![value]}).collect(),
-        ac_samples:vec![],integration:None,measurements:vec![],assertions:vec![],dc_power:None,newton:None}
+        ac_samples:vec![],noise:None,integration:None,measurements:vec![],assertions:vec![],dc_power:None,newton:None}
 }
 fn rms(points:&[(f64,f64)])->f64 {
     let spec=ExperimentSpec{observables:vec![],measurements:vec![measurement("m0",Operation::Rms{start_s:1.,stop_s:3.})],assertions:vec![]};

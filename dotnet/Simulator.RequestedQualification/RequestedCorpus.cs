@@ -159,7 +159,15 @@ public static class RequestedCorpus
       var native=await Child(ngspice,nativeArgs.ToArray(),operationFolder,null,"native");result.NativeExit=native.Exit;
       if(native.Exit!=0){result.Status="native_failed";continue;}
       if(!File.Exists(rawPath)||new FileInfo(rawPath).Length>64*1024*1024){result.Status="native_raw_missing_or_oversized";continue;}
-      result.NativeRawSha256=Hash(rawPath);var raw=AsciiRaw.Read(await File.ReadAllTextAsync(rawPath));result.NativePoints=raw.Points.Length;
+      result.NativeRawSha256=Hash(rawPath);
+      if(operation.Kind=="noise")
+      {
+       var bundle=AsciiRaw.ReadPlots(await File.ReadAllTextAsync(rawPath),2);
+       result.NativePoints=bundle.Sum(p=>p.Points.Length);
+       result.Comparison=NoiseQualification.Compare(operation,responses,bundle);result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
+       continue;
+      }
+      var raw=AsciiRaw.Read(await File.ReadAllTextAsync(rawPath));result.NativePoints=raw.Points.Length;
       result.Comparison=sensitivityValue!=null?SensitivityQualification.Compare(operation.Sensitivity!,sensitivityValue,raw):transferValue!=null?TransferFunctionQualification.Compare(operation.TransferFunction!,transferValue,raw):controlRoots==null?RequestedComparison.Compare(operation,circuit,responses,raw,row.ExpandedSha256):PoleZeroQualification.Compare(controlRoots,raw);result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
      }catch(Exception e)when(e is IOException or InvalidDataException or TimeoutException){result.Status=e is TimeoutException?"native_timeout":"native_result_refused";result.Detail=e.Message;}
     }
@@ -307,10 +315,15 @@ public static class RequestedCorpus
  }
  private static async Task<ChildResult> Child(string executable,string[] arguments,string directory,string? input,string prefix){
   var start=new ProcessStartInfo(executable){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=directory,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=input!=null};foreach(var argument in arguments)start.ArgumentList.Add(argument);start.Environment["LC_ALL"]="C";
+  var measurementStarted=DateTimeOffset.UtcNow;var childClock=Stopwatch.StartNew();
   using var child=Process.Start(start)??throw new IOException("child_start_failed");var stdout=Bounded(child.StandardOutput);var stderr=Bounded(child.StandardError);using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
   try{if(input!=null){await child.StandardInput.WriteAsync(input.AsMemory(),deadline.Token);child.StandardInput.Close();}var exit=child.WaitForExitAsync(deadline.Token);var pending=new List<Task>{stdout,stderr,exit};while(pending.Count>0){var done=await Task.WhenAny(pending);await done.WaitAsync(deadline.Token);pending.Remove(done);}}
   catch(Exception e){if(!child.HasExited)child.Kill(true);await child.WaitForExitAsync();try{await Task.WhenAll(stdout,stderr);}catch(IOException){}if(e is OperationCanceledException)throw new TimeoutException("child_deadline",e);throw;}
-  var output=await stdout;var error=await stderr;await File.WriteAllTextAsync(Path.Combine(directory,prefix+".stdout"),output);await File.WriteAllTextAsync(Path.Combine(directory,prefix+".stderr"),error);return new(child.ExitCode,output,error);
+  var output=await stdout;var error=await stderr;childClock.Stop();
+  // Child-only wall time includes process creation, exit and bounded stream drain;
+  // it excludes report writes and the surrounding coordinator/source census.
+  await File.WriteAllTextAsync(Path.Combine(directory,prefix+".timing.json"),JsonSerializer.Serialize(new{measurement_started_utc=measurementStarted,elapsed_seconds=childClock.Elapsed.TotalSeconds,exit_code=child.ExitCode,executable,scope="process_creation_through_exit_and_stream_drain"},Json));
+  await File.WriteAllTextAsync(Path.Combine(directory,prefix+".stdout"),output);await File.WriteAllTextAsync(Path.Combine(directory,prefix+".stderr"),error);return new(child.ExitCode,output,error);
  }
  private static async Task<string> Bounded(StreamReader reader){var result=new StringBuilder();var buffer=new char[4096];int count;while((count=await reader.ReadAsync(buffer))>0){if(result.Length>8_388_608-count)throw new IOException("child_output_budget");result.Append(buffer,0,count);}return result.ToString();}
  private sealed record ChildResult(int Exit,string Output,string Error);

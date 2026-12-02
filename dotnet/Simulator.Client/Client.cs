@@ -11,6 +11,7 @@ public sealed record SimulationResponse(string SchemaVersion, string Status, boo
     {
         if (!Succeeded) throw new InvalidOperationException("No successful result manifest.");
         if (SchemaVersion != "1") throw new InvalidDataException("Unsupported outer result version.");
+        if(Payload.ValueKind==JsonValueKind.Object&&Payload.EnumerateObject().Count(p=>p.Name=="noise")>1)throw new InvalidDataException("Duplicate noise result.");
         // Explicit type metadata keeps trimmed/NativeAOT builds on the same wire contract.
         var manifest = Payload.Deserialize(WireContext.Default.ResultManifest) ?? throw new InvalidDataException("Missing manifest.");
         if (manifest.SchemaVersion != "1" || manifest.Status != "succeeded" || !manifest.Complete ||
@@ -21,6 +22,39 @@ public sealed record SimulationResponse(string SchemaVersion, string Status, boo
             manifest.Samples.Any(s => s is null || s.Values is null || s.Values.Length != manifest.Signals.Length) ||
             manifest.AcSamples.Any(s => s is null || s.Values is null || s.Values.Length != manifest.Signals.Length || s.Values.Any(v => v is null)))
             throw new InvalidDataException("Malformed or incomplete result manifest.");
+        if(manifest.Noise is {} noise)
+        {
+            // Optional old-reader compatibility does not permit partial or duplicate
+            // new noise records: missing numeric fields must never become zero.
+            var noiseJson=Payload.GetProperty("noise");
+            static void Fields(JsonElement value,string[] required)
+            {
+                if(value.ValueKind!=JsonValueKind.Object)throw new InvalidDataException("Malformed noise object.");
+                var fields=value.EnumerateObject().Select(p=>p.Name).ToArray();
+                if(fields.Distinct(StringComparer.Ordinal).Count()!=fields.Length||required.Any(n=>!fields.Contains(n,StringComparer.Ordinal)))
+                    throw new InvalidDataException("Missing or duplicate noise field.");
+            }
+            if(Payload.EnumerateObject().Count(p=>p.Name=="noise")!=1)throw new InvalidDataException("Duplicate noise result.");
+            Fields(noiseJson,["samples","output_total","input_total","output_unit","input_unit","representation","bias","complex_solves"]);
+            if(noiseJson.GetProperty("samples").ValueKind!=JsonValueKind.Array)throw new InvalidDataException("Malformed noise samples.");
+            foreach(var sample in noiseJson.GetProperty("samples").EnumerateArray())Fields(sample,["frequency_hz","output_density","input_density"]);
+            if(noise.OutputUnit!="V"||noise.InputUnit is not ("A" or "V")||noise.Representation!="amplitude_density"||
+                noise.Samples is not {Length:>0}||noise.Bias is null||noise.Bias.Length!=manifest.Signals.Length||
+                noise.Bias.Any(v=>!double.IsFinite(v))||noise.ComplexSolves<1||
+                !double.IsFinite(noise.OutputTotal)||noise.OutputTotal<0||!double.IsFinite(noise.InputTotal)||noise.InputTotal<0||
+                manifest.Samples.Length!=1||manifest.AcSamples.Length!=0||
+                !manifest.Samples[0].Values.SequenceEqual(noise.Bias))
+                throw new InvalidDataException("Malformed noise result.");
+            var previous=0d;
+            foreach(var sample in noise.Samples)
+            {
+                if(sample is null||!double.IsFinite(sample.FrequencyHz)||sample.FrequencyHz<=previous||
+                    !double.IsFinite(sample.OutputDensity)||sample.OutputDensity<0||
+                    !double.IsFinite(sample.InputDensity)||sample.InputDensity<0)
+                    throw new InvalidDataException("Malformed noise spectrum.");
+                previous=sample.FrequencyHz;
+            }
+        }
         return manifest;
     }
     /// <summary>True only for a successful, complete envelope; physical accuracy requires separate evidence.</summary>
@@ -168,4 +202,3 @@ public sealed class SimulationClient
         catch (System.Text.DecoderFallbackException error) { throw new InvalidDataException("Native output is not valid UTF-8.", error); }
     }
 }
-
