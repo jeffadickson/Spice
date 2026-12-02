@@ -1,0 +1,103 @@
+[DOCUMENT]
+TITLE: Draft model-only VBIC storage evaluation
+
+[TEXT]
+STATEMENT: >>>
+These inferred Draft contracts cover evaluation/Vbic.Dynamic.Kernel only. The
+proof extends model-only storage evidence and does not change DC ABI1 or add
+production AC, transient, PZ, noise, active thermal or Linux support. See
+README.md in that evaluation project and evidence/vbic-model-storage-proof-20261202.json.
+The existing shared-bias requirement REQ-VBIC-BIAS-GC-001 remains a separate
+runtime integration gap. Successful evaluation does not close an original deck.
+<<<
+
+[REQUIREMENT]
+UID: REQ-VBIC-MODEL-QC-001
+STATUS: Draft
+TITLE: Fixed-bias complete local model storage proof
+STATEMENT: >>>
+The bounded evaluation shall reuse pinned permissively licensed VBIC1.2 model
+code and the existing immutable provider context to produce complete local F,
+G, signed Q and storage derivative C at a finite supplied fixed bias. It shall
+preserve actual C/B/E/S and internal-coordinate order, model polarity, area and
+multiplicity, electrical overlap/substrate storage, both intrinsic and parasitic
+cross derivatives and enabled normalized TD storage. External voltage and stored
+branch coordinates shall describe the same fixed bias. No native Newton,
+accepted-history integration, analysis or foreign sparse-solver loop shall run.
+Existing DC ABI1 shall remain unchanged and usable.
+<<<
+COMMENT: >>>
+Implementation: evaluation/Vbic.Dynamic.Kernel/dynamic.c reuses unmodified
+Vbic.Kernel/provider.c in the contracts translation unit. Verification:
+contracts.c independent signed-Q coordinate differences (M1/M2), seeded retained
+directions, electrical-only Q/dQ conservation and gauge invariance, independent
+nonzero cross/substrate/overlap/TD witnesses, M2 Q/C scaling, unchanged DC F/G and
+separate native PZ stamps versus G+sC. Bounded native stamp consistency shares
+model laws and is not an independent physics oracle or PZ root execution.
+Evidence record retains exact inputs, actual executable/compiler and limitations.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: VBIC-PROVIDER-001
+
+[REQUIREMENT]
+UID: REQ-VBIC-MODEL-QC-BOUNDARY-001
+STATUS: Draft
+TITLE: Atomic evaluation failures and explicit model recovery
+STATEMENT: >>>
+The evaluation boundary shall require complete topology, sufficient independent
+output capacities and finite supplied coordinates; it shall refuse an active
+fifth thermal coordinate. It shall publish only complete finite F/G/Q/C arrays.
+Invalid inputs and failed trials shall not publish partial caller outputs. A
+native model failure shall poison that context and shall not silently retry;
+a subsequent valid trial shall use explicit recreation. Successful output
+arrays shall be disjoint under a documented caller precondition; public ABI
+alias detection and safe host integration remain separate future work.
+<<<
+COMMENT: >>>
+Verification: contracts.c null, dimension, each output capacity, NaN/Inf,
+unsupported thermal admission, actual finite native overflow with output
+canaries, failed-handle refusal and explicitly recreated valid trial. The
+thermal admission witness changes only the documented GENnode initialization
+view to test the guard; it is not an active thermal simulation. Run-Proof.ps1
+requires fresh E output and existing pinned inputs, uses the shared provider
+build and records source/executable/tool hashes and actual outcomes. The helper
+compares conservative before/after include-directory membership and byte hashes
+for original/staged compatibility headers and upstream include trees, and reused
+builder/host-tool source hashes. Changed/added/deleted E-only fixtures challenge
+the same census. These snapshots are not compiler actual-use traces or SDK header
+coverage and cannot detect changes reverted between snapshots. No general
+fuzz, concurrency, redistributed-product or cross-platform claim follows.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: VBIC-PROVIDER-002
+
+[REQUIREMENT]
+UID: REQ-VBIC-NORMALIZED-STORAGE-001
+STATUS: Draft
+TITLE: Preserve public one-amp auxiliary normalization
+STATEMENT: >>>
+Model-only A-equivalent TD coordinates shall be distinguished from existing
+public dimensionless state coordinates and auxiliary residual rows. The explicit
+reference current shall be I_ref=1 ampere. Local i_eq=I_ref*u, F_aux in amperes
+and Q_aux in A*s shall map to public u, r=F_aux/I_ref and q=Q_aux/I_ref (seconds).
+Derivative conversion shall apply both row and coordinate transforms, preserving
+mixed electrical/auxiliary block units. Numeric equality at reference value one
+shall not establish typed-unit equivalence. Auxiliary storage shall not be summed
+as physical electrical terminal charge or advertised as a port voltage.
+<<<
+COMMENT: >>>
+Existing public metadata remains unchanged: src/api.rs state signals and
+audit.rs device_state residuals use unit1 under VBIC-RUNTIME-002. Evaluation
+README documents G_public=S_row*G_local*S_coordinate and the analogous C map,
+with I_ref on auxiliary columns and 1/I_ref on auxiliary rows. Future production
+integration must trace Newton update scales, adaptive error norms, physical and
+auxiliary audits, Gmin exclusions, result descriptors and history storage
+together. This evaluation supplies no production adapter or closure evidence
+for those consumers. Independent source normalization review is retained with
+the bounded model proof evidence.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: VBIC-RUNTIME-002

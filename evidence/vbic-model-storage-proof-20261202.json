@@ -1,0 +1,414 @@
+{
+  "schema_version": 2,
+  "date": "2026-12-02",
+  "scope": "Promoted reproducible MODEL-ONLY evaluation; not production ABI/runtime integration",
+  "status": "bounded_evaluation_passed_requirements_remain_draft",
+  "observed_head": "42693c36999772c519cac890d1e78169619b84ea",
+  "tested_source_hashes": [
+    {
+      "sha256": "beb0b8e98054fea55064aa84af79fbbf97b8e416afa18e6dfb449f795d12f7d1",
+      "path": "evaluation/Vbic.Dynamic.Kernel/dynamic.c"
+    },
+    {
+      "sha256": "cccf2a4cee37702fe6d6f421ce33523c1d6a91a2c22cf68a90d2e5c70ab794be",
+      "path": "evaluation/Vbic.Dynamic.Kernel/contracts.c"
+    },
+    {
+      "sha256": "e0492593956ec9f2ea58a62f46aceb8a20d44b0d11366e7d6b079956b982b1b6",
+      "path": "evaluation/Vbic.Dynamic.Kernel/Run-Proof.ps1"
+    },
+    {
+      "sha256": "1698ac19d202a5a127ff6120dfa52238016cc4bf27d1bbafdca8307ff3c27a50",
+      "path": "evaluation/Vbic.Dynamic.Kernel/README.md"
+    },
+    {
+      "sha256": "aeef6d8230c9910b838f756a44ad322cef57157a12c055f0b3cae37fcbbc1216",
+      "path": "docs/vbic-model-storage-proof.sdoc"
+    }
+  ],
+  "upstream_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "compiled_native_allowlist": [
+    {
+      "sha256": "140e96012160542375a6fb5aa8eafb96276c5a471afcb581c4e362633df51754",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "140e96012160542375a6fb5aa8eafb96276c5a471afcb581c4e362633df51754",
+      "path": "src/spicelib/devices/vbic/vbicsetup.c"
+    },
+    {
+      "sha256": "5e87de9da7ca21a517e58577248cddc4aa82c2e5cd8487e821eacce87a7f363f",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "5e87de9da7ca21a517e58577248cddc4aa82c2e5cd8487e821eacce87a7f363f",
+      "path": "src/spicelib/devices/vbic/vbictemp.c"
+    },
+    {
+      "sha256": "a526a67aa14dc2eadcc118eece16d6ff901f5820e1a3221f862690de8f4304e9",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "a526a67aa14dc2eadcc118eece16d6ff901f5820e1a3221f862690de8f4304e9",
+      "path": "src/spicelib/devices/vbic/vbicload.c"
+    },
+    {
+      "sha256": "bd3bae2ea54acc8db5b5a17fb5fe4063457dc186bd90f492b55a8ab984763028",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "bd3bae2ea54acc8db5b5a17fb5fe4063457dc186bd90f492b55a8ab984763028",
+      "path": "src/spicelib/devices/vbic/vbicmpar.c"
+    },
+    {
+      "sha256": "e35a19322be2d7e978321f11a7a8fe430963de58b3d21682f72d3daa1b5d94de",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "e35a19322be2d7e978321f11a7a8fe430963de58b3d21682f72d3daa1b5d94de",
+      "path": "src/spicelib/devices/vbic/vbicparam.c"
+    },
+    {
+      "sha256": "bb4548d30ca5566d02e3c96b22c33b03193da3d5e666df7266035ab1dfb170bb",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "bb4548d30ca5566d02e3c96b22c33b03193da3d5e666df7266035ab1dfb170bb",
+      "path": "src/spicelib/devices/vbic/vbic.c"
+    },
+    {
+      "sha256": "9da0d4f98fbd8cb4ee2c23526730e4a0172ea559b17de2e7d5dd4a4e9b0b1135",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "9da0d4f98fbd8cb4ee2c23526730e4a0172ea559b17de2e7d5dd4a4e9b0b1135",
+      "path": "src/spicelib/devices/vbic/vbicacld.c"
+    },
+    {
+      "sha256": "65458308cc813061bdfe0dc527bf5cdd0ec7bc93e6c59a27a44e3f2befdfa1d5",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "65458308cc813061bdfe0dc527bf5cdd0ec7bc93e6c59a27a44e3f2befdfa1d5",
+      "path": "src/spicelib/devices/vbic/vbicpzld.c"
+    },
+    {
+      "sha256": "6e5ebb18462cc0e60e04682b9f7ee54877f2ca55893bfd97c3a7a010c5c52876",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "6e5ebb18462cc0e60e04682b9f7ee54877f2ca55893bfd97c3a7a010c5c52876",
+      "path": "src/spicelib/devices/vbic/vbicdefs.h"
+    },
+    {
+      "sha256": "e1ffa855dc177ca683eaf0b80fa721dd27209f86e037c212577666d9313541c6",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "e1ffa855dc177ca683eaf0b80fa721dd27209f86e037c212577666d9313541c6",
+      "path": "src/spicelib/devices/vbic/vbicext.h"
+    },
+    {
+      "sha256": "a9594729428887e04ec1c48f516c57e72ec67602bd007cc6a75e41721b55ac1c",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "a9594729428887e04ec1c48f516c57e72ec67602bd007cc6a75e41721b55ac1c",
+      "path": "src/spicelib/devices/vbic/vbicitf.h"
+    },
+    {
+      "sha256": "23c8dcbe47a94c5ce862a26d6cfb67b3757dffb8bdf83e442e79f249d4380be8",
+      "license": "ngspice Modified BSD; retained original file author notices",
+      "staged_sha256": "23c8dcbe47a94c5ce862a26d6cfb67b3757dffb8bdf83e442e79f249d4380be8",
+      "path": "src/spicelib/devices/devsup.c"
+    }
+  ],
+  "unmodified_shared_facade": [
+    {
+      "sha256": "48fdb43ec1fb347dffec38660195d01676e45f44af3c404c0bc9cc6c7b94285f",
+      "staged_sha256": "48fdb43ec1fb347dffec38660195d01676e45f44af3c404c0bc9cc6c7b94285f",
+      "path": "evaluation/Vbic.Kernel/provider.c"
+    },
+    {
+      "sha256": "994363ec274f69408617559ce708b2a7c3500a64d9b793b685f5fa3ca9941262",
+      "staged_sha256": "994363ec274f69408617559ce708b2a7c3500a64d9b793b685f5fa3ca9941262",
+      "path": "evaluation/Vbic.Kernel/provider.h"
+    },
+    {
+      "sha256": "e0be612287a4dab7017aece3d1e5a49079a65f1f255ea3b639280d28840534ac",
+      "staged_sha256": "e0be612287a4dab7017aece3d1e5a49079a65f1f255ea3b639280d28840534ac",
+      "path": "evaluation/Vbic.Kernel/ngspice_glue.c"
+    }
+  ],
+  "architecture": "contracts.c includes the existing unmodified provider.c and dynamic.c in one translation unit; shared context/callbacks/setup/DC evaluator; no duplicate committed facade/vendor tree",
+  "abi1_unchanged": true,
+  "public_dynamic_abi_implemented": false,
+  "tests": {
+    "conservation": "electrical Q/dQ and electrical gauge Q/C invariance; TD rows excluded",
+    "base_scenarios": 8,
+    "maximum_reported_absolute_q_derivative_difference": 2.8487349048309013E-21,
+    "independent_q_coordinate_differences": "M1 and M2; h=2e-6 in each local coordinate unit",
+    "explicit_recovery_contexts": 8,
+    "helper_guards": {
+      "passed": 3,
+      "prior_manifest_unchanged": true,
+      "failed": 0,
+      "framework": "direct PowerShell invocations, not Pester"
+    },
+    "mixed_unit_error_note": "diagnostic across mixed derivative blocks, not dimensionless global accuracy metric",
+    "windows_x64_clang_instrumented": {
+      "compiler": "C:\\Program Files\\LLVM\\bin\\clang-cl.exe",
+      "flags": [
+        "/nologo",
+        "/O2",
+        "/Oi",
+        "/fp:precise",
+        "/D_CRT_SECURE_NO_WARNINGS",
+        "/DSPICE_NGSPICE_VBIC",
+        "/clang:-fprofile-instr-generate",
+        "/clang:-fcoverage-mapping"
+      ],
+      "failures": 0,
+      "compiler_file_version": "23.1.6",
+      "summary": "SUMMARY checks=84920 failures=0 max_abs_Q_jacobian_error=2.8487349048309013e-21 max_abs_F_difference=0",
+      "scope": "current EOF-normalized source with version2 header/tool boundary census",
+      "assertions": 84920,
+      "exit": 0,
+      "executable_sha256": "0d11b2528392f235cd31933cd1840edf2e0902315333eaa88560b6091b73128e"
+    },
+    "native_failure": "finite 100V native overflow status5, unchanged output canaries, failed handle refusal, explicitly recreated valid context",
+    "m2_scenarios": 8,
+    "independent_witnesses": [
+      "nonzero intrinsic/parasitic cross derivatives",
+      "nonzero substrate storage",
+      "exact BE/BC linear overlap formulas",
+      "analytic TD1 and TD2 Q/C identities",
+      "M2 electrical Q/C scaling; normalized TD storage unchanged"
+    ],
+    "boundary_negatives": "null/dimensions/each output capacity/NaN/Inf/active thermal admission",
+    "randomized": {
+      "generator": "MSVC CRT rand",
+      "directions": 256,
+      "seed": 20261202,
+      "scope": "directional Q/C derivative checks; not general input fuzzing",
+      "vectors_retained": true
+    },
+    "dc_fg": "exact equality with unchanged DC function in same executable, not separately loaded DLL",
+    "windows_x64_msvc": {
+      "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+      "failures": 0,
+      "summary": "SUMMARY checks=84920 failures=0 max_abs_Q_jacobian_error=2.8487349048309013e-21 max_abs_F_difference=0",
+      "flags": [
+        "/nologo",
+        "/O2",
+        "/Oi",
+        "/fp:precise",
+        "/D_CRT_SECURE_NO_WARNINGS",
+        "/DSPICE_NGSPICE_VBIC"
+      ],
+      "compiler_file_version": "19.44.35229.0",
+      "assertions": 84920,
+      "exit": 0,
+      "executable_sha256": "ee4c6153e1751b6998ac9f0569c2fd9e6bb4e107f1dd91de777d75834e655c52",
+      "scope": "historical initial promoted helper; model arithmetic proof only, before include-directory/tool census correction"
+    },
+    "native_pz_stamps": "G+sC at s=i,2.5+7i,-3+0.25i; shared upstream laws, no root solver"
+  },
+  "coverage": {
+    "limitations": "includes upstream/helper/harness; not production/Rust/managed/Linux coverage or behavioral completeness",
+    "method": "LLVM source instrumentation on promoted linked executable",
+    "linked_scope": {
+      "hit_branches": 1077,
+      "line_percent": 62.02,
+      "lines": 7009,
+      "hit_lines": 4347,
+      "branches": 2247,
+      "branch_percent": 47.93
+    },
+    "dynamic_c": {
+      "hit_branches": 53,
+      "line_percent": 97.06,
+      "lines": 34,
+      "hit_lines": 33,
+      "branches": 74,
+      "branch_percent": 71.62
+    }
+  },
+  "strictdoc": {
+    "resolved_parent_relations": 464,
+    "version": "0.30.4",
+    "documents": 193,
+    "scope": "real StrictDoc grammar plus repository unique-ID/resolved-parent validation on normalized source; no acceptance/closure proof",
+    "unique_ids": 812
+  },
+  "requirements": [
+    "REQ-VBIC-MODEL-QC-001",
+    "REQ-VBIC-MODEL-QC-BOUNDARY-001",
+    "REQ-VBIC-NORMALIZED-STORAGE-001"
+  ],
+  "requirement_status": "Draft",
+  "units": {
+    "future_consumers": [
+      "Newton update scale",
+      "adaptive error norm",
+      "physical/auxiliary audit scale",
+      "Gmin exclusions",
+      "result metadata",
+      "history storage"
+    ],
+    "reference_current": "I_ref=1A",
+    "local_auxiliary": "A-equivalent i_eq=I_ref*u; Famp,storageA*s",
+    "existing_public": "u and auxiliary residual rows dimensionless; q=Qaux/I_ref in seconds",
+    "existing_public_metadata_changed": false,
+    "derivatives": "G_public=Srow*G_local*Scoordinate; C_public analogous; both row/column scaling required"
+  },
+  "historical_manual_mutations": {
+    "omit_qbe_failures": 44,
+    "wrong_td2_failures": 4,
+    "omit_intrinsic_cross_c_failures": 116,
+    "artifact_root": "E:/Artifacts/Spice-vbic-model-proof-20261202T160000Z",
+    "harness_assertions": 78464,
+    "scope": "three manually seeded native-source experiments in isolated copies; not established-tool campaign/overall score or rerun of promoted layout"
+  },
+  "license": {
+    "credits": [
+      "University of California Regents",
+      "Colin McAndrew",
+      "Dietmar Warning"
+    ],
+    "redistributed_product_qualification": false,
+    "notices": "retained in each fresh native run",
+    "restricted_rspice_or_xyce_implementation_copied": false,
+    "native": "ngspice Modified BSD for exact allowlisted model/support/header paths; COPYING exceptions do not include these"
+  },
+  "raw_evidence": [
+    {
+      "path": "E:/Artifacts/Spice-vbic-promoted-msvc-20261202/manifest.json",
+      "sha256": "9f43a3a566567559d0fc3b2527a78d460d067a3435acd4cf6e2087419ddd35be"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-promoted-msvc-20261202/results.txt",
+      "sha256": "0756f1ace7d708d20f3cc7c7b7ca72c1565f53b03fa668b6a5ca5c3149185556"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-promoted-coverage-20261202/manifest.json",
+      "sha256": "fd82857cc2981246fce222b7350c4ef038800be3bf22ef5bbc9bbbf2f71c837d"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-promoted-coverage-20261202/results.txt",
+      "sha256": "0756f1ace7d708d20f3cc7c7b7ca72c1565f53b03fa668b6a5ca5c3149185556"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-promoted-coverage-20261202/coverage-report.txt",
+      "sha256": "37d8fcea54236aa90a4b20347e030dc9cddfa07d3abae5ad35fc30318cb76d74"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-promoted-coverage-20261202/coverage-export.json",
+      "sha256": "bdf3a62fe25b22378545d0bc5b9f2975a20f7affa63aef1fc7e849e366f916f7"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-vbic-promotion-stage-20261202\\promoted-helper-negatives.json",
+      "sha256": "ad1dc17b5358d934b2e397e07e58db7b7945b1502381b01879477edbad855450"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-vbic-promotion-stage-20261202\\promoted-requirements-global.json",
+      "sha256": "0b515522bfb7346dc9c2e594ed4a2d40ab3eb16ac6da9e1174bfaa40894c3741"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-model-proof-20261202T160000Z/proof-manifest.json",
+      "sha256": "00c1eebd252f5bec70d94254d2fb71aa2a1cf3915343555a058619ccf87ed11e"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-independent-review-20261202/review.md",
+      "sha256": "bb0a5df246461930c112010b3cae7d1b6a86b200490388f2a50f7e1493108320"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-independent-review-20261202/td-units-addendum.md",
+      "sha256": "3b8ed480dda5672593076d900f2a8b5c2a6d8cd9f058d0ca46c4512e6aabd26c"
+    },
+    {
+      "sha256": "70b986925796674e8b27fb287ac137f845b38c96831e20a9ab063f97afb6be5c",
+      "path": "E:/Artifacts/Spice-vbic-header-census-20261202-commit-frozen/manifest.json"
+    },
+    {
+      "sha256": "0756f1ace7d708d20f3cc7c7b7ca72c1565f53b03fa668b6a5ca5c3149185556",
+      "path": "E:/Artifacts/Spice-vbic-header-census-20261202-commit-frozen/results.txt"
+    },
+    {
+      "sha256": "b0b249dc58d2c88dbef21c0259b2cc206453ea332272a9b6869e2118b9c64219",
+      "path": "E:/Artifacts/Spice-vbic-header-census-20261202-commit-frozen/coverage-report.txt"
+    },
+    {
+      "sha256": "dafb65c05e2d37eefd652f8840253f42bd7e22be40445d68e7b8e8f29e0d623e",
+      "path": "E:/Artifacts/Spice-vbic-header-census-20261202-commit-frozen/coverage-export.json"
+    },
+    {
+      "sha256": "c900268f01313d55ea967b261720a98e9d523acddbce5e62266a9c1084a76f04",
+      "path": "E:/Artifacts/Spice-vbic-header-census-20261202-commit-frozen/profile-preservation.json"
+    },
+    {
+      "sha256": "2cc3f6d552bbbf15e983c5d467ae2e462b1e79a0b613ff3c7a53db468974a044",
+      "path": "E:/Artifacts/Spice-vbic-header-census-20261202-commit-frozen/requirements-global.json"
+    },
+    {
+      "sha256": "6d1c945fd68282e9915332a8bc862d743fec310e3255d1c3b2ce4f28667598a2",
+      "path": "E:/Artifacts/Spice-vbic-header-census-20261202-fixtures-frozen/inventory-self-check.json"
+    }
+  ],
+  "limitations": [
+    "No production/native-host/public ABI dynamic change",
+    "Successful proof output arrays must be disjoint; no alias detection",
+    "Ambient-only thermal reference; no fifth active thermal simulation",
+    "Authored bounded parameter/bias cases at27C,zeroGmin; not every admitted scalar parameter qualified",
+    "No accepted-history integration or circuit AC/TRAN/PZ/noise execution",
+    "No original-deck gain",
+    "No general fuzz campaign, broad mutation score, formal proof, concurrency or Linux execution claim",
+    "Conservative include-directory census is not actual compiler dependency tracing or SDK/system-header binding",
+    "Before/after snapshots cannot detect a change reverted entirely between boundaries"
+  ],
+  "current_provenance": {
+    "previous_manifests": "Preserved as earlier declaration-only or pre-EOF scopes; do not infer version2 header/tool binding from historical manifests",
+    "automatic_profile_preserved": true,
+    "reused_tools": {
+      "after": [
+        {
+          "path": "J:\\dev\\spice-deck-next\\scripts\\Build-VbicProvider.ps1",
+          "sha256": "54a703e1c8feb823558db1b57a88f47a20f7ca77fb7cb80f3b8d02b77e6953ce"
+        },
+        {
+          "path": "J:\\dev\\spice-deck-next\\scripts\\HostTools.ps1",
+          "sha256": "ebc09075e82ea5cd24c73b130d70375eec236d31180f43d5b92d0708da5a65f9"
+        },
+        {
+          "path": "J:\\dev\\spice-deck-next\\evaluation\\Vbic.Dynamic.Kernel\\Run-Proof.ps1",
+          "sha256": "e0492593956ec9f2ea58a62f46aceb8a20d44b0d11366e7d6b079956b982b1b6"
+        }
+      ],
+      "before": [
+        {
+          "path": "J:\\dev\\spice-deck-next\\scripts\\Build-VbicProvider.ps1",
+          "sha256": "54a703e1c8feb823558db1b57a88f47a20f7ca77fb7cb80f3b8d02b77e6953ce"
+        },
+        {
+          "path": "J:\\dev\\spice-deck-next\\scripts\\HostTools.ps1",
+          "sha256": "ebc09075e82ea5cd24c73b130d70375eec236d31180f43d5b92d0708da5a65f9"
+        },
+        {
+          "path": "J:\\dev\\spice-deck-next\\evaluation\\Vbic.Dynamic.Kernel\\Run-Proof.ps1",
+          "sha256": "e0492593956ec9f2ea58a62f46aceb8a20d44b0d11366e7d6b079956b982b1b6"
+        }
+      ]
+    },
+    "reused_tool_correspondence_valid": true,
+    "formatting_note": "All six EOFs normalized to one LF; final C source replayed exactly; no arithmetic/model changes",
+    "before_counts": {
+      "staged_native": 3,
+      "compatibility_source": 3,
+      "upstream": 140
+    },
+    "after_counts": {
+      "staged_native": 3,
+      "compatibility_source": 3,
+      "upstream": 140
+    },
+    "header_inventory_note": "conservative directory membership+SHA256 before/after, not compiler actual-use trace; SDK/system include headers outside these roots are unmeasured; changes reverted entirely between snapshots are undetected",
+    "header_correspondence_valid": true,
+    "scope": "declared/staged source equality plus before/after conservative include-directory membership/hash and reused-tool checks; not compiler actual-use trace or SDK-header binding",
+    "header_fixture_checks": {
+      "failed": 0,
+      "cases": [
+        "unchanged",
+        "changed",
+        "added",
+        "deleted"
+      ],
+      "passed": 4,
+      "scope": "same census/comparison functions; newly owned E fixtures only"
+    },
+    "header_roots": {
+      "upstream": "J:\\dev\\ngspice-ngspice\\src\\include",
+      "compatibility_source": "J:\\dev\\spice-deck-next\\evaluation\\Bsim482.Kernel\\include",
+      "staged_native": "E:\\Artifacts\\Spice-vbic-header-census-20261202-commit-frozen\\native\\include"
+    },
+    "source_correspondence_valid": true,
+    "manifest_schema_version": 2
+  }
+}
