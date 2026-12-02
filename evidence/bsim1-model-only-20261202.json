@@ -1,0 +1,173 @@
+{
+  "scope": "Standalone model-only BSIM1 DC adapter; no product/original-deck gain",
+  "source_base": "48a1dd2e8d71aab05d8c5bebe11d30b63979024a",
+  "upstream_source_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "provider": {
+    "instrumented": false,
+    "source_lineage": "0x00470100",
+    "compiler_version": "19.44.35229.0",
+    "abi": "0x00010001",
+    "sha256": "7575975fef1b870f290a9936c573046880a23352693e0bedd5e9cde690738236",
+    "manifest_sha256": "5210ba014542f22817e8469cc938d440a8d5ba0125539a2d99f5eb2214744f9d",
+    "manifest_path": "E:\\Artifacts\\Spice-bsim1-20261202-concurrent-production\\build-manifest.json",
+    "flags": [
+      "/nologo",
+      "/O2",
+      "/D_CRT_SECURE_NO_WARNINGS",
+      "/DSPICE_NGSPICE_BSIM1",
+      "/LD"
+    ],
+    "path": "E:\\Artifacts\\Spice-bsim1-20261202-concurrent-production\\code\\spice_bsim1_ngspice47.dll",
+    "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe"
+  },
+  "verification": {
+    "scope": "Final uninstrumented standalone provider; direct-C distinct handle concurrency",
+    "provider_sha256": "7575975fef1b870f290a9936c573046880a23352693e0bedd5e9cde690738236",
+    "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+    "compiler_version": "19.44.35229.0",
+    "coverage": false,
+    "C_assertions": 5016,
+    "stock_bias_checks": 30,
+    "rust_tests_passed": 3,
+    "direct_C_threads": 4,
+    "independent_C_contexts_per_thread": 8,
+    "Rust_independent_models": 32,
+    "Rust_serialization": "Existing Library DLL-global mutex already spans creation; no observed Rust data-race claim",
+    "invariant": "Frontend callback and task metadata statically initialized before entry; create performs no shared frontend/task writes; each handle has separate state and diagnostic TLS",
+    "TSAN": "Unavailable; source invariant and finite executed stress are not a data-race proof",
+    "new_profile_files": 0,
+    "coverage_artifacts": "E:/Artifacts/Spice-bsim1-20261202-concurrent-coverage",
+    "provider_lines": "136/172=79.07%",
+    "provider_branches": "172/292=58.90%",
+    "combined_owned_lines": "136/178=76.40%",
+    "combined_owned_branches": "172/304=56.58%",
+    "limitations": "Coverage separate clang instrumented build. No original501-point/product/GPU/Linux/TSAN qualification.",
+    "final_proof_artifacts": "E:/Artifacts/Spice-bsim1-20261202-concurrent-production/final-proof",
+    "prior_probe_warning": "LONG assertion-counter printf initially used int specifier; changed to long specifier and reran both module probes5016assertions+30oracle checks; kernel module unchanged"
+  },
+  "stock_authored_comparison": {
+    "scope": "authored 6 gate x 5 body biases, original model retained; not original deck qualification",
+    "checks": 30,
+    "absolute_bound_amperes": 1E-09,
+    "maximum_absolute_error_amperes": 5.7655417383563464E-11,
+    "oracle_sha256": "12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F",
+    "provider_sha256": "7575975FEF1B870F290A9936C573046880A23352693E0BEDD5E9CDE690738236",
+    "proof_sha256": "B660E29D5DE1CFFAB579498380FB51BA9D71A6C21CAF7ECF0B1CF7573886BE05",
+    "seed": 20261202
+  },
+  "source_hashes": [
+    {
+      "path": "evaluation/Bsim1.Kernel/provider.c",
+      "sha256": "10c702c3631cde8a6fc3e5e3aa15484047d6469313ad992febda7868d886ba42"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/provider.h",
+      "sha256": "63c740939cbe12e0065b05db04bea769bb41b942a96ae6edb0cfae7141118b16"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/ngspice_glue.c",
+      "sha256": "e0be612287a4dab7017aece3d1e5a49079a65f1f255ea3b639280d28840534ac"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/Build.ps1",
+      "sha256": "383c68fa5a0f2f8de12a87209edc7ae2c42208e38946f94e3332f33111f2d7e6"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/Test.ps1",
+      "sha256": "9bbbf2b943db76b307db8d0d511e49f24addd56d00c2724fdba422d722d0eb99"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/proof.c",
+      "sha256": "b7a2fb81bfe8cfa7aebe68c252f1f470e7ff111888cadcf6159c7dcae4d108df"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/README.md",
+      "sha256": "ab2d10c2744acde5cef2c8aa4b9744d7ee0d252eadd5a426b1ec75fa6f91ba27"
+    },
+    {
+      "path": "docs/bsim1-runtime.sdoc",
+      "sha256": "64350413519ee8d9e0ae99a37cafebaa909a66e25b2652a297b29e75093def0a"
+    }
+  ],
+  "documentation_only_updates": "README now leads with final ordinary artifact, coverage scope and concurrency limits; no compiled code changed after verification",
+  "review": {
+    "important_findings_addressed": [
+      "Native F preserved while true dF/dV adds missing body-junction M*Gmin terms; old DLL fails strengthened M2/Gmin1e-4 derivative witness",
+      "Actual finite-input native MODEL failure and valid cloned/original recovery, distinct from pre-native validation",
+      "Full output-buffer preservation and 4/5/6-node/multiplicity witnesses",
+      "Static metadata initialization removes direct-C creation shared writes; Rust already had DLL-global serialization"
+    ],
+    "external_human_review": false,
+    "remaining_important_findings": 0,
+    "kind": "Independent automated read-only source/evidence review plus parent review"
+  },
+  "mutation": {
+    "limitations": "Not a maintained broad native mutation score. Initial missing-object setup failure retained; early two fault results not rerun on final source.",
+    "scope": "Published-current sign; finite-input guard; missing analytic Gmin derivative",
+    "caught": 3,
+    "kind": "Three bounded compiled C source faults across recorded baseline/review phases"
+  },
+  "randomized": {
+    "scope": "64 finite seeded numerical repeatability/KCL samples plus explicit bias grid; not a framework-based fuzz qualification",
+    "seed": 20261202
+  },
+  "coverage": {
+    "provider_branch_outcomes": {
+      "covered": 172,
+      "total": 292
+    },
+    "excludes": "Upstream/vendor model, Rust core, frontend and unrelated code",
+    "provider_lines": {
+      "covered": 136,
+      "total": 172
+    },
+    "combined_owned_lines": {
+      "covered": 136,
+      "total": 178
+    },
+    "glue_lines": {
+      "covered": 0,
+      "total": 6
+    },
+    "raw": "E:/Artifacts/Spice-bsim1-20261202-concurrent-coverage/final-proof",
+    "glue_branch_outcomes": {
+      "covered": 0,
+      "total": 12
+    },
+    "rust_owner": "E-only adaptation: 3 actual-module tests passed; prior exact-library line measurement115/130, stable branches unavailable; not a product Rust coverage metric",
+    "combined_owned_branch_outcomes": {
+      "covered": 172,
+      "total": 304
+    },
+    "compiler": "Clang/LLVM23.1.6 /O2 instrumented build"
+  },
+  "requirements": {
+    "status": "Draft; parsed with StrictDoc0.30.4; global identity/parent validation separate",
+    "document": "docs/bsim1-runtime.sdoc",
+    "ids": [
+      "BSIM1-DC-001",
+      "BSIM1-DC-002",
+      "BSIM1-DC-003",
+      "BSIM1-DC-004"
+    ],
+    "root_global_gate": {
+      "tool": "StrictDoc0.30.4",
+      "report_sha256": "51c715fd6a0daf39dbaf61d244e4df057818b4547452468668e470b7ac4f031f",
+      "unique_ids": 800,
+      "documents": 186,
+      "scope": "Current root docs; Draft status unchanged; outside-root native requirements are a separate gate",
+      "resolved_parents": 458,
+      "report": "E:/Artifacts/Spice-bsim1-docgate-20261202T102230Z/requirements.json"
+    }
+  },
+  "raw_root": "E:/Artifacts/Spice-bsim1-20261202-concurrent-production",
+  "next": "Register safe owner, full internal MNA topology, frontend/client/current/power/provenance contracts; unchanged original501 DC coordinates and all five mapped currents",
+  "new_original_agreements": 0,
+  "limits": [
+    "No Rust solver/frontend integration, full501-point original, GPU, Linux, AC, transient, noise, formal proof or production qualification",
+    "Model TEMP stored but unused by pinned equations; no temperature law invented",
+    "No broad fuzz campaign, allocator-failure coverage, TSAN or general concurrency proof",
+    "Native calls require valid process-local pointers, serialized each handle and trusted host-selected module/log paths",
+    "No end-to-end speed advantage measured; raw and binary artifacts remain local on E:"
+  ]
+}

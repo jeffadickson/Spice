@@ -1,0 +1,72 @@
+[DOCUMENT]
+TITLE: BSIM1 model-only DC integration
+
+[TEXT]
+STATEMENT: >>>
+Inferred draft requirements for a bounded native model-only slice. Standalone
+physical checks do not close product integration or original-deck agreement.
+<<<
+
+[REQUIREMENT]
+UID: BSIM1-DC-001
+STATUS: Draft
+TITLE: Independent model boundary
+STATEMENT: >>>
+The BSIM1 provider shall reuse pinned permissively licensed ngspice level4 device
+equations without linking a foreign parser, Newton solver or analysis runtime.
+<<<
+COMMENT: >>>
+Implementation: evaluation/Bsim1.Kernel/provider.c and Build.ps1. Pinned upstream
+e8285746c73a8229cf922487c8ccfcf6bea61bce; only B1 device files, devsup and owned
+hooks linked. No restricted RSpice source copied. See README.md for evidence.
+<<<
+
+[REQUIREMENT]
+UID: BSIM1-DC-002
+STATUS: Draft
+TITLE: Complete physical local topology
+STATEMENT: >>>
+The boundary shall expose all native local nodes, currents entering each node,
+and the complete row-major true dF/dV current Jacobian. Native F=rawY*V-rhs
+shall remain unchanged; the published derivative shall add the missing analytic
+M*Gmin term beyond the historical native Newton stamp for each body-prime junction.
+RSH35 with default square counts
+shall retain independent drain and source prime nodes. All supplied biases shall
+be finite, bypass disabled, voltage states seeded and limiting changes refused.
+<<<
+COMMENT: >>>
+Implementation: evaluation/Bsim1.Kernel/provider.c. Verification: proof.c includes
+six-node resistance, KCL, finite differences, reverse bias and repeatability checks.
+The corrected proof adds M2/Gmin1e-4 all36 derivatives,4/5/6node profiles and full
+F/G array atomicity for input, buffer and actual native-model failures.
+Actual whole-product MNA integration remains unverified.
+<<<
+
+[REQUIREMENT]
+UID: BSIM1-DC-003
+STATUS: Draft
+TITLE: Native catalog and conventions
+STATEMENT: >>>
+The boundary shall retain the native scalar parameter catalog and kinds, instance
+W/L in metres, TOX/DL/DW in micrometres, XPART as a flag and model TEMP as real.
+Native Gmin and CONSTvt0 conventions shall be retained. Unsupported analyses shall
+not be advertised by this DC-only ABI.
+<<<
+COMMENT: >>>
+Pinned B1 stores model TEMP but neither B1temp nor B1eval reads that field or the
+circuit temperature. The adapter preserves that native limitation; it does not
+invent temperature scaling. Charge, AC, transient and noise remain unsupported.
+<<<
+
+[REQUIREMENT]
+UID: BSIM1-DC-004
+STATUS: Draft
+TITLE: Original-deck acceptance
+STATEMENT: >>>
+A repaired original claim shall require the unchanged tests/ngspice/bsim1/test.cir,
+all 501 DC coordinates, all five mapped currents, existing comparison bounds and
+actual selected solver execution. Authored bias diagnostics shall not count.
+<<<
+COMMENT: >>>
+Open. The standalone 6-gate by 5-body diagnostic is not this acceptance evidence.
+<<<
