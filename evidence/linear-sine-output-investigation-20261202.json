@@ -1,0 +1,172 @@
+{
+  "scope": "Rejected E-only linear sine output-controller experiment; no runtime promotion or original gain",
+  "raw_root": "E:/Artifacts/Spice-sine-quarter-20261202T171516Z",
+  "raw_investigation_sha256": "f69923efbb2e452b0c2c454f4cd31f233f34fbef40ceeeafe50f2b2d5da3f6da",
+  "independently_rehashed_artifacts": 14,
+  "rehash_mismatches": 0,
+  "investigation": {
+    "after": {
+      "accepted_steps": 22173,
+      "attempts": 22173,
+      "elapsed_seconds": 2.3185032,
+      "interior_coordinates": 133038,
+      "linear_solves": 110868,
+      "max_absolute_error": [
+        4.290730104550278E-09,
+        1.6395581836636808E-09,
+        4.244246953888364E-09
+      ],
+      "max_attempts": 400000,
+      "max_configured_scale_normalized_error": [
+        0.0432805093170596,
+        0.2159230731165629,
+        0.5355244083886068
+      ],
+      "max_steps": 100000,
+      "over_local_scale_counts": [
+        0,
+        0,
+        0
+      ],
+      "rejected_steps": 0,
+      "retained_rows": 44347,
+      "signal_order": [
+        "source_voltage",
+        "capacitor_voltage",
+        "source_current"
+      ]
+    },
+    "files": [
+      {
+        "sha256": "699f4b2925c0422877bc74c59ab6b3f48e3e401c9ce823190dce92eff29a92df",
+        "path": "source/src/configured.rs"
+      },
+      {
+        "sha256": "98de878cdd61b9ccb6c050967398bfb9981141c209e42c0dc17192bd2a595da8",
+        "path": "source/tests/sine_output_resolution.rs"
+      },
+      {
+        "sha256": "3ac921fc4af0f3875fa729c4bb5e9107cdb450beac6e110a5f9dcf573b1d805b",
+        "path": "source/tests/rc_absolute_recovery.rs"
+      },
+      {
+        "sha256": "5eb0b840897775402f188203ff2df19cd62a0ec1cff61c7ead4c3d19961339f3",
+        "path": "source/tests/sine_work_diagnostic.rs"
+      },
+      {
+        "sha256": "699f4b2925c0422877bc74c59ab6b3f48e3e401c9ce823190dce92eff29a92df",
+        "path": "configured.candidate-before-diagnostic.rs"
+      },
+      {
+        "sha256": "f5846c5e466ba47e443c1fe332d2c9f8cce671919e5613526d83c6310f5b0c1d",
+        "path": "work-baseline-fresh.log"
+      },
+      {
+        "sha256": "e228e53878b709b8de7ddd67f94f2bb7f47f1692b6a8785889ff5ce487670255",
+        "path": "work-candidate-fresh.log"
+      },
+      {
+        "sha256": "a48c0410de1ef2e9291b0983ba784ac3e3f9e43f203fa0f0e3cf175c0bbc8656",
+        "path": "indicator-diagnostic.log"
+      },
+      {
+        "sha256": "1bc242610f6361709807c6f95d9e14ead6fbaac5938c06616b63f49f4cddb3e1",
+        "path": "affected.log"
+      },
+      {
+        "sha256": "5385fe8c245cf433e4943247d2828c4f2d1a64740f1fceaf079ff6e89bbf44f7",
+        "path": "affected-final.log"
+      },
+      {
+        "sha256": "3945acdfb8fe06374f33fbc71e69991b6ae55232f6aef57cc6766a8450107b69",
+        "path": "final-proof.log"
+      },
+      {
+        "sha256": "c654849bbd14e17f022707a8fca3dd8dbecbb6b9b2d88373a7d63ed472a82816",
+        "path": "intel-incomplete.json"
+      },
+      {
+        "sha256": "f066b5f285efb67d5139ec028dabb04c64c24b7fe700753d81bf077996db8cc2",
+        "path": "final-cpu-proof.log"
+      },
+      {
+        "sha256": "7860af26b784eab8ba4374674e04c8a52370736a151927079d8f8326fd11f32e",
+        "path": "HANDOFF.md"
+      }
+    ],
+    "baseline_configured_sha256": "6b91af4c16b63f7b8239f6f164d571a471abb26d4094eb515bcf6818a228d57c",
+    "j_runtime_changes": false,
+    "actual_hardware_scenarios": 2,
+    "property_seed": 20261202517,
+    "original_deck_gains": 0,
+    "status": "rejected_for_default_promotion",
+    "base_runtime_commit": "42693c36999772c519cac890d1e78169619b84ea",
+    "actual_hardware_tests_passed": 1,
+    "before": {
+      "accepted_steps": 1011,
+      "attempts": 1011,
+      "elapsed_seconds": 0.0595595,
+      "interior_coordinates": 6066,
+      "linear_solves": 3036,
+      "max_absolute_error": [
+        1.1503021388747925E-06,
+        3.8204341573644385E-07,
+        1.1817893026400128E-06
+      ],
+      "max_attempts": 400000,
+      "max_configured_scale_normalized_error": [
+        11.389172385545384,
+        182.59612719700496,
+        129.10693563200587
+      ],
+      "max_steps": 100000,
+      "over_local_scale_counts": [
+        5992,
+        5913,
+        5944
+      ],
+      "rejected_steps": 0,
+      "retained_rows": 2023,
+      "signal_order": [
+        "source_voltage",
+        "capacitor_voltage",
+        "source_current"
+      ]
+    },
+    "limitations": [
+      "Default10000step budget regresses toResourceExhausted.",
+      "Higher100000step limit is diagnostic only, identical onbothversions, not compatibility qualification.",
+      "Local finite-scenario checks do not establish global interpolation error.",
+      "Coverage and mutation not run for rejected E-only prototype.",
+      "One dense actual-Intel test censored after120seconds, separate bounded smaller hardware test passed.",
+      "Test-history retention expectation corrected; no runtime history change.",
+      "One initial diagnostic reused instrumented-library cache afterfiletimestamp restore; fresh-clean paired logs supersede it."
+    ],
+    "property_cases": 16,
+    "candidate_configured_sha256": "699f4b2925c0422877bc74c59ab6b3f48e3e401c9ce823190dce92eff29a92df",
+    "final_cpu_tests_passed": 17,
+    "final_cpu_tests_failed": 0,
+    "commands": [
+      "cargo test --manifest-path <root>/source/Cargo.toml --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/mutation-target --profile mutants -j 2 --test sine_output_resolution",
+      "cargo test --manifest-path <root>/source/Cargo.toml --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/mutation-target --profile mutants -j 2 --features intel-opencl --test sine_output_resolution -- --include-ignored",
+      "cargo clean --manifest-path <root>/source/Cargo.toml --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/mutation-target --profile mutants -p circuit-simulator",
+      "cargo test --manifest-path <root>/source/Cargo.toml --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/mutation-target --profile mutants -j 2 --test sine_work_diagnostic -- --nocapture"
+    ],
+    "tool_versions": [
+      "cargo 1.99.1 (5f94df478 2026-08-27)",
+      "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+    ]
+  },
+  "requirements": [
+    "REQ-LINEAR-SINE-OUTPUT-001",
+    "REQ-LINEAR-SINE-WORK-001"
+  ],
+  "requirements_status": "Draft",
+  "strictdoc": {
+    "resolved_parents": 466,
+    "unique_ids": 814,
+    "report": "E:/Artifacts/Spice-full50-recovery-20261202T172453Z/qualified/requirements-final.json",
+    "documents": 194
+  },
+  "coverage_scope": "No new production implementation. Prototype coverage/mutation not run; model-only checkpoint coverage is separate."
+}

@@ -1,14 +1,35 @@
 # Frozen 50: execution gaps versus reference differences
 
-The final same-source full-50 replay has 30 executing originals and 21 agreeing
-originals, with nine strict differences, sixteen preparation refusals and four
-execution failures. It completed in 787.8378662 seconds, retained all twenty prior
-agreements and passed the final source gate plus independent rehash of all 267
-recorded inputs. No deck remains unattempted. This assessment does not turn
-diagnostics into original-default gains. See the
-[final checkpoint](../../evidence/blocked-fifty-20261202-final.json) and
-[updated burndown](blocked-fifty-20261130-current.svg).
+The latest complete clean-source full-50 replay has **31 executing originals and
+22 agreeing originals**, with nine strict differences, fifteen preparation
+refusals and four execution failures. It completed in 740.7283231 seconds on
+Faer, retaining every one of the previous complete replay's 21 agreements.
+Independent checks matched all 270 recorded source/module hashes and 52 distinct
+loaded original/include hashes. No deck remains unattempted. The additional
+agreement is the unchanged BUG_981 RC deck, previously verified separately;
+this full replay confirms that cumulative gain rather than counting it twice.
+See the [current checkpoint](../../evidence/blocked-fifty-20261202-recovery.json)
+and [current burndown](blocked-fifty-20261130-current.svg). The
+[older 21-agreement checkpoint](../../evidence/blocked-fifty-20261202-final.json)
+remains historical evidence. The current replay excludes the experimental
+sine-quarter controller described below.
 
+A separate 39-original exploratory baseline found 29 already agreeing cases,
+three product work-budget failures and seven stock-ngspice refusals for an
+original zero transient step. These are not 29 new repairs. The three budget
+failures occur with both frozen engines; their originals run in ngspice, while
+product output-interpolation refinement exhausts unchanged limits. Budgets and
+comparison bounds were not enlarged to award gains.
+
+The experimental sine period/quarter checks remain outside production. They
+expose genuine endpoint/midpoint aliasing, but the candidate also makes a
+previously completing ordinary RC fixture exhaust its existing 10,000-step
+budget. A diagnostic with a larger budget needed 22,173 accepted steps and
+110,868 LU solves without rejected trials. That diagnostic is not a qualifying
+repair. Better output reconstruction and an explicit accuracy/work contract
+need investigation; local probe agreement is not a global accuracy certificate.
+See [Draft requirements](../linear-sine-output-gaps.sdoc) and the bounded
+[investigation record](../../evidence/linear-sine-output-investigation-20261202.json).
 ## New implemented behavior
 
 BSIM1 level 4 now reaches the Rust-owned DC solver through the typed frontend,

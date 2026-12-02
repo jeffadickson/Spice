@@ -1,0 +1,65 @@
+{
+  "scope": "Fresh complete frozen50 on recovery production checkpoint; pending quarter-control excluded",
+  "source_commit": "f3edc18529d0dc2bf4199665bf4da49f90acb957",
+  "source_dirty": false,
+  "summary": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\summary.json",
+  "summary_sha256": "e778d23f1909cb0e378523b7d810a67de66eb0f9d3b8e81f6f27d03362f54f3d",
+  "provenance_valid": true,
+  "source_hashes_independently_checked": 270,
+  "distinct_original_and_include_hashes_checked": 52,
+  "rehash_mismatches": [],
+  "elapsed_seconds": 740.7283231,
+  "admission_seconds": 1800,
+  "backend": "faer",
+  "max_points": 100000,
+  "per_child_seconds": 30,
+  "counts": {
+    "preparation_refusals": 15,
+    "execute": 31,
+    "strict_differences": 9,
+    "total": 50,
+    "pending": 0,
+    "execution_failures": 4,
+    "agree": 22
+  },
+  "prior_complete21_retained": true,
+  "lost_original_agreements": [],
+  "new_vs_prior_complete_replay": [
+    "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir"
+  ],
+  "remaining_not_default_agreed": 28,
+  "stages": [
+    {
+      "name": "Syntax accepted",
+      "passed": 50,
+      "refused": 0,
+      "unknown": 0
+    },
+    {
+      "name": "Circuit prepared",
+      "passed": 37,
+      "refused": 12,
+      "unknown": 1
+    },
+    {
+      "name": "Requested analyses executed",
+      "passed": 31,
+      "refused": 19,
+      "unknown": 0
+    },
+    {
+      "name": "Native numerical agreement",
+      "passed": 22,
+      "refused": 9,
+      "unknown": 19
+    }
+  ],
+  "chart_sha256": "bc57c19485ce61ff0e7af49e0c803b090eaa6d19061ce2e0f9036288fba8afd3",
+  "limitations": [
+    "Finite original-default requested-analysis comparisons only, not full SPICE/platform/GPU/production qualification",
+    "CPU Faer corpus only; Intel scope remains separate with incomplete long replay",
+    "270-file independent source/module census plus distinct loaded original/include census, not a claim to rehash every raw child artifact",
+    "No pending sine-quarter implementation included",
+    "Wall time includes preparation/reference/process overhead under contention; not a cross-simulator performance ranking"
+  ]
+}

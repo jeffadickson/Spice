@@ -1,0 +1,66 @@
+[DOCUMENT]
+TITLE: Draft linear sine output and work qualification gaps
+
+[TEXT]
+STATEMENT: >>>
+These inferred requirements are open design/qualification contracts. No proposed
+quarter-probe controller is promoted by this document. Existing point budgets,
+comparison bounds, original controls and all physical audits remain unchanged.
+The experimental profile demonstrated finite analytic examples but exhausted a
+previously completing ordinary RC fixture's default budget. It remains E-only.
+<<<
+
+[REQUIREMENT]
+UID: REQ-LINEAR-SINE-OUTPUT-001
+STATUS: Draft
+TITLE: Qualify linear sine output beyond coincident endpoints
+STATEMENT: >>>
+A qualified adaptive linear sine output profile shall challenge full-cycle
+endpoint/midpoint coincidence and phase-dependent midpoint inflections against
+independent source, storage-voltage and current references at off-grid times.
+It shall distinguish an error estimate for accepted integration state from
+reconstruction error at requested output times. The profile shall retain
+actual representable times, SI voltage/current scales, authored corners and
+endpoints, equation guards and physical audits. A finite set of probes shall
+not be advertised as a proven global interpolation bound. Delayed/damped,
+nonlinear, constrained-storage and distributed profiles shall not acquire
+qualification merely because a pure linear undamped example passes.
+<<<
+COMMENT: >>>
+Open witnesses: runtime Sine with R=C=1 over one period, and a T/8 interval
+with phase -pi/8 in memoryless R/V and R/C=1/1e6 circuits. Endpoint and midpoint
+sampling can hide a finite quarter-point error. Proposed period/quarter tests
+are evaluation evidence only. See the current blocked-fifty assessment and
+E:/Artifacts/Spice-sine-quarter-20261202T171516Z for retained experiments.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TRANSIENT-LINEAR-RC-OUTPUT-001
+
+[REQUIREMENT]
+UID: REQ-LINEAR-SINE-WORK-001
+STATUS: Draft
+TITLE: Expose the accuracy and work tradeoff before changing defaults
+STATEMENT: >>>
+Before a candidate linear sine profile replaces a default path, qualification
+shall compare completion, independent accuracy and actual provider work on the
+same named originals and regression fixtures with unchanged controls, numerical
+bounds and step/attempt budgets. Additional probe solves and failed/rejected
+trials shall be counted, with accepted history unchanged on rejection. Higher-
+budget diagnostics shall be labeled separately and shall not establish success
+under a smaller original budget. A known default execution regression shall
+remain explicit and unresolved rather than being hidden by a modified fixture,
+relaxed bound, unreported output omission or a renamed compatibility claim.
+<<<
+COMMENT: >>>
+The experimental ordinary zero-offset RC diagnostic required 22173 accepted
+steps and 110868 LU solves with zero rejected trials; the unchanged 10000-step
+fixture exhausted its budget. Refinement was dominated by output chords, not
+state LTE or a retry storm. This does not imply every inaccurate old completion
+must be preserved; it requires the accuracy/resource tradeoff to be measured
+and reviewed before claiming a compatible replacement. No new controller or
+dense-output implementation is selected or qualified here.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-LINEAR-SINE-OUTPUT-001
