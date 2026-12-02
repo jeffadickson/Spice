@@ -91,6 +91,24 @@ pub fn ac(
     for e in &circuit.elements {
         let (p, n) = e.terminals();
         let v = node(&state, p) - node(&state, n);
+        if let Element::Ltra {p2,n2,model,..}=e {
+            let v2=node(&state,*p2)-node(&state,*n2);
+            // This audits terminal accounting with the production line law;
+            // independent model validation is supplied by external reference tests.
+            let y=model.admittance(omega)?;
+            let currents=[y[0]*v+y[1]*v2,y[1]*v+y[0]*v2];
+            for (port,(positive,negative)) in [(p,n),(*p2,*n2)].into_iter().enumerate() {
+                let i=currents[port];
+                sums[positive.0]+=i;
+                sums[negative.0]-=i;
+                scales[positive.0]+=i.norm();
+                scales[negative.0]+=i.norm();
+                let s=(if port==0 {v}else{v2})*0.5*i.conj();
+                power+=s;
+                power_scale+=s.norm();
+            }
+            continue;
+        }
         let current = match e {
             Element::MutualInductance{..}=>C::new(0.,0.),
             Element::Resistor { ohms, .. } => v / ohms,

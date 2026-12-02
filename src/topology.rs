@@ -25,7 +25,7 @@ pub fn inspect(circuit: &Circuit) -> SimResult<Vec<Diagnostic>> {
         let (p, n) = element.terminals();
         if !matches!(
             element,
-            Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim330 { .. }
+            Element::Ltra { .. } | Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim330 { .. }
                 | Element::BsimSoiFdReference { .. }
                 | Element::Mos1Channel { .. }
                 | Element::Capacitor { .. }

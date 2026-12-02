@@ -159,6 +159,8 @@ public static partial class RequestedAnalysis
   if(baseRequest.Circuit.Elements.Any(e=>e is BsimSoiFdReference) &&
       control.Directives.FirstOrDefault(d=>d.Analysis.Kind is not ("op" or "dc")) is {} dynamicFd)
     return Fail("unsupported_bsim_soi_fd_dynamic",dynamicFd.Analysis.Range);
+  if(baseRequest.Circuit.Elements.Any(e=>e is Ltra) && control.Directives.FirstOrDefault(d=>d.Analysis.Kind=="tran") is {} lineTransient)
+    return Fail("unsupported_ltra_transient_history",lineTransient.Analysis.Range);
   // Native let may overwrite an existing root result vector by its bare node
   // name. Do not hide observable replacement as a local reporting declaration.
   var rootNames=prepared.RootNodes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -286,7 +288,7 @@ public static partial class RequestedAnalysis
       if(!prepared.AcResistances.IsEmpty){
        // The engine biases and linearizes nonlinear elements from the same
        // circuit. Substitution is exact only when AC stamps are bias independent.
-       if(acCircuit.Elements.Any(e=>e is not (Resistor or Capacitor or Inductor or MutualInductance or Voltage or Current or Vcvs or Vccs or Cccs or Ccvs)))
+       if(acCircuit.Elements.Any(e=>e is not (Resistor or Capacitor or Inductor or MutualInductance or Voltage or Current or Vcvs or Vccs or Cccs or Ccvs or Ltra)))
         throw new PreparationFailure("unsupported_nonlinear_ac_resistance",card.Range);
        acCircuit=acCircuit with{Elements=acCircuit.Elements.Select(e=>
            prepared.AcResistances.TryGetValue(e.Id,out var ohms)?new Resistor(e.Id,e.P,e.N,ohms):e).ToArray()};

@@ -101,6 +101,8 @@ pub struct CompiledCircuit {
     pub(crate) charge: Matrix,
     /// Canonical directly stamped forms; dense fields above are bounded reference materializations.
     pub(crate) conductance_sparse: CscMatrix,
+    /// AC's base excludes line DC stamps before summation, retaining small loads.
+    pub(crate) conductance_without_lines: Option<CscMatrix>,
     pub(crate) charge_sparse: CscMatrix,
     pub(crate) rhs: Vec<f64>,
     pub(crate) branch_ids: Vec<String>,
@@ -157,6 +159,14 @@ impl CompiledCircuit {
             || !self.switches.is_empty()
             || !self.mos1.is_empty()
             || !self.bsim330.is_empty() || !self.bsim482.is_empty() || !self.vbic.is_empty()
+    }
+    /// Reject all time-domain entry points until accepted-history rollback is implemented.
+    pub(crate) fn require_transient_models(&self)->SimResult<()> {
+        if self.circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})) {
+            return Err(SimError::new(crate::error::ErrorCode::Unsupported,
+                "LTRA transient convolution history and rollback are unavailable"));
+        }
+        self.require_dynamic_native_models()
     }
     pub(crate) fn require_dynamic_native_models(&self) -> SimResult<()> {
         if !self.vbic.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC DC ABI has no dynamic charge/history"));}
@@ -231,6 +241,7 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
         return Err(SimError::new(crate::error::ErrorCode::ResourceExhausted,"compiled matrix dimension limit exceeded"));
     }
     let mut a = SparseAccumulator::new(dimension)?;
+    let mut line_dc = SparseAccumulator::new(dimension)?;
     let mut charge = SparseAccumulator::new(dimension)?;
     let mut rhs = vec![0.; dimension];
     let mut branch = circuit.nodes.len() - 1;
@@ -251,6 +262,13 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
             continue;
         }
         match e {
+            Element::Ltra {p,n,p2,n2,model,..} => {
+                // The four-terminal differential law preserves independent commons.
+                for (row,col,value) in crate::ltra::terminal_stamps(
+                    [*p,*n,*p2,*n2],model.admittance(0.)?) {
+                    line_dc.add(row,col,value.re);
+                }
+            },
             Element::MutualInductance{..} => {},
             Element::VoltageScaledCccs {p,n,cp,cn,control_id,gain,voltage_coefficient,factor_offset,..} => {
                 let control=branches.iter().position(|id|id==control_id)
@@ -469,7 +487,11 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
         let j=offset+branches.iter().position(|x|x==second).ok_or_else(||SimError::invalid("missing coupled winding branch"))?;
         charge.add(i,j,-m);charge.add(j,i,-m);
     }
-    let conductance_sparse = a.to_csc()?;
+    let base_conductance = a.to_csc()?;
+    let (conductance_sparse,conductance_without_lines)=
+        if circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})) {
+            (base_conductance.combine_scaled(&line_dc.to_csc()?,1.,1.)?,Some(base_conductance))
+        } else {(base_conductance,None)};
     let charge_sparse = charge.to_csc()?;
     if conductance_sparse
         .values()
@@ -485,6 +507,7 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
         conductance: conductance_sparse.to_dense()?,
         charge: charge_sparse.to_dense()?,
         conductance_sparse,
+        conductance_without_lines,
         charge_sparse,
         rhs,
         branch_ids: branches,

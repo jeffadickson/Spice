@@ -74,6 +74,7 @@ pub fn configured_step(
     options: AuditOptions,
 ) -> SimResult<AuditReport> {
     options.validate()?;
+    if circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"LTRA transient audit history unavailable"));}
     config.validate()?;
     validate_state(circuit, &previous.values)?;
     validate_state(circuit, &state.values)?;

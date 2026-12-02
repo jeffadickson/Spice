@@ -43,7 +43,7 @@ public sealed record BoundInstance
 }
 /// <summary>A graph diagnostic with a physical source origin.</summary>
 public sealed record BindingDiagnostic(string Code,SourceRange Range);
-/// <summary>Bindings cover observed X/D/Q/M/J/S/W references, not every device or an executable circuit.</summary>
+/// <summary>Bindings cover observed X/D/Q/M/J/S/W/O references, not every device or an executable circuit.</summary>
 public sealed record ReferenceBindingReport(ImmutableArray<BoundInstance> Instances,ImmutableArray<BindingDiagnostic> Diagnostics)
 {
     /// <summary>All observed references satisfy this profile and the declaration graph is acyclic.</summary>
@@ -97,7 +97,7 @@ public static partial class InstanceBinder
         }
         // Enumerate only declared model positions allowed by explicit device
         // contracts. The grammar's Q/M partition is not a semantic arity oracle.
-        var arities=header.Family switch{"D" or "W"=>new[]{2},"Q"=>new[]{3,4},"M"=>new[]{4},"J"=>new[]{3},"S"=>new[]{4},_=>Array.Empty<int>()};
+        var arities=header.Family switch{"D" or "W"=>new[]{2},"Q"=>new[]{3,4},"M"=>new[]{4},"J"=>new[]{3},"S" or "O"=>new[]{4},_=>Array.Empty<int>()};
         var candidates=new List<(NamedDeclaration Model,int Arity)>();var provisional=false;var ambiguous=false;var queried=false;var foundName=false;
         foreach(var arity in arities)
         {
@@ -123,5 +123,5 @@ public static partial class InstanceBinder
         return lookup.Status switch{NameLookupStatus.Missing=>(BindingStatus.Missing,"missing_reference"),NameLookupStatus.Ambiguous=>(BindingStatus.Ambiguous,"ambiguous_reference"),NameLookupStatus.Deferred=>(BindingStatus.Deferred,"provisional_reference"),_=>null};
     }
     private static bool FamilyMatches(string device,string? model)=>device switch
-    {"D"=>model=="d","Q"=>model is "npn" or "pnp","M"=>model is "nmos" or "pmos","J"=>model is "njf" or "pjf","S"=>model is "sw" or "vswitch","W"=>model=="csw",_=>false};
+    {"D"=>model=="d","Q"=>model is "npn" or "pnp","M"=>model is "nmos" or "pmos","J"=>model is "njf" or "pjf","S"=>model is "sw" or "vswitch","W"=>model=="csw","O"=>model=="ltra",_=>false};
 }

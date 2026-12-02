@@ -24,7 +24,9 @@ internal static class InstanceExtraction
     internal static InstanceHeader? Extract(ParserRuleContext card,int scope,Func<ParserRuleContext,SourceSyntax> capture,
         Func<SpiceParser.AssignmentContext,ParameterSyntax> assignment)
     {
-        var family=card switch{SpiceParser.SubcallContext=>"X",SpiceParser.DiodeContext=>"D",SpiceParser.BjtContext=>"Q",SpiceParser.MosContext=>"M",SpiceParser.JfetContext=>"J",SpiceParser.SwitchCardContext=>"S",SpiceParser.CswitchContext=>"W",_=>null};
+        // O uses a generated four-node line header followed by its model name.
+        // T shares that grammar rule but has a different, unqualified contract.
+        var family=card switch{SpiceParser.LineCardContext when card.Start.Text.StartsWith("o",StringComparison.OrdinalIgnoreCase)=>"O",SpiceParser.SubcallContext=>"X",SpiceParser.DiodeContext=>"D",SpiceParser.BjtContext=>"Q",SpiceParser.MosContext=>"M",SpiceParser.JfetContext=>"J",SpiceParser.SwitchCardContext=>"S",SpiceParser.CswitchContext=>"W",_=>null};
         if(family==null)return null;
         var positions=ImmutableArray.CreateBuilder<SourceSyntax>();var tails=new List<SpiceParser.ParameterContext>();
         for(var i=1;i<card.ChildCount;i++)

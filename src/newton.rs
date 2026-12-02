@@ -135,6 +135,7 @@ pub fn charge_at_bias_csc(
     plan: &CompiledCircuit,
     values: &[f64],
 ) -> SimResult<crate::sparse::CscMatrix> {
+    // AC uses this local charge Jacobian too; its distributed line law is separate.
     plan.require_dynamic_native_models()?;
     if values.len() != plan.unknown_count() || values.iter().any(|v| !v.is_finite()) {
         return Err(SimError::invalid("invalid charge bias vector"));
@@ -410,7 +411,7 @@ pub fn linearize_backward_euler(
     step_s: f64,
     rhs: &[f64],
 ) -> SimResult<LinearizedSystem> {
-    plan.require_dynamic_native_models()?;
+    plan.require_transient_models()?;
     if previous.len() != plan.unknown_count()
         || rhs.len() != plan.unknown_count()
         || previous.iter().any(|value| !value.is_finite())

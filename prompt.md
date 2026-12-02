@@ -1,3 +1,46 @@
+# Current checkpoint — exact distributed line DC/AC and model-only history — 2026-12-02
+
+This supersedes NEXT below. Read docs/ltra-runtime-plan.md/.sdoc,
+native/ltra-host/README.md/requirements.sdoc and evidence/ltra-runtime-20261202.json,
+evidence/ltra-model-history-20261202.json. Complete frozen50 replay548.4621329s:
+20agree(all retained),29execute,9strict differences,19prep refusals,2execution
+failures,0unattempted,30remain. Provenance valid; all actual recorded source/tool/
+module hashes rechecked unchanged. ZERO new original agreements from this slice.
+Raw E:/Artifacts/Spice-ltra-20261202T063125Z/full50. All six transmission originals
+request TRAN and still explicitly refuse; authored model checks never count.
+
+Generated O/LTRA binding now feeds typed four-port exact positiveR/C,L>=0,G0
+DC/AC into Rust and selected CPU/Intel solvers. Independent port commons retained.
+Separate line-free AC base avoids cancelling small loads; mixed nonlinear AC,
+finite high-voltage DC power, and all direct transient bypasses have regressions.
+Fresh64library+19integration pass; actualIntel16gate/probe and authored4freq pass.
+Frontend1635pass62skip,syntax662pass1skip,client97pass after explicitEfixture staging.
+Native ltra116/118lines98.305%; branches unavailable. FsCheck64 Replay2873,2026120201;
+Proptest96 seedbyte42x32. Two scoped Cargo mutants caught; managed one killed/one
+scoped-equivalent nativeSurvived label retained. General mutation/fuzz not qualified.
+StrictDoc183rootdocs784IDs449parents and separate native document parse; Sphinx9.1 pass.
+
+Standalone native/ltra-host reuses pinned ngspice LTRA equations only, not its
+solver/runtime; restricted RSpice source is NOT copied. ABI1 pure accepted-prefix
+replay passes882C assertions and300sample Rust lifecycle check. Independent C#
+terminated-port LC/RLC diagnostics agree with stock ngspice on all214native-grid
+points per family,3signals each(1284checks). Fixed0.1ns retains2LC/4RLCcorner
+output differences. No product transient/controller/original qualification.
+Current ABI1 omits native maxSafeStep via truncDontCut=true and filters out events
+crossed inside a candidate. COMPACTREL/ABS affect maxSafeStep even without global
+history compaction. These gaps MUST be fixed before transient admission; native
+replay can grow cubically and is not a speed claim. Repro scripts keep outputsE.
+
+NEXT implement successor versioned native event/control ABI, earliest event after
+last accepted time (including crossed candidate), native maxSafeStep/actual controls,
+then real Schur/controller accepted histories and rollback, old-current TR companions,
+adaptive line-current error, retained-state budgets, biased5V initialization,
+independent terminal KCL sidecars and honest distributed-energy NotChecked. Bind
+actual SPICE_LTRA_HOST path/hash plus C sources in provenance. Run original
+ltra1_1_line/ltra2_2_line unchanged against stock ngspice; pinnedRSpice strict selected
+maps pass these, but TXL2 fails evendefault2percent. No altered controls, omitted
+analyses/maps, zero fills, weakened bounds or selected authored gains. Continue50.
+
 # Current checkpoint — composed physical/reporting device options — 2026-12-02
 
 This supersedes NEXT below. Read docs/composed-device-options-plan.md/.sdoc and

@@ -251,7 +251,7 @@ pub fn run_observed(
     cancel: &std::sync::atomic::AtomicBool,
     mut observer: impl FnMut(&Sample) -> SimResult<()>,
 ) -> SimResult<ConfiguredResult> {
-    plan.require_dynamic_native_models()?;
+    plan.require_transient_models()?;
     options.validate()?;
     if !plan.behaviors.is_empty() && (!plan.memoryless_behavioral_profile()
         || options.method!=Method::BackwardEuler || options.initial_state.is_some()

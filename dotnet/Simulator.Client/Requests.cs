@@ -36,9 +36,14 @@ public sealed record Circuit(string[] Nodes, Element[] Elements);
 [JsonDerivedType(typeof(Bsim330), "bsim330")]
 [JsonDerivedType(typeof(Bsim482), "bsim482")]
 [JsonDerivedType(typeof(Vbic), "vbic")]
+[JsonDerivedType(typeof(Ltra), "ltra")]
 [JsonDerivedType(typeof(BsimSoiFdReference), "bsim_soi_fd_reference")]
 [JsonDerivedType(typeof(Mos1Channel), "mos1_channel")]
 public abstract record Element(string Id, int P, int N);
+/// <summary>Uniform line per-length R/L/C in ohms, henries and farads per length unit; Length uses that same unit. G is exactly zero in this bounded profile.</summary>
+public sealed record LtraModel(double Resistance,double Inductance,double Capacitance,double Length);
+/// <summary>Two differential ports P/N and P2/N2 with independent common potentials. Transient history is not implemented.</summary>
+public sealed record Ltra(string Id,int P,int N,int P2,int N2,LtraModel Model):Element(Id,P,N);
 /// <summary>Positive resistance in ohms; validated by the engine before assembly.</summary>
 public sealed record Resistor(string Id, int P, int N, double Ohms) : Element(Id, P, N);
 /// <summary>Positive capacitance in farads, with charge defined by P-to-N voltage.</summary>

@@ -25,6 +25,7 @@ pub fn assemble(
     previous_rhs: &[f64],
     current_rhs: &[f64],
 ) -> SimResult<LinearStepSystem> {
+    plan.require_transient_models()?;
     if plan.has_nodal_nonlinearity() {
         return Err(SimError::new(
             ErrorCode::Unsupported,

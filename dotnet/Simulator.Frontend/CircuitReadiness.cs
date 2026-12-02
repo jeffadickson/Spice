@@ -66,6 +66,7 @@ public static class CircuitReadiness
                     }
                     // Structural unsupported terms remain visible even if an
                     // earlier directive prevented active value evaluation.
+                    if(card.Kind=="lineCard"&&bound[scope].Any(i=>i.Header.Range==card.Range&&i.Header.Family=="O"))continue;
                     if(card.Kind=="diode")
                     {
                         var diode=bound[scope].FirstOrDefault(i=>i.Header.Range==card.Range);

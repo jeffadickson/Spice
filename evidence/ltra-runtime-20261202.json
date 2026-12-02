@@ -1,0 +1,282 @@
+{
+  "source_commit": "74730dec720bac3c1d1615cd78a350933309f0f5",
+  "branch": "fix/deck-blocker-implementation",
+  "scope": "Generated O/LTRA positive R,C nonnegative L, G0: real four-terminal DC and exact distributed AC. All transient runtime/preparation entry points refuse. Zero original transmission-deck gains.",
+  "raw_root": "E:/Artifacts/Spice-ltra-20261202T063125Z",
+  "requirements": [
+    "LTRA-PORT-001",
+    "LTRA-TRANSIENT-002"
+  ],
+  "native_tests": {
+    "red": [
+      "Absent module/element: compile errors",
+      "Mixed nonlinear AC guard:5passed1failed",
+      "AC cancellation and finite DC power:6passed2failed"
+    ],
+    "post_review": {
+      "features": [
+        "intel-opencl"
+      ],
+      "ignored": 0,
+      "admission_passed": 6,
+      "ltra_passed": 8,
+      "sparse_ac_passed": 5,
+      "failed": 0
+    },
+    "earlier_library": {
+      "passed": 64,
+      "failed": 0,
+      "limitation": "Before subsequent AC-base and power review fixes; not a fresh final-library regression claim"
+    },
+    "final_library": {
+      "features": [
+        "intel-opencl"
+      ],
+      "ignored": 0,
+      "scope": "Fresh final review-fixed numerical source, not historical report",
+      "passed": 64,
+      "log": "E:\\Artifacts\\Spice-ltra-20261202T063125Z\\final-library.log",
+      "failed": 0
+    }
+  },
+  "randomized": {
+    "seed": "byte42 repeated32",
+    "cases": 96,
+    "algorithm": "ChaCha",
+    "counterexample": null,
+    "framework": "Proptest1.9.0"
+  },
+  "managed": {
+    "property": {
+      "cases": 64,
+      "replay": "2873,2026120201",
+      "framework": "FsCheck.Xunit",
+      "counterexample": null
+    },
+    "selector_coverage": {
+      "branches": 0.9838,
+      "file": "full/9f675e2e-c019-49c4-8f29-bed23a08c678/coverage.cobertura.xml",
+      "scope": "Full frontend suite, not product-wide",
+      "class": "Simulator.Frontend.LtraPreparation",
+      "lines": 1.0,
+      "native": "not measured by this managed run"
+    },
+    "mutation": {
+      "report": "mutation/reports/reports/mutation-report.json",
+      "survived": 1,
+      "raw_ignored_labels": 3658,
+      "tool": "Stryker.NET5.0.0",
+      "survivor_disposition": "Scoped equivalent; native result unchanged",
+      "selected": 2,
+      "killed": 1,
+      "score": 50,
+      "raw_compile_error_labels": 720
+    },
+    "wire": {
+      "passed": 1,
+      "skipped": 0,
+      "source_generated": true,
+      "failed": 0
+    },
+    "frontend": {
+      "skipped": 62,
+      "failed": 0,
+      "passed": 1635
+    },
+    "syntax": {
+      "passed": 662,
+      "skipped": 1,
+      "failed": 0
+    },
+    "client_final": {
+      "skipped": 0,
+      "fixture": "Freshly built E artifact fixture copied alongside E test assembly before --no-build run",
+      "prior_attempts": "Missing root/executable and missing --artifacts-path fixture staging failures retained; neither qualifies",
+      "executable_sha256": "229db8a0e214f563f9ee747cef0db6196bf1eede43f47aa30f0ea648f8225429",
+      "passed": 97,
+      "failed": 0
+    }
+  },
+  "native_coverage": {
+    "branches": null,
+    "limitation": "Only eight named CPU integration tests; other entrypoints, vendor/native LTRA history, main and branches not measured. Conditional unused_mut test warning retained in CPU-only instrumentation.",
+    "files_report": "E:\\Artifacts\\Spice-ltra-20261202T063125Z\\coverage\\summary.json",
+    "tool": "cargo rustc + rustc instrument-coverage + matching LLVM",
+    "src_ltra": {
+      "count": 118,
+      "covered": 116,
+      "percent": 98.30508474576271
+    }
+  },
+  "native_mutation": {
+    "missed": 0,
+    "timeout": 0,
+    "tool": "cargo-mutants27.1.0",
+    "current_source_sha256": "8c53a72d6f5ad1851047b760ce8b9546271130a2a237162b5c7ee12a218c5d4e",
+    "frozen_source_sha256": "708fa1d9bd4238e17c60bd1a1a64e46cb412dfc89c6f4e0fde39599e0015c78d",
+    "mutant_memory_observation": "No runaway growth observed in sampled workers; peak/per-mutant memory not measured",
+    "scope": "Two exact model functions, frozen six-test snapshot predates later AC-base/power regressions. No general mutation score or whole-current-source identity.",
+    "unviable": 0,
+    "baseline_tests": 6,
+    "model_function_prefix_exactly_matches_current": true,
+    "caught": 2,
+    "selected": 2
+  },
+  "actual_intel": {
+    "authored_line": "Four RLC AC frequencies compared to rounded independent ngspice outputs on LU/Faer/actualIntel; reference rounding bound8e-8",
+    "routine_passed": 16,
+    "device": "Intel(R) UHD Graphics630",
+    "probe": "FP64 values, deliberately corrupted value, NaN and shape checks passed; seed18117",
+    "driver": "31.0.101.2141",
+    "scope": "Bounded numerical checkpoints and authored case, not original-deck GPU/whole-product qualification; no speed benefit claimed",
+    "routine_failed": 0,
+    "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4"
+  },
+  "engine": {
+    "method": "Cargo-owned library graph + rustc normal CLI source at fresh path",
+    "profile": "dev unoptimized library and entry; native GPU module separately Release",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "main_sha256": "252b74ea7b27398838d079eac8946c8729acf5b4b9467c772892385ffa4c55dd",
+    "engine_sha256": "229db8a0e214f563f9ee747cef0db6196bf1eede43f47aa30f0ea648f8225429",
+    "libraries": {
+      "serde": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target\\debug\\deps\\libserde-d21b195a621dafa5.rlib",
+      "spice_intel_host": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target\\debug\\deps\\libspice_intel_host-ffcba15ed1bf0755.rlib",
+      "tracing_subscriber": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target\\debug\\deps\\libtracing_subscriber-d4a5c6a9593b6835.rlib",
+      "tracing": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target\\debug\\deps\\libtracing-a79a4e83b53dd881.rlib",
+      "circuit_simulator": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target\\debug\\libcircuit_simulator.rlib",
+      "serde_json": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target\\debug\\deps\\libserde_json-8d04b280a7567056.rlib"
+    }
+  },
+  "review": {
+    "second_review": "No remaining material issue in inspected fixes; no review builds",
+    "findings": [
+      {
+        "issue": "AC loss of small loads when subtracting rounded DC line stamps",
+        "disposition": "Fixed by separately compiled line-free conductance base; native RED then GREEN regression",
+        "priority": 1
+      },
+      {
+        "issue": "Public linear_dynamic::assemble transient bypass",
+        "disposition": "Fixed by shared guard; direct BE/TR negative contracts",
+        "priority": 2
+      },
+      {
+        "issue": "Finite line DC power overflow",
+        "disposition": "Fixed as V*(V/R); native RED then GREEN regression",
+        "priority": 2
+      }
+    ],
+    "review": "Simulated read-only agent perspective"
+  },
+  "source_hashes": [
+    {
+      "path": "src/ltra.rs",
+      "sha256": "8c53a72d6f5ad1851047b760ce8b9546271130a2a237162b5c7ee12a218c5d4e"
+    },
+    {
+      "path": "src/ac.rs",
+      "sha256": "a0ae826ff90947279a5949efe31eb64105b1e7dc33579b651163330f9b612d1d"
+    },
+    {
+      "path": "src/compile.rs",
+      "sha256": "c89341c8b67a1277a742e00c14d5e05d3eece59756671df2f98700cdec819728"
+    },
+    {
+      "path": "src/circuit.rs",
+      "sha256": "a44923e98602c4f5f7efa48d1dc716c4e4e932198ab7cb330e809fc3d1a5cee1"
+    },
+    {
+      "path": "src/audit.rs",
+      "sha256": "b5e567465ac242d331a9a83ab1e397662e07373d3cce3b3b30bb6dc82a50be49"
+    },
+    {
+      "path": "src/audit_ac.rs",
+      "sha256": "8bb82f54fde82167f99b645681fe59688a8995a6d98a440985ff557046586dab"
+    },
+    {
+      "path": "src/audit_configured.rs",
+      "sha256": "178605c1c8dfa09bd5d164d1d7cc18dcaf505f55ebc3c5339a330859e3defec7"
+    },
+    {
+      "path": "src/power.rs",
+      "sha256": "ed72269238407d1ed6f02feb485df07b6cfbdb89cfdd6233967ffb3a4611c0b9"
+    },
+    {
+      "path": "src/linear_dynamic.rs",
+      "sha256": "1d4b884b621a85a2d0a5bddb268405dd1548f6d06f5d77245a944175b6f475f8"
+    },
+    {
+      "path": "src/newton.rs",
+      "sha256": "1d4a84053f351c8ab584f2b1b6ed02aed56ce173fbcf7d320218ab14c12d6982"
+    },
+    {
+      "path": "src/configured.rs",
+      "sha256": "75d36b3c568f251f000e92397cb736ac08642d7ec44fddc5e5a2cf62f4a6b47a"
+    },
+    {
+      "path": "src/transient.rs",
+      "sha256": "a985776127c129e85b8ab24e7536bac251d362252621252626861ef04727066e"
+    },
+    {
+      "path": "src/topology.rs",
+      "sha256": "1dd8a6d0fe12b52de67c0f9bc76b82e722a46454e2c55757f4c2e69c9623b44c"
+    },
+    {
+      "path": "src/variation.rs",
+      "sha256": "5486a5da5b83e9a8e446e2a64a4f554fed139f2662dab5bcd455aac8c51340f7"
+    },
+    {
+      "path": "src/lib.rs",
+      "sha256": "cd672a8d78b855beb1f9ae282e07ee07306ec12a4953c148d71b03b510363602"
+    },
+    {
+      "path": "tests/ltra_contracts.rs",
+      "sha256": "8dbb00edf7fa49023df29b75813ee2bc76b8f23018b19279a166970b78bbbeb6"
+    }
+  ],
+  "unmeasured": [
+    "Broad parser fuzz campaign",
+    "General branch coverage for native Rust",
+    "Mutation score outside two selected functions",
+    "Original transmission requested TRAN execution",
+    "Distributed line stored-energy law",
+    "Linux target execution"
+  ],
+  "next": "Model-only native accepted-history owner and separate independent stock-oracle diagnostics are parent evidence. Integrate real controller history, rollback, currents and provenance before transient admission.",
+  "documentation": {
+    "commands": "E:\\Artifacts\\Spice-ltra-20261202T063125Z\\commands.json",
+    "sphinx": {
+      "status": "built_with_warnings_as_errors",
+      "xml_members": 651,
+      "version": "sphinx-build 9.1.0",
+      "limitations": [
+        "Compiled XML text projection, not a complete semantic API-compatibility proof.",
+        "StrictDoc parsing is a separate required gate.",
+        "Python is required by Sphinx; the C# helper executed managed, not NativeAOT."
+      ]
+    },
+    "strictdoc": {
+      "status": "passed",
+      "parents": 449,
+      "native_outside_docs": "native/ltra-host/requirements.sdoc separately parsed by same StrictDoc SDReader; root183document/784ID counts exclude that native file",
+      "documents": 183,
+      "unique_ids": 784,
+      "version": "0.30.4"
+    }
+  },
+  "frozen50": {
+    "state": "completed_with_results",
+    "elapsed_seconds": 548.4621329,
+    "provenance_valid": true,
+    "current_source_hash_mismatches": 0,
+    "old_agreements_lost": 0,
+    "agreed": 20,
+    "executed": 29,
+    "strict_differences": 9,
+    "preparation_refused": 19,
+    "execution_failed": 2,
+    "unattempted": 0,
+    "new_original_agreements": 0,
+    "raw": "E:/Artifacts/Spice-ltra-20261202T063125Z/full50/summary.json"
+  }
+}

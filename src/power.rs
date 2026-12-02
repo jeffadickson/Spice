@@ -44,9 +44,17 @@ pub fn dc_power(plan: &CompiledCircuit, x: &[f64]) -> SimResult<PowerReport> {
             });
             continue;
         }
+        if let Element::Ltra {p2,n2,model,..}=element {
+            let drop=v-(voltage(*p2)-voltage(*n2));
+            let absorbed_w=drop*(drop/(model.resistance*model.length));
+            sum+=absorbed_w;
+            absolute+=absorbed_w.abs();
+            devices.push(DevicePower{id:element.id().into(),absorbed_w});
+            continue;
+        }
         let current = match element {
             Element::MutualInductance{..} => 0.,
-            Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
+            Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
                 unreachable!("four-terminal power handled above")
             }
             Element::Mos1Channel {

@@ -38,7 +38,7 @@ pub fn transient_controlled(
     options: &TransientOptions,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> SimResult<Vec<Sample>> {
-    plan.require_dynamic_native_models()?;
+    plan.require_transient_models()?;
     // The legacy public Rust entry point retains its original admission. Only
     // configured BE has qualified behavioral startup and endpoint audits.
     if !plan.behaviors.is_empty() {

@@ -194,7 +194,7 @@ fn dc_currents(circuit: &Circuit, state: &[f64]) -> SimResult<Vec<f64>> {
                     [*p, *gate, *n, *bulk].map(|node| voltage(state, node)),
                 )?,
                 // This scalar path is supplemented by four terminal currents below.
-                Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
+                Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
                 Element::BehavioralResistor {cp,cn,expression,..} => {
                     // Independent value-only expression reconstruction, not the
                     // production AD model or its compiled Jacobian.
@@ -261,6 +261,20 @@ fn kcl_checks(
     let mut sums = vec![0.; circuit.nodes.len()];
     let mut scales = sums.clone();
     for (element, current) in circuit.elements.iter().zip(currents) {
+        if let Element::Ltra {p,n,p2,n2,model,..}=element {
+            if charge_history.is_some() {
+                return Err(SimError::new(crate::error::ErrorCode::Unsupported,
+                    "LTRA transient audit history unavailable"));
+            }
+            // Reconstruct the DC port difference without using compiled stamps.
+            let i=((voltage(state,*p)-voltage(state,*n))
+                -(voltage(state,*p2)-voltage(state,*n2)))/(model.resistance*model.length);
+            for (node,current) in [(*p,i),(*n,-i),(*p2,-i),(*n2,i)] {
+                sums[node.0]+=current;
+                scales[node.0]+=current.abs();
+            }
+            continue;
+        }
         if let Some((nodes,model))=element.native_vbic(){
             if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC dynamic audit unavailable"));}
             let trial=model.evaluate(&nodes,state)?;
@@ -458,7 +472,11 @@ fn power_check(
     let mut scale = 0.;
     for (element, current) in circuit.elements.iter().zip(currents) {
         let (p, n) = element.terminals();
-        let power = if let Some((nodes,model))=element.native_vbic(){
+        let power = if let Element::Ltra {p2,n2,model,..}=element {
+            let drop=(voltage(state,p)-voltage(state,n))
+                -(voltage(state,*p2)-voltage(state,*n2));
+            drop*(drop/(model.resistance*model.length))
+        } else if let Some((nodes,model))=element.native_vbic(){
             let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).filter(|(node,_)|!circuit.is_auxiliary(**node)).map(|(node,current)|voltage(state,*node)*current).sum()
         } else if let Some((nodes,model))=element.native_bsim482(){
             let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).map(|(node,current)|voltage(state,*node)*current).sum()
@@ -499,6 +517,7 @@ pub fn backward_euler_step(
     options: AuditOptions,
 ) -> SimResult<AuditReport> {
     options.validate()?;
+    if circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"LTRA transient audit history unavailable"));}
     validate_state(circuit, previous)?;
     validate_state(circuit, state)?;
     if !step_s.is_finite() || step_s <= 0. {
@@ -529,7 +548,7 @@ pub fn backward_euler_step(
                 nonlinear_storage = true;
                 step_s * v * *current
             }
-            Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } => {
+            Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } => {
                 nonlinear_storage = true;
                 0.
             }

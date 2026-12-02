@@ -140,30 +140,42 @@ pub(crate) fn ac_with_source_phasors_detailed(
     let bias = if plan.has_nonlinear_devices() {
         Some(crate::dc::operating_point(plan, solver)?)
     } else { None };
+    // Never subtract a line's DC stamp from an already rounded global sum:
+    // a large 1/(R*LEN) can erase finite loads before that subtraction.
+    let mut ac_plan;
+    let base_plan=if let Some(base)=&plan.conductance_without_lines {
+        ac_plan=plan.clone();
+        ac_plan.conductance_sparse=base.clone();
+        ac_plan.conductance=base.to_dense()?;
+        &ac_plan
+    } else {plan};
     let (conductance_sparse, charge_sparse) = if let Some(bias) = bias.as_deref() {
         (
-            crate::newton::conductance_at_bias_csc(plan, bias)?,
+            crate::newton::conductance_at_bias_csc(base_plan, bias)?,
             crate::newton::charge_at_bias_csc(plan, bias)?,
         )
     } else {
         (
-            plan.conductance_sparse().clone(),
+            base_plan.conductance_sparse().clone(),
             plan.charge_sparse().clone(),
         )
     };
     let mut output = Vec::with_capacity(frequencies.len());
     for &frequency in frequencies {
         let omega = std::f64::consts::TAU * frequency;
-        let system =
-            SparseComplexSystem::from_real_parts(&conductance_sparse, &charge_sparse, omega)?;
+        let system = crate::ltra::ac_system(
+            SparseComplexSystem::from_real_parts(&conductance_sparse, &charge_sparse, omega)?,
+            &plan.circuit,omega)?;
         system.validate_complex_rhs(&rhs)?;
         let (x, direct) = match solver.solve_complex_csc(&system, &rhs) {
             Ok(values) => (values, true),
             Err(error) if error.code == ErrorCode::Unsupported => {
-                let conductance = conductance_sparse.to_dense()?;
-                let mut imag = charge_sparse.to_dense()?;
-                for value in &mut imag.values {
-                    *value *= omega;
+                // Fallback adapters must receive the same complete complex line law.
+                let mut conductance=crate::linalg::Matrix::zeros(n)?;
+                let mut imag=crate::linalg::Matrix::zeros(n)?;
+                for ((row,col),value) in system.pattern().slots().zip(system.values()) {
+                    conductance.values[row*n+col]=value.re;
+                    imag.values[row*n+col]=value.im;
                 }
                 (solver.solve_complex_rhs(&conductance, &imag, &rhs)?, false)
             }

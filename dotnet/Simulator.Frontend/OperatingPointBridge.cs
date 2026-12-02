@@ -180,7 +180,7 @@ public static class OperatingPointBridge
                     if(selected&&card.GlobalNodes!=null)continue;
                     if(selected&&card.Coupling!=null){if(!names.Add(card.Name))throw new BridgeFailure("duplicate_element",card.Range);pendingCoupling.Add((card,environment,path));continue;}
                     if(selected&&card.Kind=="function"&&catalog.Functions.Any(f=>f.Range.Start==card.Range.Start))continue;
-                    if(card.Kind=="endCard"&&scope!=0||card.Kind is not ("passive" or "source" or "subcall" or "paramCard" or "subcircuit" or "model" or "endCard" or "op")&&!(selected&&card.Kind is ("vcontrol" or "icontrol" or "switchCard" or "xspice" or "diode" or "behavior" or "bjt" or "mos" or "jfet")))
+                    if(card.Kind=="endCard"&&scope!=0||card.Kind is not ("passive" or "source" or "subcall" or "paramCard" or "subcircuit" or "model" or "endCard" or "op")&&!(selected&&card.Kind is ("vcontrol" or "icontrol" or "switchCard" or "xspice" or "diode" or "behavior" or "bjt" or "mos" or "jfet" or "lineCard")&&(card.Kind!="lineCard"||bound[scope].Any(i=>i.Header.Range==card.Range&&i.Header.Family=="O"))))
                         throw new BridgeFailure("unsupported_active_card",card.Range);
                 }
                 var frameIds=new Dictionary<string,(string Id,string Family)>(StringComparer.OrdinalIgnoreCase);
@@ -552,6 +552,16 @@ public static class OperatingPointBridge
                     var call=selected&&observedCall.Header.Family=="M"?InstanceBinder.ResolveGeometry(catalog,observedCall,environment):observedCall;
                     if(observedCall.Code=="model_geometry_required"&&call.Status!=BindingStatus.Bound)throw new BridgeFailure(call.Code,call.Header.Range);
                     if(!names.Add(call.Header.Name))throw new BridgeFailure("duplicate_element",call.Header.Range);
+                    if(selected&&call.Header.Family=="O")
+                    {
+                        if(!LtraPreparation.TryBind(catalog,environment,call,out var lineModel))throw new BridgeFailure("unsupported_ltra_profile",call.Header.Range);
+                        if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
+                        var lineId="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        var p=Node(call.Ports[0].Actual.Text);var n=Node(call.Ports[1].Actual.Text);var p2=Node(call.Ports[2].Actual.Text);var n2=Node(call.Ports[3].Actual.Text);
+                        if(p==n||p2==n2)throw new BridgeFailure("shorted_ltra_port",call.Header.Range);
+                        elements.Add(new Ltra(lineId,p,n,p2,n2,lineModel!));
+                        origins.Add(new(lineId,call.Header.Name,path,call.Header.Range));continue;
+                    }
                     if(selected&&call.Header.Family=="M")
                     {
                         if(BsimSoiFdPreparation.IsFdSelector(call))

@@ -1,0 +1,215 @@
+[DOCUMENT]
+TITLE: Uniform distributed LTRA contracts
+
+[REQUIREMENT]
+UID: LTRA-PORT-001
+STATUS: Draft
+TITLE: Exact differential DC and AC ports
+STATEMENT: >>>
+Generated O model references shall preserve ordered P,N,P2,N2 terminals and admit
+only finite R>0,C>0,L>=0,LEN>0,G=0. DC and AC shall use the uniform distributed
+telegrapher port equations without constraining independent common modes.
+<<<
+COMMENT: >>>
+Implementation: src/ltra.rs, src/circuit.rs, src/compile.rs, src/ac.rs and generated
+Syntax/Frontend LtraPreparation. Verification: tests/ltra_contracts.rs; full native
+and frontend evidence is separate from this draft contract. Tiny/large argument
+stability, independent commons, cascade/passivity and malformed profiles included.
+<<<
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-002
+STATUS: Draft
+TITLE: Accepted history and rollback before transient admission
+STATEMENT: >>>
+Transient LTRA execution shall preserve actual accepted terminal voltage/current
+and time histories, initialize from the actual operating point, evaluate trials
+without committing them, discard rejected trials, and commit only accepted points.
+Until verified integration exists all native/generated transient entry points and
+physical audits shall explicitly refuse rather than use the DC/AC law in time.
+<<<
+COMMENT: >>>
+Open: native model-only history integration, accepted/rejected trial and delayed
+interpolation runtime tests, complete original TRAN deck comparison. DC/AC alone
+earns zero original transmission-deck execution/agreement gains.
+<<<
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-003
+STATUS: Draft
+TITLE: Versioned native controls and after-accepted events
+STATEMENT: >>>
+The transient model boundary shall use an explicitly checked new ABI version
+and return the earliest delayed event strictly after the last accepted time,
+including an event inside the requested candidate interval. The controller shall
+clip and reevaluate before acceptance. Typed controls shall preserve actual
+REL/ABS, STEPLIMIT and COMPACTREL/COMPACTABS semantics from the pinned source,
+including the default maximum-safe-step limit when truncDontCut is false.
+<<<
+COMMENT: >>>
+Planned verification: crossed-delayed-event negative/clip-retry tests, old-ABI
+refusal, control-to-native-field checks and original RLC controls. ABI1 filtered
+events after trial time and forced truncDontCut=true; its model-only evidence does
+not qualify this controller requirement. Pinned ltratrun.c caps STEPLIMIT to delay,
+despite ltra.c's table description of 0.8delay. Compact settings affect native
+maximum-safe-step calculation even when accepted-history compaction is disabled.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-004
+STATUS: Draft
+TITLE: Checked Schur reduction and physical terminal accounting
+STATEMENT: >>>
+The runtime shall reduce the native two branch-current constitutive rows to a
+four-terminal conductance and history source without modifying common modes,
+original node identities, nonlinear companions or selected global solver. It
+shall validate local back-substitution and finite physical endpoint currents.
+The first four native stamp rows are global KCL contributions rather than
+standalone zero-residual constitutive equations.
+<<<
+COMMENT: >>>
+Planned implementation: src/ltra_history.rs, private trial-plan construction.
+Planned verification: native full-stamp versus Schur systems, independently shifted
+commons, malformed/singular local blocks and selected LU/Faer/actual Intel solves.
+For Inew=Gtrial*Vnew+k, current RHS is rawRHS-k. TR old RHS must be
+rawOldRHS-Iaccepted+Gtrial*Vold, retaining actual accepted endpoint current.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-005
+STATUS: Draft
+TITLE: Transactional coarse and fine history ownership
+STATEMENT: >>>
+Coarse, half and fine candidates shall read immutable accepted prefixes. A fine
+candidate shall include its own tentative midpoint and shall never consume the
+coarse endpoint. Only candidates passing all numerical and physical gates may
+commit records; rejection, cancellation and observer failure shall not publish an
+unaccepted history or sample. Retained midpoint and endpoint time identities shall
+remain exact through public result expansion.
+<<<
+COMMENT: >>>
+Planned implementation: src/configured.rs and src/ltra_history.rs accepted sidecar.
+Planned verification: rejection after midpoint, failed nonlinear trial, cancellation,
+repeat-trial bitwise ownership checks and midpoint publication alignment tests.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-006
+STATUS: Draft
+TITLE: Actual biased operating-point initialization
+STATEMENT: >>>
+The first supported transient profile shall initialize distributed line history
+from the actual source-override operating point, including all four terminal
+voltages and physical DC port currents. A steady five-volt differential bias with
+independent common modes shall not create a spurious launch or charge jump.
+Unspecified explicit/UIC distributed initial states shall refuse.
+<<<
+COMMENT: >>>
+Planned verification: exact unchanged biased equilibrium, independent port commons,
+nonzero DC voltage-drop/current equilibrium and source waveform at time zero.
+Zero-initial-state oracle tests and arbitrary ownership histories do not establish
+this biased-state contract. First native transient profile is positive L,G0;
+RC DC/AC remains separate and RC/legacy zero-initialized transient remains refused.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-007
+STATUS: Draft
+TITLE: Hidden current error and retained-history budgets
+STATEMENT: >>>
+Adaptive acceptance shall include reconstructed line port current discrepancies
+under the existing current absolute/relative budgets, even when terminal voltages
+are clamped and their coarse/fine error is zero. Lines shall not be classified as
+memoryless merely because compiled local charge is zero. Logical retained-state
+budgets shall include hidden line time/current/voltage histories and midpoints.
+<<<
+COMMENT: >>>
+Planned verification: voltage-clamped hidden-current LTE witness, accepted-prefix
+budget boundaries and multiple-line midpoint retention. Use a conservative line
+current discrepancy without an invented native convolution Richardson order.
+Logical request budgets do not impose process-tree or general RAM caps.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-008
+STATUS: Draft
+TITLE: History-aware KCL audit without fictitious energy closure
+STATEMENT: >>>
+Configured line results shall retain physical current records for every accepted
+subinterval. Independent terminal accounting shall use endpoint current for BE
+and average accepted endpoint currents for TR, preserve existing other-device
+physical checks and verify native constitutive consistency. Distributed stored
+energy and global line energy closure shall remain explicitly NotChecked until
+an actual supported law is implemented, never measured as zero. Public audits
+without the required accepted line history shall refuse.
+<<<
+COMMENT: >>>
+Planned implementation: src/audit.rs, src/audit_configured.rs, src/api.rs.
+Planned verification: KCL-balanced but constitutively false currents, reversed
+terminal sign, biased commons, BE/TR histories and missing-sidecar refusal.
+Native replay validates reused model-law consistency; independent oracle evidence
+remains required and is not replaced by that reuse.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-009
+STATUS: Draft
+TITLE: Generated control and executed-provider provenance
+STATEMENT: >>>
+Generated frontend model controls shall survive typed client/native requests.
+Supported configured transient admission shall require the implemented physical
+profile and shall retain all requested analyses and observables. Requested-job
+provenance shall bind the actual SPICE_LTRA_HOST module path/hash, ABI profile and
+relevant native model-owner source/build inputs. Provider selection shall never
+be controlled by deck data or silently replaced by a foreign solver.
+<<<
+COMMENT: >>>
+Planned implementation: generated frontend/client Ltra controls, native owner,
+CLI capability/lineage and RequestedQualification module/source inventories.
+Planned verification: missing/old/changed DLL, malformed or unsupported controls,
+source-generated round trips and complete original output maps.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002
+
+[REQUIREMENT]
+UID: LTRA-TRANSIENT-010
+STATUS: Draft
+TITLE: Complete original transient agreement evidence
+STATEMENT: >>>
+An original line-deck gain shall require complete execution of its unchanged
+requested analyses and complete mapped numerical agreement with the pinned stock
+oracle at the existing bounds. Qualification shall preserve prior agreements and
+report execution separately from agreement. Authored fixtures, selected RSpice
+diagnostics, native-grid model replay and partial runtime output shall not count
+as original gains.
+<<<
+COMMENT: >>>
+Primary targets: tests/transmission/ltra1_1_line.cir and ltra2_2_line.cir. Re-run
+full frozen50 after actual runtime integration, actual Intel checkpoints and
+relevant coverage/property/mutation/negative checks. Current DC/AC milestone earns
+zero original transmission gains. CPL coupling and unqualified TXL aliases remain
+separate work, not omitted analyses or implicit compatibility.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-TRANSIENT-002

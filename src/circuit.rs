@@ -14,6 +14,15 @@ fn is_unit_factor_offset(value: &f64) -> bool { *value == 1. }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Element {
+    /// Exact uniform distributed four-terminal RL(C) line, G=0; DC/AC only.
+    Ltra {
+        id:String,
+        p:NodeId,
+        n:NodeId,
+        p2:NodeId,
+        n2:NodeId,
+        model:crate::ltra::Model,
+    },
     /// DC-only exact BSIM4, with all internal voltages explicit in local order.
     /// Full-node four-terminal VBIC; base/substrate are physical terminals.
     Vbic { id:String,p:NodeId,n:NodeId,base:NodeId,substrate:NodeId,internal_nodes:Vec<NodeId>,model:crate::vbic::Model },
@@ -180,7 +189,7 @@ pub enum Element {
 impl Element {
     pub fn id(&self) -> &str {
         match self {
-            Self::Vbic {id,..} | Self::Bsim482 {id,..} | Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
+            Self::Ltra {id,..} | Self::Vbic {id,..} | Self::Bsim482 {id,..} | Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
             | Self::Bsim330 { id, .. }
             | Self::Mos1Channel { id, .. }
             | Self::Resistor { id, .. }
@@ -241,7 +250,7 @@ impl Element {
     fn references_node(&self,node:NodeId)->bool{
         let (p,n)=self.terminals();if p==node||n==node{return true;}
         match self {
-            Self::Vbic{base,substrate,internal_nodes,..}=>*base==node||*substrate==node||internal_nodes.contains(&node),
+            Self::Ltra{p2,n2,..}=>*p2==node||*n2==node, Self::Vbic{base,substrate,internal_nodes,..}=>*base==node||*substrate==node||internal_nodes.contains(&node),
             Self::Bsim482{gate,bulk,internal_nodes,..}=>*gate==node||*bulk==node||internal_nodes.contains(&node),
             Self::Bsim330{gate,bulk,..}|Self::Mos1Channel{gate,bulk,..}=>*gate==node||*bulk==node,
             Self::BsimSoiFdReference{gate,back_gate,..}=>*gate==node||*back_gate==node,
@@ -253,7 +262,7 @@ impl Element {
     pub fn terminals(&self) -> (NodeId, NodeId) {
         match self {
             Self::MutualInductance{..} => (NodeId(0),NodeId(0)),
-            Self::Vbic {p,n,..} | Self::Bsim482 {p,n,..} | Self::BsimSoiFdReference { p, n, .. }
+            Self::Ltra {p,n,..} | Self::Vbic {p,n,..} | Self::Bsim482 {p,n,..} | Self::BsimSoiFdReference { p, n, .. }
             | Self::Bsim330 { p, n, .. }
             | Self::Mos1Channel { p, n, .. }
             | Self::Resistor { p, n, .. }
@@ -350,6 +359,12 @@ impl Circuit {
                 }
             }
             match e {
+                Element::Ltra {p2,n2,model,..}=> {
+                    model.validate()?;
+                    if p2==n2||p2.0>=self.nodes.len()||n2.0>=self.nodes.len() {
+                        return Err(SimError::invalid("invalid LTRA second port"));
+                    }
+                },
                 Element::Vbic{p,n,base,substrate,internal_nodes,model,..}=>{
                     model.validate()?;
                     for node in internal_nodes{if self.elements.iter().any(|other|!std::ptr::eq(e,other)&&other.references_node(*node)){return Err(SimError::invalid("VBIC private coordinate referenced by another element"));}}
