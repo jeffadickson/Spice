@@ -8,6 +8,8 @@ public sealed record BridgeLimits(int MaxDepth=32,int MaxInstances=128,int MaxEl
     /// <summary>Selected frontend dialect policy. Strict Lower retains its legacy literal-node contract.</summary>
     public GroundAliasPolicy GroundAliases {get;init;}=GroundAliasPolicy.Automatic;
     internal double TemperatureCelsius { get; init; } = 27;
+    // Device-junction conductance; deliberately separate from Newton node shunts.
+    internal double? DeviceGminSiemens {get;init;}
 }
 /// <summary>Capability/validation failure; ranges refer to the supplied syntax text.</summary>
 public sealed record BridgeDiagnostic(string Code,SourceRange? Range);
@@ -566,6 +568,7 @@ public static class OperatingPointBridge
                         if(Bsim482Preparation.IsSelector(call))
                         {
                             if(!Bsim482Preparation.TryBind(catalog,environment,call,limits.TemperatureCelsius,out var model))throw new BridgeFailure("unsupported_bsim482_profile",call.Header.Range);
+                            if(limits.DeviceGminSiemens is {} gmin)model=model! with{GminSiemens=gmin};
                             var bsimId="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
                             var drain=Node(call.Ports[0].Actual.Text);var gate=Node(call.Ports[1].Actual.Text);var bsimSource=Node(call.Ports[2].Actual.Text);var bulk=Node(call.Ports[3].Actual.Text);
                             var inner=PrivateNode();var internals=model!.InternalNodeNames.Select(_=>PrivateNode()).ToArray();
@@ -608,6 +611,7 @@ public static class OperatingPointBridge
                     {
                         if(VbicPreparation.IsSelector(call)){
                             if(!VbicPreparation.TryBind(catalog,environment,call,limits.TemperatureCelsius,out var model))throw new BridgeFailure("unsupported_vbic_profile",call.Header.Range);
+                            if(limits.DeviceGminSiemens is {} gmin)model=model! with{GminSiemens=gmin};
                             var qid="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
                             var collector=Node(call.Ports[0].Actual.Text);var qb=Node(call.Ports[1].Actual.Text);var emitter=Node(call.Ports[2].Actual.Text);var substrate=call.Ports.Length==4?Node(call.Ports[3].Actual.Text):0;
                             var inner=PrivateNode();var internals=model!.InternalNodeNames.Select(_=>PrivateNode()).ToArray();

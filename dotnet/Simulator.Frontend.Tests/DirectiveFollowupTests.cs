@@ -12,7 +12,7 @@ public sealed class DirectiveFollowupTests
     [InlineData("numdgt=0",false)]
     [InlineData("numdgt=18",false)]
     [InlineData("numdgt=1.5",false)]
-    [InlineData("numdgt=15 gmin=1e-9",false)]
+    [InlineData("numdgt=15 gmin=1e-9",true)]
     public void Decimal_report_precision_does_not_change_solver_input(string options,bool supported)
     {
         var syntax=DeckParser.Parse("Divider\nV1 in 0 2\nR1 in out 1k\nR2 out 0 1k\n.options "+options+"\n.op\n.end\n",collectDeclarations:true);

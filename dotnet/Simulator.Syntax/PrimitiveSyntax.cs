@@ -65,6 +65,10 @@ public sealed record ScopedCard(int ScopeId,string Kind,SourceRange Range)
     public MutualCouplingSyntax? Coupling {get;init;}
     /// <summary>True only for a nonempty generated .option(s) tail composed entirely of the qualified reporting and raw-file encoding settings.</summary>
     public bool ReportingOptionsOnly { get; init; }
+    /// <summary>Whole known TEMP/GMIN literal option card; reporting companions retain separate ranges.</summary>
+    public ImmutableArray<ParameterSyntax> DevicePhysicalOptions {get;init;}=[];
+    /// <summary>Individual reporting-only terms on the same recognized physical option card.</summary>
+    public ImmutableArray<SourceRange> DeviceOptionReports {get;init;}=[];
     /// <summary>Whole-card optional permission; exact native execution remains preferred.</summary>
     public SourceSyntax? SimplifiedMosPermission {get;init;}
     /// <summary>Whole DEVICE NEWEXCESSPHASE=0/1 card; physical zero-delay admission is checked separately.</summary>

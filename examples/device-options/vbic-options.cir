@@ -1,0 +1,9 @@
+Native VBIC physical options with reporting companions
+Vc c 0 1
+Vb b 0 .6
+Q1 c b 0 qm
+.model qm npn(level=4 is=1e-16 rcx=10 rci=60 rbx=10 rbi=40 re=2 rs=20 rbp=40 td=20p)
+.options TEMP=80 GMIN=.1 NOACCT
+.op
+.print v(c) v(b) i(Vc) i(Vb)
+.end

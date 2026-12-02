@@ -77,14 +77,15 @@ public sealed class AccountingOptionTests
         Assert.False(OperatingPointSelection.Select(syntax).Success);
     }
     [FsCheck.Xunit.Property(MaxTest=120,Replay="2381,20261107")]
-    public bool Unknown_or_nondefault_options_never_disappear(FsCheck.NonNegativeInt input)
+    public bool Known_temperatures_bind_and_unknown_companions_never_disappear(FsCheck.NonNegativeInt input)
     {
         var number=(input.Get%101)-50;
         var literal=number.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var prefix="Options\nV1 a 0 2\nR1 a 0 1k\n";
         var temp=DeckParser.Parse(prefix+".options acct temp="+literal+"\n.op\n.end\n",collectDeclarations:true);
         var unknown=DeckParser.Parse(prefix+".options acct temp=27 mystery="+literal+"\n.op\n.end\n",collectDeclarations:true);
-        return RequestedAnalysis.Prepare(temp).Success==(number==27)
+        var prepared=RequestedAnalysis.Prepare(temp);
+        return prepared.Success && prepared.OperatingTemperatureCelsius==number
             && !RequestedAnalysis.Prepare(unknown).Success;
     }
 }

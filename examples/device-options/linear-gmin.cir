@@ -1,0 +1,8 @@
+Large device Gmin is not a global shunt
+V1 in 0 2
+R1 in out 1k
+R2 out 0 1k
+.options GMIN=1 NOACCT
+.op
+.print v(out) i(V1)
+.end

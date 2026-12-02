@@ -153,6 +153,7 @@ public static partial class RequestedAnalysis
    var parameters=RequestedSourceParameterBinding.Bind(prepared,sourceAlterations);
    if(sourceAlterations.Any(a=>!parameters.ContainsKey(a.Target)))return Fail("unsupported_source_parameter_alter_target",sourceAlterations.First(a=>!parameters.ContainsKey(a.Target)).Range);
   }
+  if(limits.DeviceGminSiemens!=null&&!RequestedTemperaturePreparation.Supports(prepared))return Fail("unsupported_device_gmin_profile",catalog.Cards.FirstOrDefault(c=>!c.DevicePhysicalOptions.IsEmpty)?.Range);
   if(limits.TemperatureCelsius!=27&&!RequestedTemperaturePreparation.Supports(prepared))
     return Fail("unsupported_operating_temperature_profile",catalog.Cards.FirstOrDefault(c=>c.OperatingTemperature!=null)?.Range);
   if(baseRequest.Circuit.Elements.Any(e=>e is BsimSoiFdReference) &&
@@ -399,7 +400,7 @@ public static partial class RequestedAnalysis
       "deck_klu_preference_overridden_by_selected_"+backend,c.Range)));
   if(!hasTransient)observations=observations.AddRange(catalog.InitialConditions.Select(ic=>
       new OperatingPointOmission(ic.ScopeId,"extension",".ic","initial_conditions_not_used_by_requested_analyses",ic.Range)));
-  return new(operations.ToImmutable(),[]) { Observations=observations.AddRange(excessPhase.Observations),CircuitPreparation=prepared,OperatingTemperatureCelsius=temperature.Limits.TemperatureCelsius,ControlProfile=control.Profile,ControlConstants=constants,ProgramOmissions=control.Omissions };
+  return new(operations.ToImmutable(),[]) { Observations=observations.AddRange(excessPhase.Observations).AddRange(temperature.Observations),CircuitPreparation=prepared,OperatingTemperatureCelsius=temperature.Limits.TemperatureCelsius,ControlProfile=control.Profile,ControlConstants=constants,ProgramOmissions=control.Omissions };
  }
  private static ImmutableArray<double> Linear(double start,double stop,double step,int maximum,SourceRange range)
  {

@@ -1,0 +1,10 @@
+Native BSIM4 junction Gmin with a separate body potential
+Vd d 0 1
+Vg g 0 1
+Vb b 0 .2
+M1 d g 0 b mm l=1u w=10u
+.model mm nmos(level=14 version=4.82)
+.options TEMP=80 GMIN=1e-3 NOACCT
+.op
+.print v(d) v(g) v(b) i(Vd) i(Vg) i(Vb)
+.end

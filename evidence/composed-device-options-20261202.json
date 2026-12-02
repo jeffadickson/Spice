@@ -1,0 +1,311 @@
+{
+  "scope": "Bounded composed root literal TEMP/GMIN options with known reporting companions",
+  "tested_parent": "37649a300135e07a86846c6f1949067363237c7d",
+  "tested_working_tree_content_valid": true,
+  "final_current_source_changes": [],
+  "raw": "E:\\Artifacts\\Spice-composed-options-20261202T051342Z",
+  "engine": "E:/Artifacts/Spice-vbic-runtime-20261202T041610Z/engine.exe",
+  "engine_sha256": "08ccf457c925f481b372de9ce71f4536da6db7d173599ef1b975ae85b421642c",
+  "full50": {
+    "preparation_refused": 19,
+    "new_execute": 2,
+    "provenance_valid": true,
+    "new_agree": 0,
+    "remaining": 30,
+    "prior_agreements_lost": 0,
+    "strict_disagreements": 9,
+    "stages": [
+      {
+        "name": "Syntax accepted",
+        "passed": 50,
+        "refused": 0,
+        "unknown": 0
+      },
+      {
+        "name": "Circuit prepared",
+        "passed": 33,
+        "refused": 16,
+        "unknown": 1
+      },
+      {
+        "name": "Requested analyses executed",
+        "passed": 29,
+        "refused": 21,
+        "unknown": 0
+      },
+      {
+        "name": "Native numerical agreement",
+        "passed": 20,
+        "refused": 9,
+        "unknown": 21
+      }
+    ],
+    "elapsed_seconds": 676.4791248,
+    "execute": 29,
+    "agree": 20,
+    "execution_failed": 2
+  },
+  "affected": [
+    {
+      "requested_executed": true,
+      "comparison": {
+        "status": "numerical_disagreement",
+        "observables": [
+          {
+            "engine_signal": "v(n1)",
+            "native_signal": "v(1)",
+            "unit": "V",
+            "points": 101,
+            "failed": 0,
+            "maximum_absolute_error": 1.1102230246251565E-15,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "v(n3)",
+            "native_signal": "v(Q1_B)",
+            "unit": "V",
+            "points": 101,
+            "failed": 0,
+            "maximum_absolute_error": 1.1102230246251565E-15,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "v(n2)",
+            "native_signal": "v(Q1_C)",
+            "unit": "V",
+            "points": 101,
+            "failed": 0,
+            "maximum_absolute_error": 1.1102230246251565E-15,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(V1)",
+            "unit": "A",
+            "points": 101,
+            "failed": 0,
+            "maximum_absolute_error": 7.607713589374843E-07,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e1)",
+            "native_signal": "i(VC)",
+            "unit": "A",
+            "points": 101,
+            "failed": 1,
+            "maximum_absolute_error": 9.23574597537849E-07,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e2)",
+            "native_signal": "i(VB)",
+            "unit": "A",
+            "points": 101,
+            "failed": 5,
+            "maximum_absolute_error": 1.6704123359772682E-07,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "gaps": [],
+        "excluded_startup_samples": 0,
+        "coordinate_policy": "original_requested_coordinates_v1",
+        "engine_samples_retained": null,
+        "analytical_reference": null,
+        "agreed": false
+      },
+      "path": "tests/ngspice/vbic/temp.cir",
+      "input_sha256": "9427b4ecd27c083cee7e02a112d5f8a6eed9f05fd0bb04315b8979dda402a11a",
+      "native_agreed": false
+    },
+    {
+      "requested_executed": true,
+      "comparison": {
+        "status": "numerical_disagreement",
+        "observables": [
+          {
+            "engine_signal": "v(n3)",
+            "native_signal": "v(Q1_B)",
+            "unit": "V",
+            "points": 101,
+            "failed": 0,
+            "maximum_absolute_error": 0,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "v(n2)",
+            "native_signal": "v(Q1_C)",
+            "unit": "V",
+            "points": 101,
+            "failed": 0,
+            "maximum_absolute_error": 0,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "v(n1)",
+            "native_signal": "v(Q1_E)",
+            "unit": "V",
+            "points": 101,
+            "failed": 0,
+            "maximum_absolute_error": 1.1102230246251565E-15,
+            "absolute_tolerance": 1E-06,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e0)",
+            "native_signal": "i(V1)",
+            "unit": "A",
+            "points": 101,
+            "failed": 2,
+            "maximum_absolute_error": 4.119596662159261E-06,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e1)",
+            "native_signal": "i(VC)",
+            "unit": "A",
+            "points": 101,
+            "failed": 4,
+            "maximum_absolute_error": 5.125467617224377E-06,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "i(e2)",
+            "native_signal": "i(VB)",
+            "unit": "A",
+            "points": 101,
+            "failed": 6,
+            "maximum_absolute_error": 1.0058709552711147E-06,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "gaps": [],
+        "excluded_startup_samples": 0,
+        "coordinate_policy": "original_requested_coordinates_v1",
+        "engine_samples_retained": null,
+        "analytical_reference": null,
+        "agreed": false
+      },
+      "path": "tests/ngspice/vbic/FG.cir",
+      "input_sha256": "f0d61870ad35a0d78bec27da123d6562ad5da1dba6fc85a8ecce9aca12838fbc",
+      "native_agreed": false
+    }
+  ],
+  "authored_examples": {
+    "cpu": "3/3 complete requested OP maps agree with stock ngspice",
+    "actual_intel": "3/3 complete requested OP maps agree with stock ngspice",
+    "scope": "Not original gains",
+    "files": [
+      "examples/device-options/linear-gmin.cir",
+      "examples/device-options/vbic-options.cir",
+      "examples/device-options/bsim4-options.cir"
+    ]
+  },
+  "actual_original_intel": {
+    "FG": {
+      "whole_job_timeout_seconds": 180,
+      "requested_points": 101,
+      "qualified": false,
+      "complete_successful_responses": 27
+    },
+    "intel_circuit_gate": "16 passed",
+    "scope": "Raw partial summaries remain running; process timeout establishes no completed original GPU coverage",
+    "fp64_probe": "valid/corrupt/NaN/shape checks passed",
+    "temp": {
+      "whole_job_timeout_seconds": 180,
+      "requested_points": 101,
+      "qualified": false,
+      "complete_successful_responses": 34
+    }
+  },
+  "tests": {
+    "strictdoc": {
+      "documents": 182,
+      "version": "0.30.4",
+      "ids": 782,
+      "parents": 449
+    },
+    "frontend_pass": 1613,
+    "frontend_skip": 62,
+    "sphinx": "9.1 build passed",
+    "seeded_property": {
+      "scope": "Known Celsius values bind in linear circuits; unknown companions refuse",
+      "cases": 120,
+      "replay": "2381,20261107",
+      "framework": "FsCheck"
+    },
+    "red": {
+      "failed": 6,
+      "passed": 7
+    },
+    "syntax_skip": 1,
+    "syntax_pass": 662
+  },
+  "coverage": {
+    "scope": "Coverlet current full frontend suite, class-level metrics",
+    "declaration_extraction_branch_percent": 86.2,
+    "other_platforms": "unavailable",
+    "native_and_rust": "Not remeasured; native engine source/binary unchanged",
+    "declaration_extraction_line_percent": 98.96,
+    "selector_line_percent": 100,
+    "selector_branch_percent": 97.29
+  },
+  "mutation": {
+    "initial_failure": "3 source-relative compatibility fixtures absent from snapshot; initial mutation score not accepted as qualified evidence",
+    "native_report_counts": {
+      "CompileError": 706,
+      "Killed": 2,
+      "Ignored": 3597
+    },
+    "tool": "Stryker.NET5.0.0",
+    "frozen4411": "unchanged",
+    "scope": "UTF16 source-character span of negative Gmin comparison; source hash and offsets retained",
+    "baseline": {
+      "skip": 62,
+      "corrected_snapshot_pass": 1606
+    },
+    "killed": 2,
+    "causal_tests": [
+      "DirectiveFollowupTests.Decimal_report_precision_does_not_change_solver_input",
+      "ComposedDeviceOptionsTests.Device_gmin_reaches_the_model_without_a_global_shunt"
+    ],
+    "interpretation": "CompileError labels include mutants outside the configured span; broad mutations were not qualified. Do not present framework100percent as product score.",
+    "fix": "Run-SemanticMutations.ps1 now copies compat inputs; fresh corrected framework run and independent unmutated snapshot baseline pass",
+    "executed_replacements": [
+      "g>0",
+      "g<=0"
+    ]
+  },
+  "timings": {
+    "RSpice_temp_strict_ms": 258,
+    "RSpice_FG_strict_ms": 303,
+    "RSpice_strict": "Selected outputs fail6temp/10FG at1e-4relative,1e-9absolute; our complete maps fail6/12",
+    "RSpice_FG_default_ms": 274,
+    "RSpice_temp_default_ms": 297,
+    "scope": "Contended single runs/different phases and maps; no speedup claim",
+    "RSpice_default": "Both pass at2percent relative,1e-12absolute",
+    "affected_two_deck_coordinator_seconds": 26.4150718
+  },
+  "review": {
+    "type": "Read-only agent review",
+    "important_findings": 0,
+    "accepted": "Exact physical-byte/report-only projection tests including continued and nominal cards; isolated diode/MOS/mixed-family rejection with passing no-option baselines"
+  },
+  "limitations": [
+    "Literal root TEMP/GMIN profile only; wider expressions and competing precedence refuse",
+    "Only VBIC/BSIM4 junction Gmin bindings plus no-effect linear circuits; other families refuse",
+    "No new default-stock numerical agreements; original2decks execute but strict current comparisons fail",
+    "Windows64 native model providers; no Linux or general simulation qualification",
+    "No broad fuzz/Rust-mutation/whole-product coverage claim"
+  ]
+}

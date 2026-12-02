@@ -1,0 +1,24 @@
+[DOCUMENT]
+TITLE: Composed root physical device options
+
+[REQUIREMENT]
+UID: DEVICE-OPTIONS-001
+STATUS: Draft
+TITLE: Bind complete known option cards without hiding companions
+STATEMENT: >>>
+The generated frontend shall retain a bounded whole-card profile of literal TEMP and GMIN assignments with supported reporting companions. It shall preserve individual physical expressions and reporting source ranges. Requested preparation shall bind root Celsius temperature and finite nonnegative device-junction conductance before circuit dispatch. Unknown companions, wider expressions, competing or duplicate physical declarations, invalid temperature/conductance and unscoped options shall fail atomically. Existing .temp and DEVICE TEMP behavior shall remain explicit; wider precedence shall not be guessed.
+<<<
+COMMENT: >>>
+Implementation: ScopedCard.DevicePhysicalOptions/DeviceOptionReports, DeclarationExtraction and RequestedTemperaturePreparation. Tests: ComposedDeviceOptionsTests, updated seeded AccountingOptionTests and existing directive regressions. Unknown physical siblings cannot disappear because a recognized setting is present. Syntax acceptance remains distinct from bounded semantic support.
+<<<
+
+[REQUIREMENT]
+UID: DEVICE-OPTIONS-002
+STATUS: Draft
+TITLE: Keep junction Gmin separate from artificial global shunts
+STATEMENT: >>>
+Explicit GMIN shall bind the native VBIC and BSIM4 junction-conductance contracts, preserving temperature and all model/instance parameters. It shall not become Newton global-node Gmin, nor add resistors to pure linear circuits. Other semiconductor families shall refuse explicit GMIN until their real junction semantics are connected. Reporting-only terms on composed cards shall remain explicit individual omissions; native oracle projections shall retain the authored physical terms and analysis settings.
+<<<
+COMMENT: >>>
+Primary source: pinned ngspice cktsopt.c distinguishes TSKgmin from TSKgshunt; vbicload.c adds CKTgmin to local junction currents and derivatives. Independent authored examples/device-options circuits exercise both native models and a high-GMIN linear divider. Original vbic/FG and temp decks retain stock-default complete-map qualification separately from execution. Authored or tighter-reference diagnostics never count as original gains.
+<<<

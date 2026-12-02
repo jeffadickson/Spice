@@ -1,3 +1,55 @@
+# Current checkpoint — composed physical/reporting device options — 2026-12-02
+
+This supersedes NEXT below. Read docs/composed-device-options-plan.md/.sdoc and
+ evidence/composed-device-options-20261202.json. Full frozen50:20agree(all retained),
+29execute(+2original VBIC FG/temp),9strict differences,19prep refusals,2execution
+failures,30remain. ZERO new stock-default agreements. Complete replay676.4791248s
+(exact raw JSON authoritative),provenance valid and final current source hashes
+unchanged. Raw E:/Artifacts/Spice-composed-options-20261202T051342Z. Native Rust
+engine unchanged: prior VBIC runtime engine.exe SHA08ccf457c925f481b372de9ce71f4536da6db7d173599ef1b975ae85b421642c.
+
+Generated whole literal TEMP/GMIN+known reporting cards now retain typed physical
+terms and individual reporting ranges. Root selector binds finite Celsius and
+nonnegative junction Gmin, rejects duplicate/competing/nonroot/unknown/wider
+expression profiles atomically. VBIC/BSIM4 fields receive actual conductance;
+Newton node shunts never receive it. Other junction families refuse. .temp and
+DEVICE TEMP retain prior behavior. Physical option bytes survive native oracle
+projection; only reporting companions are masked, including continued/nominal cards.
+
+Original FG and temp each execute all101points. Strict complete maps have12/6
+current discrepancies respectively; voltages pass. RSpice default2% helper passes
+both(274/297ms); strict1e-4/1e-9 fails10/6selected outputs(303/258ms). Maps/phases
+ differ; no new tolerance/physics adjustment or further repeated stopping diagnosis.
+Three authored high-Gmin/temperature examples (linear,VBIC,BSIM4) agree with stock
+ngspice on CPU AND actualIntel; authored examples do not count toward50.
+Original Intel temp/FG each hit180s whole-job limits after34/27successful point
+responses; partial summaries remain running/unqualified. No full GPU original claim.
+Actual16Intel circuit gate and FP64 fault/NaN/shape probe pass; small decks show
+no GPU benefit. Preserve raw partial evidence; no active owned jobs after checkpoint.
+
+1613frontend pass62skip;662syntax pass1skip. FsCheck120cases Replay2381,20261107.
+Coverlet selector100%lines/97.29%branches; generated extraction98.96/86.2 within
+full frontend scope. No new native/Rust coverage (engine unchanged). Stryker5.0.0
+kills2selected Gmin comparison mutants with causal positive/zero witnesses.
+Native full report706CompileError/3597Ignored/2Killed includes outside-span labels,
+not broad qualification; do not claim product100percent. Initial snapshot lacked
+3compat fixtures and had failing baseline: fixed Run-SemanticMutations.ps1 to copy
+compat; corrected framework and fresh unmutated snapshot1606pass62skip verify it.
+Frozen4411 unchanged. StrictDoc182docs782IDs449parents,Sphinx9.1 pass. Read-only
+review no important findings; projection and whitelist test suggestions implemented.
+
+NEXT physical shared capabilities: six remaining transmission cases (cpl/txl/ltra)
+are the largest unsupported-active-card family. Inspect exact generated headers,
+existing internal-node/provider/history interfaces and pinned ngspice/RSpice sources
+and licenses, then implement a real bounded line-family slice through requested
+DC/AC/transient as the original demands. Prefer existing model-only reuse when
+sound, never foreign solver/runtime migration or copied restricted source. No
+assessment-only wake, placeholder/no-op acceptance, altered inputs, omitted
+analyses, zero fills, authored gains or weakened bounds. Preserve20agreements.
+VBIC AC/transient/charge/noise/PZ remain open; avoid a source-spelling-only fix for
+its diffamp because full requested dynamic behavior is still missing. Continue
+frozen50 objective; status and burndown are separate execution vs agreement metrics.
+
 # Current checkpoint — real VBIC LEVEL4 DC integration — 2026-12-02
 
 This supersedes old NEXT instructions below. Read docs/vbic-runtime-plan.md,

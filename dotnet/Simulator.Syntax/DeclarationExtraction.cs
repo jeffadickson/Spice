@@ -162,6 +162,14 @@ internal sealed class DeclarationExtraction
         var directiveParameters = directive?.parameter() ?? [];
         var optionCard = directiveName is ".opt" or ".option" or ".options" && directiveParameters.Length > 0;
         var reportingOnly = optionCard && (directiveParameters.All(IsReportingOption)||IsNamespacedReporting(directiveParameters));
+        // Whole generated cards only: an unknown companion cannot be consumed
+        // merely because TEMP or GMIN is also present. Wider expressions remain
+        // an explicit future profile, rather than another textual option parser.
+        bool DeviceOption(SpiceParser.ParameterContext p)=>p.assignment() is {} a
+            && a.referenceName()?.GetText().ToLowerInvariant() is "temp" or "gmin"
+            && a.value()?.NUMBER()!=null;
+        var deviceOptions=optionCard&&directiveParameters.All(p=>IsReportingOption(p)||DeviceOption(p))
+            ? directiveParameters.Where(DeviceOption).Select(p=>Parameter(p.assignment())).ToImmutableArray() : [];
         var deviceTemperature=optionCard&&directiveParameters.Length==2
             && directiveParameters[0].value()?.identifier()?.GetText().Equals("device",StringComparison.OrdinalIgnoreCase)==true
             && directiveParameters[1].assignment()?.referenceName()?.GetText().Equals("temp",StringComparison.OrdinalIgnoreCase)==true
@@ -205,6 +213,8 @@ internal sealed class DeclarationExtraction
             Coupling = coupling,
             GlobalNodes = GlobalNodeExtraction.Extract(card,Capture),
             ReportingOptionsOnly = reportingOnly,
+            DevicePhysicalOptions = deviceOptions,
+            DeviceOptionReports = deviceOptions.IsEmpty?[]:directiveParameters.Where(IsReportingOption).Select(Range).ToImmutableArray(),
             SimplifiedMosPermission=optionCard&&directiveParameters.Length==1&&directiveParameters[0].assignment()?.referenceName()?.GetText().Equals("allow_simplified_mos",StringComparison.OrdinalIgnoreCase)==true?Capture(directiveParameters[0].assignment().value()):null,
             ZeroDelayExcessPhaseOption = optionCard && directiveParameters.Length==2
                 && directiveParameters[0].value()?.identifier()?.GetText().Equals("device",StringComparison.OrdinalIgnoreCase)==true
