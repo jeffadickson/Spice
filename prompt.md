@@ -1,3 +1,28 @@
+# Current checkpoint — complete-node VBIC model-only proof — 2026-12-02
+
+This supersedes NEXT instructions below. Product source remains ad6cba6: frozen50
+still20agree/26execute/30remaining; ZERO original-deck gains this checkpoint.
+Read docs/vbic-reuse-plan.md, docs/vbic-provider.sdoc and
+ evidence/vbic-model-only-20261202.json. Raw E:/Artifacts/Spice-vbic-reuse-20261202T031251Z.
+Native upstream VBIC model-only DC evaluation now passes4 authored NPN/PNP,
+150C and M2 OP comparisons against independent ngspice. Every13-coordinate
+Jacobian checked by central differences. Actual Rust Faer linear API solves
+external proof corrections; no foreign Newton/integration/sparse solver linked.
+This is NOT compiler/runtime integration or original FO execution. Safe owner
+standalone crate is absent from root Cargo graph. Two real ownership/negative
+checks pass with explicit trusted DLL; Windows x64 only. Own C facade/glue
+coverage79.89%lines/51.77%branches; Rust/managed/vendor/product unmeasured here.
+StrictDoc181documents778IDs and Sphinx9.1 parse/build pass. No new mutants/fuzz.
+
+NEXT: integrate typed VBIC family through actual compiler/internal-node MNA,
+Newton and existing sparse provider paths. Preserve electrical versus normalized
+excess-phase coordinate roles; fifth thermal port ambient, no fake zero dynamics.
+Start frozen original vbic/FO.cir nested707-pointDC, then FG and temp if real
+Gmin/temperature/reporting semantics allow. Every original analysis/output remains
+a gate. Dynamic AC/transient/noise/PZ and active thermal port still unsupported.
+Do not repeat closed diode/DDT/BUG981 diagnostics or count authored proof as gain.
+Continue toward50originals; commit each verified coherent product gain. No CI.
+
 # Current checkpoint — exact output points and capacitive increments — 2026-12-02
 
 This supersedes older NEXT instructions below. Read docs/explicit-output-points-plan.md,

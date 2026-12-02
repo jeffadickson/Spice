@@ -1,0 +1,24 @@
+[DOCUMENT]
+TITLE: Complete-node VBIC device boundary
+
+[REQUIREMENT]
+UID: VBIC-PROVIDER-001
+STATUS: Draft
+TITLE: Preserve all native DC coordinates and model lineage
+STATEMENT: >>>
+A VBIC model provider shall identify its exact compiled lineage and expose every local residual and Jacobian coordinate, including internal electrical nodes and normalized excess-phase states. The host shall preserve coordinate roles, terminal polarity, scalar catalog types, multiplicity and Celsius operating temperature. Four-terminal evaluation shall hold the thermal port at ambient. Model-only DC evidence shall not establish original-deck execution, AC, transient, noise or active thermal-port support.
+<<<
+COMMENT: >>>
+Candidate implementation: evaluation/Vbic.Kernel and native/vbic-host. Verification: scripts/Probe-VbicKernel.cs checks authored NPN, PNP, elevated temperature and multiplicity cases against independent ngspice OP fixtures; central differences check all full-node Jacobian entries. Runtime compiler/Newton integration remains open. See docs/vbic-reuse-plan.md.
+<<<
+
+[REQUIREMENT]
+UID: VBIC-PROVIDER-002
+STATUS: Draft
+TITLE: Validate and recover model trials without publishing partial state
+STATEMENT: >>>
+The safe host shall validate complete finite coordinate vectors, serialize shared native ownership and preserve immutable model configuration across clones. A failed native trial shall discard that context; later valid work shall recreate and verify identical topology, roles and lineage. Invalid output capacity or nonfinite input shall leave caller buffers unchanged. Trusted module and diagnostic paths shall be process configuration, never deck-selected inputs. Unsupported platforms and dynamic analyses shall remain explicit limitations.
+<<<
+COMMENT: >>>
+Verification: native/vbic-host tests, C ABI sentinel and valid-after-invalid checks in scripts/Probe-VbicKernel.cs. Failed-native-context recreation and non-Windows execution still require dedicated evidence. Windows x64 candidate only; requirements remain Draft.
+<<<

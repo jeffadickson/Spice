@@ -1,0 +1,285 @@
+{
+  "status": "model-only DC evaluation; runtime integration open",
+  "source_parent": "ad6cba655b9512e61c2f3de404ead21aa1b6ce42",
+  "source_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "raw": "E:\\Artifacts\\Spice-vbic-reuse-20261202T031251Z",
+  "original_decks_added": 0,
+  "frozen50_agree": 20,
+  "frozen50_execute": 26,
+  "remaining": 30,
+  "proof": {
+    "scope": "Evaluation model-only proof; external C# iterations use actual Rust Faer linear solves. No runtime-integrated or original-deck gain.",
+    "provider_sha256": "199d385f89893094aefa3ec961e17a1704051f4434ca7c3fb2186af7c09595c4",
+    "engine_sha256": "3dc5e9a0a3640dcbb7b8f4743ae26b10fa956d6b9c72a6162efa963dadc2141c",
+    "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "input_sha256": "82a738391f95ea3e75dab44b6bfba712eee400b3649ca96fec23e7f9c7a02283",
+    "cases": [
+      {
+        "Polarity": 1,
+        "Temperature": 27,
+        "Multiplier": 1,
+        "names": [
+          "c",
+          "b",
+          "e",
+          "s",
+          "collector",
+          "base",
+          "emitter",
+          "substrate",
+          "collCI",
+          "baseBP",
+          "baseBI",
+          "xf1",
+          "xf2"
+        ],
+        "roles": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "iterations": 2,
+        "internal_residual_inf": 6.938893903907228E-18,
+        "maximum_jacobian_error": 2.734723475976807E-12,
+        "comparisons": [
+          {
+            "name": "i(vc)",
+            "actual": 6.959469202288959E-06,
+            "expected": 6.959469203426938E-06,
+            "error": 1.1379786002407855E-15,
+            "bound": 6.969469203426938E-10
+          },
+          {
+            "name": "i(vb)",
+            "actual": 8.340735953293876E-08,
+            "expected": 8.340735953765721E-08,
+            "error": 4.7184499722392834E-18,
+            "bound": 9.340735953765722E-12
+          }
+        ],
+        "native_proof_seconds": 0.2734391,
+        "oracle_seconds": 0.0880281
+      },
+      {
+        "Polarity": -1,
+        "Temperature": 27,
+        "Multiplier": 1,
+        "names": [
+          "c",
+          "b",
+          "e",
+          "s",
+          "collector",
+          "base",
+          "emitter",
+          "substrate",
+          "collCI",
+          "baseBP",
+          "baseBI",
+          "xf1",
+          "xf2"
+        ],
+        "roles": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "iterations": 2,
+        "internal_residual_inf": 6.938893903907228E-18,
+        "maximum_jacobian_error": 2.734723475976807E-12,
+        "comparisons": [
+          {
+            "name": "i(vc)",
+            "actual": -6.959469202288959E-06,
+            "expected": -6.959469202272307E-06,
+            "error": 1.6652667743019545E-17,
+            "bound": 6.969469202272307E-10
+          },
+          {
+            "name": "i(vb)",
+            "actual": -8.340735953293876E-08,
+            "expected": -8.340735953765721E-08,
+            "error": 4.7184499722392834E-18,
+            "bound": 9.340735953765722E-12
+          }
+        ],
+        "native_proof_seconds": 0.0564085,
+        "oracle_seconds": 0.0884369
+      },
+      {
+        "Polarity": 1,
+        "Temperature": 150,
+        "Multiplier": 1,
+        "names": [
+          "c",
+          "b",
+          "e",
+          "s",
+          "collector",
+          "base",
+          "emitter",
+          "substrate",
+          "collCI",
+          "baseBP",
+          "baseBI",
+          "xf1",
+          "xf2"
+        ],
+        "roles": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "iterations": 3,
+        "internal_residual_inf": 9.71445146547012E-17,
+        "maximum_jacobian_error": 9.821192470393925E-12,
+        "comparisons": [
+          {
+            "name": "i(vc)",
+            "actual": 0.0018290563839458013,
+            "expected": 0.001829056383950045,
+            "error": 4.2437841435427615E-15,
+            "bound": 1.8290663839500452E-07
+          },
+          {
+            "name": "i(vb)",
+            "actual": 3.961314436702612E-05,
+            "expected": 3.961314436598723E-05,
+            "error": 1.0388892979391884E-15,
+            "bound": 3.962314436598724E-09
+          }
+        ],
+        "native_proof_seconds": 0.0820416,
+        "oracle_seconds": 0.08445
+      },
+      {
+        "Polarity": 1,
+        "Temperature": 27,
+        "Multiplier": 2,
+        "names": [
+          "c",
+          "b",
+          "e",
+          "s",
+          "collector",
+          "base",
+          "emitter",
+          "substrate",
+          "collCI",
+          "baseBP",
+          "baseBI",
+          "xf1",
+          "xf2"
+        ],
+        "roles": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "iterations": 2,
+        "internal_residual_inf": 6.938893903907228E-18,
+        "maximum_jacobian_error": 2.037393864728898E-11,
+        "comparisons": [
+          {
+            "name": "i(vc)",
+            "actual": 1.391893671021105E-05,
+            "expected": 1.391893670981137E-05,
+            "error": 3.9967927242551965E-16,
+            "bound": 1.3928936709811373E-09
+          },
+          {
+            "name": "i(vb)",
+            "actual": 1.6681411862951023E-07,
+            "expected": 1.668141186222938E-07,
+            "error": 7.21642954303102E-18,
+            "bound": 1.768141186222938E-11
+          }
+        ],
+        "native_proof_seconds": 0.0562079,
+        "oracle_seconds": 0.0899688
+      }
+    ],
+    "limitations": [
+      "Four authored fixed-bias cases; no all-deck/DC-sweep proof",
+      "No AC/transient/charge/noise/PZ or active thermal-port qualification",
+      "Helper is managed, not NativeAOT; timing phases are not comparable benchmarks"
+    ]
+  },
+  "native_host_tests": {
+    "passed": 2,
+    "failed": 0,
+    "command": "cargo test --manifest-path native/vbic-host/Cargo.toml --target-dir <raw>/host-target -- --include-ignored; trusted DLL/log root explicitly configured",
+    "ignored": 0
+  },
+  "coverage": {
+    "scope": "provider.c and ngspice_glue.c only",
+    "unmeasured": [
+      "Rust safe owner",
+      "managed probe",
+      "upstream model source",
+      "production simulator"
+    ],
+    "owned_lines_total": 174,
+    "branches_hit": 146,
+    "tool": "clang-cl/llvm-cov instrumented C model-only proof",
+    "branch_percent": 51.77,
+    "owned_lines_hit": 139,
+    "line_percent": 79.89,
+    "branches_total": 282
+  },
+  "strictdoc": {
+    "resolved_parents": 449,
+    "version": "0.30.4",
+    "unique_ids": 778,
+    "documents": 181
+  },
+  "limitations": [
+    "No original VBIC deck integrated/executed",
+    "No AC/transient/noise/PZ or active thermal-port support",
+    "Windows x64 only",
+    "No new mutation/fuzz/property campaign",
+    "No native failure-recreation fault injection",
+    "No full50 or Intel rerun: product unchanged",
+    "Authored timing phases are not comparable benchmarks"
+  ]
+}

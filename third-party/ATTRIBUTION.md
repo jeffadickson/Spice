@@ -52,3 +52,16 @@ The evaluation/SpiceSharp.Bsim4Reuse project references SpiceSharp3.2.3 and Spic
 - Upstream model sources/binaries stay in E: build artifacts, outside Git.
   Build manifests record original and compiled hashes and the cleanup patch.
   The exact Berkeley4.8.2 archive lineage remains separately selectable.
+# VBIC model-only evaluation build inputs
+
+- Pinned source: ngspice commit e8285746c73a8229cf922487c8ccfcf6bea61bce,
+  src/spicelib/devices/vbic and devices/devsup.c. Model authors/notices include
+  Colin McAndrew, Dietmar Warning and Regents of the University of California.
+  Exact source headers and root COPYING are preserved in each generated build.
+- Source: https://github.com/ngspice/ngspice/tree/e8285746c73a8229cf922487c8ccfcf6bea61bce/src/spicelib/devices/vbic
+- Build inputs remain outside Git. scripts/Build-VbicProvider.ps1 copies only
+  selected model files into E: and records original hashes and license text.
+  Model equations are unchanged; owned facade/glue reuse the existing local
+  BSIM4 ownership implementation and standalone headers. This is a model-only
+  DC evaluation, with no foreign Newton/integration/sparse solver linked.
+  Retain generated NGSPICE-COPYING.txt and original headers with redistribution.
