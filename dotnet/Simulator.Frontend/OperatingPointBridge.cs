@@ -451,6 +451,17 @@ public static class OperatingPointBridge
                         origins.Add(new(id,source.Name,path,source.Range){NativeBranchName=source.Name});
                         continue;
                     }
+                    if(source.VoltageDerivative is {} derivative)
+                    {
+                        // The constrained auxiliary has I(E)=-C*dVaff/dt.
+                        // A signed CCCS transfers the original current law
+                        // without adding a negative passive storage element.
+                        var auxiliary=PrivateNode();var sensor=EmitFactor(derivative.Control,auxiliary);
+                        AddInternal(new Capacitor(NextId(),auxiliary,0,Math.Abs(derivative.Farads)));
+                        if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",source.Range);
+                        var id=NextId();elements.Add(new Cccs(id,p,n,sensor,-Math.Sign(derivative.Farads)));
+                        origins.Add(new(id,source.Name,path,source.Range));continue;
+                    }
                     // Ground substitution can make a named voltage term
                     // identically zero. Remove it before allocating auxiliaries
                     // or checking element budgets; retain the offset source.

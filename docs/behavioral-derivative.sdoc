@@ -1,0 +1,55 @@
+[DOCUMENT]
+TITLE: Bounded behavioral derivative current
+
+[REQUIREMENT]
+UID: REQ-BEHAVIOR-DERIVATIVE-CURRENT-001
+STATUS: Draft
+TITLE: Signed affine voltage derivative current
+STATEMENT: >>>
+The requested-analysis profile shall lower I=s*ddt(Vaffine) into an existing
+controlled voltage, positive capacitor and controlled current network. Its DC
+derivative shall be zero and its AC derivative shall preserve j*omega, units and
+sign. Original root observables and source provenance shall remain intact.
+Nonfinite or zero coefficients, nonlinear arguments, nested derivatives, mixed
+instantaneous terms and derivative voltage outputs shall refuse atomically.
+Generated grammar parsing and existing node, element and expression budgets
+shall apply. The strict stateless affine API shall continue to refuse derivatives.
+<<<
+COMMENT: >>>
+Inferred bounded requirement. See docs/behavioral-derivative-plan.md,
+VoltageDerivativeExpressionEvaluator, BehavioralSourceLowering and
+OperatingPointBridge. Verification: BehavioralDerivativeTests and
+VoltageDerivativeTests. Original ddt.cir executes but retains two stock-ngspice
+startup current disagreements; execution is not original-default agreement.
+Full derivative syntax, arbitrary stateful expressions and model qualification
+remain open. Evidence: evidence/behavioral-derivative-20261202.json.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-TRANSIENT-LINEAR-STARTUP-002
+STATUS: Draft
+TITLE: Bounded positive-time derivative bootstrap
+STATEMENT: >>>
+The opt-in adaptive linear trapezoidal restart profile shall preserve the DC
+sample and resolve the finite tested positive-time controlled-charge derivative
+jump using a tolerance-scaled startup interval within caller minimum and maximum
+steps. Existing attempt, sample and step budgets shall remain effective. Fixed
+grid, default-off, memoryless and nonlinear profiles shall retain their startup
+selection. Qualification shall distinguish finite interpolation witnesses from
+a general interpolation-error guarantee and stock-oracle conformance.
+<<<
+COMMENT: >>>
+Inferred bounded numerical requirement; no general global error guarantee.
+Implementation: src/configured.rs. Verification:
+tests/controlled_charge_startup.rs and tests/linear_trapezoidal_startup.rs.
+The causal pre-fix witness returned 0.0628318531 instead of pi at 1e-7 seconds.
+Stock ngspice itself retains zero at its first two positive startup coordinates
+in the frozen original ddt.cir; all samples remain in comparisons.
+Evidence: evidence/behavioral-derivative-20261202.json.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001

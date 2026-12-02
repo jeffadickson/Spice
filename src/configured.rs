@@ -356,7 +356,19 @@ pub fn run_observed(
         step_policy.relative_tolerance=step_policy.relative_tolerance.min(1e-12);
         step_policy.voltage_absolute_tolerance=step_policy.voltage_absolute_tolerance.min(1e-12);
     }
-    let (mut time, mut proposed) = (0., options.max_step_s);
+    // A constrained capacitor (or current-driven coil) can have a derivative
+    // jump between the reported DC state and every positive transient time.
+    // Coarse/fine endpoint agreement alone cannot resolve interpolation over
+    // that first interval. Reserve a tolerance-scaled bootstrap interval for
+    // the explicit linear TRAP restart profile, then retain normal adaptive
+    // growth, work ceilings and the caller's minimum/maximum step bounds.
+    let initial_step=if options.linear_trapezoidal_restarts
+        && options.method==Method::Trapezoidal && has_linear_storage && !plan.has_nodal_nonlinearity() {
+        options.adaptive.as_ref().map(|a|
+            (options.max_step_s*a.relative.sqrt()).clamp(a.min_step_s,options.max_step_s))
+            .unwrap_or(options.max_step_s)
+    } else {options.max_step_s};
+    let (mut time, mut proposed) = (0., initial_step);
     let mut fixed_index = 1usize;
     let (mut steps, mut rejected, mut attempts) = (0, 0, 0);
     let mut max_error = 0_f64;

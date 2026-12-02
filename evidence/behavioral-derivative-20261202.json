@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "parent_commit": "b8ae181ffb8de8a91c9c6c21f01d6a81ad511439",
+  "raw_root": "E:/Artifacts/Spice-diode-diagnosis-20261202T011154Z",
+  "source_hashes": {
+    "dotnet/Simulator.Syntax/VoltageDerivativeExpressionEvaluator.cs": "a2f9ce4cb424dcc13f1637002f34d9bebb129d750300d7f119d581ecf7c93099",
+    "tests/controlled_charge_startup.rs": "12cea487e488f3bc4ffa91d66f536d064b00f641994e162f07d074cdcec13e80",
+    "dotnet/Simulator.Frontend/OperatingPointBridge.cs": "e3a8e7221b9811790ee582826523cc9ee2913bcf884f5072afc3eb5d0c9c1a1f",
+    "src/configured.rs": "8584fd2d893a57a33c9f5895206b7ee10dc732fb87f5f7ca422e037a57954a4c",
+    "dotnet/Simulator.Frontend.Tests/BehavioralDerivativeTests.cs": "607bb1e0bb6a4ddc167456f2c04d88ff35a39ac3c2e465cbc2d3a35d708f375d",
+    "dotnet/Simulator.Syntax.Tests/VoltageDerivativeTests.cs": "7bcc5ebebc83b7b180fbe3911b7c8e85e01c404787f4039d5921a1dcf73c09b3",
+    "scripts/Inspect-ReferenceConvergence.cs": "2c08b3677caf12020378f16a811209dab4f5210d9c5b8ff4cb5e4a469d4ba45e",
+    "dotnet/Simulator.Frontend/BehavioralSourceLowering.cs": "3144022ec392b51c0bb87d460da9875e53e2f563b6522a94a0e92b298f676203"
+  },
+  "build": {
+    "source_sha256": "8584fd2d893a57a33c9f5895206b7ee10dc732fb87f5f7ca422e037a57954a4c",
+    "engine_sha256": "4de25bf34ec0e0907de253301bd6ae1530570dd10e16a050e13b5d57172e5a30",
+    "profile": "release",
+    "features": [
+      "intel-opencl"
+    ],
+    "parent_commit": "b8ae181ffb8de8a91c9c6c21f01d6a81ad511439",
+    "source_dirty": true,
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "engine": "E:/Artifacts/Spice-diode-diagnosis-20261202T011154Z/engine-release.exe"
+  },
+  "new_agreeing_originals": 0,
+  "new_executing_originals": 1,
+  "cohort": {
+    "summary_sha256": "2828772b1fdfb5a3cbab91a3430b40a7bb40a319e2b37978dd9abaa8aa09deb6",
+    "operation_timeout": 1,
+    "agreed": 20,
+    "provenance_valid": true,
+    "elapsed_seconds": 603.3584996,
+    "total": 50,
+    "executed": 26,
+    "numerical_disagreements": 6,
+    "preparation_refused": 23,
+    "remaining": 30,
+    "prior_agreements_retained": 20
+  },
+  "tests": {
+    "native_adaptive": {
+      "passed": 5,
+      "failed": 0
+    },
+    "native_existing_linear_startup": {
+      "passed": 8,
+      "failed": 0
+    },
+    "frontend_full": {
+      "skipped": 58,
+      "passed": 1560,
+      "failed": 0
+    },
+    "property": {
+      "framework": "FsCheck",
+      "cases": 32,
+      "replay": "411,20261203"
+    },
+    "intel_probe": {
+      "driver": "31.0.101.2141",
+      "seed": 18117,
+      "fault_checks": "corrupt value, NaN, shape",
+      "device": "Intel UHD Graphics 630"
+    },
+    "mutation": {
+      "candidate": "src/configured.rs:368:32 replace * with /",
+      "selected": 1,
+      "unviable": 0,
+      "caught": 1,
+      "timeout": 0,
+      "snapshot": "E:/Artifacts/Spice-diode-diagnosis-20261202T011154Z/mutation-source",
+      "unmutated_baseline": "rebuilt and passed",
+      "observation": "Mutation-only actual usage observation; no RAM caps or admission gate",
+      "tool": "cargo-mutants 27.1.0",
+      "scope": "Startup multiplier only; no broad or managed mutation score",
+      "missed": 0
+    },
+    "native_derivative_contracts": {
+      "skipped": 0,
+      "passed": 10,
+      "note": "Includes explicit retained stock transient and authored AC disagreement counterexamples, not agreement assertions.",
+      "failed": 0
+    },
+    "native_startup_and_ac": {
+      "passed": 2,
+      "failed": 0
+    },
+    "intel_circuit_gate": {
+      "scope": "Actual bounded circuit gate; not whole original DDT qualification",
+      "passed": 16,
+      "provider_sha256": "588915530d404b004039ccc6c3c33322c1897584c9b1d89fc97d63fcbb0f88a4",
+      "failed": 0
+    },
+    "syntax_full": {
+      "skipped": 1,
+      "passed": 662,
+      "failed": 0
+    }
+  },
+  "coverage": {
+    "scope": "Stable Rust startup integration witness only, before independent AC test addition; vendor and main excluded. Coverlet full-suite and targeted native runs are separate scopes; duplicate source mappings use per-line maximum branch totals, not path coverage.",
+    "managed": [
+      {
+        "metrics": [
+          {
+            "covered_branches": 66,
+            "source_sha256": "a2f9ce4cb424dcc13f1637002f34d9bebb129d750300d7f119d581ecf7c93099",
+            "covered_lines": 58,
+            "lines": 58,
+            "file": "dotnet/Simulator.Syntax/VoltageDerivativeExpressionEvaluator.cs",
+            "branches": 88
+          },
+          {
+            "covered_branches": 181,
+            "source_sha256": "3144022ec392b51c0bb87d460da9875e53e2f563b6522a94a0e92b298f676203",
+            "covered_lines": 156,
+            "lines": 174,
+            "file": "dotnet/Simulator.Frontend/BehavioralSourceLowering.cs",
+            "branches": 230
+          },
+          {
+            "covered_branches": 109,
+            "source_sha256": "e3a8e7221b9811790ee582826523cc9ee2913bcf884f5072afc3eb5d0c9c1a1f",
+            "covered_lines": 101,
+            "lines": 101,
+            "file": "dotnet/Simulator.Frontend/OperatingPointBridge.cs",
+            "branches": 128
+          }
+        ],
+        "collector": "Coverlet",
+        "scope": "managed-coverage",
+        "line_rate": 0.809,
+        "branch_rate": 0.7009000000000001
+      },
+      {
+        "metrics": [
+          {
+            "covered_branches": 0,
+            "source_sha256": "a2f9ce4cb424dcc13f1637002f34d9bebb129d750300d7f119d581ecf7c93099",
+            "covered_lines": 0,
+            "lines": 0,
+            "file": "dotnet/Simulator.Syntax/VoltageDerivativeExpressionEvaluator.cs",
+            "branches": 0
+          },
+          {
+            "covered_branches": 0,
+            "source_sha256": "3144022ec392b51c0bb87d460da9875e53e2f563b6522a94a0e92b298f676203",
+            "covered_lines": 0,
+            "lines": 0,
+            "file": "dotnet/Simulator.Frontend/BehavioralSourceLowering.cs",
+            "branches": 0
+          },
+          {
+            "covered_branches": 0,
+            "source_sha256": "e3a8e7221b9811790ee582826523cc9ee2913bcf884f5072afc3eb5d0c9c1a1f",
+            "covered_lines": 0,
+            "lines": 0,
+            "file": "dotnet/Simulator.Frontend/OperatingPointBridge.cs",
+            "branches": 0
+          }
+        ],
+        "collector": "Coverlet",
+        "scope": "syntax-coverage",
+        "line_rate": 0.7548999999999999,
+        "branch_rate": 0.5905
+      },
+      {
+        "metrics": [
+          {
+            "covered_branches": 64,
+            "source_sha256": "a2f9ce4cb424dcc13f1637002f34d9bebb129d750300d7f119d581ecf7c93099",
+            "covered_lines": 58,
+            "lines": 58,
+            "file": "dotnet/Simulator.Syntax/VoltageDerivativeExpressionEvaluator.cs",
+            "branches": 88
+          },
+          {
+            "covered_branches": 49,
+            "source_sha256": "3144022ec392b51c0bb87d460da9875e53e2f563b6522a94a0e92b298f676203",
+            "covered_lines": 44,
+            "lines": 174,
+            "file": "dotnet/Simulator.Frontend/BehavioralSourceLowering.cs",
+            "branches": 230
+          },
+          {
+            "covered_branches": 59,
+            "source_sha256": "e3a8e7221b9811790ee582826523cc9ee2913bcf884f5072afc3eb5d0c9c1a1f",
+            "covered_lines": 79,
+            "lines": 101,
+            "file": "dotnet/Simulator.Frontend/OperatingPointBridge.cs",
+            "branches": 128
+          }
+        ],
+        "collector": "Coverlet",
+        "scope": "native-coverage-final",
+        "line_rate": 0.2709,
+        "branch_rate": 0.1618
+      }
+    ],
+    "rust_configured": {
+      "lines": {
+        "count": 435,
+        "covered": 239,
+        "percent": 54.94252873563218
+      },
+      "sha256": "8584fd2d893a57a33c9f5895206b7ee10dc732fb87f5f7ca422e037a57954a4c",
+      "file": "src/configured.rs"
+    },
+    "rust_branches": null
+  },
+  "documentation": {
+    "resolved_parents": 447,
+    "status": "passed",
+    "sphinx_version": "9.1.0",
+    "unique_ids": 774,
+    "documents": 179,
+    "strictdoc_version": "0.30.4"
+  },
+  "diagnostics": {
+    "authored_ac": "Native controlled-charge j*omega law verified analytically; pinned ngspice behavioral DDT returns zero, ten current disagreements retained.",
+    "original_ddt": {
+      "maximum_current_error_a": 3.141592653589793,
+      "excluded_startup_samples": 0,
+      "voltage_failed": 0,
+      "input_sha256": "78177ad508e954a8bc756a049d6e07664b5f1bdb8866a59472e09c7021218705",
+      "current_failed": 2,
+      "refined_oracle_only": "still two disagreements"
+    },
+    "diodes": {
+      "oracle_only_refinement_agrees": 5,
+      "report": "E:/Artifacts/Spice-diode-diagnosis-20261202T011154Z/refined-oracle-final/summary.json",
+      "stock_disagreements": 5,
+      "gains": 0
+    },
+    "rspice": {
+      "scope": "Actual helper DC results at its own bounds; not our full strict current/capacitance equivalence.",
+      "relative_tolerance": 0.02,
+      "original_diodes_reported_pass": 5
+    }
+  },
+  "commands": [
+    "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --collect:\"XPlat Code Coverage\" --settings <prior>/coverage-final.runsettings --artifacts-path <raw>/build -p:GrammarOutput=<raw>/grammar -p:AntlrJar=<pinned>",
+    "dotnet test dotnet/Simulator.Syntax.Tests/Simulator.Syntax.Tests.csproj (same paths/settings)",
+    "dotnet test ... --filter FullyQualifiedName~BehavioralDerivativeTests (native engine/oracle/artifacts/input environment recorded)",
+    "cargo test --locked --features intel-opencl --test controlled_charge_startup --test linear_trapezoidal_startup --test adaptive",
+    "scripts/Measure-RustIntegrationCoverage.ps1 -Test controlled_charge_startup -Features intel-opencl (owned target invalidated and ordinary rebuilt afterward)",
+    "scripts/Observe-MutationRun.ps1 -Script <raw>/run-mutation.ps1 -RunDirectory <raw>/mutation-observer -TimeoutSeconds 420 -SampleSeconds 15",
+    "scripts/Test-IntelCircuits.ps1 -Provider <trusted host> -ArtifactRoot <raw> -TargetDirectory <ordinary E target>",
+    "scripts/Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot <raw>",
+    "dotnet run --file scripts/Run-RequestedCorpus.cs -- <checkout> <frozen corpus> <raw>/engine-release.exe <ngspice> compat/ngspice/blocked-fifty-20261130-inventory.json <raw>/full50 900 faer 100000",
+    "dotnet run --file scripts/Inspect-ReferenceConvergence.cs -- <raw>/default <ngspice> <raw>/refined-oracle-final",
+    "dotnet run --file scripts/ValidateRequirements.cs -- --python <existing> --report <raw>/requirements.json",
+    "dotnet run --file scripts/EngineeringDocs.cs -- --python <existing> --output <raw>/sphinx --api-xml <raw>/build/bin/Simulator.Frontend/debug/Simulator.Frontend.xml"
+  ],
+  "limitations": [
+    "Zero new agreeing originals; 30 of the fifty remain open.",
+    "DDT startup and AC behavioral compatibility remain unresolved. No full SPICE/production/Linux/corpus GPU qualification.",
+    "Scoped one-mutant run is not the frozen 4411 campaign; no Stryker run or broad fuzz campaign this checkpoint.",
+    "Runtime measurements include concurrent build/test contention; no ngspice/RSpice speedup claim.",
+    "Initial failing witness/authored AC assumption and earlier diagnostic copies remain raw evidence, not passing tests.",
+    "Full managed suite preceded the extra optional native AC counterexample; that additional native test was separately executed."
+  ],
+  "next": "Prioritize unresolved physical blockers using exact original decks and strict references; do not repeat diode stopping diagnostics or claim DDT agrees."
+}

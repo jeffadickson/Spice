@@ -1,3 +1,48 @@
+# Current authoritative checkpoint — bounded DDT and diode diagnosis — 2026-12-02
+
+This section supersedes older NEXT instructions below. Read
+`docs/behavioral-derivative-plan.md`, `docs/behavioral-derivative.sdoc` and
+`evidence/behavioral-derivative-20261202.json` before further work.
+Fresh frozen full50: 20agree,26execute,6numerical disagreements,1TTL operation
+timeout,23preparation refusals,30remaining. All20 prior agreements retained.
+Zero newly agreeing originals; unchanged ddt.cir now executes. Its voltage
+agrees but two positive-time current samples differ by up to pi amps. Tightening
+only oracle stopping settings does not remove these two differences. Keep them.
+An authored AC witness documents another semantic gap: our controlled-charge
+DDT returns j*omega while pinned ngspice B-source DDT returns zero. This is not
+an AC compatibility gain. No samples omitted and no tolerances weakened.
+
+All FIVE diode default disagreements reproduce; oracle-only tighter stopping
+settings remove all five using the same saved engine trajectories. Do not repeat
+that diagnostic or deliberately degrade the model to claim a default gain.
+Pinned RSpice reports these originals passing under its own2% bound; this is not
+our strict current/capacitance comparison. No restricted source was copied.
+
+DDT reuses generated ANTLR, signed affine voltage forms and existing positive
+capacitor/VCVS/CCCS primitives; no new lexer, native device or interpreter.
+Mixed/nonlinear/nested derivatives, voltage outputs and invalid coefficients
+refuse atomically. Stateful lowering is requested-only. Opt-in adaptive linear
+TRAP startup now uses a bounded tolerance-scaled bootstrap; DC sample, caller
+bounds and default-off/nonlinear/fixed-grid startup remain separate. Finite
+analytic startup/AC witnesses are not a global interpolation guarantee.
+Targeted startup multiplier mutant is caught after a fresh passing baseline.
+Actual Intel circuit/probe gates pass; no whole-DDT GPU qualification.
+
+Raw E:/Artifacts/Spice-diode-diagnosis-20261202T011154Z. Final full50/summary.json
+completed603.3584996s, provenance_valid=true. Explicit release/intel-opencl
+engine-release.exe hash4de25bf34ec0e0907de253301bd6ae1530570dd10e16a050e13b5d57172e5a30;
+new configured.rs source8584fd2d893a57a33c9f5895206b7ee10dc732fb87f5f7ca422e037a57954a4c.
+Native full suite did not run: scoped14 startup/adaptive tests plus extra AC
+witness and16 actual Intel checks. Managed full suites and scoped line/branch
+coverage recorded; Rust branch coverage unavailable. No broad Stryker/fuzz run.
+Use the explicit new engine for future replay, not older pre-bootstrap binaries.
+
+NEXT advance physical shared blockers (transmission lines, model/analysis gaps,
+remaining output/integration options or device-local TTL convergence) from the
+actual frozen refusal inventory. DDT startup/AC compatibility remains open.
+Do not spend another wake repeating the completed diode diagnosis, report a
+partial execution as a gain, or claim fifty completed while thirty remain.
+
 # Complete bounded linear sensitivity — 2026-12-02
 
 Read docs/linear-sensitivity-execution.md and evidence/linear-sensitivity-execution-20261202.json.
@@ -2932,4 +2977,3 @@ The authored refined RC witness agrees on CPU but times out on Intel; do not
 promote it to an original-deck gain or whole-waveform GPU qualification.
 Preserve the separate pending tests/meyer_partition_contracts.rs and mutation
 suite inclusion. Frozen4411 outcomes/index counts are unchanged by this work.
-

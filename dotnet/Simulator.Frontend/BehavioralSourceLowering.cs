@@ -13,6 +13,8 @@ public sealed record PreparedAffineBehavioralSource(string Name,SourceSyntax P,S
     // Independent-time laws use source overrides, never a fictitious control node.
     internal BoundedExpression? TimeExpression { get; init; }
     internal ImmutableArray<AffineVoltageProduct> Products { get; init; } = [];
+    // Stateful current law lowered to existing controlled sources and storage.
+    internal VoltageDerivativeForm? VoltageDerivative {get;init;}
 }
 internal sealed record PreparedBehavioralVoltage(SourceSyntax Cp,SourceSyntax Cn,BoundedExpression Expression);
 /// <summary>Atomic behavioral-source admission; no partial request or approximate coefficients are returned on refusal.</summary>
@@ -47,6 +49,12 @@ public static class BehavioralSourceLowering
         var affine=AffineVoltageExpressionEvaluator.Evaluate(catalog,environment,source.Expression);
         if(affine.Form is not {} form)
         {
+            if(requested&&source.Quantity==BehavioralQuantity.Current&&source.Parameters.IsEmpty&&source.CurrentMultiplier is null)
+            {
+                var derivative=VoltageDerivativeExpressionEvaluator.Evaluate(catalog,environment,source.Expression);
+                if(derivative.Form is {} law)return new(new(source.Name,source.P,source.N,source.Quantity,[],0,source.Range){VoltageDerivative=law},[]);
+                if(derivative.ContainsDerivative)return new(null,derivative.Diagnostics.Select(d=>new BridgeDiagnostic(d.Code,d.Range)).ToImmutableArray());
+            }
             if(requested&&source.Parameters.IsEmpty&&source.CurrentMultiplier is null)
             {
                 var factory=new NativeExpressionFactory();

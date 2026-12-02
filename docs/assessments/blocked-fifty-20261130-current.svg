@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
 <title id="title">Additional fifty original decks: twenty agree</title>
-<desc id="desc">December2:25execute,20agree,5numerical disagreements,24preparation refusals,1operation timeout,30remaining. Four new originals retain all sensitivity control checks and344 engineering vectors.</desc>
+<desc id="desc">December2:26execute,20agree,6numerical disagreements,23preparation refusals,1operation timeout,30remaining. Four new originals retain all sensitivity control checks and344 engineering vectors.</desc>
 <rect width="720" height="220" fill="#f5f7fa"/>
-<g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">20 agreeing · 30 remaining · 25 execute</text>
+<g font-family="Segoe UI, sans-serif" fill="#132238"><text x="24" y="36" font-size="21">Additional fifty originals — verified repair burndown</text><text x="24" y="66" font-size="15">20 agreeing · 30 remaining · 26 execute</text>
 <rect x="24" y="92" width="660" height="30" rx="4" fill="#d7dfe8"/><rect x="24" y="92" width="264" height="30" rx="4" fill="#287c58"/>
-<rect x="288" y="92" width="66" height="30" fill="#d59d29"/>
-<text x="24" y="153" font-size="14">16 → 20 · original DC/AC sensitivity · all344 vectors</text>
-<text x="24" y="177" font-size="13">24 refused · 1 timeout · 5 numerical disagreements · inputs unchanged</text>
+<rect x="288" y="92" width="79.2" height="30" fill="#d59d29"/>
+<text x="24" y="153" font-size="14">20 retained · DDT executes; startup disagreement remains</text>
+<text x="24" y="177" font-size="13">23 refused · 1 timeout · 6 numerical disagreements · inputs unchanged</text>
 <text x="24" y="201" font-size="12">Green: agrees · amber: executes but unqualified · gray: not executed</text></g></svg>
