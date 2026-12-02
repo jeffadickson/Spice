@@ -1,0 +1,107 @@
+{
+  "scope": "Complete frozen50 regression after bounded resistor noise; gains only by original input hash against prior22",
+  "summary": "E:\\Artifacts\\Spice-full50-noise-20261202T231856Z\\results\\summary.json",
+  "summary_sha256": "31E41E968485CEE3027D6F3D97BB649427FD927443F2765BE14B3861CAE4B87B",
+  "state": "completed_with_results",
+  "source_commit": "61041cebf716fe7fd17f32fc55cf54e81a102535",
+  "provenance_valid": true,
+  "source_inventory_error": null,
+  "changed_paths": [],
+  "elapsed_seconds": 658.7712913,
+  "rows": 50,
+  "requested_executed": 32,
+  "agreed": 23,
+  "row_statuses": [
+    {
+      "count": 23,
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "count": 9,
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "count": 4,
+      "status": "requested_execution_failed"
+    },
+    {
+      "count": 14,
+      "status": "requested_preparation_refused"
+    }
+  ],
+  "operation_statuses": [
+    {
+      "count": 25,
+      "status": "agreed"
+    },
+    {
+      "count": 4,
+      "status": "engine_operation_failed_atomically"
+    },
+    {
+      "count": 10,
+      "status": "numerical_disagreement"
+    }
+  ],
+  "operation_count": 39,
+  "prior_agreed": 22,
+  "retained": 22,
+  "lost": [],
+  "new_agreed_hashes": [
+    "0cdd0dab0f5e923d5684e3e8a4fa9215998948912e74726de17e8bd072beb317"
+  ],
+  "rehash_counts": [
+    {
+      "kind": "launch_artifact",
+      "count": 25
+    },
+    {
+      "kind": "native_artifact",
+      "count": 70
+    },
+    {
+      "kind": "original_or_include",
+      "count": 52
+    },
+    {
+      "kind": "source_or_module",
+      "count": 478
+    }
+  ],
+  "rehash_mismatches": [],
+  "partial_rows": [
+    {
+      "status": "requested_execution_failed",
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "operations": [
+        {
+          "ordinal": 0,
+          "kind": "op",
+          "status": "agreed",
+          "executed": true,
+          "agreed": true
+        },
+        {
+          "ordinal": 1,
+          "kind": "tran",
+          "status": "engine_operation_failed_atomically",
+          "executed": false,
+          "agreed": null
+        },
+        {
+          "ordinal": 2,
+          "kind": "ac",
+          "status": "numerical_disagreement",
+          "executed": true,
+          "agreed": false
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Normal release a9c0d2 engine built in resistor-noise worktree before final evidence/test/doc commits. Twelve core runtime input hashes independently match build census,21 managed sources match selected qualification census. Fresh coordinator built in the same frozen source checkout. Separate proof does not assert a clean whole-commit executable rebuild.",
+    "Actual faer full-deck regression; no whole-deck Intel comparison. Intel adapter hash alone does not qualify GPU execution.",
+    "Physical consistency/global_accuracy NotChecked is not a formal accuracy guarantee.",
+    "Historical default numerical differences retained; no refined reference substitution."
+  ]
+}

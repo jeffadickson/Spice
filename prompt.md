@@ -1,4 +1,31 @@
-# Current checkpoint — exact distributed line DC/AC and model-only history — 2026-12-02
+# Current checkpoint — resistor noise and complete frozen50 retention — 2026-12-02
+
+This supersedes the historical checkpoints below. Pushed runtime checkpoint
+61041ce qualifies bounded R/V/I resistor thermal/flicker noise with paired
+spectrum/integrated RMS plots. Read docs/resistor-noise.md/.sdoc and
+evidence/resistor-noise-20261202.json. Complete clean-source Faer replay:
+23 agreeing originals,32 executing,9 numerical differences,14 preparation
+refusals,4 execution failures,0 unattempted; all prior22 retained.27/50 remain.
+See evidence/blocked-fifty-20261202-noise-regression.json and the current chart.
+The replay took658.7712913s;625 recorded hashes independently rechecked unchanged.
+Raw E:/Artifacts/Spice-full50-noise-20261202T231856Z. This is not a speed ranking.
+
+Full Rust package runtime:1022pass,0fail,42explicit ignores. Scoped three-backend
+noise comparisons144/144; actual Intel numerical execution is evidenced for that
+selected original, not every deck. Four selected Cargo math mutants caught and
+one eligible Stryker plot guard killed; other framework labels are separate.
+Rust noise coverage293/338lines86.69%, stable branch coverage unavailable.
+Real StrictDoc198documents826IDs481parents and Sphinx passed. Reactive/controlled,
+semiconductor and correlated-device noise are outside the R/V/I noise profile.
+
+Next: causal release profiling of the original LTRA timeouts, preserving current
+LTE/bounds/history and30s child deadlines; private profiling is not a new gain.
+Adjacent test-noise-2 refuses a pre-analysis control effect and is OUTSIDE the
+frozen50; do not replace inventory rows or silently count it. Public VBIC transient
+work remains an E-only blocked prototype, not part of61041ce. Keep all artifacts
+on E:; Windows manages ordinary job memory; mutation runaway monitoring only.
+
+# Historical checkpoint — exact distributed line DC/AC and model-only history — 2026-12-02
 
 This supersedes NEXT below. Read docs/ltra-runtime-plan.md/.sdoc,
 native/ltra-host/README.md/requirements.sdoc and evidence/ltra-runtime-20261202.json,

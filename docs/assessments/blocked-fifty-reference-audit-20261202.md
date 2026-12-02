@@ -181,6 +181,31 @@ out, so neither native stage ran. No gains, per-child completion timings or
 native speed ratios are available. The two-case coordinator took 61.5504746 s;
 its source/provenance gate passed. See the [release check](../../evidence/blocked-fifty-ltra-release-20261202.json).
 Do not replace these results with a larger timeout, weaker LTE or pruned history.
+
+## Complete resistor-noise retention replay
+
+Clean source `61041cebf716fe7fd17f32fc55cf54e81a102535` completed the same frozen
+50-original inventory in658.7712913s: **23 agree,32 execute,9 numerical differences,
+14 preparation refusals,4 execution failures,0 unattempted**. Every prior22
+agreement is retained by exact original-input hash. The one new agreement is
+`regression/misc/test-noise-3.cir`: both noise operations and the original
+conditional reporting program execute. The full batch uses Faer; separate LU,
+Faer and actual Intel selected replays passed144 mapped checks in total.
+
+The normal optimized engine was built before final test/documentation commits;
+12 recorded core inputs still match that build census and21 managed sources
+match the selected qualification census. The coordinator was freshly built in
+the frozen checkout. This is not a claim that the entire clean commit was rebuilt
+into the engine. Final source provenance passed; independent rehash of625
+source/module, original/include, reference RAW/projection and launch artifacts
+found zero mismatches. No speed ranking follows from the changed build/scope.
+
+[Bounded replay evidence](../../evidence/blocked-fifty-20261202-noise-regression.json)
+and [noise contracts, tests and limits](../resistor-noise.md) retain the details.
+The source remains27originals short of full agreement. Adjacent test-noise-2 is
+outside this frozen inventory and currently refuses a pre-analysis control effect;
+its refusal is not an additional frozen50 failure or a new success.
+
 ## Third-engine line checks use different contracts
 
 The existing RSpice helper executes both exact LTRA originals and returns
