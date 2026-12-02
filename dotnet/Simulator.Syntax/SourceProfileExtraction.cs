@@ -41,7 +41,9 @@ internal static class SourceProfileExtraction
             if(distortion.Count>0&&nominal==null&&phasor==null&&waves.Length+grouped.Length==0)return null;
             SourceWaveformSyntax? waveform=null;
             if(waves.Length==1){
-                var wave=waves[0];var kind=wave.identifier().GetText().ToLowerInvariant() switch{"pulse"=>SourceWaveformKind.Pulse,"sin"=>SourceWaveformKind.Sine,"pwl"=>SourceWaveformKind.Pwl,"sffm"=>SourceWaveformKind.FrequencyModulated,"am"=>SourceWaveformKind.AmplitudeModulated,_=>SourceWaveformKind.Exponential};
+                // SIN and SINE are the same native source family. Keep this
+                // mapping aligned with generated waveform/reserved predicates.
+                var wave=waves[0];var kind=wave.identifier().GetText().ToLowerInvariant() switch{"pulse"=>SourceWaveformKind.Pulse,"sin" or "sine"=>SourceWaveformKind.Sine,"pwl"=>SourceWaveformKind.Pwl,"sffm"=>SourceWaveformKind.FrequencyModulated,"am"=>SourceWaveformKind.AmplitudeModulated,_=>SourceWaveformKind.Exponential};
                 waveform=new(kind,wave.waveformValues().waveformScalar().Select(v=>capture(v.value())).ToImmutableArray());
             }
             if(grouped.Length==1)
@@ -63,7 +65,7 @@ internal static class SourceProfileExtraction
         return !digits.IsEmpty&&digits.IndexOfAnyExceptInRange('0','9')<0&&number[..exponent].IndexOfAnyExcept('0','.')<0;
     }
 
-    internal static bool IsReserved(string text)=>text.ToLowerInvariant() is "dc" or "ac" or "pulse" or "sin" or "pwl" or "exp" or "sffm" or "am" or "distof1" or "distof2";
+    internal static bool IsReserved(string text)=>text.ToLowerInvariant() is "dc" or "ac" or "pulse" or "sin" or "sine" or "pwl" or "exp" or "sffm" or "am" or "distof1" or "distof2";
     // Shared bounded adapter for generated semantic entries. Recognition remains
     // in ANTLR; no source text is split or re-tokenized here.
     internal static SpiceParser? CreateParser(IEnumerable<ParserRuleContext> parameters)

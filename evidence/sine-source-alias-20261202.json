@@ -1,0 +1,426 @@
+{
+  "schema_version": 1,
+  "scope": "Bounded generated SIN/SINE source alias metadata; no new waveform kernel or alias-only original-deck agreement",
+  "source_head": "fde6e41e5849a032a0a6912f075eb78c542d31e9",
+  "owned_sources": [
+    {
+      "path": "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4",
+      "sha256": "2d003c1684aa5a5e575e1eb218eec67d76bf5cc4d476e44dac6a59aee1b4fb9e"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax/SourceProfileExtraction.cs",
+      "sha256": "a97eab662cd6fc3edbaaedf4b1cb82c5ccfa02d385c59bc887ff9a66ea1e889e"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/SineAliasTests.cs",
+      "sha256": "a30a6561da888540333608da9f44ff45b4128e2a3d2d329cee5ca69331dac94b"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/SineAliasNativeTests.cs",
+      "sha256": "2668cdce347cc2bb5ea98826bc3591e944ca245f72499805ce93636147a10ba5"
+    },
+    {
+      "path": "docs/sine-source-alias.sdoc",
+      "sha256": "dd2276dd7c641795504849beb190f6e2f59b10aa6a827a2ce850d74220446629"
+    },
+    {
+      "path": "docs/sine-source-alias.md",
+      "sha256": "82f2b055c734457f1db0d3a872e73e89fa69c53c4f608925327e745811618e81"
+    }
+  ],
+  "binaries": [
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\managed\\bin\\Simulator.Syntax\\debug\\Simulator.Syntax.dll",
+      "sha256": "9b071d250a37ced7f87be8ed5f6c05574ee0b17531e325c2c334abcfb4244823"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\managed\\bin\\Simulator.Frontend\\debug\\Simulator.Frontend.dll",
+      "sha256": "913592d5430e2ed4c0b491ade06dd93b341047c0e2be0d4240c15f7d6f7a11ff"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\managed\\bin\\Simulator.Frontend.Tests\\debug\\Simulator.Frontend.Tests.dll",
+      "sha256": "7f82240e2c7602629050628185bae9e0890c9c1a6db8786b6a3ebe5500cd4e0e"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\managed\\bin\\Simulator.Client\\debug\\Simulator.Client.dll",
+      "sha256": "4ce23744104b9ead34a0745de4cf70f93db2404d7ddacbd4e840c7ce9333d306"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\managed\\bin\\Simulator.RequestedQualification\\debug\\Simulator.RequestedQualification.dll",
+      "sha256": "ba04fa1ecbcd5eabcddfeac69123a2ce18d4d03ff0e4566de555467e8d8dfec6"
+    },
+    {
+      "path": "E:/Artifacts/Spice-rc-output-resolution-20261202T144439Z/engine/circuit-simulator.exe",
+      "sha256": "aede9006f7fa2f39a668da22dbef0681d4a8fe0b13c9435f55794258a342de5a"
+    },
+    {
+      "path": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+      "sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f"
+    },
+    {
+      "path": "E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll",
+      "sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602"
+    },
+    {
+      "path": "E:/Artifacts/Spice-vbic-reuse-20261202T031251Z/provider-final/code/spice_vbic_ngspice47.dll",
+      "sha256": "199d385f89893094aefa3ec961e17a1704051f4434ca7c3fb2186af7c09595c4"
+    }
+  ],
+  "tools": {
+    "dotnet": "10.0.404",
+    "antlr": "4.13.1 pinned existing jar",
+    "fscheck": "3.5.0",
+    "stryker": "5.0.0"
+  },
+  "focused_tests": {
+    "passed": 25,
+    "duration_seconds": 12,
+    "log": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\focused.log",
+    "skipped": 0,
+    "failed": 0
+  },
+  "full_frontend": {
+    "failed": 0,
+    "log": "E:\\Artifacts\\Spice-sine-alias-20261202\\full.log",
+    "passed": 1798,
+    "duration_seconds": 56,
+    "skipped": 66,
+    "total": 1864,
+    "scope": "Historical broad gate using original managed outputs; not repeated by this pinned-SDK closure. Prior production builds were invoked from J under global.json, but old11.0.100 manifest measurement was taken later outside checkout."
+  },
+  "property": {
+    "cases": 32,
+    "initial_red": "Falsifiable after1case, original NonNegativeInt0,0shrinks; original red9failed/11passed before alias implementation",
+    "fuzz": "No separate general input-fuzz campaign; deterministic malformed/profile vectors and seeded alias/order properties ran",
+    "replay": "984,2026120201"
+  },
+  "native_positive_profile": {
+    "comparisons": [
+      {
+        "model": "RC",
+        "backend": "lu",
+        "mode": "reference_grid_physics_replay",
+        "points": 1008,
+        "status": "agreed",
+        "observable_count": 3
+      },
+      {
+        "model": "RC",
+        "backend": "faer",
+        "mode": "reference_grid_physics_replay",
+        "points": 1008,
+        "status": "agreed",
+        "observable_count": 3
+      },
+      {
+        "model": "RC",
+        "backend": "intel",
+        "mode": "reference_grid_physics_replay",
+        "points": 1008,
+        "status": "agreed",
+        "observable_count": 3
+      },
+      {
+        "model": "RLC",
+        "backend": "lu",
+        "mode": "reference_grid_physics_replay",
+        "points": 1012,
+        "status": "agreed",
+        "observable_count": 5
+      },
+      {
+        "model": "RLC",
+        "backend": "faer",
+        "mode": "reference_grid_physics_replay",
+        "points": 1012,
+        "status": "agreed",
+        "observable_count": 5
+      }
+    ],
+    "physical_scope": "Authored2VDC offset,1Vamplitude0.1Hz,RC R1ohm C1F;RLC addsL1H;1swindow maxstep.001s",
+    "mode": "reference_grid_physics_replay, not adaptive-controller parity",
+    "files": [
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\summary.json",
+        "sha256": "62dd13ad5ada8e25e69e7651bb2bf746328d026a50f3dcbb45731c3b9c555d59"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\faer.comparison.json",
+        "sha256": "a144f99567a6d9c6b1d377302c2ea87bc712162ce267f8a62dbeadf3baf4d9cc"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\faer.request.json",
+        "sha256": "9ebc1629e7e4d770375c2b293398cbe34ee156880999424a76f31a1da4086fc4"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\faer.response.json",
+        "sha256": "fd51c0aa0cdfc635c710226e5c961b3898a4a836d32d842d9291ebc0fafea013"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\intel.comparison.json",
+        "sha256": "8745046a67bce26c8d75ab809b23ab9f067b80364993fde4fc2a1d8029a2877b"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\intel.request.json",
+        "sha256": "94067122298a3e81d4ca3142d8a80e980e90d78f1b4db96ed97ed07f5c91d00f"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\intel.response.json",
+        "sha256": "ddfbb3f9e492c03bc57d250a6a1ed12757ee0af1e41d75c907245a1ce0671d8a"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\lu.comparison.json",
+        "sha256": "a144f99567a6d9c6b1d377302c2ea87bc712162ce267f8a62dbeadf3baf4d9cc"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\lu.request.json",
+        "sha256": "e5a29ca73f1792ac32c8dc76b80cc4e4892798c8c6dd948ee28cc01b1808a63c"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\lu.response.json",
+        "sha256": "faa3982b6f0faade28548d751067b9ab286dcd9f52ecc577f1f7d5c2cd100d26"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\native.cir",
+        "sha256": "77070b875c68f071f00867bcaec57a57cf4b4f812db19e053e6dc8820ac1f997"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rc\\native.raw",
+        "sha256": "cb14208e1f8c25f6b4428a4cd6e336877c69abfa39ba16334e9a3f845048f857"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\faer.comparison.json",
+        "sha256": "b188c816d9e79c7b80ca0cdd6ccc13699a28f3d0629dea5666edeb18ed5368c3"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\faer.request.json",
+        "sha256": "2257b22b7a8e2828960fd7542a34e35b9d1edb0d366b45af52ad1d4af0f111bf"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\faer.response.json",
+        "sha256": "2b82f060dbd7a124ad1bb383aa13234b4493dac5dddb97feea9268889aaa18d7"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\lu.comparison.json",
+        "sha256": "565439843a94190a1880cddd323fe65c57d8b156c974927e0d23c8d682514fc2"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\lu.request.json",
+        "sha256": "cddde4e75f270a2910b16cdc58d9f78aea9f217898a40fd63b6a1b30001e0ce2"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\lu.response.json",
+        "sha256": "06735c4b25b4644c2c3ecf16119f7f586c3febf45c986d03196695d2cfe22347"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\native.cir",
+        "sha256": "24aa92b01677220b86296643a604fd1a4536613de92c8e9591f21854d0a97212"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\sine-alias-native-be1b41a07c67471f91d4b657b6d60948\\rlc\\native.raw",
+        "sha256": "056205bca4181ff22d860d8a6f16a0892202c7a4456d7fdb842107d2567d6a52"
+      }
+    ]
+  },
+  "original": {
+    "preparation": "OP/TR/AC plan retains full native Vbic models and exact Sine metadata",
+    "dynamic": "Actual TR/AC requests explicitly refuse VBIC DC-only runtime barrier",
+    "sha256": "685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",
+    "path": "tests/ngspice/vbic/diffamp.cir",
+    "qualified_original_gain": 0,
+    "source_alias_occurrences_in_bounded_corpus": 1
+  },
+  "coverage": {
+    "limitation": "Direct.g4 line/branch coverage unavailable; generated C# proxies are not a formal grammar proof or whole-parser coverage",
+    "generated_predicate_lines": [
+      {
+        "line": 9473,
+        "branches": 28,
+        "hits": 210,
+        "branches_covered": 23
+      },
+      {
+        "line": 9492,
+        "branches": 18,
+        "hits": 4450,
+        "branches_covered": 18
+      },
+      {
+        "line": 9516,
+        "branches": 28,
+        "hits": 1528,
+        "branches_covered": 19
+      }
+    ],
+    "source_profile_lines": 56,
+    "source_profile_branch_conditions": 116,
+    "source_profile_branch_conditions_covered": 106,
+    "source_profile_lines_covered": 56,
+    "scope": "Historical full-frontend pure gate using original managed outputs; broad full-file scope, not the new25-focused pinned-SDK run. Fresh focused coverage is under pinned_sdk_requalification.focused_coverage."
+  },
+  "mutation": {
+    "native_all_ignored": 3044,
+    "grammar_faults": "Missing waveform alias caught; missing ACreserved alias initially survived, then caught on intended defined-SINE-parameter guard after isolated counterexample added. Each private grammar source restored; fresh output directories prevent stale mutants.",
+    "survivor": "6023 removes IsReserved sine; generated bare/waveform predicates still protect public profile. Scoped redundancy disposition; native Survived retained",
+    "survived": 1,
+    "tool": "Stryker.NET5.0.0,concurrency1,selected C#alias-kind/reserved character spans",
+    "file_compile_error": 19,
+    "file_ignored": 118,
+    "native_all_compile_error": 3208,
+    "killed": 2,
+    "testable_score_percent": 66.67
+  },
+  "open_numerical": {
+    "zero_dc": "Same physical SIN/SINE generated requests identical; both normal requested and native-grid modes fail sparse real residual guard on f608 and AEDE,8actual failures; native independently succeeds1012points and variable/sample payloads identical",
+    "zero_dc_pair": "E:/Artifacts/Spice-sine-zero-dc-diagnostic-20261202/summary.json",
+    "rlc_intel_request": "E:/Artifacts/Spice-sine-alias-20261202/sine-alias-native-383d24cac0c646df9b9ca8bc36d92257/rlc/intel.request.json",
+    "fixture_changes": "Slow nonzero-offset positive fixture does not repair/qualify failed zeroDC/nanoscale/1Hz-current-bound or IntelRLC inputs. No bounds widened; failed attempts retained.",
+    "rlc_intel": "OPEN: independent kcl:0 discrepancy1.0208299356653126e-9A vs unchanged1.0000001020829936e-10A; pre-RC enginef608 attempt, not a successful qualification",
+    "zero_dc_pair_sha256": "8f375a0a976f4210da0d4826dba86e6edc646d4590e73625c904422d04f5a5c9",
+    "rlc_intel_response": "E:/Artifacts/Spice-sine-alias-20261202/sine-alias-native-383d24cac0c646df9b9ca8bc36d92257/rlc/intel.response.json"
+  },
+  "strictdoc": {
+    "delta_draft_ids": 1,
+    "ids": [
+      "FRONTEND-SOURCE-SINE-ALIAS-001"
+    ],
+    "syntax": "Real SDReader parsed final requirement",
+    "global_gate": "Parent to perform final global ID/parent check"
+  },
+  "artifacts": [
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\final-complete.log",
+      "sha256": "dfb3719620be0e5d3b4e941ff5d13253e84252a75ad7cb873d87b2fe97570057"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\full.log",
+      "sha256": "da33dc9a8f858f850026653c3121516dc353453df1a6c40138821f39d401cc99"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\mutation-report\\reports\\mutation-report.json",
+      "sha256": "55d2e034c3ecbe6d7d004cf9553a66338191354737a8823253b2e28e7c7fbfa0"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\grammar-fault-summary.json",
+      "sha256": "08a3d5202a0c0d6937ca46c4b8d97fe7f30ae2f4712ee27e37f2c82952f8cce6"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\grammar-fault-v2-summary.json",
+      "sha256": "007f54eaaf4c05846ad370c25e124573e9eaf89df7ef5cd79a851a2dd2c7a39c"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\red.log",
+      "sha256": "11a8d3af3fde65ac2830019bdb904d6bd6028952f2362bb7d5c178b1352d6910"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\full-coverage\\7f4d97ba-41cb-4a34-bc8d-52f84e446b35\\coverage.cobertura.xml",
+      "sha256": "52fefc396ccebe2fa88ebe13a5b65f309194437aafc431d25b9376878440c509"
+    }
+  ],
+  "limitations": [
+    "No full SIN/SINE parser conformance or general sine/RC numerical qualification",
+    "No VBIC AC/transient runtime implementation or original-deck gain",
+    "Positive physics replay does not qualify adaptive-controller parity",
+    "Physical audit not_checked states remain explicit where emitted",
+    "No new dependencies, downloads, solver edits or ordinary memory caps",
+    "Exact final managed/module source scope only; parent frozen engine AEDE used, not a new whole-checkout build"
+  ],
+  "pinned_sdk_requalification": {
+    "sdk": "10.0.404",
+    "requested_pin": "10.0.402",
+    "roll_forward": "latestPatch",
+    "build_cwd": "J:/dev/spice-deck-next",
+    "sdk_query": "dotnet msbuild Simulator.Syntax.csproj -getProperty:NETCoreSdkVersion",
+    "source_before_after_match": true,
+    "frozen_sources": [
+      {
+        "path": "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4",
+        "sha256": "2d003c1684aa5a5e575e1eb218eec67d76bf5cc4d476e44dac6a59aee1b4fb9e"
+      },
+      {
+        "path": "dotnet/Simulator.Syntax/SourceProfileExtraction.cs",
+        "sha256": "a97eab662cd6fc3edbaaedf4b1cb82c5ccfa02d385c59bc887ff9a66ea1e889e"
+      },
+      {
+        "path": "dotnet/Simulator.Frontend.Tests/SineAliasTests.cs",
+        "sha256": "a30a6561da888540333608da9f44ff45b4128e2a3d2d329cee5ca69331dac94b"
+      },
+      {
+        "path": "dotnet/Simulator.Frontend.Tests/SineAliasNativeTests.cs",
+        "sha256": "2668cdce347cc2bb5ea98826bc3591e944ca245f72499805ce93636147a10ba5"
+      },
+      {
+        "path": "docs/sine-source-alias.sdoc",
+        "sha256": "dd2276dd7c641795504849beb190f6e2f59b10aa6a827a2ce850d74220446629"
+      },
+      {
+        "path": "docs/sine-source-alias.md",
+        "sha256": "82f2b055c734457f1db0d3a872e73e89fa69c53c4f608925327e745811618e81"
+      }
+    ],
+    "global_json_sha256": "c9c9cae030d639a70a7f7642ee546c9a31dda4bae6492a3a8aa21d08cab83779",
+    "build_binlog": {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\build.binlog",
+      "sha256": "f49113eec51ff89f3fac3ba0d401d10124af979bb3ee94392a4580bc28a9dd0a"
+    },
+    "sdk_info": {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\dotnet-info.txt",
+      "sha256": "35ffbdd31a29342e9a3bcd7f274e2c35454aeda42e772d9992ce1c1fcb7ee5f6"
+    },
+    "msbuild_sdk": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\msbuild-sdk.txt",
+    "focused_coverage": {
+      "lines_covered": 46,
+      "branches": 116,
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\coverage\\20736bfb-d268-48f5-9933-0e68b33bc411\\coverage.cobertura.xml",
+      "lines": 56,
+      "branches_covered": 72
+    },
+    "historical_record": {
+      "sha256": "b5e54460270af1036cd925a40b0a26ba3a4282d9c5dd85c1def0087de76e34d6",
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\evidence.json",
+      "explanation": "11.0.100 measured later by manifest-writing command outside J; not an SDK migration or the project build context. Historical raw record preserved."
+    },
+    "dynamic_refusals": [
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\diffamp-refusal-7df0a61705444228a389cdf8c6d9c043\\ac.response.json",
+        "sha256": "7221106a64c1bd62ca1a7fa98c89dbdc1ec95282bcc3c8984a641b7050ab7f8e"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\diffamp-refusal-9ee45545d4224d7d8bc4fc9c2cbae3ad\\tran.response.json",
+        "sha256": "7221106a64c1bd62ca1a7fa98c89dbdc1ec95282bcc3c8984a641b7050ab7f8e"
+      }
+    ]
+  },
+  "pinned_sdk_artifacts": [
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\focused.log",
+      "sha256": "9c3b8db3968c2b992208ddc6c8a7f4c987c83ef8c8f7749305582ffbf2910e09"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\build.binlog",
+      "sha256": "f49113eec51ff89f3fac3ba0d401d10124af979bb3ee94392a4580bc28a9dd0a"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\dotnet-info.txt",
+      "sha256": "35ffbdd31a29342e9a3bcd7f274e2c35454aeda42e772d9992ce1c1fcb7ee5f6"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\msbuild-sdk.txt",
+      "sha256": "a391a16c2e43840573b47a7c336fc376a5f58e13cfafb1930a338034912d6dc7"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-sine-alias-20261202\\pinned-sdk10\\owned-source-before.json",
+      "sha256": "871e3d9dfe52c6269be5f03ed7290ff869d3061bcefa5f3ad282062b8fe56cca"
+    }
+  ],
+  "parent_review_and_docs": {
+    "review": "Independent source-only review by separate runtime worker, no Important findings; no duplicate reviewer builds",
+    "report": "E:\\Artifacts\\Spice-alias-parent-requirements-20261202T160549Z\\requirements.json",
+    "sha256": "b94bcafaa804be31eee0a8626755970186735b091fb207da64ab980b01b03899",
+    "documents": 191,
+    "unique_ids": 808,
+    "parents": 460,
+    "scope": "Committedfde6e41 docs plus exact alias requirement; pending model/recovery docs excluded",
+    "source_binary_rehash": "Six owned sources, captured binaries/modules and pinnedSDK artifacts matched"
+  }
+}

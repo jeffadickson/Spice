@@ -1,0 +1,39 @@
+[DOCUMENT]
+TITLE: Ordinary SIN and SINE source aliases
+
+[REQUIREMENT]
+UID: FRONTEND-SOURCE-SINE-ALIAS-001
+STATUS: Draft
+TITLE: Preserve the ordinary SINE alias through generated source preparation
+STATEMENT: >>>
+Generated independent voltage and current source metadata shall recognize
+case-insensitive SIN and SINE as the same sinusoidal family. The waveform,
+reserved-word and optional AC-scalar boundaries shall agree. Supported DC,
+AC and waveform clauses shall retain their separate fields independent of
+their supported ordering; near-miss names, duplicate clauses and malformed
+profiles shall remain explicit atomic refusals. Existing source timing and
+numerical laws, default source dialect and dynamic-model admission shall
+remain unchanged. Alias recognition alone shall not establish original-deck
+execution or reference agreement.
+<<<
+COMMENT: >>>
+Inferred bounded requirement. Implementation: SpiceParser.g4 sourceProfile,
+waveformExcitation and acScalar predicates; SourceProfileExtraction.cs reserved
+set and explicit SIN/SINE kind mapping. Reuses the existing ANTLR token/tree
+adapter and sine evaluator; no new parser or waveform kernel.
+Verification: SineAliasTests and SineAliasNativeTests, including case/order
+metadata, malformed/duplicate negatives, FsCheck32 replay984,2026120201,
+the hash-pinned original VBIC diffamp preparation and actual DC-only runtime
+barrier, plus authored nonzero-offset RC native-reference physics replay on
+CPU/Intel and RLC on CPU. Actual Intel RLC fails an unchanged independent KCL
+bound and remains open. Ordinary zero-DC SIN and SINE RC fail the same sparse
+residual guard on both recorded engines; these failures remain separate open
+numerical limitations, not alias qualification or repaired by offset changes.
+Reference-grid physics replay is not adaptive-controller parity. Full VBIC
+AC/transient, Xyce conformance and an alias-only original gain are unqualified.
+Primary source: ngspice pin e8285746c73a8229cf922487c8ccfcf6bea61bce,
+src/spicelib/devices/vsrc/vsrc.c and isrc/isrc.c source parameter aliases;
+src/spicelib/parser/inpdpar.c named-parameter loop. Restricted RSpice source
+pin29c28a022625fd7cc2c56ead1cce2d3066663074 was inspected for semantics only;
+no reference implementation code was copied.
+<<<
