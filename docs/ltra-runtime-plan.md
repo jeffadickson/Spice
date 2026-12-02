@@ -284,3 +284,9 @@ fail the unchanged cohort voltage bounds. Independent native max-step/tolerance
 refinements reduce but do not remove the discrepancy. RSpice's LTRA1 locked
 reference grid and LTRA2 measure-gate contracts are different evidence; their
 reported zeros cannot count as full ordinary pointwise stock agreement.
+
+
+Coverage metric clarification: the historical native Rust owner214/232 figure is
+an explicitly numbered annotated-line-counter subset before cfg(test), not the
+canonical llvm-cov whole-file line summary. Its original values/raw are retained;
+do not compare that subset directly with later canonical file-summary metrics.

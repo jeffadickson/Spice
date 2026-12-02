@@ -42,7 +42,7 @@ cargo test --manifest-path native/ltra-host/Cargo.toml -j 1 -- --include-ignored
 
 `scripts/Measure-LtraOwnerCoverage.ps1` accepts Repository, fresh Output, Module
 and HistoricalAbi2Module paths and runs those actual tests. Rust1.99.1 with
-matching LLVM measured214/232 production owner lines (92.24%); test code is
+matching LLVM measured214/232 explicitly numbered annotated owner-line counters (92.24%). This historical subset is not the canonical llvm-cov whole-file line metric; do not compare it directly with canonical file-summary coverage. Test code is
 excluded at its explicit cfg(test) boundary. Rust branch coverage is unmeasured.
 Raw output is
 `E:/Artifacts/Spice-ltra-transient-20261202T071718Z/coverage-abi3-rust-owner`.

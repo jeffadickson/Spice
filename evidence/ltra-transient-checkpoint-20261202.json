@@ -66,10 +66,11 @@
       "lines_hit": 122
     },
     "rust_owner": {
-      "scope": "Win64 production owner, standalone instrumented five tests",
+      "scope": "Historical Win64 production owner annotated numeric-line-counter subset before cfg(test), standalone five tests; not canonical LLVM whole-file line coverage",
       "lines_total": 232,
       "lines_hit": 214,
-      "branch": "unmeasured"
+      "branch": "unmeasured",
+      "metric_clarification": "214/232 and raw reports preserved. Annotated explicit numeric counters omit additional source lines included in canonical llvm-cov file-summary totals; these metrics must not be equated."
     },
     "rust_history": {
       "scope": "Seven qualified history fixtures, not whole project",
