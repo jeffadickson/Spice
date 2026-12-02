@@ -42,8 +42,16 @@ public sealed record Circuit(string[] Nodes, Element[] Elements);
 public abstract record Element(string Id, int P, int N);
 /// <summary>Uniform line per-length R/L/C in ohms, henries and farads per length unit; Length uses that same unit. G is exactly zero in this bounded profile.</summary>
 public sealed record LtraModel(double Resistance,double Inductance,double Capacitance,double Length);
-/// <summary>Two differential ports P/N and P2/N2 with independent common potentials. Transient history is not implemented.</summary>
-public sealed record Ltra(string Id,int P,int N,int P2,int N2,LtraModel Model):Element(Id,P,N);
+/// <summary>Native accepted-history tolerances and step policy. Compact tolerances also constrain the native maximum safe step when history compaction is disabled.</summary>
+public sealed record LtraHistoryControls(double BreakpointRelativeTolerance=1,double BreakpointAbsoluteTolerance=1,
+    double CompactRelativeTolerance=1e-3,double CompactAbsoluteTolerance=1e-12,bool StepLimit=true,bool TruncDontCut=false);
+/// <summary>Two differential ports P/N and P2/N2 with independent common potentials. Configured positive-L transient uses operating-point-initialized history.</summary>
+public sealed record Ltra(string Id,int P,int N,int P2,int N2,LtraModel Model):Element(Id,P,N)
+{
+    /// <summary>Optional native history settings; omission selects documented native defaults. The electrical model and original constructor remain unchanged.</summary>
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public LtraHistoryControls? HistoryControls { get; init; }
+}
 /// <summary>Positive resistance in ohms; validated by the engine before assembly.</summary>
 public sealed record Resistor(string Id, int P, int N, double Ohms) : Element(Id, P, N);
 /// <summary>Positive capacitance in farads, with charge defined by P-to-N voltage.</summary>

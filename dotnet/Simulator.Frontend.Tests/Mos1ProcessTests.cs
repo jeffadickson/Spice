@@ -9,6 +9,34 @@ public sealed class Mos1ProcessTests
     private static BridgeResult Prepare(string model,string instance="L=2u W=6u",string family="NMOS",int level=1) =>
         OperatingPointSelection.Select(DeckParser.Parse($"Process\nVd d 0 1\nVg g 0 2\nM1 d g 0 0 mm {instance}\n.model mm {family}(LEVEL={level} {model})\n.end\n",collectDeclarations:true)).Prepared;
 
+    [Theory][InlineData("NMOS",.8,48e-6,.30,.55,.9e-6,18e-6,.00096)][InlineData("PMOS",-.8,21e-6,.45,.61,1e-6,36e-6,.000756)]
+    public void Original_line_driver_zero_junction_densities_retain_channel_body_and_oxide_physics(string family,double threshold,double kp,double gamma,double phi,double length,double width,double beta)
+    {
+        var result=Prepare(FormattableString.Invariant($"VTO={threshold:R} KP={kp:R} GAMMA={gamma:R} PHI={phi:R} LAMBDA=0 CGSO=0 CGDO=0 CJ=0 CJSW=0 TOX=18000N LD=0"),instance:FormattableString.Invariant($"L={length:R} W={width:R}"),family:family);
+        Assert.True(result.Success,string.Join(',',result.Diagnostics.Select(d=>d.Code)));
+        var channel=Assert.Single(result.Request!.Circuit.Elements.OfType<Mos1Channel>()).Model;
+        Assert.Equal(threshold,channel.ThresholdVolts);Assert.Equal(beta,channel.BetaAmpsPerVoltSquared,14);
+        Assert.Equal(gamma,channel.BodyEffectSqrtVolts);Assert.Equal(phi,channel.SurfacePotentialVolts);
+        Assert.InRange(Math.Abs(channel.OxideFarads-(3.9*8.854214871e-12/18e-6)*width*length),0,1e-32);
+        var body=Assert.Single(result.Request.Circuit.Elements.OfType<SpiceDiode>());
+        Assert.Equal(1e-14,body.Model.SaturationAmps);Assert.Equal(0,body.Model.JunctionFarads);
+        Assert.Empty(result.Request.Circuit.Elements.OfType<Capacitor>());
+    }
+    [Fact]
+    public void Zero_densities_preserve_explicit_bulk_and_overlap_charge_companions()
+    {
+        var result=OperatingPointSelection.Select(DeckParser.Parse("Bulk charge\nVd d 0 1\nVg g 0 2\nVs s 0 0\nVb b 0 -.2\nM1 d g s b mm L=2u W=6u\n.model mm nmos(CJ=0 CJSW=0 CBD=2p CBS=3p CGSO=2e-7 CGDO=3e-7 TOX=10n)\n.end\n",collectDeclarations:true)).Prepared;
+        Assert.True(result.Success,string.Join(',',result.Diagnostics.Select(d=>d.Code)));
+        Assert.Equal(new[]{2e-12,3e-12},result.Request!.Circuit.Elements.OfType<SpiceDiode>().Select(d=>d.Model.JunctionFarads).Order().ToArray());
+        var capacitances=result.Request.Circuit.Elements.OfType<Capacitor>().Select(c=>c.Farads).Order().ToArray();
+        Assert.Equal(2,capacitances.Length);
+        Assert.InRange(Math.Abs(capacitances[0]-1.2e-12),0,1e-27);Assert.InRange(Math.Abs(capacitances[1]-1.8e-12),0,1e-27);
+        Assert.True(Assert.Single(result.Request.Circuit.Elements.OfType<Mos1Channel>()).Model.OxideFarads>0);
+    }
+    [Theory][InlineData("CJ=1p")][InlineData("CJSW=1p")][InlineData("CJ=-1p")][InlineData("CJSW=-1p")]
+    [InlineData("CJ=0 CJ=0")][InlineData("CJSW=0 CJSW=0")][InlineData("CJ=1e999")]
+    public void Unimplemented_area_and_sidewall_density_profiles_are_refused_atomically(string terms)
+    {var result=Prepare("VTO=.7 KP=20u "+terms);Assert.False(result.Success);Assert.Null(result.Request);}
     [Fact]
     public void MobilityControlsMissingKpButNeverOverridesExplicitKp()
     {

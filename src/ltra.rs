@@ -4,8 +4,50 @@ use crate::error::{SimError, SimResult};
 use num_complex::Complex64 as C;
 use serde::{Deserialize, Serialize};
 
+/// Native accepted-history controls, distinct from the electrical R/L/C law.
+/// Compact tolerances also constrain impulse-response steps when compaction is off.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryControls {
+    pub breakpoint_relative_tolerance: f64,
+    pub breakpoint_absolute_tolerance: f64,
+    pub compact_relative_tolerance: f64,
+    pub compact_absolute_tolerance: f64,
+    pub step_limit: bool,
+    pub trunc_dont_cut: bool,
+}
+impl Default for HistoryControls {
+    fn default() -> Self {
+        Self {
+            breakpoint_relative_tolerance: 1.,
+            breakpoint_absolute_tolerance: 1.,
+            compact_relative_tolerance: 1e-3,
+            compact_absolute_tolerance: 1e-12,
+            step_limit: true,
+            trunc_dont_cut: false,
+        }
+    }
+}
+impl HistoryControls {
+    /// Validate finite nonnegative control bounds; profile admission is separate.
+    pub fn validate(&self) -> SimResult<()> {
+        if [
+            self.breakpoint_relative_tolerance,
+            self.breakpoint_absolute_tolerance,
+            self.compact_relative_tolerance,
+            self.compact_absolute_tolerance,
+        ]
+        .iter()
+        .any(|x| !x.is_finite() || *x < 0.)
+        {
+            return Err(SimError::invalid("invalid LTRA history controls"));
+        }
+        Ok(())
+    }
+}
+
 /// Per-unit-length series resistance/inductance and shunt capacitance; G=0.
-/// Positive R avoids the lossless DC singular limit. Transient history is absent.
+/// Positive R avoids the lossless DC singular limit. Native transient history is owned separately.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Model {

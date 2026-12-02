@@ -1,0 +1,36 @@
+[DOCUMENT]
+TITLE: Bounded Intel short-restart recovery
+
+[REQUIREMENT]
+UID: INTEL-SHORT-RESTART-001
+STATUS: Draft
+TITLE: Recover clamped-port GPU breakdown without changing physical acceptance
+STATEMENT: >>>
+After the existing full-basis Householder and pipelined GPU formulations reject
+numerical candidates, the Intel provider may attempt one Householder formulation
+with Krylov restart dimension min(n,2), beginning from the original physical RHS.
+Each formulation shall have at most one initial solve and three residual
+corrections. All original matrix rows shall satisfy the unchanged physical
+componentwise backward-error acceptance before any output is published.
+Admission, allocation and OpenCL API failures shall not enable numerical
+recovery. No CPU solver, discarded coefficient, nonzero CPU solution or relaxed
+physical gate shall be introduced. Existing exact homogeneous-zero implications
+shall remain unchanged.
+<<<
+COMMENT: >>>
+Inferred draft contract for a bounded experimental recovery, not qualification
+of general finite matrices or arbitrary tiny/large RHS norms.
+Implementation: native/intel-opencl/solver.cpp.
+Verification: native/intel-opencl/tests/gpu_regression.cpp and
+native/intel-opencl/tests/homogeneous_zero.cpp; tests/ltra_history.rs actual Intel
+clamped-port analytical transient; scripts/Test-IntelCircuits.ps1 and
+scripts/Run-ParallelProbe.ps1 -Probe Intel.
+Captured original A/b and source-correspondence records:
+E:/Artifacts/Spice-ltra-transient-20261202T071718Z/intel-tiny-rhs-system.json.
+Native old/new, stage traces, bounded scale/randomized seed2026120203,
+malformed/singular outcomes and LLVM coverage artifacts:
+E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z.
+Exploratory uniform scale1e-250 fails the pinned solver: norm underflow is an
+unresolved limit. Windows Intel UHD630 driver31.0.101.2141 only; no Linux,
+other-device, performance or universal convergence claim.
+<<<

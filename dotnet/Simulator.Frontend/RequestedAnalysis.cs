@@ -159,8 +159,16 @@ public static partial class RequestedAnalysis
   if(baseRequest.Circuit.Elements.Any(e=>e is BsimSoiFdReference) &&
       control.Directives.FirstOrDefault(d=>d.Analysis.Kind is not ("op" or "dc")) is {} dynamicFd)
     return Fail("unsupported_bsim_soi_fd_dynamic",dynamicFd.Analysis.Range);
-  if(baseRequest.Circuit.Elements.Any(e=>e is Ltra) && control.Directives.FirstOrDefault(d=>d.Analysis.Kind=="tran") is {} lineTransient)
+  if(baseRequest.Circuit.Elements.OfType<Ltra>().Any(e=>e.Model.Inductance<=0) && control.Directives.FirstOrDefault(d=>d.Analysis.Kind=="tran") is {} lineTransient)
     return Fail("unsupported_ltra_transient_history",lineTransient.Analysis.Range);
+  if(hasTransient&&baseRequest.Circuit.Elements.Any(e=>e is Ltra)){
+   // Native LTRA uses fixed CKT tolerance defaults in this bounded profile.
+   // A global tolerance card cannot be represented solely by changing local
+   // Newton/LTE settings while silently retaining different kernel event guards.
+   var nativeTolerance=catalog.Cards.FirstOrDefault(c=>c.TransientAbstolOption!=null||c.TransientVntolOption!=null||
+       c.TimeintOptions.Any(o=>o.Name?.ToLowerInvariant() is "abstol" or "reltol"));
+   if(nativeTolerance!=null)return Fail("unsupported_ltra_native_numerical_controls",nativeTolerance.Range);
+  }
   // Native let may overwrite an existing root result vector by its bare node
   // name. Do not hide observable replacement as a local reporting declaration.
   var rootNames=prepared.RootNodes.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -296,6 +304,9 @@ public static partial class RequestedAnalysis
       requests.Add(baseRequest with{CaseId=id,Circuit=acCircuit,Analysis=new Ac(coordinates.ToArray(),prepared.AcSources.ToArray())});break;
      case "tran":
       unit="s";
+      // Distributed initial state is only defined by the actual DC operating point.
+      if(baseRequest.Circuit.Elements.Any(e=>e is Ltra)&&(usesUic||!catalog.InitialConditions.IsEmpty))
+       throw new PreparationFailure("unsupported_ltra_initial_state",card.Range);
       if(!card.Names.IsEmpty&&!usesUic)throw new PreparationFailure("unsupported_transient_uic",card.Range);
       outputStart=values.Length>2?values[2]:0;
       if(outputStart<0||outputStart>values[1])throw new PreparationFailure("invalid_transient_start",card.Range);

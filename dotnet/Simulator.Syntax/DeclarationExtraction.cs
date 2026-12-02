@@ -324,7 +324,10 @@ internal sealed class DeclarationExtraction
                     model.identifier(0).GetText().ToLowerInvariant(),[],model.assignment().Select(Parameter)
                     .Concat(model.modelVersionAssignment().Select(v=>new ParameterSyntax(v.identifier().GetText(),Capture(v.identifier()),
                         Capture(v.NUMBER(0).Symbol.StartIndex,v.NUMBER(1).Symbol.StopIndex),Range(v))))
-                    .OrderBy(p=>p.Range.Start).ToImmutableArray(),Range(model)){HasOpaqueModelTerms=model.value().Length>0||model.call().Length>0||model.identifier().Length>1});
+                    .OrderBy(p=>p.Range.Start).ToImmutableArray(),Range(model)){
+                        HasOpaqueModelTerms=model.value().Length>0||model.call().Length>0||model.identifier().Length>1,
+                        ModelFlags=model.value().Select(Capture).ToImmutableArray(),
+                        HasNonFlagModelTerms=model.call().Length>0||model.identifier().Length>1});
                 break;
             case SpiceParser.ParamCardContext param:
                 parameters.AddRange(param.assignment().Select(p=>new ScopedParameter(scope,"param_card",Parameter(p))));

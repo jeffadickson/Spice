@@ -6,10 +6,38 @@ UID: NEWTON-MEYER-COMPANION-001
 STATUS: Draft
 TITLE: Retain intrinsic displacement units, terminal signs and accepted history
 STATEMENT: >>>
-For the qualified off-channel deep-accumulation MOS1 subset, backward-Euler assembly shall add gate-to-bulk displacement Cox times the accepted-to-trial differential-voltage change divided by elapsed seconds, with equal and opposite gate/bulk currents and the corresponding symmetric Cox/h terminal-pair Jacobian. Absolute common-mode movement and channel polarity shall not replace the differential voltage law. Zero oxide or absent dynamic history shall not introduce intrinsic displacement; stationary charged history shall retain its dynamic conductance despite zero displacement. On the qualified off-channel depletion path with linear Cgb, endpoint-mean displacement shall agree with the independently integrated capacitance law. Invalid history/step inputs shall refuse without changing committed history. These checks shall not describe the general quasi-Newton derivative as an exact nonlinear charge derivative.
+For the qualified off-channel deep-accumulation MOS1 subset, backward-Euler assembly shall add gate-to-bulk displacement Cox times the accepted-to-trial differential-voltage change divided by elapsed seconds, with equal and opposite gate/bulk currents and the corresponding symmetric Cox/h terminal-pair Jacobian. Absolute common-mode movement and channel polarity shall not replace the differential voltage law. Zero oxide or absent dynamic history shall not introduce intrinsic displacement; stationary charged history shall retain its dynamic conductance despite zero displacement. On the qualified off-channel depletion path with linear Cgb, endpoint-mean displacement shall agree with the independently integrated capacitance law. Invalid history/step inputs shall refuse without changing committed history. An exact Jacobian of this companion law shall not be described as a globally integrable nonlinear charge law.
 <<<
 COMMENT: >>>
 Verification: meyer_companion_contracts.rs checks the public backward-Euler assembly on separate NMOS/PMOS profiles, every entry of the constant-capacitance four-terminal Jacobian, body/common-mode movement, zero oxide, stationary history, static controls, malformed history/step inputs and64Proptest profiles, seed2026112913. A public transient request carries an explicitly derived physical initial current, checks every state/source signal and separately identifies the channel-conduction observable. This is bounded verification of the existing Meyer branch-displacement contract, not a globally integrable charge/energy model or new corpus-deck implementation. Broader regimes and native-reference coverage are recorded separately in the execution evidence.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SEMI-MOS1-MEYER-001
+
+[REQUIREMENT]
+UID: NEWTON-MEYER-COMPANION-002
+STATUS: Draft
+TITLE: Differentiate trial capacitance at intrinsic branch activation
+STATEMENT: >>>
+The Newton Jacobian of the endpoint-mean Meyer displacement companion shall
+include one half of branch voltage change divided by the companion time step,
+multiplied by each trial capacitance terminal derivative. Accepted capacitance
+shall remain immutable history. GS/GD/GB branch currents shall retain equal and
+opposite gate/terminal signs and D/G/S/B derivative ordering, including polarity,
+source/drain reversal and body-threshold continuation. At piecewise activation
+boundaries the selected directional derivative shall be documented. Existing
+capacitance values, residual law and numerical acceptance bounds shall remain
+unchanged. Invalid or unrepresentable derivatives shall refuse.
+<<<
+COMMENT: >>>
+Implementation: src/mos1.rs MeyerLinearization/meyer_linearize and src/newton.rs
+dynamic companion assembly. Verification: tests/meyer_jacobian.rs analytical
+and finite-difference checks including 96 reproducible Proptest cases with seed
+2026120207; tests/meyer_activation.rs captures the original depletion/inversion
+line-search barrier without a transmission model. The exact original line
+request regression is tests/ltra_history.rs; original agreement requires the
+separate unchanged corpus/oracle qualification, not merely this solver test.
 <<<
 RELATIONS:
 - TYPE: Parent

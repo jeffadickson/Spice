@@ -25,7 +25,75 @@ pub struct Mos1Linearization {
     pub current_amps: f64,
     pub partials_siemens: [f64; 4],
 }
+/// Existing Meyer branch capacitances and their local terminal derivatives.
+/// Rows are GS, GD, GB; derivative columns are drain, gate, source, bulk.
+#[derive(Debug, Clone, Copy)]
+pub struct MeyerLinearization {
+    /// Physical capacitances in farads, identical to `Mos1Model::meyer`.
+    pub capacitances_farads: [f64; 3],
+    /// Exact piecewise capacitance slopes in farads per volt.
+    pub partials_farads_per_volt: [[f64; 4]; 3],
+}
 impl Mos1Model {
+    /// Differentiate the bounded Meyer law without altering its physical values.
+    /// At inversion activation x=-phi/2 choose the inversion-side derivative.
+    /// At x=0 choose the depletion side; at the 25mV floor choose the upper
+    /// side. Saturation and source reversal follow `meyer`'s branch choices.
+    /// This local derivative does not assert a globally integrable charge law.
+    pub fn meyer_linearize(self, volts: [f64; 4]) -> SimResult<MeyerLinearization> {
+        let caps = self.meyer(volts)?;
+        let mut result = MeyerLinearization {
+            capacitances_farads: caps,
+            partials_farads_per_volt: [[0.; 4]; 3],
+        };
+        if self.oxide_farads == 0. { return Ok(result); }
+        if volts.iter().any(|v| !v.is_finite()) {
+            return Err(SimError::invalid("nonfinite Meyer terminal voltage"));
+        }
+        let [d,g,s,b] = volts;
+        let p = if self.p_channel {-1.} else {1.};
+        let reverse = p*(d-s)<0.;
+        let (source, drain) = if reverse {(0,2)} else {(2,0)};
+        let phi = self.surface_potential_volts;
+        let (root, slope) = self.body_root(p*(b-volts[source]))?;
+        let gamma_slope = self.body_effect_sqrt_volts*slope;
+        let x = p*(g-volts[source]) - (p*self.threshold_volts
+            + self.body_effect_sqrt_volts*(root-phi.sqrt()));
+        let y = (d-s).abs();
+        let mut dx = [0.;4];
+        dx[1] = p;
+        dx[3] = p*gamma_slope;
+        dx[source] = -p*(1.+gamma_slope);
+        let mut dy = [0.;4]; dy[drain]=p; dy[source]=-p;
+        let bulk = (-x/phi).clamp(0.,1.);
+        let inversion = (1.-2.*bulk).max(0.)*(2./3.);
+        // Scale by Cox before constants: 1/phi can overflow when Cox/phi
+        // and the physical derivative are still representable.
+        let bulk_x = if x > -phi && x <= 0. {-self.oxide_farads/phi} else {0.};
+        let inv_x = if x >= -phi/2. && x <= 0. {(self.oxide_farads/phi)*(4./3.)} else {0.};
+        let sat = x.max(0.025);
+        let (fs,fd,fs_r,fd_r) = if y>=sat {(1.,0.,0.,0.)} else {
+            let r=y/sat; let u=2.-r;
+            (1.-((1.-r)/u).powi(2),1.-(1./u).powi(2),2.*(1.-r)/u.powi(3),-2./u.powi(3))
+        };
+        for terminal in 0..4 {
+            // d(y/sat)=(dy-r*dsat)/sat. Apply the capacitance scale
+            // before division to avoid an unnecessary huge ratio derivative.
+            let r_x = if y<sat && x>=0.025 {y/sat} else {0.};
+            let partition_scale = if y<sat {self.oxide_farads*inversion/sat} else {0.};
+            let partition = partition_scale*(dy[terminal]-r_x*dx[terminal]);
+            result.partials_farads_per_volt[0][terminal] = inv_x*fs*dx[terminal]+fs_r*partition;
+            result.partials_farads_per_volt[1][terminal] = inv_x*fd*dx[terminal]+fd_r*partition;
+            result.partials_farads_per_volt[2][terminal] = bulk_x*dx[terminal];
+        }
+        if reverse {result.partials_farads_per_volt.swap(0,1);}
+        if !x.is_finite() || !y.is_finite() || !gamma_slope.is_finite()
+            || caps.iter().any(|v| !v.is_finite())
+            || result.partials_farads_per_volt.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(SimError::invalid("nonfinite Meyer capacitance derivative"));
+        }
+        Ok(result)
+    }
     // SPICE continues sqrt(phi-Vbs) linearly for forward body bias, clamping
     // the continuation at zero. Return the exact negative slope with respect
     // to Vbs for Newton; the historical AC convention is handled separately.

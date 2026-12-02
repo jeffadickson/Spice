@@ -1,4 +1,4 @@
-# Uniform LTRA DC/AC and future accepted-history integration
+# Uniform LTRA DC/AC and accepted-history transient integration
 
 A generated O header binds four ordered terminals P,N,P2,N2 and a typed LTRA
 model. R>0,C>0,L>=0,LEN>0,G=0 is the admitted subset. Per-unit-length coefficients
@@ -12,11 +12,17 @@ z=LEN*sqrt((R+jwL)*jwC). A small-z sixth-order expansion avoids cancellation;
 decaying exponentials avoid hyperbolic overflow for long lines. Nonfinite
 coefficients refuse. Existing sparse selected providers solve the complete matrix.
 
-No lumped ladder or foreign solver is introduced. Dynamic admission explicitly
-refuses at generated requested-analysis preparation and every native time-domain
-entry point, including public physical audits. DC/AC are a capability milestone,
-not original TRAN-deck execution/agreement gains. Retained original baseline is
-20agree/29execute of50 until fresh complete requested-analysis evidence changes it.
+No lumped ladder or foreign solver is introduced. Configured OP-initialized
+positive-L transient now uses an explicitly selected trusted ABI3 model host;
+legacy/history-free entry points and public audits without accepted history
+remain refused. Seven bounded positive history fixtures, including actual Intel
+TR source-current checks, pass. The original adaptive LTRA request still exhausts
+its logical history budget; the delayed-knot model limitation is recorded below.
+No original TRAN gain is claimed. The last full50 checkpoint retained20agree/
+29execute; a fresh cohort gate is required before carrying those results forward.
+
+The following DC/AC assessment and evidence sections retain the historical
+checkpoint scope; the later execution sections describe the current extension.
 
 ## Reuse assessment
 
@@ -96,7 +102,7 @@ original-deck gain. Full frozen50 replay completed in548.4621329s:20agree(all re
 
 Documentation gate: StrictDoc0.30.4 parses183root documents,792unique IDs and457resolved parents. The native history requirements file outside docs is separately parsed by the same SDReader and excluded from those root counts. Sphinx9.1.0 builds engineering/API HTML with warnings as errors. These are grammar/documentation checks, not behavioral requirement closure.
 
-Future history acceptance must include a genuinely biased5V DC line with zero differential-port current and independently shifted common modes, preserving that state without a launch or charge jump. The zero-initial-state matched-line oracle diagnostics and arbitrary-history ownership tests do not establish this biased-state behavior. Route native future delayed-corner hints in addition to source corners; the original15.9ns source edge and approximately16.94ns line delay require distinct events. Preserve actual model controls and trusted module path/hash in requested-job provenance. For TR companions, reconstruct old line current from accepted history rather than evaluating the new trial conductance at the old state.
+Future history acceptance must include a genuinely biased5V DC line with zero differential-port current and independently shifted common modes, preserving that state without a launch or charge jump. The zero-initial-state matched-line oracle diagnostics and arbitrary-history ownership tests do not establish this biased-state behavior. Route native future delayed-corner hints in addition to source corners; the original15.9ns source edge and approximately1.04ns line delay (arrival near16.94ns) require distinct events. Preserve actual model controls and trusted module path/hash in requested-job provenance. For TR companions, reconstruct old line current from accepted history rather than evaluating the new trial conductance at the old state.
 
 Fresh final review-fixed library regression:64/64passed with intel-opencl enabled,0failed/ignored; final-library.log retains the executed result.
 
@@ -171,7 +177,7 @@ Fresh final review-fixed library regression:64/64passed with intel-opencl enable
 - [ ] RED: independently balanced BE/TR capacitor-plus-line witness. If line current law is I(t)=Gtrial*V(t)+k(t), set current RHS to rawRHS-k(t). For TR set old RHS to rawOldRHS-Iaccepted+Gtrial*Vold, so the existing old conduction residual equals the ACTUAL accepted line current. Reusing the new trial history offset for the old endpoint is incorrect.
 - [ ] Attach LineSession/LineHistory only to configured profiles with lines; preserve old no-line stepper/cache path. Model-only native coefficients are immutable during each Newton solve; selected LU/Faer/Intel remains the global solve provider. Include line contributions in raw residual gates.
 - [ ] Before trial solve, combine source/authored/native delayed events and native safe maximum step. Clip to earliest event >time; if evaluating a candidate discovers an internal event, discard/retry at that event without acceptance. Explicit accepted grids that omit a required interior event or exceed the native safe cap must refuse rather than silently change the requested grid.
-- [ ] Preserve source corner and delayed line corner separately, including the original15.9ns edge and approximately16.94ns propagation delay. Test multiple lines/event coincidences, adjacent representable times, startup and exactly-at-delay endpoints.
+- [ ] Preserve source corner and delayed line corner separately, including the original15.9ns edge and approximately1.04ns propagation delay (arrival near16.94ns). Test multiple lines/event coincidences, adjacent representable times, startup and exactly-at-delay endpoints.
 - [ ] Mark lines as dynamic even when compiled local Q is zero: memoryless_output must be false, and startup/restart policy must not infer no storage from Q alone.
 - [ ] RED: voltage-clamped line ends have identical coarse/fine node voltages but different reconstructed I1/I2. Add line-current error using existing current_absolute/current_relative budgets. Use conservative normalized current difference (divisor1) unless a justified interpolation/error order is established; do not invent a Richardson order for the native convolution history.
 - [ ] Count retained hidden time+six-value line records and accepted midpoints in the existing logical retained-scalar budget, including temporary forks as appropriate. This is a request resource budget, not a general process/RAM cap.
@@ -200,7 +206,7 @@ Fresh final review-fixed library regression:64/64passed with intel-opencl enable
 
 - [ ] Native module tests: biased equilibrium, matched LC analytical delay, full RLC stock reference, native-grid and independent integration-grid comparisons with all requested input/output/source-current channels. Keep coarse-grid corner mismatches as failures; do not weaken bounds or replace the original input.
 - [ ] Runtime tests: LU/Faer authored line+capacitor+MOS configured circuits, direct BE/TR convention witnesses, prefix rejection/current-LTE/event tests and typed negative API profiles. Actual Intel routine gate and low-level FP64 probe plus authored line runtime comparison are separate mandatory numerical checkpoints.
-- [ ] Run originals tests/transmission/ltra1_1_line.cir and ltra2_2_line.cir (verify actual frozen manifest spelling before execution) through Run-RequestedCorpus with explicit rebuilt engine. Compare ALL requested TRAN maps against pinned stock ngspice at unchanged bounds. RSpice's selected strict0-mismatch diagnostic for both is encouraging evidence, not product agreement or source permission.
+- [ ] Run originals tests/transmission/ltra1_1_line.cir and ltra2_2_line.cir (verify actual frozen manifest spelling before execution) through Run-RequestedCorpus with explicit rebuilt engine. Compare ALL requested TRAN maps against pinned stock ngspice at unchanged bounds. The RSpice harness uses a different per-row validation contract: LTRA1 injects the native reference grid (locked_grid), while LTRA2 uses explicit measure gates. A strict CLI flag and zero reported mismatches do not establish ordinary full pointwise stock agreement, product agreement, or source permission.
 - [ ] Collect fresh owned line/controller/audit Rust coverage (line/branch limitations explicit), managed line/branch coverage, native ABI2 provider coverage and selected causal native/managed mutants. Freeze exact sources, seeds, tests, function spans, module hashes and reproducible commands; keep ordinary and mutant cache ownership separate.
 - [ ] Re-run all frozen50, preserving20 prior agreements and reporting execution versus agreement independently. Request read-only simulated review, address findings, rerun affected checks, parse StrictDoc/build Sphinx and commit the coherent verified transient slice. No general push/CI authorization is inferred.
 - [ ] Only after actual LTRA original agreement, consider independent TXL/Y generated binding and length-spelling adaptation with original stock comparisons. Two TXL diagnostics currently differ from ngspice; do not claim alias parity. CPL coupled matrices remain a separate implementation.
@@ -211,4 +217,70 @@ The full ngspice solution already executes these original decks, but the user's 
 
 A small Dafny candidate was considered: monotonic accepted-prefix append and rejected-trial noninterference. Rust's immutable prefix API directly expresses that ownership boundary; introducing generated C# into the Rust hot path would not fit this architecture. No Dafny proof is selected or claimed. Keep executable rollback/property/fault tests; a later independent C# helper trial may separately prove a bounded cursor property if it supplies concrete value.
 
-No original gain, requirement closure, distributed energy guarantee, broad branch/mutation coverage, Linux support or performance improvement is inferred from this plan. Implementation resumes when parent releases the committed checkpoint freeze.
+No original gain, requirement closure, distributed energy guarantee, broad branch/mutation coverage, Linux support or performance improvement is inferred from this plan.
+
+## Phase2 execution checkpoint, 2026-12-02
+
+ABI2, typed controls/provenance, immutable history Schur companions, adaptive
+current error, representable native-step caps and history-aware terminal audits
+are implemented. Five qualified native-host runtime fixtures passed, covering
+biased independent commons, source override, BE/TR delayed ramp, adaptive
+midpoint publication and a binding non-dyadic native step limit. Distributed
+energy remains NotChecked. These are authored checks, not original gains.
+
+The first unchanged original-two run exposed unsupported MOS1 CJ/CJSW. Bounded
+finite exact-zero density admission now prepares both originals while nonzero
+density remains refused. The next unchanged original-two run prepared both but
+failed Newton line search near NMOS gate 0.525V (VTO-PHI/2), at time
+1.5920999948714763e-8s. Its complete raw/provenance record is retained under
+E:/Artifacts/Spice-ltra-transient-20261202T071718Z/original-two-recovery.
+
+A MOS-only regression reproduced that activation failure. The companion
+previously omitted the trial-capacitance derivative. The exact local derivative
+now preserves the physical capacitances and companion residual while adding
+0.5*deltaV/h*dCtrial/dV to the Jacobian; accepted capacitance is held fixed.
+The activation regression and five derivative checks passed, including 96
+seeded Proptest cases. NEWTON-MEYER-COMPANION-002 records the contract. Final focused runtime coverage, selected mutations, client and actual Intel gates passed; see evidence/ltra-transient-checkpoint-20261202.json for their exact scope and limitations. Complete unchanged original/oracle agreement remains open.
+
+## ABI3 and actual adaptive-grid limitation
+
+The ABI3 host retains two exact accepted-prefix caches and loads each candidate
+into a deep clone. Full stateless replay remains a same-DLL reference. Native
+proofs checked17408 bitwise/status comparisons and17408 allocation identities;
+requested native capacities, simultaneous prefix construction/candidate peak,
+Rust accepted frames and temporary replay slice count against the logical
+request scalar budget. Handles are serialized and destroyed before DLL unload.
+These are bounded cache/lifecycle checks, not original-deck agreement.
+
+The uncached original-request execution was censored after1244.486s wall time,
+1232.719CPU seconds, without a complete result; no speed ratio follows. The
+cached full47ns request reached18.864125ns then exhausted the unchanged logical
+history budget after471.82s. Adding conservative known source-corner first
+arrivals (each source corner plus each physical line delay) fixed an explicit
+scheduler gap, with clip/restart/grid-refusal checks, but a second unchanged
+full request still exhausted its budget at18.850863ns after482.23s. Neither run
+earns an original gain. Arbitrary cascaded paths/reflection scheduling is not
+claimed by this conservative first-arrival rule.
+
+Test-only replay of actual accepted prefixes ruled out several hypotheses at
+17.2ns: held-voltage right-limit current approaches stored current within
+2.43e-17A; constant, actual-slope and fixed1mV collinear segment subdivision
+changes native current by at most6.94e-18A; the independent scalar output-cap
+TR equation agrees with the prepared global Newton solve within4.44e-16V.
+Those finite checks do not establish global smoothness.
+
+A minimized actual-prefix counterexample does show a17.5367386524uA native
+current jump across four-ULP neighbors of17.199939759667506ns, with all four
+terminal voltages held fixed. This time equals historical knot
+16.1631575375977ns plus the physical delay1.0367822220698038ns. Cached and
+stateless full replay agree bitwise on the raw matrix/RHS witnesses. This
+isolates a reused-kernel/history-knot conditioning or discretization limitation,
+not a cache or ordinary global TR row discrepancy. Investigate the pinned
+auxIndex/h2/h3/interpolation transition before another full run; blindly adding
+every accepted midpoint as a future event risks recursive event growth.
+
+The stock-vs-product17.5ns shortened-stop comparisons remain diagnostic and
+fail the unchanged cohort voltage bounds. Independent native max-step/tolerance
+refinements reduce but do not remove the discrepancy. RSpice's LTRA1 locked
+reference grid and LTRA2 measure-gate contracts are different evidence; their
+reported zeros cannot count as full ordinary pointwise stock agreement.

@@ -15,6 +15,7 @@ pub mod bsim330;
 pub mod bsim482;
 pub mod vbic;
 pub mod ltra;
+pub(crate) mod ltra_history;
 pub mod campaign;
 pub mod charge;
 pub mod circuit;

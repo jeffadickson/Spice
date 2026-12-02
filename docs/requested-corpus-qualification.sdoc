@@ -39,10 +39,18 @@ UID: FRONTEND-REQUESTED-CORPUS-003
 STATUS: Implemented
 TITLE: Honest four-stage burndown and immutable source gate
 STATEMENT: >>>
-Reports and SVG shall distinguish syntax acceptance, circuit preparation, actual requested-analysis execution and actual native numerical agreement. Each stage shall retain measured successes, known refusals/failures and unknown/unattempted counts over the same inventory. A final source, assembly, executable, inventory and loaded-resource hash gate shall invalidate stage claims when provenance changes. Scheduled or partial campaigns shall not be reported as completed qualification.
+Reports and SVG shall distinguish syntax acceptance, circuit preparation, actual requested-analysis execution and actual native numerical agreement. Each stage shall retain measured successes, known refusals/failures and unknown/unattempted counts over the same inventory. A final source, assembly, executable, inventory and loaded-resource hash gate shall invalidate stage claims when provenance changes. Initial and final gates shall use the same canonical inventory factory, detecting added paths, removed membership, deletions and changed bytes. Unavailable final enumeration shall preserve completed rows and hashes, publish source_inventory_error, invalidate provenance and return failure without fabricating changed paths. Scheduled or partial campaigns shall not be reported as completed qualification.
 <<<
 COMMENT: >>>
 No whole928-input campaign was run during coordinator implementation. Owned representative inputs verify refusal and agreement distinctions. Bulk artifacts remain outside Git; bounded evidence and commands are recorded in docs/requested-corpus-qualification.md and evidence/requested-corpus-coordinator.json.
+The 2026-12-02 census correction is traced to SourceInventory in RequestedCorpus.cs
+and SourceInventoryCensusTests.cs:8 deterministic cases pass, including partial
+enumeration failures. Focused Coverlet measures26/26 helper lines and2/2 reported
+branches; Stryker kills8/9 executed mutants (output sort reversal survives outside
+the membership/content contract;2256 ignored and784 compile-invalid excluded).
+The public final report path was reviewed statically; the planned fresh cohort
+run supplies end-to-end provenance evidence. These checks are not numerical
+qualification or a continuous filesystem-monitoring guarantee.
 <<<
 RELATIONS:
 - TYPE: Parent

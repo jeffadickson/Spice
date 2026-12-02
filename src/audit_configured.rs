@@ -73,8 +73,17 @@ pub fn configured_step(
     config: &TransientConfig,
     options: AuditOptions,
 ) -> SimResult<AuditReport> {
+    configured_step_with_lines(circuit,previous,state,config,options,None)
+}
+pub(crate) fn configured_step_with_lines(
+    circuit: &Circuit,
+    previous: &Sample,
+    state: &Sample,
+    config: &TransientConfig,
+    options: AuditOptions,
+    line_currents:Option<&[(String,[f64;2])]>,) -> SimResult<AuditReport> {
     options.validate()?;
-    if circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"LTRA transient audit history unavailable"));}
+    if line_currents.is_none()&&circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"LTRA transient audit history unavailable"));}
     config.validate()?;
     validate_state(circuit, &previous.values)?;
     validate_state(circuit, &state.values)?;
@@ -102,7 +111,7 @@ pub fn configured_step(
         });
     }
     if config.method == Method::BackwardEuler {
-        return backward_euler_step(&effective, &previous.values, &state.values, h, options);
+        return backward_euler_step_with_lines(&effective, &previous.values, &state.values, h, options,line_currents);
     }
     if circuit.elements.iter().any(|e| {
         matches!(
@@ -117,7 +126,7 @@ pub fn configured_step(
                 | Element::PspiceSwitch { .. }
         )
     }) {
-        return nonlinear_trapezoidal(circuit, previous, state, config, options);
+        return nonlinear_trapezoidal(circuit, previous, state, config, options,line_currents);
     }
     let mid: Vec<_> = previous
         .values
@@ -156,15 +165,15 @@ pub fn configured_step(
         energy += term;
         scale += term.abs();
     }
-    checks.extend(kcl_checks(
-        &effective, &mid, &currents, options, None, None,
+    checks.extend(kcl_checks_with_lines(
+        &effective, &mid, &currents, options, None, None, line_currents,
     )?);
-    checks.push(Check::measured(
+    if line_currents.is_some(){checks.push(Check::not_checked("trap_energy_balance","J","distributed line stored-energy audit unavailable; KCL and constitutive currents checked"));} else {checks.push(Check::measured(
         "trap_energy_balance",
         energy,
         options.energy_absolute_j + options.relative * scale,
         "J",
-    ));
+    ));}
     Ok(AuditReport { checks })
 }
 
@@ -173,7 +182,7 @@ pub fn configured_step(
 /// their midpoint is incorrect); junction charge uses the independent integral.
 fn nonlinear_trapezoidal(
     circuit: &Circuit, previous: &Sample, state: &Sample,
-    config: &TransientConfig, options: AuditOptions,
+    config: &TransientConfig, options: AuditOptions,line_currents:Option<&[(String,[f64;2])]>,
 ) -> SimResult<AuditReport> {
     if circuit.elements.iter().any(|e| matches!(e,
         Element::Vbic{..}|Element::Bsim482{..}|Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
@@ -213,8 +222,8 @@ fn nonlinear_trapezoidal(
     // is a branch capacitance law, so its displacement uses BOTH actual endpoint
     // voltages/capacitances; evaluating charge at the midpoint halves a change.
     // kcl_checks assembles terminal currents independently, without a Jacobian.
-    checks.extend(kcl_checks(&effective,&state.values,&currents,options,None,
-        Some((&previous.values,h)))?);
+    checks.extend(kcl_checks_with_lines(&effective,&state.values,&currents,options,None,
+        Some((&previous.values,h)),line_currents)?);
     checks.push(Check::not_checked("trap_energy_balance","J","nonlinear stored-energy audit is unavailable; endpoint KCL is checked"));
     Ok(AuditReport{checks})
 }

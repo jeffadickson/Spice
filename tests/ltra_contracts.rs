@@ -51,6 +51,7 @@ fn dc_keeps_two_independent_common_modes() {
                 p2: NodeId(3),
                 n2: NodeId(4),
                 model,
+                history_controls: None,
             },
         ],
     };
@@ -174,6 +175,7 @@ fn authored_rlc_matches_pinned_ngspice_reference() {
                 p2: NodeId(3),
                 n2: NodeId(0),
                 model,
+                history_controls: None,
             },
             Element::Resistor {
                 id: "load".into(),
@@ -190,6 +192,7 @@ fn authored_rlc_matches_pinned_ngspice_reference() {
         (1e8, 0.1391441, -0.0951989),
         (1e9, 0.1916019, -0.0501469),
     ];
+    #[cfg_attr(not(feature = "intel-opencl"), allow(unused_mut))]
     let mut solvers: Vec<Box<dyn circuit_simulator::linalg::LinearSolver>> = vec![
         Box::new(DenseLu),
         Box::new(circuit_simulator::backend_faer::FaerSparseLu),
@@ -292,6 +295,7 @@ fn mixed_nonlinear_bias_preserves_line_ac_admission() {
                 p2: NodeId(2),
                 n2: NodeId(0),
                 model,
+                history_controls: None,
             },
             Element::Diode {
                 id: "d".into(),
@@ -351,6 +355,7 @@ fn ac_line_replacement_preserves_load_below_dc_roundoff() {
                 p2: NodeId(2),
                 n2: NodeId(0),
                 model,
+                history_controls: None,
             },
             Element::Resistor {
                 id: "load".into(),
@@ -410,6 +415,7 @@ fn finite_large_voltage_line_power_avoids_square_overflow() {
                 p2: NodeId(2),
                 n2: NodeId(0),
                 model,
+                history_controls: None,
             },
         ],
     };

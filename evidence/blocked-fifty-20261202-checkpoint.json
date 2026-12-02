@@ -1,0 +1,22 @@
+{
+  "summary": "E:/Artifacts/Spice-ltra-transient-20261202T071718Z/full50-checkpoint-v2/summary.json",
+  "summary_sha256": "1579381a4bb077ee7ae5bcb01cc74266275c2051a4dfff0dfb27b590075b29e8",
+  "state": "completed_with_results",
+  "source_commit": "87a078130494f061e95518836e3aca0a149b4f62",
+  "source_inventory_count": 234,
+  "independent_rehash_mismatches": 0,
+  "provenance_valid": true,
+  "elapsed_seconds": 801.2116842,
+  "total": 50,
+  "agree": 20,
+  "execute": 29,
+  "strict_differences": 9,
+  "preparation_refusals": 17,
+  "execution_failures": 4,
+  "pending": 0,
+  "previous_agreements_retained": 20,
+  "original_line_gains": 0,
+  "remaining": 30,
+  "coverage": "See separate scoped checkpoint; this is finite corpus conformance, not code coverage or full SPICE qualification",
+  "invalid_setup_attempt": "E:/Artifacts/Spice-ltra-transient-20261202T071718Z/full50-checkpoint-setup-error.json"
+}

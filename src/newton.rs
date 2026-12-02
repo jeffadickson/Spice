@@ -130,7 +130,8 @@ pub fn conductance_at_bias_csc(
     stamps.to_csc()
 }
 
-/// Complete dQ/dx at an immutable bias, including nonlinear junction storage.
+/// Local dQ/dx at an immutable bias, including nonlinear junction storage.
+/// Distributed line dispersion is separately assembled in AC/native history.
 pub fn charge_at_bias_csc(
     plan: &CompiledCircuit,
     values: &[f64],
@@ -328,15 +329,37 @@ fn linearize_with_rhs_gmin(
         if let Some((previous, step)) = charge_history.filter(|_| channel.model.oxide_farads != 0.)
         {
             let old = meyer_branches(channel, previous)?;
-            let trial = meyer_branches(channel, values)?;
-            for ((terminal, farads), (_, old_farads)) in trial.into_iter().zip(old) {
-                // Average accepted and trial capacitance across the step. The
-                // incremental conductance is a quasi-Newton approximation.
+            let columns = [channel.p, channel.gate, channel.n, channel.bulk];
+            let trial = channel.model.meyer_linearize(
+                columns.map(|node| voltage(values, node, crate::ids::NodeId(0))),
+            )?;
+            for (branch, (terminal, old_farads)) in old.into_iter().enumerate() {
+                let farads = trial.capacitances_farads[branch];
+                // The accepted capacitance is fixed history. Differentiate both
+                // trial voltage and trial capacitance in the unchanged averaged
+                // companion current; activation boundaries otherwise stall Newton.
                 let conductance = (0.5 * farads + 0.5 * old_farads) / step;
                 let change = voltage(values, channel.gate, terminal)
                     - voltage(previous, channel.gate, terminal);
                 stamp_vector(&mut residual, channel.gate, terminal, conductance * change);
                 crate::compile::stamp_pair(&mut jacobian, channel.gate, terminal, conductance);
+                for (column, derivative) in columns
+                    .iter()
+                    .zip(trial.partials_farads_per_volt[branch])
+                {
+                    if let Some(j) = column.unknown() {
+                        let slope = meyer_capacitance_slope(change, step, derivative);
+                        if !slope.is_finite() {
+                            return Err(SimError::invalid("nonfinite Meyer companion slope"));
+                        }
+                        if let Some(i) = channel.gate.unknown() {
+                            jacobian.add(i, j, slope);
+                        }
+                        if let Some(i) = terminal.unknown() {
+                            jacobian.add(i, j, -slope);
+                        }
+                    }
+                }
             }
         }
     }
@@ -509,6 +532,22 @@ pub(crate) struct CorrectionCounter<'a> {
     pub(crate) calls: std::sync::atomic::AtomicUsize,
 }
 impl LinearSolver for CorrectionCounter<'_> {
+    fn capabilities(&self)->crate::linalg::BackendCapabilities {
+        let mut caps=self.inner.capabilities();
+        caps.prepared_real=false;
+        caps
+    }
+    fn prepare_csc(&self,_:&crate::sparse::CscMatrix)->SimResult<Option<crate::linalg::PreparedSparseReal>> {
+        // Request direct uncached CSC so every actual provider call is counted.
+        Ok(None)
+    }
+    fn solve_csc(&self,matrix:&crate::sparse::CscMatrix,rhs:&[f64])->SimResult<Vec<f64>> {
+        let result=self.inner.solve_csc(matrix,rhs);
+        if !matches!(&result,Err(error) if error.code==ErrorCode::Unsupported) {
+            self.calls.fetch_add(1,std::sync::atomic::Ordering::Relaxed);
+        }
+        result
+    }
     fn name(&self) -> &'static str {
         self.inner.name()
     }
@@ -1755,6 +1794,35 @@ mod november2_contracts {
     }
 }
 
+/// Form half the displacement rate times dC/dV without an avoidable overflow
+/// in the rate alone. Alternate associations also rescue a tiny intermediate
+/// product when the final physical conductance is representable.
+fn meyer_capacitance_slope(change: f64, step: f64, derivative: f64) -> f64 {
+    if change == 0. || derivative == 0. { return 0.; }
+    let product = (0.5 * change) * derivative;
+    let rate = change / step;
+    let derivative_rate = derivative / step;
+    let candidates = [
+        (product / step, (0.5 * change).is_normal() && product.is_normal()),
+        (rate * (0.5 * derivative), rate.is_normal() && (0.5 * derivative).is_normal()),
+        (derivative_rate * (0.5 * change), derivative_rate.is_normal() && (0.5 * change).is_normal()),
+    ];
+    // A subnormal intermediate can discard significant bits before a later
+    // division magnifies it. Prefer a normal-intermediate association.
+    candidates.into_iter().find(|(v, normal)| *normal && v.is_finite())
+        .or_else(|| candidates.into_iter().find(|(v, _)| v.is_finite() && *v != 0.))
+        .map_or(candidates[0].0, |(v, _)| v)
+}
+
+#[cfg(test)]
+mod meyer_scaling_tests {
+    #[test]
+    fn avoids_magnifying_subnormal_intermediate_roundoff() {
+        let actual = super::meyer_capacitance_slope(1e-200, 1e-300, 1e-123);
+        assert!((actual / 5e-24 - 1.).abs() < 1e-15);
+    }
+}
+
 fn meyer_branches(
     m: &crate::compile::CompiledMos1,
     values: &[f64],
@@ -1965,4 +2033,21 @@ mod november18_pending_contracts {
             assert!(damped);
         }
     }
+}
+
+#[cfg(test)]
+mod sparse_counter_contract {
+ use super::*;
+ struct SparseOnly;
+ impl LinearSolver for SparseOnly {
+  fn name(&self)->&'static str {"sparse_only"}
+  fn solve(&self,_:&Matrix,_:&[f64])->SimResult<Vec<f64>> {panic!("dense routing lost selected CSC capability")}
+  fn solve_csc(&self,a:&crate::sparse::CscMatrix,b:&[f64])->SimResult<Vec<f64>> {Ok(vec![b[0]/a.coefficient(0,0)])}
+ }
+ #[test]
+ fn correction_counter_forwards_direct_csc_without_dense_substitution() {
+  let counter=CorrectionCounter{inner:&SparseOnly,calls:std::sync::atomic::AtomicUsize::new(0)};
+  let a=crate::sparse::CscMatrix::new(1,vec![0,1],vec![0],vec![2.]).unwrap();
+  assert_eq!(counter.solve_csc(&a,&[6.]).unwrap(),vec![3.]);assert_eq!(counter.calls.load(std::sync::atomic::Ordering::Relaxed),1);
+ }
 }

@@ -554,12 +554,12 @@ public static class OperatingPointBridge
                     if(!names.Add(call.Header.Name))throw new BridgeFailure("duplicate_element",call.Header.Range);
                     if(selected&&call.Header.Family=="O")
                     {
-                        if(!LtraPreparation.TryBind(catalog,environment,call,out var lineModel))throw new BridgeFailure("unsupported_ltra_profile",call.Header.Range);
+                        if(!LtraPreparation.TryBind(catalog,environment,call,out var lineModel,out var historyControls))throw new BridgeFailure("unsupported_ltra_profile",call.Header.Range);
                         if(elements.Count>=limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
                         var lineId="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
                         var p=Node(call.Ports[0].Actual.Text);var n=Node(call.Ports[1].Actual.Text);var p2=Node(call.Ports[2].Actual.Text);var n2=Node(call.Ports[3].Actual.Text);
                         if(p==n||p2==n2)throw new BridgeFailure("shorted_ltra_port",call.Header.Range);
-                        elements.Add(new Ltra(lineId,p,n,p2,n2,lineModel!));
+                        elements.Add(new Ltra(lineId,p,n,p2,n2,lineModel!){HistoryControls=historyControls});
                         origins.Add(new(lineId,call.Header.Name,path,call.Header.Range));continue;
                     }
                     if(selected&&call.Header.Family=="M")

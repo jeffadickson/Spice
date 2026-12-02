@@ -10,24 +10,41 @@ Newton, time integrator, sparse solver, analysis dispatcher or interpreter.
 The first four rows are contributions to global nodal KCL, not standalone
 zero-residual equations. Only the final two rows are local constitutive equations. R/L/C/G are
 per chosen length unit and length uses the same unit. Only LC/RLC (G=0,
-R>=0,L>0,C>0,length>0) are admitted. Native ABI version is 0x00010000.
+R>=0,L>0,C>0,length>0) are admitted. Native ABI version is exactly 0x00030000;
+ABI1 and ABI2 modules are rejected by the current owner.
 
-Accepted sample zero is the host DC solution at t=0. Every evaluation recreates
-native arrays, replays accepted records with LTRAaccept, evaluates the candidate,
-and frees native state. Accepted records remain immutable. Rejection therefore
-requires no native rollback. Replay is deliberately expensive: every trial replays its entire accepted prefix, and replayed loads also traverse history. Total work can grow cubically across a long run. This is a correctness prototype, not a performance claim.
+Accepted sample zero is the host DC solution at t=0. The explicit native context
+retains two accepted-prefix caches. Every candidate loads a deep independent clone;
+only the caller owns acceptance. The full accepted prefix is compared by binary64
+bits, including all six terminal/current values and time. A matching parent can be
+extended while a midpoint branch is retained separately. Rejected candidates never
+mutate either accepted slot. Shorter or changed prefixes rebuild when necessary.
+No histories or future events are dropped/coalesced. The stateless export remains
+available as an independent same-DLL reference; its full replay remains expensive.
+The favorable cache path avoids replaying every previous load on every trial;
+cache misses can still require full replay. Finite model microbenchmarks do not
+establish whole-deck throughput or original-deck qualification.
 The caller alone appends accepted converged states and handles breakpoints and
 integration error. No runtime integration or original-deck qualification follows
-from these module tests. The returned breakpoint is the minimum observed event
-strictly after the trial, or positive infinity.
+from these module tests. The returned breakpoint is the minimum observed event strictly after the last
+accepted time, including events inside the candidate, or positive infinity.
+`Model::limits()` calls native preprocessing without loading or accepting history;
+it returns the physical delay and safe maximum step before a candidate is chosen.
 
-Native default quadratic interpolation is used by provider.c. The independent C
-proof intentionally uses linear interpolation for an analytical matched LC step.
-REL is fixed to native default 1; coefficient chopping defaults zero. Every
-accepted and candidate gap must be at most the physical propagation delay.
-History compaction is disabled to preserve caller-owned records. The prototype also fixes truncDontCut=true and therefore omits the native maxSafeStep calculation. COMPACTREL/ABS affect that calculation even without global trytocompact; they must be bound and its limit exposed before claiming original control parity. Global trytocompact, other REL values, RC/RG lines, nonzero G, LTE control variants and nondefault interpolation require explicit refusal until additional typed controls and tests exist. Delay limiting
-and future events alone do not establish transient error control.
+ABI3 retains ABI2's80-byte Parameters with REL/ABS breakpoint tolerances,
+COMPACTREL/ABS and u32 STEPLIMIT/truncDontCut flags. Defaults are1/1,
+1e-3/1e-12,true/false. It adds required owned-context and allocation exports.
+Original frontend COMPACTABS=1e-14 remains an explicit distinct configuration.
+Quadratic interpolation is fixed; accepted-history compaction is disabled.
+COMPACTREL/ABS still affect RLC maximum-safe-step preprocessing. The step cap is
+min(delay, maxSafeStep) for default RLC; default LC uses delay. This follows pinned
+ltratrun.c, whose executed STEPLIMIT cap is delay, rather than ltra.c's stale 0.8delay caption.
+Every accepted and candidate gap is checked against the configured returned cap.
 
+The shared ltra_abi.h fixes Parameters/Sample/Trial/Limits/Allocation to80/56/360/16/24 bytes;
+C static assertions, Rust assertions and independent C# layout checks bind them.
+No interpolation, global compaction, RC/RG, G!=0 or distributed initial-state
+profile is introduced. Delay/event limits do not establish integration error control.
 Build from the repository with `native/ltra-host/Build.ps1`, supplying existing
 pinned SourceCheckout and a fresh Output beneath the existing artifact root.
 The build copies source/header notices, records hashes and leaves DLL, proof,
@@ -45,8 +62,12 @@ BSIM model owner. No RSpice source is copied.
 
 Limits: Windows x64 only; native allocations preserve upstream fatal allocation
 semantics (OOM abort is not process isolation). No fault containment guarantee,
-Linux qualification, full transient controller qualification, mutation/fuzz
-campaign or branch/line coverage claim is made by this candidate.
+Linux qualification or complete original transient qualification is claimed.
+Current scoped tests/coverage are recorded in verification-abi3.md; ABI2 evidence
+is historical. A held-voltage actual-prefix diagnostic reproduces a17.5367uA
+native current jump across a delayed historical knot, identical in cached and
+stateless replay. This is an open native-kernel/grid limitation, not hidden by a
+tolerance change or a successful constant-segment test.
 
 ## Independent model-only reference qualification
 
@@ -79,9 +100,34 @@ $output = Join-Path $artifactRoot ('Spice-ltra-model-' + [DateTime]::UtcNow.ToSt
 ```
 
 
-The executable finite checks in `proof.c` are scenario assertions, not formal proof.
-ABI 0x00010000 reports only events strictly after a candidate. It cannot report a
-delayed event already crossed inside that candidate. The product controller must
-not use this ABI for transient admission until an accepted-time event boundary and
-clip/retry tests are implemented under an explicitly updated ABI contract.
+The executable finite checks in proof.c are scenario assertions, not formal proof.
+See verification-abi2.md for this successor's actual tests, coverage and remaining limits.
 
+## ABI3 owned contexts and allocation reporting
+
+Required exports are `spice_ltra_context_create`, `spice_ltra_context_evaluate`,
+`spice_ltra_context_free`, and `spice_ltra_context_allocation`; `abi.h` documents
+the signatures. Create returns NULL for invalid configuration. Each context owns
+its configuration and all sample/history/coefficient/event buffers, retaining no
+caller pointer. Serialize every operation per handle; destroy before unloading
+the owning DLL. Concurrent same-handle calls, stale/foreign handles and concurrent
+free are unsupported. Upstream allocation failure aborts; this is not recoverable
+OOM handling or process isolation. Null free is harmless.
+
+`Allocation` is three u64 fields (24 bytes): `retained_bytes`, `peak_bytes`,
+`retained_samples`. Counts cover Context plus both cached State structures and all
+actual allocated capacities: three coefficient buffers, four instance histories,
+timepoints, owned Sample records, and the entire emitted-event queue. Peak includes
+temporary prefix construction before eviction and candidate clones before release.
+At most three full States are live at wrapper level. Allocator metadata and internal
+realloc transient storage, other process memory and RSS are excluded. Samples sums
+logical record counts in both slots, including duplicated parent prefixes. No RAM
+cap or admission policy is imposed by this native accounting API.
+
+`cache-proof.c` loads the built DLL's real reference/context/allocation exports,
+compares all 45 Stamp doubles bitwise and statuses across finite LC/RLC control,
+branch/rejection/malformed scenarios, and checks actual capacity accounting. Its
+benchmarks time separate reference and cache loops. Physical matched-line histories
+are solved in the test; external oracle and product controller qualification remain
+separate. Coverage, mutation, fuzz and concurrent-misuse qualification are unavailable
+for this new native slice unless separately reported with executed evidence.

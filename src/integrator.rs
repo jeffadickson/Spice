@@ -32,6 +32,9 @@ pub(crate) struct Stepper<'a> {
     pub prepared_factors: usize,
     pub prepared_reuses: usize,
     pub solve_calls: usize,
+    // Only the qualified line-history adapter opts into this recovery. Count
+    // attempts across rejected trials through the caller-owned request cell.
+    absolute_recovery_count: Option<&'a std::cell::Cell<usize>>,
 }
 impl<'a> Stepper<'a> {
     pub fn new(plan: &'a CompiledCircuit, solver: &'a dyn LinearSolver, method: Method) -> Self {
@@ -43,7 +46,12 @@ impl<'a> Stepper<'a> {
             prepared_factors: 0,
             prepared_reuses: 0,
             solve_calls: 0,
+            absolute_recovery_count: None,
         }
+    }
+    pub(crate) fn with_absolute_recovery(mut self,count:&'a std::cell::Cell<usize>)->Self {
+        self.absolute_recovery_count=Some(count);
+        self
     }
     pub fn advance(&mut self, old: &[f64], h: f64, rhs: RhsPair<'_>) -> SimResult<Vec<f64>> {
         let system = crate::linear_dynamic::assemble(
@@ -66,11 +74,25 @@ impl<'a> Stepper<'a> {
             && !self.plan.circuit.elements.iter().any(|e|matches!(e,crate::circuit::Element::Inductor{..}|crate::circuit::Element::MutualInductance{..}));
         let increment=if use_increment{crate::linear_dynamic::increment_rhs(self.plan,self.method,old,rhs.previous,rhs.current)?}else{system.rhs.clone()};
         let b = &increment;
+        let recovery_count=self.absolute_recovery_count;
+        let recovery_solver=self.solver;
         let finish=|delta:Vec<f64>|->SimResult<(Vec<f64>,f64)>{
             verify_csc_solution(matrix,b,&delta)?;
             let values:Vec<_>=if use_increment{old.iter().zip(delta).map(|(before,change)|before+change).collect()}else{delta};
-            let error=verify_csc_solution(matrix,&system.rhs,&values)?;
-            Ok((values,error))
+            match verify_csc_solution(matrix,&system.rhs,&values) {
+                Ok(error)=>Ok((values,error)),
+                Err(original_error) if use_increment&&recovery_count.is_some()=>{
+                    // Near a small nonzero imposed voltage, old+dx can lose
+                    // relative bits although the increment solve is verified.
+                    // Retry the ORIGINAL absolute equations once on the SAME
+                    // provider. Corrupt increments fail the preceding guard;
+                    // every original row and the independent physics still apply.
+                    let count=recovery_count.unwrap();count.set(count.get()+1);
+                    tracing::debug!(step_s=h,reason=%original_error,"line_absolute_equation_recovery");
+                    solve_csc_verified(matrix,&system.rhs,recovery_solver)
+                }
+                Err(error)=>Err(error),
+            }
         };
         self.solve_calls += 1;
         let key = h.to_bits();
@@ -209,3 +231,40 @@ mod cache_contracts {
         assert_eq!(stepper.prepared_reuses, 2);
     }
 }
+
+#[cfg(test)]
+mod line_recovery_contracts {
+ use super::*;
+ struct Corrupt(std::sync::atomic::AtomicUsize);
+ impl LinearSolver for Corrupt {
+  fn name(&self)->&'static str {"corrupt_increment"}
+  fn solve(&self,a:&crate::linalg::Matrix,_:&[f64])->SimResult<Vec<f64>> {self.0.fetch_add(1,std::sync::atomic::Ordering::Relaxed);Ok(vec![0.;a.n])}
+ }
+ #[test]
+ fn corrupt_increment_fails_before_absolute_recovery() {
+  let plan=crate::compile::compile(&crate::netlist::parse("title\nV1 in 0 1\nR1 in out 1000\nC1 out 0 1u\n.end").unwrap()).unwrap();
+  let solver=Corrupt(std::sync::atomic::AtomicUsize::new(0));let recovered=std::cell::Cell::new(0);
+  let mut stepper=Stepper::new(&plan,&solver,Method::BackwardEuler).with_absolute_recovery(&recovered);
+  assert!(stepper.advance(&vec![0.;plan.unknown_count()],1e-3,RhsPair{previous:plan.rhs(),current:plan.rhs()}).is_err());
+  assert_eq!(recovered.get(),0);assert_eq!(solver.0.load(std::sync::atomic::Ordering::Relaxed),1);
+ }
+ struct CorruptRecovery(std::sync::atomic::AtomicUsize);
+ impl LinearSolver for CorruptRecovery {
+  fn name(&self)->&'static str {"corrupt_absolute_recovery"}
+  fn solve(&self,a:&crate::linalg::Matrix,b:&[f64])->SimResult<Vec<f64>> {
+   if self.0.fetch_add(1,std::sync::atomic::Ordering::Relaxed)==0 {crate::backend::DenseLu.solve(a,b)}else{Ok(vec![0.;a.n])}
+  }
+ }
+ #[test]
+ fn corrupt_absolute_recovery_fails_original_equations_once() {
+  let tiny=1.2246467991473532e-16;
+  let plan=crate::compile::compile(&crate::netlist::parse(&format!("title\nV1 in 0 {tiny:.17e}\nR1 in out 1000\nC1 out 0 1u\n.end")).unwrap()).unwrap();
+  let old_v=3.3041946175870094e-6;let old=[old_v,old_v/2.,-old_v/2000.];
+  let bad=CorruptRecovery(std::sync::atomic::AtomicUsize::new(0));let count=std::cell::Cell::new(0);
+  let mut stepper=Stepper::new(&plan,&bad,Method::BackwardEuler).with_absolute_recovery(&count);
+  assert!(stepper.advance(&old,1e-6,RhsPair{previous:plan.rhs(),current:plan.rhs()}).is_err());
+  assert_eq!(count.get(),1);assert_eq!(bad.0.load(std::sync::atomic::Ordering::Relaxed),2);
+  let count=std::cell::Cell::new(0);let mut good=Stepper::new(&plan,&crate::backend::DenseLu,Method::BackwardEuler).with_absolute_recovery(&count);
+  let actual=good.advance(&old,1e-6,RhsPair{previous:plan.rhs(),current:plan.rhs()}).unwrap();
+  assert_eq!(count.get(),1);assert!(actual[0]>0.);assert!((actual[0]-tiny).abs()<=tiny*1e-10);
+ }}

@@ -22,6 +22,8 @@ pub enum Element {
         p2:NodeId,
         n2:NodeId,
         model:crate::ltra::Model,
+        #[serde(default,skip_serializing_if="Option::is_none")]
+        history_controls:Option<crate::ltra::HistoryControls>,
     },
     /// DC-only exact BSIM4, with all internal voltages explicit in local order.
     /// Full-node four-terminal VBIC; base/substrate are physical terminals.
@@ -359,8 +361,9 @@ impl Circuit {
                 }
             }
             match e {
-                Element::Ltra {p2,n2,model,..}=> {
+                Element::Ltra {p2,n2,model,history_controls,..}=> {
                     model.validate()?;
+                    if let Some(controls)=history_controls {controls.validate()?;}
                     if p2==n2||p2.0>=self.nodes.len()||n2.0>=self.nodes.len() {
                         return Err(SimError::invalid("invalid LTRA second port"));
                     }

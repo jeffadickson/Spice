@@ -174,8 +174,8 @@ EXPORT int spice_intel_solve(unsigned n,const double* a,const double* b,double* 
         // complementary breakdowns on source-constrained MNA. Keep the original
         // physical gate authoritative for both, never an iteration estimate.
         viennacl::linalg::row_scaling<viennacl::compressed_matrix<double>> preconditioner(matrix,viennacl::linalg::row_scaling_tag(2));
-        auto verified_gpu_solve = [&](bool pipelined) {
-          viennacl::linalg::gmres_tag tag(1e-13,1024,std::min(n,128u));
+        auto verified_gpu_solve = [&](bool pipelined, unsigned krylov_dimension) {
+          viennacl::linalg::gmres_tag tag(1e-13,1024,krylov_dimension);
           // The previous formulation may have overwritten rhs with a residual.
           // Restart from the original physical load, not that rejected proposal.
           for(unsigned i=0;i<n;++i) rhs[i]=b[i]/row_scale[i];
@@ -220,10 +220,20 @@ EXPORT int spice_intel_solve(unsigned n,const double* a,const double* b,double* 
             }
           }
         };
-        try { verified_gpu_solve(false); }
+        try { verified_gpu_solve(false,std::min(n,128u)); }
         catch(const numerical_solve_failure&) {
             phase("gmres_pipelined_recovery");
-            verified_gpu_solve(true);
+                        try { verified_gpu_solve(true,std::min(n,128u)); }
+            catch(const numerical_solve_failure&) {
+                // A short restart avoids extending a nearly invariant Krylov
+                // subspace into numerical breakdown. For the clamped-port
+                // regression A has a two-dimensional invariant subspace; both
+                // full-basis library formulations fail for the captured load.
+                // This is one bounded additional GPU formulation, starting from
+                // ORIGINAL b and retaining every original physical row/gate.
+                phase("gmres_short_restart_recovery");
+                verified_gpu_solve(false,std::min(n,2u));
+            }
         }
         phase("solve_verified");
         std::copy(result.begin(),result.end(),output);
@@ -231,3 +241,4 @@ EXPORT int spice_intel_solve(unsigned n,const double* a,const double* b,double* 
     } catch(const std::exception& e) { last_error=e.what(); return 1; }
       catch(...) { last_error="Unknown native Intel solve failure"; return 1; }
 }
+

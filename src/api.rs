@@ -146,7 +146,7 @@ pub fn run_with_registry(
     }
     tracing::debug!(unknowns = plan.unknown_count(), "circuit_compiled");
     let mut integration = None;
-    let mut midpoint_history = Vec::new();
+    let mut line_history=None; let mut midpoint_history = Vec::new();
     let mut newton = None;
     let mut samples = match &request.analysis {
         Analysis::OperatingPoint => {
@@ -169,11 +169,12 @@ pub fn run_with_registry(
         Analysis::Ac { .. } => Vec::new(),
         Analysis::TransientConfigured { options } => {
             let result = crate::configured::run(&plan, solver, options, &false.into())?;
-            integration = Some(result.report);
+            line_history=result.line_history; integration = Some(result.report);
             midpoint_history = result.midpoint_history;
             result.samples
         }
     };
+    if let Some(history)=&line_history {diagnostics.push(crate::topology::Diagnostic{code:"device_model_lineage",severity:"info",subject:"ltra_history".into(),message:history.lineage().to_owned()});}
     // Fine half steps are the trajectory actually accepted by step doubling.
     // Publish them only on explicit request, then let audits and derived charge
     // currents traverse exactly those intervals. No values are interpolated and
@@ -267,13 +268,7 @@ pub fn run_with_registry(
                     r.backward_euler_restarts.binary_search_by(|t|t.total_cmp(&after.time_s)).is_ok()) {
                     actual_config.method = crate::configured::Method::BackwardEuler;
                 }
-                let mut step = crate::audit::configured_step(
-                    &request.circuit,
-                    before,
-                    after,
-                    &actual_config,
-                    options,
-                )?;
+                let mut step=if let Some(history)=&line_history {let currents=history.kcl_currents(before.time_s,after.time_s,actual_config.method)?;let mut checks=crate::audit::configured_step_with_lines(&request.circuit,before,after,&actual_config,options,Some(&currents))?;checks.checks.extend(history.audit(after.time_s,options)?);checks} else {crate::audit::configured_step(&request.circuit,before,after,&actual_config,options)?};
                 for check in &mut step.checks {
                     check.reason = Some(format!(
                         "{}; accepted time_s={}",

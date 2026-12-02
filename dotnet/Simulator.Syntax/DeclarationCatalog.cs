@@ -42,6 +42,10 @@ public sealed record NamedDeclaration(int Id,DeclarationKind Kind,string Name,in
     public bool HasTypedPorts { get; init; }
     /// <summary>True when model terms include syntax beyond direct scalar assignments and separators.</summary>
     public bool HasOpaqueModelTerms { get; init; }
+    /// <summary>Generated bare model values with exact ranges. Admission must explicitly qualify flags; this does not make opaque terms generally supported.</summary>
+    public ImmutableArray<SourceSyntax> ModelFlags { get; init; } = [];
+    /// <summary>True when generated model syntax contains calls or non-family identifiers beyond bare values.</summary>
+    public bool HasNonFlagModelTerms { get; init; }
 }
 /// <summary>An ordered header-default or .param assignment in a lexical scope.</summary>
 public sealed record ScopedParameter(int ScopeId,string Origin,ParameterSyntax Syntax);

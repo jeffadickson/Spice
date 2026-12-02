@@ -1,0 +1,39 @@
+{
+  "exit_code": 0,
+  "dll_sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602",
+  "solver_sha256": "4b842b1f68eb6b666a83b71b5348b4dea983dcb948415b5ae69d38a79709c419",
+  "commands": [
+    "Build-IntelProvider.ps1 -ViennaClRoot E:/Artifacts/Spice-Intel-decks-42e5356-20261114/viennacl -OutputDirectory RUN/provider",
+    "RUN/provider/spice_intel_gpu_regression.exe RUN/provider/spice_intel_opencl.dll",
+    "ctest --test-dir RUN/provider -R homogeneous_zero --output-on-failure"
+  ],
+  "native_cases": 29,
+  "llvm_cases": 29,
+  "scope": "23 analytical/scale/randomized positives and6 deterministic negatives; seed2026120203; one targeted native rollback mutant killed; no broad fuzz or mutation qualification",
+  "coverage": {
+    "solver_lines_hit": 197,
+    "solver_lines_total": 213,
+    "solver_branches_hit": 104,
+    "solver_branches_total": 148,
+    "homogeneous_lines_hit": 27,
+    "homogeneous_lines_total": 27,
+    "homogeneous_branches_hit": 22,
+    "homogeneous_branches_total": 24
+  },
+  "artifact_root": "E:\\Artifacts\\Spice-intel-tiny-rhs-20261202T094958Z",
+  "actual_ltra_history": {
+    "passed": 7,
+    "failed": 0,
+    "seconds": 107.81,
+    "log": "E:/Artifacts/Spice-ltra-transient-20261202T071718Z/new-intel-positive-history.log"
+  },
+  "limitations": [
+    "Windows UHD630 driver31.0.101.2141 only",
+    "Exploratory uniform1e-250 scale failed squared norm range;1e-100..1e100 positive profile only",
+    "LLVM23.1.6 instrumented separate module; MSVCrelease production module independent actual tests pass",
+    "DLLcoverage covers owned solver/header, not ViennaCL/OpenCLdevice kernels or Rust/.NET",
+    "Routine16gate/probe delegated to core and pending in this snapshot",
+    "No universal convergence, general fuzz, broad native mutation, performance speedup, Linux or other device qualification",
+    "One later CMake rebuild attempt failed loaded DLL link lock; immutable verified production DLL unchanged"
+  ]
+}

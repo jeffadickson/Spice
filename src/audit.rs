@@ -9,6 +9,7 @@ mod ac_checks;
 mod configured_checks;
 pub use ac_checks::ac;
 pub use configured_checks::configured_step;
+pub(crate) use configured_checks::configured_step_with_lines;
 
 /// Explicit check outcome; unavailable evidence is never presented as a pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -258,18 +259,23 @@ fn kcl_checks(
     gmin: Option<f64>,
     charge_history: Option<(&[f64], f64)>,
 ) -> SimResult<Vec<Check>> {
+    kcl_checks_with_lines(circuit,state,currents,options,gmin,charge_history,None)
+}
+fn kcl_checks_with_lines(
+    circuit: &Circuit,
+    state: &[f64],
+    currents: &[f64],
+    options: AuditOptions,
+    gmin: Option<f64>,
+    charge_history: Option<(&[f64], f64)>,
+    line_currents:Option<&[(String,[f64;2])]>,) -> SimResult<Vec<Check>> {
     let mut sums = vec![0.; circuit.nodes.len()];
     let mut scales = sums.clone();
     for (element, current) in circuit.elements.iter().zip(currents) {
         if let Element::Ltra {p,n,p2,n2,model,..}=element {
-            if charge_history.is_some() {
-                return Err(SimError::new(crate::error::ErrorCode::Unsupported,
-                    "LTRA transient audit history unavailable"));
-            }
-            // Reconstruct the DC port difference without using compiled stamps.
-            let i=((voltage(state,*p)-voltage(state,*n))
-                -(voltage(state,*p2)-voltage(state,*n2)))/(model.resistance*model.length);
-            for (node,current) in [(*p,i),(*n,-i),(*p2,-i),(*n2,i)] {
+            let ports=if let Some(lines)=line_currents {lines.iter().find(|(id,_)|id==element.id()).map(|(_,i)|*i).ok_or_else(||SimError::invalid("missing physical line current"))?}
+            else {if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"LTRA transient audit history unavailable"));}let i=((voltage(state,*p)-voltage(state,*n))-(voltage(state,*p2)-voltage(state,*n2)))/(model.resistance*model.length);[i,-i]};
+            for (node,current) in [(*p,ports[0]),(*n,-ports[0]),(*p2,ports[1]),(*n2,-ports[1])] {
                 sums[node.0]+=current;
                 scales[node.0]+=current.abs();
             }
@@ -516,8 +522,17 @@ pub fn backward_euler_step(
     step_s: f64,
     options: AuditOptions,
 ) -> SimResult<AuditReport> {
+    backward_euler_step_with_lines(circuit,previous,state,step_s,options,None)
+}
+fn backward_euler_step_with_lines(
+    circuit: &Circuit,
+    previous: &[f64],
+    state: &[f64],
+    step_s: f64,
+    options: AuditOptions,
+    line_currents:Option<&[(String,[f64;2])]>,) -> SimResult<AuditReport> {
     options.validate()?;
-    if circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"LTRA transient audit history unavailable"));}
+    if line_currents.is_none()&&circuit.elements.iter().any(|e|matches!(e,Element::Ltra{..})){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"LTRA transient audit history unavailable"));}
     validate_state(circuit, previous)?;
     validate_state(circuit, state)?;
     if !step_s.is_finite() || step_s <= 0. {
@@ -591,19 +606,19 @@ pub fn backward_euler_step(
         energy += term;
         energy_scale += term.abs();
     }
-    checks.extend(kcl_checks(
+    checks.extend(kcl_checks_with_lines(
         circuit,
         state,
         &currents,
         options,
         None,
-        Some((previous, step_s)),
+        Some((previous, step_s)), line_currents,
     )?);
     if nonlinear_storage {
         checks.push(Check::not_checked(
             "be_energy_balance",
             "J",
-            "nonlinear device stored-energy and BE dissipation audit is not implemented",
+            "nonlinear or distributed line stored-energy and BE dissipation audit is not implemented",
         ));
     } else {
         checks.push(Check::measured(

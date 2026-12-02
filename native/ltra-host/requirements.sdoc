@@ -20,13 +20,13 @@ model-boundary execution evidence, not complete transient requirement closure.
 [REQUIREMENT]
 UID: LTRA-HISTORY-002
 STATUS: Proposed
-TITLE: ABI1 initialization, delay and local equation convention
+TITLE: ABI2 initialization, safe step and local equation convention
 STATEMENT: >>>
-The ABI1 model-only boundary shall initialize from the accepted DC sample at zero, require
+The ABI2 model-only boundary shall initialize from the accepted DC sample at zero, require
 strictly increasing finite sample times and finite coordinates, enforce accepted
-and candidate gaps no greater than delay, and return A*x=b ordered as
+and candidate gaps no greater than the returned safe maximum step, and return A*x=b ordered as
 [V1+,V1-,V2+,V2-,I1,I2] with currents entering positive terminals. Future event
-hints shall be strictly later than the trial or positive infinity.
+hints shall be strictly later than the last accepted time or positive infinity, including hints inside a candidate interval.
 <<<
 COMMENT: >>>
 Inferred candidate contract. Implementation: provider.c validation, LTRAload
@@ -69,11 +69,35 @@ including events crossed inside a trial. The controller shall clip and retry
 before publishing a crossed event, and reject unqualified control combinations.
 <<<
 COMMENT: >>>
-Inferred open integration requirement. ABI1 is insufficient: its event filter
+ABI2 implements model controls, pure limits and accepted-time event hints; native/ltra-host/verification-abi2.md records executed scope. Full controller and original-deck closure remain separate. Historical ABI1 was insufficient: its event filter
 hides events before the candidate and truncDontCut=true omits maxSafeStep.
 Pinned ltrampar.c, ltratemp.c and ltratrun.c show that COMPACTREL/ABS affect
 maxSafeStep even when global history compaction is disabled. Required evidence:
 version-bound caller/provider tests, crossed delayed-corner clip/retry, actual
 control limits and unchanged original requested analyses against stock ngspice.
 No runtime closure is claimed by ABI1 model-only replay.
+<<<
+
+[REQUIREMENT]
+UID: LTRA-HISTORY-005
+STATUS: Proposed
+TITLE: Explicit ABI3 prefix-cache ownership and allocation identity
+STATEMENT: >>>
+The ABI3 owner shall require its exact major version and context exports, retain
+at most two exact accepted-prefix caches and evaluate each candidate on an
+independent deep clone. Rejected candidates shall not publish accepted state.
+Changed or shorter history shall be compared by every sample's binary64 bits.
+Same-handle native calls shall be serialized; context destruction shall precede
+DLL unload. The allocation API shall report actual requested retained capacities,
+simultaneously live prefix-construction/trial high water and retained samples,
+without claiming allocator overhead or total process memory. Stateless full
+replay shall remain available for differential qualification, never as a foreign
+solver fallback.
+<<<
+COMMENT: >>>
+Inferred bounded contract. Implementation: cache.c, lib.rs Model and Provider,
+shared abi.h/ltra_abi.h; Rust runtime budget consumption in src/ltra_history.rs.
+Verification: cache-proof.c17408 bitwise/status and17408 allocation checks,
+five qualified Rust owner tests and verification-abi3.md. Scalar-budget and
+native delayed-knot limitations remain explicit; no original gain follows.
 <<<

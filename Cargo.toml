@@ -15,6 +15,7 @@ path = "tests/mutation_suite.rs"
 required-features = ["mutation-suite"]
 
 [dependencies]
+spice-ltra-host = { path = "native/ltra-host" }
 spice-intel-host = { path = "native/intel-host", optional = true }
 spice-bsim330-host = { path = "native/bsim330-host" }
 spice-bsim482-host = { path = "native/bsim482-host" }

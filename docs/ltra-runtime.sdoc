@@ -133,13 +133,19 @@ Adaptive acceptance shall include reconstructed line port current discrepancies
 under the existing current absolute/relative budgets, even when terminal voltages
 are clamped and their coarse/fine error is zero. Lines shall not be classified as
 memoryless merely because compiled local charge is zero. Logical retained-state
-budgets shall include hidden line time/current/voltage histories and midpoints.
+budgets shall include hidden line time/current/voltage histories and midpoints,
+actual native cache capacities and simultaneous prefix-construction/trial peak,
+temporary replay samples and coexisting coarse/half/fine line records. This is a
+logical request budget, not a claim to measure total process heap or allocator overhead.
 <<<
 COMMENT: >>>
 Planned verification: voltage-clamped hidden-current LTE witness, accepted-prefix
 budget boundaries and multiple-line midpoint retention. Use a conservative line
 current discrepancy without an invented native convolution Richardson order.
 Logical request budgets do not impose process-tree or general RAM caps.
+ABI3 allocation counts are checked against17408 native capacity/peak identities;
+the Rust owner reports requested bytes, serialized calls and lifetime high water.
+Actual original adaptive runs hit this bound; they remain failed qualifications.
 <<<
 RELATIONS:
 - TYPE: Parent

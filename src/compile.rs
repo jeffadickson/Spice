@@ -93,7 +93,8 @@ impl StampMatrix for SparseAccumulator {
         self.add(row, column, value);
     }
 }
-/// Immutable G x + d(Q x)/dt = b plan; Q may contain negative flux rows.
+/// Immutable local G/Q plan; Q may contain negative flux rows. Distributed
+/// line dispersion/history is an external native kernel, not part of local Q.
 #[derive(Debug, Clone)]
 pub struct CompiledCircuit {
     pub(crate) circuit: Circuit,
@@ -127,7 +128,7 @@ impl CompiledCircuit {
     pub fn conductance_sparse(&self) -> &CscMatrix {
         &self.conductance_sparse
     }
-    /// Canonical charge/flux stamp pattern for sparse transient backend analysis.
+    /// Canonical local/lumped charge/flux stamps; distributed line history is external.
     pub fn charge_sparse(&self) -> &CscMatrix {
         &self.charge_sparse
     }

@@ -1,0 +1,183 @@
+{
+  "status": "implemented_authored_vertical_slice_original_conformance_open",
+  "source_head": "87a078130494f061e95518836e3aca0a149b4f62",
+  "source_state": "Uncommitted runtime checkpoint on named HEAD; parent full-corpus qualification separately records exact content inventory.",
+  "raw_root": "E:/Artifacts/Spice-ltra-transient-20261202T071718Z",
+  "original_line_gains": 0,
+  "engine": {
+    "path": "E:/Artifacts/Spice-ltra-transient-20261202T071718Z/engine-checkpoint-final/circuit-simulator.exe",
+    "sha256": "fd62a6d9f3c5a83d083f3759009ca5ba5c34a5abb1c8648684e3b3ec743773c9",
+    "profile": "dev unoptimized Rust; separate release native modules"
+  },
+  "tests": {
+    "configured_history": {
+      "original_filtered": 1,
+      "passed": 7,
+      "log": "new-intel-positive-history.log"
+    },
+    "meyer_companion": 6,
+    "syntax": {
+      "passed": 662,
+      "log": "checkpoint-syntax.log",
+      "skipped": 1
+    },
+    "meyer_activation": 3,
+    "intel_circuits": 16,
+    "frontend": {
+      "passed": 1698,
+      "log": "checkpoint-frontend-final.log",
+      "skipped": 62
+    },
+    "rust_lib": {
+      "log": "checkpoint-rust-final.log",
+      "passed": 73,
+      "ignored": 2
+    },
+    "pester": {
+      "summary": "checkpoint-pester-qualified-summary.json",
+      "passed": 7,
+      "skipped": 0
+    },
+    "native_rust_owner": 5,
+    "meyer_derivatives": {
+      "proptest_seed": 2026120207,
+      "passed": 5,
+      "cases": 96
+    },
+    "client": {
+      "log": "checkpoint-client.log",
+      "passed": 100,
+      "failed": 0,
+      "skipped": 0
+    },
+    "ltra_dc_ac": 8
+  },
+  "coverage": {
+    "pester": {
+      "commands_hit": 18,
+      "scope": "Launcher guard command coverage only, no C# helper coverage",
+      "commands_total": 154
+    },
+    "native_ltra": {
+      "branches_hit": 220,
+      "scope": "Owned cache.c and provider.c, separate Clang instrumentation; upstream kernel excluded",
+      "branches_total": 300,
+      "lines_total": 123,
+      "lines_hit": 122
+    },
+    "rust_owner": {
+      "scope": "Win64 production owner, standalone instrumented five tests",
+      "lines_total": 232,
+      "lines_hit": 214,
+      "branch": "unmeasured"
+    },
+    "rust_history": {
+      "scope": "Seven qualified history fixtures, not whole project",
+      "raw": "coverage-history-qualified",
+      "lines_total": 542,
+      "lines_hit": 464,
+      "branch": "unmeasured"
+    },
+    "native_intel": {
+      "branches_hit": 104,
+      "scope": "solver.cpp separate LLVM instrumentation, not production DLL coverage",
+      "branches_total": 148,
+      "lines_total": 213,
+      "lines_hit": 197
+    },
+    "managed": {
+      "source_inventory_line_rate": 1.0,
+      "ltra_module_provenance_line_rate": 1.0,
+      "ltra_module_provenance_branch_rate": 0.8392,
+      "raw": "checkpoint-frontend-final/fa0b0fee-8477-4cb3-99cf-c198c9217434/coverage.cobertura.xml",
+      "source_inventory_branch_rate": 1.0
+    }
+  },
+  "mutation": {
+    "source_census": {
+      "killed": 8,
+      "compile_invalid": 784,
+      "scope": "Stryker scoped helper; surviving sort order outside census contract",
+      "ignored": 2256,
+      "survived": 1
+    },
+    "intel": {
+      "killed": 1,
+      "scope": "Native rollback mutation",
+      "selected": 1
+    },
+    "rust": {
+      "caught": 3,
+      "raw": "mutation-ltra-qualified/mutants.out",
+      "scope": "Selected event/current LTE/Meyer derivative mutations, not exhaustive",
+      "seed": 2026120210,
+      "selected": 3
+    }
+  },
+  "native_proof": {
+    "lifecycle_assertions": 2657,
+    "allocation_checks": 17408,
+    "scope": "Model boundary evidence, not original runtime conformance",
+    "fixed_grid_differences": 6,
+    "bitwise_status_comparisons": 17408,
+    "independent_native_grid_scalar_checks": 1284,
+    "native_grid_failures": 0
+  },
+  "requirements": {
+    "raw": "strictdoc-checkpoint-final.json",
+    "documents": 186,
+    "ids": 800,
+    "native_separate_requirements": 5,
+    "parents": 458
+  },
+  "known_limits": [
+    "Full unchanged original LTRA request still exhausts logical history budget; zero original gains.",
+    "Held-voltage delayed history knot yields approximately 17.5367 microamp discontinuity; cached and stateless native stamps bitwise equal. Known failing ignored diagnostic retained, no upstream physics patch.",
+    "Distributed energy remains NotChecked. Native constitutive replay is not independent model physics.",
+    "RSpice LTRA1 uses locked reference grid; LTRA2 uses measure gates. Prior zero-mismatch CLI results do not establish ordinary pointwise stock conformance.",
+    "Global nondefault native numerical tolerances explicitly refused; no implicit propagation claim.",
+    "Default provider-dependent positives explicitly ignored; qualified runs execute them with trusted module paths.",
+    "General fuzz, native allocation-failure injection and concurrent handle misuse not executed.",
+    "Initial setup/capture/test-reference failures remain raw and are excluded from qualified pass counts."
+  ],
+  "diagnostics": {
+    "shortened_stock_comparison": "E:/Artifacts/Spice-ltra-short-physical-20261202T090600Z/comparison-cohort-bound.json",
+    "native_knot_counterexample": "delayed-knot-actual-prefix.json",
+    "uncached_censored": "uncached-original-censored.json",
+    "right_limit_and_refinement": "right-limit-actual-prefix-v5.json",
+    "original_cached_budget_failure": "delayed-source-full-history.log"
+  },
+  "modules": {
+    "intel": {
+      "path": "E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll",
+      "sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602",
+      "manifest_sha256": "b546ed680be1d1f70fdf7b0ad84feb8275e10f4f53334700aa539c0b836ece2b"
+    },
+    "ltra": {
+      "path": "E:/Artifacts/Spice-ltra-cache-abi3-freeze-20261202T085050Z/code/spice_ltra_history.dll",
+      "sha256": "223ff64dba9984dd2413934d31764bb4f3ab6d953503c5a15832b68612daab19",
+      "abi": "0x00030000"
+    }
+  },
+  "documentation": {
+    "sphinx": "9.1.0",
+    "status": "warnings_as_errors_passed",
+    "python": "3.13.15",
+    "xml_members": 656,
+    "raw": "sphinx-checkpoint-final/verification.json"
+  },
+  "full_cohort": {
+    "report": "evidence/blocked-fifty-20261202-checkpoint.json",
+    "total": 50,
+    "agree": 20,
+    "execute": 29,
+    "differences": 9,
+    "preparation_refusals": 17,
+    "execution_failures": 4,
+    "pending": 0,
+    "previous20_retained": true,
+    "provenance_valid": true,
+    "elapsed_seconds": 801.2116842,
+    "new_original_line_gains": 0
+  }
+}

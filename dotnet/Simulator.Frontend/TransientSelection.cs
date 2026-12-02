@@ -119,7 +119,7 @@ public static class TransientSelection
   // source-scaling bifurcation; retain full sources and remove temporary Gmin
   // instead. This changes neither
   // timestep Newton budgets nor provider selection, and is retained on the wire.
-  var nonlinear=prepared.Request!.Circuit.Elements.Any(e=>e is Diode or DiodeWithCapacitance or SpiceDiode or JunctionStorage or Mos1Channel or Bsim330 or PspiceSwitch);
+  var nonlinear=prepared.Request!.Circuit.Elements.Any(e=>e is Diode or DiodeWithCapacitance or SpiceDiode or JunctionStorage or Mos1Channel or Bsim330 or PspiceSwitch or Ltra);
   var request=prepared.Request with{CaseId="frontend_transient",Analysis=new TransientConfigured(new(stopS,maxStepS,maxSteps,Sources:sources.ToArray(),
       InitialNewton:nonlinear?(prepared.Request.Circuit.Elements.Any(e=>e is Mos1Channel)
         ?new NewtonOptions(GminContinuation:new()):new NewtonOptions(Continuation:new())):null)

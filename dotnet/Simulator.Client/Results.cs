@@ -44,6 +44,8 @@ public sealed record IntegrationInfo(string Method, string Initialization, int A
     double[]? BackwardEulerRestarts = null, double? EffectiveCurrentAbsoluteTolerance = null,
     int? RetainedMidpoints = null, int? FailedNonlinearTrials = null)
 {
+    /// <summary>Bounded line-profile absolute-equation recoveries using the selected provider; absent when none occurred or in older engine payloads.</summary>
+    public int? LineAbsoluteRecoveries {get;init;}
     /// <summary>Effective step-Newton voltage bound in volts; absent in older engine payloads.</summary>
     public double? EffectiveVoltageAbsoluteTolerance {get;init;}
     /// <summary>Whether the qualified memoryless midpoint interpolation estimate was active.</summary>

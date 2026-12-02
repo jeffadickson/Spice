@@ -69,7 +69,9 @@ impl AdaptiveOptions {
         }
         let divisor = 2_f64.powi(order) - 1.;
         let mut norm = 0_f64;
-        let mut worst = (0usize,0.,0.);
+        let mut worst = (0usize,0.,0.,0.);
+        let mut voltage_error = 0_f64;
+        let mut branch_current_error = 0_f64;
         for (i, (&a, &b)) in coarse.iter().zip(fine).enumerate() {
             if !a.is_finite() || !b.is_finite() { return Err(SimError::invalid("nonfinite adaptive state")); }
             let absolute = if i < plan.circuit.nodes.len() - 1 {
@@ -84,10 +86,12 @@ impl AdaptiveOptions {
             if !scale.is_finite() || !value.is_finite() {
                 return Err(SimError::invalid("adaptive error overflow"));
             }
-            if value > norm { norm=value; worst=(i,a,b); }
+            if i < plan.circuit.nodes.len()-1 {voltage_error=voltage_error.max(value);}
+            else {branch_current_error=branch_current_error.max(value);}
+            if value > norm { norm=value; worst=(i,a,b,scale); }
         }
         if norm>1. {
-            tracing::debug!(unknown=worst.0,coarse=worst.1,fine=worst.2,scaled_error=norm,current_budget,
+            tracing::debug!(unknown=worst.0,coarse=worst.1,fine=worst.2,scale=worst.3,scaled_error=norm,current_budget,voltage_budget,divisor,voltage_error,branch_current_error,
                 "adaptive_local_error_rejected");
         }
         Ok(norm)

@@ -53,6 +53,23 @@ Consistency checks and finite oracle sweeps provide evidence within their stated
 domains; they do not bound every physical/model error. Preserve failures and
 unsupported outcomes rather than substituting zero or hiding provider errors.
 
+Uniform transmission-line profile
+---------------------------------
+
+Generated four-terminal O/LTRA models support exact positive-R DC and AC.
+The configured positive-L, G=0, operating-point-initialized transient extension
+uses an explicitly selected ABI3 model-only host. Rust retains accepted histories
+and the chosen global solver. History-free legacy transient/audit operations,
+RC transient, unsupported model policies and generic tolerance cards that cannot
+reach the native kernel remain refused. Native cache and trial capacities count
+against the logical request budget; Windows still manages process memory.
+
+Bounded authored CPU/Intel history fixtures pass. The original adaptive-grid
+LTRA request still exhausts its history budget, and a native delayed-knot current
+discontinuity is retained as a failing diagnostic. No new original agreement or
+distributed energy closure follows. See ``docs/ltra-runtime-plan.md`` and
+``native/ltra-host/verification-abi3.md`` for scope and reproduction.
+
 Larger bounded circuit-node profile
 -----------------------------------
 

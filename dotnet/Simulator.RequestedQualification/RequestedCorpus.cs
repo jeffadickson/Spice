@@ -41,8 +41,10 @@ public static class RequestedCorpus
    rows.Add(new(){Validation=validation,Scope=scope,Path=relative,InputPath=path,ExpectedSha256=expected.ToLowerInvariant(),Id=scope+"/"+relative+"@"+expected.ToLowerInvariant()});
   }
   if(rows.Count==0)throw new InvalidDataException("empty_inventory");
-  Directory.CreateDirectory(output);var snapshot=SourcePaths(root).Concat(new[]{inventory,engine,ngspice,typeof(RequestedCorpus).Assembly.Location,typeof(RequestedAnalysis).Assembly.Location,typeof(DeckParser).Assembly.Location,typeof(SimulationClient).Assembly.Location}).Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(p=>p,Hash,StringComparer.OrdinalIgnoreCase);
-  var report=new CorpusReport{State="running",StartedUtc=DateTimeOffset.UtcNow,InventorySha256=Hash(inventory),SourceHashes=snapshot,Rows=rows,AdmissionSeconds=seconds,Backend=backend,MaxPoints=maxPoints};
+  Directory.CreateDirectory(output);
+  var artifactPaths=new[]{inventory,engine,ngspice,typeof(RequestedCorpus).Assembly.Location,typeof(RequestedAnalysis).Assembly.Location,typeof(DeckParser).Assembly.Location,typeof(SimulationClient).Assembly.Location};
+  var sourceInventory=new SourceInventory(root,()=>SourcePaths(root).Concat(artifactPaths));
+  var report=new CorpusReport{State="running",StartedUtc=DateTimeOffset.UtcNow,InventorySha256=sourceInventory.Hashes[inventory],SourceHashes=sourceInventory.Hashes,Rows=rows,AdmissionSeconds=seconds,Backend=backend,MaxPoints=maxPoints};
   // Trust only the explicitly supplied existing roots for this read-only Git
   // invocation. exFAT cannot record ownership; never alter global Git trust.
   report.SourceCommit=(await Child("git",["-c","safe.directory="+root,"-C",root,"rev-parse","HEAD"],output,null,"source-git")).Output.Trim();
@@ -207,19 +209,85 @@ public static class RequestedCorpus
    }catch(Exception e)when(e is IOException or InvalidDataException or DecoderFallbackException or UnauthorizedAccessException or JsonException or ArgumentException){row.Status="input_or_qualification_failure";row.Diagnostics=[e.GetType().Name+":"+e.Message];}
    finally{WriteProgress(report,output);}
   }
-  var changed=snapshot.Where(p=>!Matches(p.Key,p.Value)).Select(p=>p.Key).ToList();
+  var sourceChanges=sourceInventory.CheckChanges();
+  var changed=sourceChanges.ChangedPaths.ToList();
   foreach(var row in rows){
    if(row.InputSha256!=null&&(!Matches(row.InputPath,row.InputSha256)))changed.Add(row.InputPath);
    foreach(var source in row.Sources)if(!Matches(source.Path,source.Sha256))changed.Add(source.Path);
   }
-  report.ChangedPaths=changed.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();report.ProvenanceValid=changed.Count==0;report.ElapsedSeconds=watch.Elapsed.TotalSeconds;report.State=changed.Count>0?"provenance_changed":rows.Any(r=>r.Status.Contains("budget",StringComparison.Ordinal)||r.Operations.Any(o=>o.Status.Contains("budget",StringComparison.Ordinal)))?"budget_exhausted":"completed_with_results";WriteProgress(report,output);
+  report.ChangedPaths=changed.Distinct(PathComparer).ToArray();
+  report.SourceInventoryError=sourceChanges.Error;
+  report.ProvenanceValid=changed.Count==0&&sourceChanges.Error==null;
+  report.ElapsedSeconds=watch.Elapsed.TotalSeconds;
+  report.State=report.ProvenanceValid==false?"provenance_changed":rows.Any(r=>r.Status.Contains("budget",StringComparison.Ordinal)||r.Operations.Any(o=>o.Status.Contains("budget",StringComparison.Ordinal)))?"budget_exhausted":"completed_with_results";
+  WriteProgress(report,output);
   return report.ProvenanceValid==false?3:report.State=="budget_exhausted"?2:rows.Any(r=>r.Validation!=null&&r.ValidationSatisfied!=true)?4:0;
  }
  private static StringComparison PathComparison=>OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal;
+ private static StringComparer PathComparer=>OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal;
+
+ private sealed class SourceInventory
+ {
+  private readonly string root;
+  private readonly Func<IEnumerable<string>> paths;
+
+  internal SourceInventory(string root,Func<IEnumerable<string>> paths)
+  {
+   this.root=root;
+   this.paths=paths;
+   Hashes=CanonicalPaths().Distinct(PathComparer).ToDictionary(path=>path,Hash,PathComparer);
+  }
+
+  internal Dictionary<string,string> Hashes{get;}
+
+  private IEnumerable<string> CanonicalPaths()=>paths().Select(path=>Path.GetFullPath(path,root));
+
+  internal (string[] ChangedPaths,string? Error) CheckChanges()
+  {
+   HashSet<string>? currentPaths=null;
+   string? error=null;
+   try
+   {
+    currentPaths=CanonicalPaths().ToHashSet(PathComparer);
+   }
+   catch(Exception exception)when(exception is IOException or UnauthorizedAccessException or InvalidDataException)
+   {
+    // A partial census cannot establish membership changes. Keep the error
+    // separate from paths and still check every hash captured at admission.
+    error=$"{exception.GetType().Name}: {exception.Message}";
+   }
+
+   var changed=Hashes.Where(entry=>!Matches(entry.Key,entry.Value)).Select(entry=>entry.Key).ToHashSet(PathComparer);
+   if(currentPaths!=null)
+   {
+    // The symmetric difference detects both new sources and paths that no
+    // longer belong to the selected inventory even when their bytes remain.
+    currentPaths.SymmetricExceptWith(Hashes.Keys);
+    changed.UnionWith(currentPaths);
+   }
+   return (changed.Order(PathComparer).ToArray(),error);
+  }
+ }
+
  private static string SourcePath([CallerFilePath]string value="")=>value;
  private static IEnumerable<string> SourcePaths(string root)=>new[]{"Simulator.Syntax","Simulator.Client","Simulator.Frontend","Simulator.RequestedQualification"}.SelectMany(p=>Directory.GetFiles(Path.Combine(root,"dotnet",p)).Where(f=>Path.GetExtension(f) is ".cs" or ".csproj" or ".json")).Concat(Directory.GetFiles(Path.Combine(root,"dotnet/Simulator.Syntax/Grammar"),"*.g4")).Concat(Directory.GetFiles(Path.Combine(root,"src"),"*.rs",SearchOption.AllDirectories)).Concat(new[]{"Cargo.toml","Cargo.lock","build.rs","rust-toolchain.toml"}.Select(p=>Path.Combine(root,p)).Where(File.Exists)).Concat(Directory.GetFiles(Path.Combine(root,"native"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p)==".rs"||Path.GetFileName(p)=="Cargo.toml"))
+  .Concat(Directory.GetFiles(Path.Combine(root,"native","ltra-host"),"*",SearchOption.TopDirectoryOnly).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1" || Path.GetFileName(p) is "Cargo.lock" or "NGSPICE-COPYING.txt"))
+  // Bind the executed Intel module alongside every owned native build input;
+  // edits during qualification must fail the immutable source gate.
+  .Concat(Directory.GetFiles(Path.Combine(root,"native","intel-opencl"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p) is ".cpp" or ".hpp" or ".h" or ".cmake" || Path.GetFileName(p)=="CMakeLists.txt"))
+  .Concat(new[]{Path.Combine(root,"scripts","Build-IntelProvider.ps1")})
   .Concat(new[]{"SPICE_VBIC_HOST","SPICE_BSIM482_HOST","SPICE_INTEL_HOST"}.Select(Environment.GetEnvironmentVariable).Where(p=>p!=null&&Path.IsPathFullyQualified(p)&&File.Exists(p)).Select(p=>p!))
-  .Concat(new[]{Path.Combine(root,"scripts/Run-RequestedCorpus.cs"),Path.Combine(root,"global.json")});
+  .Concat(LtraModuleProvenance.Paths())
+  .Concat(IntelBuildManifestPaths())
+  .Concat(new[]{Path.Combine(root,"scripts/Run-RequestedCorpus.cs"),Path.Combine(root,"scripts/HostTools.ps1"),Path.Combine(root,"evaluation/Bsim482.Kernel/include/ngspice/config.h"),Path.Combine(root,"global.json")});
+ // Inventory identity only: launch qualification also verifies the selected
+ // provider manifest against its DLL and compiled source/dependency hashes.
+ private static IEnumerable<string> IntelBuildManifestPaths(){
+  var module=Environment.GetEnvironmentVariable("SPICE_INTEL_HOST");if(string.IsNullOrEmpty(module))yield break;
+  if(!Path.IsPathFullyQualified(module)||!File.Exists(module))throw new InvalidDataException("invalid_intel_module_path");
+  var manifest=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(module))!,"build-manifest.json");
+  if(!File.Exists(manifest))throw new InvalidDataException("missing_intel_build_manifest");yield return manifest;
+ }
  private static Dictionary<string,string> Exclusions(string root){using var document=JsonDocument.Parse(File.ReadAllText(Path.Combine(root,"compat/ngspice/parser-input-adjudications.json")));return document.RootElement.GetProperty("entries").EnumerateArray().Where(e=>e.GetProperty("disposition").GetString() is "non_deck_document" or "invalid_syntax_fixture").ToDictionary(e=>e.GetProperty("scope").GetString()+"/"+e.GetProperty("path").GetString(),e=>e.GetProperty("input_sha256").GetString()!);}
  private static string Hash(string path){using var stream=File.OpenRead(path);return Convert.ToHexStringLower(SHA256.HashData(stream));}
  // A disappearance or lock race at the end gate is changed provenance, never a successful report.
@@ -253,6 +321,8 @@ public static class RequestedCorpus
  private sealed class CorpusReport{
   // Same monotonic admission clock as final duration; internal state is not serialized.
   internal Stopwatch? ProgressClock{get;set;}
+  // An unavailable final census invalidates qualification while preserving rows and recorded hashes.
+  public string? SourceInventoryError{get;set;}
   public int MaxPoints{get;set;}=10000;
   public string Backend{get;set;}="lu";public string State{get;set;}="";public DateTimeOffset StartedUtc{get;set;}public DateTimeOffset UpdatedUtc{get;set;}public string SourceCommit{get;set;}="";public string CorpusCommit{get;set;}="";public string InventorySha256{get;set;}="";public string NativeVersion{get;set;}="";public Dictionary<string,string> SourceHashes{get;set;}=[];public bool? ProvenanceValid{get;set;}public string[] ChangedPaths{get;set;}=[];public double ElapsedSeconds{get;set;}public int AdmissionSeconds{get;set;}public StageCount[] Stages{get;set;}=[];public List<CorpusRow> Rows{get;set;}=[];public string Scope{get;set;}="Individual ordinary requested analyses; not input-control-program parity. No hardcoded selected OP counts as requested execution. Full mapped root voltage and supported branch-current grids; transient native accepted coordinates with bracketed engine interpolation (v2), retained raw trajectories and no extrapolation; finite-coordinate conformance only.";
  }

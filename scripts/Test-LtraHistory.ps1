@@ -39,7 +39,7 @@ Vdrive source 0 PWL(0 0 .5n 0 1n 1 20n 1)
 Rsource source input 50
 Oline input 0 output 0 wave
 Rload output 0 50
-.model wave ltra r=$($case.R) l=2.5e-7 c=1e-10 g=0 len=1 rel=1 steplimit
+.model wave ltra r=$($case.R) l=2.5e-7 c=1e-10 g=0 len=1 rel=1 abs=1 steplimit compactrel=1e-3 compactabs=1e-12
 .tran .1n 20n 0 .1n
 .control
 set wr_singlescale
@@ -91,6 +91,3 @@ quit 0
  if($nativeFailures-ne0){throw 'Native-grid constitutive replay did not agree; preserve failed evidence'}
  Write-Output (Join-Path $Output 'summary.json')
 }finally{$env:TEMP=$saved.TEMP;$env:TMP=$saved.TMP;if(Test-Path -LiteralPath $previous.Path -PathType Container){Set-Location -LiteralPath $previous.Path}}
-
-
-

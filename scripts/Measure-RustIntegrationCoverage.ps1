@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Repository,[Parameter(Mandatory)][string]$TargetDirectory,[Parameter(Mandatory)][string]$Output,[string]$Test='pspice_switch',[string[]]$AdditionalCrates=@(),[string]$WorkingDirectory='',[string[]]$Features=@())
+param([Parameter(Mandatory)][string]$Repository,[Parameter(Mandatory)][string]$TargetDirectory,[Parameter(Mandatory)][string]$Output,[string]$Test='pspice_switch',[string[]]$AdditionalCrates=@(),[string]$WorkingDirectory='',[string[]]$Features=@(),[string[]]$TestArguments=@())
 # Instrument only the owned library, reusing uninstrumented vendor dependencies.
 # Compile the integration test against that exact rlib. This avoids an unnecessary
 # rebuild of all vendor crates and does not substitute a model/error shim.
@@ -52,7 +52,9 @@ try{
  # Some tests use relative artifact paths. Keep their working tree explicitly
  # selectable so bulk test data can stay on E: without changing source lookup.
  Push-Location -LiteralPath $WorkingDirectory
- try{& $binary *> (Join-Path $Output 'test.log');if($LASTEXITCODE){throw 'Instrumented test failed'}}finally{Pop-Location}
+ # Qualified optional-provider tests stay explicitly ignored by default. Pass
+ # their normal test-runner arguments rather than reporting unexecuted coverage.
+ try{& $binary @TestArguments *> (Join-Path $Output 'test.log');if($LASTEXITCODE){throw 'Instrumented test failed'}}finally{Pop-Location}
  $sysroot=(& rustc --print sysroot).Trim();$tools=Join-Path $sysroot 'lib/rustlib/x86_64-pc-windows-msvc/bin'
  foreach($name in @('llvm-profdata.exe','llvm-cov.exe')){if(-not(Test-Path -LiteralPath (Join-Path $tools $name) -PathType Leaf)){throw 'Matching LLVM tooling unavailable'}}
  $profiles=@(Get-ChildItem -LiteralPath $Output -Filter '*.profraw' -File|ForEach-Object FullName)
@@ -64,5 +66,5 @@ try{
  $owned=@($data.data[0].files|Where-Object {$_.filename.Replace('\','/').StartsWith($Repository.Replace('\','/').TrimEnd('/')+'/src/',[StringComparison]::OrdinalIgnoreCase)})
  if(-not $owned.Count){throw 'No exact owned source maps'}
  $metrics=@($owned|ForEach-Object {@{file=[IO.Path]::GetRelativePath($Repository,$_.filename).Replace('\','/');sha256=(Get-FileHash -LiteralPath $_.filename).Hash.ToLowerInvariant();lines=$_.summary.lines}})
- [ordered]@{tool='cargo rustc + rustc instrument-coverage + matching LLVM';rustc=(& rustc --version);test=$Test;features=$Features;environment_seed='88320261103';scope='Owned library exercised by named integration test; vendor/test source excluded';files=$metrics;branches=$null;limitations=@('Stable Rust instrumentation provides no measured branch coverage.','Other tests and executable main are outside this run.','A named test can pin its own seed, overriding the environment seed; retain actual test replay configuration alongside this report.')}|ConvertTo-Json -Depth 12|Set-Content -LiteralPath (Join-Path $Output 'summary.json')
+ [ordered]@{tool='cargo rustc + rustc instrument-coverage + matching LLVM';rustc=(& rustc --version);test=$Test;features=$Features;test_arguments=$TestArguments;environment_seed='88320261103';scope='Owned library exercised by named integration test; vendor/test source excluded';files=$metrics;branches=$null;limitations=@('Stable Rust instrumentation provides no measured branch coverage.','Other tests and executable main are outside this run.','A named test can pin its own seed, overriding the environment seed; retain actual test replay configuration alongside this report.')}|ConvertTo-Json -Depth 12|Set-Content -LiteralPath (Join-Path $Output 'summary.json')
 }finally{Set-Location -LiteralPath $before.Path;foreach($name in $saved.Keys){if($null -eq $saved[$name]){Remove-Item -LiteralPath ("Env:"+$name) -ErrorAction SilentlyContinue}else{[Environment]::SetEnvironmentVariable($name,$saved[$name],'Process')}}}

@@ -175,6 +175,9 @@ pub struct IntegrationReport {
     pub effective_raw_residual_inf_tolerance: Option<f64>,
     /// Number of accepted fine-step midpoints retained for audits/observers.
     pub retained_midpoints: usize,
+    /// Bounded same-provider absolute-equation recoveries after verified increments.
+    #[serde(skip_serializing_if="crate::configured::is_zero")]
+    pub line_absolute_recoveries:usize,
     /// Failed nonlinear trial intervals rejected before publishing any state.
     pub failed_nonlinear_trials: usize,
     pub initialization: &'static str,
@@ -190,7 +193,7 @@ pub struct IntegrationReport {
     pub prepared_factors: usize,
     pub prepared_reuses: usize,
 }
-pub struct ConfiguredResult {
+pub struct ConfiguredResult { pub(crate) line_history:Option<crate::ltra_history::History>,
     pub samples: Vec<Sample>,
     pub report: IntegrationReport,
     /// One entry per accepted output interval. Adaptive entries retain the
@@ -251,7 +254,7 @@ pub fn run_observed(
     cancel: &std::sync::atomic::AtomicBool,
     mut observer: impl FnMut(&Sample) -> SimResult<()>,
 ) -> SimResult<ConfiguredResult> {
-    plan.require_transient_models()?;
+    let has_lines=crate::ltra_history::History::present(plan); if has_lines {plan.require_dynamic_native_models()?;if options.initial_state.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"LTRA requires actual operating-point history; explicit distributed state unavailable"));}} else {plan.require_transient_models()?;}
     options.validate()?;
     if !plan.behaviors.is_empty() && (!plan.memoryless_behavioral_profile()
         || options.method!=Method::BackwardEuler || options.initial_state.is_some()
@@ -345,7 +348,7 @@ pub fn run_observed(
                 None,
             )
         };
-    let mut samples = vec![Sample {
+    let mut line_history=if has_lines {Some(crate::ltra_history::History::new(plan,&state)?)}else{None}; if let (Some(history),Some(adaptive))=(&line_history,&options.adaptive){if adaptive.min_step_s>history.maximum_step(){return Err(SimError::invalid("MINSTEP exceeds native line safe step"));}} let mut samples = vec![Sample {
         time_s: 0.,
         values: state.clone(),
     }];
@@ -354,7 +357,7 @@ pub fn run_observed(
     // Each cache owns one immutable method. A BE restart and a TRAP interval
     // with identical h must never share factors; both caches remain bounded.
     let mut restart_stepper = crate::integrator::Stepper::new(plan, solver, Method::BackwardEuler);
-    let has_linear_storage=plan.charge_sparse().values().iter().any(|value|*value!=0.);
+    let has_linear_storage=has_lines||plan.charge_sparse().values().iter().any(|value|*value!=0.);
     // The qualified behavioral-voltage subset has algebraic constitutive rows
     // and no hidden device charge. Do not infer this for arbitrary nonlinear
     // devices merely because their linear charge matrix happens to be empty.
@@ -392,7 +395,7 @@ pub fn run_observed(
     let mut restart = true;
     let mut backward_euler_restarts = Vec::new();
     let mut midpoint_history = Vec::new();
-    let mut midpoint_count = 0usize;
+    let line_absolute_recoveries=std::cell::Cell::new(0usize);let mut midpoint_count = 0usize;
     'intervals: while time < options.stop_s {
         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
             return Err(SimError::new(
@@ -438,25 +441,29 @@ pub fn run_observed(
         } else {
             time + proposed
         };
-        let mut next = candidate.min(options.stop_s);
-        let endpoint_roundoff = 32. * f64::EPSILON * options.stop_s.max(time).max(proposed);
-        if options.accepted_times_s.is_none() && options.stop_s - next <= endpoint_roundoff {
-            next = options.stop_s;
-        }
-        // Prefer the authored corner over a roundoff-adjacent grid point, but
-        // never merge two source corners or advance beyond the requested stop.
-        let horizon=if options.accepted_times_s.is_some() {next} else {(next+endpoint_roundoff).min(options.stop_s)};
+        let exact_grid=options.accepted_times_s.is_some();
+        let mut next=candidate.min(options.stop_s);
+        if let Some(history)=&line_history {next=history.cap_endpoint(next,exact_grid)?;}
+        let endpoint_roundoff=32.*f64::EPSILON*options.stop_s.max(time).max(proposed);
+        if !exact_grid&&options.stop_s-next<=endpoint_roundoff {next=options.stop_s;}
+        if let Some(history)=&line_history {next=history.cap_endpoint(next,exact_grid)?;}
+        // Roundoff-adjacent source corners remain eligible only inside the
+        // native model's actual representable step/history boundary.
+        let mut horizon=if exact_grid {next}else{(next+endpoint_roundoff).min(options.stop_s)};
+        if let Some(history)=&line_history {horizon=history.cap_endpoint(horizon,false)?;}
         let source_event=sources.next_breakpoint(time,horizon);
         // The validated list is bounded and ordered. Source and authored
         // events share the same acceptance/restart path; neither may hide the
         // other, even when a grid endpoint is one rounding unit away.
         let authored_event=options.breakpoints_s.iter().copied().find(|t|*t>time&&*t<=horizon);
-        let breakpoint=match(source_event,authored_event){
+        let mut breakpoint=match(source_event,authored_event){
             (Some(a),Some(b))=>Some(a.min(b)),(Some(a),None)|(None,Some(a))=>Some(a),(None,None)=>None
         };
-        if let Some(event) = breakpoint {
+        if let Some(history)=&line_history {if let Some(event)=history.source_event(&sources,horizon)? {if exact_grid&&event<next{return Err(SimError::invalid("accepted grid omits delayed source corner"));}tracing::debug!(time_s=time,candidate_time=next,event_time=event,"line_source_event_clip");breakpoint=Some(breakpoint.map_or(event,|old|old.min(event)));}}
+        if let Some(history)=&line_history {if let Some(event)=history.event(next)? {if options.accepted_times_s.is_some()&&event<next {return Err(SimError::invalid("accepted grid omits native delayed line event"));}tracing::debug!(time_s=time,candidate_time=next,event_time=event,"line_event_clip");breakpoint=Some(breakpoint.map_or(event,|old|old.min(event)));}} if let Some(event) = breakpoint {
             next = event;
         }
+        if let Some(history)=&line_history {next=history.cap_endpoint(next,exact_grid)?;}
         if next <= time {
             return Err(SimError::new(
                 ErrorCode::ResourceExhausted,
@@ -512,7 +519,9 @@ pub fn run_observed(
                 if options.raw_residual_inf_tolerance.is_some(){trial_result!(trial)}else{trial?}
             }};
         }
-        let (coarse, _coarse_solves) = if plan.has_nodal_nonlinearity() {
+        let line_new_states=if options.adaptive.is_some(){2}else{1};
+        let line_other_scalars=(samples.len()+midpoint_count+line_new_states)*plan.unknown_count()+line_history.as_ref().map_or(0,|h|h.device_count())*7*if options.adaptive.is_some(){3}else{1};
+        let mut coarse_line=None; let (coarse, _coarse_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,line_other_scalars,&line_absolute_recoveries,None,plan,&trial_provider,step_policy,&state,next,&new_rhs,&old_rhs,trial_method,options.raw_residual_inf_tolerance));coarse_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
             let (values, report) = nonlinear_trial!(&state,h,&new_rhs,&old_rhs);
             (values, report.linear_solves)
         } else {
@@ -521,7 +530,7 @@ pub fn run_observed(
                 0,
             )
         };
-        let mut accepted_midpoint = None;
+        let mut accepted_line=None;let mut accepted_line_midpoint=None;let mut accepted_midpoint = None;
         let accepted = if let Some(adaptive) = &options.adaptive {
             let mid = time + h / 2.;
             if mid <= time || mid >= next {
@@ -531,7 +540,7 @@ pub fn run_observed(
                 ));
             }
             let mid_rhs = sources.rhs(mid)?;
-            let (half, _half_solves) = if plan.has_nodal_nonlinearity() {
+            let mut half_line=None;let (half, _half_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,line_other_scalars,&line_absolute_recoveries,None,plan,&trial_provider,step_policy,&state,mid,&mid_rhs,&old_rhs,trial_method,options.raw_residual_inf_tolerance));half_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
                 let (values, report) = nonlinear_trial!(&state,h/2.,&mid_rhs,&old_rhs);
                 (values, report.linear_solves)
             } else {
@@ -540,7 +549,7 @@ pub fn run_observed(
                     0,
                 )
             };
-            let (fine, _fine_solves) = if plan.has_nodal_nonlinearity() {
+            let mut fine_line=None;let (fine, _fine_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,line_other_scalars,&line_absolute_recoveries,half_line.as_ref(),plan,&trial_provider,step_policy,&half,next,&new_rhs,&mid_rhs,trial_method,options.raw_residual_inf_tolerance));fine_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
                 let (values, report) = nonlinear_trial!(&half,next-mid,&new_rhs,&mid_rhs);
                 (values, report.linear_solves)
             } else {
@@ -558,7 +567,8 @@ pub fn run_observed(
                 if plan.has_nodal_nonlinearity() {adaptive.restart_error(plan,&coarse,&fine,order)?}
                 else {adaptive.linear_restart_error(plan,&coarse,&fine,order)?}
             } else {adaptive.error(plan, &coarse, &fine, order)?};
-            if memoryless_output {
+            let state_error=error; let mut line_current_error=0.;
+            if let (Some(coarse),Some(fine))=(&coarse_line,&fine_line){line_current_error=crate::ltra_history::History::current_error(coarse,fine,adaptive.current_absolute,adaptive.current_relative.unwrap_or(adaptive.relative))?;error=error.max(line_current_error);} if memoryless_output {
                 // Coarse and fine endpoints agree identically in a memoryless
                 // network. Its independently solved midpoint can still expose
                 // a curved output that endpoint interpolation would miss.
@@ -567,7 +577,7 @@ pub fn run_observed(
             }
             if error > 1. {
                 rejected += 1;
-                tracing::debug!(time_s=time,step_s=h,error,minimum_step_s=adaptive.min_step_s,restart,method=?trial_method,"adaptive_local_error_rejected");
+                tracing::debug!(time_s=time,step_s=h,error,state_error,line_current_error,minimum_step_s=adaptive.min_step_s,restart,method=?trial_method,"adaptive_local_error_rejected");
                 let reduced=(h/2.).max(adaptive.min_step_s);
                 // At a large absolute time, adding MINSTEP may round to the
                 // same endpoint even when the subtracted h is slightly larger
@@ -588,11 +598,12 @@ pub fn run_observed(
                 (0.9 * error.powf(-1. / (order + 1) as f64)).clamp(0.5, 2.)
             };
             proposed = (h * factor).clamp(adaptive.min_step_s, options.max_step_s);
-            accepted_midpoint = Some(Sample{time_s:mid,values:half});
+            accepted_line=fine_line;accepted_line_midpoint=half_line;accepted_midpoint = Some(Sample{time_s:mid,values:half});
             fine
         } else {
             coarse
         };
+        if options.adaptive.is_none(){accepted_line=coarse_line.take();}
         // Only accepted states, RHS values and times become visible to future steps.
         if trial_method == Method::BackwardEuler
             && options.method == Method::Trapezoidal {
@@ -600,7 +611,17 @@ pub fn run_observed(
             backward_euler_restarts.push(next);
             tracing::debug!(time_s=time,end_s=next,midpoint=accepted_midpoint.is_some(),nonlinear=plan.has_nodal_nonlinearity(),"trapezoidal_history_restarted");
         }
-        if accepted_midpoint.is_some() { midpoint_count += 1; }
+        if let (Some(history),Some(end))=(&mut line_history,accepted_line) {
+            let new_states=if accepted_midpoint.is_some(){2}else{1};
+            let hidden=history.peak_scalars()?.saturating_add(end.records.len()*7*new_states);
+            let visible=(samples.len()+midpoint_count+new_states)*plan.unknown_count();
+            if hidden.saturating_add(visible)>2_000_000 {
+                return Err(SimError::new(ErrorCode::ResourceExhausted,"retained line history scalar budget exhausted"));
+            }
+            history.commit(accepted_line_midpoint,end)?;
+            tracing::debug!(time_s=next,records=history.record_count(),peak_scalars=history.peak_scalars()?,"line_history_accepted");
+        }
+        if accepted_midpoint.is_some() {midpoint_count+=1;}
         midpoint_history.push(accepted_midpoint);
         restart = breakpoint == Some(next);
         // Endpoint LTE can be exactly zero even when a capacitive source
@@ -628,7 +649,7 @@ pub fn run_observed(
         });
         observer(samples.last().expect("just appended accepted sample"))?;
     }
-    Ok(ConfiguredResult {
+    Ok(ConfiguredResult { line_history,
         samples,
         midpoint_history,
         report: IntegrationReport {
@@ -640,7 +661,7 @@ pub fn run_observed(
             memoryless_interpolation_control: options.adaptive.is_some() && memoryless_output,
             effective_relative_tolerance: step_policy.relative_tolerance,
             effective_raw_residual_inf_tolerance: options.raw_residual_inf_tolerance,
-            retained_midpoints: midpoint_count,
+            retained_midpoints: midpoint_count, line_absolute_recoveries:line_absolute_recoveries.get(),
             failed_nonlinear_trials,
             initialization: if options.initial_state.is_some() {
                 "explicit_state"
@@ -697,3 +718,15 @@ fn behavior_seed(plan:&CompiledCircuit,solver:&dyn LinearSolver,rhs:&[f64])->Sim
     }
     Err(SimError::new(ErrorCode::Unsupported,"cyclic behavioral startup graph is outside the memoryless transient profile"))
 }
+
+/// Prepare one model-only companion against an immutable accepted prefix. The
+/// selected provider solves the full circuit; fine midpoint forks stay private.
+fn line_step(history:&crate::ltra_history::History,other_scalars:usize,recoveries:&std::cell::Cell<usize>,prefix:Option<&crate::ltra_history::Frame>,plan:&CompiledCircuit,solver:&dyn LinearSolver,policy:crate::newton::NewtonOptions,previous:&[f64],time:f64,rhs:&[f64],old_rhs:&[f64],method:Method,raw_bound:Option<f64>)->SimResult<(Vec<f64>,crate::ltra_history::Frame)> {
+ let prepared=history.prepare(plan,previous,time,rhs,old_rhs,prefix)?;
+ history.ensure_budget(other_scalars)?;
+ let h=time-prefix.map_or_else(||history.last_time(),|f|f.time);
+ let values=if plan.has_nodal_nonlinearity(){nonlinear_step(&prepared.plan,solver,policy,previous,h,&prepared.current_rhs,&prepared.previous_rhs,method,raw_bound)?.0}
+ else {let mut stepper=crate::integrator::Stepper::new(&prepared.plan,solver,method).with_absolute_recovery(recoveries);let values=stepper.advance(previous,h,crate::integrator::RhsPair{previous:&prepared.previous_rhs,current:&prepared.current_rhs})?;crate::newton::check_dynamic_raw_residual(&prepared.plan,&values,previous,h,&prepared.current_rhs,&prepared.previous_rhs,method==Method::Trapezoidal,raw_bound)?;values};
+ let frame=prepared.endpoint(&values)?;Ok((values,frame))
+}
+fn is_zero(value:&usize)->bool {*value==0}

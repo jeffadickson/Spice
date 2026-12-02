@@ -32,7 +32,7 @@ internal sealed record PreparedMos1(Mos1Model Channel,SpiceDiodeModel DrainBody,
 internal static class Mos1Preparation
 {
     private static readonly HashSet<string> Allowed=new(StringComparer.OrdinalIgnoreCase)
-      {"LEVEL","VTO","KP","GAMMA","PHI","LAMBDA","IS","CBD","CBS","PB","MJ","FC","CGSO","CGDO","CGBO","TNOM","TOX","L","W","RD","RS","UO","NSUB","NSS","TPG","LD","RSH",
+      {"CJ","CJSW","LEVEL","VTO","KP","GAMMA","PHI","LAMBDA","IS","CBD","CBS","PB","MJ","FC","CGSO","CGDO","CGBO","TNOM","TOX","L","W","RD","RS","UO","NSUB","NSS","TPG","LD","RSH",
        // These finite inherited fields have no LEVEL=1 equation. LEVEL!=1
        // is still refused below; recognizing them never enables MOS2/3.
        "NFS","VMAX","XJ","DELTA","THETA","ETA","KAPPA"};
@@ -71,6 +71,11 @@ internal static class Mos1Preparation
             if(v.Value is not {} scalar){diagnostic=new(v.Diagnostics[0].Code,v.Diagnostics[0].Range);return false;}
             values[p.Name!]=scalar;
         }
+        // Density-based area/perimeter junction charge is not lowered here.
+        // Exact zero densities contribute no charge for any finite geometry;
+        // nonzero values require an independently implemented geometry profile.
+        if(values.GetValueOrDefault("CJ")!=0||values.GetValueOrDefault("CJSW")!=0)
+        {diagnostic=new("invalid_or_unqualified_mos1_parameter",model.Range);return false;}
         var pmos=model.ModelFamily=="pmos";
         // ngspice's circuit defaults are 100 micrometres for each dimension.
         var l=V("L",1e-4);var w=V("W",1e-4);var tox=V("TOX",0);

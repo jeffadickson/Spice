@@ -85,3 +85,44 @@ hashes and the generated overlay hash.
 See `docs/intel-circuit-results.md` for actual deck evidence, failures, measured
 latency, build profiles and coverage limitations. Matrix multiplication alone
 does not establish circuit execution, accuracy or acceleration.
+
+## Clamped-port short-restart recovery
+
+A captured four-unknown transmission-line correction combines a 0.4 V clamp
+with a 2.4000004408251365e-12 A KCL load. The full-basis Householder solve
+exhausts 1024 iterations with NaNs; the existing pipelined recovery returns
+near-zero candidates and fails the original physical gate. Tiny loads alone
+are not causal: isolated 1e-100 A controls pass the preserved provider.
+
+After both existing numerical formulations fail, the adapter now permits one
+additional Householder GPU attempt with restart dimension min(n,2). This avoids
+extending the captured system's two-dimensional invariant Krylov subspace into
+unstable additional directions. The original RHS is restored, all original
+rows remain checked, and this attempt has the same three-correction limit.
+The existing formulations remain first; API/allocation failures do not trigger
+recovery. There are at most three formulations, with at most four solves each.
+This is a bounded recovery, not universal convergence qualification.
+
+CMake/CTest includes `homogeneous_zero` and Windows `gpu_regression`; the latter
+uses actual OpenCL and an explicit DLL argument, so the same test executable can
+establish preserved-old/new causality. It checks analytical clamped-port KCL,
+original componentwise residuals, seeded loads, uniform scale covariance within
+1e-100 through 1e100, malformed admission, and singular inconsistent refusal.
+An exploratory uniform scale 1e-250 failed: finite input alone does not prevent
+squared-norm underflow in the pinned library. Extreme scale convergence remains
+unqualified. See docs/intel-short-restart.sdoc for the draft bounded contract.
+
+Recovery cost is cumulative: the frozen failing witness first exhausts the
+full-basis Householder call (diagnostic tag reports1024 iterations, NaNs), then
+runs the pipelined initial call (tag reports512, error1) and all three residual
+corrections, before the short-restart attempt. Those tag counters describe an
+individual library solve, never aggregate work. The native ABI exposes no
+iteration counter, and the diagnostic trace did not instrument every correction
+counter; exact total Krylov iterations are unavailable. The bounded worst case
+is twelve GPU solver calls, each configured with a1024-iteration budget.
+ViennaCL rounds a nondivisible budget up to a whole restart: an individual
+dimension-k call may execute ceil(1024/k)*k iterations. The short dimension2
+budget is exactly1024.
+Passing the short attempt does not imply only that attempt's work was incurred.
+No speedup is claimed.
+
