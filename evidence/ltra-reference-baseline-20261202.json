@@ -13,7 +13,9 @@
   "limits": [
     "RSpice uses its selected reference map, not our complete root voltage/branch-current map",
     "One observed elapsed duration per case; includes startup/reference/reporting overhead",
-    "No performance ratio, speedup, original product pass or full model qualification implied"
+    "No performance ratio, speedup, original product pass or full model qualification implied",
+    "Correction after source inspection: LTRA1 uses native reference-grid replay; LTRA2 and both CPL cases use engineering measurement gates. Their encoded passes do not establish our unchanged full free-grid pointwise agreement.",
+    "Pinned LTRA2 gate notes report native tail grid sensitivity and use 200–500ps timing gates and50mV settled-level floors; these limits are not substituted into our original strict pass count."
   ],
   "rows": [
     {
@@ -37,7 +39,9 @@
         "observed_wall_ms": 670.0996,
         "encoded_pass": true
       },
-      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration",
+      "rspice_validation_contract": "locked_grid",
+      "rspice_validation_scope": "Reference-recorded accepted time grid is injected, no adaptive points/breakpoint restarts/LTE. This does not qualify ordinary independent free-grid transient behavior."
     },
     {
       "original": "tests/ngspice/transmission/ltra2_2_line.cir",
@@ -60,7 +64,13 @@
         "observed_wall_ms": 675.7248,
         "encoded_pass": true
       },
-      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration",
+      "rspice_validation_contract": "measures",
+      "rspice_validation_scope": "Sidecar engineering measurement gates replace pointwise comparison. Command-line pointwise absolute/relative settings do not replace those gate tolerances.",
+      "rspice_measure_gates": {
+        "path": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\transmission\\ltra2_2_line.gates.tsv",
+        "sha256": "0e39a377a65f872c7cdd5609ff96877044f9ad2e2e4076c31e7d67e3a668c656"
+      }
     },
     {
       "original": "tests/ngspice/transmission/txl1_1_line.cir",
@@ -83,7 +93,9 @@
         "observed_wall_ms": 509.4816,
         "encoded_pass": false
       },
-      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration",
+      "rspice_validation_contract": "default_reference_comparison",
+      "rspice_validation_scope": "Default reference comparison path; selected map and comparison-grid scope remain distinct from our full requested qualification."
     },
     {
       "original": "tests/ngspice/transmission/txl2_3_line.cir",
@@ -106,7 +118,9 @@
         "observed_wall_ms": 541.4699,
         "encoded_pass": false
       },
-      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration",
+      "rspice_validation_contract": "default_reference_comparison",
+      "rspice_validation_scope": "Default reference comparison path; selected map and comparison-grid scope remain distinct from our full requested qualification."
     },
     {
       "original": "tests/ngspice/transmission/cpl_ibm2.cir",
@@ -129,7 +143,13 @@
         "observed_wall_ms": 504.6718,
         "encoded_pass": true
       },
-      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration",
+      "rspice_validation_contract": "measures",
+      "rspice_validation_scope": "Sidecar engineering measurement gates replace pointwise comparison. Command-line pointwise absolute/relative settings do not replace those gate tolerances.",
+      "rspice_measure_gates": {
+        "path": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\transmission\\cpl_ibm2.gates.tsv",
+        "sha256": "30aade0f4c52baf13a897f5d707a1cab0ed501240830f2f971834ade8e961fff"
+      }
     },
     {
       "original": "tests/ngspice/transmission/cpl3_4_line.cir",
@@ -152,7 +172,22 @@
         "observed_wall_ms": 1107.8504,
         "encoded_pass": true
       },
-      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration"
+      "ours_requested_transient": "Unavailable: explicitly refused until real line history/controller/audit integration",
+      "rspice_validation_contract": "measures",
+      "rspice_validation_scope": "Sidecar engineering measurement gates replace pointwise comparison. Command-line pointwise absolute/relative settings do not replace those gate tolerances.",
+      "rspice_measure_gates": {
+        "path": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\transmission\\cpl3_4_line.gates.tsv",
+        "sha256": "909993dfdadc8486d322fd608e9e081a0ed3dd22b5bc68c1de05d7ea33815dfa"
+      }
     }
-  ]
+  ],
+  "rspice_pointwise_bound_arguments_scope": "The two bound sets above are invocation arguments, not evidence that every result used pointwise comparison. Locked-grid and measure contracts below override ordinary free-grid/pointwise semantics.",
+  "validation_contract_source": {
+    "manifest_sha256": "7fd940e59e13a800daebc5ea69ebd5c2dd54b1220dfcfce9ca13b4e007bc683f",
+    "inspection_only": true,
+    "runner": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tools\\rspice-conformance\\src\\suites\\ngspice\\time_analyses.rs",
+    "source_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "runner_sha256": "7778df9bbbe2b4a80d9b946c306e72fbd8d68e02209690a6e58d226c14201eed",
+    "manifest": "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\validation-manifest.tsv"
+  }
 }
