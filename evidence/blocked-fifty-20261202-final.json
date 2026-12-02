@@ -1,0 +1,29 @@
+{
+  "scope": "Complete same-source frozen50 final replay, original-default controls and bounds retained",
+  "source_commit": "1c87acd2d772b199ebbf13ad2a4aa97298384794",
+  "source_state": "Uncommitted verified BSIM1 runtime slice on named HEAD; exact full source/assembly/module inventory retained in raw report",
+  "summary": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z/full50-final/summary.json",
+  "summary_sha256": "a08c6855d1495b0f4c2dc77769d36d1db5eff5fbddcb5eb3a02e70be26a7153b",
+  "source_hashes": 267,
+  "independent_rehash_mismatches": 0,
+  "provenance_valid": true,
+  "elapsed_seconds": 787.8378662,
+  "admission_seconds": 1500,
+  "per_child_seconds": 30,
+  "backend": "faer",
+  "max_points": 100000,
+  "counts": {
+    "total": 50,
+    "agree": 21,
+    "execute": 30,
+    "strict_differences": 9,
+    "preparation_refusals": 16,
+    "execution_failures": 4,
+    "pending": 0
+  },
+  "all_previous20_retained": true,
+  "new_original_gains": 1,
+  "new_original": "tests/ngspice/bsim1/test.cir",
+  "remaining_not_default_agreed": 29,
+  "scope_limits": "Finite requested-analysis conformance only; not fullSPICE/platform/GPU/production qualification. Reference refinements do not increase these counts."
+}

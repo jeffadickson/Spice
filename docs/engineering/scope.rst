@@ -87,3 +87,16 @@ the native GPU module or select a CPU fallback. Reporting admits2048input vector
 and256nonnegative integer foreach items while preserving independent execution,
 vector, program, plot and plot-cell limits. Original-deck evidence and remaining
 blockers are maintained in ``docs/node-capacity.md`` and its bounded evidence.
+
+BSIM1 DC profile
+----------------
+
+The level4 model preserves native parameter units, scalar kinds and all drain/source
+prime nodes. Its model-only native current/Jacobian boundary feeds the independent
+Rust Newton/MNA runtime. AC and transient analyses are explicitly refused. The
+unchanged501-coordinate original passes the CPU comparison for all24 mapped
+observables (12024 checks). This is one CPU original gain, not arbitrary model or
+GPU qualification. The full Intel original exceeded a30second child deadline on
+coordinate1; that unchanged coordinate completes separately in36.24seconds with
+two real GPU solves. No CPU fallback or tolerance change is included. See
+``docs/bsim1-runtime-plan.md`` and ``evidence/bsim1-runtime-20261202.json``.

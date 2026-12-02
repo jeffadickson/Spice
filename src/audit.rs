@@ -195,7 +195,7 @@ fn dc_currents(circuit: &Circuit, state: &[f64]) -> SimResult<Vec<f64>> {
                     [*p, *gate, *n, *bulk].map(|node| voltage(state, node)),
                 )?,
                 // This scalar path is supplemented by four terminal currents below.
-                Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
+                Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim1 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => 0.,
                 Element::BehavioralResistor {cp,cn,expression,..} => {
                     // Independent value-only expression reconstruction, not the
                     // production AD model or its compiled Jacobian.
@@ -288,6 +288,11 @@ fn kcl_checks_with_lines(
         }
         if let Some((nodes,model))=element.native_bsim482(){
             if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 dynamic audit unavailable"));}
+            let trial=model.evaluate(&nodes,state)?;
+            for (node,current) in nodes.iter().zip(trial.currents){sums[node.0]+=current;scales[node.0]+=current.abs();}continue;
+        }
+        if let Some((nodes,model))=element.native_bsim1(){
+            if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM1 dynamic audit unavailable"));}
             let trial=model.evaluate(&nodes,state)?;
             for (node,current) in nodes.iter().zip(trial.currents){sums[node.0]+=current;scales[node.0]+=current.abs();}continue;
         }
@@ -484,6 +489,8 @@ fn power_check(
             drop*(drop/(model.resistance*model.length))
         } else if let Some((nodes,model))=element.native_vbic(){
             let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).filter(|(node,_)|!circuit.is_auxiliary(**node)).map(|(node,current)|voltage(state,*node)*current).sum()
+        } else if let Some((nodes,model))=element.native_bsim1(){
+            let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).map(|(node,current)|voltage(state,*node)*current).sum()
         } else if let Some((nodes,model))=element.native_bsim482(){
             let values=model.evaluate(&nodes,state)?;nodes.iter().zip(values.currents).map(|(node,current)|voltage(state,*node)*current).sum()
         } else if let Some((nodes, model)) = element.native_mos() {
@@ -563,7 +570,7 @@ fn backward_euler_step_with_lines(
                 nonlinear_storage = true;
                 step_s * v * *current
             }
-            Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } => {
+            Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim1 {..} | Element::Bsim330 { .. } => {
                 nonlinear_storage = true;
                 0.
             }

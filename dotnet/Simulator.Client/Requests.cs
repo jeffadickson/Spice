@@ -35,6 +35,7 @@ public sealed record Circuit(string[] Nodes, Element[] Elements);
 [JsonDerivedType(typeof(JunctionStorage), "junction_storage")]
 [JsonDerivedType(typeof(Bsim330), "bsim330")]
 [JsonDerivedType(typeof(Bsim482), "bsim482")]
+[JsonDerivedType(typeof(Bsim1), "bsim1")]
 [JsonDerivedType(typeof(Vbic), "vbic")]
 [JsonDerivedType(typeof(Ltra), "ltra")]
 [JsonDerivedType(typeof(BsimSoiFdReference), "bsim_soi_fd_reference")]
@@ -307,3 +308,10 @@ public sealed record VbicModel(int Polarity,double TemperatureCelsius,double Gmi
     Dictionary<string,double> ModelParameters,Dictionary<string,double> InstanceParameters,string[] InternalNodeNames);
 /// <summary>Native C/B/E/S VBIC, retaining every internal electrical and excess-phase coordinate.</summary>
 public sealed record Vbic(string Id,int P,int N,int Base,int Substrate,int[] InternalNodes,VbicModel Model):Element(Id,P,N);
+
+/// <summary>Exact level4 native scalar units and ordered private DC node names.
+/// TOX/DL/DW use micrometres; instance W/L use metres. TEMP is stored but unused by the pinned model.</summary>
+public sealed record Bsim1Model(int Polarity,double TemperatureCelsius,double GminSiemens,
+    Dictionary<string,double> ModelParameters,Dictionary<string,double> InstanceParameters,string[] InternalNodeNames);
+/// <summary>DC-only BSIM1. Private nodes preserve native drain/source sheet resistance.</summary>
+public sealed record Bsim1(string Id,int P,int N,int Gate,int Bulk,int[] InternalNodes,Bsim1Model Model):Element(Id,P,N);

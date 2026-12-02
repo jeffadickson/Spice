@@ -29,6 +29,7 @@ pub fn dc_power(plan: &CompiledCircuit, x: &[f64]) -> SimResult<PowerReport> {
         let v = voltage(p) - voltage(n);
         if let Some((nodes,model))=element.native_vbic(){let output=model.evaluate(&nodes,x)?;let absorbed_w=nodes.iter().zip(output.currents).filter(|(node,_)|!plan.circuit.is_auxiliary(**node)).map(|(node,current)|voltage(*node)*current).sum::<f64>();sum+=absorbed_w;absolute+=absorbed_w.abs();devices.push(DevicePower{id:element.id().into(),absorbed_w});continue;}
         if let Some((nodes,model))=element.native_bsim482(){let output=model.evaluate(&nodes,x)?;let absorbed_w=nodes.iter().zip(output.currents).map(|(node,current)|voltage(*node)*current).sum::<f64>();sum+=absorbed_w;absolute+=absorbed_w.abs();devices.push(DevicePower{id:element.id().into(),absorbed_w});continue;}
+        if let Some((nodes,model))=element.native_bsim1(){let output=model.evaluate(&nodes,x)?;let absorbed_w=nodes.iter().zip(output.currents).map(|(node,current)|voltage(*node)*current).sum::<f64>();sum+=absorbed_w;absolute+=absorbed_w.abs();devices.push(DevicePower{id:element.id().into(),absorbed_w});continue;}
         if let Some((nodes, model)) = element.native_mos() {
             let bias = nodes.map(voltage);
             let absorbed_w: f64 = bias
@@ -54,7 +55,7 @@ pub fn dc_power(plan: &CompiledCircuit, x: &[f64]) -> SimResult<PowerReport> {
         }
         let current = match element {
             Element::MutualInductance{..} => 0.,
-            Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
+            Element::Ltra {..} | Element::Vbic {..} | Element::Bsim482 {..} | Element::Bsim1 {..} | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
                 unreachable!("four-terminal power handled above")
             }
             Element::Mos1Channel {

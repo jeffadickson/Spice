@@ -156,6 +156,8 @@ public static partial class RequestedAnalysis
   if(limits.DeviceGminSiemens!=null&&!RequestedTemperaturePreparation.Supports(prepared))return Fail("unsupported_device_gmin_profile",catalog.Cards.FirstOrDefault(c=>!c.DevicePhysicalOptions.IsEmpty)?.Range);
   if(limits.TemperatureCelsius!=27&&!RequestedTemperaturePreparation.Supports(prepared))
     return Fail("unsupported_operating_temperature_profile",catalog.Cards.FirstOrDefault(c=>c.OperatingTemperature!=null)?.Range);
+  if(baseRequest.Circuit.Elements.Any(e=>e is Bsim1) && control.Directives.FirstOrDefault(d=>d.Analysis.Kind is not ("op" or "dc")) is {} dynamicBsim1)
+    return Fail("unsupported_bsim1_dynamic",dynamicBsim1.Analysis.Range);
   if(baseRequest.Circuit.Elements.Any(e=>e is BsimSoiFdReference) &&
       control.Directives.FirstOrDefault(d=>d.Analysis.Kind is not ("op" or "dc")) is {} dynamicFd)
     return Fail("unsupported_bsim_soi_fd_dynamic",dynamicFd.Analysis.Range);
@@ -483,7 +485,7 @@ public static partial class RequestedAnalysis
  private static Analysis DcSweepAnalysis(SimulationRequest request)
  {
      var elements=request.Circuit.Elements;
-     return elements.Any(e=>e is Diode or DiodeWithCapacitance or SpiceDiode or Mos1Channel or Bsim330 or Bsim482 or Vbic or BehavioralVoltage or VoltageScaledCccs)
+     return elements.Any(e=>e is Diode or DiodeWithCapacitance or SpiceDiode or Mos1Channel or Bsim330 or Bsim482 or Bsim1 or Vbic or BehavioralVoltage or VoltageScaledCccs)
          &&!elements.Any(e=>e is PspiceSwitch)
          ? new OperatingPointNewton(new NewtonOptions(MaxIterations:200,Continuation:new(InitialStep:1)))
          : request.Analysis;

@@ -48,5 +48,5 @@ internal static class RequestedTemperaturePreparation
     // These producers have real temperature handling and no unconnected junction
     // Gmin companions. Other semiconductor families need their own contracts.
     internal static bool Supports(BridgeResult circuit)=>circuit.Request!.Circuit.Elements.All(e=>
-        e is Resistor or Voltage or Current or Capacitor or Inductor or MutualInductance or Vcvs or Vccs or Cccs or Ccvs or BehavioralResistor or Bsim482 or Vbic);
+        e is Resistor or Voltage or Current or Capacitor or Inductor or MutualInductance or Vcvs or Vccs or Cccs or Ccvs or BehavioralResistor or Bsim482 or Bsim1 or Vbic);
 }

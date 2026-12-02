@@ -575,6 +575,16 @@ public static class OperatingPointBridge
                             origins.Add(new(fdId,call.Header.Name,path,call.Header.Range));
                             continue;
                         }
+                        if(Bsim1Preparation.IsSelector(call))
+                        {
+                            if(!Bsim1Preparation.TryBind(catalog,environment,call,limits.TemperatureCelsius,out var model))throw new BridgeFailure("unsupported_bsim1_profile",call.Header.Range);
+                            if(limits.DeviceGminSiemens is {} gmin)model=model! with{GminSiemens=gmin};
+                            var bsimId="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            var drain=Node(call.Ports[0].Actual.Text);var gate=Node(call.Ports[1].Actual.Text);var bsimSource=Node(call.Ports[2].Actual.Text);var bulk=Node(call.Ports[3].Actual.Text);
+                            var inner=PrivateNode();var internals=model!.InternalNodeNames.Select(_=>PrivateNode()).ToArray();
+                            if(elements.Count+2>limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
+                            elements.Add(new Voltage(bsimId,drain,inner,0));elements.Add(new Bsim1(bsimId+"_native",inner,bsimSource,gate,bulk,internals,model));origins.Add(new(bsimId,call.Header.Name,path,call.Header.Range));continue;
+                        }
                         if(Bsim482Preparation.IsSelector(call))
                         {
                             if(!Bsim482Preparation.TryBind(catalog,environment,call,limits.TemperatureCelsius,out var model))throw new BridgeFailure("unsupported_bsim482_profile",call.Header.Range);

@@ -1,10 +1,12 @@
 [DOCUMENT]
-TITLE: BSIM1 model-only DC integration
+TITLE: BSIM1 full-node DC runtime integration
 
 [TEXT]
 STATEMENT: >>>
 Inferred draft requirements for a bounded native model-only slice. Standalone
-physical checks do not close product integration or original-deck agreement.
+physical checks do not close product integration or original-deck agreement. The
+current bounded runtime has complete CPU original agreement; full-original Intel
+qualification remains incomplete because of per-child runtime cost.
 <<<
 
 [REQUIREMENT]
@@ -18,7 +20,9 @@ equations without linking a foreign parser, Newton solver or analysis runtime.
 COMMENT: >>>
 Implementation: evaluation/Bsim1.Kernel/provider.c and Build.ps1. Pinned upstream
 e8285746c73a8229cf922487c8ccfcf6bea61bce; only B1 device files, devsup and owned
-hooks linked. No restricted RSpice source copied. See README.md for evidence.
+hooks linked. No restricted RSpice source copied. Runtime ownership: native/bsim1-host/lib.rs;
+wire configuration: src/bsim1.rs; generated frontend: Bsim1Preparation.cs. Native
+lineage is reported from the checked ABI. See evidence/bsim1-runtime-20261202.json.
 <<<
 
 [REQUIREMENT]
@@ -39,7 +43,10 @@ Implementation: evaluation/Bsim1.Kernel/provider.c. Verification: proof.c includ
 six-node resistance, KCL, finite differences, reverse bias and repeatability checks.
 The corrected proof adds M2/Gmin1e-4 all36 derivatives,4/5/6node profiles and full
 F/G array atomicity for input, buffer and actual native-model failures.
-Actual whole-product MNA integration remains unverified.
+Current verification: tests/bsim1.rs exercises actual six-node MNA, independent
+prime-node ownership, DC KCL/power and CPU/Faer/Intel agreement; tests/bsim1_owner.rs
+checks both polarities, all36 derivatives per polarity at M2/Gmin1e-4, independent
+series-resistor currents and rejected-trial recovery. These are finite scenarios.
 <<<
 
 [REQUIREMENT]
@@ -73,5 +80,11 @@ all 501 DC coordinates, all five mapped currents, existing comparison bounds and
 actual selected solver execution. Authored bias diagnostics shall not count.
 <<<
 COMMENT: >>>
-Open. The standalone 6-gate by 5-body diagnostic is not this acceptance evidence.
+The unchanged original completed on Faer: 501 coordinates, all24 mapped observables,
+12024 scalar checks with zero failures at unchanged cohort bounds. This earns one
+CPU original gain, not full-family or Intel qualification. The original Intel run
+completed coordinate0 then timed out on coordinate1 at its30second child limit,
+leaving499 atomic unattempted points. A separate unchanged coordinate1 replay
+succeeded in36.2376531s with two real GPU solves and physical audits; it does not
+qualify the remaining Intel coordinates. See evidence/bsim1-runtime-20261202.json.
 <<<

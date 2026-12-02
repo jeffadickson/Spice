@@ -1,0 +1,376 @@
+{
+  "status": "cpu_original_gain_verified_full_intel_original_incomplete",
+  "source_head": "1c87acd2d772b199ebbf13ad2a4aa97298384794",
+  "source_state": "Dirty runtime slice on named HEAD; exact executed source inventory retained by requested qualification",
+  "raw_root": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z",
+  "managed_raw_root": "E:/Artifacts/Spice-bsim1-frontend-20261202T114436Z",
+  "original_gains": 1,
+  "aggregate_note": "21/50 is cumulative frozen baseline20 plus this selected CPU gain; final new whole50 run is separately pending and must not be inferred from this evidence",
+  "original": {
+    "sha256": "8996a3843bbadf007ce16ceba67cbe6ec227b58389d715b5e325773175ff585d",
+    "path": "tests/ngspice/bsim1/test.cir",
+    "bounds": {
+      "current_absolute": 1E-09,
+      "voltage_absolute": 1E-06,
+      "relative": 0.0001
+    },
+    "intel": {
+      "backend": "intel",
+      "summary": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z/original501-intel/summary.json",
+      "summary_sha256": "41325cf25c3f59d0cdf969c0cbf5d30230ced862b79eae85e7db6e1bdbdf167c",
+      "source_count": 267,
+      "independent_rehash_mismatches": 0,
+      "provenance_valid": true,
+      "elapsed_seconds": 62.0286978,
+      "status": "requested_execution_failed",
+      "executed": false,
+      "agreed": null,
+      "observables": 0,
+      "scalar_checks": null,
+      "failed_checks": null,
+      "point_states": [
+        {
+          "status": "completed",
+          "count": 1
+        },
+        {
+          "status": "timeout",
+          "count": 1
+        },
+        {
+          "status": "unattempted_after_operation_failure",
+          "count": 499
+        }
+      ]
+    },
+    "maximum_current_difference_approx_a": 4.121E-13,
+    "cpu": {
+      "backend": "faer",
+      "summary": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z/original501-faer/summary.json",
+      "summary_sha256": "09eb01cb31496e3fa9fcf814afa65094f23be3c76e7417877ce05cffdbcf4986",
+      "source_count": 267,
+      "independent_rehash_mismatches": 0,
+      "provenance_valid": true,
+      "elapsed_seconds": 125.6116962,
+      "status": "all_individual_requested_analyses_agreed",
+      "executed": true,
+      "agreed": true,
+      "observables": 24,
+      "scalar_checks": 12024.0,
+      "failed_checks": 0.0,
+      "point_states": [
+        {
+          "status": "completed",
+          "count": 501
+        }
+      ]
+    }
+  },
+  "exact_intel_point1": {
+    "scope": "Unchanged single saved coordinate1, no coordinator30second cutoff; not remaining499 coordinates or full original qualification",
+    "newton_iterations": 2,
+    "completion": {
+      "end_utc": "2026-12-02T04:01:05.4022463-08:00",
+      "exit_code": 0,
+      "elapsed_seconds": 36.2376531
+    },
+    "gpu_solves": 2,
+    "comparison": {
+      "current_absolute": 1E-09,
+      "cpu_response_sha256": "849B11837CB05C2E429EF1232D1C2FD68E332C2F8B76A2C29225F4B656B6E2D0",
+      "scalar_checks": 44,
+      "maximum_current_difference": 1.262177448353619E-29,
+      "maximum_voltage_difference": 1.262177448353619E-29,
+      "failures": 0,
+      "scope": "Exact coordinate1 allstate comparison to independently completed CPU original coordinate; not full Intel original qualification",
+      "voltage_absolute": 1E-06,
+      "relative": 0.0001,
+      "intel_response_sha256": "C1AF1D3AABF5FF880F3A07046E8A9F8D316FA4678478B16C7DC8821FE651E2D4"
+    },
+    "raw": "intel-point1-replay",
+    "physical_audit_checks": 47,
+    "final_residual_inf": 2.168404344971009E-19
+  },
+  "engine": {
+    "profile": "dev unoptimized Rust; native GPU Release, not a release solver benchmark",
+    "sha256": "8d123458e0cc811557950737c549c564f31c14f95d3ed68366e2e6b7241da21b",
+    "manifest": "engine-qualified/build-manifest.json",
+    "path": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z\\engine-qualified\\circuit-simulator.exe"
+  },
+  "modules": {
+    "intel": {
+      "path": "E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll",
+      "sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602"
+    },
+    "bsim1": {
+      "sha256": "d22c2ca320d878e38c10abe7daf8fd86c473727f74c044a20cd54ac0ae8c7790",
+      "path": "E:/Artifacts/Spice-bsim1-20261202-thermal-production/code/spice_bsim1_ngspice47.dll",
+      "manifest": "E:/Artifacts/Spice-bsim1-20261202-thermal-production/build-manifest.json",
+      "manifest_sha256": "2da0eb3a3048e2f304557a37fa915898eba4cc841449c0ca213e7622d17b0c39",
+      "source_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+      "abi": "0x00010001",
+      "lineage": "ngspice47+ BSIM1 level4"
+    }
+  },
+  "provenance_guard": {
+    "final_coordinator_sha256": "07ae8f42fab365233c1b4b86654253b529d9eeed48c4d17d418507244b0e19eb",
+    "cpu_run": "Actual selected CPU run contained and hash-bound all three owned headers; independent267file rehash had0mismatches",
+    "final_source_hashes": "E:/Artifacts/Spice-bsim1-frontend-20261202T114436Z/source-hashes-final.json",
+    "later_hardening": "Missing-all/individual-header and slash-alias malformed manifests now refused; meaningful RED9pass2fail before two-line guard fix. Physics/preparation/module unchanged"
+  },
+  "tests": {
+    "client": {
+      "raw": "client-final.log",
+      "fixture_staging": "Existing project fixture-copy target uses conventional bin paths; fresh selected artifacts staged into test fixture subdirectory before this qualified run",
+      "passed": 101,
+      "skipped": 0
+    },
+    "intel": {
+      "passed": 16,
+      "scope": "Routine real/complex circuit/protocol checks and independent FP64 probe; not full BSIM1 original",
+      "device": "Intel UHD Graphics630",
+      "raw": "E:/Artifacts/Spice-intel-circuit-tests-d9c4313e50774e9cabb735ed7963f9ce/summary.json",
+      "probe": "E:/Artifacts/Spice-parallel-Intel-c01fb37c67be40739cf5b4efaab7d132",
+      "skipped": 0
+    },
+    "managed_property": {
+      "replay": "2033,2026120201",
+      "cases": 64
+    },
+    "frontend_full": {
+      "raw": "E:/Artifacts/Spice-bsim1-frontend-20261202T114436Z/full-frontend-headers.log",
+      "passed": 1734,
+      "skipped": 62
+    },
+    "owner": {
+      "raw": "owner-coverage-final/test.log",
+      "scope": "Independent resistor laws, both polarities72finite-difference Jacobian checks, native failed-trial then bitwise valid reprepare",
+      "passed": 3,
+      "ignored": 0
+    },
+    "runtime": {
+      "passed": 7,
+      "ignored": 0,
+      "raw": "green-runtime-v2.log",
+      "scope": "Qualified provider tests explicitly included; sourcepoint/fullstate CPU-Faer-Intel, native series nodes, physical audits, dynamic refusals and ownership guards",
+      "proptest_cases": 32,
+      "seed": 2026120211
+    },
+    "root_lib": {
+      "log": "checkpoint-lib.log",
+      "scope": "Known explicit LTRA diagnostics ignored, not BSIM1 omissions",
+      "passed": 73,
+      "ignored": 2
+    },
+    "frontend_final_focused": {
+      "raw": "E:/Artifacts/Spice-bsim1-frontend-20261202T114436Z/final-focused.log",
+      "passed": 37,
+      "skipped": 0,
+      "note": "Includes last test-only negativeNRS addition after broad run, same production source"
+    }
+  },
+  "coverage": {
+    "rust_branches": null,
+    "runtime_raw": "runtime-coverage/summary.json",
+    "native_c": "Uninstrumented by this runtime campaign; separate model-only native campaigns have distinct source/tool scope",
+    "runtime_files": [
+      {
+        "sha256": "1cdde132b1fc6430d059e9d3558f3e4d1b85911e30dc072d4489cf0ce1bdfb43",
+        "lines": {
+          "count": 659,
+          "covered": 231,
+          "percent": 35.053110773899846
+        },
+        "file": "src/audit.rs"
+      },
+      {
+        "sha256": "40551cb12e8cef66f3fc6cd2b3b70a8119f68da7328a386d8ad5ee566f532c6b",
+        "lines": {
+          "count": 86,
+          "covered": 70,
+          "percent": 81.3953488372093
+        },
+        "file": "src/bsim1.rs"
+      },
+      {
+        "sha256": "f4e59560791432fe77f8a5d0278c2e0c5a16627b048c25b35ae0cf893775bb4c",
+        "lines": {
+          "count": 251,
+          "covered": 68,
+          "percent": 27.091633466135455
+        },
+        "file": "src/circuit.rs"
+      },
+      {
+        "sha256": "e7ed14db760272c39c4a7298ee08c12cb9abe808d331bc74f65d611584dd3cb1",
+        "lines": {
+          "count": 383,
+          "covered": 102,
+          "percent": 26.631853785900784
+        },
+        "file": "src/compile.rs"
+      },
+      {
+        "sha256": "4cd40e791a0310ce2369b9e2e7b629719ea7fd9ab6ff2b986c1dd1ea2c287ffd",
+        "lines": {
+          "count": 1246,
+          "covered": 357,
+          "percent": 28.651685393258425
+        },
+        "file": "src/newton.rs"
+      },
+      {
+        "sha256": "305e365790df49a056f42bc67f784478aac81dc1947c726453d5d81c0723b14c",
+        "lines": {
+          "count": 123,
+          "covered": 43,
+          "percent": 34.959349593495936
+        },
+        "file": "src/power.rs"
+      }
+    ],
+    "owner": {
+      "status": "measured",
+      "tool": "rustc instrumented std-only rlib + matching LLVM canonical export",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "inputs": {
+        "J:\\dev\\spice-deck-next\\native\\bsim1-host\\lib.rs": "6b73b989f4f7c2c0eaaf48bc3df0f89179766ef0ba97b562a15665e87fa65195",
+        "E:/Artifacts/Spice-bsim1-20261202-thermal-production/code/spice_bsim1_ngspice47.dll": "d22c2ca320d878e38c10abe7daf8fd86c473727f74c044a20cd54ac0ae8c7790",
+        "J:\\dev\\spice-deck-next\\tests\\bsim1_owner.rs": "45daa08eccecf56d348d71c6f0bb10cb558441024b35ec1f3c5d2de0e5f84e1d"
+      },
+      "lines": {
+        "count": 124,
+        "covered": 107,
+        "percent": 86.29032258064517
+      },
+      "branches": null,
+      "scope": "Production owner built without cfg(test), exercised by three explicit trusted-provider interface tests",
+      "limitations": [
+        "Rust branch coverage unavailable.",
+        "Native C DLL is not instrumented by this run.",
+        "Other platforms, concurrent misuse and OOM not qualified."
+      ]
+    },
+    "managed": {
+      "preparation": {
+        "branches_total": 82,
+        "branches_hit": 69,
+        "lines_total": 26,
+        "lines_hit": 26
+      },
+      "provenance_iterator": {
+        "branches_total": 2,
+        "branches_hit": 2,
+        "lines_total": 1,
+        "lines_hit": 1
+      },
+      "scope": "Class-scoped Coverlet metrics from broad1734 test run, not whole product. Final37test subset metrics differ and are retained separately, not merged.",
+      "provenance": {
+        "branches_total": 58,
+        "branches_hit": 43,
+        "lines_total": 36,
+        "lines_hit": 35
+      },
+      "full_raw": "E:/Artifacts/Spice-bsim1-frontend-20261202T114436Z/coverage-headers/cdcfb2a6-1492-431c-9aa1-85dbdc0535c5/coverage.cobertura.xml"
+    }
+  },
+  "mutation": {
+    "rust": {
+      "observer": "mutation-observer-v3",
+      "survived": 0,
+      "scope": "CPU-only topology count and native identity binding. GPU and native C not mutated by this run",
+      "seed": 2026120211,
+      "launcher": "run-mutations-v3.ps1",
+      "raw": "mutation-qualified-v3/mutants.out",
+      "tool": "cargo-mutants27.1.0",
+      "setup_failures": "v1 unsupported CLI option, v2 Cargo/test separator error; zero mutants tested in these preserved attempts",
+      "selected": 2,
+      "caught": 2
+    },
+    "managed": {
+      "tool": "Stryker.NET5.0.0",
+      "last_guard_replay": {
+        "ignored": 5025,
+        "compile_invalid": 4016,
+        "killed": 1,
+        "survived": 0
+      },
+      "scope": "Distinct filtered campaigns with added isolated OFF/geometry/NRS test witnesses. No composite100percent or whole-project score",
+      "raw_report": "E:/Artifacts/Spice-bsim1-frontend-20261202T114436Z/report.md",
+      "phase_b": {
+        "ignored": 4990,
+        "compile_invalid": 4016,
+        "killed": 35,
+        "no_coverage": 0,
+        "survived": 1
+      },
+      "phase_a": {
+        "ignored": 4980,
+        "compile_invalid": 4016,
+        "killed": 35,
+        "no_coverage": 2,
+        "survived": 9
+      }
+    }
+  },
+  "documentation": {
+    "sphinx": {
+      "xml_members": 663,
+      "status": "warnings_as_errors_passed",
+      "raw": "sphinx-final/verification.json",
+      "version": "9.1.0",
+      "python": "3.13.15"
+    },
+    "strictdoc": {
+      "parents": 458,
+      "documents": 187,
+      "ids": 801,
+      "version": "0.30.4",
+      "raw": "strictdoc-final.json"
+    }
+  },
+  "review": {
+    "raw": "E:/Artifacts/Spice-bsim1-final-review-20261202T121108038Z/review.md",
+    "scope": "Fresh independent source inspection after header fix; no tests rerun by reviewer",
+    "status": "approved_no_material_findings"
+  },
+  "limits": [
+    "Full unchanged original Intel qualification incomplete:1completed,1timeout,499atomic unattempted. Separate36.24second point replay is not a whole-deck pass.",
+    "AC/transient/noise and unsupported platforms explicitly unavailable. Native TEMP is stored but unused; no invented temperature law.",
+    "No foreign parser/Newton/analysis runtime or CPU linear fallback used.",
+    "General fuzz, allocation-failure injection and arbitrary concurrent native caller misuse not executed. Reproducible Proptest/FsCheck and malformed finite campaigns are bounded evidence.",
+    "Initial authored fixture omitted native mobility; source confirms native defaultzero. Explicit physical authored parameters corrected that test, original inputs never changed.",
+    "Initial owner annotation capture and mutation CLI setup failures retained; only canonical measured coverage and executed mutant outcomes qualify.",
+    "Canonical owner107/124 coverage differs from historical LTRA annotatedcounter subset; historical numbers retained with explicit metric clarification.",
+    "Timing comparisons have different process/cold-start/debug scope and contention; no fair solver speedratio claim."
+  ],
+  "final_full50": {
+    "scope": "Complete same-source frozen50 final replay, original-default controls and bounds retained",
+    "source_commit": "1c87acd2d772b199ebbf13ad2a4aa97298384794",
+    "source_state": "Uncommitted verified BSIM1 runtime slice on named HEAD; exact full source/assembly/module inventory retained in raw report",
+    "summary": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z/full50-final/summary.json",
+    "summary_sha256": "a08c6855d1495b0f4c2dc77769d36d1db5eff5fbddcb5eb3a02e70be26a7153b",
+    "source_hashes": 267,
+    "independent_rehash_mismatches": 0,
+    "provenance_valid": true,
+    "elapsed_seconds": 787.8378662,
+    "admission_seconds": 1500,
+    "per_child_seconds": 30,
+    "backend": "faer",
+    "max_points": 100000,
+    "counts": {
+      "total": 50,
+      "agree": 21,
+      "execute": 30,
+      "strict_differences": 9,
+      "preparation_refusals": 16,
+      "execution_failures": 4,
+      "pending": 0
+    },
+    "all_previous20_retained": true,
+    "new_original_gains": 1,
+    "new_original": "tests/ngspice/bsim1/test.cir",
+    "remaining_not_default_agreed": 29,
+    "scope_limits": "Finite requested-analysis conformance only; not fullSPICE/platform/GPU/production qualification. Reference refinements do not increase these counts."
+  }
+}

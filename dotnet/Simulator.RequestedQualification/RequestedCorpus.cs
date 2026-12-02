@@ -278,6 +278,8 @@ public static class RequestedCorpus
   .Concat(new[]{Path.Combine(root,"scripts","Build-IntelProvider.ps1")})
   .Concat(new[]{"SPICE_VBIC_HOST","SPICE_BSIM482_HOST","SPICE_INTEL_HOST"}.Select(Environment.GetEnvironmentVariable).Where(p=>p!=null&&Path.IsPathFullyQualified(p)&&File.Exists(p)).Select(p=>p!))
   .Concat(LtraModuleProvenance.Paths())
+  .Concat(Bsim1ModuleProvenance.Paths())
+  .Concat(Directory.GetFiles(Path.Combine(root,"evaluation","Bsim1.Kernel"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1"))
   .Concat(IntelBuildManifestPaths())
   .Concat(new[]{Path.Combine(root,"scripts/Run-RequestedCorpus.cs"),Path.Combine(root,"scripts/HostTools.ps1"),Path.Combine(root,"evaluation/Bsim482.Kernel/include/ngspice/config.h"),Path.Combine(root,"global.json")});
  // Inventory identity only: launch qualification also verifies the selected

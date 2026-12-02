@@ -29,6 +29,8 @@ pub enum Element {
     /// Full-node four-terminal VBIC; base/substrate are physical terminals.
     Vbic { id:String,p:NodeId,n:NodeId,base:NodeId,substrate:NodeId,internal_nodes:Vec<NodeId>,model:crate::vbic::Model },
     Bsim482 { id:String,p:NodeId,n:NodeId,gate:NodeId,bulk:NodeId,internal_nodes:Vec<NodeId>,model:crate::bsim482::Model },
+    /// DC-only BSIM1, retaining every native drain/source prime voltage.
+    Bsim1 { id:String,p:NodeId,n:NodeId,gate:NodeId,bulk:NodeId,internal_nodes:Vec<NodeId>,model:crate::bsim1::Model },
     /// Memoryless I(P->N)=(Vp-Vn)/R(Vcp-Vcn), high-impedance control.
     BehavioralResistor {
         id: String, p: NodeId, n: NodeId, cp: NodeId, cn: NodeId,
@@ -191,7 +193,7 @@ pub enum Element {
 impl Element {
     pub fn id(&self) -> &str {
         match self {
-            Self::Ltra {id,..} | Self::Vbic {id,..} | Self::Bsim482 {id,..} | Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
+            Self::Ltra {id,..} | Self::Vbic {id,..} | Self::Bsim482 {id,..} | Self::Bsim1 {id,..} | Self::MutualInductance { id, .. } | Self::BsimSoiFdReference { id, .. }
             | Self::Bsim330 { id, .. }
             | Self::Mos1Channel { id, .. }
             | Self::Resistor { id, .. }
@@ -241,6 +243,12 @@ impl Element {
             let mut nodes=vec![*p,*gate,*n,*bulk];nodes.extend(internal_nodes);Some((nodes,model))
         } else {None}
     }
+    /// Complete ordered BSIM1 local topology, including all private unknowns.
+    pub(crate) fn native_bsim1(&self)->Option<(Vec<NodeId>,&crate::bsim1::Model)> {
+        if let Self::Bsim1{p,n,gate,bulk,internal_nodes,model,..}=self {
+            let mut nodes=vec![*p,*gate,*n,*bulk];nodes.extend(internal_nodes);Some((nodes,model))
+        } else {None}
+    }
     /// Complete upstream C/B/E/S and internal coordinate order.
     pub(crate) fn native_vbic(&self)->Option<(Vec<NodeId>,&crate::vbic::Model)> {
         if let Self::Vbic{p,n,base,substrate,internal_nodes,model,..}=self {
@@ -254,6 +262,7 @@ impl Element {
         match self {
             Self::Ltra{p2,n2,..}=>*p2==node||*n2==node, Self::Vbic{base,substrate,internal_nodes,..}=>*base==node||*substrate==node||internal_nodes.contains(&node),
             Self::Bsim482{gate,bulk,internal_nodes,..}=>*gate==node||*bulk==node||internal_nodes.contains(&node),
+            Self::Bsim1{gate,bulk,internal_nodes,..}=>*gate==node||*bulk==node||internal_nodes.contains(&node),
             Self::Bsim330{gate,bulk,..}|Self::Mos1Channel{gate,bulk,..}=>*gate==node||*bulk==node,
             Self::BsimSoiFdReference{gate,back_gate,..}=>*gate==node||*back_gate==node,
             Self::Vccs{cp,cn,..}|Self::Vcvs{cp,cn,..}|Self::PspiceSwitch{cp,cn,..}|Self::BehavioralVoltage{cp,cn,..}|Self::BehavioralResistor{cp,cn,..}|Self::VoltageScaledCccs{cp,cn,..}=>*cp==node||*cn==node,
@@ -264,7 +273,7 @@ impl Element {
     pub fn terminals(&self) -> (NodeId, NodeId) {
         match self {
             Self::MutualInductance{..} => (NodeId(0),NodeId(0)),
-            Self::Ltra {p,n,..} | Self::Vbic {p,n,..} | Self::Bsim482 {p,n,..} | Self::BsimSoiFdReference { p, n, .. }
+            Self::Ltra {p,n,..} | Self::Vbic {p,n,..} | Self::Bsim482 {p,n,..} | Self::Bsim1 {p,n,..} | Self::BsimSoiFdReference { p, n, .. }
             | Self::Bsim330 { p, n, .. }
             | Self::Mos1Channel { p, n, .. }
             | Self::Resistor { p, n, .. }
@@ -380,6 +389,14 @@ impl Circuit {
                     let mut seen=BTreeSet::new();
                     if gate.0>=self.nodes.len()||bulk.0>=self.nodes.len()||internal_nodes.len()+4!=model.count(){return Err(SimError::invalid("invalid BSIM4 complete topology"));}
                     for node in internal_nodes {if node.0==0||node.0>=self.nodes.len()||[*p,*n,*gate,*bulk].contains(node)||!seen.insert(node.0){return Err(SimError::invalid("BSIM4 internal nodes must remain distinct"));}}
+                }
+                Element::Bsim1{p,n,gate,bulk,internal_nodes,model,..}=>{
+                    model.validate()?;
+                    // Private prime coordinates belong exclusively to this model.
+                    for node in internal_nodes {if self.elements.iter().any(|other|!std::ptr::eq(e,other)&&other.references_node(*node)){return Err(SimError::invalid("BSIM1 private coordinate referenced by another element"));}}
+                    let mut seen=BTreeSet::new();
+                    if gate.0>=self.nodes.len()||bulk.0>=self.nodes.len()||internal_nodes.len()+4!=model.count(){return Err(SimError::invalid("invalid BSIM1 complete topology"));}
+                    for node in internal_nodes {if node.0==0||node.0>=self.nodes.len()||[*p,*n,*gate,*bulk].contains(node)||!seen.insert(node.0){return Err(SimError::invalid("BSIM1 internal nodes must remain distinct"));}}
                 }
                 Element::BehavioralVoltage {cp,cn,expression,..} | Element::BehavioralResistor {cp,cn,expression,..} => {
                     if cp.0>=self.nodes.len() || cn.0>=self.nodes.len() {
