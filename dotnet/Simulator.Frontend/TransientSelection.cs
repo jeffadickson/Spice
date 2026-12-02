@@ -14,23 +14,31 @@ public static class TransientSelection
  /// <summary>Selects backward Euler with explicit seconds and accepted-step budget. No UIC or original control program is executed.</summary>
  /// <remarks>Source DC bias differing from its transient initial value, overlapping pulses that reach a repeat, negative delays/damping and extra waveform fields are explicit refusals.</remarks>
  public static SelectedTransient Prepare(DeckSyntax syntax,double stopS,double maxStepS,int maxSteps=10000,BridgeLimits? limits=null,string backend="lu")
-  =>PrepareCore(syntax,stopS,maxStepS,maxStepS,maxSteps,limits,backend);
+  =>PrepareCore(syntax,stopS,maxStepS,maxStepS,maxSteps,limits,backend,preparation:new());
+ /// <summary>Selects a transient with an explicit source convention. Xyce710 currently supports EXP sources only.</summary>
+ public static SelectedTransient Prepare(DeckSyntax syntax,double stopS,double maxStepS,RequestedPreparationOptions preparation,int maxSteps=10000,BridgeLimits? limits=null,string backend="lu")
+  =>PrepareCore(syntax,stopS,maxStepS,maxStepS,maxSteps,limits,backend,preparation:preparation);
  // Requested TSTEP controls source defaults independently from the integration ceiling.
- internal static SelectedTransient PrepareRequested(DeckSyntax syntax,double stopS,double outputStepS,double maxStepS,int maxSteps,BridgeLimits? limits,string backend,SelectedOperatingPoint? preparedCircuit=null)
-  =>PrepareCore(syntax,stopS,maxStepS,outputStepS,maxSteps,limits,backend,preparedCircuit);
- private static SelectedTransient PrepareCore(DeckSyntax syntax,double stopS,double maxStepS,double defaultStepS,int maxSteps,BridgeLimits? limits,string backend,SelectedOperatingPoint? preparedCircuit=null)
+ internal static SelectedTransient PrepareRequested(DeckSyntax syntax,double stopS,double outputStepS,double maxStepS,int maxSteps,BridgeLimits? limits,string backend,SelectedOperatingPoint? preparedCircuit,RequestedPreparationOptions preparation)
+  =>PrepareCore(syntax,stopS,maxStepS,outputStepS,maxSteps,limits,backend,preparedCircuit,preparation);
+ private static SelectedTransient PrepareCore(DeckSyntax syntax,double stopS,double maxStepS,double defaultStepS,int maxSteps,BridgeLimits? limits,string backend,SelectedOperatingPoint? preparedCircuit=null,RequestedPreparationOptions? preparation=null)
  {
   SelectedTransient Fail(string code,SourceRange? range)=>new(new(null,ImmutableDictionary.Create<string,string>(StringComparer.OrdinalIgnoreCase),[],[new(code,range)]),[]);
+  if(preparation is null||!Enum.IsDefined(preparation.SourceWaveformDialect))return Fail("unsupported_source_waveform_dialect",null);
   if(!double.IsFinite(stopS)||stopS<=0||!double.IsFinite(maxStepS)||maxStepS<=0||maxStepS>stopS||maxSteps is <1 or >100000)return Fail("invalid_transient_selection",null);
   if(Math.Ceiling(stopS/maxStepS)>maxSteps)return Fail("transient_step_budget",null);
   var selected=preparedCircuit??OperatingPointSelection.Select(syntax,limits,backend);if(!selected.Success)return new(selected.Prepared,[]);
   var prepared=selected.Prepared;if(prepared.SourceWaveforms.Length+prepared.TimeSources.Length>128)return Fail("transient_source_budget",null);
+  if(preparation.SourceWaveformDialect==SourceWaveformDialect.Xyce710&&prepared.TimeSources.Length!=0)return Fail("unsupported_xyce_source_waveform",null);
   // For requested memoryless linear SIN, PULSE and PWL, ngspice starts from
   // the waveform value while a separate OP uses the declared DC source.
   var memorylessRequested=preparedCircuit!=null&&prepared.Request!.Circuit.Elements.All(e=>
       e is Resistor or Voltage or Current or Vcvs or Vccs or Cccs or Ccvs);
   var sources=new List<SourceOverride>();
   foreach(var source in prepared.SourceWaveforms){
+   // This profile qualifies only EXP; refusing other waveforms avoids silently
+   // applying ngspice-specific defaults under an unqualified Xyce label.
+   if(preparation.SourceWaveformDialect==SourceWaveformDialect.Xyce710&&source.Kind!=SourceWaveformKind.Exponential)return Fail("unsupported_xyce_source_waveform",source.Range);
    if(!SourceWaveformPreparation.TryInitial(source.Kind,source.Parameters,out var initial))return Fail("unsupported_source_waveform",source.Range);
    var element=prepared.Request!.Circuit.Elements.Single(e=>e.Id==source.WireId);
    var nominal=element switch{Voltage v=>v.Volts,Current i=>i.Amps,_=>double.NaN};
@@ -91,10 +99,13 @@ public static class TransientSelection
     case SourceWaveformKind.Pwl:
      waveform=new Pwl(Enumerable.Range(0,p.Length/2).Select(i=>new Point(p[2*i],p[2*i+1])).ToArray());break;
     case SourceWaveformKind.Exponential:
-     var td1=Field(2,defaultStepS);if(td1==0)td1=defaultStepS;
-     var tau1=Field(3,defaultStepS);if(tau1==0)tau1=defaultStepS;
-     var td2=Field(4,td1+defaultStepS);if(td2==0)td2=td1+defaultStepS;
-     var tau2=Field(5,defaultStepS);if(tau2==0)tau2=defaultStepS;
+     // Pinned Xyce 7.10 SourceData preserves explicit zero delays. The
+     // ngspice policy intentionally retains its historical zero normalization.
+     var ngspice=preparation.SourceWaveformDialect==SourceWaveformDialect.NgspiceDefault;
+     var td1=Field(2,ngspice?defaultStepS:0);if(ngspice&&td1==0)td1=defaultStepS;
+     var tau1=Field(3,defaultStepS);if(ngspice&&tau1==0)tau1=defaultStepS;
+     var td2=Field(4,td1+defaultStepS);if(ngspice&&td2==0)td2=td1+defaultStepS;
+     var tau2=Field(5,defaultStepS);if(ngspice&&tau2==0)tau2=defaultStepS;
      if(td1<0||td2<td1||tau1<=0||tau2<=0||!double.IsFinite(td2))return Fail("unsupported_exponential_profile",source.Range);
      waveform=new Exponential(p[0],p[1],td1,tau1,td2,tau2);break;
     case SourceWaveformKind.FrequencyModulated:

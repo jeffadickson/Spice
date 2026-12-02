@@ -42,6 +42,8 @@ public sealed record NestedDcSweep(string? NativeVoltageSignal,ImmutableArray<do
 /// <summary>Atomic preparation: unsupported original execution semantics publish diagnostics and no partial operation plan.</summary>
 public sealed record RequestedAnalysisPlan(ImmutableArray<RequestedOperation> Operations,ImmutableArray<BridgeDiagnostic> Diagnostics)
 {
+ /// <summary>Explicit source interpretation used in preparation, independent of native reference and integration method.</summary>
+ public SourceWaveformDialect SourceWaveformDialect {get;init;}=SourceWaveformDialect.NgspiceDefault;
  /// <summary>All requested supported directives were prepared; numerical success remains separate.</summary>
  public bool Success=>!Operations.IsEmpty&&Diagnostics.IsEmpty;
  /// <summary>Explicit unexecuted output/reporting instructions; analyses and controls are never silently omitted.</summary>
@@ -89,10 +91,14 @@ public static partial class RequestedAnalysis
 {
  /// <summary>Prepares bounded grids. DC uses fresh OP per point, without continuation/hysteresis guarantees; unmodeled controls and nested analyses refuse explicitly. Bounded bias IC, UIC and reporting starts are retained.</summary>
  public static RequestedAnalysisPlan Prepare(DeckSyntax syntax,int maxPoints=10000,BridgeLimits? limits=null,string backend="lu")
+  =>Prepare(syntax,new RequestedPreparationOptions(),maxPoints,limits,backend);
+ /// <summary>Prepares requested analyses with an explicit source convention; existing default calls remain unchanged.</summary>
+ public static RequestedAnalysisPlan Prepare(DeckSyntax syntax,RequestedPreparationOptions preparation,int maxPoints=10000,BridgeLimits? limits=null,string backend="lu")
  {
   ArgumentNullException.ThrowIfNull(syntax);
   if(maxPoints is <1 or >100000)throw new ArgumentOutOfRangeException(nameof(maxPoints));
-  RequestedAnalysisPlan Fail(string code,SourceRange? range)=>new([],[new(code,range)]);
+  RequestedAnalysisPlan Fail(string code,SourceRange? range)=>new([],[new(code,range)]){SourceWaveformDialect=preparation?.SourceWaveformDialect??SourceWaveformDialect.NgspiceDefault};
+  if(preparation is null||!Enum.IsDefined(preparation.SourceWaveformDialect))return Fail("unsupported_source_waveform_dialect",null);
   var branches=NetlistConditionalSelection.Select(syntax);
   if(branches.Diagnostic is {} branchFailure)return Fail(branchFailure.Code,branchFailure.Range);
   syntax=branches.Syntax;
@@ -315,7 +321,7 @@ public static partial class RequestedAnalysis
       if(outputPoints.Times.Any(t=>t<outputStart||t>values[1]))throw new PreparationFailure("output_timepoint_outside_window",card.Range);
       var maximumStep=values.Length>3?values[3]:Math.Min(values[0],(values[1]-outputStart)/50);
       if(timeint.MaxStep is {} ceiling)maximumStep=Math.Min(maximumStep,ceiling);
-      var transient=TransientSelection.PrepareRequested(syntax,values[1],values[0],maximumStep,maxPoints,limits,backend,selected);
+      var transient=TransientSelection.PrepareRequested(syntax,values[1],values[0],maximumStep,maxPoints,limits,backend,selected,preparation);
       if(!transient.Success)throw new PreparationFailure(transient.Prepared.Diagnostics[0].Code,card.Range);
       var transientRequest=transient.Prepared.Request! with{CaseId=id};
       var options=((TransientConfigured)transientRequest.Analysis).Options;
@@ -415,7 +421,7 @@ public static partial class RequestedAnalysis
       "deck_klu_preference_overridden_by_selected_"+backend,c.Range)));
   if(!hasTransient)observations=observations.AddRange(catalog.InitialConditions.Select(ic=>
       new OperatingPointOmission(ic.ScopeId,"extension",".ic","initial_conditions_not_used_by_requested_analyses",ic.Range)));
-  return new(operations.ToImmutable(),[]) { Observations=observations.AddRange(excessPhase.Observations).AddRange(temperature.Observations),CircuitPreparation=prepared,OperatingTemperatureCelsius=temperature.Limits.TemperatureCelsius,ControlProfile=control.Profile,ControlConstants=constants,ProgramOmissions=control.Omissions };
+  return new(operations.ToImmutable(),[]) { SourceWaveformDialect=preparation.SourceWaveformDialect,Observations=observations.AddRange(excessPhase.Observations).AddRange(temperature.Observations),CircuitPreparation=prepared,OperatingTemperatureCelsius=temperature.Limits.TemperatureCelsius,ControlProfile=control.Profile,ControlConstants=constants,ProgramOmissions=control.Omissions };
  }
  private static ImmutableArray<double> Linear(double start,double stop,double step,int maximum,SourceRange range)
  {

@@ -1,0 +1,33 @@
+[DOCUMENT]
+TITLE: Explicit source waveform preparation convention
+
+[REQUIREMENT]
+UID: FRONTEND-SOURCE-DIALECT-EXP-001
+STATUS: Draft
+TITLE: Explicit bounded EXP waveform convention
+STATEMENT: >>>
+The public requested-analysis and transient-selection preparation APIs shall
+preserve the existing ngspice-default convention for existing calls and offer
+an explicit typed Xyce 7.10 EXP source-law convention. The choice shall never
+be inferred from a file path, corpus identity or option card. Explicit Xyce
+EXP zero delays shall be preserved, omitted first delay shall default to zero,
+omitted time constants to requested TSTEP, and omitted second delay to first
+delay plus TSTEP. Nonpositive time constants, unknown policies and unsupported
+source forms shall refuse atomically. The selected requested-plan convention
+shall be retained separately from controller and external-reference dialect.
+<<<
+COMMENT: >>>
+Inferred bounded requirement. Implementation: RequestedPreparationOptions.cs,
+RequestedAnalysis.cs and TransientSelection.cs in dotnet/Simulator.Frontend.
+Verification: SourceWaveformDialectTests in dotnet/Simulator.Frontend.Tests,
+including paired analytical RC source, nonforced storage and branch current,
+control/mixed preparation paths and malformed/profile refusal. FsCheck uses
+48 cases and replay 981,20261203. The Xyce profile
+currently admits EXP sources only. No ERROPTION controller, full Xyce simulator
+conformance or original-deck qualification is implied. Actual Xyce execution
+is unavailable. Source-law interpretation derives from official Xyce 7.10
+commit a592a42ae7472151d1c8e3bca0ca62d27476f2f3,
+src/DeviceModelPKG/Core/N_DEV_SourceData.C:548-595. TSTEP producer chain:
+N_TIA_TIAParams.C:337, N_TIA_StepErrorControl.C:191 and
+N_DEV_SolverState.C:294. No reference code copied.
+<<<

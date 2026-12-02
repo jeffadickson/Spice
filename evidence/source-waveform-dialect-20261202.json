@@ -1,0 +1,229 @@
+{
+  "scope": "Final owned frontend source policy with trusted pre-RC runtime; not a fresh qualification of concurrent checkout",
+  "head_at_capture": "243c8ef552003269e95e3d43b4670a68c0f4048f",
+  "owned_sources": [
+    {
+      "path": "dotnet/Simulator.Frontend/RequestedPreparationOptions.cs",
+      "sha256": "a2642fab61d2e75dbe851f412fe1effbc378984b5f22d237d4ecfb68579f2062"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/RequestedAnalysis.cs",
+      "sha256": "0791af8c72e60723c67d9f3460f05ca0690b5974c459e6f7d1631cc6c298c774"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/TransientSelection.cs",
+      "sha256": "d2aa7ce4fb01d35a07f3fb4cff415345d96bb5b88fe074536804b9826d483e6a"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/SourceWaveformDialectTests.cs",
+      "sha256": "cc2a80607699be7c5596e1df72920db15a4e054c7268012ff0d76d0fed63ddea"
+    },
+    {
+      "path": "docs/source-waveform-dialect.sdoc",
+      "sha256": "e396d4f1388b4fee8d9b0dd228d5f3bf56efb10baddcf35931af374c432457d5"
+    },
+    {
+      "path": "docs/source-waveform-dialect.md",
+      "sha256": "58050f53e09d22f77217a677d2fd30ef68168a6e68c4cafa0a51fa8ffeb92b55"
+    }
+  ],
+  "binaries": [
+    {
+      "path": "E:/Artifacts/Spice-waveform-dialect-20261202/managed/bin/Simulator.Frontend/debug/Simulator.Frontend.dll",
+      "sha256": "3b638a888fab7aac6fd2028bc971eb8a363e3a897cabb3cace5492a40543230b"
+    },
+    {
+      "path": "E:/Artifacts/Spice-waveform-dialect-20261202/managed/bin/Simulator.Frontend.Tests/debug/Simulator.Frontend.Tests.dll",
+      "sha256": "149b0966d0d14caf899002f33243c85e8006d76b65cc197d88b3cea135d78c8c"
+    },
+    {
+      "path": "E:/Artifacts/Spice-waveform-dialect-20261202/managed/bin/Simulator.Client/debug/Simulator.Client.dll",
+      "sha256": "93905d0548e51eebfc20ad5415d01f648bcdf1403c63a431feffef69ebe4c0d5"
+    },
+    {
+      "path": "E:/Artifacts/Spice-capacitive-audit-20261202T125020Z/engine-qualified/circuit-simulator.exe",
+      "sha256": "f608e995854d5be4101fe904ffb5bc320a28241d8c86ddc1bafc6bab6eb4a2b6"
+    },
+    {
+      "path": "E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll",
+      "sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602"
+    }
+  ],
+  "runtime_source_scope": "Frozen engine f608e995 from parent-reported6b89ecd; no whole-current-checkout engine source claim",
+  "final_focused": {
+    "failed": 0,
+    "log": "E:/Artifacts/Spice-waveform-dialect-20261202/final-expanded.log",
+    "skipped": 0,
+    "passed": 20
+  },
+  "full_frontend_earlier": {
+    "skipped": 64,
+    "scope": "Live frontend plus then-observer changes, before four additional pure rows; production owned sources unchanged",
+    "total": 1835,
+    "passed": 1771,
+    "log": "E:/Artifacts/Spice-waveform-dialect-20261202/full-v3.log",
+    "failed": 0
+  },
+  "property": {
+    "replay": "981,20261203",
+    "isolated_log": "E:/Artifacts/Spice-waveform-dialect-20261202/property.log",
+    "cases": 48
+  },
+  "mutation": {
+    "report": "E:/Artifacts/Spice-waveform-dialect-20261202/mutation-report-v3/reports/mutation-report.json",
+    "selected_killed": 31,
+    "selected_compile_error": 6,
+    "survivor": "8742 scoped-equivalent omitted-TD1 fallback0; following ngspice zero normalization restores defaultStepS, Xyce already0",
+    "scope": "EXP binding character span only; not full frontend mutation coverage",
+    "testable_score_percent": 96.88,
+    "selected_survived": 1,
+    "tool": "Stryker.NET5.0.0",
+    "native_all_files_compile_error": 4022,
+    "file_ignored": 246,
+    "native_all_files_ignored": 5020,
+    "selected_no_coverage": 0
+  },
+  "coverage": {
+    "instrumented_sequence_lines": 467,
+    "counts": "E:/Artifacts/Spice-waveform-dialect-20261202/pure-coverage-counts.json",
+    "branch_conditions": 863,
+    "report": "E:/Artifacts/Spice-waveform-dialect-20261202/full-coverage-v3/7e12514a-8775-4554-833a-b181092aa260/coverage.cobertura.xml",
+    "scope": "Three changed production C# files, full-file instrumented sequence points including existing code, not changed-line or global product coverage",
+    "instrumented_sequence_lines_covered": 440,
+    "branch_conditions_covered": 762
+  },
+  "responses": [
+    {
+      "path": "E:\\Artifacts\\Spice-waveform-dialect-20261202\\source-dialect-2ebc098ea78e4774a748c08c5190ce10\\faer-NgspiceDefault.response.json",
+      "sha256": "1e5550e5e32d814e6307093bee6aae9bbc83784a6f0c7e560aab7ed5500a85a0",
+      "status": "succeeded",
+      "backend": {
+        "id": "faer_sparse_lu",
+        "placement": "cpu",
+        "max_unknowns": 1535,
+        "sparse": true,
+        "gpu": false,
+        "complex": true,
+        "prepared_real": true,
+        "provider_version": "faer 0.24.4"
+      },
+      "sample_count": 2001,
+      "representation_limited": 1
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-waveform-dialect-20261202\\source-dialect-2ebc098ea78e4774a748c08c5190ce10\\faer-Xyce710.response.json",
+      "sha256": "d9f0e7a6ec00e8a1bc71e179e6d5177a6e113dfcb6167e31df46fb6e9e1878d1",
+      "status": "succeeded",
+      "backend": {
+        "id": "faer_sparse_lu",
+        "placement": "cpu",
+        "max_unknowns": 1535,
+        "sparse": true,
+        "gpu": false,
+        "complex": true,
+        "prepared_real": true,
+        "provider_version": "faer 0.24.4"
+      },
+      "sample_count": 2001,
+      "representation_limited": 1
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-waveform-dialect-20261202\\source-dialect-2ebc098ea78e4774a748c08c5190ce10\\intel-NgspiceDefault.response.json",
+      "sha256": "c8e0e7db00c5f8769eae84ab3c5b608d06b8b0c00b46ed2888524ce17c8e5b41",
+      "status": "succeeded",
+      "backend": {
+        "id": "intel_opencl_viennacl_gmres_experimental",
+        "placement": "gpu",
+        "max_unknowns": 256,
+        "sparse": false,
+        "gpu": true,
+        "complex": true,
+        "prepared_real": false,
+        "provider_version": "ViennaCL 1.7.1 OpenCL FP64; ABI 1"
+      },
+      "sample_count": 2001,
+      "representation_limited": 1
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-waveform-dialect-20261202\\source-dialect-2ebc098ea78e4774a748c08c5190ce10\\intel-Xyce710.response.json",
+      "sha256": "0ba8e03ea39df2f939acf8cd583c73b0e01775c24ac6d0151966f0bd53df2ddf",
+      "status": "succeeded",
+      "backend": {
+        "id": "intel_opencl_viennacl_gmres_experimental",
+        "placement": "gpu",
+        "max_unknowns": 256,
+        "sparse": false,
+        "gpu": true,
+        "complex": true,
+        "prepared_real": false,
+        "provider_version": "ViennaCL 1.7.1 OpenCL FP64; ABI 1"
+      },
+      "sample_count": 2001,
+      "representation_limited": 1
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-waveform-dialect-20261202\\source-dialect-2ebc098ea78e4774a748c08c5190ce10\\lu-NgspiceDefault.response.json",
+      "sha256": "98b79031e98fc63c437056371f290ee01b8c2a80074a8a6959a7eb69618f6340",
+      "status": "succeeded",
+      "backend": {
+        "id": "nalgebra_dense_lu_reference",
+        "placement": "cpu",
+        "max_unknowns": 1535,
+        "sparse": false,
+        "gpu": false,
+        "complex": true,
+        "prepared_real": true,
+        "provider_version": "nalgebra 0.34.1"
+      },
+      "sample_count": 2001,
+      "representation_limited": 1
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-waveform-dialect-20261202\\source-dialect-2ebc098ea78e4774a748c08c5190ce10\\lu-Xyce710.response.json",
+      "sha256": "5dbf7dce35a6892c739197b0617a230fd3a4964f99825de0a1d8a2303f36e1c5",
+      "status": "succeeded",
+      "backend": {
+        "id": "nalgebra_dense_lu_reference",
+        "placement": "cpu",
+        "max_unknowns": 1535,
+        "sparse": false,
+        "gpu": false,
+        "complex": true,
+        "prepared_real": true,
+        "provider_version": "nalgebra 0.34.1"
+      },
+      "sample_count": 2001,
+      "representation_limited": 1
+    }
+  ],
+  "strictdoc": {
+    "parser": "Real SDReader successful; global ID/parent gate reserved to parent",
+    "delta": 1,
+    "new_draft_ids": [
+      "FRONTEND-SOURCE-DIALECT-EXP-001"
+    ]
+  },
+  "review": {
+    "runtime_review": "Separate independent RC WIP source review, no builds",
+    "kind": "Independent source-only agent review",
+    "finding": "No Important finding"
+  },
+  "limitations": [
+    "No actual Xyce execution or full Xyce conformance",
+    "No ERROPTION controller implemented",
+    "No original-deck gain claimed",
+    "Representation-limited physical audits remain not_checked",
+    "Initial missing-jar, invalid replay gamma and missing SPICE_TEST_ROOT attempts retained as setup/configuration failures, not passing tests",
+    "No new whole-checkout runtime qualification or Cargo build"
+  ],
+  "parent_validation": {
+    "report": "E:\\Artifacts\\Spice-source-policy-requirements-20261202T150356Z\\requirements-v3.json",
+    "sha256": "386200923a9ea1938c107823ef03c413e2fb443582cd6ae2de1ae0327a9b31ae",
+    "scope": "HEAD243c8ef docs plus exact owned source-dialect docs, excluding concurrent RC WIP",
+    "documents": 189,
+    "unique_ids": 806,
+    "parents": 459,
+    "source_and_binary_rehash": "All six owned files, five binaries/modules and six response files match captured hashes",
+    "setup_attempts": "Initial archive argument setup and incomplete validator snapshot attempts retained; successful v3 includes actual HEAD Cargo.toml and validator helper"
+  }
+}
