@@ -1,0 +1,33 @@
+[DOCUMENT]
+TITLE: Draft VBIC QC qualification build provenance
+
+[REQUIREMENT]
+UID: REQ-VBIC-QC-PROVENANCE-001
+STATUS: Draft
+TITLE: Bind successful VBIC dynamic qualification to the actual rooted build capsule
+STATEMENT: >>>
+Requested qualification shall preserve legacy binary-only DC module admission
+when no optional build capsule exists. Only an actually successful typed VBIC
+AC or transient engine request shall require QC build provenance at the final
+immutable-source gate; an old module's failed dynamic request shall retain its
+original failure rather than being rewritten as a missing-proof error.
+A present advertised capsule shall be validated as bounded data without loading
+or executing its instructions. Its identity, pinned lineage, ABI/conventions,
+reference current and policies, module, proof, compiler, owned/shared/staged
+sources and tools shall agree. Include inventories shall agree before/after and
+with actual rooted membership. Final qualification shall detect additions,
+removals and hash changes, with invalid or absent required proof reported as
+provenance failure independently from numerical comparison outcomes. Conservative
+potential-include inventories are not compiler dependency or SDK tracing; a
+hash-bound capsule is not a cryptographic authenticity or global numerical proof.
+<<<
+COMMENT: >>>
+Implementation: VbicQcModuleProvenance.cs and RequestedCorpus success-only flag.
+Verification: VbicQcProvenanceTests filesystem negatives, typed success gate,
+immutable membership/property witnesses and explicit actual capsule positive.
+Raw outputs remain under E:/Artifacts/Spice-vbic-qc-provenance-20261202.
+No original-deck numerical gain or requirement closure follows from validation.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-DYNAMIC-HOST-001

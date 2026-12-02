@@ -1,0 +1,146 @@
+{
+  "scope": "Bounded managed qualification provenance; no native/runtime change or numerical deck gain",
+  "base_commit": "7cd552e552343c3468d6ea3a27b4b48c65e9e05e",
+  "staging_root": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\source",
+  "owned_sources": [
+    {
+      "path": "dotnet/Simulator.RequestedQualification/VbicQcModuleProvenance.cs",
+      "sha256": "753086110c1c84b269b9a0c43e0f8e8df4ee2034326c421e7e01ffc0019f839b"
+    },
+    {
+      "path": "dotnet/Simulator.RequestedQualification/RequestedCorpus.cs",
+      "sha256": "9209b23f0c81fd6570e156f50c15b97d1cf80a10eafbaa459aa1e38387871c88"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/VbicQcProvenanceTests.cs",
+      "sha256": "a995d9796e77806f3ec5a03d6e09b2845bcd1d131a0f0a856e86c014b7b83dca"
+    },
+    {
+      "path": "docs/vbic-qc-provenance.sdoc",
+      "sha256": "d7359c19e49f0c64e2e6533dd0f9b66df3bc38acf25dec7321acabea2ab7a7c6"
+    }
+  ],
+  "sdk": "10.0.404",
+  "positive_capsule": {
+    "outcome": "validated actual rooted compiler/source/proof/include data; no DLL loaded by tests",
+    "sha256": "b85647dd5e695c677e697a9906a265a122d212fda073e18d4b144243bf9fdf22",
+    "module_sha256": "109cd1ae349f635fff7cf21bb42c0d356afe129d54de4215c5c3a48a3ca199e0",
+    "path": "E:/Artifacts/Spice-vbic-qc-abi-20261202T175428Z/capsule-writer-qualified-final/spice_vbic_qc_v1.manifest.json"
+  },
+  "tests": {
+    "skipped": 0,
+    "failed": 0,
+    "existing_bsim1_ltra": 37,
+    "property_cases": 24,
+    "property_replay": "981,20261203",
+    "trx": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/proof-tu-qualified-results/provenance.trx",
+    "log": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/proof-tu-qualified.log",
+    "passed": 77,
+    "new_tests": 40,
+    "optional_artifact_absent": {
+      "skipped": 1,
+      "passed": 0,
+      "log": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\optional-absent.log",
+      "failed": 0
+    }
+  },
+  "coverage": {
+    "line_percent": 97.89,
+    "raw": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/proof-tu-qualified-results/7988dfd7-d76f-4a0d-961c-efbcda720d9f/coverage.cobertura.xml",
+    "branches_valid": 168,
+    "branch_percent": 80.36,
+    "lines_valid": 95,
+    "lines_covered": 93,
+    "limitations": [
+      "Coordinator callsite lines not measured by this class-only collector; typed success predicate and final SourceInventory gate exercised via focused tests.",
+      "Reparse creation/platform cases not universally executed; no coverage-as-proof claim."
+    ],
+    "branches_covered": 135,
+    "scope": "VbicQcModuleProvenance class only"
+  },
+  "strictdoc": {
+    "report": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/requirements-proof-tu.json",
+    "documents": 196,
+    "status": "passed; syntax/UID/parent graph only, no behavioral closure",
+    "resolved_parents": 475,
+    "unique_ids": 822,
+    "tool": "StrictDoc0.30.4 realSDReader with repository ValidateRequirements.cs"
+  },
+  "mutation": {
+    "status": "Historical E801 framework/three manual faults plus corrected 753 fourth causal fault completed; no broad mutation score",
+    "framework": {
+      "analysis": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\mutation-analysis.json",
+      "ignored": 1447,
+      "score": "No broadscore; native tool100%appliesonly1eligiblemutant",
+      "raw": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\mutation-qualified\\reports\\mutation-report.json",
+      "survived": 0,
+      "eligible_tested": 1,
+      "scope": "Historical E801 source: three exact character spans; only one eligible mutant executed. 128 compile-invalid outcomes are not detected faults; no broad score.",
+      "killed": 1,
+      "tool": "Stryker.NET5.0.0",
+      "elapsed_seconds": 259.6277459,
+      "timed_out": 0,
+      "compile_error": 128,
+      "tested_source_sha256": "e801ca7237e4cd9951cd39eb8afc7ecab1c688fc239f573aadfff33b5fac68db"
+    },
+    "causal_manual": {
+      "normal_before_passed": 3,
+      "isolated_source": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\manual-fault-source",
+      "targeted_faults_detected": 3,
+      "source_restored_sha256": "e801ca7237e4cd9951cd39eb8afc7ecab1c688fc239f573aadfff33b5fac68db",
+      "faults": 3,
+      "scope": "Existing specific tests called by3thin Fact entrypoints; no framework score or numerical model claim",
+      "project_glue": "Isolated qualification/test projects reference frozen normal Client/Frontend/Syntax/ANTLR binaries and compile the actual copied qualifier source; allcase targets unique",
+      "raw": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\manual-fault-results.json",
+      "normal_after_source_restore_passed": 3,
+      "elapsed_seconds": 86.0741133
+    },
+    "leases": {
+      "manual_release": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\manual-fault-release-probes.json",
+      "memory_policy": "Mutation-only telemetry, no RAMcaps, no memory-based intervention",
+      "status": "Both actual shared lease paths independently reopened exclusively after each exited job",
+      "framework_release": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\mutation-release-probes.json",
+      "timeouts": 0
+    },
+    "initial_canceled_setup": {
+      "outcomes": "none; canceled before mutant execution to tighten proved-root linkage",
+      "raw": "E:\\Artifacts\\Spice-vbic-qc-provenance-20261202\\mutation.log"
+    },
+    "staged_proof_causal_manual": {
+      "normal_before_passed": 1,
+      "targeted_faults_detected": 1,
+      "faults": 1,
+      "normal_after_source_restore_passed": 1,
+      "source_restored_sha256": "753086110c1c84b269b9a0c43e0f8e8df4ee2034326c421e7e01ffc0019f839b",
+      "scope": "One wrapper runs unchanged changed/deleted compiled TU tests; first assertion kills omitted check. Both distinct negatives independently RED before fix and GREEN after.",
+      "raw": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/proof-tu-fault-results.json",
+      "release": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/proof-tu-fault-release-probes.json",
+      "seconds": 64.2868989
+    }
+  },
+  "limitations": [
+    "Synthetic fixture bytes are not loadable native model evidence.",
+    "Actual capsule positive is explicitly skipped without configured artifact, never returned as a pass.",
+    "Capsule hash-binding is not cryptographic authenticity or complete SDK/compiler dependency tracing.",
+    "Successful old DC remains binary-only; failed old dynamic does not require absent proof.",
+    "No numerical engine, full corpus, GPU or Linux native qualification performed.",
+    "Corrected final77 test result applies only to the exact owned source hashes; no complete current-checkout/runtime qualification.",
+    "Parent promoted historical five-file slice separately; this correction remains E-staged for parent integration."
+  ],
+  "requirements": [
+    "REQ-VBIC-QC-PROVENANCE-001"
+  ],
+  "requirements_status": "Draft; no requirement closure or original-deck gain",
+  "review_p2": {
+    "finding": "Actual compiled export_contracts.c was omitted",
+    "fix": "Bind byte-identical compiled-code-root TU using existing Add/hash check",
+    "red": "Two changed/deleted TU tests failed before fix",
+    "red_log": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/proof-tu-red.log",
+    "positive_actual": "E:/Artifacts/Spice-vbic-qc-provenance-20261202/proof-tu-actual-positives.json",
+    "actual_path_counts": [
+      195,
+      194
+    ],
+    "source_review": "Independent source review, not external human review"
+  }
+}

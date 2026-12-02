@@ -43,7 +43,9 @@ public static class RequestedCorpus
   if(rows.Count==0)throw new InvalidDataException("empty_inventory");
   Directory.CreateDirectory(output);
   var artifactPaths=new[]{inventory,engine,ngspice,typeof(RequestedCorpus).Assembly.Location,typeof(RequestedAnalysis).Assembly.Location,typeof(DeckParser).Assembly.Location,typeof(SimulationClient).Assembly.Location};
-  var sourceInventory=new SourceInventory(root,()=>SourcePaths(root).Concat(artifactPaths));
+  // Escalate only after successful typed dynamic work; proof failure belongs
+  // to final provenance, not the original engine/numerical failure outcome.
+  var requireVbicQc=false;var sourceInventory=new SourceInventory(root,()=>SourcePathsWithVbicQc(root,requireVbicQc).Concat(artifactPaths));
   var report=new CorpusReport{State="running",StartedUtc=DateTimeOffset.UtcNow,InventorySha256=sourceInventory.Hashes[inventory],SourceHashes=sourceInventory.Hashes,Rows=rows,AdmissionSeconds=seconds,Backend=backend,MaxPoints=maxPoints};
   // Trust only the explicitly supplied existing roots for this read-only Git
   // invocation. exFAT cannot record ownership; never alter global Git trust.
@@ -132,7 +134,7 @@ public static class RequestedCorpus
        if(!execution.Success){result.Points.Add(new(point,"initialization_failed",execution.Failure));failed=true;continue;}
        if(watch.Elapsed.TotalSeconds>=seconds){result.Points.Add(new(point,"unattempted_budget_after_initialization",null));allExecuted=false;continue;}
        request=execution.Request!;await File.WriteAllTextAsync(requestPath,JsonSerializer.Serialize(request,WireFormat.Options));
-       var response=await client.RunAsync(request,deadline.Token);await File.WriteAllTextAsync(Path.Combine(operationFolder,point.ToString("D5",CultureInfo.InvariantCulture)+".response.json"),response.Payload.GetRawText());
+       var response=await client.RunAsync(request,deadline.Token);requireVbicQc|=VbicQcModuleProvenance.RequiresQc(request,response.Succeeded);await File.WriteAllTextAsync(Path.Combine(operationFolder,point.ToString("D5",CultureInfo.InvariantCulture)+".response.json"),response.Payload.GetRawText());
        result.Points.Add(new(point,response.Succeeded?"completed":"engine_failed",response.Error?.Code));responses.Add(response);failed|=!response.Succeeded;
       }catch(Exception e)when(e is IOException or InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception or JsonException){result.Points.Add(new(point,e is OperationCanceledException?"timeout":"transport_failed",e.GetType().Name));failed=true;}
      }
@@ -270,7 +272,8 @@ public static class RequestedCorpus
  }
 
  private static string SourcePath([CallerFilePath]string value="")=>value;
- private static IEnumerable<string> SourcePaths(string root)=>new[]{"Simulator.Syntax","Simulator.Client","Simulator.Frontend","Simulator.RequestedQualification"}.SelectMany(p=>Directory.GetFiles(Path.Combine(root,"dotnet",p)).Where(f=>Path.GetExtension(f) is ".cs" or ".csproj" or ".json")).Concat(Directory.GetFiles(Path.Combine(root,"dotnet/Simulator.Syntax/Grammar"),"*.g4")).Concat(Directory.GetFiles(Path.Combine(root,"src"),"*.rs",SearchOption.AllDirectories)).Concat(new[]{"Cargo.toml","Cargo.lock","build.rs","rust-toolchain.toml"}.Select(p=>Path.Combine(root,p)).Where(File.Exists)).Concat(Directory.GetFiles(Path.Combine(root,"native"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p)==".rs"||Path.GetFileName(p)=="Cargo.toml"))
+ private static IEnumerable<string> SourcePaths(string root)=>SourcePathsWithVbicQc(root,false);
+ private static IEnumerable<string> SourcePathsWithVbicQc(string root,bool requireVbicQc)=>new[]{"Simulator.Syntax","Simulator.Client","Simulator.Frontend","Simulator.RequestedQualification"}.SelectMany(p=>Directory.GetFiles(Path.Combine(root,"dotnet",p)).Where(f=>Path.GetExtension(f) is ".cs" or ".csproj" or ".json")).Concat(Directory.GetFiles(Path.Combine(root,"dotnet/Simulator.Syntax/Grammar"),"*.g4")).Concat(Directory.GetFiles(Path.Combine(root,"src"),"*.rs",SearchOption.AllDirectories)).Concat(new[]{"Cargo.toml","Cargo.lock","build.rs","rust-toolchain.toml"}.Select(p=>Path.Combine(root,p)).Where(File.Exists)).Concat(Directory.GetFiles(Path.Combine(root,"native"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p)==".rs"||Path.GetFileName(p)=="Cargo.toml"))
   .Concat(Directory.GetFiles(Path.Combine(root,"native","ltra-host"),"*",SearchOption.TopDirectoryOnly).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1" || Path.GetFileName(p) is "Cargo.lock" or "NGSPICE-COPYING.txt"))
   // Bind the executed Intel module alongside every owned native build input;
   // edits during qualification must fail the immutable source gate.
@@ -279,6 +282,8 @@ public static class RequestedCorpus
   .Concat(new[]{"SPICE_VBIC_HOST","SPICE_BSIM482_HOST","SPICE_INTEL_HOST"}.Select(Environment.GetEnvironmentVariable).Where(p=>p!=null&&Path.IsPathFullyQualified(p)&&File.Exists(p)).Select(p=>p!))
   .Concat(LtraModuleProvenance.Paths())
   .Concat(Bsim1ModuleProvenance.Paths())
+  .Concat(VbicQcModuleProvenance.Paths(requireVbicQc))
+  .Concat(Directory.Exists(Path.Combine(root,"evaluation","Vbic.Dynamic.Kernel"))?Directory.GetFiles(Path.Combine(root,"evaluation","Vbic.Dynamic.Kernel"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1"):[])
   .Concat(Directory.GetFiles(Path.Combine(root,"evaluation","Bsim1.Kernel"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1"))
   .Concat(IntelBuildManifestPaths())
   .Concat(new[]{Path.Combine(root,"scripts/Run-RequestedCorpus.cs"),Path.Combine(root,"scripts/HostTools.ps1"),Path.Combine(root,"evaluation/Bsim482.Kernel/include/ngspice/config.h"),Path.Combine(root,"global.json")});
