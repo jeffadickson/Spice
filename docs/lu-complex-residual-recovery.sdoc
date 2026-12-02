@@ -1,0 +1,36 @@
+[DOCUMENT]
+TITLE: Bounded complex LU residual recovery
+
+[REQUIREMENT]
+UID: LU-COMPLEX-RESIDUAL-RECOVERY-001
+STATUS: Draft
+TITLE: Reuse exact row algebra and bounded same-factor complex corrections
+STATEMENT: >>>
+Dense LU complex solves shall retain the original complete finite matrix and
+right-hand side and reuse their LU factor for at most three corrections. The
+existing Faer homogeneous-row algebra shall be shared without changing its
+numerical semantics. Only an exactly zero complex right-hand side qualifies
+for that algebra; every weak nonzero coefficient/product remains included.
+All candidates shall satisfy the unchanged complete componentwise 1e-10
+backward-error gate. Nonfinite, malformed, singular or unresolved systems shall
+refuse explicitly, without another provider, substituted source value or weaker
+acceptance threshold. Real LU behavior shall remain unchanged.
+Factor-internal corrections are bounded provider work, not additional logical
+AC point solves; their existing trace events shall remain available.
+<<<
+COMMENT: >>>
+Inferred from the actual original VBIC diffamp default-LU failure. Its 100 kHz
+matrix row143 is the exact AC source constraint v(n1)=0; raw LU returned about
+2e-22 V, giving componentwise residual one. Three same-factor corrections alone
+reduced the absolute defect but did not resolve that relative constraint.
+Implementation: src/solver_contract.rs shares the existing Faer helper;
+src/backend.rs retains and reuses the complex LU factor; backend_faer.rs calls
+the same helper. Verification: tests/lu_complex_recovery.rs with the captured
+original matrix and RHS fixture, shared-helper negative/property contracts,
+affected Faer and actual Intel gates, source review and scoped evidence.
+Execution recovery does not repair the separate original default-reference
+388/1616 AC differences or implement VBIC transient. No whole-deck gain follows.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SOLVER-COMPLEX-REFINE-001

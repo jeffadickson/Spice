@@ -130,8 +130,8 @@ impl LinearSolver for DenseLu {
             .collect();
         let a = DMatrix::from_row_slice(real.n, real.n, &values);
         let b = DVector::from_column_slice(rhs);
-        let x = a
-            .lu()
+        let factor = a.lu();
+        let x = factor
             .solve(&b)
             .ok_or_else(|| SimError::new(ErrorCode::SingularMatrix, "singular complex matrix"))?;
         if x.iter().any(|v| !v.re.is_finite() || !v.im.is_finite()) {
@@ -140,7 +140,17 @@ impl LinearSolver for DenseLu {
                 "nonfinite complex solution",
             ));
         }
-        Ok(x.as_slice().to_vec())
+        // Reuse this LU factor for at most three internal corrections. Exact
+        // homogeneous-row algebra and the unchanged all-row check are shared
+        // with Faer; these corrections are not additional logical AC solves.
+        let system = SparseComplexSystem::from_real_parts(
+            &crate::sparse::CscMatrix::from_dense(real)?,
+            &crate::sparse::CscMatrix::from_dense(imag)?, 1.)?;
+        crate::solver_contract::refine_complex_solution(&system, rhs, x.as_slice().to_vec(), |part| {
+            factor.solve(&DVector::from_column_slice(part))
+                .map(|values| values.as_slice().to_vec())
+                .ok_or_else(|| SimError::new(ErrorCode::SingularMatrix, "complex LU refinement has no unique solution"))
+        })
     }
     fn solve(&self, a: &Matrix, b: &[f64]) -> SimResult<Vec<f64>> {
         a.validate(b)?;

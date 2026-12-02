@@ -1,3 +1,4 @@
+use crate::solver_contract::{refine_complex_solution, polish_homogeneous_rows};
 use crate::linalg::MAX_LINEAR_UNKNOWNS;
 use crate::{
     error::{ErrorCode, SimError, SimResult},
@@ -138,103 +139,6 @@ impl SparseLinearBackend for FaerSparseLu {
             Ok((0..n).map(|row| corrected[(row, 0)]).collect())
         })
     }
-}
-
-const MAX_COMPLEX_CORRECTIONS: usize = 3;
-/// The sparse factor is reused for a bounded number of same-precision corrections.
-/// Very small branch currents can lose relative accuracy beside large currents;
-/// correct their actual residuals rather than relaxing componentwise acceptance.
-/// These are provider-internal factor solves, not new logical AC point solves.
-fn refine_complex_solution(
-    system: &SparseComplexSystem,
-    rhs: &[num_complex::Complex64],
-    mut values: Vec<num_complex::Complex64>,
-    mut solve_correction: impl FnMut(
-        &[num_complex::Complex64],
-    ) -> SimResult<Vec<num_complex::Complex64>>,
-) -> SimResult<Vec<num_complex::Complex64>> {
-    polish_homogeneous_rows(system,rhs,&mut values)?;
-    let mut best_error = crate::solver_contract::complex_backward_error(system, rhs, &values)?;
-    for attempt in 0..MAX_COMPLEX_CORRECTIONS {
-        if best_error <= 1e-10 {
-            return Ok(values);
-        }
-        let mut residual = rhs.to_vec();
-        for ((row, column), coefficient) in system.pattern().slots().zip(system.values()) {
-            residual[row] -= *coefficient * values[column];
-        }
-        let correction = solve_correction(&residual)?;
-        crate::linalg::validate_complex_solution(system.pattern().dimension(), &correction)?;
-        let mut candidate: Vec<_> = values
-            .iter()
-            .zip(correction)
-            .map(|(value, delta)| *value + delta)
-            .collect();
-        polish_homogeneous_rows(system,rhs,&mut candidate)?;
-        let error = match crate::solver_contract::complex_backward_error(system, rhs, &candidate) {
-            Ok(error) => error,
-            Err(_) => break,
-        };
-        tracing::debug!(attempt,error,previous_error=best_error,"complex_factor_refinement");
-        if error > best_error {
-            break;
-        }
-        values = candidate;
-        best_error = error;
-    }
-    crate::solver_contract::verify_complex_solution(system, rhs, &values)?;
-    Ok(values)
-}
-
-/// Re-evaluate a homogeneous row for its dominant unknown when every other
-/// coefficient is at most one epsilon of that coefficient. Reverse-junction
-/// current sensors can have unit branch coefficients beside 1e-200 conductance;
-/// factor corrections then stagnate above the actual tiny current. ALL other
-/// products are retained, never treated as zero. This is one bounded row sweep,
-/// followed by unchanged independent verification of EVERY equation. For a
-/// true singleton the same algebraic consequence sets its unknown to exact zero.
-fn polish_homogeneous_rows(system:&SparseComplexSystem,rhs:&[num_complex::Complex64],values:&mut [num_complex::Complex64])->SimResult<()> {
-    system.validate_complex_rhs(rhs)?;
-    let n=system.pattern().dimension();
-    crate::linalg::validate_complex_solution(n,values)?;
-    let zero=num_complex::Complex64::new(0.,0.);
-    let magnitude=|c:num_complex::Complex64|c.re.abs().max(c.im.abs());
-    let mut dominant:Vec<Option<(usize,num_complex::Complex64)>>=vec![None;n];
-    for ((row,column),coefficient) in system.pattern().slots().zip(system.values()) {
-        if *coefficient!=zero && dominant[row].is_none_or(|(_,previous)|magnitude(*coefficient)>magnitude(previous)) {
-            dominant[row]=Some((column,*coefficient));
-        }
-    }
-    let mut other_max=vec![0_f64;n];
-    for ((row,column),coefficient) in system.pattern().slots().zip(system.values()) {
-        if dominant[row].is_some_and(|(target,_)|target!=column){other_max[row]=other_max[row].max(magnitude(*coefficient));}
-    }
-    let eligible:Vec<_>=(0..n).map(|row|rhs[row]==zero && dominant[row].is_some_and(|(_,a)|other_max[row]<=magnitude(a)*f64::EPSILON)).collect();
-    let mut rest=vec![zero;n];
-    for ((row,column),coefficient) in system.pattern().slots().zip(system.values()) {
-        if eligible[row] && dominant[row].is_some_and(|(target,_)|target!=column){rest[row]+=*coefficient*values[column];}
-    }
-    for row in 0..n {
-        if eligible[row] {
-            if let Some((column,a))=dominant[row] {
-                // Generic Complex division squares the divisor. Normalize it
-                // first so a finite tiny/huge coefficient cannot create 0/0
-                // or an infinite denominator. A singleton needs no division.
-                let scale=magnitude(a);
-                let corrected=if rest[row]==zero {zero}else{(-rest[row]/scale)/(a/scale)};
-                if !corrected.re.is_finite() || !corrected.im.is_finite(){
-                    tracing::debug!(row,column,"homogeneous_row_polish_unavailable");
-                    continue; // Optional correction; unchanged full verification remains authoritative.
-                }
-                if values[column]!=corrected {
-                    tracing::debug!(row,column,real=values[column].re,imag=values[column].im,
-                        corrected_real=corrected.re,corrected_imag=corrected.im,"complex_homogeneous_row_polished");
-                    values[column]=corrected;
-                }
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Bounded same-factor correction for small cancellation errors in stiff real
@@ -470,7 +374,7 @@ mod complex_refinement_contracts {
                 Ok(vec![residual[0] * coefficient])
             });
             assert_eq!(result.unwrap_err().code, ErrorCode::NumericalFailure);
-            assert!((1..=MAX_COMPLEX_CORRECTIONS).contains(&calls.get()));
+            assert!((1..=3).contains(&calls.get()));
         }
         assert_eq!(
             complex_backward_error(&system, &[C::new(0., 0.)], &[C::new(0., f64::EPSILON)])

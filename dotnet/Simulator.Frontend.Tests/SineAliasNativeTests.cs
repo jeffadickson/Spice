@@ -79,23 +79,46 @@ public sealed class SineAliasNativeTests
   await File.WriteAllTextAsync(Path.Combine(root,"summary.json"),JsonSerializer.Serialize(evidence,new JsonSerializerOptions{WriteIndented=true}));
  }
  [SineDynamicNativeFact]
- public async Task Original_diffamp_dynamic_requests_still_refuse_at_the_dc_only_vbic_runtime_barrier()
+ public async Task Original_diffamp_dynamic_admission_matches_the_explicit_vbic_capability_profile()
  {
-  var syntax=DeckParser.Parse(await File.ReadAllTextAsync(Environment.GetEnvironmentVariable("SPICE_SINE_ORIGINAL")!),collectDeclarations:true);
+  // The caller names the expected capability; filenames never imply an ABI profile.
+  var profile=Environment.GetEnvironmentVariable("SPICE_SINE_VBIC_PROFILE");
+  Assert.True(profile is "legacy-dc" or "qc-v1");
+  var originalPath=Environment.GetEnvironmentVariable("SPICE_SINE_ORIGINAL")!;
+  Assert.Equal("685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(originalPath))));
+  var syntax=DeckParser.Parse(await File.ReadAllTextAsync(originalPath),collectDeclarations:true);
   var plan=RequestedAnalysis.Prepare(syntax);Assert.True(plan.Success);
-  foreach(var operation in plan.Operations.Where(o=>o.Kind is "ac" or "tran"))
+  var dynamicOperations=plan.Operations.Where(o=>o.Kind is "ac" or "tran").ToArray();
+  Assert.Equal(new[]{"ac","tran"},dynamicOperations.Select(o=>o.Kind).OrderBy(kind=>kind).ToArray());
+  foreach(var operation in dynamicOperations)
   {
+   var folder=Path.Combine(Environment.GetEnvironmentVariable("SPICE_CORPUS_TEST_ROOT")!,"diffamp-capability-"+profile+"-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
+   var request=Assert.Single(operation.Requests);
+   await File.WriteAllTextAsync(Path.Combine(folder,operation.Kind+".request.json"),JsonSerializer.Serialize(request,WireFormat.Options));
    using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
-   var response=await new SimulationClient(Environment.GetEnvironmentVariable("SPICE_CORPUS_ENGINE")!).RunAsync(Assert.Single(operation.Requests),deadline.Token);
+   var response=await new SimulationClient(Environment.GetEnvironmentVariable("SPICE_CORPUS_ENGINE")!).RunAsync(request,deadline.Token);
    var payload=response.Payload.GetRawText();
-   var folder=Path.Combine(Environment.GetEnvironmentVariable("SPICE_CORPUS_TEST_ROOT")!,"diffamp-refusal-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
    await File.WriteAllTextAsync(Path.Combine(folder,operation.Kind+".response.json"),payload);
-   Assert.False(response.Succeeded);Assert.True(payload.Contains("VBIC is qualified for DC only",StringComparison.Ordinal),payload);
+   if(operation.Kind=="ac"&&profile=="qc-v1")
+   {
+    Assert.True(response.Succeeded,payload);
+    var manifest=response.ReadManifest();
+    Assert.True(manifest.Complete);
+    Assert.Equal(101,manifest.AcSamples.Length);
+    // Execution/capability only: this does not assert original numerical agreement.
+   }
+   else
+   {
+    Assert.False(response.Succeeded);
+    var error=Assert.IsType<SimulationError>(response.Error);
+    Assert.Equal("unsupported",error.Code);
+    Assert.Contains("VBIC",error.Message,StringComparison.OrdinalIgnoreCase);
+   }
   }
  }
 }
-/// <summary>Original dynamic refusal needs the actual trusted DC module and engine, not a mock.</summary>
+/// <summary>Run each declared profile in a separate process with its trusted module and engine.</summary>
 public sealed class SineDynamicNativeFactAttribute:FactAttribute
 {
- public SineDynamicNativeFactAttribute(){if(!File.Exists(Environment.GetEnvironmentVariable("SPICE_SINE_ORIGINAL"))||!File.Exists(Environment.GetEnvironmentVariable("SPICE_CORPUS_ENGINE"))||!File.Exists(Environment.GetEnvironmentVariable("SPICE_VBIC_HOST"))||!Directory.Exists(Environment.GetEnvironmentVariable("SPICE_VBIC_LOG_ROOT"))||!Directory.Exists(Environment.GetEnvironmentVariable("SPICE_CORPUS_TEST_ROOT")))Skip="Set hash-pinned original, engine, trusted VBIC module and existing E: diagnostic/artifact roots for the dynamic-refusal check.";}
+ public SineDynamicNativeFactAttribute(){if(Environment.GetEnvironmentVariable("SPICE_SINE_VBIC_PROFILE") is not ("legacy-dc" or "qc-v1")){Skip="Set SPICE_SINE_VBIC_PROFILE explicitly to legacy-dc or qc-v1; no capability is inferred from a filename.";return;}if(!File.Exists(Environment.GetEnvironmentVariable("SPICE_SINE_ORIGINAL"))||!File.Exists(Environment.GetEnvironmentVariable("SPICE_CORPUS_ENGINE"))||!File.Exists(Environment.GetEnvironmentVariable("SPICE_VBIC_HOST"))||!Directory.Exists(Environment.GetEnvironmentVariable("SPICE_VBIC_LOG_ROOT"))||!Directory.Exists(Environment.GetEnvironmentVariable("SPICE_CORPUS_TEST_ROOT")))Skip="Set hash-pinned original, engine, trusted VBIC module matching the explicit profile and existing E: diagnostic/artifact roots for the capability check.";}
 }

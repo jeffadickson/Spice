@@ -23,14 +23,21 @@ set and explicit SIN/SINE kind mapping. Reuses the existing ANTLR token/tree
 adapter and sine evaluator; no new parser or waveform kernel.
 Verification: SineAliasTests and SineAliasNativeTests, including case/order
 metadata, malformed/duplicate negatives, FsCheck32 replay984,2026120201,
-the hash-pinned original VBIC diffamp preparation and actual DC-only runtime
-barrier, plus authored nonzero-offset RC native-reference physics replay on
-CPU/Intel and RLC on CPU. Actual Intel RLC fails an unchanged independent KCL
-bound and remains open. Ordinary zero-DC SIN and SINE RC fail the same sparse
-residual guard on both recorded engines; these failures remain separate open
-numerical limitations, not alias qualification or repaired by offset changes.
-Reference-grid physics replay is not adaptive-controller parity. Full VBIC
-AC/transient, Xyce conformance and an alias-only original gain are unqualified.
+the hash-pinned original VBIC diffamp preparation and the historical dfe7012
+DC-only runtime barrier, plus authored nonzero-offset RC native-reference
+physics replay on CPU/Intel and RLC on CPU. Actual Intel RLC fails an unchanged
+independent KCL bound and remains open. Historical ordinary zero-DC SIN and SINE
+RC sparse-residual failures were addressed separately by verified RC recovery
+checkpoint 42693c3; this does not establish native default-grid numerical
+agreement or an alias-only gain. Reference-grid physics replay is not adaptive
+controller parity.
+Optional QC-v1 VBIC AC is separately qualified on authored cases. The exact
+original diffamp partial AC retains 388/1616 default-reference differences;
+TRAN remains Unsupported. SineAliasNativeTests now requires an explicit
+legacy-dc or qc-v1 profile in separate test processes and checks capability,
+not numerical agreement. Full VBIC transient, Xyce conformance and an alias-only
+original gain remain unqualified. See REQ-VBIC-DYNAMIC-AC-001 and
+REQ-VBIC-DYNAMIC-HISTORY-001 for the separate capability scope.
 Primary source: ngspice pin e8285746c73a8229cf922487c8ccfcf6bea61bce,
 src/spicelib/devices/vsrc/vsrc.c and isrc/isrc.c source parameter aliases;
 src/spicelib/parser/inpdpar.c named-parameter loop. Restricted RSpice source

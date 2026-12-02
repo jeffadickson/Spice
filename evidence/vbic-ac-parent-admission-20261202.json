@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "scope": "Actual working-checkout normal engine and original default-LU capability admission; numerical agreement is not asserted",
+  "source_revision": "fcd8bea plus seven frozen LU files and explicit alias capability-test update",
+  "raw_root": "E:/Artifacts/Spice-vbic-phase-a-parent-20261202T193349Z",
+  "build": {
+    "features": "intel-opencl",
+    "warnings": "Only exFAT incremental hardlink-to-copy fallback",
+    "elapsed_seconds": 46.37,
+    "profile": "dev unoptimized with debuginfo"
+  },
+  "tests": {
+    "qc_profile": {
+      "passed": 1,
+      "ac_samples": 101,
+      "failed": 0,
+      "skipped": 0,
+      "transient": "explicit unsupported"
+    },
+    "legacy_profile": {
+      "passed": 1,
+      "ac": "explicit unsupported",
+      "failed": 0,
+      "skipped": 0,
+      "transient": "explicit unsupported"
+    }
+  },
+  "strictdoc": {
+    "documents": 197,
+    "resolved_parents": 476,
+    "unique_ids": 823
+  },
+  "coverage": "These two capability checks were not coverage-instrumented. Solver and managed validator scoped coverage is separately recorded in their evidence files.",
+  "remaining": {
+    "frozen_fifty_agree": 22,
+    "original_diffamp_default_ac_differences": 388,
+    "whole_original_deck_gain": 0,
+    "frozen_fifty_open": 28,
+    "compared_values": 1616
+  },
+  "artifacts": [
+    {
+      "path": "E:\\Artifacts\\Spice-vbic-phase-a-parent-20261202T193349Z\\final-j-engine-build.log",
+      "sha256": "2cbcfb0204d7514eabd022c559b002c9d19dd9b2566ccf23497f878bfe155bfb"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-vbic-phase-a-parent-20261202T193349Z\\circuit-simulator-final.exe",
+      "sha256": "778096663df04039d2a45b241819ba426a489da90290d45c00dfcdf365cb7dc1"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-vbic-phase-a-parent-20261202T193349Z\\final-j-requirements.json",
+      "sha256": "958d24c9690d82f67a0f24678db56ac8387dab58a87c88262e6fa90600f8ef09"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-vbic-phase-a-parent-20261202T193349Z\\final-capability-qc\\results\\qc.trx",
+      "sha256": "21cfdfe2335e9df472c39fa25ef4b4fd1ad36aedb7819d078286bd04af633917"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-vbic-phase-a-parent-20261202T193349Z\\final-capability-legacy\\results\\legacy.trx",
+      "sha256": "96b55471d95cd727dfb3f44ea61a13a9dc7b03c1a898a5d26dd006842ce6780a"
+    }
+  ]
+}

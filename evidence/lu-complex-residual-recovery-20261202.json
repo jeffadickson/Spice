@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "scope": "Bounded DenseLu complex execution repair; no source/control/tolerance changes and no whole-deck gain",
+  "raw_root": "E:/Artifacts/Spice-lu-complex-20261202T195520Z",
+  "source_files": [
+    {
+      "path": "src/backend.rs",
+      "sha256": "e1772ef6156ccba0b0dd609c3ac2b08409e6c2306136b14e74007e6b3ae37c2d"
+    },
+    {
+      "path": "src/backend_faer.rs",
+      "sha256": "8cc86c5ddcf2d1f2066f5213153d91d049b6740f3e8719cbbfce5989cf97e73d"
+    },
+    {
+      "path": "src/solver_contract.rs",
+      "sha256": "b881f59aba36aff37cebf53a19d0e83bb60d7fd6aa0187f2ee85f89aeb5a8b4c"
+    },
+    {
+      "path": "tests/lu_complex_recovery.rs",
+      "sha256": "9829e16b50354b54cec83ec79cda847fff43c94e69a54dd0cbd9077d4ae08907"
+    },
+    {
+      "path": "tests/fixtures/vbic-lu-complex-system.json",
+      "sha256": "cd5e294bd7034e6777d12667a5cd23d3d644ca4e6b46182c0283a01c03f19062"
+    }
+  ],
+  "doc": {
+    "path": "docs/lu-complex-residual-recovery.sdoc",
+    "sha256": "87042eab60f781f215a3d807617db2b3517c1ac1fc69ebc30ca5182e3df3ed24",
+    "status": "Draft"
+  },
+  "causal": {
+    "old_engine_sha256": "bcd6dad3d09380b21078f505b4d6e20e6d33e57b1ec889606bbcdbbd6dbf78446",
+    "exact_request_sha256": "f812fdefd98842d1be5d227a274f12d8a38d54557279da89b0e8f83a861118df",
+    "original_deck_sha256": "685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",
+    "failure": "Exact100kHz singleton source constraint row143 hasA[143,0]=1+0j,b=0; rawLU leaked~2e-22V, componentwiseerror1. Samefactor3correctionsalone remainederror1.",
+    "red_log": "red.log",
+    "red_passed": 0,
+    "red_failed": 1
+  },
+  "implementation": {
+    "shared_helper": "Existing Faer refinement+homogeneous-row arithmetic moved text-identically except crate visibility/newlines",
+    "same_factor_max_corrections": 3,
+    "componentwise_limit": 1E-10,
+    "real_lu_unchanged": true,
+    "backend_fallback": false,
+    "source_snapping": false,
+    "counters": "Factor-internal correction solves remain provider work, not extra logical AC points; tracing records refinement attempts."
+  },
+  "engine": {
+    "path": "E:/Artifacts/Spice-lu-complex-20261202T195520Z/engine-final/circuit-simulator.exe",
+    "sha256": "e92fabe870e6a17f7c2e0ec10a2eb922cb5fe91faed95db06565448765e148e4",
+    "command": "cargo build --manifest-path <root>/source/Cargo.toml --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/mutation-target --profile mutants --features intel-opencl --bin circuit-simulator -j2 -vv",
+    "instrumented": false,
+    "profile": "unoptimized mutants/dev-derived, debug0",
+    "clean": "Explicit main package clean dev+mutants after coverage, before final qualified build",
+    "backend": "nalgebra_dense_lu_reference"
+  },
+  "tests": {
+    "final_library_passed": 80,
+    "final_library_ignored": 2,
+    "new_integration_passed": 3,
+    "affected_sparse_passed": 16,
+    "qualified_vbic_ac_passed": 7,
+    "qualified_vbic_filtered_legacy": 1,
+    "seed": 202612021955,
+    "property_cases": 64,
+    "existing_vbic_property_seed": 20261202150,
+    "existing_vbic_property_cases": 16,
+    "commands": [
+      "cargo test --manifest-path <root>/source/Cargo.toml --target-dir <ordinaryEtarget> --profile mutants --features intel-opencl -j2 --lib --test lu_complex_recovery --test sparse_ac --test sparse_ac_circuits",
+      "cargo test --manifest-path <root>/source/Cargo.toml --target-dir <ordinaryEtarget> --profile mutants --features intel-opencl -j2 --test vbic_ac -- --include-ignored --skip legacy_module"
+    ],
+    "logs": [
+      "final-regression.log",
+      "final-vbic-ac.log"
+    ],
+    "general_input_fuzz": "Not run; malformed finite/dimension/singular/NaN and seeded numeric properties executed"
+  },
+  "public_oracle": {
+    "lu_cases": 10,
+    "faer_cases": 10,
+    "complex_checks_per_cpu": 294,
+    "intel_cases": 1,
+    "intel_complex_checks": 28,
+    "failed": 0,
+    "root": "final-api",
+    "intel_module_sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602",
+    "qc_module_sha256": "109cd1ae349f635fff7cf21bb42c0d356afe129d54de4215c5c3a48a3ca199e0",
+    "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "routine": "Spice-intel-circuit-tests-c645ed118d9d4f5887837508e149140d/summary.json",
+    "routine_tests_passed": 16,
+    "routine_scope": "Includes CPU lifecycle/provider contracts and actual experimental Intel real/complex circuit tests; not16different GPU cases",
+    "probe": "intel-probe.log"
+  },
+  "original": {
+    "execution": "succeeded complete101ACsamples on exact defaultLU request",
+    "native_checks": 1616,
+    "native_failed": 388,
+    "comparison": "original-default-lu-comparison.json",
+    "execution_record": "original-default-lu-execution.json",
+    "elapsed_seconds": 13.1663817,
+    "timing_scope": "Cold managedhelper plus child under contention; old execution failed early, no solver speedratio",
+    "transient": "StillUnsupported",
+    "whole_deck_gain": 0
+  },
+  "coverage": {
+    "scope": "Three named integration tests, canonical whole-library file counters; no all-suite or changed-lines claim",
+    "summary": "coverage/summary.json",
+    "backend_lines": "36/323=11.15%",
+    "solver_contract_lines": "126/246=51.22%",
+    "backend_faer_lines": "0/258inthisnamedcoverage; affectedFaer separately executed",
+    "branches": "Unmeasured stableRust instrumentation limitation"
+  },
+  "mutation": {
+    "caught": 4,
+    "survived": 0,
+    "unviable": 0,
+    "timeout": 0,
+    "scope": "Selected RHS guard, weak-term/sign and bounded-acceptance mutations only",
+    "outcomes": "mutations-retry/mutants.out/outcomes.json",
+    "causal_failures": "mutation-causal-failures.json",
+    "runner_pid": 6224,
+    "start_utc": "2026-12-02T20:05:09.0448851Z",
+    "end_utc": "2026-12-02T20:10:51.0508392Z",
+    "leases": "Jtriage+canonicalendurance exclusive, released and both probedfree",
+    "observer": "Observe-only,noordinaryRAMcaps",
+    "separate_mutation_target": "E:/Artifacts/Spice-lu-complex-20261202T195520Z/mutation-target"
+  },
+  "review": {
+    "path": "E:/Artifacts/Spice-lu-complex-source-review-20261202/final-refresh.md",
+    "sha256": "de1d4230991f136c907e82a8f5cfbb0c64948fe16a22036644d271882fb79f40",
+    "scope": "Independent source-only review of exact5hashes, no material findings; no execution or formal proof"
+  },
+  "docs": {
+    "strictdoc": "requirements-trimmed-final.json",
+    "documents": 197,
+    "ids": 823,
+    "parents": 476,
+    "sphinx": "sphinx-final/verification.json"
+  },
+  "setup_limits": [
+    "Initial mutant --in-place+--jobs CLI rejected before any scenarios; corrected run separate",
+    "Expanded lib initially failed moved private constant reference; test-only cap assertion corrected",
+    "StrictDoc staging missing Cargo/helper markers refused before final successful wrapper report; preserved logs",
+    "First Sphinx HTML built but report hashing failed missing stagedSetup helper; final complete gate passed",
+    "New doc EOF normalized and realStrictDoc/Sphinx rerun; numeric source hashes unchanged"
+  ]
+}
