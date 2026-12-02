@@ -138,3 +138,17 @@ See [runtime evidence](../../evidence/vbic-ac-runtime-20261202.json),
 Coupled transient storage, role-aware TD norms, accepted histories and physical
 current audits remain open. Private equation-algebra experiments keep public
 transient admission closed until those consumers are verified together.
+## Five diode sidewall reference differences
+
+A subsequent bounded audit identifies no product model defect in the five diode
+sidewall DC sweeps. Both voltage channels agree. The stock native currents imply
+a junction bias that does not satisfy the same scalar constitutive equation;
+the corresponding capacitance differences follow that bias. Five separately
+labelled tighter/no-bypass native runs agree at every original coordinate and
+unchanged current/capacitance bounds. Changing both controls does not isolate
+bypass from stopping or the RELTOL-dependent breakdown-knee calculation.
+
+These remain **five original-default disagreements**, not five new passes.
+No model equations, default oracle, input decks or comparison bounds changed.
+See the [bounded audit](blocked-fifty-diode-reference-audit-20261202.md) and
+[checksummed evidence](../../evidence/blocked-fifty-diode-reference-audit-20261202.json).

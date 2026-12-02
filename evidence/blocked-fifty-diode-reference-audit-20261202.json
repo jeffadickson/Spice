@@ -1,0 +1,278 @@
+{
+  "scope": "Read-only existing five-original default-reference audit; no repair or qualification gain",
+  "current_head": "f8e1162ee24580a2859a1243e294e8239f234e9f",
+  "historical_engine_sha256": "ce5eb7ff0d9524b51ca4cd020fd07498afb1c7cb60c0e8234f9d6d32ac8ba2b7",
+  "corpus_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+  "ngspice_source_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "source_hash_checks": {
+    "relevant_historical_matches": 3,
+    "current_relevant_source_files": 3,
+    "originals": 5,
+    "native_raw_and_projections": 10,
+    "recorded_modules": 12,
+    "mismatches": 0
+  },
+  "original_current_tolerance": {
+    "relative": 0.0001,
+    "absolute": 1E-09
+  },
+  "original_capacitance_tolerance": {
+    "relative": 1E-06,
+    "absolute": 1E-24
+  },
+  "voltage_failures": 0,
+  "observables": [
+    "v(n1)=>v(1)",
+    "v(n2)=>v(2)",
+    "i(e0)=>i(VIN)",
+    "i(e1)=>i(VMON)",
+    "c_junction(e2)=>@d1[cd]"
+  ],
+  "diagnostic_controls": ".options reltol=1e-10 abstol=1e-15 vntol=1e-12 bypass=0",
+  "diagnostic_changes": "Only added explicit tighter/no-bypass controls to copied recorded native projection; original topology/model/sweep/maps unchanged",
+  "disposition": "Joint tighter/no-bypass diagnostic supports default stopping/bypass reference sensitivity; controls not independently isolated. No product model defect identified; preserve five original default disagreements.",
+  "limitations": [
+    "No native private-state or @gd captured in stock RAW; analytic local derivatives and series-inferred bias are diagnostic, not captured native derivatives.",
+    "NBV knee matching also uses native CKTreltol; joint run does not isolate this contribution.",
+    "Physical-law scalar diagnostic includes known Gmin/continuation differences far below comparison bounds away from nonlinear mismatch.",
+    "No product builds, edits, GPU qualification, complete simulator/global accuracy proof or original gain."
+  ],
+  "rows": [
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+      "source_sha256": "a788ea8138082465382a2432f7598550503293113cbe54f18723dd9c78fe5dad",
+      "points": 61,
+      "stock_failed_current_each_of_two_signals": 4,
+      "stock_failed_capacitance": 10,
+      "stock_max_current_error": 6.350691825254828E-05,
+      "stock_max_current_bound": 1.8596645556573824E-05,
+      "stock_max_current_coordinate": 0.7500000000000014,
+      "stock_max_capacitance_error": 1.161559301541685E-19,
+      "stock_max_capacitance_bound": 2.160973840014405E-21,
+      "stock_max_capacitance_coordinate": 0.7500000000000014,
+      "scalar_witness": {
+        "stock_residual_a": 0.0007672691401935938,
+        "stock_c_inferred_bias_v": 0.5641070513525157,
+        "stock_junction_v_from_series": 0.5641070513525157,
+        "stock_expected_local_g_s": 11.102605504414656,
+        "stock_i": 0.1858929486474857,
+        "engine_junction_v": 0.5640435444342617,
+        "engine_i": 0.18595645556573825,
+        "engine_residual_a": -2.498001805406602E-16,
+        "stock_expected_local_c_f": 2.1599738400144046E-15
+      },
+      "diagnostic": {
+        "exit": 0,
+        "input_sha256": "446988BBA3BD5F43943E67CBFD2EE0879707950BA9837807650EF0C373D08B45",
+        "comparison": {
+          "current_failed": 0,
+          "cap_failed": 0,
+          "max_cap_error": 7.458679858864667E-28,
+          "max_current_error": 2.000232113399157E-12
+        },
+        "raw_sha256": "6CF30EF21BB9414B1D0A40B8ECAA575B2B5F00CC625D5CBE46302BC3B58542AA",
+        "seconds": 0.1535762
+      }
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+      "source_sha256": "cf6eb7353e1658cd862030699de169ffaa74e70ca6650437923baf3b8681c8b9",
+      "points": 61,
+      "stock_failed_current_each_of_two_signals": 4,
+      "stock_failed_capacitance": 4,
+      "stock_max_current_error": 0.00010332750136474167,
+      "stock_max_current_bound": 1.6392848987525774E-05,
+      "stock_max_current_coordinate": 1.000000000000002,
+      "stock_max_capacitance_error": 2.3185062757244376E-19,
+      "stock_max_capacitance_bound": 3.0054732458220787E-21,
+      "stock_max_capacitance_coordinate": 1.000000000000002,
+      "scalar_witness": {
+        "stock_residual_a": 0.0007594736007918712,
+        "stock_c_inferred_bias_v": 0.8361848376261085,
+        "stock_junction_v_from_series": 0.836184837626109,
+        "stock_expected_local_g_s": 6.362851886527769,
+        "stock_i": 0.163815162373893,
+        "engine_junction_v": 0.8360815101247423,
+        "engine_i": 0.16391848987525773,
+        "engine_residual_a": -4.163336342344337E-16,
+        "stock_expected_local_c_f": 3.00447324582208E-15
+      },
+      "diagnostic": {
+        "exit": 0,
+        "input_sha256": "152583645AF633075B0B343CFA79C8BFBB2AF545709C57717C5034B15AD36A40",
+        "comparison": {
+          "current_failed": 0,
+          "cap_failed": 0,
+          "max_cap_error": 1.4558428005853773E-27,
+          "max_current_error": 2.000232113399157E-12
+        },
+        "raw_sha256": "B2F30B1BB39C4EFD1AB629611DF48759654858621D0F87C4D3EADF5BF95141D5",
+        "seconds": 0.2166485
+      }
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+      "source_sha256": "613cf39729fd6c8d37d6af9b338188facfa5f40a64d207d65f7d3eab1658c98d",
+      "points": 61,
+      "stock_failed_current_each_of_two_signals": 4,
+      "stock_failed_capacitance": 4,
+      "stock_max_current_error": 0.00010332750136474167,
+      "stock_max_current_bound": 1.6392848987525774E-05,
+      "stock_max_current_coordinate": 1.000000000000002,
+      "stock_max_capacitance_error": 3.3511192449916216E-19,
+      "stock_max_capacitance_bound": 2.798958746723149E-21,
+      "stock_max_capacitance_coordinate": 1.000000000000002,
+      "scalar_witness": {
+        "stock_residual_a": 0.0007594736007918712,
+        "stock_c_inferred_bias_v": 0.8361848376261085,
+        "stock_junction_v_from_series": 0.836184837626109,
+        "stock_expected_local_g_s": 6.362851886527769,
+        "stock_i": 0.163815162373893,
+        "engine_junction_v": 0.8360815101247423,
+        "engine_i": 0.16391848987525773,
+        "engine_residual_a": -4.163336342344337E-16,
+        "stock_expected_local_c_f": 2.797958746723151E-15
+      },
+      "diagnostic": {
+        "exit": 0,
+        "input_sha256": "C4861878ACEC3A6E73754C8BC2289BFEA80ACA7087F21F8A42AA88E7FC71AE14",
+        "comparison": {
+          "current_failed": 0,
+          "cap_failed": 0,
+          "max_cap_error": 1.5205293948135003E-27,
+          "max_current_error": 2.000232113399157E-12
+        },
+        "raw_sha256": "71146F4D9E29A278B1C230390631069C6E60B64A0AF6AD2F21C67E88B23CD68E",
+        "seconds": 0.1502693
+      }
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+      "source_sha256": "ec927132b6f68ab8bfc2b17f025cbc140ba1c00d4a3baf1359ff210043afbfd1",
+      "points": 61,
+      "stock_failed_current_each_of_two_signals": 4,
+      "stock_failed_capacitance": 4,
+      "stock_max_current_error": 0.00010332750136474167,
+      "stock_max_current_bound": 1.6392848987525774E-05,
+      "stock_max_current_coordinate": 1.000000000000002,
+      "stock_max_capacitance_error": 2.1919073069777605E-19,
+      "stock_max_capacitance_bound": 2.835476078812202E-21,
+      "stock_max_capacitance_coordinate": 1.000000000000002,
+      "scalar_witness": {
+        "stock_residual_a": 0.0007594736007918712,
+        "stock_c_inferred_bias_v": 0.8361848376261085,
+        "stock_junction_v_from_series": 0.836184837626109,
+        "stock_expected_local_g_s": 6.362851886527769,
+        "stock_i": 0.163815162373893,
+        "engine_junction_v": 0.8360815101247423,
+        "engine_i": 0.16391848987525773,
+        "engine_residual_a": -4.163336342344337E-16,
+        "stock_expected_local_c_f": 2.834476078812203E-15
+      },
+      "diagnostic": {
+        "exit": 0,
+        "input_sha256": "E583D5F2234ED4D266A56273E08E2095D3CE092646B5086A6227E5F3A51503CA",
+        "comparison": {
+          "current_failed": 0,
+          "cap_failed": 0,
+          "max_cap_error": 1.3769567100632761E-27,
+          "max_current_error": 2.000232113399157E-12
+        },
+        "raw_sha256": "12387DD075F17AD707C8C199841DF74A7B3718B2D92CECE9CD3A3D5EDF8F28C3",
+        "seconds": 0.1411823
+      }
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+      "source_sha256": "ccf5bbd48fd16c4641664ce7bab83112235f0d54e1fb2caaf6d742d331969056",
+      "points": 53,
+      "stock_failed_current_each_of_two_signals": 10,
+      "stock_failed_capacitance": 16,
+      "stock_max_current_error": 0.034886998296606464,
+      "stock_max_current_bound": 0.0009925454464699752,
+      "stock_max_current_coordinate": -25.0,
+      "stock_max_capacitance_error": 4.1322763922542166E-19,
+      "stock_max_capacitance_bound": 4.503800299441689E-22,
+      "stock_max_capacitance_coordinate": -25.0,
+      "scalar_witness": {
+        "stock_residual_a": -880.048451054386,
+        "stock_c_inferred_bias_v": -15.109442533596859,
+        "stock_junction_v_from_series": -15.109442533596853,
+        "stock_expected_local_g_s": 114690.61976556969,
+        "stock_i": -9.890557466403147,
+        "engine_junction_v": -15.074555535300247,
+        "engine_i": -9.925444464699753,
+        "engine_residual_a": 8.171241461241152E-13,
+        "stock_expected_local_c_f": 4.489668023049436E-16
+      },
+      "diagnostic": {
+        "exit": 0,
+        "input_sha256": "4BB9A9C9686E8ACD8898BF25F658245F1381A39C1FEBE7B9CFB98F3BC78D5C3D",
+        "comparison": {
+          "current_failed": 0,
+          "cap_failed": 0,
+          "max_cap_error": 2.3116582751370225E-27,
+          "max_current_error": 1.946944827579955E-10
+        },
+        "raw_sha256": "01E872F991FD65C55E6EC95BE474F0C83D0D8FF569BB7BF5E2A26D678FE888C2",
+        "seconds": 0.1517767
+      }
+    }
+  ],
+  "default_native_artifact_hashes": [
+    {
+      "sha256": "ed7fcee56fdc122dd3b32f5ba4655d3e8dd33c1a880838042f51079c89abcb41",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0040\\requested_0\\native.raw"
+    },
+    {
+      "sha256": "254d1513f95a108e5982281b500af4c6d60ba7846052f8bf9a59d902539172f6",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0040\\requested_0\\original-analysis.cir"
+    },
+    {
+      "sha256": "802d960cfe1f0d89059af12c2001d313684c942555c818419e49fc790aa9f7ae",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0041\\requested_0\\native.raw"
+    },
+    {
+      "sha256": "327e9256962fde080a3e4e6d2e1b787005a07f2e3caa21b21cac086751768c06",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0041\\requested_0\\original-analysis.cir"
+    },
+    {
+      "sha256": "87a16d7266273580e6500182502862c708b4f073bfb78813f39eed36117e63c7",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0043\\requested_0\\native.raw"
+    },
+    {
+      "sha256": "351bf85574876190a07efd60322dc30dacff950343a453f2cf826b5aa169660e",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0043\\requested_0\\original-analysis.cir"
+    },
+    {
+      "sha256": "6f6103bc97f94885740fdbb3d36a6c267ab79b75f86b60edc74fc54559f3f866",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0044\\requested_0\\native.raw"
+    },
+    {
+      "sha256": "f16224080e79a649b8537e49953c1e6b675692cc462c2c3ead182de8f087b04e",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0044\\requested_0\\original-analysis.cir"
+    },
+    {
+      "sha256": "adeb4b6e784770206278e1f551fd3f79e291066e12db6621d3180cdd37c79874",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0048\\requested_0\\native.raw"
+    },
+    {
+      "sha256": "b24d2d9987772b10099e4cab232f93f734f0bd6eb525086b4087f9928351fe55",
+      "matched": true,
+      "path": "E:\\Artifacts\\Spice-full50-recovery-20261202T172453Z\\qualified\\results\\cases\\0048\\requested_0\\original-analysis.cir"
+    }
+  ],
+  "raw_root": "E:\\Artifacts\\Spice-diode-sidewall-audit-20261202T202520Z",
+  "raw_audit_sha256": "E29C557FFCA13CBA1F05471A4F0AD3D36136427BE4C2003671F20AFB510EC6B8",
+  "diagnostic_comparison_sha256": "80EF991D4B17176655DD6DCD7B8B53E8AE45979FB9F89CDEC809E8C6404D9F69"
+}
