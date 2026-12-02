@@ -167,6 +167,11 @@ pub struct IntegrationReport {
     /// from endpoint interpolation. This is a local estimate, not a global proof.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub memoryless_interpolation_control: bool,
+    /// Solved-midpoint output-resolution estimate for OP-initialized, resistively
+    /// grounded linear RC without ideal-source-constrained capacitor voltages.
+    /// This local estimate is not a global interpolation error certificate.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub linear_rc_interpolation_control: bool,
     /// Actual relative step-Newton bound, separate from integration error bounds.
     pub effective_relative_tolerance: f64,
     /// Authored strict unweighted infinity residual cap; absent means no added
@@ -365,6 +370,13 @@ pub fn run_observed(
         plan.circuit.elements.iter().all(|e|matches!(e,
             crate::circuit::Element::Resistor{..}|crate::circuit::Element::Voltage{..}|
             crate::circuit::Element::Current{..}|crate::circuit::Element::BehavioralVoltage{..})));
+    let linear_rc_output = options.initial_state.is_none() && linear_rc_output_profile(plan)
+        && options.sources.iter().all(|source| match &source.waveform {
+            crate::waveform::Waveform::Constant{..}|crate::waveform::Waveform::Pwl{..}|
+            crate::waveform::Waveform::Sine{..}|crate::waveform::Waveform::Exponential{..} => true,
+            crate::waveform::Waveform::Pulse{low,high,rise_s,fall_s,..} => low==high || (*rise_s>0. && *fall_s>0.),
+            _ => false,
+        });
     if memoryless_output && options.adaptive.is_some() && !plan.behaviors.is_empty() {
         // A near-zero behavioral output may be driven by a roughly one-volt
         // source. A loose relative point criterion can retain the preceding
@@ -541,11 +553,11 @@ pub fn run_observed(
             }
             let mid_rhs = sources.rhs(mid)?;
             let mut half_line=None;let (half, _half_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,line_other_scalars,&line_absolute_recoveries,None,plan,&trial_provider,step_policy,&state,mid,&mid_rhs,&old_rhs,trial_method,options.raw_residual_inf_tolerance));half_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
-                let (values, report) = nonlinear_trial!(&state,h/2.,&mid_rhs,&old_rhs);
+                let (values, report) = nonlinear_trial!(&state,if linear_rc_output {mid-time} else {h/2.},&mid_rhs,&old_rhs);
                 (values, report.linear_solves)
             } else {
                 (
-                    linear_trial!(&state,h/2.,&mid_rhs,&old_rhs),
+                    linear_trial!(&state,if linear_rc_output {mid-time} else {h/2.},&mid_rhs,&old_rhs),
                     0,
                 )
             };
@@ -574,6 +586,17 @@ pub fn run_observed(
                 // a curved output that endpoint interpolation would miss.
                 let interpolated:Vec<f64>=state.iter().zip(&fine).map(|(a,b)|0.5*a+0.5*b).collect();
                 error=error.max(adaptive.error(plan,&interpolated,&half,1)?);
+            }
+            if linear_rc_output {
+                // Use the actual representable midpoint fraction, not an
+                // assumed exact half. Both states were solved with real charge
+                // history; no algebraic/analytic surrogate replaces storage.
+                let fraction = (mid-time)/(next-time);
+                let chord:Vec<f64> = state.iter().zip(&fine)
+                    .map(|(a,b)| (1.-fraction)*a+fraction*b).collect();
+                // Reserve half the caller's SI voltage/current error scale for
+                // chord curvature, retaining the existing independent state LTE.
+                error=error.max(2.*adaptive.error(plan,&chord,&half,1)?);
             }
             if error > 1. {
                 rejected += 1;
@@ -659,6 +682,7 @@ pub fn run_observed(
             effective_current_absolute_tolerance: step_policy.current_absolute_tolerance,
             effective_voltage_absolute_tolerance: step_policy.voltage_absolute_tolerance,
             memoryless_interpolation_control: options.adaptive.is_some() && memoryless_output,
+            linear_rc_interpolation_control: options.adaptive.is_some() && linear_rc_output,
             effective_relative_tolerance: step_policy.relative_tolerance,
             effective_raw_residual_inf_tolerance: options.raw_residual_inf_tolerance,
             retained_midpoints: midpoint_count, line_absolute_recoveries:line_absolute_recoveries.get(),
@@ -730,3 +754,34 @@ fn line_step(history:&crate::ltra_history::History,other_scalars:usize,recoverie
  let frame=prepared.endpoint(&values)?;Ok((values,frame))
 }
 fn is_zero(value:&usize)->bool {*value==0}
+
+/// A conservative qualification boundary, not a general DAE index analysis.
+/// Every node must have an R/V conductive path to ground, and no capacitor
+/// voltage may be fixed by an ideal voltage-source path. Current-source-only
+/// storage islands and directly driven capacitors retain the existing policy.
+fn linear_rc_output_profile(plan: &CompiledCircuit) -> bool {
+    use crate::circuit::Element;
+    let count=plan.circuit.nodes.len();
+    let mut conductive=vec![Vec::new();count];
+    let mut ideal=vec![Vec::new();count];
+    let mut capacitors=Vec::new();
+    for element in &plan.circuit.elements {
+        let (p,n,voltage)=match element {
+            Element::Resistor{p,n,..}=>(*p,*n,false),
+            Element::Voltage{p,n,..}=>(*p,*n,true),
+            Element::Capacitor{p,n,..}=>{capacitors.push((p.0,n.0));continue},
+            Element::Current{..}=>continue,
+            _=>return false,
+        };
+        conductive[p.0].push(n.0);conductive[n.0].push(p.0);
+        if voltage {ideal[p.0].push(n.0);ideal[n.0].push(p.0);}
+    }
+    if capacitors.is_empty(){return false;}
+    fn reachable(edges:&[Vec<usize>],start:usize)->Vec<bool>{
+        let mut seen=vec![false;edges.len()];let mut pending=vec![start];seen[start]=true;
+        while let Some(node)=pending.pop(){for &next in &edges[node]{if !seen[next]{seen[next]=true;pending.push(next);}}}
+        seen
+    }
+    if reachable(&conductive,0).iter().any(|v|!*v){return false;}
+    capacitors.into_iter().all(|(p,n)|!reachable(&ideal,p)[n])
+}

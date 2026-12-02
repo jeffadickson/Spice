@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "source_commit": "0acbf5bb721fd7aa702056ce8906633a42003e03",
+  "scope": "Bounded linear RC adaptive output resolution; default-ngspice imported-source compatibility",
+  "raw_root": "E:\\Artifacts\\Spice-rc-output-resolution-20261202T144439Z",
+  "requirement": "REQ-TRANSIENT-LINEAR-RC-OUTPUT-001",
+  "engine_sha256": "aede9006f7fa2f39a668da22dbef0681d4a8fe0b13c9435f55794258a342de5a",
+  "coordinator_sha256": "bb7bdc70f8a94417337b6274e0aa0a3563e8b04e256ae91ce5b973f58477ef6c",
+  "red": {
+    "bound_v": 0.00020942815768254522,
+    "interpolated_v": 2.0808881946694346,
+    "log": "red-qualified.log",
+    "truth_v": 2.084281576825452,
+    "time_s": 0.001017,
+    "endpoint_source_law_passed": true
+  },
+  "tests": {
+    "cpu_rc": 6,
+    "properties": {
+      "cases": 24,
+      "framework": "Proptest1.9.0",
+      "seed": "20261202981"
+    },
+    "client_skipped": 0,
+    "capacitive_precision": 9,
+    "intel_rc": 7,
+    "trapezoidal_startup": 8,
+    "routine_intel_exit": 0,
+    "low_level_intel_probe_exit": 0,
+    "authored_breakpoints": 4,
+    "lib_ignored": 2,
+    "memoryless": 5,
+    "lib_passed": 72,
+    "client_metadata": 3,
+    "intel_rc_seconds": 8.08,
+    "client_all": 101
+  },
+  "coverage": {
+    "rust_branches": null,
+    "canonical_configured_file": {
+      "percent": 63.30798479087453,
+      "total_lines": 526,
+      "sha256": "1c61b38ab4e8569376ac44353a558a14fac7e8d0c63a4f8ec31b47f87de4447c",
+      "covered_lines": 333
+    },
+    "branch_limitation": "Stable Rust tooling did not measure branch coverage",
+    "client_integration_info_lines": "100% under3metadata tests",
+    "snapshot": "coverage-source",
+    "tool": "Rust1.99.1 instrument-coverage + matching LLVM",
+    "client_branches": "No instrumented conditional branches in record; not a nonzero branch-coverage claim",
+    "scope": "Named RC integration test only; vendor/test/main excluded; unrelated configured paths remain unmeasured"
+  },
+  "selected_original": {
+    "capacitor_max_error_v": 2.9709E-06,
+    "faer_coordinator_seconds": 4.2381954,
+    "intel_coordinator_seconds": 31.023,
+    "current_max_error_a": 3.01156E-06,
+    "provenance": "parent-original-verification.json",
+    "cpu_agreement_increment": 1,
+    "hash_mismatches": 0,
+    "engine_samples": 10379,
+    "aggregate_agree_after_selected": 22,
+    "accepted_steps": 5189,
+    "failed_checks": 0,
+    "intel_ordinary": "unchanged30s child deadline; incomplete/no comparison",
+    "checks": 375,
+    "rejected_steps": 12,
+    "source_max_error_v": 4.3946E-08,
+    "native_coordinates": 71,
+    "independent_rehashed_sources_artifacts": 232,
+    "whole50_on_this_engine": "pending separate final cohort run",
+    "authored_coordinates": 4,
+    "observables": 5,
+    "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+    "precision_audit": "Existing representation-limited KCL identities remain explicitly NotChecked",
+    "faer_agreed": true,
+    "intel_extended_diagnostic": "NOT RUN. A 120-second replay was considered only; the generic probe response ceiling of 1 MiB is smaller than the original 1.286 MiB response. The ordinary unchanged 30-second timeout is the only whole-original Intel outcome."
+  },
+  "timings": {
+    "ngspice_original_child_ms": 1283.4848,
+    "rspice_cached_probe_ms": 611.1485,
+    "rspice_points": 71,
+    "raw": "timings/summary.json",
+    "scope_limit": "Contended, different process/parser/source-dialect/point scopes; no speed ratio; RSpice outputs not numerically compared",
+    "warmup": 1,
+    "measured": 1,
+    "ours_prepared_child_ms": 3266.0538
+  },
+  "review": {
+    "important_findings": 0,
+    "scope": "Independent agent source inspection only; no reviewer builds or numerical reruns",
+    "sha256": "e35906b5f132f51e770e5f524a51d4dce3a0660515400fc8494a5eda52743aa9",
+    "path": "E:/Artifacts/Spice-vbic-independent-review-20261202/rc-midpoint-source-review.json"
+  },
+  "mutation": {
+    "tool": "cargo-mutants27.1.0",
+    "target": "E:/Artifacts/Spice-expression-next-20261201T034456Z/mutation-target",
+    "snapshot": "mutation-source",
+    "topology": {
+      "baseline_test_seconds": 4,
+      "tested": 2,
+      "elapsed_seconds": 66,
+      "caught": 2,
+      "log": "mutation-run-scoped.log",
+      "baseline_build_seconds": 15,
+      "unviable": 0,
+      "missed": 0
+    },
+    "curvature_arithmetic": {
+      "baseline_test_seconds": 4,
+      "tested": 2,
+      "elapsed_seconds": 60,
+      "caught": 2,
+      "log": "mutation-curvature-run.log",
+      "baseline_build_seconds": 14,
+      "unviable": 0,
+      "missed": 0
+    },
+    "limitations": "Four selected native candidates only, not whole-controller mutation coverage. Constant eligibility faults challenge profile/report admission; wrong normalization operators cause valid analytic-curve/corner runs to fail at minimum step. Prior build/setup/censored attempts retained separately."
+  },
+  "setup_corrections": [
+    "red.log had Rust title syntax error; causalRED is red-qualified.log",
+    "green-expanded.log test used unwrap_err requiring Debug; corrected assertion setup",
+    "final-cpu-contracts.log wrong test-target name; corrected qualified run",
+    "intel-qualified.log trait-object test adapter setup corrected to as_ref; v2 and final passed",
+    "client-full-qualified.log58passed43fixture-deployment failures; explicit hashed E-only fixture copy then101passed",
+    "mutation baseline missing compat include fixture retained; corrected snapshot. An overbroad baseline build was positively identified/stopped and retained censored; scoped cargo args corrected before fresh owned clean/retry"
+  ],
+  "fuzz_limit": "No general fuzz campaign; named negative/malformed guards and24seeded step-ceiling properties executed",
+  "strictdoc": {
+    "report": "requirements-final.json",
+    "tool": "StrictDoc0.30.4 actual parser",
+    "documents": 191,
+    "unique_ids": 810,
+    "parent_relations": 463,
+    "status": "passed",
+    "scope": "Working source tree including completed VBIC model-only Draft; later alias additions need their own final gate"
+  },
+  "sphinx": {
+    "report": "sphinx-final/verification.json",
+    "status": "built_with_warnings_as_errors",
+    "tool": "Sphinx9.1.0/Python3.13.15",
+    "xml_members": 673,
+    "scope": "Fresh compiled client XML plus0ac frontend XML includes RC metadata and explicit source-dialect public APIs"
+  },
+  "tools": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "dotnet": "10.0.404",
+    "strictdoc": "0.30.4",
+    "coverlet": "10.1.0",
+    "proptest": "1.9.0"
+  },
+  "source_hashes": [
+    {
+      "path": "src/configured.rs",
+      "sha256": "1c61b38ab4e8569376ac44353a558a14fac7e8d0c63a4f8ec31b47f87de4447c"
+    },
+    {
+      "path": "tests/rc_output_resolution.rs",
+      "sha256": "7e7aadd16d720dd16fdd8e86981e1b6b1a1e732f905dea725db274afd2beb2f1"
+    },
+    {
+      "path": "dotnet/Simulator.Client/Results.cs",
+      "sha256": "bd58d51c34c63fa207511731d9f1d39ff3e6169b5fa979d3fb314820e5361d0f"
+    },
+    {
+      "path": "dotnet/Simulator.Client.Tests/IntegrationMetadataCompatibility.cs",
+      "sha256": "656f7e403551ac0f29153f07006ee27c229bee4693e4d5cc60b4fbbad235fb75"
+    },
+    {
+      "path": "docs/linear-rc-output-resolution.sdoc",
+      "sha256": "0ed34c619deac904dfc90f6262fd7b8838f4d258eefdd7f78943f982d8fac755"
+    },
+    {
+      "path": "docs/linear-rc-output-resolution.md",
+      "sha256": "593843402be10dec295a0a946ab7384b5a42dde3be765374fe8576a17c09452b"
+    }
+  ],
+  "reproduction": {
+    "working_directory": "J:/dev/spice-deck-next",
+    "ordinary_target": "E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "environment": "TEMP/TMP set to raw_root; SPICE_INTEL_HOST explicitly E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll for Intel commands",
+    "library": "cargo test --lib -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "library_features": "Default features; intel-opencl NOT enabled. 72 passed, 2 ignored. Historical 76 passed, 2 ignored used a different feature scope and is not compared as identical.",
+    "engine_build": "cargo build --features intel-opencl -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "cpu_contracts": "cargo test --test rc_output_resolution --test authored_breakpoints --test capacitive_precision -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "preserved_profiles": "cargo test --test rc_output_resolution --test memoryless_interpolation --test linear_trapezoidal_startup -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "qualified_intel": "cargo test --features intel-opencl --test rc_output_resolution -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target -- --include-ignored --test-threads=1 --nocapture",
+    "client_metadata": "dotnet test dotnet/Simulator.Client.Tests/Simulator.Client.Tests.csproj --artifacts-path <raw_root>/managed --filter FullyQualifiedName~IntegrationMetadataCompatibility --collect:\"XPlat Code Coverage\" --results-directory <raw_root>/client-coverage",
+    "client_full": "dotnet test dotnet/Simulator.Client.Tests/Simulator.Client.Tests.csproj --no-build --artifacts-path <raw_root>/managed",
+    "client_environment": "SPICE_TEST_ROOT=J:/dev/spice-deck-next; SPICE_TEST_EXECUTABLE=<raw_root>/engine/circuit-simulator.exe; explicit E-only fixture deployment recorded client-fixture-deployment.json",
+    "intel_routine": "scripts/Test-IntelCircuits.ps1 -Provider <trusted SPICE_INTEL_HOST> -ArtifactRoot <raw_root> -TargetDirectory E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "intel_probe": "scripts/Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot <raw_root>",
+    "coverage": "scripts/Measure-RustIntegrationCoverage.ps1 -Repository <raw_root>/coverage-source -TargetDirectory E:/Artifacts/Spice-expression-next-20261201T034456Z/target -Output <raw_root>/coverage -Test rc_output_resolution"
+  },
+  "parent_exact_doc_subset": {
+    "report": "E:\\Artifacts\\Spice-rc-parent-requirements-20261202T153229Z\\requirements.json",
+    "sha256": "c940dcbe974adb56558e6fbd9957983ea857ef570b242deaa149128ce0e427cd",
+    "scope": "Committed0acbf5b documentation plus exact RC requirement; excludes concurrent alias/model draft documents",
+    "documents": 190,
+    "unique_ids": 807,
+    "parent_relations": 460
+  }
+}

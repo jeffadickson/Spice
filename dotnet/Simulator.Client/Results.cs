@@ -50,6 +50,8 @@ public sealed record IntegrationInfo(string Method, string Initialization, int A
     public double? EffectiveVoltageAbsoluteTolerance {get;init;}
     /// <summary>Whether the qualified memoryless midpoint interpolation estimate was active.</summary>
     public bool? MemorylessInterpolationControl {get;init;}
+    /// <summary>Whether the bounded OP-initialized, resistively grounded RC solved-midpoint output estimate was active; absent on older engines.</summary>
+    public bool? LinearRcInterpolationControl {get;init;}
     /// <summary>Effective relative step-Newton bound, independently of integration-error control.</summary>
     public double? EffectiveRelativeTolerance {get;init;}
     /// <summary>Effective strict raw infinity-residual bound, absent when not requested or from older engines.</summary>

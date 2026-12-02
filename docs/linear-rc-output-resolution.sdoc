@@ -1,0 +1,42 @@
+[DOCUMENT]
+TITLE: Draft bounded linear RC output resolution
+
+[REQUIREMENT]
+UID: REQ-TRANSIENT-LINEAR-RC-OUTPUT-001
+STATUS: Draft
+TITLE: Solved-midpoint output resolution in a bounded RC profile
+STATEMENT: >>>
+The adaptive runtime shall retain its existing state local-error estimate and
+add a separately reported solved-midpoint chord-departure estimate only for
+operating-point initialized linear R/C/independent V/I circuits with resistive
+or ideal-voltage conductive paths from every node to ground. A capacitor whose
+terminals are connected by an ideal-voltage-source path, explicit initial state,
+nonlinear, flux or distributed storage shall not enter this profile. Sources
+with unqualified discontinuities shall retain the previous controller policy.
+The estimate shall use the actual representable midpoint fraction and actual
+half-interval duration, existing SI voltage/current scales and unchanged user
+tolerances. Rejected trials shall not commit storage/history/output states.
+Existing source corners, authored endpoints, physical audits, minimum-step
+nonprogress checks and work ceilings shall remain effective. The report shall
+identify the RC estimate independently of the existing memoryless estimate.
+<<<
+COMMENT: >>>
+Inferred bounded numerical safeguard, not a global interpolation certificate or
+a derived-observable proof. Implementation: configured.rs linear_rc_output_profile
+and linear_rc_interpolation_control. Client IntegrationInfo adds an optional
+init-only field, preserving constructor/deconstruction ABI and old missing data.
+Verification: rc_output_resolution.rs independent EXP-driven RC convolution for
+source, capacitor and measured source-branch current at off-grid fractions;
+Proptest 24 step ceilings seed 20261202981; constrained capacitor, explicit-state,
+current-only storage island, zero-edge source and minimum-step negatives;
+existing memoryless_interpolation, linear_trapezoidal_startup and physical-audit
+contracts remain separate. No analytic output replacement, oracle-driven grid,
+changed source dialect or relaxed physical comparison tolerance is permitted.
+Evidence: evidence/linear-rc-output-resolution-20261202.json. The selected
+original Faer run agrees at all 375 mapped checks; ordinary Intel deadline
+completion remains unqualified. Requirements remain Draft; finite tests and
+selected agreement are not global accuracy or full-profile closure.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TRANSIENT-EXPLICIT-OUTPUT-001
