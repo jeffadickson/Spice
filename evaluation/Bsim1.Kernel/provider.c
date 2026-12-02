@@ -43,8 +43,10 @@ static struct circ empty_circuit={.ci_curTask=&empty_task};
 struct circ *ft_curckt=&empty_circuit;
 static struct IFfrontEnd frontend={.IFerror=diagnostic,.IFerrorf=diagnosticf};
 struct IFfrontEnd *SPfrontEnd=&frontend;
-double CONSTroot2=1.4142135623730950488;
-double CONSTvt0=0.02586419;
+/* Exact pinned ngspice main.c/sharedspice.c initialization, not a rounded or
+ * newer physical-constant substitution. B1load uses vt0 in diode laws/limiters. */
+double CONSTroot2=CONSTsqrt2;
+double CONSTvt0=CONSTboltz*REFTEMP/CHARGE;
 extern int B1setup(SMPmatrix*,GENmodel*,CKTcircuit*,int*);
 extern int B1temp(GENmodel*,CKTcircuit*);
 extern int B1load(GENmodel*,CKTcircuit*);

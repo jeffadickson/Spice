@@ -144,3 +144,41 @@ is identified at the top of this document.
   recreation. It no longer equates pre-native validation with native recovery.
 
 No original501point/product/GPU/Linux qualification is implied by this correction.
+
+## Pinned thermal convention correction (current)
+
+The earlier rounded CONSTvt0=.02586419V was not the pinned ngspice convention.
+Current provider initialization uses the exact pinned const.h macros, matching
+src/main.c:491 and src/sharedspice.c:218: CONSTboltz*REFTEMP/CHARGE, namely
+1.38064852e-23*(27+273.15)/1.6021766208e-19 = .025864917007157463V. CONSTroot2
+likewise uses pinned CONSTsqrt2. This retains historical constants; it introduces
+neither modern NIST values nor a new temperature scaling law. B1ld.c uses vt0 in
+both junction current/derivative laws and limiters (lines361-393).
+
+The old7575module fails the new independent forward-body0.6V/RSH0/Gmin0/M1
+regression. At D=S=0, both native saturation currents floor at1e-15A, giving the
+independent body current2e-15*(exp(.6/vt0)-1). The old rounded convention changes
+this nonzero current by about0.065%, which existing reverse-body bias checks with
+an absolute1e-9A bound could mask. The new check also tests body conductance.
+
+Current production: E:/Artifacts/Spice-bsim1-20261202-thermal-production.
+Uninstrumented MSVC/O2 module SHA256
+D22C2CA320D878E38C10ABE7DAF8FD86C473727F74C044A20CD54AC0AE8C7790.
+5114C assertions pass (including direct4thread32context stress). Actual30stock
+bias comparisons pass with max8.347623234875512e-12A. Separate actualstock thermal
+probe body2.374392579174149e-5A versus native2.3743925791741343e-5A differs by
+1.4568966692773966e-19A within authored1e-17A bound; RAW/probe retained. Three
+existing Rust owner tests reran against this new DLL from their recorded binaries;
+no Rust source was changed. Existing Rust global lock already serialized creation;
+static C frontend/task initialization separately avoids concurrent shared writes
+for direct distinct-handle C callers. Finite stress/source review is not a TSAN proof.
+
+Separate fresh LLVM23.1.6 coverage: E:/Artifacts/Spice-bsim1-20261202-thermal-coverage.
+Provider136/172lines79.07%,175/292branches59.93%. Reused glue0/6lines and0/12branches;
+combined owned136/178lines76.40%,175/304branches57.57%. Vendor and product excluded.
+The fixed-fixture comparator remains separately qualified by27Pester contracts,
+40/40executablelines and110/110commands; Pester branch coverage is unavailable.
+
+All earlier DLL hashes in this document are historical. The current result still
+does not qualify the unchanged501point original, a frozen-cohort gain, GPU,
+Linux, dynamics, generalized model behavior or complete race freedom.

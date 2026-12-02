@@ -158,6 +158,15 @@
       "scope": "Current root docs; Draft status unchanged; outside-root native requirements are a separate gate",
       "resolved_parents": 458,
       "report": "E:/Artifacts/Spice-bsim1-docgate-20261202T102230Z/requirements.json"
+    },
+    "clean_committed_gate": {
+      "commit": "87a078130494f061e95518836e3aca0a149b4f62",
+      "documents": 184,
+      "scope": "Git archive of exact committed root docs, Cargo.toml, global.json and validator; no concurrent uncommitted LTRA/PZ/Intel documents",
+      "report_sha256": "450edd6c9f589bdcb2c7102db0393db1dce66973f8075bfca9ec21f5f2a31294",
+      "report": "E:/Artifacts/Spice-bsim1-committed-docgate-20261202T102742Z/requirements.json",
+      "resolved_parents": 457,
+      "unique_ids": 796
     }
   },
   "raw_root": "E:/Artifacts/Spice-bsim1-20261202-concurrent-production",

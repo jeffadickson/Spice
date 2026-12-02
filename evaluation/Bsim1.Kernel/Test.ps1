@@ -27,10 +27,9 @@ try {
  $text=[regex]::Replace($text,'(?im)^\.END\s*$',".control`nset filetype=ascii`nrun`nwrite $raw all`nquit`n.endc`n.END")
  $oracleDeck=Join-Path $Build 'oracle-bias.cir';Set-Content -LiteralPath $oracleDeck -Value $text
  & $Oracle -b $oracleDeck *> (Join-Path $Build 'oracle-bias.log');if($LASTEXITCODE){throw 'Oracle failed'}
- $lines=Get-Content -LiteralPath $raw;$start=[Array]::IndexOf($lines,'Values:')+1
- $numbers=@($lines[$start..($lines.Length-1)]|Where-Object {$_.Trim()}|ForEach-Object { [double](($_.Trim() -split '\s+')[-1]) })
- $values=Import-Csv -LiteralPath (Join-Path $Build 'currents.csv');$maximum=0.0;$checks=0
- foreach($v in $values){$body=-[int]$v.body;$gate=[int]$v.gate;$expected=$numbers[$gate*25+13+$body];$actual=[double]$v.current;$error=[Math]::Abs($expected-$actual);$maximum=[Math]::Max($maximum,$error);$checks++;if($error -gt 1e-9){throw "Authored bias difference $error at gate=$gate body=$body"}}
+ . (Join-Path $PSScriptRoot 'Compare-BiasFixture.ps1')
+ $comparison=Compare-Bsim1BiasFixture -RawText (Get-Content -Raw -LiteralPath $raw) -Rows @(Import-Csv -LiteralPath (Join-Path $Build 'currents.csv'))
+ $checks=$comparison.Checks;$maximum=$comparison.MaximumAbsoluteErrorAmperes
  [ordered]@{scope='authored 6 gate x 5 body biases, original model retained; not original deck qualification';checks=$checks;absolute_bound_amperes=1e-9;maximum_absolute_error_amperes=$maximum;oracle_sha256=(Get-FileHash -LiteralPath $Oracle).Hash;provider_sha256=(Get-FileHash -LiteralPath (Join-Path $Build 'code/spice_bsim1_ngspice47.dll')).Hash;proof_sha256=(Get-FileHash -LiteralPath (Join-Path $Build 'code/proof.exe')).Hash;seed=20261202}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $Build 'comparison.json')
  Get-Content -LiteralPath (Join-Path $Build 'proof-result.log'),(Join-Path $Build 'comparison.json')
 }finally{$env:TEMP=$oldTemp;$env:TMP=$oldTmp;$env:LLVM_PROFILE_FILE=$oldProfile}

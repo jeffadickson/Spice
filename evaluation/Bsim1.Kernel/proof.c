@@ -117,6 +117,19 @@ int main(int argc,char **argv){
   for(int row=0;row<6;row++){double df=(plus[row]-minus[row])/2e-6;CHECK(fabs(df-pg[row*6+col])<1e-9+1e-5*fabs(df));}
  }
  bsim1_destroy(p);
+ /* Pinned main.c initializes vt0 from const.h's historical constants. Both
+  * junction saturation currents floor at1e-15 A in b1ld.c:143-150. With D=S=0,
+  * body=.6V, Gmin=0 and M1, independent diode law predicts nonzero body current.
+  * The former rounded .02586419 V convention differs by about0.065% here. */
+ snprintf(other,sizeof(other),"%s.thermal",argv[2]);p=make_ex(argv[1],other,1,27,0,1,0,1,1,4);
+ { double tv[4]={0,0,0,.6};double vt=1.38064852e-23*(27.0+273.15)/1.6021766208e-19;
+   double expected=2e-15*(exp(.6/vt)-1);
+   CHECK(bsim1_evaluate_dc(p,tv,4,pf,6,pg,36)==0);
+   CHECK(expected>1e-5);CHECK(fabs(pf[3]-expected)<1e-13+1e-8*fabs(expected));
+   CHECK(fabs(pg[15]-2e-15*exp(.6/vt)/vt)<1e-12+1e-8*fabs(pg[15]));
+   printf("THERMAL body_current=%.17g body_derivative=%.17g vt_expected=%.17g\n",pf[3],pg[15],vt);
+ }
+ bsim1_destroy(p);
  /* Independent linear series laws qualify M2 and four/five/six-node topology. */
  for(int profile=0;profile<3;profile++){
   snprintf(other,sizeof(other),"%s.topology%d",argv[2],profile);int n=4+profile;

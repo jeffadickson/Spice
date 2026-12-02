@@ -1,0 +1,116 @@
+{
+  "scope": "Standalone model-only correction and finite-data oracle validation; zero newly agreeing original decks",
+  "source_base": "87a078130494f061e95518836e3aca0a149b4f62",
+  "historical_checkpoint": "87a078130494f061e95518836e3aca0a149b4f62",
+  "historical_provider": "7575975fef1b870f290a9936c573046880a23352693e0bedd5e9cde690738236",
+  "historical_disposition": "Retained historical results; rounded thermal constant fails strengthened forward-body witness",
+  "verification": {
+    "scope": "Pinned BSIM1 thermal convention correction; standalone model-only, not original501-point",
+    "source_commit": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "provider_sha256": "d22c2ca320d878e38c10abe7daf8fd86c473727f74c044a20cd54ac0ae8c7790",
+    "coverage": false,
+    "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+    "compiler_version": "19.44.35229.0",
+    "C_assertions": 5114,
+    "C_seed": 20261202,
+    "actual_stock_bias_checks": 30,
+    "stock_bias_maximum_error_A": 8.347623234875512E-12,
+    "thermal_oracle_absolute_error_A": 1.4568966692773966E-19,
+    "thermal_oracle_bound_A": 1E-17,
+    "old_7575_module": "fails new nonzero forward-body thermal-current assertion; red artifacts retained",
+    "existing_Rust_tests": "1 unit +2 integration passed by rerunning recorded binaries with new module; no source changes",
+    "rust_unit_binary_sha256": "42B95EABCC31065192301B168D409334CFE10EAE9A48457231F9CB7752DA8F04",
+    "rust_integration_binary_sha256": "6D394EC05177D5E3B199F3B234E9AC53AF067BBA0C66CEB3681AC5BE44F907DB",
+    "provider_lines": "136/172=79.07%",
+    "provider_branches": "175/292=59.93%",
+    "combined_owned_lines": "136/178=76.40%",
+    "combined_owned_branches": "175/304=57.57%",
+    "coverage_artifacts": "E:/Artifacts/Spice-bsim1-20261202-thermal-coverage",
+    "strictdoc": "0.30.4:1document parsed,4DraftIDs unchanged",
+    "fixed_fixture_sources_unchanged": true,
+    "kernel_source_matches_compiled_manifest": true,
+    "limits": "No original501 gain, product integration, GPU, Linux, full fuzzing, TSAN/race proof or new temperature-law claim."
+  },
+  "verification_sha256": "5246b7a0a57b3b814d0a295536db3b936cc687e99843359abb233cf240cc6524",
+  "raw_root": "E:/Artifacts/Spice-bsim1-20261202-thermal-production",
+  "fixture_validation": {
+    "scope": "Bounded fixed six-point 25-variable authored diagnostic comparator, not general SPICE decoder or original501 acceptance",
+    "requirements_trace": "BSIM1-DC-004 remains Draft/Open; bounded comparator strengthens supporting evidence only",
+    "pester_version": "5.7.1",
+    "pester_passed": 27,
+    "pester_failed": 0,
+    "pester_skipped": 0,
+    "executable_lines_covered": 40,
+    "executable_lines_total": 40,
+    "commands_covered": 110,
+    "commands_total": 110,
+    "branch_coverage": "unavailable",
+    "randomized_testing": "not run; deterministic malformed/mapping/atomic completeness checks",
+    "scoped_faults": "2 caught on intended assertions: remove payload finite guard; remove native coordinate uniqueness",
+    "initial_attempts": "Initial20pass1fail caused malformed test regex replacement, fixed final27pass. First combined fault run caught finite fault; second setup failed after Pester changed caller variable; isolated retry caught duplicate-coordinate fault.",
+    "positive_scope": "C5016 assertions plus30actualstockcurrent comparisons",
+    "maximum_absolute_error_amperes": 5.7655417383563464E-11,
+    "provider_sha256": "7575975FEF1B870F290A9936C573046880A23352693E0BEDD5E9CDE690738236",
+    "raw_sha256": "FA83B6753A2962FD3F85AF202A448EA94DABE00AD8783978CD53A321B78BCCD8",
+    "limits": "No kernel C/H/DLL change; no Rust/core edits; no full501gain, branch/fuzz/generalRAW qualification."
+  },
+  "fixture_scope": "Bounded authored 25-variable/six-point ASCII fixture only, not a general RAW parser",
+  "source_hashes": [
+    {
+      "path": "evaluation/Bsim1.Kernel/provider.c",
+      "sha256": "663743c51521260a7cbe6a13b423a95236fc8b379e1f15beecbd83ce2f6482c5"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/provider.h",
+      "sha256": "63c740939cbe12e0065b05db04bea769bb41b942a96ae6edb0cfae7141118b16"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/proof.c",
+      "sha256": "13b76bdfc357464f9528b5353b630ccef059fe26c17a49e75038fe4a4c80474a"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/Test.ps1",
+      "sha256": "e80bfb7d5c6d43939b79a5fe26520816be737f2599d1feb0318b82c78fbba640"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/Compare-BiasFixture.ps1",
+      "sha256": "c92522c573b281c22dcc8f0fa859b7f3305362c6f464147f246a766c8c35c01a"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/Compare-BiasFixture.Tests.ps1",
+      "sha256": "5110a232740328ef823ade7debeaa49a2df2536edaf95b31994ebf722a1b4d83"
+    },
+    {
+      "path": "evaluation/Bsim1.Kernel/README.md",
+      "sha256": "d1b496ce5cc7cbf9189c7e6e42a493e28f09be743f980efa6186f763404d86a7"
+    },
+    {
+      "path": "docs/bsim1-runtime.sdoc",
+      "sha256": "c2eaa8976cb1875660402bbf27bc58056d45c7df92bb50447284d528e6c48781"
+    }
+  ],
+  "limitations": "No original501-point or product integration, dynamic analysis, Linux, GPU or full mutation/fuzz qualification",
+  "parent_verification": {
+    "scope": "Independent Pester rerun against corrected module fixture",
+    "passed": 27,
+    "failed": 0,
+    "skipped": 0,
+    "report": "E:/Artifacts/Spice-bsim1-parent-review-20261202T1130/result-v3.json",
+    "report_sha256": "603624df92e1ef02a75f10eb455736e257371a410896ba48333235f589871312",
+    "prior_setup_failures": "Missing fixture environment and incorrect assumed child path retained; no numerical-result claims from those attempts"
+  },
+  "review": {
+    "kind": "Independent automated read-only source/log review plus parent inspection",
+    "important_findings": 0,
+    "external_human_review": false,
+    "scope": "Exact pinned main/sharedspice thermal constants and independent forward-body current/derivative witness"
+  },
+  "requirements_gate": {
+    "report": "E:/Artifacts/Spice-final-requirements-20261202T1135/requirements.json",
+    "sha256": "19effedc64a66cbe6d72ae27d2b696bd5c35388a8a2b1ddaf7741f29eae4f5de",
+    "status": "passed",
+    "unique_ids": 800,
+    "parent_relations": 458,
+    "scope": "Entire current root docs, including pending core/PZ docs; Draft status unchanged"
+  }
+}
