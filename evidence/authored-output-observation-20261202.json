@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "scope": "Qualification-only authored output observation; no new original agreement",
+  "source_commit": "18b171e8bad70a60a9bd8e228d285866b646d493",
+  "raw_root": "E:/Artifacts/Spice-authored-output-observation-20261202T140719Z",
+  "requirements": [
+    "REQ-TRANSIENT-EXPLICIT-OUTPUT-ORACLE-001"
+  ],
+  "reference_policy": "Default-ngspice compatibility on imported Xyce source; Xyce source dialect conformance not verified",
+  "manifest_version": "authored_output_observer_v1",
+  "coordinate_policy": "native_accepted_and_exact_authored_outputs_v2",
+  "source_epoch": "git archive HEAD plus five explicit observer production/test files; excludes concurrent source dialect WIP",
+  "focused_tests": {
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "log": "green-focused-qualified.log"
+  },
+  "regression": {
+    "failed": 0,
+    "setup_failure": "full-managed.log: missing SPICE_TEST_ROOT caused23 failures; retained separately",
+    "skipped": 63,
+    "log": "full-managed-qualified.log",
+    "total": 1819,
+    "passed": 1756
+  },
+  "properties": {
+    "replay": "413,20261203",
+    "cases": 32,
+    "framework": "FsCheck3.5.0"
+  },
+  "coverage": {
+    "scope_limit": "Only adapter file and record lines summarized; existing coordinator/comparator edits not claimed fully covered",
+    "tool": "Coverlet10.1.0",
+    "helper_branch": "71/94 (75.53%)",
+    "helper_and_records": {
+      "linesCovered": 44,
+      "linesTotal": 45,
+      "branchesCovered": 71,
+      "branchesTotal": 94
+    },
+    "helper_line": "40/41 (97.56%)"
+  },
+  "selected": {
+    "native_points": 71,
+    "additional_authored_checks": 4,
+    "faer": "parent-original-faer/summary.json",
+    "intel": "parent-original-intel/summary.json",
+    "provenance": "parent-selected-verification.json",
+    "agreed": false,
+    "limits": "Both still disagree at engine-interpolated off-grid source/current coordinates; no gain"
+  },
+  "diagnostic": {
+    "path": "source-interpolation-diagnostic.json",
+    "engine_source_law_error_max": 0,
+    "conclusion": "Algebraic source curvature is undersampled by engine linear interpolation. No analytic replacement applied.",
+    "current_error_a": 0.0011006174329000196,
+    "cap_error_v": 1.5500413703684046E-06,
+    "native_source_law_error_max": 1.7763568394002505E-15,
+    "worst_time_s": 0.00135,
+    "source_interpolation_error_v": -0.001099067391528763,
+    "engine_samples": 159
+  },
+  "native_proof": {
+    "root": "E:/Artifacts/Spice-null-output-observer-20261202T135900Z",
+    "limit": "Observer changes integration breakpoints; PWL trajectory not claimed bitwise identical",
+    "base_points": 59,
+    "zero_pwl_points": 71,
+    "zero_dc_identical_raw": true,
+    "unknowns_unchanged": 5,
+    "variables_unchanged": 6
+  },
+  "review": {
+    "disposition": "Resolved via typed OperationRow assignment and actual coordinator serialization test",
+    "scope": "Source inspection, not independent execution",
+    "remaining_material_findings": 0,
+    "initial_finding": "P2 manifest dropped by operation report",
+    "followup": "E:/Artifacts/Spice-observer-source-review-20261202T145200Z/followup-provenance-resolved.txt"
+  },
+  "timing": {
+    "rspice_probe_child_ms": 63.1654,
+    "limit": "Distinct startup/parsing/source-dialect scopes; RSpice numerical output not compared; no solver speed ratio or agreement claim",
+    "measured_repetitions": 1,
+    "ngspice_original_child_ms": 96.7515,
+    "raw": "timings/summary.json",
+    "ours_prepared_child_ms": 60.6108,
+    "warmups": 1,
+    "rspice_points": 71
+  },
+  "setup_reporting_corrections": [
+    "comparison-red.log compilation setup errors retained; causal comparison-red-qualified.log3failed1passed",
+    "Initial native observer amplitude error corrected with zero-red2failed15passed and zero-green17passed",
+    "Initial selected direct DLL lacked runtimeconfig; corrected runner-copy manifest; no corpus began on initial launch",
+    "parent-selected-verification-invalid-count-shape.json retained; corrected independent rehash0mismatch"
+  ],
+  "strictdoc": "requirements-final.json",
+  "sphinx": "sphinx-final/html/index.html",
+  "mutation": {
+    "established_tool": "Stryker.NET5.0.0",
+    "stryker_log": "mutation-qualified-launch.log",
+    "stryker_executed": 0,
+    "stryker_compile_error": 964,
+    "stryker_ignored": 2404,
+    "stryker_score": null,
+    "limit": "Scoped filter and pattern-variable compile rollback yielded no executable mutants; no mutation score claimed",
+    "deliberate_faults": [
+      {
+        "name": "remove original output metadata identity guard",
+        "passed": 20,
+        "total": 22,
+        "log": "fault-metadata_identity.log",
+        "failed": 2
+      },
+      {
+        "name": "change zero observer PWL amplitude to one",
+        "caught": true,
+        "log": "fault-zero_amplitude.log"
+      }
+    ],
+    "restoration": "Immutable snapshot helper restored to original source after both faults; J source unchanged",
+    "fuzz": "No general fuzz campaign;32 seeded FsCheck generated valid sorted time lists plus malformed/negative cases"
+  },
+  "original_agreement_count_change": 0,
+  "formatting_correction": {
+    "description": "Removed excess EOF blank rows from helper and helper test after qualification; matching E snapshot corrected. Historical producer/coverage hashes retained for pre-format source, not relabeled unchanged.",
+    "current_hashes": [
+      {
+        "path": "dotnet/Simulator.RequestedQualification/AuthoredOutputObserver.cs",
+        "sha256": "4804FB087B2DCB852B4BEA26EE1920BA41B236CCEBAA1CED6ACE64D509DA1703"
+      },
+      {
+        "path": "dotnet/Simulator.Frontend.Tests/AuthoredOutputObserverTests.cs",
+        "sha256": "4BAA20FB925DE8B1BEA90A41DE6CB1B6EA422DEA16CB8FE360C89F4781459859"
+      }
+    ],
+    "focused_log": "format-focused-final.log",
+    "result": "22 passed,0 failed,0 skipped; rebuilt corrected immutable snapshot"
+  }
+}

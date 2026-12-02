@@ -22,9 +22,7 @@ Inferred bounded requirement, not full Xyce output compatibility. See
 docs/explicit-output-points-plan.md; implementation: OutputTimePointExtraction,
 RequestedOutputPoints, RequestedInitialConditions, configured.rs and
 QualificationSupport. Tests: ExplicitOutputPointTests and authored_breakpoints.
-BUG_981 reaches an unresolved physical KCL audit failure on its biased 1F
-capacitor. The authored normal RC is separate evidence and earns no original
-gain. OUTPUT cadence, ERROPTION and arbitrary option packages remain open.
+Historical BUG981 KCL refusal is retained in the original evidence. Commit 6b89ecd permits execution with representation-limited NotChecked evidence, preserving residuals and bounds. This does not establish those KCL identities passed. The observer removes native interpolation at authored points; remaining engine interpolation and source dialect limits prevent a new agreement. OUTPUT cadence, ERROPTION and arbitrary option packages remain open.
 Evidence: evidence/explicit-output-points-20261202.json.
 <<<
 RELATIONS:
@@ -58,3 +56,35 @@ native factor/provider tests. Evidence: evidence/explicit-output-points-20261202
 RELATIONS:
 - TYPE: Parent
   VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-TRANSIENT-EXPLICIT-OUTPUT-ORACLE-001
+STATUS: Draft
+TITLE: Exact original-authored native observation coordinates
+STATEMENT: >>>
+Qualification of explicitly authored transient output points shall independently
+parse the original generated source and validate finite bounded strictly ordered
+times and operation identity. The ngspice reference projection may append only
+a collision-safe identically-zero ground-to-ground current-source PWL observer
+whose knots are those times, preserving physical cards, analyses, defaults and
+comparison tolerances. It shall record versioned observer provenance, original
+and projection hashes, source range and exact times in the operation report.
+Each requested native coordinate shall exist exactly in native RAW; missing
+coordinates shall refuse rather than masquerade as exact interpolated output.
+Every native accepted-coordinate comparison shall remain enabled. A projection
+without explicit output points shall retain its existing observation policy.
+<<<
+COMMENT: >>>
+Inferred bounded qualification adapter, not Xyce source dialect conformance.
+Implementation: AuthoredOutputObserver, QualificationSupport, RequestedCorpus.
+Verification: AuthoredOutputObserverTests and AuthoredOutputComparisonTests;
+FsCheck seed 413,20261203. Zero observer preserves physical equations and MNA
+unknowns but intentionally schedules native breakpoints. The constant-zero
+control has identical RAW; PWL grid changes are not identical trajectories.
+Original BUG981 still disagrees at native off-grid coordinates because the
+engine linear output interpolation undersamples EXP curvature. No new original
+agreement is claimed. Default-ngspice EXP TD1 semantics differ from Xyce710.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TRANSIENT-EXPLICIT-OUTPUT-001

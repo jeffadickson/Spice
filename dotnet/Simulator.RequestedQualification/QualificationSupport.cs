@@ -72,6 +72,8 @@ public sealed record NativeProjection(string Text,ImmutableArray<ProjectionOmiss
  public bool RequiresControlWrite { get; init; }
  /// <summary>Exact inserted oracle-only output/exit instructions; original reporting and external IO never execute.</summary>
  public ImmutableArray<string> Instrumentation { get; init; } = [];
+ /// <summary>Versioned oracle-only scheduling of independently parsed authored output times; no source-dialect conformance claim.</summary>
+ public OutputTimeObservationManifest? OutputTimeObservation { get; init; }
 }
 /// <summary>Projects independent requested analyses using generated physical ranges only.</summary>
 public static class OriginalProjection
@@ -81,7 +83,13 @@ public static class OriginalProjection
  {
   ArgumentNullException.ThrowIfNull(expanded);ArgumentNullException.ThrowIfNull(syntax);ArgumentNullException.ThrowIfNull(operation);ArgumentNullException.ThrowIfNull(plan);
   if(!plan.Success||syntax.Declarations is not {} catalog)throw new InvalidDataException("unsafe_or_unprepared_projection");
-  if(operation.ControlOrigin is {} controlOrigin)return Control(expanded,syntax,operation,plan,controlOrigin);
+  NativeProjection Observe(NativeProjection projection){
+   if(operation.Kind!="tran"||operation.OutputTimePointsS.IsEmpty&&!catalog.Cards.Any(c=>!c.OutputTimePoints.IsEmpty))return projection;
+   var observed=AuthoredOutputObserver.Apply(expanded,syntax,operation,projection.Text);
+   return projection with{Text=observed.Text,OutputTimeObservation=observed.Manifest,
+    Instrumentation=observed.Manifest is {} manifest?projection.Instrumentation.Add(manifest.ObserverCard):projection.Instrumentation};
+  }
+  if(operation.ControlOrigin is {} controlOrigin)return Observe(Control(expanded,syntax,operation,plan,controlOrigin));
   var batch=plan.ControlProfile=="batchmode_root"&&catalog.ControlBlocks is [{ScopeId:0} block]
       ?new ProjectionOmission("control","batchmode_reporting_and_interactive_branch_not_executed",block.Range):null;
   if(catalog.Cards.Any(c=>c.Kind=="control")&&batch==null)throw new InvalidDataException("unsafe_or_unprepared_projection");
@@ -101,9 +109,9 @@ public static class OriginalProjection
    var save=".save all "+string.Join(' ',capacitances)+"\n";
    var terminal=catalog.Cards.FirstOrDefault(c=>c.ScopeId==0&&c.Kind=="endCard");
    text=terminal==null?text+"\n"+save:text.Insert(terminal.Range.Start,save);
-   return new(text,omissions){Instrumentation=[save.TrimEnd()]};
+   return Observe(new(text,omissions){Instrumentation=[save.TrimEnd()]});
   }
-  return new(text,omissions);
+  return Observe(new(text,omissions));
  }
  // Preserve physical source cards even when a particular analysis has no use
  // for them. The independent engine must see the original temperature and IC.
@@ -274,18 +282,14 @@ public static class RequestedComparison
      if(!double.IsFinite(error)||!double.IsFinite(bound))throw new InvalidDataException("nonfinite_comparison");if(error>bound)failed++;maximum=Math.Max(maximum,error);
     }
     // Keep every historical native-coordinate check above, then additionally
-    // qualify the explicitly requested outputs. Engine rows must be exact;
-    // only the external oracle may be bracketed, with no extrapolation.
+    // qualify explicitly authored outputs. Both sides must contain real rows:
+    // interpolating the oracle across a source corner fabricates an observation
+    // that the original OUTPUTTIMEPOINTS contract requires computing directly.
     if(operation.Kind=="tran")foreach(var time in operation.OutputTimePointsS){
      var sample=manifests[0].Samples.Single(s=>s.TimeS==time);
-     var index=Array.BinarySearch(axis,time);double expected;
-     if(index>=0)expected=native.Points[index][column[0]].Real;
-     else{
-      var upper=~index;if(upper==0||upper>=axis.Length)throw new InvalidDataException("requested_output_oracle_bracket_missing");
-      var fraction=(time-axis[upper-1])/(axis[upper]-axis[upper-1]);
-      var left=native.Points[upper-1][column[0]].Real;var right=native.Points[upper][column[0]].Real;
-      expected=left+fraction*(right-left);
-     }
+     var index=Array.BinarySearch(axis,time);
+     if(index<0)throw new InvalidDataException("requested_output_native_coordinate_missing");
+     var expected=native.Points[index][column[0]].Real;
      var error=Math.Abs(expected-sample.Values[columns[0]]);var bound=absolute+signalRelative*Math.Abs(expected);
      if(!double.IsFinite(error)||!double.IsFinite(bound))throw new InvalidDataException("nonfinite_comparison");
      if(error>bound)failed++;maximum=Math.Max(maximum,error);
@@ -294,7 +298,7 @@ public static class RequestedComparison
    }
    if(mappings.Count==0)gaps.Add("no_root_observables");
    var result=new ComparisonResult(gaps.Count>0?"observable_gap":comparisons.Any(c=>c.Failed>0)?"numerical_disagreement":"agreed",comparisons.ToImmutable(),gaps.ToImmutable()){
-    ExcludedStartupSamples=startupOffset,CoordinatePolicy=operation.Kind=="tran"?operation.OutputTimePointsS.IsEmpty?"native_accepted_times_engine_linear_interpolation_v2":"native_accepted_plus_exact_engine_requested_outputs_v1":"original_requested_coordinates_v1",
+    ExcludedStartupSamples=startupOffset,CoordinatePolicy=operation.Kind=="tran"?operation.OutputTimePointsS.IsEmpty?"native_accepted_times_engine_linear_interpolation_v2":"native_accepted_and_exact_authored_outputs_v2":"original_requested_coordinates_v1",
     EngineSamplesRetained=operation.Kind=="tran"?manifests[0].Samples.Length:null};
    if(expandedSha256!=null&&operation.Kind=="tran"&&!operation.UsesUic&&operation.OutputStartS==0&&operation.ControlOrigin==null)
     result=result with{AnalyticalReference=MemorylessReference.Compare(expandedSha256,result,manifests[0],native)};

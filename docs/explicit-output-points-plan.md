@@ -74,3 +74,41 @@ witnesses). Its suspected null-sample dereference was withdrawn after tracing
 ReadManifest's existing shape guard. Additional explicit malformed/missing and
 duplicate reporting tests retain that contract. Review is source inspection,
 distinct from executed numerical qualification.
+
+## Authored native observation checkpoint (2026-12-02)
+
+The historical moving-EXP KCL refusal above was resolved by commit 6b89ecd
+with explicit representation-limited NotChecked evidence, preserving measured
+residuals and tolerances. Execution is not proof that those KCL identities passed.
+
+The qualification adapter independently parses the original generated output
+list, rejects mismatched operation metadata and appends a collision-safe,
+identically-zero ground-to-ground PWL current source at only those authored
+knots. Native ISRCaccept schedules coefficient times independently of amplitude;
+ISRC has neither setup-created unknowns nor a branch unknown. The zero observer
+changes breakpoints, not physical equations. Constant-zero control RAW is byte
+identical; the PWL-observed finite-step trajectory is not claimed identical.
+The manifest is persisted on the actual coordinator operation row. Exact native
+requested rows are required; interpolation cannot stand in for a missing row.
+No-output projections retain their prior coordinate policy.
+
+BUG981 selected Faer and Intel still disagree after the observer. All 71 native
+accepted coordinates plus four authored output checks are retained. The source
+law is exact at all 159 engine samples; native source errors are at most
+1.78e-15 V. At 1.35 ms engine interpolation between 1.325894456 and
+1.375894456 ms introduces -1.099067 mV, while capacitor error is 1.55004 uV.
+The current discrepancy follows the same interpolated resistor identity.
+This isolates output-resolution error; no analytic replacement or new original
+agreement is claimed. A separate qualified RC midpoint-resolution controller
+requires independent storage/current validation before implementation.
+
+This cohort measures default-ngspice compatibility on imported Xyce samples,
+not Xyce conformance. Ngspice replaces explicit EXP TD1=0 with TSTEP; Xyce710
+preserves zero. Pinned RSpice BUG981 relational expectations follow the latter.
+The observer manifest explicitly records source dialect conformance unverified.
+The official Xyce discrete OUTPUTTIMEPOINTS contract requires computed integration
+breakpoints, unlike interval output interpolation:
+https://xyce.sandia.gov/files/xyce/Xyce_Reference_Guide_7.6.pdf#page=108
+
+Bounded evidence: evidence/authored-output-observation-20261202.json. Requirements
+remain Draft. No corpus counts change at this checkpoint.
