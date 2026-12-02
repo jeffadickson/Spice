@@ -23,7 +23,6 @@
     },
     "client_skipped": 0,
     "capacitive_precision": 9,
-    "intel_rc": 7,
     "trapezoidal_startup": 8,
     "routine_intel_exit": 0,
     "low_level_intel_probe_exit": 0,
@@ -33,7 +32,13 @@
     "lib_passed": 72,
     "client_metadata": 3,
     "intel_rc_seconds": 8.08,
-    "client_all": 101
+    "client_all": 101,
+    "intel_rc_feature_suite": {
+      "passed": 7,
+      "cpu_tests_repeated": 6,
+      "actual_hardware_tests": 1,
+      "scope": "One feature-enabled integration target; includes one actual Intel analytic-curve test plus six CPU tests"
+    }
   },
   "coverage": {
     "rust_branches": null,
@@ -200,5 +205,6 @@
     "documents": 190,
     "unique_ids": 807,
     "parent_relations": 460
-  }
+  },
+  "test_count_clarification": "Earlier intel_rc=7 denoted the feature-enabled target total, not seven separate hardware tests. Counts clarified from test source and retained qualified log; raw outcomes and physical evidence unchanged."
 }
