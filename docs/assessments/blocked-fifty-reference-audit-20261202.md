@@ -181,3 +181,20 @@ out, so neither native stage ran. No gains, per-child completion timings or
 native speed ratios are available. The two-case coordinator took 61.5504746 s;
 its source/provenance gate passed. See the [release check](../../evidence/blocked-fifty-ltra-release-20261202.json).
 Do not replace these results with a larger timeout, weaker LTE or pruned history.
+## Third-engine line checks use different contracts
+
+The existing RSpice helper executes both exact LTRA originals and returns
+Transient passes, computing 497 and 545 timepoints. These are real executions,
+but its manifest selects reference-grid replay for the first and timing/window
+engineering measures for the second. Its printed-voltage scope omits our source
+current maps, and its comparison/controller policies differ. The second uses
+native-style truncation with default relative LTE 1e-3 rather than our finer
+coarse/half/fine line-current criterion. The active first-case grid flag and
+full comparison counts are not exported, so their precise scope is qualified.
+
+Reported helper durations were 431/516 ms; measured process walls were
+1.043/0.569 s. That runner is a historical DEV build without complete current
+source-to-binary correspondence proof. Those times cannot rank it against our
+release build under a different accuracy contract. No strict parity, speedup or
+new agreement is credited. See the [contract audit](blocked-fifty-rspice-ltra-contracts-20261202.md)
+and [bounded execution evidence](../../evidence/blocked-fifty-rspice-ltra-contracts-20261202.json).
