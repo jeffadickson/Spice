@@ -1,11 +1,11 @@
 # Linear sensitivity/control implementation plan
 
-Status: named plots, typed plot bookmarks/strcmp and terminal literal-name loops
-and generated safe identity templates/substitution are implemented as bounded
-step1 subsets. The sensitivity inventory/driver steps remain open.
-This control slice adds no new original; the latest complete numerical replay is
-16/50 agreeing with34 remaining. Requirements are Draft in
-`linear-sensitivity-control.sdoc`.
+Status: bounded reporting and the complete bare-root linear sensitivity path
+are implemented. Four original programs and344 declared parameter columns now
+execute in targeted checks. See linear-sensitivity-execution.md and
+evidence/linear-sensitivity-execution-20261202.json for the latest cohort,
+source, coverage and qualification. Broader models, sweeps and inactive SI-unit
+mapping remain open. Requirements stay Draft in linear-sensitivity-control.sdoc.
 
 ## Actual evidence and reuse decision
 

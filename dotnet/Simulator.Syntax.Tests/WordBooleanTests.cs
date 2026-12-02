@@ -43,13 +43,14 @@ public sealed class WordBooleanTests
         =>Assert.Equal("invalid_control_vector",Assert.Throws<InvalidDataException>(()=>Execute("let result="+expression)).Message);
 
     [Fact]
-    public void Real_power_profile_refuses_nonreal_inputs()
+    public void Complex_reporting_power_has_a_separate_nonreal_contract()
     {
         var syntax=DeckParser.Parse("Power\n.control\nlet result=data^2\n.endc\n.end\n",collectDeclarations:true);
-        var error=Assert.Throws<InvalidDataException>(()=>ControlVectorExecution.ExecuteComplex(
+        var report=ControlVectorExecution.ExecuteComplex(
             Assert.Single(syntax.Declarations!.ControlBlocks).Commands,
-            new Dictionary<string,System.Numerics.Complex[]> {["data"]=[System.Numerics.Complex.ImaginaryOne]}));
-        Assert.Equal("control_real_required",error.Message);
+            new Dictionary<string,System.Numerics.Complex[]> {["data"]=[System.Numerics.Complex.ImaginaryOne]});
+        var square=Assert.Single(report.Locals["result"]);
+        Assert.True(Math.Abs(square.Real+1)<1e-14);Assert.True(Math.Abs(square.Imag)<1e-14);
     }
     private static ControlVectorReport Execute(string commands,Dictionary<string,double[]>? inputs=null)
     {

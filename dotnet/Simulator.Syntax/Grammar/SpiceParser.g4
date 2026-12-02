@@ -160,6 +160,7 @@ expression: expression (POWER | CARET) expression
     | expression OR expression
     | <assoc=right> expression QUESTION expression COLON expression
     | LPAREN expression RPAREN
+    | LPAREN expression COMMA expression RPAREN
     | LBRACE expression RBRACE
     | voltageReference
     | identifier LPAREN (expression (COMMA expression)*)? RPAREN
@@ -168,7 +169,9 @@ expression: expression (POWER | CARET) expression
 
 // A bounded semantic entry over generated BODY tokens of one COMMAND_LINE.
 // Numeric command arguments deliberately exclude vectors, substitution and state.
-controlCommandProfile: (controlOp | controlAc | controlDc | controlTran | controlPz | controlRun | controlSetplot | controlBookmark | controlStrcmp | controlSet | controlLet | controlAlterSource | controlCompose | controlDefine | controlUnlet | controlIf | controlForeach | controlBoundary | controlEcho | controlRedirect | controlPowerVectorType | controlReport | controlQuit | controlUnknown)? EOF;
+controlCommandProfile: (controlOp | controlAc | controlDc | controlTran | controlPz | controlSens | controlRun | controlSetplot | controlBookmark | controlStrcmp | controlSet | controlLet | controlAlterSource | controlCompose | controlDefine | controlUnlet | controlIf | controlForeach | controlBoundary | controlEcho | controlRedirect | controlPowerVectorType | controlReport | controlQuit | controlUnknown)? EOF;
+// Sensitivity is a distinct typed analysis, never rewritten to OP or AC.
+controlSens: {TokenStream.LT(1).Text.Equals("sens",StringComparison.OrdinalIgnoreCase)}? identifier identifier LPAREN controlNode (COMMA controlNode)? RPAREN identifier (identifier controlNumber controlNumber controlNumber)?;
 controlOp: {TokenStream.LT(1).Text.Equals("op",StringComparison.OrdinalIgnoreCase)}? identifier;
 controlAc: {TokenStream.LT(1).Text.Equals("ac",StringComparison.OrdinalIgnoreCase)}? identifier identifier controlNumber controlNumber controlNumber;
 controlDc: {TokenStream.LT(1).Text.Equals("dc",StringComparison.OrdinalIgnoreCase)}? identifier identifier controlNumber controlNumber controlNumber (identifier controlNumber controlNumber controlNumber)?;

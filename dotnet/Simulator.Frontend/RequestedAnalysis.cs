@@ -9,6 +9,8 @@ public sealed record RequestedOperation(string Id,string Kind,SourceRange Range,
  public PreparedPoleZeroAnalysis? PoleZero { get; init; }
  /// <summary>Bounded original voltage-port transfer about the actual prepared DC circuit.</summary>
  public VoltageTransfer? TransferFunction { get; init; }
+ /// <summary>Selected complete default-linear sensitivity population; distinct from native point transport.</summary>
+ public LinearSensitivityPlan? Sensitivity {get;init;}
  /// <summary>SI coordinate unit: V/A for DC source sweeps, Hz for AC, s for transient, absent for OP.</summary>
  public string? CoordinateUnit { get; init; }
  /// <summary>Outer DC coordinates in request order, independently identified by the source terminal voltage difference.</summary>
@@ -68,6 +70,8 @@ public sealed record RequestedOperationResult(string Id,bool Success,ImmutableAr
  public PoleZeroResult? PoleZero { get; init; }
  /// <summary>Explicit voltage gain and port impedances; absent outside a requested TF operation.</summary>
  public TransferFunctionResult? TransferFunction { get; init; }
+ /// <summary>Complete selected sensitivity derivative population, absent for other result kinds.</summary>
+ public LinearSensitivityResult? Sensitivity {get;init;}
  /// <summary>Operation-level preparation/execution contract failure, without fabricating a native point.</summary>
  public BridgeDiagnostic? Diagnostic { get; init; }
 }
@@ -186,9 +190,18 @@ public static partial class RequestedAnalysis
      if(result.Value is not {} value)throw new PreparationFailure(result.Diagnostics[0].Code,v.Range);
      return value;
     }).ToArray();
-    var requests=ImmutableArray.CreateBuilder<SimulationRequest>();ImmutableArray<double> coordinates=[];string? unit=null;var outputStart=0d;SimulationRequest? initialization=null;NestedDcSweep? nestedDc=null;PreparedPoleZeroAnalysis? poleZero=null;VoltageTransfer? transfer=null;
+    var requests=ImmutableArray.CreateBuilder<SimulationRequest>();ImmutableArray<double> coordinates=[];string? unit=null;var outputStart=0d;SimulationRequest? initialization=null;NestedDcSweep? nestedDc=null;PreparedPoleZeroAnalysis? poleZero=null;VoltageTransfer? transfer=null;LinearSensitivityPlan? sensitivity=null;
     switch(card.Kind){
      case "op":requests.Add(baseRequest with{CaseId=id});break;
+     case "sens":
+      double? sensitivityHz=null;
+      if(card.Names.Length==3&&card.Names[2].Equals("dc",StringComparison.OrdinalIgnoreCase)&&values.Length==0){}
+      else if(card.Names.Length==4&&card.Names[2].Equals("ac",StringComparison.OrdinalIgnoreCase)&&card.Names[3].Equals("lin",StringComparison.OrdinalIgnoreCase)&&values.Length==3&&values[0]==1&&values[1]>0&&values[2]>=values[1])
+       {sensitivityHz=values[1];coordinates=[values[1]];unit="Hz";}
+      else throw new PreparationFailure("unsupported_requested_sensitivity",card.Range);
+      sensitivity=LinearSensitivitySelection.Prepare(syntax,card.Names[0],card.Names[1],sensitivityHz,backend);
+      if(!sensitivity.Success)throw new PreparationFailure(sensitivity.Diagnostic!.Code,card.Range);
+      break;
      case "tf":
       transfer=transfers?.Operations.SingleOrDefault(t=>t.Range==card.Range)
           ??throw new PreparationFailure("unbound_requested_tf",card.Range);
@@ -367,7 +380,7 @@ public static partial class RequestedAnalysis
       requests.Add(transientRequest with{Analysis=new TransientConfigured(options)});break;
      default:throw new PreparationFailure("unsupported_requested_analysis:"+card.Kind,card.Range);
     }
-    operations.Add(new(id,card.Kind,card.Range,requests.ToImmutable(),coordinates) { PoleZero=poleZero,TransferFunction=transfer,CoordinateUnit=unit,NestedDc=nestedDc,Arguments=values.ToImmutableArray(),OutputStartS=outputStart,InitializationRequest=initialization,InitialConditions=initialConditions,UsesUic=usesUic,InductorInitialCurrents=prepared.InductorInitialCurrents,ControlOrigin=directive.Origin });
+    operations.Add(new(id,card.Kind,card.Range,requests.ToImmutable(),coordinates) { Sensitivity=sensitivity,PoleZero=poleZero,TransferFunction=transfer,CoordinateUnit=unit,NestedDc=nestedDc,Arguments=values.ToImmutableArray(),OutputStartS=outputStart,InitializationRequest=initialization,InitialConditions=initialConditions,UsesUic=usesUic,InductorInitialCurrents=prepared.InductorInitialCurrents,ControlOrigin=directive.Origin });
    }
   }catch(PreparationFailure e){return Fail(e.Code,e.Range);}
   var observations=selected.Omissions.Where(o=>o.Kind=="extension"&&!control.Directives.Any(d=>d.Analysis.Range==o.Range)||o.Reason=="diode_nbv_inactive_without_bv").ToImmutableArray();
@@ -400,6 +413,13 @@ public static partial class RequestedAnalysis
   var results=ImmutableArray.CreateBuilder<RequestedOperationResult>();
   foreach(var operation in plan.Operations){
    cancellation.ThrowIfCancellationRequested();
+   if(operation.Sensitivity is not null||operation.Kind=="sens"){
+    if(operation.Sensitivity is not {} sensitivity||operation.Kind!="sens"||!operation.Requests.IsEmpty||operation.PoleZero!=null||operation.TransferFunction!=null){
+     results.Add(new(operation.Id,false,[]){Diagnostic=new("invalid_sensitivity_operation_contract",operation.Range)});continue;
+    }
+    var derivatives=await LinearSensitivitySelection.ExecuteAsync(sensitivity,client,cancellation);
+    results.Add(new(operation.Id,derivatives.Success,[]){Sensitivity=derivatives,Diagnostic=derivatives.Diagnostic});continue;
+   }
    if(operation.TransferFunction is not null||operation.Kind=="tf"){
     if(operation.TransferFunction is not {} transfer||operation.Kind!="tf"||!operation.Requests.IsEmpty||operation.PoleZero is not null){
      results.Add(new(operation.Id,false,[]){Diagnostic=new("invalid_tf_operation_contract",operation.Range)});continue;

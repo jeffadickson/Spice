@@ -1,3 +1,16 @@
+# Complete bounded linear sensitivity — 2026-12-02
+
+Read docs/linear-sensitivity-execution.md and evidence/linear-sensitivity-execution-20261202.json.
+Four original sens-dc-1/dc-2/ac-1/ac-2 programs now execute their original checks,
+with complete26/149/51/118 engineering-vector maps agreeing against ngspice.
+Final frozen cohort:20/50 agree,25execute,5numerical disagreements,1TTL timeout,
+24preparation refusals,30remaining. All16 previous agreements retained.
+Bare root nominal-temperature linear profile only; inactive SI units remain
+unknown, broader models/sweeps remain Draft. Preserve nonce/ordinal request IDs,
+plan fingerprint, metadata guards and copied archival requests. Next investigate
+the five real diode numerical disagreements with pinned reference source and
+three-way evidence; do not repeat completed reporting/sensitivity foundations.
+
 # Generated reporting identity templates — 2026-12-01
 
 Read docs/control-identity-templates.md and evidence/control-identity-templates-20261201.json.

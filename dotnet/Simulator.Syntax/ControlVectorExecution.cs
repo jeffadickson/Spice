@@ -611,6 +611,14 @@ public static partial class ControlVectorExecution
                 catch(InvalidDataException error) when(error.Message=="unknown_control_vector:"+identity)
                 {result=Resolve("v("+identity+")",locals);}
             }
+            else if(node.identifier()==null&&node.LPAREN()!=null&&node.COMMA().Length==1&&children.Length==2)
+            {
+                if(!allowComplex)throw new InvalidDataException("unsupported_complex_control_literal");
+                var real=Child(0);var imaginary=Child(1);
+                if(real.Length!=1||imaginary.Length!=1||real[0].Imaginary!=0||imaginary[0].Imaginary!=0)
+                    throw new InvalidDataException("invalid_complex_control_literal");
+                result=[new Complex(real[0].Real,imaginary[0].Real)];
+            }
             else if (node.ChildCount==1)
                 result=node.NUMBER()!=null ? [ParameterEvaluator.Number(node.GetText())] :
                     Resolve(node.GetText().Trim('"'),locals);
@@ -658,7 +666,7 @@ public static partial class ControlVectorExecution
             else if (children.Length==1 && node.ChildCount==3)
                 result=Child(0);
             else if (children.Length==2 && node.ChildCount==3)
-                result=Binary(node.GetChild(1).GetText().ToLowerInvariant(),Child(0),Child(1));
+                result=Binary(node.GetChild(1).GetText().ToLowerInvariant(),Child(0),Child(1),allowComplex);
             else throw new InvalidDataException("unsupported_control_expression");
             Validate(result,allowComplex);
             return result;
@@ -690,7 +698,7 @@ public static partial class ControlVectorExecution
     private static Complex[] Ones(double count) => count>=1 && count<=VectorLimit && count==Math.Truncate(count)
         ? Enumerable.Repeat(Complex.One,(int)count).ToArray() : throw new InvalidDataException("invalid_unitvec_length");
 
-    private static Complex[] Binary(string op,Complex[] a,Complex[] b)
+    private static Complex[] Binary(string op,Complex[] a,Complex[] b,bool allowComplex)
     {
         if (a.Length!=b.Length && a.Length!=1 && b.Length!=1)
             throw new InvalidDataException("control_vector_shape");
@@ -702,8 +710,9 @@ public static partial class ControlVectorExecution
             result[i]=op switch
             {
                 "+"=>x+y, "-"=>x-y, "*"=>x*y, "/"=>x/y,
-                // The bounded power profile is real; Validate rejects domain/overflow results.
-                "^" or "**"=>new Complex(Math.Pow(Real(x),Real(y)),0),
+                // Preserve established real-domain power behavior. Complex
+                // operands use the standard principal-branch complex power.
+                "^" or "**"=>allowComplex&&(x.Imaginary!=0||y.Imaginary!=0)?Complex.Pow(x,y):new Complex(Math.Pow(Real(x),Real(y)),0),
                 "eq" or "=" or "=="=>x==y?1:0, "ne" or "!=" or "<>" or "><"=>x!=y?1:0,
                 "<"=>Real(x)<Real(y)?1:0, ">"=>Real(x)>Real(y)?1:0, "<="=>Real(x)<=Real(y)?1:0, ">="=>Real(x)>=Real(y)?1:0,
                 "&" or "&&" or "and"=>Real(x)!=0&&Real(y)!=0?1:0, "|" or "||" or "or"=>Real(x)!=0||Real(y)!=0?1:0,

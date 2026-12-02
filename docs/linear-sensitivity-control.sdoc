@@ -47,7 +47,10 @@ last physical analysis. Iterators retain item order/duplicates and reject writes
 or conflicting string/numeric command-variable types. Nested/conditional loops
 and physical dispatch inside loops refuse. Generated data-only templates to n_test/n_gold/vector_ identities and bare
 vector references are implemented for unconditional terminal-loop assignments.
-Generic string settings and complete sensitivity execution remain open. Evidence: evidence/control-identity-templates-20261201.json and
+Generic string settings remain open. Bounded explicit-root sensitivity now
+publishes complete parameter maps for four named regressions; broader models,
+sweeps and inactive derivative SI-unit qualification remain open.
+Evidence: evidence/control-identity-templates-20261201.json and
 evidence/literal-control-loops-20261201.json
 and evidence/control-bookmarks-20261201.json. Verify original $curplot/$gold, strcmp and foreach programs,
 missing variables, inactive branches, command/depth/loop exhaustion and attempted
@@ -76,10 +79,37 @@ COMMENT: >>>
 Inferred/open. Four original regressions pass 21 authored checks in fresh ngspice.
 Reporting-only diagnostic copies expose 26,149,51,118 engineering vectors,344
 in total, including secondary instance and model fields. These diagnostics are
-not new original-deck passes. Existing SensitivitySelection supports only root
-DC resistor/source values and does not satisfy this requirement. Cover analytic
+not new original-deck passes. LinearSensitivitySelection now supplies the full
+population for bare root RLC/V/I at nominal temperature, with converged stencils
+and explicit inactive-law reasons. Original control execution and complete-map
+comparisons are separate gates. Evidence: evidence/linear-sensitivity-execution-20261202.json.
+Broader models, arbitrary sweeps and inactive SI units remain open. Cover analytic
 RC/RLC derivatives, multiplicity/scale, AC magnitude/phase conventions, inactive
 parameter proofs, near-zero parameters, cancellation and malformed inputs.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-SENS-RESULT-BINDING-001
+STATUS: Draft
+TITLE: Atomic sensitivity results bound to their physical requests
+STATEMENT: >>>
+Each perturbation solve shall have an execution-specific identity. The driver
+shall reject stale, incomplete, nonfinite, wrong-grid and wrong-signal results,
+withhold all derivatives on a failed solve and propagate cancellation. Reporting,
+archives and oracle comparison shall preserve the selected plan identity and
+complete parameter population. Missing derivative units shall stay unknown rather
+than inherit the native container voltage tag. Unknown fields shall not become
+zero. An inactive zero derivative requires an explicit admitted model-law reason.
+<<<
+COMMENT: >>>
+Inferred, bounded implementation. Verify a synthetic replay of the first stencil
+response, changed plan fingerprints, unknown vectors, failed solves and copied
+archive state. Real native/oracle checks are separate from synthetic faults.
+Evidence: evidence/linear-sensitivity-execution-20261202.json. Broader model and
+unit qualification remains open; no whole SPICE or global proof claim.
 <<<
 RELATIONS:
 - TYPE: Parent

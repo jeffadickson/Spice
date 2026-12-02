@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "parent_commit": "bb8b7e7607b99a06c1444c03ba8138d87b363967",
+  "raw_root": "E:/Artifacts/Spice-linear-sensitivity-20261202T001257Z",
+  "new_agreeing_originals": 4,
+  "scope": "Four unchanged original control programs, all21 authored checks and complete344 engineering-vector maps; bare root linear nominal-temperature profile only.",
+  "requirements": [
+    "REQ-CONTROL-STRING-LOOPS-001",
+    "REQ-SENS-LINEAR-PARAMETERS-001",
+    "REQ-SENS-RESULT-BINDING-001"
+  ],
+  "tests": {
+    "syntax": {
+      "passed": 661,
+      "skipped": 1,
+      "failed": 0
+    },
+    "frontend": {
+      "passed": 1552,
+      "skipped": 57,
+      "failed": 0
+    },
+    "targeted_native_and_contracts": {
+      "passed": 22,
+      "skipped": 0,
+      "failed": 0
+    },
+    "property": {
+      "framework": "FsCheck",
+      "cases": 32,
+      "replay": "409,20261203",
+      "property": "Complex square equals independent Cartesian identity"
+    },
+    "intel_routine_gate": {
+      "passed": 16,
+      "failed": 0,
+      "scope": "Actual Intel real/complex circuit gates, not whole sensitivity-corpus GPU qualification"
+    },
+    "intel_FP64_probe": {
+      "device": "Intel UHD Graphics630",
+      "driver": "31.0.101.2141",
+      "seed": 18117,
+      "fault_checks": "corrupt value, NaN and shape"
+    }
+  },
+  "review": {
+    "kind": "read-only automated source perspective; not external experts",
+    "findings": [
+      "Negative AC magnitude lost its phase sign; explicitly refused.",
+      "Replayed stencil could imitate a stable zero derivative; unique solve identities and a stale-response regression added."
+    ],
+    "final_concrete_findings": 0,
+    "additional_contract_scrub": "Wrong native dimension and result units failed new negative tests before metadata guards; final tests pass."
+  },
+  "qualification_limits": [
+    "At most16 bare root linear elements; no named models, hierarchy, instance assignment tails, parameter declarations, temperature variation or wider sensitivity sweeps.",
+    "Inactive numerical zeros have admitted model-law reasons; their derivative SI units remain null/unqualified, not inferred from RAW voltage tags.",
+    "Full real/complex .sens device-model support remains open; requirements stay Draft.",
+    "Managed coverage scopes overlap and are not summed; generated files excluded. No new Rust branch, whole-corpus GPU, Linux, standalone fuzz campaign or formal-proof coverage.",
+    "RSpice helper returns SMOKE for these four control-only sensitivity cases, not complete sensitivity comparison. Its zero mismatches are not parity evidence.",
+    "Timing scopes differ: our normal CLI includes typed derivative archives; ngspice console does not. RSpice SMOKE timing is not an equivalent benchmark; no speed ranking claimed.",
+    "First full50 replay predates final metadata hardening; full50-final repeats the frozen cohort on the final production source.",
+    "Initial selected DC2 test used output3 instead of the unchanged original output4; corrected diagnostic test, not input. Initial reflection fingerprint serialization failed and was replaced by source-generated metadata.",
+    "Initial FsCheck gamma20261202 was invalid and crashed the test host; corrected replay409,20261203. Aborted coverage is retained but excluded from final metrics. The old nonreal-power refusal test was replaced by independently checked complex reporting semantics; real-domain failures remain tested.",
+    "Frozen4411 epoch outcomes remain unchanged; this scoped mutation does not relabel or reduce its raw survivors."
+  ],
+  "cohort": {
+    "provenance_valid": true,
+    "execute": 25,
+    "operation_timeout": 1,
+    "remaining": 30,
+    "preparation_refused": 24,
+    "elapsed_seconds": 413.0099054,
+    "agree": 20,
+    "numerical_disagreements": 5,
+    "changed_paths": [],
+    "summary_sha256": "eba987e471116f2b297fc6c54a43d6850da1cd1902bad6dfecde06ae2d1accd5"
+  },
+  "originals": [
+    {
+      "agreed": true,
+      "failed": 0.0,
+      "controls": "executed",
+      "path": "tests/ngspice/regression/sens/sens-ac-1.cir",
+      "engine_vectors": 51,
+      "input_sha256": "5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa"
+    },
+    {
+      "agreed": true,
+      "failed": 0.0,
+      "controls": "executed",
+      "path": "tests/ngspice/regression/sens/sens-dc-2.cir",
+      "engine_vectors": 149,
+      "input_sha256": "a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b"
+    },
+    {
+      "agreed": true,
+      "failed": 0.0,
+      "controls": "executed",
+      "path": "tests/ngspice/regression/sens/sens-ac-2.cir",
+      "engine_vectors": 118,
+      "input_sha256": "52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4"
+    },
+    {
+      "agreed": true,
+      "failed": 0.0,
+      "controls": "executed",
+      "path": "tests/ngspice/regression/sens/sens-dc-1.cir",
+      "engine_vectors": 26,
+      "input_sha256": "4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073"
+    }
+  ],
+  "coverage": [
+    {
+      "scope": "syntax-final",
+      "assembly": "Simulator.Syntax",
+      "branch_rate": 0.5882999999999999,
+      "line_rate": 0.7491
+    },
+    {
+      "scope": "frontend-complete",
+      "assembly": "Simulator.Syntax",
+      "branch_rate": 0.6507,
+      "line_rate": 0.809
+    },
+    {
+      "scope": "frontend-complete",
+      "assembly": "Simulator.Frontend",
+      "branch_rate": 0.7737,
+      "line_rate": 0.8467
+    },
+    {
+      "scope": "frontend-complete",
+      "assembly": "Simulator.RequestedQualification",
+      "branch_rate": 0.5606,
+      "line_rate": 0.6506000000000001
+    },
+    {
+      "scope": "frontend-complete",
+      "file": "LinearSensitivitySelection.cs",
+      "branch_outcomes": 214,
+      "covered_branch_outcomes": 103,
+      "unique_source_lines": 157,
+      "covered_source_lines": 89,
+      "method": "Source-line union across emitted types; branch outcomes summed across distinct emitted class sites"
+    },
+    {
+      "scope": "frontend-complete",
+      "file": "SensitivityQualification.cs",
+      "branch_outcomes": 62,
+      "covered_branch_outcomes": 42,
+      "unique_source_lines": 25,
+      "covered_source_lines": 24,
+      "method": "Source-line union across emitted types; branch outcomes summed across distinct emitted class sites"
+    },
+    {
+      "scope": "target-complete",
+      "assembly": "Simulator.Syntax",
+      "branch_rate": 0.20920000000000002,
+      "line_rate": 0.3709
+    },
+    {
+      "scope": "target-complete",
+      "assembly": "Simulator.Frontend",
+      "branch_rate": 0.1361,
+      "line_rate": 0.2373
+    },
+    {
+      "scope": "target-complete",
+      "assembly": "Simulator.RequestedQualification",
+      "branch_rate": 0.0805,
+      "line_rate": 0.08960000000000001
+    },
+    {
+      "scope": "target-complete",
+      "file": "LinearSensitivitySelection.cs",
+      "branch_outcomes": 214,
+      "covered_branch_outcomes": 169,
+      "unique_source_lines": 157,
+      "covered_source_lines": 151,
+      "method": "Source-line union across emitted types; branch outcomes summed across distinct emitted class sites"
+    },
+    {
+      "scope": "target-complete",
+      "file": "SensitivityQualification.cs",
+      "branch_outcomes": 62,
+      "covered_branch_outcomes": 42,
+      "unique_source_lines": 25,
+      "covered_source_lines": 24,
+      "method": "Source-line union across emitted types; branch outcomes summed across distinct emitted class sites"
+    }
+  ],
+  "mutation": {
+    "offscope_ignored": 4686,
+    "survived": 0,
+    "uncovered": 0,
+    "killed": 1,
+    "offscope_compile_errors": 3741,
+    "framework": "Stryker.NET5.0.0",
+    "timeouts": 0,
+    "scope": "Native stencil CaseId equality, exact source-character span",
+    "not_global_score": true,
+    "driver_source_matches_final": true
+  },
+  "timings": [
+    {
+      "ngspice_console_wall_seconds": 0.0940056,
+      "input_sha256": "4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073",
+      "deck": "sens-dc-1",
+      "ours_LU_console_plus_archive_wall_seconds": 1.3550594
+    },
+    {
+      "ngspice_console_wall_seconds": 0.0697583,
+      "input_sha256": "a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b",
+      "deck": "sens-dc-2",
+      "ours_LU_console_plus_archive_wall_seconds": 1.8068143
+    },
+    {
+      "ngspice_console_wall_seconds": 0.0704839,
+      "input_sha256": "5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa",
+      "deck": "sens-ac-1",
+      "ours_LU_console_plus_archive_wall_seconds": 1.53203
+    },
+    {
+      "ngspice_console_wall_seconds": 0.0639565,
+      "input_sha256": "52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4",
+      "deck": "sens-ac-2",
+      "ours_LU_console_plus_archive_wall_seconds": 1.8463759
+    }
+  ],
+  "tools": {
+    "engine_source_commit": "eeca1b3205bfb51825c3e731e10855e1c58715da",
+    "native_oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "sphinx": "9.1.0",
+    "corpus_commit": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "sdk": "10.0.404",
+    "strictdoc": "0.30.4",
+    "runtime": "10.0.15",
+    "engine_sha256": "5d12fea6431727d93fa70dfa22f29f2cb15b9c0c47173c63b4a92db494021f9b"
+  },
+  "source_sha256": {
+    "dotnet/Simulator.Frontend/RequestedControlPreparation.cs": "b550990dbe7ab5aeac20e3639e5f136f1284ba6608f344ee0b430e16d6d58b91",
+    "dotnet/Simulator.Frontend.Tests/LinearSensitivityDriverTests.cs": "9eb160ca0747ea28c7caa691b01c611f02d8a093065a9604f4d7d0b872ae4783",
+    "dotnet/Simulator.Frontend.Tests/SensitivityQualificationTests.cs": "d7b7c39d8f2c4717ca1caa028e0772399125ce35bd2e628b10f854e1441d918a",
+    "dotnet/Simulator.Syntax/Grammar/SpiceParser.g4": "afa46d6db0a5c18e9d19d38dc2a8ca0021084083df8ed7a25fa7a2fc815f0a7a",
+    "scripts/Run-RequestedDeck.cs": "22c7b62b3a094d9f1f641240f7c900b38cfee597e606bb750b2b1e8ee4e262c6",
+    "dotnet/Simulator.Frontend/LinearSensitivitySelection.cs": "250f24b1804ff0ae1e747753b4fc731137b90156c35a1b2eaf59fb66e923d5c0",
+    "dotnet/Simulator.RequestedQualification/SensitivityQualification.cs": "43a696689ea145f90102585e2891be3cd24aea9f47e20d16bb1c1c594562d7e1",
+    "dotnet/Simulator.RequestedQualification/RequestedCorpus.cs": "ad3584efb398125d112531cb410dc69d73cffa69a70cdcb9395e564bcf39c2b3",
+    "dotnet/Simulator.Syntax.Tests/ComplexPairReportingTests.cs": "954e2bd430ad7aefd16936cd48b73efac60c92108a6f177ee1f7c9ba76cf638e",
+    "dotnet/Simulator.Syntax.Tests/WordBooleanTests.cs": "6b4bdc1b6d76bee52e6794a51904154e222a31808ff1f01eeccc81906d427b3a",
+    "tests/fixtures/FrontendCorpusFaultEngine.cs": "b2176761acb851b2f4ab314ce2e9e88ba03ed79e5ec40bff11593a61373753ad",
+    "dotnet/Simulator.Frontend/OrderedControlReporting.cs": "46e6e5700297a5c2a2222656c7de94574ebb11d79f630776fd04d40d5707de02",
+    "dotnet/Simulator.Syntax/ControlVectorExecution.cs": "4fdc8b20ff4c450c2af2a7de328e0600813245b08a49f5614dec84f4cf2d5f44",
+    "dotnet/Simulator.Frontend/LinearSensitivityJsonContext.cs": "5fd76d1875f464d32424b104847c99b10f3c94e97fa2b349e2530b304e370021",
+    "dotnet/Simulator.Syntax/ControlExtraction.cs": "a1f7b160e748278005cdd1534d3455eaf9911e17ac440ffaeb7d66761c816fd8",
+    "dotnet/Simulator.Frontend/RequestedAnalysis.cs": "fb41a5a6e4993540f745ab9023c05fbf010d2ea62e877c8c51f9b690b4a5ff71"
+  },
+  "upstream_sha256": {
+    "cap-cap.c": "50ef3888163e3ee82f235cf35c8e09ee718712ff2df91666f56a05c2a8ccabb3",
+    "vsrc-vsrc.c": "f4e49b219b1f7653d878845f4506e45299e7f66c21e4bd414569375e639b7c8f",
+    "ind-ind.c": "4809c4bda084bb716c97f2a07d4c150a8fe0f0c983427523828dbcd5fc8fb6c5",
+    "restemp.c": "a8e0dab3b7da66a98220746e1e165651a7126e41eef7d9db2a051dd443949a6f",
+    "isrc-isrc.c": "e0e3a1e9758aaa09642ae345c195c87fabe084182f8f6a6b99bb9acfa64de2ad",
+    "cap-captemp.c": "9698890d262a3f8c23663d3c31b4c82fce752788770aaeb7f63756fd2afd2064",
+    "ind-indtemp.c": "ae1213f48e2adfd49822fbc2556237b03d56b3fd44436bf8cc1049a56d13f28a",
+    "res-res.c": "ae4eb1aa8b7fff343db286e3a442eea64b1eddecb573742b48c8d2b16c82547e"
+  },
+  "strictdoc": {
+    "ids": 772,
+    "documents": 178,
+    "parents": 445
+  },
+  "commands": [
+    "dotnet test dotnet/Simulator.Syntax.Tests/Simulator.Syntax.Tests.csproj --artifacts-path <raw>/build -p:GrammarOutput=<raw>/grammar -p:AntlrJar=<pinned4.13.1> --collect \"XPlat Code Coverage\" --settings <raw>/coverage.runsettings --results-directory <raw>/coverage/syntax-final",
+    "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <raw>/build -p:GrammarOutput=<raw>/grammar -p:AntlrJar=<pinned4.13.1> --collect \"XPlat Code Coverage\" --settings <raw>/coverage-final.runsettings --results-directory <raw>/coverage/frontend-complete",
+    "Same frontend test command, native/synthetic tools explicitly configured, filter FullyQualifiedName~LinearSensitivityDriverTests|FullyQualifiedName~SensitivityQualificationTests, output coverage/target-complete",
+    "dotnet run --file scripts/Run-RequestedCorpus.cs --artifacts-path <raw>/final-tools -- <checkout> <pinned-corpus-source-root> <immutable-engine> <oracle> compat/ngspice/blocked-fifty-20261130-inventory.json <raw>/full50-final 900 faer 100000; SPICE_BSIM482_HOST and unique model log root explicitly configured",
+    "Same compiled qualification coordinator, four.json frozen original subset, four-lu-final 300 lu 100000",
+    "scripts/Observe-MutationRun.ps1 -Script <raw>/run-mutation.ps1 -RunDirectory <raw>/mutation-observer -TimeoutSeconds420 -SampleSeconds15",
+    "cargo clean --package circuit-simulator --profile dev --target-dir <owned-cache>; scripts/Test-IntelCircuits.ps1 -Provider <trusted-host> -ArtifactRoot <raw> -TargetDirectory <owned-cache>; scripts/Run-ParallelProbe.ps1 -Probe Intel -ArtifactRoot <raw>",
+    "dotnet <raw>/archive-final-tools/bin/debug/Run-RequestedDeck.dll <original> <immutable-engine> <raw>/timing-final/<name>-ours",
+    "dotnet run --file scripts/ValidateRequirements.cs --artifacts-path <raw>/doc-tools -- --python <installed> --report <raw>/requirements.json",
+    "dotnet run --file scripts/EngineeringDocs.cs --artifacts-path <raw>/doc-tools -- --python <installed> --output <raw>/sphinx --api-xml <raw>/build/bin/Simulator.Frontend/debug/Simulator.Frontend.xml"
+  ],
+  "ordinary_cli": {
+    "authored_example": "examples/qualification/linear-sensitivity.cir",
+    "qualification": "Separate LU/Faer corpus maps and original reporting tests",
+    "originals": 4,
+    "example_counts_as_original_gain": false,
+    "status": "executed"
+  },
+  "rspice": {
+    "logs": "rspice-absolute",
+    "source": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "tool": "Pinned rspice-ngspice-case-runner",
+    "all_four_result_stage": "SMOKE",
+    "full_sensitivity_agreement": "unavailable from this helper",
+    "setup_failures_retained": [
+      "rspice",
+      "rspice-valid"
+    ]
+  }
+}

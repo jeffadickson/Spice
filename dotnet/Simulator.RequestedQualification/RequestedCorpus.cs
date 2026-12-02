@@ -90,6 +90,15 @@ public static class RequestedCorpus
      var operationFolder=Path.Combine(folder,operation.Id);Directory.CreateDirectory(operationFolder);var responses=new List<SimulationResponse>();var allExecuted=true;var failed=false;
      PoleZeroResult? controlRoots=null;
      TransferFunctionResult? transferValue=null;
+     LinearSensitivityResult? sensitivityValue=null;
+     if(operation.Sensitivity is {} requestedSensitivity){
+      using var sensitivityDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+      try{
+       sensitivityValue=await LinearSensitivitySelection.ExecuteAsync(requestedSensitivity,client,sensitivityDeadline.Token);
+       failed=!sensitivityValue.Success;result.AnalyticStatus=failed?"analysis_failed":"completed";result.Detail=sensitivityValue.Diagnostic?.Code;
+       await File.WriteAllTextAsync(Path.Combine(operationFolder,"sensitivity.json"),JsonSerializer.Serialize(sensitivityValue,Json));
+      }catch(OperationCanceledException){failed=true;result.AnalyticStatus="timeout";result.Detail="sensitivity_deadline";}
+     }
      if(operation.TransferFunction is {} requestedTransfer){
       using var transferDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
       try{
@@ -127,7 +136,7 @@ public static class RequestedCorpus
      }
      result.Executed=failed?false:allExecuted?true:null;
      if(result.Executed!=true){result.Status=failed?"engine_operation_failed_atomically":"unattempted_budget";continue;}
-     controlResults.Add(new(operation.Id,true,responses.Select((response,i)=>new RequestedPointResult(i,response,null)).ToImmutableArray()){PoleZero=controlRoots,TransferFunction=transferValue});
+     controlResults.Add(new(operation.Id,true,responses.Select((response,i)=>new RequestedPointResult(i,response,null)).ToImmutableArray()){Sensitivity=sensitivityValue,PoleZero=controlRoots,TransferFunction=transferValue});
      if(operation==plan.Operations[^1]&&row.ProgramOmissions.Any(o=>o.Reason is "conditional_reporting_not_executed" or "prefix_reporting_executed_separately" or "redirect_captured_separately" or "source_parameter_alter_executed_separately")){
       try{
        var reporting=RequestedAnalysis.ExecuteTerminalReporting(syntax,plan,responses);
@@ -147,7 +156,7 @@ public static class RequestedCorpus
       if(native.Exit!=0){result.Status="native_failed";continue;}
       if(!File.Exists(rawPath)||new FileInfo(rawPath).Length>64*1024*1024){result.Status="native_raw_missing_or_oversized";continue;}
       result.NativeRawSha256=Hash(rawPath);var raw=AsciiRaw.Read(await File.ReadAllTextAsync(rawPath));result.NativePoints=raw.Points.Length;
-      result.Comparison=transferValue!=null?TransferFunctionQualification.Compare(operation.TransferFunction!,transferValue,raw):controlRoots==null?RequestedComparison.Compare(operation,circuit,responses,raw,row.ExpandedSha256):PoleZeroQualification.Compare(controlRoots,raw);result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
+      result.Comparison=sensitivityValue!=null?SensitivityQualification.Compare(operation.Sensitivity!,sensitivityValue,raw):transferValue!=null?TransferFunctionQualification.Compare(operation.TransferFunction!,transferValue,raw):controlRoots==null?RequestedComparison.Compare(operation,circuit,responses,raw,row.ExpandedSha256):PoleZeroQualification.Compare(controlRoots,raw);result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
      }catch(Exception e)when(e is IOException or InvalidDataException or TimeoutException){result.Status=e is TimeoutException?"native_timeout":"native_result_refused";result.Detail=e.Message;}
     }
     if(plan.ControlProfile=="ordered_direct_commands"){

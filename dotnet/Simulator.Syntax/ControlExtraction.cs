@@ -61,6 +61,12 @@ internal static class ControlExtraction
       }
       break;
      case SpiceParser.ControlOpContext:kind="analysis";analysis=new(scope,"op",[],[],physical);break;
+     case SpiceParser.ControlSensContext sens:
+      if(sens.identifier(1).GetText().Equals("v",StringComparison.OrdinalIgnoreCase)){
+       kind="analysis";var nodes=sens.controlNode().Select(n=>n.GetText()).ToArray();
+       analysis=new(scope,"sens",new[]{nodes[0],nodes.Length==2?nodes[1]:"0"}.Concat(sens.identifier().Skip(2).Select(i=>i.GetText())).ToImmutableArray(),sens.controlNumber().Select(Capture).ToImmutableArray(),physical);
+      }
+      break;
      case SpiceParser.ControlAcContext ac:kind="analysis";analysis=new(scope,"ac",[ac.identifier(1).GetText()],ac.controlNumber().Select(Capture).ToImmutableArray(),physical);break;
      case SpiceParser.ControlDcContext dc:kind="analysis";analysis=new(scope,"dc",dc.identifier().Skip(1).Select(i=>i.GetText()).ToImmutableArray(),dc.controlNumber().Select(Capture).ToImmutableArray(),physical);break;
      case SpiceParser.ControlTranContext tran:kind="analysis";analysis=new(scope,"tran",tran.identifier().Skip(1).Select(i=>i.GetText()).ToImmutableArray(),tran.controlNumber().Select(Capture).ToImmutableArray(),physical);break;

@@ -23,7 +23,21 @@ public static partial class RequestedAnalysis
             if(result.Id!=operation.Id||!result.Success||operation.ControlOrigin is not {} origin||origin.BlockRange!=block.Range)
                 throw new InvalidDataException("ordered_control_result_identity");
             var inputs=new Dictionary<string,Complex[]>(StringComparer.OrdinalIgnoreCase);
-            if(operation.PoleZero!=null)
+            if(operation.Sensitivity!=null)
+            {
+                if(result.Sensitivity is not {Success:true} sensitivity||!result.Points.IsEmpty||sensitivity.PlanFingerprint!=operation.Sensitivity.Fingerprint||
+                    !sensitivity.Vectors.Select(v=>v.Name).SequenceEqual(operation.Sensitivity.Parameters.Select(p=>p.Name)))
+                    throw new InvalidDataException("ordered_control_incomplete_sensitivity");
+                if(sensitivity.Vectors.Zip(operation.Sensitivity.Parameters).Any(p=>p.First.Unit!=p.Second.Unit||p.First.InactiveReason!=p.Second.InactiveReason))
+                    throw new InvalidDataException("ordered_control_sensitivity_metadata_gap");
+                foreach(var vector in sensitivity.Vectors)
+                {
+                    if(!double.IsFinite(vector.Value.Real)||!double.IsFinite(vector.Value.Imaginary))throw new InvalidDataException("ordered_control_nonfinite_result");
+                    inputs.Add(vector.Name,[vector.Value]);
+                }
+                if(operation.Sensitivity.FrequencyHz is {} hz)inputs.Add("frequency",[new(hz,0)]);
+            }
+            else if(operation.PoleZero!=null)
             {
                 if(result.PoleZero is not {Success:true} roots||!result.Points.IsEmpty)
                     throw new InvalidDataException("ordered_control_incomplete_pz");

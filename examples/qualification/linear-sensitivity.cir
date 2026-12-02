@@ -1,0 +1,18 @@
+Bare resistor sensitivity with independent analytical checks
+I1 0 out dc=1m
+R1 out 0 1k
+.control
+sens v(out) dc
+if abs(r1-1m) > 1n
+  quit 1
+end
+if abs(i1-1000) > 1m
+  quit 1
+end
+if abs(r1_m+1) > 1u
+  quit 1
+end
+print i1 r1 r1_m r1_scale
+quit 0
+.endc
+.end
