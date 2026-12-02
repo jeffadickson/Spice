@@ -46,6 +46,17 @@ outputs. Native failure shall preserve caller outputs and poison that context;
 a later recreated context shall be independently validated. All calls shall
 share the existing module serialization contract.
 <<<
+COMMENT: >>>
+Implementation: evaluation/Vbic.Dynamic.Kernel/provider_qc.c and provider_qc.h
+reuse the unchanged shared DC facade and fixed-bias storage helper. Exported
+contract verification, external-serialization witness, allocated-span negatives
+and publication/alias fault replays are in export_contracts.c and its build
+helpers. Evidence: evidence/vbic-dynamic-abi-20261202.json, including an actual
+repository-layout build. Counts are canary-heavy finite checks, not millions of
+model scenarios. C boundary coverage is measured separately from Rust runtime.
+No AC/transient circuit closure or original-deck gain follows from this C-only
+checkpoint. This inferred broader integration requirement remains Draft.
+<<<
 RELATIONS:
 - TYPE: Parent
   VALUE: REQ-VBIC-MODEL-QC-BOUNDARY-001

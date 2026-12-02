@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "scope": "Optional native fixed-bias FGQC C ABI checkpoint only; no runtime closure or original gain",
+  "requirement_ids": [
+    "REQ-VBIC-DYNAMIC-ABI-001",
+    "REQ-VBIC-DYNAMIC-HOST-001"
+  ],
+  "requirement_status": "Draft; evidence does not close requirements",
+  "raw_root": "E:/Artifacts/Spice-vbic-qc-abi-20261202T175428Z",
+  "source_files": [
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\provider_qc.c",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/provider_qc.c",
+      "sha256": "068801e68eabc5964e43ead624d8dba7e6a2e838207794144ee4ab61ae310bb1"
+    },
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\provider_qc.h",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/provider_qc.h",
+      "sha256": "787fe005d3b4161213f47c09cb999c848682288f337516194839bce1f7a18e3f"
+    },
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\export_contracts.c",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/export_contracts.c",
+      "sha256": "6717cf94676a9fc1eb8b038a442b03758454463a4cedfc79b4966bf6f8eb089d"
+    },
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\Run-ExportProof.ps1",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/Run-ExportProof.ps1",
+      "sha256": "50c8b55a4a826c8bd94dddc4236bcaf1c7bc672376958f6f9c0bcbdaffe66663"
+    },
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\fixture-forward.c",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/fixture-forward.c",
+      "sha256": "b8baf2cd895a8bc3d12a50eed90194a8026e260260f25b3be060391b321a4f30"
+    },
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\capability_probe.c",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/capability_probe.c",
+      "sha256": "5393bdd00277d43e2f4f91d0497204d1947e92ee6e374c05a60af26fd3d7bcd7"
+    },
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\Build-QcFixtures.ps1",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/Build-QcFixtures.ps1",
+      "sha256": "bc8e4ead2a2f749ee292d80bd41d5834e4d516ef8340c98c091c34c5f8a8c2aa"
+    },
+    {
+      "source": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\source\\Write-QcModuleManifest.ps1",
+      "destination": "evaluation/Vbic.Dynamic.Kernel/Write-QcModuleManifest.ps1",
+      "sha256": "37b2fa9119b8c9fde751ea70cd9a45b4505ad14101efe86a829f010a19b5bcc2"
+    }
+  ],
+  "module": {
+    "path": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\released-final\\spice_vbic_qc_v1.dll",
+    "sha256": "109cd1ae349f635fff7cf21bb42c0d356afe129d54de4215c5c3a48a3ca199e0",
+    "kind": "vbic_qc_fixed_bias_v1",
+    "capsule": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\capsule-writer-qualified-final\\spice_vbic_qc_v1.manifest.json",
+    "capsule_sha256": "b85647dd5e695c677e697a9906a265a122d212fda073e18d4b144243bf9fdf22"
+  },
+  "normal": {
+    "manifest": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\normal-final\\manifest.json",
+    "manifest_sha256": "9be74f390cb8ab03bc72217be48ec6b74ec4cc59e771cfedc38d7085b47c7c67",
+    "exit": 0,
+    "summary": "SUMMARY checks=3077785 failures=0 max_abs_Q_jacobian_error=3.0029273486831811e-21 max_abs_F_difference=0",
+    "base_model_profiles": 8,
+    "assertion_count_is_canary_heavy": true
+  },
+  "coverage": {
+    "manifest": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\coverage-final\\manifest.json",
+    "manifest_sha256": "7548b33446f3ba0eeac13aa7713439eac1bff65de4d77263e8dd096580c73b25",
+    "exit": 0,
+    "summary": "SUMMARY checks=3077785 failures=0 max_abs_Q_jacobian_error=3.0029273486831811e-21 max_abs_F_difference=0",
+    "provider_qc_lines": [
+      42,
+      42
+    ],
+    "provider_qc_branches": [
+      71,
+      82
+    ],
+    "dynamic_lines": [
+      33,
+      34
+    ],
+    "dynamic_branches": [
+      53,
+      74
+    ],
+    "linked_lines": [
+      4482,
+      7143
+    ],
+    "linked_branches": [
+      1357,
+      2621
+    ],
+    "scope": "Native DLL, model/reference and contract executable; no Rust/runtime"
+  },
+  "campaigns": {
+    "seed": 20261202,
+    "allocated_span_cases": 128,
+    "directional_q_checks": 256,
+    "externally_serialized_two_context_calls": 64,
+    "manual_faults": [
+      {
+        "name": "omit-output-overlap",
+        "failures": 34,
+        "path": "E:/Artifacts/Spice-vbic-qc-abi-20261202T175428Z/omit-output-overlap-run"
+      },
+      {
+        "name": "early-publication",
+        "failures": 25,
+        "path": "E:/Artifacts/Spice-vbic-qc-abi-20261202T175428Z/early-publish-run"
+      }
+    ],
+    "mutation_scope": "Two manual causal faults; not Mull or overall mutation score",
+    "isolated_capability_probes": [
+      {
+        "sha256": "08a9ac81c9bbdf5146a51f2c24b0912d0412d09e8dd71c6339a72da671e23607",
+        "expected": "absent",
+        "result": "CAPABILITY status=absent expected=absent legacy_dc_preserved=1 full_nodes=7\r\n",
+        "dll": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\final-fixtures-with-info-error\\code\\spice_vbic_ngspice47.dll",
+        "exit": 0
+      },
+      {
+        "sha256": "109cd1ae349f635fff7cf21bb42c0d356afe129d54de4215c5c3a48a3ca199e0",
+        "expected": "available",
+        "result": "CAPABILITY status=available expected=available legacy_dc_preserved=1 full_nodes=7\r\n",
+        "dll": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\final-fixtures-with-info-error\\code\\spice_vbic_qc_v1.dll",
+        "exit": 0
+      },
+      {
+        "sha256": "c7233121bd2b63cf982685c224be7e339a2c9634861975612ecf8fe000df762e",
+        "expected": "partial",
+        "result": "CAPABILITY status=partial expected=partial legacy_dc_preserved=1 full_nodes=7\r\n",
+        "dll": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\final-fixtures-with-info-error\\code\\qc_partial.dll",
+        "exit": 0
+      },
+      {
+        "sha256": "20c42898fc0d2ba7497126bcdf0d05d1c35e4b04c6c632deb90a7520fa1427ee",
+        "expected": "wrong_version",
+        "result": "CAPABILITY status=wrong_version expected=wrong_version legacy_dc_preserved=1 full_nodes=7\r\n",
+        "dll": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\final-fixtures-with-info-error\\code\\qc_wrong_version.dll",
+        "exit": 0
+      },
+      {
+        "sha256": "bc436c9bc9b325c835fe2c5da773beb2773a77d91a4fd20e331a9625f3a752f9",
+        "expected": "invalid_info",
+        "result": "CAPABILITY status=invalid_info expected=invalid_info legacy_dc_preserved=1 full_nodes=7\r\n",
+        "dll": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\final-fixtures-with-info-error\\code\\qc_wrong_info.dll",
+        "exit": 0
+      },
+      {
+        "sha256": "595be257d409f02c361e57b9169046f5cf0ff4057d803057a80dbc3bcb3ee590",
+        "expected": "info_error",
+        "result": "CAPABILITY status=info_error expected=info_error legacy_dc_preserved=1 full_nodes=7\r\n",
+        "dll": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\final-fixtures-with-info-error\\code\\qc_info_error.dll",
+        "exit": 0
+      }
+    ],
+    "fixture_manifest": "E:\\Artifacts\\Spice-vbic-qc-abi-20261202T175428Z\\final-fixtures-with-info-error\\fixture-manifest.json",
+    "fixture_source_correspondence": true
+  },
+  "parent_reexecution": {
+    "verification": "E:/Artifacts/Spice-vbic-qc-abi-20261202T175428Z/parent-replay-20261202T184417Z/verification.json",
+    "results": "E:/Artifacts/Spice-vbic-qc-abi-20261202T175428Z/parent-replay-20261202T184417Z/results.txt",
+    "checks": 3077785,
+    "failures": 0,
+    "scope": "Parent reexecution of frozen binary on same machine/tooling; not external review"
+  },
+  "provenance_scope": "Exact pinned model allowlist, owned compiler inputs, tools/compiler, explicit conservative include-root membership before/after; no compiler actual-use or complete SDK trace",
+  "limitations": [
+    "Windows x64 executed only; no Linux execution",
+    "No active fifth thermal coordinate; ambient clamp does not disable native selfheat flag",
+    "Caller owns valid allocations/context lifetime and one external module lock",
+    "No coverage-guided fuzzing or sanitizer claim",
+    "Finite authored numerical cases do not qualify all native catalog parameters",
+    "No circuit AC/transient/PZ/noise or original-deck gain from this C checkpoint",
+    "E-only helper execution precedes separate real repository layout proof",
+    "Historical failed setup/build/mutation attempts preserved",
+    "Legacy provider/header and committed dynamic helper remain unchanged"
+  ],
+  "source_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "licenses": "Existing pinned ngspice Modified BSD allowlist/notices retained; no restricted RSpice or Xyce source copied",
+  "actual_repository_layout": {
+    "root": "E:\\Artifacts\\Spice-vbic-qc-repo-layout-20261202T190209Z",
+    "entrypoint": "evaluation/Vbic.Dynamic.Kernel/Run-ExportProof.ps1",
+    "capsule_writer": "evaluation/Vbic.Dynamic.Kernel/Write-QcModuleManifest.ps1",
+    "source_state": "Eight frozen E-source files promoted byte-identically into actual J repository layout; tested before native checkpoint commit",
+    "source_correspondence_valid": true,
+    "test_exit": 0,
+    "summary": "SUMMARY checks=3077785 failures=0 max_abs_Q_jacobian_error=3.0029273486831811e-21 max_abs_F_difference=0",
+    "module": "E:\\Artifacts\\Spice-vbic-qc-repo-layout-20261202T190209Z\\code\\spice_vbic_qc_v1.dll",
+    "module_sha256": "3decf40a797b7cf193a37e89ae6c7149353fcf211bdcd0b492a9dc557ee0ab82",
+    "manifest_sha256": "22e0b15b43fcf4b0acb0eda5d4bedf0587d677960c2a090acc4fd149dc0ef1ad",
+    "capsule_sha256": "8065937876d651c297cf9ac7d7dbdaa65e1f5f910949234903aa35fcc9a77a3f",
+    "scope": "Additional C-only repository-layout build/proof; AC integration separately tests selected module109cd1, not this3decf40 rebuild",
+    "binary_hash_difference_cause": "not analyzed; no timestamp-only equivalence claim"
+  }
+}
