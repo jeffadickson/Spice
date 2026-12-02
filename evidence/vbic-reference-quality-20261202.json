@@ -1,0 +1,63 @@
+{
+  "scope": "Full-state same-bias VBIC diagnostic; no production code changes or original-default gains",
+  "source_base": "1c87acd2d772b199ebbf13ad2a4aa97298384794",
+  "provider_sha256": "199D385F89893094AEFA3EC961E17A1704051F4434CA7C3FB2186AF7C09595C4",
+  "reports": [
+    {
+      "deck": "temp",
+      "points": 101,
+      "temperature_celsius": 150,
+      "full_local_coordinates": 13,
+      "max_product_internal_residual_A": 2.220446049250313E-16,
+      "max_product_probe_error_A": 1.734723475976807E-17,
+      "observational_vs_original_difference_A": 0,
+      "max_stock_internal_residual_A": 8.338318573537437E-06,
+      "max_refined_internal_residual_A": 1.4531459369138133E-11,
+      "max_refined_current_error_A": 5.356465271333377E-12,
+      "max_refined_state_difference": 1.305927588290956E-10,
+      "refined_collector_base_failures": 0,
+      "jacobian_checks": 169,
+      "max_jacobian_absolute_difference": 4.2668868438511254E-11,
+      "retained_default_collector_base_failures": 6
+    },
+    {
+      "deck": "FG",
+      "points": 101,
+      "temperature_celsius": 27,
+      "full_local_coordinates": 13,
+      "max_product_internal_residual_A": 2.498001805406602E-16,
+      "max_product_probe_error_A": 3.469446951953614E-18,
+      "observational_vs_original_difference_A": 0,
+      "max_stock_internal_residual_A": 1.6381527852306343E-05,
+      "max_refined_internal_residual_A": 1.7702870419578076E-11,
+      "max_refined_current_error_A": 1.0330503813493763E-11,
+      "max_refined_state_difference": 2.2245727482328448E-10,
+      "refined_collector_base_failures": 0,
+      "jacobian_checks": 169,
+      "max_jacobian_absolute_difference": 4.427661015604656E-11,
+      "retained_default_collector_base_failures": 10
+    },
+    {
+      "deck": "FO",
+      "points": 707,
+      "temperature_celsius": 27,
+      "full_local_coordinates": 13,
+      "max_product_internal_residual_A": 2.3592239273284576E-16,
+      "max_product_probe_error_A": 7.28583859910259E-17,
+      "observational_vs_original_difference_A": 0,
+      "max_stock_internal_residual_A": 2.5489184427629485E-05,
+      "max_refined_internal_residual_A": 4.159047065077637E-11,
+      "max_refined_current_error_A": 6.567416749314603E-12,
+      "max_refined_state_difference": 3.0654407900954084E-09,
+      "refined_collector_base_failures": 0,
+      "jacobian_checks": 169,
+      "max_jacobian_absolute_difference": 9.913029190303994E-12,
+      "retained_default_collector_base_failures": 18
+    }
+  ],
+  "raw_root": "E:/Artifacts/Spice-vbic-same-bias-forensics-20261202",
+  "summary_sha256": "f919f0420879345f7975814b11227d4321966634b3df15f67da36a4332cec246",
+  "conclusion": "Within909testedpoints, actual same-provider fullstate evaluation localizes differences to default native stopping/state accuracy; no temperature/series/topology routing mismatch demonstrated",
+  "refined_scope": "Separate tightened controls,1818collector/basechecks0fail, not all mapped original signal conformance and not a default-deck gain",
+  "coverage": "No production code changed; diagnostic runtime scope only, not code-coverage or global proof"
+}

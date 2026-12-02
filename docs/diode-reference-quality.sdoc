@@ -1,0 +1,29 @@
+[DOCUMENT]
+TITLE: Diode reference-quality diagnostics
+
+[REQUIREMENT]
+UID: DIODE-REFERENCE-QUALITY-001
+STATUS: Draft
+TITLE: Separate default conformance from physical reference refinement
+STATEMENT: >>>
+Diode qualification shall retain the original-default comparison and its complete
+mapped current, voltage and capacitance results. An independent circuit-equation
+check or a reference run with tighter numerical controls shall be reported as a
+separate diagnostic. Such a diagnostic shall not replace the original controls,
+weaken comparison bounds or increase the original-default agreeing-deck count.
+Missing coordinates and observables shall remain unavailable rather than zero.
+<<<
+COMMENT: >>>
+Supporting evidence: evidence/diode-reference-quality-20261202.json. Four frozen
+sidewall fixtures have 44 forward-bias points checked by independent monotonic
+bisection of the series-resistor/parallel-diode equations and analytic depletion
+capacitance. Product current errors are at most 1.84e-15 A; default native errors
+reach 1.04e-4 A. Separately refined native references agree with all 1220 mapped
+values over the four complete 61-point grids at unchanged comparison bounds.
+The original-default comparisons remain failed. A separate refined NBV avalanche
+reference also agrees over all 265 mapped values on its original 53-point grid;
+it is outside the independent positive-bias circuit-equation diagnostic. Neither
+refinement earns an original-default gain. This finite evidence does not close
+the requirement or qualify arbitrary models, parser mappings or global numerical
+accuracy.
+<<<

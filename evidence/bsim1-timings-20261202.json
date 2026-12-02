@@ -1,0 +1,119 @@
+{
+  "state": "completed",
+  "cohort_total": 1,
+  "selected_count": 1,
+  "only_agreed": true,
+  "qualification_sha256": "09eb01cb31496e3fa9fcf814afa65094f23be3c76e7417877ce05cffdbcf4986",
+  "source_commit": "1c87acd2d772b199ebbf13ad2a4aa97298384794",
+  "repetitions": 1,
+  "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",
+  "engine_sha256": "8d123458e0cc811557950737c549c564f31c14f95d3ed68366e2e6b7241da21b",
+  "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "rspice_probe_sha256": "d51adedfd6c01facc533bac71d386fd3226bc9d0099e6f786ffff66cc1484acb",
+  "tool_paths": {
+    "engine": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z\\engine-qualified\\circuit-simulator.exe",
+    "ngspice": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+    "rspice_probe": "E:\\Artifacts\\Spice-another-twenty-20261115T233944Z\\rspice-timing-probe.exe"
+  },
+  "rows": [
+    {
+      "path": "tests/ngspice/bsim1/test.cir",
+      "input_sha256": "8996a3843bbadf007ce16ceba67cbe6ec227b58389d715b5e325773175ff585d",
+      "qualification_status": "all_individual_requested_analyses_agreed",
+      "request_processes": 501,
+      "providers": {
+        "ours_prepared_native": {
+          "warmup": {
+            "Completed": true,
+            "WallMs": 174513.3091999999,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          "samples": [
+            {
+              "Completed": true,
+              "WallMs": 178491.7777999999,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            }
+          ],
+          "median_ms": 178491.7777999999
+        },
+        "ngspice_original": {
+          "warmup": {
+            "Completed": true,
+            "WallMs": 198.1445,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": null
+          },
+          "samples": [
+            {
+              "Completed": true,
+              "WallMs": 195.4018,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": null
+            }
+          ],
+          "median_ms": 195.4018
+        },
+        "rspice_original": {
+          "warmup": {
+            "Completed": true,
+            "WallMs": 2113.1948,
+            "Exit": 0,
+            "Timeout": false,
+            "Error": "",
+            "Detail": {
+              "state": "completed",
+              "parse_ms": 265.5402,
+              "analysis_ms": 518.7011,
+              "operations": 1,
+              "points": 501
+            }
+          },
+          "samples": [
+            {
+              "Completed": true,
+              "WallMs": 651.7694,
+              "Exit": 0,
+              "Timeout": false,
+              "Error": "",
+              "Detail": {
+                "state": "completed",
+                "parse_ms": 33.5004,
+                "analysis_ms": 378.2567,
+                "operations": 1,
+                "points": 501
+              }
+            }
+          ],
+          "median_ms": 651.7694
+        }
+      }
+    }
+  ],
+  "limitations": "One measured repetition after one warmup under concurrent verification. Ours dev executable executes501cold prepared-JSON child processes; native reference and cached debug RSpice core each executeonecomplete text sweep. RSpice probe reports completion/points,not full numerical-current conformance. No solver-only speed ratio orGPU gain inferred.",
+  "conclusion": "501-process sweep orchestration is a measured end-to-end bottleneck. A persistent/native sweep path is a follow-up architecture task; no speedup was implemented or claimed in this checkpoint.",
+  "helper_sources": [
+    {
+      "path": "scripts/Measure-OriginalDeckTimings.ps1",
+      "sha256": "44c1e80bf83b6bcbdebfec2f8de2c79d73a78d665225f917616cb759b11815b4"
+    },
+    {
+      "path": "scripts/Measure-OriginalDeckTimings.cs",
+      "sha256": "2306e9c5f27f23502f19f0e3385814ef38af3a62369ef9c3e813e8a8b8563a4d"
+    },
+    {
+      "path": "evaluation/RSpiceTimingProbe.rs",
+      "sha256": "1e4d9fcd25465359ff0158d4eddde98f31421641abf16824eba06d9051b18f8d"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "scope": "Cumulative latest per-original evidence across two independently pinned runs; not a same-source full50 rerun",
+  "baseline_report": "E:/Artifacts/Spice-ltra-transient-20261202T071718Z/full50-checkpoint-v2/summary.json",
+  "bsim1_report": "E:\\Artifacts\\Spice-bsim1-runtime-20261202T114438Z/original501-faer/summary.json",
+  "stages": [
+    {
+      "Name": "Syntax accepted",
+      "Passed": 50,
+      "Refused": 0,
+      "Unknown": 0
+    },
+    {
+      "Name": "Circuit prepared",
+      "Passed": 36,
+      "Refused": 13,
+      "Unknown": 1
+    },
+    {
+      "Name": "Requested analyses executed",
+      "Passed": 30,
+      "Refused": 20,
+      "Unknown": 0
+    },
+    {
+      "Name": "Native numerical agreement",
+      "Passed": 21,
+      "Refused": 9,
+      "Unknown": 20
+    }
+  ],
+  "total": 50,
+  "agree": 21,
+  "execute": 30,
+  "strict_differences": 9,
+  "preparation_refusals": 16,
+  "execution_failures": 4,
+  "remaining_not_default_agreed": 29,
+  "chart": "docs/assessments/blocked-fifty-20261202-cumulative.svg",
+  "gpu": "BSIM1 full501 Intel timed out atcoordinate1; separate36.24s singlepoint passed; no GPU fulloriginalqualification",
+  "superseded_by": "evidence/blocked-fifty-20261202-final.json (complete same-source replay)"
+}

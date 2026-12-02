@@ -1,0 +1,28 @@
+{
+  "scope": "Analytical positive-time derivative for original Bsrc I=-ddt(V),V=sin(pi*t); no gain and no source change",
+  "source_sha256": "78177ad508e954a8bc756a049d6e07664b5f1bdb8866a59472e09c7021218705",
+  "analytic": "i(V1)=pi*cos(pi*t), t>0; t=0 OP excluded from this derivative diagnostic only, unchanged corpus comparison excludes nothing",
+  "product_checks": 50022,
+  "product_failures": 0,
+  "product_max_error_A": 4.156400112975689E-09,
+  "native_checks": 25007,
+  "native_failures": [
+    {
+      "time_s": 1E-07,
+      "actual_A": 0.0,
+      "analytic_A": 3.141592653589638,
+      "difference_A": 3.141592653589638
+    },
+    {
+      "time_s": 2E-07,
+      "actual_A": 0.0,
+      "analytic_A": 3.141592653589173,
+      "difference_A": 3.141592653589173
+    }
+  ],
+  "native_other_max_error_A": 0.00010467475850139962,
+  "raw_root": "E:/Artifacts/Spice-ltra-transient-20261202T071718Z/full50-checkpoint-v2/cases/0032/requested_0",
+  "engine_sha256": "fd62a6d9f3c5a83d083f3759009ca5ba5c34a5abb1c8648684e3b3ec743773c9",
+  "default_comparison": "Retained numerical_disagreement,2startupcurrentdifferences,no samples excluded from frozen corpus report",
+  "limits": "Finite analytic signal diagnostic; no global integration/order proof or code-coverage claim"
+}

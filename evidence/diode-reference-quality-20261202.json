@@ -1,0 +1,113 @@
+{
+  "scope": "Four original sidewall fixtures positive-bias44coordinate physical-equation diagnostics; no original passing gains",
+  "method": "Independent monotonic bisection of retained series resistance and parallel exponential laws, plus analytic depletion-capacitance derivative; effective parameter mapping independently inspected against original cards and pinned dioload.c",
+  "default_and_refined": [
+    {
+      "input": "default-physical-v2.json",
+      "positive_points": 44,
+      "product_current_max_error_A": 1.8318679906315083E-15,
+      "stock_current_max_error_A": 0.00010332750136649027,
+      "product_cap_max_error_F": 3.1554436208840472E-30,
+      "stock_cap_max_error_F": 3.3511192449876773E-19,
+      "stock_current_outside_cohort_bound": 16,
+      "stock_cap_outside_cohort_bound": 22,
+      "maximum_stock_constitutive_residual_A": 0.0007672691396294895
+    },
+    {
+      "input": "refined-physical.json",
+      "positive_points": 44,
+      "product_current_max_error_A": 1.8318679906315083E-15,
+      "stock_current_max_error_A": 3.124748793048582E-10,
+      "product_cap_max_error_F": 3.1554436208840472E-30,
+      "stock_cap_max_error_F": 5.715253870976443E-25,
+      "stock_current_outside_cohort_bound": 0,
+      "stock_cap_outside_cohort_bound": 0,
+      "maximum_stock_constitutive_residual_A": 7.267404844579772E-09
+    }
+  ],
+  "refined_controls": "Separate diagnostic only: reltol1e-9,abstol1e-14,vntol1e-11. No cohort bound or original controls changed",
+  "limitations": "NBV avalanche fixture excluded; positive bias >=0.5V only; inherited effective model parameters are not independent parser proof. Default gmin<=1e-12A negligible relative observed current errors, retained in limits; no broad numerical guarantee or code-coverage claim",
+  "oracle_sha256": "12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F",
+  "helper_sha256": "3D93F1BF7AE5E5E39375AC3846E09EF1391C286C10B353710F6B1E0FAFE1DEE9",
+  "full_refined_grid": {
+    "scope": "Refined-oracle diagnostic with original complete coordinate/signal maps and unchanged cohort bounds; modified oracle tolerances mean zero original-default gains",
+    "results": [
+      {
+        "case": 40,
+        "points": 61,
+        "checks": 305,
+        "failures": 0
+      },
+      {
+        "case": 41,
+        "points": 61,
+        "checks": 305,
+        "failures": 0
+      },
+      {
+        "case": 43,
+        "points": 61,
+        "checks": 305,
+        "failures": 0
+      },
+      {
+        "case": 44,
+        "points": 61,
+        "checks": 305,
+        "failures": 0
+      }
+    ],
+    "checks": 1220.0,
+    "failures": 0.0
+  },
+  "original_inputs": [
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+      "input_sha256": "a788ea8138082465382a2432f7598550503293113cbe54f18723dd9c78fe5dad",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+      "input_sha256": "cf6eb7353e1658cd862030699de169ffaa74e70ca6650437923baf3b8681c8b9",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+      "input_sha256": "613cf39729fd6c8d37d6af9b338188facfa5f40a64d207d65f7d3eab1658c98d",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+      "input_sha256": "ec927132b6f68ab8bfc2b17f025cbc140ba1c00d4a3baf1359ff210043afbfd1",
+      "status": "requested_executed_not_fully_qualified"
+    }
+  ],
+  "engine_sha256": "fd62a6d9f3c5a83d083f3759009ca5ba5c34a5abb1c8648684e3b3ec743773c9",
+  "source_base": "1c87acd2d772b199ebbf13ad2a4aa97298384794",
+  "raw_root": "E:/Artifacts/Spice-diode-sidewall-physical-20261202",
+  "requirement": "DIODE-REFERENCE-QUALITY-001 (Draft)",
+  "original_default_gains": 0,
+  "avalanche_refined_grid": {
+    "scope": "Refined-oracle diagnostic with original complete coordinate/signal maps and unchanged cohort bounds; modified oracle tolerances mean zero original-default gains",
+    "results": [
+      {
+        "case": 48,
+        "points": 53,
+        "checks": 265,
+        "failures": 0
+      }
+    ],
+    "checks": 265.0,
+    "failures": 0.0
+  },
+  "helper_sources": [
+    {
+      "path": "E:\\Artifacts\\Spice-diode-sidewall-physical-20261202\\Compare-Physical.ps1",
+      "sha256": "3d93f1bf7ae5e5e39375ac3846e09ef1391c286c10b353710f6b1e0fafe1dee9"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-diode-sidewall-physical-20261202\\Compare-RefinedGrids.ps1",
+      "sha256": "f33a6c789fd3a08b5557de71389001248dd2de7f357ef40696c4643544da07ab"
+    }
+  ]
+}
