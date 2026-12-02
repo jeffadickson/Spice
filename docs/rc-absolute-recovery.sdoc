@@ -1,0 +1,43 @@
+[DOCUMENT]
+TITLE: Draft qualified RC absolute reconstruction recovery
+
+[REQUIREMENT]
+UID: REQ-TRANSIENT-RC-ABSOLUTE-RECOVERY-001
+STATUS: Draft
+TITLE: Preserve both equation forms when recovering a linear RC reconstruction
+STATEMENT: >>>
+Configured operating-point initialized linear R/C/independent V/I circuits with
+R/V conductive paths to ground and no ideal-source-constrained capacitor voltage
+may opt into one same-provider original-equation solve after a verified increment
+fails the reconstructed original absolute equations. An invalid initial increment
+shall fail before that retry. The retry shall satisfy every unchanged original
+row guard and its recovered-state-minus-previous-state increment shall satisfy
+the original increment equation. A required form that cannot be represented or
+verified shall refuse explicitly. No source value, tolerance, time, method,
+physical audit or provider identity shall be replaced to obtain acceptance.
+Additional RC solve attempts, including rejected adaptive trials, shall be
+reported and included exactly once in configured provider solve totals. The
+historical LTRA recovery policy and its existing counter path shall remain
+separate. Rejected trials shall not publish a state or mutate accepted history.
+<<<
+COMMENT: >>>
+Inferred bounded safeguard, not a universal floating-point or global-accuracy
+proof. Implementation: Stepper.with_rc_absolute_recovery and configured.rs
+OP/topology opt-in; IntegrationInfo.LinearRcAbsoluteRecoveries is optional
+init-only evidence preserving the existing constructor/deconstruction shape.
+Initial increment, original absolute candidate and recovered increment use the
+existing componentwise 1e-10 guard without changed floors. All physical audits
+remain enabled, including explicit NotChecked representation/global limitations.
+Verification: rc_absolute_recovery (one BE step, LU/Faer/actual Intel, independent
+RC storage/current, public physical audit, corrupt initial increment and retry,
+32 Proptest signed/power-of-two cases seed 20261202982, actual call counts across
+rejected trials); integrator rc_recovery_increment_contract separately rejects
+an original-absolute-valid candidate that violates the smaller increment form.
+Exact archived SIN/SINE requests execute on LU/Faer; native-grid physics replay
+agrees, ordinary requested interpolation still has current differences. No
+original-corpus gain or repaired general Sine output resolution is claimed.
+Evidence: evidence/rc-absolute-recovery-20261202.json. Requirement remains Draft.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TRANSIENT-CAPACITIVE-INCREMENT-001

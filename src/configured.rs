@@ -183,6 +183,9 @@ pub struct IntegrationReport {
     /// Bounded same-provider absolute-equation recoveries after verified increments.
     #[serde(skip_serializing_if="crate::configured::is_zero")]
     pub line_absolute_recoveries:usize,
+    /// Additional original-equation RC solve attempts, including rejected trials.
+    #[serde(skip_serializing_if="crate::configured::is_zero")]
+    pub linear_rc_absolute_recoveries:usize,
     /// Failed nonlinear trial intervals rejected before publishing any state.
     pub failed_nonlinear_trials: usize,
     pub initialization: &'static str,
@@ -358,10 +361,16 @@ pub fn run_observed(
         values: state.clone(),
     }];
     observer(&samples[0])?;
+    // Recovery eligibility is topological/initialization policy, independent
+    // of the narrower waveform output-resolution estimate.
+    let linear_rc_recovery=options.initial_state.is_none() && linear_rc_output_profile(plan);
+    let rc_recoveries=std::cell::Cell::new(0usize);
     let mut stepper = crate::integrator::Stepper::new(plan, solver, options.method);
+    if linear_rc_recovery {stepper=stepper.with_rc_absolute_recovery(&rc_recoveries);}
     // Each cache owns one immutable method. A BE restart and a TRAP interval
     // with identical h must never share factors; both caches remain bounded.
     let mut restart_stepper = crate::integrator::Stepper::new(plan, solver, Method::BackwardEuler);
+    if linear_rc_recovery {restart_stepper=restart_stepper.with_rc_absolute_recovery(&rc_recoveries);}
     let has_linear_storage=has_lines||plan.charge_sparse().values().iter().any(|value|*value!=0.);
     // The qualified behavioral-voltage subset has algebraic constitutive rows
     // and no hidden device charge. Do not infer this for arbitrary nonlinear
@@ -686,6 +695,7 @@ pub fn run_observed(
             effective_relative_tolerance: step_policy.relative_tolerance,
             effective_raw_residual_inf_tolerance: options.raw_residual_inf_tolerance,
             retained_midpoints: midpoint_count, line_absolute_recoveries:line_absolute_recoveries.get(),
+            linear_rc_absolute_recoveries:rc_recoveries.get(),
             failed_nonlinear_trials,
             initialization: if options.initial_state.is_some() {
                 "explicit_state"
@@ -697,7 +707,7 @@ pub fn run_observed(
             rejected_steps: rejected,
             attempts,
             max_accepted_error: max_error,
-            linear_solves: stepper.solve_calls + restart_stepper.solve_calls + trial_provider.calls.load(std::sync::atomic::Ordering::Relaxed) + initialization_solves,
+            linear_solves: stepper.solve_calls + restart_stepper.solve_calls + trial_provider.calls.load(std::sync::atomic::Ordering::Relaxed) + initialization_solves + rc_recoveries.get(),
             prepared_factors: stepper.prepared_factors + restart_stepper.prepared_factors,
             prepared_reuses: stepper.prepared_reuses + restart_stepper.prepared_reuses,
         },

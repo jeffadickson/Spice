@@ -32,9 +32,11 @@ pub(crate) struct Stepper<'a> {
     pub prepared_factors: usize,
     pub prepared_reuses: usize,
     pub solve_calls: usize,
-    // Only the qualified line-history adapter opts into this recovery. Count
+    // Qualified adapters opt into a bounded same-provider recovery. Count
     // attempts across rejected trials through the caller-owned request cell.
     absolute_recovery_count: Option<&'a std::cell::Cell<usize>>,
+    // RC also rechecks the recovered candidate in increment coordinates.
+    verify_recovered_increment: bool,
 }
 impl<'a> Stepper<'a> {
     pub fn new(plan: &'a CompiledCircuit, solver: &'a dyn LinearSolver, method: Method) -> Self {
@@ -47,10 +49,19 @@ impl<'a> Stepper<'a> {
             prepared_reuses: 0,
             solve_calls: 0,
             absolute_recovery_count: None,
+            verify_recovered_increment: false,
         }
     }
     pub(crate) fn with_absolute_recovery(mut self,count:&'a std::cell::Cell<usize>)->Self {
         self.absolute_recovery_count=Some(count);
+        self.verify_recovered_increment=false;
+        self
+    }
+    /// Enable only for the configured OP-initialized linear RC topology.
+    /// A retry must satisfy the original equations AND reconstructed increments.
+    pub(crate) fn with_rc_absolute_recovery(mut self,count:&'a std::cell::Cell<usize>)->Self {
+        self.absolute_recovery_count=Some(count);
+        self.verify_recovered_increment=true;
         self
     }
     pub fn advance(&mut self, old: &[f64], h: f64, rhs: RhsPair<'_>) -> SimResult<Vec<f64>> {
@@ -76,6 +87,7 @@ impl<'a> Stepper<'a> {
         let b = &increment;
         let recovery_count=self.absolute_recovery_count;
         let recovery_solver=self.solver;
+        let verify_recovered_increment=self.verify_recovered_increment;
         let finish=|delta:Vec<f64>|->SimResult<(Vec<f64>,f64)>{
             verify_csc_solution(matrix,b,&delta)?;
             let values:Vec<_>=if use_increment{old.iter().zip(delta).map(|(before,change)|before+change).collect()}else{delta};
@@ -88,8 +100,20 @@ impl<'a> Stepper<'a> {
                     // provider. Corrupt increments fail the preceding guard;
                     // every original row and the independent physics still apply.
                     let count=recovery_count.unwrap();count.set(count.get()+1);
-                    tracing::debug!(step_s=h,reason=%original_error,"line_absolute_equation_recovery");
-                    solve_csc_verified(matrix,&system.rhs,recovery_solver)
+                    if verify_recovered_increment {
+                        tracing::debug!(step_s=h,reason=%original_error,"linear_rc_absolute_equation_recovery");
+                    } else {
+                        tracing::debug!(step_s=h,reason=%original_error,"line_absolute_equation_recovery");
+                    }
+                    let recovered=solve_csc_verified(matrix,&system.rhs,recovery_solver)?;
+                    if verify_recovered_increment {
+                        let change:Vec<_>=recovered.0.iter().zip(old).map(|(after,before)|after-before).collect();
+                        // An absolute row can have a much larger history scale
+                        // than its increment. Do not let that hide a bad retry.
+                        // Unrepresentable recovered increments refuse honestly.
+                        verify_csc_solution(matrix,b,&change)?;
+                    }
+                    Ok(recovered)
                 }
                 Err(error)=>Err(error),
             }
@@ -268,3 +292,37 @@ mod line_recovery_contracts {
   let actual=good.advance(&old,1e-6,RhsPair{previous:plan.rhs(),current:plan.rhs()}).unwrap();
   assert_eq!(count.get(),1);assert!(actual[0]>0.);assert!((actual[0]-tiny).abs()<=tiny*1e-10);
  }}
+
+#[cfg(test)]
+mod rc_recovery_increment_contract {
+    use super::*;
+    use std::sync::atomic::{AtomicBool,AtomicUsize,Ordering};
+    struct PlausibleAbsolute {calls:AtomicUsize,absolute_passed:AtomicBool}
+    impl LinearSolver for PlausibleAbsolute {
+        fn name(&self)->&'static str {"absolute_passes_increment_fails"}
+        fn solve(&self,a:&crate::linalg::Matrix,b:&[f64])->SimResult<Vec<f64>> {
+            let mut x=crate::backend::DenseLu.solve(a,b)?;
+            if self.calls.fetch_add(1,Ordering::Relaxed)==1 {
+                // This perturbation satisfies the history-scaled absolute
+                // backward-error bound but violates the smaller increment
+                // equation. A valid original-row check cannot replace both.
+                x[1]+=1e-13;x[2]+=1e-13;
+                crate::dc::verify_solution(a,b,&x)?;
+                self.absolute_passed.store(true,Ordering::Relaxed);
+            }
+            Ok(x)
+        }
+    }
+    #[test]
+    fn rc_retry_cannot_hide_a_bad_increment_behind_large_absolute_history() {
+        let tiny=-2.4492935982947064e-16;
+        let plan=crate::compile::compile(&crate::netlist::parse(&format!("title: recovered increment\nV1 in 0 {tiny:.17e}\nR1 in out 1\nC1 out 0 1\n.end\n")).unwrap()).unwrap();
+        let old_v=-0.004429928335524895;let old=[old_v,old_v,0.];
+        let solver=PlausibleAbsolute{calls:AtomicUsize::new(0),absolute_passed:AtomicBool::new(false)};
+        let attempts=std::cell::Cell::new(0);
+        let mut stepper=Stepper::new(&plan,&solver,Method::BackwardEuler).with_rc_absolute_recovery(&attempts);
+        assert!(stepper.advance(&old,0.0007050472981602329,RhsPair{previous:plan.rhs(),current:plan.rhs()}).is_err());
+        assert!(solver.absolute_passed.load(Ordering::Relaxed));
+        assert_eq!(solver.calls.load(Ordering::Relaxed),2);assert_eq!(attempts.get(),1);
+    }
+}

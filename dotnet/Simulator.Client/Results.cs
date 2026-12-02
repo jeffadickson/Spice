@@ -52,6 +52,8 @@ public sealed record IntegrationInfo(string Method, string Initialization, int A
     public bool? MemorylessInterpolationControl {get;init;}
     /// <summary>Whether the bounded OP-initialized, resistively grounded RC solved-midpoint output estimate was active; absent on older engines.</summary>
     public bool? LinearRcInterpolationControl {get;init;}
+    /// <summary>Extra same-provider original-equation RC solve attempts, including rejected trials; omitted/older evidence stays unknown.</summary>
+    public int? LinearRcAbsoluteRecoveries {get;init;}
     /// <summary>Effective relative step-Newton bound, independently of integration-error control.</summary>
     public double? EffectiveRelativeTolerance {get;init;}
     /// <summary>Effective strict raw infinity-residual bound, absent when not requested or from older engines.</summary>

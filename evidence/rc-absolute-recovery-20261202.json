@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "scope": "Primary verified-increment reconstruction recovery only; standalone Sine output-resolution work remains separate",
+  "base_revision_at_handoff": "dfe7012ff66381d30d83bdd7b5ddc1c8296fba43",
+  "working_tree_source_hashes": [
+    {
+      "path": "src/configured.rs",
+      "sha256": "6b91af4c16b63f7b8239f6f164d571a471abb26d4094eb515bcf6818a228d57c"
+    },
+    {
+      "path": "src/integrator.rs",
+      "sha256": "2d1ae9951aa2f66e252d2e2927e207594c1a4deff6ded5a25da6ef56232a2f35"
+    },
+    {
+      "path": "tests/rc_absolute_recovery.rs",
+      "sha256": "d549abc4bf0dfa8529562d02cafd6da95c682a09218417bef3d5238e2424faf2"
+    },
+    {
+      "path": "dotnet/Simulator.Client/Results.cs",
+      "sha256": "4630314fe4e6ed00e037e0dcfe60ff2a2de1a571f811e1fa83c1533e9e60dd0e"
+    },
+    {
+      "path": "dotnet/Simulator.Client.Tests/IntegrationMetadataCompatibility.cs",
+      "sha256": "a9d6ce3b85927660d592b7488fe7a86caacff94c682a9c4318dd93282a550b98"
+    },
+    {
+      "path": "docs/rc-absolute-recovery.sdoc",
+      "sha256": "6e5ef635241a5ebdf8084b965ee7c4dfa63cfe1fa116ac5cc22df81be534d318"
+    },
+    {
+      "path": "docs/rc-absolute-recovery.md",
+      "sha256": "c05bc240e9876c26094022d6d6df8ec7b6a2c398fe62b53c1d03a04e3ce9436f"
+    }
+  ],
+  "raw_root": "E:\\Artifacts\\Spice-rc-absolute-recovery-20261202T155842Z",
+  "requirement": "REQ-TRANSIENT-RC-ABSOLUTE-RECOVERY-001",
+  "causal_evidence": {
+    "red_result": "1 failed: numerical_failure sparse real residual failed, before implementation",
+    "old_source_v": -0.004429928335524895,
+    "bad_reconstruction_v": -2.445960101127298E-16,
+    "root": "E:/Artifacts/Spice-zero-bias-rc-diagnostic-20261202T153644Z",
+    "required_source_v": -2.4492935982947064E-16,
+    "verified_increment_v": 0.00442992833552465,
+    "manifest_sha256": "ba1b946961a8ca6669b78399fd1ac47bf07eb454be52648e5f1860b59edee08f",
+    "componentwise_error": 0.0006809651495288193,
+    "same_provider_absolute_backward_error": 0,
+    "unchanged_guard": 1E-10,
+    "red_log": "red.log"
+  },
+  "final_engine": {
+    "prior_test_linked_binary_sha256": "8d411ea44491bcf083fc02c1a681c91b03f5a171e9e4a03f199e66b48bec4123",
+    "limit": "Final normal-build binary separately replays all8archived cases, full101client suite and one-step CLI on LU/Faer/Intel; source arithmetic unchanged",
+    "build_log": "engine-final-build.log",
+    "sha256": "ce5eb7ff0d9524b51ca4cd020fd07498afb1c7cb60c0e8234f9d6d32ac8ba2b7",
+    "path": "E:\\Artifacts\\Spice-rc-absolute-recovery-20261202T155842Z/engine-final/circuit-simulator.exe"
+  },
+  "tests": {
+    "client_full": {
+      "log": "client-full-final.log",
+      "passed": 101,
+      "failed": 0,
+      "skipped": 0
+    },
+    "qualified_feature_recovery_target": {
+      "ignored": 0,
+      "actual_hardware_tests": 1,
+      "log": "intel-qualified.log",
+      "passed": 7,
+      "cpu_tests_repeated": 6,
+      "seconds": 3.27,
+      "failed": 0
+    },
+    "default_library": {
+      "passed": 73,
+      "ignored": 2,
+      "log": "green-expanded-qualified.log",
+      "features": "default, not intel-opencl"
+    },
+    "preserved_rc_output_resolution": 6,
+    "adversarial": "Corrupt initial increment fails before retry; corrupt retry fails original rows; original-row-valid but increment-invalid candidate fails; external provider call counts include retries across rejected trials",
+    "one_step_cli": "one-step-final/summary.json: all3providers complete, tiny nonzero source preserved,1extraRCsolve and3totalprovider solves",
+    "preserved_trapezoidal_startup": 8,
+    "default_recovery_target": {
+      "log": "green-counts.log",
+      "passed": 6,
+      "property_cases": 32,
+      "property_seed": "20261202982",
+      "property_scope": "signed crossings1..4 and source amplitude powers2^(-12)..2^12",
+      "failed": 0
+    },
+    "client_metadata_subset": {
+      "passed": 3,
+      "of_full_client_count": 101,
+      "log": "client-metadata.log"
+    }
+  },
+  "intel": {
+    "routine_exit": 0,
+    "routine_gate": "Spice-intel-circuit-tests-d1f6a769a3b54da888439e3379896916/summary.json",
+    "provider": "E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll",
+    "scope": "One actual GPU recovery fixture plus bounded routine numerical/provider/lifecycle gates; no long original-deck Intel qualification",
+    "native_cpu_fallback": false,
+    "low_level_exit": 0,
+    "low_level_probe": "Spice-parallel-Intel-72757fcfa28348669e9f74cf37721b80/intel-opencl.json",
+    "provider_sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602",
+    "driver": "31.0.101.2141",
+    "native_device_report": "intel-device.json",
+    "device": "Intel(R) UHD Graphics 630"
+  },
+  "coverage": {
+    "branches": null,
+    "named_test": "rc_absolute_recovery",
+    "branch_limit": "Stable Rust branch coverage not measured",
+    "comparison_limit": "Not compared with earlier metrics from different test scopes",
+    "files": [
+      {
+        "lines": {
+          "count": 531,
+          "covered": 314,
+          "percent": 59.133709981167605
+        },
+        "file": "src/configured.rs",
+        "sha256": "6b91af4c16b63f7b8239f6f164d571a471abb26d4094eb515bcf6818a228d57c"
+      },
+      {
+        "lines": {
+          "count": 118,
+          "covered": 94,
+          "percent": 79.66101694915254
+        },
+        "file": "src/integrator.rs",
+        "sha256": "2d1ae9951aa2f66e252d2e2927e207594c1a4deff6ded5a25da6ef56232a2f35"
+      }
+    ],
+    "source_limit": "Canonical compiled-file metrics for this named test only; vendor/test/main excluded. Private cfg(test) adversarial unit ran separately, not in this instrumented library",
+    "features": [],
+    "client_record": {
+      "limit": "Three metadata serializer tests; no nonzero branch denominator",
+      "covered_lines": 11,
+      "total_lines": 11,
+      "conditional_branch_lines": 0,
+      "name": "IntegrationInfo"
+    },
+    "rust_tool": "Rust1.99.1 owned-library instrument-coverage + matching LLVM"
+  },
+  "mutation": {
+    "log": "mutation-run.log",
+    "tool": "cargo-mutants27.1.0",
+    "baseline_build_seconds": 19,
+    "scope": "Disable recovery match guard; corrupt attempt counter addition; corrupt recovered-state-minus-old arithmetic. Required newRC test failures inspected in all5logs",
+    "unviable": 0,
+    "target": "E:/Artifacts/Spice-expression-next-20261201T034456Z/mutation-target",
+    "source_snapshot": "mutation-source",
+    "elapsed": "2minutes reported by native tool",
+    "limit": "Five selected candidates, not whole-controller mutation coverage. No mutable algorithm in new .NET init-only property; generated serializer not mutation-scored",
+    "baseline_test_seconds": 7,
+    "missed": 0,
+    "selected": 5,
+    "caught": 5,
+    "baseline": "6 recovery tests passed"
+  },
+  "native_regression": {
+    "cpu_backends": [
+      "lu",
+      "faer"
+    ],
+    "source_fixture": "E:/Artifacts/Spice-sine-zero-dc-diagnostic-20261202",
+    "reference_grid": {
+      "mapped_signals": 3,
+      "voltage_max_absolute_error_v": 2.216712379261311E-12,
+      "runs": 4,
+      "rc_extra_solves": 1,
+      "agreed": true,
+      "gaps": 0,
+      "excluded_startup_samples": 0,
+      "current_max_absolute_error_a": 2.216712409333979E-12,
+      "checks_per_run": 3036,
+      "native_points": 1012
+    },
+    "aliases": [
+      "SIN",
+      "SINE"
+    ],
+    "summary": "zero-dc-replays-final/summary.json",
+    "limits": "Reference-grid physics replay is diagnostic, not ordinary adaptive/output agreement. No original-corpus gains from these authored requests.",
+    "executed": 8,
+    "helper": "replay-helper/Program.cs plusReplay.csproj retained E-only exploratory glue; production public parser/client/comparison reused",
+    "normal_requested": {
+      "voltage_failed_coordinates": 0,
+      "agreed": false,
+      "current_max_absolute_error_a": 9.928014464977153E-07,
+      "retained_samples": 2023,
+      "failed_current_coordinates_per_run": 2,
+      "rc_extra_solves": 2,
+      "runs": 4,
+      "complete": true
+    }
+  },
+  "review": {
+    "sha256": "a5b5c862ccd5cff811b108a5ba5b9c8a5417b5c22378c67fe3cfc6f136a3b3cd",
+    "scope": "Independent agent source-only review, no reviewer builds",
+    "report": "E:/Artifacts/Spice-rc-absolute-independent-review-20261202/review.md",
+    "important_findings": 0,
+    "reviewed_hash_inventory": "E:/Artifacts/Spice-rc-absolute-independent-review-20261202/reviewed-hashes.json",
+    "production_hashes_match": true
+  },
+  "count_contract": "RC extra attempt cell added once to nominal ordinary Stepper counts; LTRA topology never usesRCcell and continues counting retries through existing trial_provider wrapper",
+  "commands": {
+    "environment": "TEMP/TMP=E:\\Artifacts\\Spice-rc-absolute-recovery-20261202T155842Z; SPICE_INTEL_HOST=trusted path above for Intel commands; outputs E only; no ordinary RAM caps",
+    "engine": "cargo build --features intel-opencl -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "replay": "dotnet <raw_root>/managed/bin/Replay/debug/Replay.dll <raw_root>/engine-final/circuit-simulator.exe E:/Artifacts/Spice-sine-zero-dc-diagnostic-20261202 <raw_root>/zero-dc-replays-final",
+    "mutation": "cargo-mutants.exe mutants --in-place --dir <raw_root>/mutation-source --file src/integrator.rs --re \"src/integrator.rs:(96:40:.*with false|102:76:|110:96:)\" --profile mutants --timeout 60 --cargo-arg=--test --cargo-arg=rc_absolute_recovery --output <raw_root>/mutation-results; owned package cleaned in mutant target first",
+    "client": "dotnet test dotnet/Simulator.Client.Tests/Simulator.Client.Tests.csproj --no-build --artifacts-path <raw_root>/managed; SPICE_TEST_EXECUTABLE=<raw_root>/engine-final/circuit-simulator.exe; SPICE_TEST_ROOT=checkout; relocated fixture explicitly copied from same build into test/fixture",
+    "working_directory": "J:/dev/spice-deck-next",
+    "library_and_profiles": "cargo test --lib --test rc_absolute_recovery --test rc_output_resolution --test linear_trapezoidal_startup -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "qualified_intel": "cargo test --features intel-opencl --test rc_absolute_recovery -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target -- --include-ignored --test-threads=1 --nocapture",
+    "default_recovery": "cargo test --test rc_absolute_recovery -j 2 --target-dir E:/Artifacts/Spice-expression-next-20261201T034456Z/target",
+    "coverage": "scripts/Measure-RustIntegrationCoverage.ps1 -Repository J:/dev/spice-deck-next -TargetDirectory E:/Artifacts/Spice-expression-next-20261201T034456Z/target -Output <raw_root>/coverage -Test rc_absolute_recovery"
+  },
+  "followup": "Known runtime Sine whole-cycle and RC/memoryless T/8 inflection counterexamples remain OPEN; no period or quarter-probe implementation in this slice",
+  "fuzz_limit": "No broad fuzz campaign;32fixed-seed power/phase properties plus named malformed-provider/adversarial tests",
+  "strictdoc": {
+    "report": "requirements-final.json",
+    "status": "passed",
+    "tool": "StrictDoc0.30.4 actual parser",
+    "documents": 193,
+    "unique_ids": 812,
+    "parent_relations": 464
+  },
+  "sphinx": {
+    "report": "sphinx-final/verification.json",
+    "status": "built_with_warnings_as_errors",
+    "tool": "Sphinx9.1.0/Python3.13.15",
+    "xml_members": 674,
+    "scope": "Fresh compiled client and current frontend XML, including newRC counter and explicit source-dialect APIs"
+  },
+  "original_agreement_delta": 0,
+  "historical_original_rc_intel_limit": "Only ordinary30s timeout recorded;120s diagnostic NOT RUN",
+  "tools": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "dotnet": "10.0.404",
+    "coverlet": "10.1.0",
+    "proptest": "1.9.0",
+    "antlr": "4.13.1 pinned generator"
+  }
+}

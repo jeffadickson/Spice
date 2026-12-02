@@ -16,12 +16,13 @@ public sealed class IntegrationMetadataCompatibility
     public void NewOptionalEvidenceSurvivesThePublicSerializer()
     {
         var original=new IntegrationInfo("backward_euler","operating_point",1,0,1,0,3,0,0)
-            {EffectiveVoltageAbsoluteTolerance=1e-12,EffectiveRelativeTolerance=1e-12,MemorylessInterpolationControl=true,LinearRcInterpolationControl=true};
+            {EffectiveVoltageAbsoluteTolerance=1e-12,EffectiveRelativeTolerance=1e-12,MemorylessInterpolationControl=true,LinearRcInterpolationControl=true,LinearRcAbsoluteRecoveries=2};
         var copy=JsonSerializer.Deserialize<IntegrationInfo>(JsonSerializer.Serialize(original,WireFormat.Options),WireFormat.Options)!;
         Assert.Equal(1e-12,copy.EffectiveVoltageAbsoluteTolerance);
         Assert.Equal(1e-12,copy.EffectiveRelativeTolerance);
         Assert.True(copy.MemorylessInterpolationControl);
         Assert.True(copy.LinearRcInterpolationControl);
+        Assert.Equal(2,copy.LinearRcAbsoluteRecoveries);
     }
 
     [Fact]
@@ -32,5 +33,6 @@ public sealed class IntegrationMetadataCompatibility
         Assert.Null(old.EffectiveRelativeTolerance);
         Assert.Null(old.MemorylessInterpolationControl);
         Assert.Null(old.LinearRcInterpolationControl);
+        Assert.Null(old.LinearRcAbsoluteRecoveries);
     }
 }
