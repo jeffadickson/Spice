@@ -20,4 +20,9 @@ COMMENT: >>>
 Implementation: src/configured.rs. Verification: tests/meyer_trapezoidal.rs,
 docs/source-corner-restart.md and evidence/source-corner-restart.json.
 NUM-DISCONTINUOUS-CURRENT-OUTPUT-001 remains independently open.
+The proposal cap is not a lower bound on published step spacing: ordinary LTE
+may independently refine linear or zero-intrinsic profiles. Positive and negative
+exclusion witnesses observe the existing source_corner_restart_step_limited
+event through a local scoped test subscriber, alongside analytical current and
+physical-audit checks. No global subscriber or runtime-policy change is needed.
 <<<

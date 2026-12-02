@@ -4,6 +4,41 @@ use circuit_simulator::{circuit::{Circuit,Element},compile::compile,ids::NodeId,
     audit::{self,AuditOptions,CheckStatus},configured::{TransientConfig,Method},
     sources::SourceOverride,waveform::{Point,Waveform},transient::Sample};
 
+/// Observe the existing proposal-policy event with a thread-local subscriber.
+/// Accepted steps may be shorter for ordinary LTE, so they cannot prove that
+/// the intrinsic-Meyer-specific proposal cap was (or was not) applied.
+fn run_with_restart_events(request:&circuit_simulator::api::Request)
+    ->(circuit_simulator::api::Manifest,Vec<(f64,f64)>) {
+ use std::sync::{Arc,Mutex};
+ use tracing_subscriber::{layer::{Context,SubscriberExt},Layer};
+ struct Capture(Arc<Mutex<Vec<(f64,f64)>>>);
+ impl<S:tracing::Subscriber> Layer<S> for Capture {
+  fn on_event(&self,event:&tracing::Event<'_>,_:Context<'_,S>) {
+   if event.metadata().target()!="circuit_simulator::configured" {return;}
+   #[derive(Default)]
+   struct Fields {message:bool,time:Option<f64>,step:Option<f64>}
+   impl tracing::field::Visit for Fields {
+    fn record_debug(&mut self,field:&tracing::field::Field,value:&dyn std::fmt::Debug) {
+     if field.name()=="message" {self.message=format!("{value:?}").trim_matches('"')=="source_corner_restart_step_limited";}
+    }
+    fn record_str(&mut self,field:&tracing::field::Field,value:&str) {
+     if field.name()=="message" {self.message=value=="source_corner_restart_step_limited";}
+    }
+    fn record_f64(&mut self,field:&tracing::field::Field,value:f64) {
+     match field.name() {"time_s"=>self.time=Some(value),"next_step_s"=>self.step=Some(value),_=>{}}
+    }
+   }
+   let mut fields=Fields::default();event.record(&mut fields);
+   if fields.message {self.0.lock().unwrap().push((fields.time.expect("restart event time"),fields.step.expect("restart proposal")));}
+  }
+ }
+ let events=Arc::new(Mutex::new(Vec::new()));
+ let subscriber=tracing_subscriber::registry().with(Capture(events.clone()));
+ let result=tracing::subscriber::with_default(subscriber,||circuit_simulator::api::run(request)).unwrap();
+ let recorded=events.lock().unwrap().clone();
+ (result,recorded)
+}
+
 fn witness(pmos:bool)->(Circuit,Vec<f64>,Vec<f64>,TransientConfig,f64) {
     let sign=if pmos{-1.}else{1.};let cox=0.125;let h=0.5;
     let old=[1.125,-2.375,0.125,0.125].map(|v|sign*v);
@@ -168,8 +203,9 @@ fn corner_request(backend:&str,method:Method)->circuit_simulator::api::Request {
 #[test]
 fn adaptive_trap_resolves_current_immediately_after_a_source_slope_corner() {
  for backend in ["lu","faer"] {
-  let result=circuit_simulator::api::run(&corner_request(backend,Method::Trapezoidal)).unwrap();
+  let (result,events)=run_with_restart_events(&corner_request(backend,Method::Trapezoidal));
   assert!(result.complete&&!result.consistency.has_failures());
+  assert!(events.iter().any(|(time,step)|*time==1e-9&&step.is_finite()&&*step>0.),"Intrinsic storage must exercise the observed proposal cap");
   for (t,expected) in [(0.99e-9,0.),(1.01e-9,-0.0005),(2e-9,-0.0005),(3.01e-9,0.)] {
    let pair=result.samples.windows(2).find(|pair|pair[0].time_s<=t&&t<=pair[1].time_s).unwrap();
    let ratio=(t-pair[0].time_s)/(pair[1].time_s-pair[0].time_s);
@@ -269,8 +305,7 @@ fn restart_cap_excludes_linear_and_zero_intrinsic_charge_profiles() {
    request.circuit.elements.push(cap);
   } else {request.circuit.elements[0]=cap;}
   if let Analysis::TransientConfigured{options}=&mut request.analysis {options.linear_trapezoidal_restarts=true;}
-  let result=circuit_simulator::api::run(&request).unwrap();assert!(!result.consistency.has_failures());
-  let first=result.samples.iter().find(|s|s.time_s>1e-9).unwrap();
-  assert!(first.time_s-1e-9>=0.25e-9);
+  let (result,events)=run_with_restart_events(&request);assert!(!result.consistency.has_failures());
+  assert!(events.is_empty(),"The intrinsic-Meyer cap must exclude linear and zero-intrinsic storage");
  }
 }
