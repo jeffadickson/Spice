@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Cameo.Fst;
+using Spice.Ir;
 using Spice.Sdk;
 
 namespace Spice.App;
@@ -141,6 +142,98 @@ public static class WaveformExportAndWcp
         }
 
         writer.Close();
+    }
+
+    /// <summary>
+    /// Imports a binary FST waveform file (written by Spice V2, Verilator, GTKWave, Icarus, or Cameo)
+    /// into a <see cref="WaveformDataset"/> using <see cref="FstReader"/>, converting both 64-bit
+    /// real channels and 1-bit/multi-bit digital channels onto a unified sorted time axis.
+    /// </summary>
+    public static WaveformDataset ImportFstBytes(byte[] fstBytes, string caseId = "imported_fst")
+    {
+        ArgumentNullException.ThrowIfNull(fstBytes);
+        if (fstBytes.Length < 9)
+            throw new FormatException("FST payload is too short.");
+
+        using var ms = new MemoryStream(fstBytes, writable: false);
+        using var reader = new FstReader(ms);
+        double tsSec = Math.Pow(10.0, reader.TimescaleExponent);
+
+        var selectedSignals = reader.Signals.Where(s => !s.IsString).ToArray();
+        if (selectedSignals.Length == 0)
+            throw new FormatException("FST file contains no numeric or bit-vector signals.");
+
+        var handles = selectedSignals.Select(s => s.Handle).Distinct().ToArray();
+        var traces = reader.Read(handles);
+
+        // Build unified sorted timestamp grid across all signals.
+        var timeSet = new SortedSet<ulong>();
+        foreach (var tr in traces.Values)
+        {
+            foreach (ulong t in tr.Times) timeSet.Add(t);
+        }
+        if (timeSet.Count == 0)
+            throw new FormatException("FST file contains no timestamped value changes.");
+
+        var ticks = timeSet.ToArray();
+        var axis = new double[ticks.Length];
+        for (int i = 0; i < ticks.Length; ++i) axis[i] = ticks[i] * tsSec;
+
+        var series = new Dictionary<string, IReadOnlyList<double>>(StringComparer.OrdinalIgnoreCase);
+        var descriptors = new List<SignalDescriptor>(selectedSignals.Length);
+
+        foreach (var sig in selectedSignals)
+        {
+            var tr = traces[sig.Handle];
+            var vals = new double[ticks.Length];
+            int idx = 0;
+            double cur = 0.0;
+            for (int i = 0; i < ticks.Length; ++i)
+            {
+                ulong tk = ticks[i];
+                while (idx < tr.Times.Count && tr.Times[idx] <= tk)
+                {
+                    if (sig.IsReal)
+                    {
+                        cur = idx < tr.Reals.Count ? tr.Reals[idx] : cur;
+                    }
+                    else if (idx < tr.Values.Count)
+                    {
+                        cur = DecodeFstBits(tr.Values[idx]);
+                    }
+                    idx++;
+                }
+                vals[i] = cur;
+            }
+            series[sig.Name] = vals;
+            descriptors.Add(new SignalDescriptor(sig.Name, sig.IsReal ? "real" : "digital", "", false));
+        }
+
+        var manifest = new ResultManifestIr(
+            caseId, "import_fst", RunTerminalStatus.Succeeded, true, descriptors,
+            RealData: new RealSeriesIr("time", "s", axis, series));
+        return WaveformDataset.FromManifest(manifest);
+    }
+
+    private static double DecodeFstBits(byte[] bits)
+    {
+        if (bits.Length == 0) return 0.0;
+        if (bits.Length == 1)
+        {
+            return bits[0] switch
+            {
+                (byte)'1' => 1.0,
+                (byte)'0' => 0.0,
+                _ => 0.5
+            };
+        }
+        double acc = 0.0;
+        foreach (byte b in bits)
+        {
+            acc *= 2.0;
+            if (b == (byte)'1') acc += 1.0;
+        }
+        return acc;
     }
 
     private static string SanitizeFstName(string name)

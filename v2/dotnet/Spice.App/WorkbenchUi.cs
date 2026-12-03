@@ -489,11 +489,21 @@ public static class WorkbenchUi
                   <button id="btn-bode-toggle" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle 20*log10 dB scale">dB: Off</button>
                   <button id="btn-schem-phase" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle Bode Phase pane">Phase</button>
                   <button id="btn-schem-fft" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compute FFT Spectrum &amp; THD%">FFT</button>
-                  <button id="btn-schem-eye" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Fold transient waveform into Eye Diagram">Eye</button>
+                  <button id="btn-schem-eye" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Fold transient waveform into GPU Phosphor Eye Diagram">Eye</button>
                   <button id="btn-schem-logic" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Show synchronized digital/mixed-signal logic strip">Logic</button>
+                  <button id="btn-schem-timing" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Automated .MEAS Rise/Fall/Slew/Overshoot/Settling/Period/PropDelay">Timing</button>
+                  <button id="btn-schem-pin" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Pin current run as Golden Reference for diff overlay">Pin Ref</button>
+                  <button id="btn-schem-diff" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compare active waveform against pinned Golden Reference with tolerance mask">Diff</button>
+                  <button id="btn-schem-live" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Start Live Streaming Oscilloscope from C++26 transient solver">Live</button>
                   <button id="btn-schem-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Add synchronized split pane">+ Pane</button>
                   <button id="btn-schem-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Reset X zoom to full sweep (double-click)">Fit</button>
                   <button id="btn-schem-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Clear cursors A &amp; B">Clr A/B</button>
+                  <button id="btn-schem-import" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Import external .fst, .vcd, .csv, or SPICE .raw waveform">Import</button>
+                  <input id="file-schem-import" type="file" accept=".fst,.vcd,.csv,.raw" style="display:none" />
+                  <button id="btn-schem-save-view" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Save .spicewave.json workspace view">Save</button>
+                  <button id="btn-schem-load-view" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Load .spicewave.json workspace view">Load</button>
+                  <input id="file-schem-view" type="file" accept=".json,.spicewave.json" style="display:none" />
+                  <button id="btn-schem-png" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export plot snapshot as PNG">PNG</button>
                   <button id="btn-schem-fst" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export compressed FST waveform (Surfer/GTKWave)">FST</button>
                   <button id="btn-schem-vcd" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export IEEE 1364 VCD waveform">VCD</button>
                   <button id="btn-csv-wave" class="icon-btn" style="padding:2px 6px;font-size:10.5px">CSV</button>
@@ -786,11 +796,21 @@ n_emission=1.85</textarea>
               <button id="btn-deck-phase" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Phase</button>
               <button id="btn-deck-smith" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle Smith Chart for complex S-parameters">Smith</button>
               <button id="btn-deck-fft" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compute FFT Spectrum &amp; THD%">FFT</button>
-              <button id="btn-deck-eye" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Fold transient waveform into Eye Diagram">Eye</button>
+              <button id="btn-deck-eye" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Fold transient waveform into GPU Phosphor Eye Diagram">Eye</button>
               <button id="btn-deck-logic" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Show synchronized digital/mixed-signal logic strip">Logic</button>
+              <button id="btn-deck-timing" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Automated .MEAS Rise/Fall/Slew/Overshoot/Settling/Period/PropDelay">Timing</button>
+              <button id="btn-deck-pin" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Pin current run as Golden Reference for diff overlay">Pin Ref</button>
+              <button id="btn-deck-diff" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compare active waveform against pinned Golden Reference with tolerance mask">Diff</button>
+              <button id="btn-deck-live" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Start Live Streaming Oscilloscope from C++26 transient solver">Live</button>
               <button id="btn-deck-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px">+ Pane</button>
               <button id="btn-deck-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Fit</button>
               <button id="btn-deck-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Clr A/B</button>
+              <button id="btn-deck-import" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Import external .fst, .vcd, .csv, or SPICE .raw waveform">Import</button>
+              <input id="file-deck-import" type="file" accept=".fst,.vcd,.csv,.raw" style="display:none" />
+              <button id="btn-deck-save-view" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Save .spicewave.json workspace view">Save</button>
+              <button id="btn-deck-load-view" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Load .spicewave.json workspace view">Load</button>
+              <input id="file-deck-view" type="file" accept=".json,.spicewave.json" style="display:none" />
+              <button id="btn-deck-png" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export plot snapshot as PNG">PNG</button>
               <button id="btn-deck-fst" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export compressed FST waveform (Surfer/GTKWave)">FST</button>
               <button id="btn-deck-vcd" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export IEEE 1364 VCD waveform">VCD</button>
               <button id="btn-deck-surfer" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export FST and send WCP load command to external Surfer viewer">Surfer</button>
@@ -826,6 +846,7 @@ n_emission=1.85</textarea>
             <label>R2 Corners: <input id="camp-r2" value="500,1000,2000,4000,9000" size="24" /></label>
             <button id="camp-run" class="icon-btn sim-btn">&#9654; Run OP Sweep</button>
             <button id="camp-run-env" class="icon-btn primary" title="Run parallel transient RC corners with Min/Max/±3σ shaded envelope">&#9654; Corner Envelope (±3σ)</button>
+            <button id="camp-run-mc" class="icon-btn" title="Run parallel Gaussian Monte Carlo campaign with Yield% and Cp/Cpk Histogram">&#9654; MC Histogram &amp; Cpk</button>
           </div>
           <table id="camp-table">
             <thead><tr><th>Case</th><th>R2 (Ohm)</th><th>Status</th><th>V(out) (V)</th></tr></thead>
@@ -2249,6 +2270,78 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         ctx2d.drawImage(this.canvas, 0, 0, W, H);
         return true;
       }
+      renderBandsTo2d(ctx2d, W, H, pad, pw, ph, minX, maxX, minY, maxY, bands) {
+        if (!this.available || !this.gl || !bands || bands.length === 0) return false;
+        const gl = this.gl;
+        if (this.canvas.width !== W || this.canvas.height !== H) {
+          this.canvas.width = W;
+          this.canvas.height = H;
+        }
+        gl.viewport(0, 0, W, H);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(Math.floor(pad.l), Math.floor(H - pad.t - ph), Math.ceil(pw), Math.ceil(ph));
+        gl.useProgram(this.program);
+        gl.uniform2f(this.locMin, minX, minY);
+        gl.uniform2f(this.locMax, maxX, maxY);
+        gl.uniform4f(this.locPlot, pad.l, pad.t, pw, ph);
+        gl.uniform2f(this.locSize, W, H);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+        gl.enableVertexAttribArray(this.locPos);
+        gl.vertexAttribPointer(this.locPos, 2, gl.FLOAT, false, 0, 0);
+
+        for (const band of bands) {
+          if (!band.verts || band.verts.length < 8) continue;
+          const rgba = WebGl2TraceEngine.parseHexRgba(band.color, band.alpha ?? 0.16);
+          gl.uniform4f(this.locColor, rgba[0], rgba[1], rgba[2], rgba[3]);
+          gl.bufferData(gl.ARRAY_BUFFER, band.verts, gl.STREAM_DRAW);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, band.verts.length >> 1);
+        }
+        gl.disable(gl.SCISSOR_TEST);
+        ctx2d.drawImage(this.canvas, 0, 0, W, H);
+        return true;
+      }
+      renderEyePersistenceTo2d(ctx2d, W, H, pad, pw, ph, minX, maxX, minY, maxY, traces) {
+        if (!this.available || !this.gl || !traces || traces.length === 0) return false;
+        const gl = this.gl;
+        if (this.canvas.width !== W || this.canvas.height !== H) {
+          this.canvas.width = W;
+          this.canvas.height = H;
+        }
+        gl.viewport(0, 0, W, H);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND);
+        // Additive phosphor persistence accumulation: overlapping eye crossings glow brighter like a DPO scope.
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(Math.floor(pad.l), Math.floor(H - pad.t - ph), Math.ceil(pw), Math.ceil(ph));
+        gl.useProgram(this.program);
+        gl.uniform2f(this.locMin, minX, minY);
+        gl.uniform2f(this.locMax, maxX, maxY);
+        gl.uniform4f(this.locPlot, pad.l, pad.t, pw, ph);
+        gl.uniform2f(this.locSize, W, H);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+        gl.enableVertexAttribArray(this.locPos);
+        gl.vertexAttribPointer(this.locPos, 2, gl.FLOAT, false, 0, 0);
+
+        const glowAlpha = Math.max(0.08, Math.min(0.32, 2.2 / Math.max(4, traces.length)));
+        for (const tr of traces) {
+          if (!tr.verts || tr.verts.length < 4) continue;
+          gl.uniform4f(this.locColor, 0.22, 0.85, 0.98, glowAlpha);
+          gl.bufferData(gl.ARRAY_BUFFER, tr.verts, gl.STREAM_DRAW);
+          gl.drawArrays(gl.LINE_STRIP, 0, tr.verts.length >> 1);
+        }
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.disable(gl.SCISSOR_TEST);
+        ctx2d.drawImage(this.canvas, 0, 0, W, H);
+        return true;
+      }
     }
     const sharedGpuEngine = new WebGl2TraceEngine();
 
@@ -2284,8 +2377,14 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         this.fftData = null;
         this.eyeMode = false;
         this.eyeData = null;
+        this.eyePersistence = true;
         this.digitalMode = false;
         this.digitalData = null;
+        this.timingData = null;
+        this.pinnedRefDatasetId = null;
+        this.diffData = null;
+        this.liveStreamId = null;
+        this.liveTimer = null;
         this.envelope = null;
         this.extraPanes = [];
 
@@ -2305,6 +2404,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       }
 
       setDataset(data, opts = {}) {
+        if (!opts.keepLive && this.liveTimer) this.stopLiveScope();
         this.dataset = data;
         this.datasetId = data?.dataset_id || null;
         this.axis = data?.axis || [];
@@ -2321,6 +2421,8 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         this.fftMode = false; this.fftData = null;
         this.eyeMode = false; this.eyeData = null;
         this.digitalMode = false; this.digitalData = null;
+        this.timingData = null;
+        this.diffData = null;
         this.envelope = opts.envelope || null;
         this.mathExprs.clear();
         this.extraPanes = [];
@@ -2505,7 +2607,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         try {
           const resp = await fetch('/api/waveform/surfer-wcp', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ datasetId: this.datasetId, host: '127.0.0.1', port: 54321 })
+            body: JSON.stringify({ datasetId: this.datasetId, command: 'load', host: '127.0.0.1', port: 54321 })
           });
           const data = await resp.json();
           if (this.readoutEl) {
@@ -2515,6 +2617,207 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           }
         } catch (err) {
           if (this.readoutEl) this.readoutEl.textContent = `Surfer WCP error: ${err.message}`;
+        }
+      }
+
+      async computeTiming() {
+        if (!this.datasetId) return false;
+        const active = [...this.activeSignals].filter(s => this.series[s]);
+        const sig = active[0] || Object.keys(this.series)[0];
+        if (!sig) return false;
+        const refSig = active.length >= 2 ? active[1] : null;
+        try {
+          const resp = await fetch('/api/waveform/timing', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ datasetId: this.datasetId, signal: sig, referenceSignal: refSig, settlingBandPercent: 2.0 })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (this.readoutEl) this.readoutEl.textContent = `Timing error: ${data.error || resp.statusText}`;
+            return false;
+          }
+          this.timingData = data;
+          this.renderChipsAndBode();
+          return true;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Timing error: ${err.message}`;
+          return false;
+        }
+      }
+
+      pinReference() {
+        if (!this.datasetId) return false;
+        this.pinnedRefDatasetId = this.datasetId;
+        if (this.readoutEl) {
+          this.readoutEl.textContent = `Pinned Golden Reference: ${this.pinnedRefDatasetId} — run another simulation and click Diff to compare.`;
+        }
+        return true;
+      }
+
+      async toggleDiff() {
+        if (this.diffData) {
+          this.diffData = null;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return false;
+        }
+        if (!this.datasetId) return false;
+        const refId = this.pinnedRefDatasetId || this.datasetId;
+        const sig = [...this.activeSignals].find(s => this.series[s]) || Object.keys(this.series)[0];
+        if (!sig) return false;
+        try {
+          const resp = await fetch('/api/waveform/diff', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ referenceDatasetId: refId, currentDatasetId: this.datasetId, signal: sig, absTolerance: 1e-2, relTolerance: 0.02, maxPoints: 1024 })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (this.readoutEl) this.readoutEl.textContent = `Diff error: ${data.error || resp.statusText}`;
+            return false;
+          }
+          this.diffData = data;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return true;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Diff error: ${err.message}`;
+          return false;
+        }
+      }
+
+      async importWaveformFile(file) {
+        if (!file) return false;
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const fmt = ['fst', 'vcd', 'csv', 'raw'].includes(ext) ? ext : 'csv';
+        try {
+          let payload = { format: fmt, name: file.name };
+          if (fmt === 'fst') {
+            const buf = await file.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; ++i) bin += String.fromCharCode(bytes[i]);
+            payload.base64Bytes = btoa(bin);
+          } else {
+            payload.content = await file.text();
+          }
+          const resp = await fetch('/api/waveform/import', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (this.readoutEl) this.readoutEl.textContent = `Import error: ${data.error || resp.statusText}`;
+            return false;
+          }
+          this.setDataset(data, { logX: false, barMode: false, dbMode: false });
+          if (this.readoutEl) {
+            this.readoutEl.textContent = `Imported ${file.name} (${fmt.toUpperCase()}): ${Object.keys(data.series || {}).length} channels, ${data.sample_count} samples.`;
+          }
+          return true;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Import error: ${err.message}`;
+          return false;
+        }
+      }
+
+      saveWorkspaceView() {
+        const session = {
+          version: 1,
+          datasetId: this.datasetId,
+          activeSignals: [...this.activeSignals],
+          mathExpressions: [...this.mathExprs],
+          logX: this.logX,
+          dbMode: this.dbMode,
+          showPhase: this.showPhase,
+          smithMode: this.smithMode,
+          viewMinX: this.viewMinX,
+          viewMaxX: this.viewMaxX,
+          cursorAX: this.cursorAX,
+          cursorBX: this.cursorBX,
+          pinnedReferenceDatasetId: this.pinnedRefDatasetId
+        };
+        downloadText(`waveform_${this.datasetId || 'session'}.spicewave.json`, JSON.stringify(session, null, 2), 'application/json;charset=utf-8');
+      }
+
+      async loadWorkspaceView(file) {
+        if (!file) return;
+        try {
+          const s = JSON.parse(await file.text());
+          if (Array.isArray(s.activeSignals)) this.activeSignals = new Set(s.activeSignals.filter(k => this.series[k]));
+          if (typeof s.logX === 'boolean') this.logX = s.logX;
+          if (typeof s.dbMode === 'boolean') this.dbMode = s.dbMode;
+          if (typeof s.showPhase === 'boolean') this.showPhase = s.showPhase;
+          if (typeof s.smithMode === 'boolean') this.smithMode = s.smithMode;
+          if (s.viewMinX != null && s.viewMaxX != null) { this.viewMinX = s.viewMinX; this.viewMaxX = s.viewMaxX; }
+          this.cursorAX = s.cursorAX ?? null;
+          this.cursorBX = s.cursorBX ?? null;
+          if (s.pinnedReferenceDatasetId) this.pinnedRefDatasetId = s.pinnedReferenceDatasetId;
+          this.rebuildPanesDom();
+          this.renderAll();
+          if (this.readoutEl) this.readoutEl.textContent = `Restored workspace view from ${file.name}.`;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Load view error: ${err.message}`;
+        }
+      }
+
+      exportPng() {
+        if (!this.primaryCanvas) return;
+        const a = document.createElement('a');
+        a.href = this.primaryCanvas.toDataURL('image/png');
+        a.download = `spice_wave_${this.datasetId || 'plot'}.png`;
+        a.click();
+      }
+
+      stopLiveScope() {
+        if (this.liveTimer) { clearInterval(this.liveTimer); this.liveTimer = null; }
+      }
+
+      async toggleLiveScope() {
+        if (this.liveTimer) {
+          this.stopLiveScope();
+          if (this.readoutEl) this.readoutEl.textContent = 'Live Scope paused.';
+          return false;
+        }
+        try {
+          const resp = await fetch('/api/waveform/stream/start', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: 'live_rlc_scope', signals: ['v(in)', 'v(out)'], axisName: 'time', axisUnit: 's', demo: 'rlc' })
+          });
+          const started = await resp.json();
+          if (!resp.ok || !started.stream_id) return false;
+          this.liveStreamId = started.stream_id;
+          let lastSeq = -1;
+          const poll = async () => {
+            if (!this.liveStreamId) return;
+            try {
+              const r = await fetch(`/api/waveform/stream/snapshot?id=${encodeURIComponent(this.liveStreamId)}`);
+              if (!r.ok) return;
+              const snap = await r.json();
+              if (snap.sequence !== lastSeq && snap.axis?.length >= 2) {
+                lastSeq = snap.sequence;
+                this.setDataset({
+                  dataset_id: snap.dataset_id,
+                  axis_name: snap.axis_name,
+                  axis_unit: snap.axis_unit,
+                  is_complex: false,
+                  sample_count: snap.total_samples,
+                  decimated: snap.decimated,
+                  axis: snap.axis,
+                  series: snap.series
+                }, { keepLive: true, logX: false, barMode: false, dbMode: false, activeSignals: new Set(Object.keys(snap.series || {})) });
+                if (this.readoutEl) {
+                  this.readoutEl.textContent = `LIVE SCOPE (${snap.stream_id}): seq=${snap.sequence} · ${snap.total_samples} samples ${snap.completed ? '· DONE' : '· STREAMING...'}`;
+                }
+              }
+              if (snap.completed) this.stopLiveScope();
+            } catch (_) { this.stopLiveScope(); }
+          };
+          this.liveTimer = setInterval(poll, 55);
+          await poll();
+          return true;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Live Scope error: ${err.message}`;
+          return false;
         }
       }
 
@@ -2698,6 +3001,9 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         }
         if (this.eyeMode && this.eyeData) {
           addCanvasPane('eye', `Eye Diagram (${this.eyeData.expression}, UI=${fmtSiAxis(this.eyeData.unit_interval_s, 's')})`, 185, false);
+        }
+        if (this.diffData && this.diffData.axis?.length >= 2) {
+          addCanvasPane('diff', `Golden Diff Δ (${this.diffData.expression}: ${this.diffData.passed ? 'PASS' : 'FAIL'})`, 145, false);
         }
         this.extraPanes.forEach((p, idx) => {
           addCanvasPane(p.id, `Pane ${idx + 2}: ${[...p.traces].join(', ') || 'empty'}`, 160, true);
@@ -2899,6 +3205,31 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             pill.textContent = `Eye(${e.expression}): Height=${fmtSiAxis(e.eye_height_v, 'V')} · Width=${fmtSiAxis(e.eye_width_s, 's')} · Jitter=${fmtSiAxis(e.jitter_pp_s, 's')} · Traces=${(e.traces || []).length}`;
             this.bodeEl.appendChild(pill);
           }
+          if (this.timingData) {
+            const t = this.timingData;
+            const parts = [`.MEAS(${t.expression})`];
+            if (t.rise_time_s != null) parts.push(`tr=${fmtSiAxis(t.rise_time_s, 's')}`);
+            if (t.fall_time_s != null) parts.push(`tf=${fmtSiAxis(t.fall_time_s, 's')}`);
+            if (t.slew_rise_v_per_s != null) parts.push(`SR+=${fmtSiAxis(t.slew_rise_v_per_s, 'V/s')}`);
+            if (t.overshoot_percent != null) parts.push(`OS=${t.overshoot_percent.toFixed(1)}%`);
+            if (t.settling_time_s != null) parts.push(`ts(${t.settling_band_percent}%)=${fmtSiAxis(t.settling_time_s, 's')}`);
+            if (t.frequency_hz != null) parts.push(`f=${fmtSiAxis(t.frequency_hz, 'Hz')}`);
+            if (t.duty_cycle_percent != null) parts.push(`Duty=${t.duty_cycle_percent.toFixed(1)}%`);
+            if (t.propagation_delay_s != null) parts.push(`tpd=${fmtSiAxis(t.propagation_delay_s, 's')}`);
+            const pill = document.createElement('span');
+            pill.className = 'wv-bode-pill';
+            pill.textContent = parts.join(' · ');
+            this.bodeEl.appendChild(pill);
+          }
+          if (this.diffData) {
+            const d = this.diffData;
+            const pill = document.createElement('span');
+            pill.className = 'wv-bode-pill';
+            pill.style.borderColor = d.passed ? '#34d399' : '#f87171';
+            pill.style.color = d.passed ? '#34d399' : '#f87171';
+            pill.textContent = `Diff(${d.expression}): ${d.passed ? 'PASS' : 'FAIL'} · MaxErr=${fmtSiAxis(d.max_abs_error, 'V')} · RMS=${fmtSiAxis(d.rms_error, 'V')} · Fails=${d.failing_point_count}`;
+            this.bodeEl.appendChild(pill);
+          }
         }
       }
 
@@ -2912,7 +3243,8 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             dbMode: this.dbMode,
             barMode: this.barMode,
             mode: 'xy',
-            envelope: this.envelope
+            envelope: this.envelope,
+            diff: this.diffData
           });
           this.paneMetas.set('main', meta);
         }
@@ -2936,6 +3268,16 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             } else if (pid === 'eye' && this.eyeData) {
               const meta = this.drawEyePane(c, this.eyeData);
               this.paneMetas.set('eye', meta);
+            } else if (pid === 'diff' && this.diffData) {
+              const savedAxis = this.axis;
+              this.axis = this.diffData.axis || [];
+              const meta = this.drawXyPane(c, 'diff', { ['Δ ' + this.diffData.expression]: this.diffData.delta_values || [] }, new Set(['Δ ' + this.diffData.expression]), {
+                dbMode: false,
+                barMode: false,
+                mode: 'xy'
+              });
+              this.axis = savedAxis;
+              this.paneMetas.set('diff', meta);
             } else {
               const ep = this.extraPanes.find(p => p.id === pid);
               if (ep) {
@@ -3146,37 +3488,86 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         ctx.save();
         ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
 
-        // Optional multi-run / corner / .STEP envelope bands (Min..Max outer + Mean±3σ inner + Mean dashed)
+        // Helper to build interleaved TRIANGLE_STRIP Float32Array for GPU band shader
+        const buildBandVerts = (bxs, upper, lower) => {
+          if (!bxs || !upper || !lower || bxs.length < 2) return null;
+          const n = Math.min(bxs.length, upper.length, lower.length);
+          const v = new Float32Array(n * 4);
+          let k = 0;
+          for (let i = 0; i < n; ++i) {
+            if (!Number.isFinite(bxs[i]) || !Number.isFinite(upper[i]) || !Number.isFinite(lower[i])) continue;
+            v[k++] = bxs[i]; v[k++] = upper[i];
+            v[k++] = bxs[i]; v[k++] = lower[i];
+          }
+          return k >= 8 ? v.subarray(0, k) : null;
+        };
+        const drawBand2d = (bxs, upper, lower, fillStyle) => {
+          if (!bxs || !upper || !lower || bxs.length < 2) return;
+          ctx.fillStyle = fillStyle;
+          ctx.beginPath();
+          for (let i = 0; i < bxs.length; ++i) {
+            const x = toX(bxs[i]), y = toY(upper[i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          for (let i = bxs.length - 1; i >= 0; --i) {
+            ctx.lineTo(toX(bxs[i]), toY(lower[i]));
+          }
+          ctx.closePath();
+          ctx.fill();
+        };
+
+        // Optional multi-run / corner / .STEP envelope bands + Golden Reference tolerance mask (GPU TRIANGLE_STRIP)
+        const gpuBands = [];
         const env = opts.envelope;
+        const diff = opts.diff;
         if (env && env.axis && env.axis.length >= 2 && !opts.dbMode) {
           const exs = this.mappedAxis(env.axis);
-          const fillBand = (upper, lower, fillStyle) => {
-            if (!upper || !lower) return;
-            ctx.fillStyle = fillStyle;
-            ctx.beginPath();
-            for (let i = 0; i < exs.length; ++i) {
-              const x = toX(exs[i]), y = toY(upper[i]);
-              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-            }
-            for (let i = exs.length - 1; i >= 0; --i) {
-              ctx.lineTo(toX(exs[i]), toY(lower[i]));
-            }
-            ctx.closePath();
-            ctx.fill();
-          };
-          fillBand(env.max, env.min, 'rgba(56, 189, 248, 0.14)');
-          fillBand(env.plus3_sigma, env.minus3_sigma, 'rgba(129, 140, 248, 0.14)');
-          if (env.mean) {
-            ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
-            ctx.setLineDash([5, 3]); ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            for (let i = 0; i < exs.length; ++i) {
-              const x = toX(exs[i]), y = toY(env.mean[i]);
-              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-            ctx.setLineDash([]);
+          if (this.gpuEnabled && sharedGpuEngine.available) {
+            const vMinMax = buildBandVerts(exs, env.max, env.min);
+            const vSig = buildBandVerts(exs, env.plus3_sigma, env.minus3_sigma);
+            if (vMinMax) gpuBands.push({ color: '#38bdf8', alpha: 0.16, verts: vMinMax });
+            if (vSig) gpuBands.push({ color: '#818cf8', alpha: 0.16, verts: vSig });
+          } else {
+            drawBand2d(exs, env.max, env.min, 'rgba(56, 189, 248, 0.14)');
+            drawBand2d(exs, env.plus3_sigma, env.minus3_sigma, 'rgba(129, 140, 248, 0.14)');
           }
+        }
+        if (diff && diff.axis && diff.axis.length >= 2 && !opts.dbMode) {
+          const dxs = this.mappedAxis(diff.axis);
+          const maskHex = diff.passed ? '#34d399' : '#f87171';
+          if (this.gpuEnabled && sharedGpuEngine.available) {
+            const vMask = buildBandVerts(dxs, diff.upper_mask, diff.lower_mask);
+            if (vMask) gpuBands.push({ color: maskHex, alpha: 0.18, verts: vMask });
+          } else {
+            drawBand2d(dxs, diff.upper_mask, diff.lower_mask, diff.passed ? 'rgba(52, 211, 153, 0.16)' : 'rgba(248, 113, 113, 0.18)');
+          }
+        }
+        if (gpuBands.length > 0) {
+          sharedGpuEngine.renderBandsTo2d(ctx, W, H, pad, pw, ph, minX, maxX, minY, maxY, gpuBands);
+        }
+        if (env && env.axis && env.axis.length >= 2 && env.mean && !opts.dbMode) {
+          const exs = this.mappedAxis(env.axis);
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+          ctx.setLineDash([5, 3]); ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          for (let i = 0; i < exs.length; ++i) {
+            const x = toX(exs[i]), y = toY(env.mean[i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (diff && diff.axis && diff.axis.length >= 2 && diff.reference_values && !opts.dbMode) {
+          const dxs = this.mappedAxis(diff.axis);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+          ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let i = 0; i < dxs.length; ++i) {
+            const x = toX(dxs[i]), y = toY(diff.reference_values[i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
         }
 
         // Hardware GPU WebGL2 trace path (single shared offscreen context, automatic Canvas 2D fallback)
@@ -3398,7 +3789,9 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             }
             return { color: '#38bdf8', alpha: 0.45, verts };
           });
-          usedGpu = sharedGpuEngine.renderTracesTo2d(ctx, W, H, pad, pw, ph, minX, maxX, minY, maxY, gpuTraces);
+          usedGpu = this.eyePersistence
+            ? sharedGpuEngine.renderEyePersistenceTo2d(ctx, W, H, pad, pw, ph, minX, maxX, minY, maxY, gpuTraces)
+            : sharedGpuEngine.renderTracesTo2d(ctx, W, H, pad, pw, ph, minX, maxX, minY, maxY, gpuTraces);
         }
         if (!usedGpu) {
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)'; ctx.lineWidth = 1.3;
@@ -3419,6 +3812,9 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           ctx.setLineDash([]);
         }
         ctx.restore();
+        ctx.fillStyle = usedGpu ? '#34d399' : '#64748b';
+        ctx.font = '9.5px monospace';
+        ctx.fillText(usedGpu ? 'GPU: WebGL2 Phosphor' : 'Canvas 2D', W - pad.r - 118, pad.t + 10);
         return { mode: 'eye', minX, maxX, pad, pw, ph };
       }
 
@@ -3603,9 +3999,19 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     document.getElementById('btn-schem-fft').addEventListener('click', () => schemWaveViewer.toggleFft());
     document.getElementById('btn-schem-eye').addEventListener('click', () => schemWaveViewer.toggleEye());
     document.getElementById('btn-schem-logic').addEventListener('click', () => schemWaveViewer.toggleDigital());
+    document.getElementById('btn-schem-timing').addEventListener('click', () => schemWaveViewer.computeTiming());
+    document.getElementById('btn-schem-pin').addEventListener('click', () => schemWaveViewer.pinReference());
+    document.getElementById('btn-schem-diff').addEventListener('click', () => schemWaveViewer.toggleDiff());
+    document.getElementById('btn-schem-live').addEventListener('click', () => schemWaveViewer.toggleLiveScope());
     document.getElementById('btn-schem-add-pane').addEventListener('click', () => schemWaveViewer.addSplitPane());
     document.getElementById('btn-schem-fit').addEventListener('click', () => schemWaveViewer.fitZoom());
     document.getElementById('btn-schem-clr-cur').addEventListener('click', () => schemWaveViewer.clearCursors());
+    document.getElementById('btn-schem-import').addEventListener('click', () => document.getElementById('file-schem-import').click());
+    document.getElementById('file-schem-import').addEventListener('change', (e) => { if (e.target.files?.[0]) schemWaveViewer.importWaveformFile(e.target.files[0]); e.target.value = ''; });
+    document.getElementById('btn-schem-save-view').addEventListener('click', () => schemWaveViewer.saveWorkspaceView());
+    document.getElementById('btn-schem-load-view').addEventListener('click', () => document.getElementById('file-schem-view').click());
+    document.getElementById('file-schem-view').addEventListener('change', (e) => { if (e.target.files?.[0]) schemWaveViewer.loadWorkspaceView(e.target.files[0]); e.target.value = ''; });
+    document.getElementById('btn-schem-png').addEventListener('click', () => schemWaveViewer.exportPng());
     document.getElementById('btn-schem-fst').addEventListener('click', () => schemWaveViewer.exportWaveform('fst'));
     document.getElementById('btn-schem-vcd').addEventListener('click', () => schemWaveViewer.exportWaveform('vcd'));
     document.getElementById('btn-schem-math').addEventListener('click', () => schemWaveViewer.addMathExpression(document.getElementById('schem-math-input').value));
@@ -3623,9 +4029,19 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     document.getElementById('btn-deck-fft').addEventListener('click', () => deckWaveViewer.toggleFft());
     document.getElementById('btn-deck-eye').addEventListener('click', () => deckWaveViewer.toggleEye());
     document.getElementById('btn-deck-logic').addEventListener('click', () => deckWaveViewer.toggleDigital());
+    document.getElementById('btn-deck-timing').addEventListener('click', () => deckWaveViewer.computeTiming());
+    document.getElementById('btn-deck-pin').addEventListener('click', () => deckWaveViewer.pinReference());
+    document.getElementById('btn-deck-diff').addEventListener('click', () => deckWaveViewer.toggleDiff());
+    document.getElementById('btn-deck-live').addEventListener('click', () => deckWaveViewer.toggleLiveScope());
     document.getElementById('btn-deck-add-pane').addEventListener('click', () => deckWaveViewer.addSplitPane());
     document.getElementById('btn-deck-fit').addEventListener('click', () => deckWaveViewer.fitZoom());
     document.getElementById('btn-deck-clr-cur').addEventListener('click', () => deckWaveViewer.clearCursors());
+    document.getElementById('btn-deck-import').addEventListener('click', () => document.getElementById('file-deck-import').click());
+    document.getElementById('file-deck-import').addEventListener('change', (e) => { if (e.target.files?.[0]) deckWaveViewer.importWaveformFile(e.target.files[0]); e.target.value = ''; });
+    document.getElementById('btn-deck-save-view').addEventListener('click', () => deckWaveViewer.saveWorkspaceView());
+    document.getElementById('btn-deck-load-view').addEventListener('click', () => document.getElementById('file-deck-view').click());
+    document.getElementById('file-deck-view').addEventListener('change', (e) => { if (e.target.files?.[0]) deckWaveViewer.loadWorkspaceView(e.target.files[0]); e.target.value = ''; });
+    document.getElementById('btn-deck-png').addEventListener('click', () => deckWaveViewer.exportPng());
     document.getElementById('btn-deck-fst').addEventListener('click', () => deckWaveViewer.exportWaveform('fst'));
     document.getElementById('btn-deck-vcd').addEventListener('click', () => deckWaveViewer.exportWaveform('vcd'));
     document.getElementById('btn-deck-surfer').addEventListener('click', () => deckWaveViewer.sendToSurfer());
@@ -4293,6 +4709,88 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       const series = data.corner_series || {};
       drawPlot(document.getElementById('camp-canvas'), data.corner_axis || [], series, new Set(Object.keys(series)), false, false, false, data.envelope || null);
     }
+    function drawHistogramPlot(canvas, dist) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#080e1a';
+      ctx.fillRect(0, 0, W, H);
+      const pad = { l: 56, r: 20, t: 22, b: 32 };
+      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+      const edges = dist.bin_edges || [];
+      const counts = dist.bin_counts || [];
+      if (counts.length === 0 || edges.length < 2) return;
+      const minX = edges[0], maxX = edges[edges.length - 1];
+      const maxC = Math.max(1, ...counts);
+      const toX = x => pad.l + ((x - minX) / Math.max(1e-30, maxX - minX)) * pw;
+      const toY = c => pad.t + ph - (c / maxC) * ph;
+
+      ctx.strokeStyle = '#172235'; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; ++g) {
+        const y = pad.t + (ph * g) / 4;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+        ctx.fillText(Math.round(maxC * (1 - g / 4)).toString(), 12, y + 3.5);
+        const gx = pad.l + (pw * g) / 4;
+        ctx.fillText((minX + (maxX - minX) * g / 4).toFixed(3) + 'V', Math.max(pad.l, Math.min(W - pad.r - 48, gx - 16)), H - 10);
+      }
+      for (let i = 0; i < counts.length; ++i) {
+        const x0 = toX(edges[i]), x1 = toX(edges[i + 1]);
+        const y = toY(counts[i]);
+        const mid = 0.5 * (edges[i] + edges[i + 1]);
+        const outOfSpec = (dist.lower_spec_limit != null && mid < dist.lower_spec_limit) || (dist.upper_spec_limit != null && mid > dist.upper_spec_limit);
+        ctx.fillStyle = outOfSpec ? 'rgba(248, 113, 113, 0.72)' : 'rgba(56, 189, 248, 0.72)';
+        ctx.strokeStyle = outOfSpec ? '#f87171' : '#38bdf8';
+        ctx.lineWidth = 1;
+        ctx.fillRect(x0 + 1, y, Math.max(2, x1 - x0 - 2), pad.t + ph - y);
+        ctx.strokeRect(x0 + 1, y, Math.max(2, x1 - x0 - 2), pad.t + ph - y);
+      }
+      const drawSpec = (val, color, label) => {
+        if (val == null || val < minX || val > maxX) return;
+        const x = toX(val);
+        ctx.strokeStyle = color; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color; ctx.font = 'bold 10px monospace';
+        ctx.fillText(label, Math.min(W - pad.r - 44, x + 3), pad.t + 11);
+      };
+      drawSpec(dist.lower_spec_limit, '#f87171', 'LSL');
+      drawSpec(dist.upper_spec_limit, '#f87171', 'USL');
+      drawSpec(dist.mean, '#34d399', 'μ');
+    }
+    async function runCampaignMonteCarlo() {
+      const vdd = Number(document.getElementById('camp-vdd').value) || 10.0;
+      const r1 = Number(document.getElementById('camp-r1').value) || 1000.0;
+      const nom = vdd * 0.5;
+      const resp = await fetch('/api/campaign/histogram', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          metricName: 'v(out)', trials: 64, vdd, r1, r2: r1, relSigma: 0.05, seed: 42, bins: 14,
+          lowerSpecLimit: nom * 0.92, upperSpecLimit: nom * 1.08
+        })
+      });
+      const dist = await resp.json();
+      const badge = document.getElementById('camp-env-badge');
+      if (badge) {
+        const yld = dist.yield_percent != null ? `${dist.yield_percent.toFixed(1)}%` : '—';
+        const cpk = dist.cpk != null ? dist.cpk.toFixed(2) : '—';
+        badge.textContent = `MC N=${dist.sample_count} · μ=${dist.mean.toFixed(4)}V · σ=${(dist.stddev * 1e3).toFixed(2)}mV · Yield=${yld} · Cpk=${cpk}`;
+      }
+      const tb = document.querySelector('#camp-table tbody');
+      tb.innerHTML = '';
+      const rows = [
+        ['Mean (μ)', `${dist.mean.toFixed(5)} V`],
+        ['StdDev (σ)', `${(dist.stddev * 1e3).toFixed(3)} mV`],
+        ['Median / P5 / P95', `${dist.median.toFixed(4)} / ${dist.p5.toFixed(4)} / ${dist.p95.toFixed(4)} V`],
+        ['Yield / Cp / Cpk', `${dist.yield_percent != null ? dist.yield_percent.toFixed(2) + '%' : '—'} / ${dist.cp != null ? dist.cp.toFixed(2) : '—'} / ${dist.cpk != null ? dist.cpk.toFixed(2) : '—'}`]
+      ];
+      rows.forEach(([k, v]) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>MC</td><td>${k}</td><td class="ok">Succeeded</td><td>${v}</td>`;
+        tb.appendChild(tr);
+      });
+      drawHistogramPlot(document.getElementById('camp-canvas'), dist);
+    }
 
     // ---- KEYBOARD SHORTCUTS (RSpice Parity) ----
     window.addEventListener('keydown', (e) => {
@@ -4369,6 +4867,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     document.getElementById('deck-run').addEventListener('click', runDeckSim);
     document.getElementById('camp-run').addEventListener('click', runCampaign);
     document.getElementById('camp-run-env').addEventListener('click', runCampaignEnvelope);
+    document.getElementById('camp-run-mc').addEventListener('click', runCampaignMonteCarlo);
 
     // ---- CAMEO STUDIO ----
     const CAMEO_PRESETS = {
