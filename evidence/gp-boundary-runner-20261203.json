@@ -1,0 +1,304 @@
+{
+  "source_hashes": [
+    {
+      "sha256": "2bc66f5cc65b6d5179030d4e8979364c55c3d2522162ee37b1bf63e71b8e868a",
+      "path": "scripts/Build-GpBoundaryFixtures.ps1"
+    },
+    {
+      "sha256": "b3f9b37bf73c35ccb0c470beb608771604cff13821bb50d39e607dce32e30029",
+      "path": "scripts/Run-GpBoundaryTests.ps1"
+    },
+    {
+      "sha256": "21e88ca8b1a0f6e8c63f502f68dc8be1a64029280eaf32b00b37ff0450d54c9f",
+      "path": "scripts/GpBoundaryRunner.Tests.ps1"
+    },
+    {
+      "sha256": "ebe8014387c57926bba272accc2f5b60cdc0290140d54172e26e21cbd2bf49d0",
+      "path": "scripts/GpBoundaryRunner.README.md"
+    },
+    {
+      "sha256": "75245cba438dd1878a358b737143743846b7059ffd1402d1c3ab8150a5688f31",
+      "path": "tests/gp_fixtures/LegacyAbiOnly.c"
+    },
+    {
+      "sha256": "3a75b4f9239e73db370bb9c52798c205d701cf8ee66b27f91fb4891bf8674a08",
+      "path": "docs/gp-boundary-runner.sdoc"
+    }
+  ],
+  "legacy_modes": {
+    "fallback": "source-built ABI-only0x10000 stub; NOT historical temperature/model evidence",
+    "actual_retained_module": {
+      "sha256": "fb9a605a1ffdf78c442aed73acb854dc03cc80db1d640660a5de0a511afdffd4",
+      "scope": "ABI refusal only; cpu-complete/run.json",
+      "path": "provider-canonical/code/spice_gp_ngspice47.dll"
+    }
+  },
+  "status": "verified bounded verification tooling; no product/model changes",
+  "requirement": "REQ-GP-BOUNDARY-RUNNER-001",
+  "reused_repository": "E:/Artifacts/Spice-gp-runtime-20261203T061333Z/source",
+  "source_root": "E:\\Artifacts\\Spice-gp-boundary-runner-20261203T083602Z\\source",
+  "verification": {
+    "pester": {
+      "result": "p2-results.xml",
+      "coverage": {
+        "covered_commands": 406,
+        "limitations": "Pester does not supply branch coverage; failure/tool-changing/Intel paths remain unmeasured",
+        "jacoco_lines": {
+          "covered": 99,
+          "limitation": "Coarse line aggregation; missed commands can share covered lines",
+          "missed": 0
+        },
+        "percent_commands": 93.76,
+        "branches": null,
+        "analyzed_commands": 433,
+        "xml": "p2-coverage.xml",
+        "scope": "Two PowerShell helpers"
+      },
+      "passed": 14,
+      "containers_failed": 0,
+      "skipped": 0,
+      "failed": 0,
+      "version": "5.7.1",
+      "scope": "Historical P2 fourteen-test suite before the Cargo-layout correction; retained coverage is not current-layout coverage"
+    },
+    "first_cargo_dependency_build": "6m14s, j1 unoptimized test profile; setup timing, not a performance claim",
+    "mutation": {
+      "expected_failure": "Expected an exception, but no exception was thrown",
+      "result": "manual-fault-results.xml",
+      "killed": 1,
+      "leases_released": "manual-fault-lease-released.txt",
+      "framework_score": null,
+      "method": "One isolated deliberate zero-count guard deletion",
+      "tested": 1,
+      "leases_acquired": "manual-fault-lease-acquired.txt",
+      "scope": "Historical pre-P2 driver zero-test guard deletion only; unchanged guard assertion. No new mutation run while parent replay holds campaign lease."
+    },
+    "intel": "Not selected; optional parameter/feature path not hardware-qualified",
+    "owner": {
+      "note": "Actual unchanged EC991 provider; isolated negative children are part of these contracts",
+      "passed": 8,
+      "log": "cpu-complete/gp_owner.log"
+    },
+    "owner_coverage_integration": {
+      "branch_coverage": null,
+      "helper_sha256": "00e28453c186460884cbdd72f94eaabf1c11333a3fc7aec0ed5bbafd0edf15d5",
+      "helper": "scripts/Measure-GpOwnerCoverage.ps1",
+      "setup": "Explicit generated fixture, reference and legacy environment; source/helper unchanged",
+      "summary": "owner-coverage-integration/summary.json",
+      "lines": 409,
+      "covered_lines": 328
+    },
+    "requirements": {
+      "scope": "Private documentation validation snapshot: copied existing203docs plus new Draft",
+      "tool": "StrictDoc0.30.4 plus existing identity/parent gate",
+      "resolved_parents": 498,
+      "unique_ids": 844,
+      "report": "intel-cache-requirements.json",
+      "documents": 204
+    },
+    "core": {
+      "passed": 9,
+      "final_manifest": "E:\\Artifacts\\Spice-gp-boundary-runner-20261203T083602Z\\pester-99b3d603553d46e0aea1df0d8f7997a8\\all-cpu\\run.json",
+      "named_contracts": [
+        "wire_and_internal_ownership_are_validated_without_loading_module",
+        "full_node_newton_currents_and_power_are_physical",
+        "variable_base_resistance_is_not_admitted_as_true_jacobian",
+        "unqualified_dynamics_refuse_instead_of_zero_charge",
+        "raw_and_case_duplicate_scalar_keys_cannot_be_erased_by_maps",
+        "seeded_dc_biases_obey_independent_series_current_and_power_laws",
+        "aliased_ground_terminals_retain_nonzero_substrate_current",
+        "two_gp_devices_sharing_public_terminals_keep_private_nodes_and_multiplicity",
+        "pnp_whole_circuit_preserves_polarity_power_and_backend_identity"
+      ],
+      "scope": "Named CPU contracts, each required exactly one executed ignored-or-ordinary test; not whole cargo suite or original qualification; historical before Cargo-layout correction, not rerun in the focused platform epoch"
+    },
+    "property": {
+      "scope": "Executed as one of nine named core contracts; not a new broad campaign",
+      "test": "seeded_dc_biases_obey_independent_series_current_and_power_laws",
+      "cases": 32,
+      "seed": 2026120301,
+      "framework": "Proptest1.9.0 existing core contract"
+    }
+  },
+  "raw_root": "E:\\Artifacts\\Spice-gp-boundary-runner-20261203T083602Z",
+  "actual_utc": "2026-12-03T10:29:52.2139831+00:00",
+  "cache": {
+    "compiler_file_version": "19.44.35229.0",
+    "compiler_sha256": "fe251ef50a1545b1b0835ee17b1e785459712b38d79e45b5c1d3d28970a36619",
+    "source_and_tool_inputs": [
+      {
+        "path": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\source\\scripts\\HostTools.ps1",
+        "sha256": "ebc09075e82ea5cd24c73b130d70375eec236d31180f43d5b92d0708da5a65f9"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\source\\tests\\gp_fixtures\\BadAbi.c",
+        "sha256": "32d02cb6258e2bef13b07b4eaccb6d54f599470e850c9849c29a25c957246c91"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\source\\tests\\gp_fixtures\\Forward.c",
+        "sha256": "c05cb381efab4f1487c9da6ddb532ab4d301e07f550e299679d78ce34f432956"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\source\\evaluation\\GummelPoon.Kernel\\provider.h",
+        "sha256": "a86138451affca01f0434721daf2a4e2bf0d4b3e310d66a775fb70d025a31140"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-gp-boundary-runner-20261203T083602Z\\source\\tests\\gp_fixtures\\LegacyAbiOnly.c",
+        "sha256": "75245cba438dd1878a358b737143743846b7059ffd1402d1c3ab8150a5688f31"
+      },
+      {
+        "path": "E:\\Artifacts\\Spice-gp-boundary-runner-20261203T083602Z\\source\\scripts\\Build-GpBoundaryFixtures.ps1",
+        "sha256": "ccc068117d363de93db2a2012960d6afc85cdd44a89b7829e072f275137fe8c4"
+      }
+    ],
+    "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+    "scope": "Declared source/compiler/config and captured-header/output validation; not signed/hermetic include-resolution proof",
+    "manifest": "E:\\Artifacts\\Spice-gp-boundary-runner-20261203T083602Z\\selfcontained-fixture-cache\\f13b1ae176caf6e35e7b66512f25b71706fbe4830d0cc0c1a82e7f539ea68347\\fixtures.json",
+    "key": "f13b1ae176caf6e35e7b66512f25b71706fbe4830d0cc0c1a82e7f539ea68347",
+    "reused_in_final_core": true,
+    "outputs": [
+      {
+        "sha256": "513724c726c466dee96be694fddf3516222244114bb3985cde42c8fc3b0f9b5a",
+        "name": "bad-abi.dll"
+      },
+      {
+        "sha256": "58b1df3985f50a6f5e0c0d95da6a9d1e03adafefc073723194eccb7d0038f518",
+        "name": "bad-profile.dll"
+      },
+      {
+        "sha256": "9635499c7c8603568bdf00d437543b8f3e10d0617983e03d05bd9644f4681a02",
+        "name": "bad-intrinsic.dll"
+      },
+      {
+        "sha256": "7774147ea0656d916c60d89913c9f73d6f2ab86363b5d3056d2e7a06b7356586",
+        "name": "legacy-abi-only.dll"
+      }
+    ],
+    "captured_headers": 167
+  },
+  "limitations": [
+    "Windowsx64 only; no other platform claim",
+    "No provider/native model code changes, new numerical controls, original comparisons, downloads, or qualification credit",
+    "No broad source mutation campaign or global coverage claim",
+    "Optional Intel path not executed",
+    "Rust/cargo executable hashes and versions are in run manifests; Cargo resolves existing locked dependencies",
+    "Unknown/incomplete cache entries and existing run outputs are preserved/refused",
+    "Optional Intel path exercised only as a disposable tampered-file provenance negative; no actual GPU workload selected",
+    "Owned configuration census does not establish hermetic external Cargo/toolchain/cache input closure",
+    "Historical full owner/core/Pester/mutation metrics are separate from this focused five-test Cargo platform correction",
+    "Current two-test cache environment proof is separate from historical14-test P2 and five-test Cargo layout scopes; not21/21",
+    "Actual Intel contracts remain parent-owned and were not run by this cache correction worker"
+  ],
+  "causal_history": [
+    "Initial single-string MSVC definition splat caused compile failure; fixed typed argument array, failed artifacts retained",
+    "Initial null environment assignment created empty GP child markers, causing5pass3fail owner execution; true removal fixed it",
+    "One Pester discovery failure preserved; final self-contained10tests passed with container failures checked"
+  ],
+  "selected_module": {
+    "path": "E:/Artifacts/Spice-gp-runtime-20261203T061333Z/provider-instance-temperature/code/spice_gp_ngspice47.dll",
+    "sha256": "ec991b102fc9a736c47bbbdf8f16ce89b20ad5a43ceccb656185e1cb49714d3c",
+    "lineage": 4653328,
+    "abi": 65537
+  },
+  "p2_corrections": {
+    "historical": "Original seven-file source/evidence packet retained in p2-before-source and promotion-manifest.pre-p2.json",
+    "owned_inputs": "Root rust-toolchain.toml, all seven actual native Cargo.toml, owned Rust sources; root build.rs/.cargo/config/.cargo/config.toml if present; re-enumerated membership and hashes after execution",
+    "external_scope": "External user Cargo configuration, toolchain installation/cache contents and registry sources are not exhaustively bound",
+    "optional_intel": "Hash captured before work, compared afterward; disposable copied-DLL tamper negative passed with test-only Cargo, no hardware claim",
+    "compiler_environment": "CL and _CL_ retained and included in cache key; flag-change test produced distinct key and recorded both values",
+    "negative_inputs": [
+      "disposable native GP Cargo manifest edit rejected",
+      "new disposable root .cargo/config.toml rejected",
+      "disposable optional DLL byte change rejected"
+    ],
+    "final_census_example": "pester-391be7dd51da4ffcb5c1d960806584a4/all-cpu/run.json"
+  },
+  "cargo_layout_correction": {
+    "coverage": {
+      "analyzed_commands": 306,
+      "scope": "Focused five platform tests, Run-GpBoundaryTests.ps1 only",
+      "coarse_jacoco_lines": {
+        "covered": 78,
+        "missed": 0
+      },
+      "xml": "cargo-layout-final-coverage.xml",
+      "covered_commands": 261,
+      "branches": null,
+      "percent_commands": 85.29,
+      "validator_commands": {
+        "method": "Pester CommandsExecuted/CommandsMissed filtered by source line range; no inferred branch metric",
+        "covered": 54,
+        "percent": 96.43,
+        "uncovered": [
+          "invalid compiler fingerprint refusal",
+          "missing compiler identity-result refusal"
+        ],
+        "total": 56,
+        "scope": "Historical pre-Intel-cache source: inline Cargo target validator lines64-90; unchanged validator logic shifted by later cache setup",
+        "branches": null
+      }
+    },
+    "failed": 0,
+    "target_metadata_unchanged": true,
+    "historical_packet": "cargo-layout-before-source and promotion-manifest.before-cargo-layout.json",
+    "tag_present_after_test": false,
+    "validation": "Bounded .rustc_info.json compiler fingerprint/identity plus debug/release .cargo-lock, dependency artifact and Cargo fingerprint-record structure",
+    "negative_cases": [
+      "unknown directory",
+      "generic marker only",
+      "malformed rustc metadata",
+      "incomplete profile evidence"
+    ],
+    "execution": "OwnerOnly; no Cargo call, no cold build, no Intel, no target marker write, no campaign lease acquisition",
+    "skipped": 0,
+    "result": "cargo-layout-final-results.xml",
+    "scope": "Layout evidence prevents accidental unknown-directory reuse, not authentication/compiled-artifact qualification",
+    "discovered": 19,
+    "positive_target": "E:/Artifacts/Spice-gp-promotion-20261203T071942Z/target",
+    "reason": "Real Rust1.99 Windows/exFAT Cargo target had no CACHEDIR.TAG; generic marker is neither required nor sufficient",
+    "passed": 5,
+    "positive_manifest": "pester-c1c10741c5644283a76b2dcca71d2445/platform-cargo-target/run.json",
+    "not_run": 14
+  },
+  "intel_cache_correction": {
+    "restoration": "Full caller environment snapshot; existing values restored and originally absent variables removed, including after failure",
+    "maintained_reference": {
+      "lines": "22-29",
+      "path": "scripts/Test-IntelCircuits.ps1",
+      "sha256": "3a611e4bd2450a87dd842b9858a82b43bbe0993d1d83aecdfa0a4aca054dde12"
+    },
+    "failed": 0,
+    "skipped": 0,
+    "not_run": 19,
+    "history": "intel-cache-before-source and promotion-manifest.before-intel-cache.json retain the preceding seven-file epoch",
+    "discovered": 21,
+    "coverage": {
+      "cache_setup_block": {
+        "covered_commands": 9,
+        "lines": "45-53",
+        "total_commands": 10,
+        "uncovered": "Fresh GPU cache already-exists refusal"
+      },
+      "analyzed_commands": 317,
+      "xml": "intel-cache-coverage.xml",
+      "covered_commands": 232,
+      "branches": null,
+      "percent_commands": 73.19,
+      "coarse_lines": {
+        "covered": 66,
+        "missed": 18
+      },
+      "scope": "Two focused cache-environment tests, runner only"
+    },
+    "test_inputs": "OwnerOnly with inert GP DLL supplied as unused optional Intel input; no Intel provider load, Cargo or GPU execution",
+    "setup": "Fresh Output/opencl-cache, NEO_CACHE_DIR there and VIENNACL_CACHE_PATH with trailing DirectorySeparatorChar before tests",
+    "result": "intel-cache-results.xml",
+    "passed": 2,
+    "diagnostic_inspection": {
+      "path": "native/intel-opencl/solver.cpp",
+      "observation": "SPICE_INTEL_TRACE prints phase diagnostics to stderr; per-contract redirection already captures stderr under Output; no separate native diagnostic file root found in inspected owned provider source",
+      "sha256": "4b842b1f68eb6b666a83b71b5348b4dea983dcb948415b5ae69d38a79709c419"
+    },
+    "scope": "Optional Intel cache environment only; no hardware or cold build"
+  }
+}

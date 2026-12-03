@@ -1,0 +1,38 @@
+[DOCUMENT]
+TITLE: Draft reproducible GP boundary test setup
+
+[REQUIREMENT]
+UID: REQ-GP-BOUNDARY-RUNNER-001
+STATUS: Draft
+TITLE: Build and bind complete GP boundary fixture inputs
+STATEMENT: >>>
+The GP boundary runner shall require an explicitly selected trusted provider,
+build malformed ABI/profile/intrinsic fixtures from owned source, and set the
+owner's exact fixture and legacy environment inputs before ignored contracts run.
+A historical module may be supplied; a fallback ABI-only stub shall be clearly
+labelled as version-guard evidence without historical temperature/model claims.
+Fixture reuse shall validate declared source, compiler/configuration, captured
+header and output hashes. Missing, modified, incomplete or unknown outputs shall
+refuse without overwriting them. Run output and temporary/build files shall stay
+under the selected artifact root; process environment and working directory shall
+be restored. Existing Cargo targets shall be accepted from validated Cargo
+compiler metadata and complete profile structure without requiring CACHEDIR.TAG;
+a generic marker alone shall not admit an unknown directory. Target validation
+shall not add markers or alter cached artifacts. CPU and explicitly selected
+Intel contracts shall remain distinct. Optional Intel selection shall redirect
+NEO_CACHE_DIR and trailing-separator VIENNACL_CACHE_PATH to a fresh run-local
+GPU cache before tests, restoring the caller environment on success or failure.
+<<<
+COMMENT: >>>
+Implementation: Build-GpBoundaryFixtures.ps1 and Run-GpBoundaryTests.ps1.
+Verification: GpBoundaryRunner.Tests.ps1, actual owner/core contract logs and
+cache/build manifests. The owned before/after census includes native Cargo
+manifests, rust-toolchain.toml and present root build/Cargo configuration; it
+detects membership and hash changes. Optional Intel input is hashed before and
+after, and inherited CL/_CL_ flags participate in fixture identity. External
+user Cargo configuration, toolchain/cache contents and registry sources remain
+outside this census. Cache correspondence is not a hermetic build proof.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-GP-DC-INTEGRATION-001

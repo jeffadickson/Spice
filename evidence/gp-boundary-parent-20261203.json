@@ -1,0 +1,46 @@
+{
+  "scope": "Final GP boundary runner parent execution after source-only review; no additional original gains",
+  "source_base": "fbbd84facdaf853a715f144cbe5280a6e4f5bc40",
+  "runner_packet_sha256": "EE92BD0337D269D92F1131ABAA10F6C142FFA8A8116D758245745EFE628135C1",
+  "artifact_root": "E:/Artifacts/Spice-gp-promotion-20261203T071942Z",
+  "stage_helper_current_j_core": {
+    "run": "boundary-parent-intel-v3/run.json",
+    "named_core_passed": 10,
+    "actual_intel_contract": "complete_gp_series_circuit_matches_selected_cpu_and_intel_backends",
+    "run_sha256": "7889BE202071263EB566117678AE1730EDD2C5AF73F4C5319D5B5E9851FE1962",
+    "scope": "Reviewed helper staged on E; currentJ Rust sources and trusted actual providers; no CPU fallback",
+    "opencl_cache": "boundary-parent-intel-v3/opencl-cache",
+    "owner_passed": 8
+  },
+  "promoted_j_entrypoint": {
+    "core_not_selected": true,
+    "owner_passed": 8,
+    "run_sha256": "10D43BEE7B9C25DA580FB53F3E9EA8821413F06AA24591D341A60EF3EEEC319F",
+    "run": "boundary-final-j-owner/run.json",
+    "intel_not_selected": true
+  },
+  "requirements": {
+    "strictdoc_report_sha256": "91C076CB62DCF4B531A27AB5AA0DC478416E3C15629A4151D395EB02C0F0CF3F",
+    "unique_ids": 847,
+    "parent_relations": 500,
+    "sphinx": "Warnings-as-errors passed; engineering HTML and actual current APIXML, not root Markdown assessment rendering",
+    "documents": 206
+  },
+  "coverage": "Latest focused cache setup232/317 runner commands, setupblock9/10; validator54/56 in prior unchanged-body epoch; PS branches unavailable. Earlier14suite406/433 belongs to its own source epoch, not current whole-tool coverage.",
+  "setup_failures_preserved": [
+    "Invalid initial supplementary inventory scope refused before test execution",
+    "Existing Cargo target without marker refused by initial helper; corrected with real layout evidence",
+    "Parent helper stopped before hardware contract when explicit GPU cache routing was absent; corrected before final10+8run",
+    "Startup diagnostic initially lacked required BSIM1 diagnostic root; corrected alternate run preserves complete identical samples"
+  ],
+  "runtime_engine_inputs": {
+    "unchanged": true,
+    "count": 81,
+    "sha256": "E4834D02E7C805AF981ECB3C6E357C8D71929EB9C65C5729B06ABDC3BE004784"
+  },
+  "limitations": [
+    "No new model implementation after fbbd84f; final delta is verification tooling, Draft requirements and evidence.",
+    "No general fuzz/mutation score added for final helper changes.",
+    "No Linux, full GP dynamics or production GPU qualification."
+  ]
+}
