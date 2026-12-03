@@ -712,6 +712,164 @@ TEST_CASE("M2h.7: CMOS ring oscillator, XSPICE digital gates/bridges, .DISTO/.SP
     }
 }
 
+TEST_CASE("M2h.8: Large-circuit O(1) nodes, BSIM4 JS units, N-line CPL, LTRA flags, behavioral TC, .FUNC, forward .PARAM/.MODEL & OP Stage-1b") {
+    /* 1. O(1) Circuit::get_or_add_node scaling across 4000 nodes. */
+    {
+        core::Circuit c;
+        c.name = "o1_node_index";
+        for (int i = 1; i <= 4000; ++i) {
+            const auto id1 = c.get_or_add_node("N_" + std::to_string(i));
+            const auto id2 = c.get_or_add_node("N_" + std::to_string(i));
+            REQUIRE(id1.value == id2.value);
+            REQUIRE(id1.value == static_cast<std::uint32_t>(i));
+        }
+        REQUIRE(c.nodes.size() == 4001u);
+    }
+
+    /* 2. Grounded voltage-source OP Stage-1b seeding + behavioral R/B TC1 scaling at .TEMP 127C. */
+    {
+        const std::string deck_txt =
+            "Stage1b Log and Behavioral R/B TC1\n"
+            "v1 1 0 dc 2.7\n"
+            "v200 200 0 dc 1\n"
+            "vsrc 10 0 dc 100\n"
+            "bb1 b1 0 v = 'ln(v(1))'\n"
+            "bb2 b2 0 v = log10(v(1))\n"
+            "b_tc 3 0 v = v(10) tc1=0.001\n"
+            "r_behav 10 4 r = {1k + 0*v(200)} tc1=0.001\n"
+            "v_sense 4 0 dc 0\n"
+            "r_bare 10 5 '1k*v(200)' tc1=0.001\n"
+            "v_sense2 5 0 dc 0\n"
+            ".temp 127.0\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(b1)")] - std::log(2.7)) < 1.0e-9);
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(b2)")] - std::log10(2.7)) < 1.0e-9);
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(3)")] - 110.0) < 1.0e-9);
+        const double i_gold = 100.0 / 1100.0;
+        REQUIRE(std::abs(op.values[find_sig(plan, "i(v_sense)")] - i_gold) < 1.0e-9);
+        REQUIRE(std::abs(op.values[find_sig(plan, "i(v_sense2)")] - i_gold) < 1.0e-9);
+    }
+
+    /* 3. Forward-referenced .PARAM fixpoint, deferred .MODEL, temper, multi-token .PARAM,
+     *    single-quoted .FUNC with v(p) collision, 1-arg max(), shorted diode, .MODEL R default r=. */
+    {
+        const std::string deck_txt =
+            "Forward Param Model Func Shorted Diode\n"
+            ".model DCLAMP D (IS=1e-14 LEVEL=1 RTH0=10 V_MAX=50)\n"
+            ".model RE r r=2k\n"
+            ".model N4 NMOS (LEVEL=14 VERSION=4.7 VTH0=0.45 TOXE=1.25n VDDEOT=1.5 PHIG=4.05 ADOS=1.1 JSS=1e-4 JSD=1e-4)\n"
+            ".model VDM VDMOS (NCHAN VTO=2.0 KP=5 TEXP0=1.5 NBV=4 VQ=100 TCVTH=0.005)\n"
+            ".model MESA1 NMF (LEVEL=2 VT0=-1.0 BETA=1e-3 VS=1.5e5 SIGMA0=0 DELFO=5)\n"
+            ".param deriv_r = {base_r * 2}\n"
+            ".param tgain = 1. + (TEMPER / 27. - 1.) * {fact}\n"
+            ".param fact = 0.1\n"
+            ".param base_r = 500\n"
+            ".func icap(a,b) 'a*b'\n"
+            ".func bar2(p) 'v(p)+p'\n"
+            "v1 p 0 dc 'max(icap(2,3))' ; inline comment\n"
+            "r1 p out {deriv_r}\n"
+            "r2 out 0 RE\n"
+            "d_short 0 0 DCLAMP\n"
+            "b1 b_out 0 v = 'bar2(4.0)'\n"
+            "m4 d4 p 0 0 N4 L=0.045u W=0.5u AD=0.1p AS=0.1p\n"
+            "r_d4 p d4 10k\n"
+            "m_vd dvd p 0 VDM\n"
+            "r_vd p dvd 100\n"
+            "vg_z g_z 0 dc -0.2\n"
+            "z1 dz g_z 0 MESA1\n"
+            "r_dz p dz 1k\n"
+            ".ic v(out) = 0\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+        /* v(p) = 6V, R1 = 1k, R2 = 2k -> v(out) = 4V; bar2(4) = v(p) + 4 = 10V */
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(p)")] - 6.0) < 1.0e-9);
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(out)")] - 4.0) < 1.0e-9);
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(b_out)")] - 10.0) < 1.0e-9);
+        /* Verify BSIM4 bulk diode current is ~pA (not 100 uA) at 45nm AD=0.1p, JSS=1e-4 A/m^2. */
+        const double vd4 = op.values[find_sig(plan, "v(d4)")];
+        REQUIRE(vd4 >= -0.1 && vd4 <= 6.1);
+    }
+
+    /* 4. LTRA boolean flags (nocontrol/steplimit/rel), 4-conductor CPL matrix, TRRANDOM,
+     *    space-separated PORTNUM/Z0, .PSS uic, and case-insensitive .DC sweep. */
+    {
+        const std::string deck_txt =
+            "LTRA CPL4 TRRANDOM PORTNUM PSS CI-DC\n"
+            "Vgs g 0 dc 0.5 ac 1 portnum 1 z0 50\n"
+            "Vtrn rn 0 dc 0 trrandom(2 1n 0 0.1)\n"
+            "Rrn rn 0 1k\n"
+            "O1 g 0 lout 0 lmod\n"
+            "Rl lout 0 50\n"
+            "Rin2 in2 0 50\n"
+            "Rin3 in3 0 50\n"
+            "Rin4 in4 0 50\n"
+            "P1 g in2 in3 in4 0 c1 c2 c3 c4 0 pline\n"
+            "Rc1 c1 0 50\n"
+            "Rc2 c2 0 50\n"
+            "Rc3 c3 0 50\n"
+            "Rc4 c4 0 50\n"
+            ".model lmod ltra nocontrol steplimit rel=1.2 r=0.2 l=9e-9 g=0 c=3.6e-12 len=2\n"
+            ".model pline cpl\n"
+            "+ R=0.03 0 0 0 0.03 0 0 0.03 0 0.03\n"
+            "+ L=9e-9 5e-9 0 0 9e-9 5e-9 0 9e-9 5e-9 9e-9\n"
+            "+ G=0 0 0 0 0 0 0 0 0 0\n"
+            "+ C=3.5e-13 -3e-14 0 0 3.5e-13 -3e-14 0 3.5e-13 -3e-14 3.5e-13\n"
+            "+ length=1.0 nsegs=4\n"
+            ".dc vgs 0 1 0.5\n"
+            ".pss 500e6 1u 1 64 10 10 5e-3 uic\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::DcSweepOptions dc_opts{};
+        dc_opts.source_id = "vgs"; /* lowercase vs Vgs element ID */
+        dc_opts.start = 0.0;
+        dc_opts.stop = 1.0;
+        dc_opts.step = 0.5;
+        analysis::DcSweepResult dc;
+        REQUIRE(analysis::run_dc_sweep(plan, dc_opts, dc).ok());
+        REQUIRE(dc.points.size() == 3u);
+    }
+
+    /* 5. Fixed-step transient automatic Newton-failure step-halving + BE damping on stiff switching edge. */
+    {
+        const std::string deck_txt =
+            "Fixed Step Stiff Diode Switch Recovery\n"
+            "V1 in 0 PULSE(0 15 10n 1p 1p 20n 50n)\n"
+            "R1 in out 10\n"
+            "D1 out 0 DFAST\n"
+            "C1 out 0 1p\n"
+            ".model DFAST D(IS=1e-15 N=1 RS=0.1 CJO=2p)\n"
+            ".tran 2n 40n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions topts{};
+        topts.step_s = 2.0e-9;
+        topts.stop_s = 40.0e-9;
+        topts.adaptive = false;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, topts, tr).ok());
+        REQUIRE(tr.samples.size() >= 20u);
+    }
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

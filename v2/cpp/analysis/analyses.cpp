@@ -514,6 +514,7 @@ Diagnostic run_transient(
 
     double h_desired = std::min(opts.step_s, max_step);
     std::size_t bp_idx = 0;
+    bool force_be_retry = false;
 
     while (t_prev + eps < opts.stop_s) {
         if (res.accepted_steps + res.rejected_steps >= opts.max_steps) {
@@ -528,7 +529,7 @@ Diagnostic run_transient(
         const double target_t = std::min(next_bp, opts.stop_s);
         const bool target_is_bp = (bp_idx < breakpoints.size() && next_bp < opts.stop_s - eps);
 
-        double h = opts.adaptive ? std::clamp(h_desired, min_step, max_step) : opts.step_s;
+        double h = std::clamp(h_desired, min_step, max_step);
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
         if (t_prev + h >= target_t - eps) {
@@ -546,11 +547,12 @@ Diagnostic run_transient(
 
         /* Compute integration formula coefficients: F(x_n, t_n) + alpha * Q(x_n, t_n) + history = 0. */
         double alpha = 0.0;
-        const bool use_bdf2_step =
-            (opts.method == IntegrationMethod::Bdf2 && steps_since_restart >= 1u);
         const bool use_be_step =
+            force_be_retry ||
             (opts.method == IntegrationMethod::BackwardEuler) ||
             (opts.method == IntegrationMethod::Bdf2 && steps_since_restart == 0u);
+        const bool use_bdf2_step =
+            !use_be_step && (opts.method == IntegrationMethod::Bdf2 && steps_since_restart >= 1u);
 
         if (use_be_step) {
             alpha = 1.0 / h;
@@ -664,13 +666,17 @@ Diagnostic run_transient(
         }
 
         if (!step_solve_ok) {
-            if (opts.adaptive && h > min_step * 1.001) {
+            /* Always allow Newton-failure step-halving down to min_step (standard SPICE transient recovery),
+             * with single-step Backward Euler damping on steep switching edges. */
+            if (h > min_step * 1.001) {
                 ++res.rejected_steps;
-                h_desired = std::max(min_step, 0.5 * h);
+                h_desired = std::max(min_step, 0.25 * h);
+                force_be_retry = true;
                 continue;
             }
             return solve_diag;
         }
+        force_be_retry = false;
 
         /* Adaptive LTE acceptance test (ARCH-EQ-004). */
         double err_norm = 0.0;
@@ -728,6 +734,9 @@ Diagnostic run_transient(
                     0.9 * std::pow(err_norm, -1.0 / static_cast<double>(order + 1)), 0.5, 2.0);
                 h_desired = std::clamp(h * factor, min_step, max_step);
             }
+        } else if (!opts.adaptive && !truncated_to_target && h_desired < max_step) {
+            /* Smoothly ramp back to fixed opts.step_s after any Newton-failure sub-step cut. */
+            h_desired = std::min(max_step, 2.0 * h);
         }
 
         /* Rotate multi-step history buffers. */

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -677,8 +678,9 @@ struct Circuit {
     std::string name;
     std::vector<std::string> nodes{"0"};
     std::vector<ElementSpec> elements;
+    std::unordered_map<std::string, NodeId> node_index_{{"0", NodeId{0}}};
 
-    /* Helper: find or append a node name and return its NodeId. */
+    /* Helper: find or append a node name and return its NodeId in O(1) amortized time. */
     [[nodiscard]] NodeId get_or_add_node(const std::string& node_name);
 
     /* Validate all topology, parameter domain, reference, and budget invariants. */

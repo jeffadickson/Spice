@@ -200,7 +200,7 @@ public static class Program
                 samplesUs[r] = sw.Elapsed.TotalMicroseconds / perRound;
             }
             Array.Sort(samplesUs);
-            return samplesUs[rounds / 2];
+            return Math.Max(samplesUs[rounds / 2], 1e-3);
         }
 
         // 1. MinMax vs LINQ Min()+Max()

@@ -63,6 +63,13 @@ struct CompiledPlan {
     /* Scale all independent sources temporarily during source-stepping continuation. */
     void set_source_scale(double scale) noexcept;
 
+    /* Seed non-ground nodes driven directly by grounded independent voltage sources. */
+    void seed_grounded_voltage_sources(
+        std::span<double> x,
+        double scale,
+        bool is_tran = false,
+        double time_s = 0.0) const noexcept;
+
     void commit_all_trials() noexcept;
     void rollback_all_trials() noexcept;
     void reset_transient_history() noexcept;

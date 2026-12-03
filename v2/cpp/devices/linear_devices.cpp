@@ -73,6 +73,11 @@ public:
     virtual void set_dc_override(std::optional<double> value) noexcept = 0;
     virtual void set_transient_override(std::optional<double> value) noexcept = 0;
     virtual void set_source_scale(double scale) noexcept = 0;
+    virtual void seed_grounded_node(
+        std::span<double> /*x*/,
+        double /*scale*/,
+        bool /*is_tran*/,
+        double /*time_s*/) const noexcept {}
 };
 
 /* 1. Resistor: F_p = G*(v_p - v_n), F_n = -F_p, Q = 0 (supports ngspice dual DC/AC resistance) */
@@ -303,6 +308,22 @@ public:
     void set_dc_override(std::optional<double> value) noexcept override { dc_override_ = value; }
     void set_transient_override(std::optional<double> value) noexcept override { tran_override_ = value; }
     void set_source_scale(double scale) noexcept override { source_scale_ = scale; }
+    void seed_grounded_node(
+        std::span<double> x,
+        double scale,
+        bool is_tran,
+        double time_s) const noexcept override {
+        double raw = 0.0;
+        if (is_tran && tran_override_.has_value()) raw = *tran_override_;
+        else if (!is_tran && dc_override_.has_value()) raw = *dc_override_;
+        else raw = core::source_value_at(spec_, time_s, is_tran);
+        const double v = scale * raw;
+        if (p_.has_value() && !n_.has_value() && p_->value < x.size()) {
+            x[p_->value] = v;
+        } else if (!p_.has_value() && n_.has_value() && n_->value < x.size()) {
+            x[n_->value] = -v;
+        }
+    }
     void commit_trial() noexcept override {}
     void rollback_trial() noexcept override {}
 
@@ -2433,10 +2454,36 @@ std::vector<double> CompiledPlan::collect_breakpoints(double t_start, double t_s
     return unique_pts;
 }
 
+namespace {
+
+auto find_source_device_ci(
+    const std::unordered_map<std::string, std::size_t>& map,
+    const std::string& source_id) {
+    if (const auto exact = map.find(source_id); exact != map.end()) {
+        return exact;
+    }
+    auto eq_ci = [](const std::string& a, const std::string& b) {
+        if (a.size() != b.size()) return false;
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            if (std::tolower(static_cast<unsigned char>(a[i])) !=
+                std::tolower(static_cast<unsigned char>(b[i]))) {
+                return false;
+            }
+        }
+        return true;
+    };
+    for (auto it = map.begin(); it != map.end(); ++it) {
+        if (eq_ci(it->first, source_id)) return it;
+    }
+    return map.end();
+}
+
+}  // namespace
+
 Diagnostic CompiledPlan::set_dc_source_override(
     const std::string& source_id,
     std::optional<double> value) {
-    const auto it = source_device_indices.find(source_id);
+    const auto it = find_source_device_ci(source_device_indices, source_id);
     if (it == source_device_indices.end()) {
         return Diagnostic::error(
             StatusCode::InvalidArgument, "unknown independent source for DC sweep", source_id);
@@ -2452,7 +2499,7 @@ Diagnostic CompiledPlan::set_dc_source_override(
 Diagnostic CompiledPlan::set_transient_source_override(
     const std::string& source_id,
     std::optional<double> value) {
-    const auto it = source_device_indices.find(source_id);
+    const auto it = find_source_device_ci(source_device_indices, source_id);
     if (it == source_device_indices.end()) {
         return Diagnostic::error(
             StatusCode::InvalidArgument, "unknown independent source for transient override", source_id);
@@ -2469,6 +2516,18 @@ void CompiledPlan::set_source_scale(double scale) noexcept {
     for (const auto& [_, idx] : source_device_indices) {
         if (auto* src = dynamic_cast<OverridableSourceDevice*>(devices[idx].get())) {
             src->set_source_scale(scale);
+        }
+    }
+}
+
+void CompiledPlan::seed_grounded_voltage_sources(
+    std::span<double> x,
+    double scale,
+    bool is_tran,
+    double time_s) const noexcept {
+    for (const auto& [_, idx] : source_device_indices) {
+        if (const auto* src = dynamic_cast<const OverridableSourceDevice*>(devices[idx].get())) {
+            src->seed_grounded_node(x, scale, is_tran, time_s);
         }
     }
 }

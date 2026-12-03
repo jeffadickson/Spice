@@ -411,11 +411,18 @@ void collect_waveform_breakpoints(
 }
 
 NodeId Circuit::get_or_add_node(const std::string& node_name) {
-    for (std::uint32_t i = 0; i < nodes.size(); ++i) {
-        if (nodes[i] == node_name) return NodeId{i};
+    if (node_index_.size() != nodes.size()) {
+        node_index_.clear();
+        node_index_.reserve(nodes.size() * 2u + 16u);
+        for (std::uint32_t i = 0; i < nodes.size(); ++i) {
+            node_index_.emplace(nodes[i], NodeId{i});
+        }
     }
+    const auto it = node_index_.find(node_name);
+    if (it != node_index_.end()) return it->second;
     const auto id = static_cast<std::uint32_t>(nodes.size());
     nodes.push_back(node_name);
+    node_index_.emplace(nodes.back(), NodeId{id});
     return NodeId{id};
 }
 
