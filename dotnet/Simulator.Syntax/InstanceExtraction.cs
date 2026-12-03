@@ -26,7 +26,9 @@ internal static class InstanceExtraction
     {
         // O uses a generated four-node line header followed by its model name.
         // T shares that grammar rule but has a different, unqualified contract.
-        var family=card switch{SpiceParser.LineCardContext when card.Start.Text.StartsWith("o",StringComparison.OrdinalIgnoreCase)=>"O",SpiceParser.SubcallContext=>"X",SpiceParser.DiodeContext=>"D",SpiceParser.BjtContext=>"Q",SpiceParser.MosContext=>"M",SpiceParser.JfetContext=>"J",SpiceParser.SwitchCardContext=>"S",SpiceParser.CswitchContext=>"W",_=>null};
+        // Y has its own generated TXL context. Binding preserves four source
+        // ports; grounded topology and numerical admission are later concerns.
+        var family=card switch{SpiceParser.LineCardContext when card.Start.Text.StartsWith("o",StringComparison.OrdinalIgnoreCase)=>"O",SpiceParser.TxlContext=>"Y",SpiceParser.SubcallContext=>"X",SpiceParser.DiodeContext=>"D",SpiceParser.BjtContext=>"Q",SpiceParser.MosContext=>"M",SpiceParser.JfetContext=>"J",SpiceParser.SwitchCardContext=>"S",SpiceParser.CswitchContext=>"W",_=>null};
         if(family==null)return null;
         var positions=ImmutableArray.CreateBuilder<SourceSyntax>();var tails=new List<SpiceParser.ParameterContext>();
         for(var i=1;i<card.ChildCount;i++)

@@ -87,3 +87,25 @@ RELATIONS:
   VALUE: REQ-TXL-ABI-001
 - TYPE: Parent
   VALUE: ARCH-VERIFY-001
+
+[REQUIREMENT]
+UID: REQ-TXL-BIND-001
+STATUS: Draft
+TITLE: Preserve TXL source terminals before numerical admission
+STATEMENT: >>>
+Generated-tree Y/TXL instance extraction shall retain all four ordered source
+terminals and bind the referenced model by lexical scope and case-insensitive
+name. Only TXL model declarations shall satisfy a Y model binding; LTRA and TXL
+families shall not be interchangeable. Missing, ambiguous and wrong-family
+references shall retain explicit binding failures. Binding a floating common
+terminal shall not imply that the grounded numerical profile supports it.
+No circuit execution credit shall follow from successful syntax or binding.
+<<<
+COMMENT: >>>
+Source-binding implementation: dotnet/Simulator.Syntax/InstanceExtraction.cs
+and InstanceBinding.cs. Verification: TxlBindingTests.cs positive, negative and
+renaming property cases. Runtime/whole-deck qualification remains open.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TXL-SCOPE-001

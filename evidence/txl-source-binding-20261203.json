@@ -1,0 +1,162 @@
+{
+  "tests": {
+    "property": {
+      "cases": 32,
+      "replay": "7141,2026120303"
+    },
+    "green": {
+      "skipped": 1,
+      "skip_reason": "platform file-link escape fixture",
+      "path": "E:\\Artifacts\\Spice-txl-promoted-20261203T015231Z\\syntax-green.log",
+      "failed": 0,
+      "passed": 671
+    },
+    "tooling_failures": [
+      "Initial dotnet property argument splitting failed before tests",
+      "Initial new StrictDoc section missing separator and final newline; corrected; final real parser passed"
+    ],
+    "red": {
+      "path": "E:\\Artifacts\\Spice-txl-promoted-20261203T015231Z\\syntax-red-retry.log",
+      "passed": 1,
+      "failed": 6
+    }
+  },
+  "source_parent": "325a5db",
+  "mutation": {
+    "exit": {
+      "state": "exited",
+      "exit": 0,
+      "runner_pid": 30156,
+      "finished_utc": "2026-12-03T02:02:37.0005612Z",
+      "elapsed_seconds": 182.5874307,
+      "selected_source_restored": true
+    },
+    "tool": "Stryker.NET5.0.0",
+    "selection": {
+      "end": 8818,
+      "start": 8801,
+      "source": "E:\\Artifacts\\Spice-txl-promoted-20261203T015231Z\\plot-mutation-source\\dotnet\\Simulator.Syntax\\InstanceBinding.cs",
+      "source_sha256": "B1E558587EEFDCC095564010E4191B648CDB57E0ACD35EA810EEC397A55B9CBB"
+    },
+    "counts": [
+      {
+        "count": 486,
+        "status": "CompileError"
+      },
+      {
+        "count": 2635,
+        "status": "Ignored"
+      },
+      {
+        "count": 1,
+        "status": "Killed"
+      }
+    ],
+    "eligible": [
+      {
+        "id": "1970",
+        "mutatorName": "Equality mutation",
+        "replacement": "model!=\"txl\"",
+        "location": {
+          "start": {
+            "line": 126,
+            "column": 185
+          },
+          "end": {
+            "line": 126,
+            "column": 197
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "fc3a76e6-7d3d-1088-861b-a3968d5468b4",
+          "354595b5-84de-9eca-7dab-36fc89b3a619",
+          "05499877-7c65-da36-dcb2-344ea7c2c567",
+          "7a495214-8380-f75c-6360-4cdf960f09fd",
+          "cbe34333-b0e2-4095-4a8e-5f685d302592"
+        ],
+        "killedBy": [
+          "fc3a76e6-7d3d-1088-861b-a3968d5468b4",
+          "05499877-7c65-da36-dcb2-344ea7c2c567",
+          "7a495214-8380-f75c-6360-4cdf960f09fd",
+          "cbe34333-b0e2-4095-4a8e-5f685d302592"
+        ]
+      }
+    ],
+    "limitation": "One selected model equality mutant killed;486CompileError and2635Ignored outside/invalid labels are not kills or broad qualification",
+    "report_sha256": "CEDC67ECC0E28AC27DB4E9C7F0787EAEF8B44E3B90AD46EFDCC4C0EA7F9F90EE"
+  },
+  "requirements": {
+    "parents": 488,
+    "documents": 199,
+    "ids": 832,
+    "parser": "StrictDoc0.30.4",
+    "id": "REQ-TXL-BIND-001",
+    "status": "Draft"
+  },
+  "limits": [
+    "Binding does not enforce grounded numerical topology",
+    "No Rust/numerical/GPU change; prior numerical gates not rerun",
+    "No native or full corpus gain; frozen23of50 unchanged"
+  ],
+  "coverage": {
+    "files": [
+      {
+        "source": "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\InstanceBinding.cs",
+        "sha256": "b1e558587eefdcc095564010e4191b648cdb57e0acd35ea810eec397a55b9cbb",
+        "classes_including_nested": 8,
+        "unique_lines_valid": 74,
+        "unique_lines_covered": 74,
+        "line_percent": 100,
+        "branches_valid": 122,
+        "branches_covered": 90,
+        "branch_percent": 73.77049180327869,
+        "duplicate_branch_line_groups": 0,
+        "coverage_xml": "E:\\Artifacts\\Spice-txl-promoted-20261203T015231Z\\syntax-green\\0de88c89-0009-44a2-9553-e6a8747b0fcb\\coverage.cobertura.xml",
+        "coverage_xml_sha256": "90c77a6458835a6022c2679d4aa4ab36d2b377c39e6b26625e7a9cc2217ab63e"
+      },
+      {
+        "source": "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Syntax\\InstanceExtraction.cs",
+        "sha256": "bdc4dfc03f55e86d3a389a6591fd490778cc2719a4c1b573478f73ff5ebda320",
+        "classes_including_nested": 1,
+        "unique_lines_valid": 26,
+        "unique_lines_covered": 26,
+        "line_percent": 100,
+        "branches_valid": 54,
+        "branches_covered": 50,
+        "branch_percent": 92.5925925925926,
+        "duplicate_branch_line_groups": 0,
+        "coverage_xml": "E:\\Artifacts\\Spice-txl-promoted-20261203T015231Z\\syntax-green\\0de88c89-0009-44a2-9553-e6a8747b0fcb\\coverage.cobertura.xml",
+        "coverage_xml_sha256": "90c77a6458835a6022c2679d4aa4ab36d2b377c39e6b26625e7a9cc2217ab63e"
+      }
+    ],
+    "method": "Union source line numbers using hits>0; sum exact covered/valid branch fractions per line after requiring zero repeated branch lines across classes. Class.lines is already the method aggregate; method.lines is not counted again. Each file uses one current-source test scope; no disjoint-branch union across separate runs.",
+    "schema_version": 1,
+    "scope": "Canonical whole source files across every Cobertura class, including nested compiler-generated classes whose filename resolves to the actual source. Generated regex/wire files are separate files and excluded.",
+    "limitations": [
+      "Not repository-wide, cumulative, native or generated-code coverage.",
+      "Coverage is execution evidence, not proof of numerical accuracy.",
+      "Other product files are outside this selected whole-file report; full raw XML retained."
+    ]
+  },
+  "scope": "Generated TXL binding only; no runtime admission or original-deck gain",
+  "source_hashes": [
+    {
+      "path": "dotnet/Simulator.Syntax/InstanceExtraction.cs",
+      "sha256": "BDC4DFC03F55E86D3A389A6591FD490778CC2719A4C1B573478F73FF5EBDA320"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax/InstanceBinding.cs",
+      "sha256": "B1E558587EEFDCC095564010E4191B648CDB57E0ACD35EA810EEC397A55B9CBB"
+    },
+    {
+      "path": "dotnet/Simulator.Syntax.Tests/TxlBindingTests.cs",
+      "sha256": "8F7074545279B6781FFEA150ADD107B50D342260D9F80D7DECE595CD1F451785"
+    },
+    {
+      "path": "docs/txl-reuse.sdoc",
+      "sha256": "DCA8CFC44B7C35E780D293031B9E22E26AA9FC992F4A7E9116B5B04DBDC87176"
+    }
+  ]
+}
