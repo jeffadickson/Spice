@@ -58,6 +58,7 @@ public static partial class TransferFunctionSelection
         if (!prepared.Success)
             return new([], prepared.Diagnostics[0]);
         var request = prepared.Request!;
+        if (request.Circuit.Elements.Any(e => e is GummelPoon)) return new([],new("unsupported_tf_gummel_poon",cards[0].Range));
         if (request.Circuit.Elements.Any(e => e is PspiceSwitch))
             return new([], new("unsupported_tf_switch_state", cards[0].Range));
 

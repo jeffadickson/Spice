@@ -1,4 +1,45 @@
-# Current checkpoint — RC output queries and unchanged fifty — 2026-12-03
+# Current work — GP DC and coupled-line history evidence — 2026-12-03
+
+The working branch adds the model-only constant-effective-RB GP DC bridge.
+Read docs/gp-dc-results-20261203.md, both GP StrictDoc contracts and the bounded
+GP evidence. Exact corrected ABI is `0x00010001`: report actual instance TEMP,
+otherwise ambient + DTEMP; model TNOM is separate. Both regular entrypoints
+refuse old `0x00010000` despite the same source pin. Variable RB, RCO and dynamic
+GP remain unsupported. Native proof: 8,706 assertions, 955 FD comparisons,
+three deliberate fault discriminators and 128 independent current checks pass.
+Fresh J optimized engine E4834d02 binds 81 source/build inputs. Current full Rust
+passes 1,049 tests with 55 explicit ignores; parent selected ten core + eight
+owner, 71 Frontend, 156 Client, actual Intel 16 routine + six probe cases pass.
+Coverage scopes and historical epochs remain separate in the evidence.
+
+Three supplementary originals execute 41 points/backend on LU, Faer and Intel,
+but default stock comparisons retain 41 failures/294 checks per backend. One
+combined tighter-reference diagnostic agrees; RSpice's 23 emitted mismatch
+values agree with ours on three backends (69 checks), not a complete RSpice map.
+ZERO supplementary original agreements. Prior frozen50 count: 24 with explicit
+query policy, 23 ordinary, 33 executing. Clean new-checkpoint retention replay
+is pending. Never replace inventory rows or count a tighter diagnostic as a
+default pass.
+
+Parent also fixed Client.Tests fixture copying for SDK `--artifacts-path`:
+query actual referenced GetTargetPath, do not copy old source/bin. Fresh
+redirected 156 Client and isolated normal 44 transport tests pass; missing
+apphost fails the build explicitly. Read transport-fixture-artifacts.sdoc and
+its evidence. All bulk artifacts remain on E:; Windows manages ordinary memory.
+
+CPL remains PRIVATE/UNQUALIFIED. Assessment and model proof are under
+E:/Artifacts/Spice-cpl-model-proof-20261203T074200Z. Eighty-five lifecycle checks
+pass, but the first nonconstant constitutive mismatch is 1.355 uA > 0.497 uA
+at 1.028 ns. Do not reconstruct native CKTdelta from endpoint differences:
+a separately labelled sync-enabled stable47 trace pair has 2/68 failures with
+endpoint-derived delta and 0/68 with measured olddelta. RHS differs by 1.357 uA;
+matrix bits are unchanged. That different reference is not stock: no-op sync
+changes 217 to 253 rows, and stable47 versus stock has 309/2,170 numerical
+failures. No stock attribution, original credit or public integration follows.
+Preserve these failures and inspect measured lifecycle data. Raw shared-reference
+packet: E:/Artifacts/Spice-cpl-shared-oracle-20261203T080000Z.
+
+# Historical checkpoint — RC output queries and unchanged fifty — 2026-12-03
 
 Code checkpoint afbf12d adds bounded TIMEINT ERROPTION=1 for initially-flat
 linear RC and separate public grounded-RC algebraic output queries. Read

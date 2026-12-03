@@ -9506,6 +9506,165 @@
                   "n"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "gummel_poon",
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "base": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127,
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "substrate": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127,
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "internal_nodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 127,
+                      "not": {
+                        "type": "null"
+                      }
+                    },
+                    "maxItems": 59,
+                    "uniqueItems": true,
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "model": {
+                    "type": "object",
+                    "properties": {
+                      "polarity": {
+                        "type": "integer",
+                        "enum": [
+                          -1,
+                          1
+                        ],
+                        "not": {
+                          "type": "null"
+                        }
+                      },
+                      "temperature_celsius": {
+                        "type": "number",
+                        "exclusiveMinimum": -273.15,
+                        "not": {
+                          "type": "null"
+                        }
+                      },
+                      "gmin_siemens": {
+                        "type": "number",
+                        "minimum": 0,
+                        "not": {
+                          "type": "null"
+                        }
+                      },
+                      "model_parameters": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        },
+                        "maxProperties": 2048,
+                        "propertyNames": {
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "not": {
+                          "type": "null"
+                        }
+                      },
+                      "instance_parameters": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        },
+                        "maxProperties": 2048,
+                        "propertyNames": {
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "not": {
+                          "type": "null"
+                        }
+                      },
+                      "internal_node_names": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "not": {
+                            "type": "null"
+                          }
+                        },
+                        "maxItems": 59,
+                        "uniqueItems": true,
+                        "not": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "required": [
+                      "polarity",
+                      "temperature_celsius",
+                      "gmin_siemens",
+                      "model_parameters",
+                      "instance_parameters",
+                      "internal_node_names"
+                    ],
+                    "not": {
+                      "type": "null"
+                    },
+                    "additionalProperties": false
+                  },
+                  "id": {
+                    "type": "string",
+                    "not": {
+                      "type": "null"
+                    },
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "p": {
+                    "type": "integer",
+                    "not": {
+                      "type": "null"
+                    },
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "n": {
+                    "type": "integer",
+                    "not": {
+                      "type": "null"
+                    },
+                    "minimum": 0,
+                    "maximum": 127
+                  }
+                },
+                "required": [
+                  "base",
+                  "substrate",
+                  "internal_nodes",
+                  "model",
+                  "id",
+                  "p",
+                  "n"
+                ],
+                "additionalProperties": false
               }
             ],
             "not": {

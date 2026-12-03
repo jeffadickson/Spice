@@ -314,6 +314,8 @@ public static class RequestedCorpus
   .Concat(new[]{"SPICE_VBIC_HOST","SPICE_BSIM482_HOST","SPICE_INTEL_HOST"}.Select(Environment.GetEnvironmentVariable).Where(p=>p!=null&&Path.IsPathFullyQualified(p)&&File.Exists(p)).Select(p=>p!))
   .Concat(LtraModuleProvenance.Paths())
   .Concat(Bsim1ModuleProvenance.Paths())
+  .Concat(GummelPoonModuleProvenance.Paths(root))
+  .Concat(Directory.Exists(Path.Combine(root,"evaluation","GummelPoon.Kernel"))?Directory.GetFiles(Path.Combine(root,"evaluation","GummelPoon.Kernel"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1"):[])
   .Concat(VbicQcModuleProvenance.Paths(requireVbicQc))
   .Concat(Directory.Exists(Path.Combine(root,"evaluation","Vbic.Dynamic.Kernel"))?Directory.GetFiles(Path.Combine(root,"evaluation","Vbic.Dynamic.Kernel"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1"):[])
   .Concat(Directory.GetFiles(Path.Combine(root,"evaluation","Bsim1.Kernel"),"*",SearchOption.AllDirectories).Where(p=>Path.GetExtension(p) is ".c" or ".h" or ".ps1"))

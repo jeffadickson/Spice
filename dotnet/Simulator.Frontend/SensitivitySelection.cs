@@ -44,6 +44,7 @@ public static partial class SensitivitySelection
         var prepared = SelectedDcBias.Prepare(syntax, backend);
         if (!prepared.Success) return new([], prepared.Diagnostics[0]);
         var request = prepared.Request!;
+        if (request.Circuit.Elements.Any(e => e is GummelPoon)) return Failure("unsupported_sens_gummel_poon");
         if (request.Circuit.Elements.Any(e => e is PspiceSwitch))
             return Failure("unsupported_sens_switch_state");
         var nodes = request.Circuit.Nodes;

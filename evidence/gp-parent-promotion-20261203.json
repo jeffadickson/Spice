@@ -1,0 +1,130 @@
+{
+  "scope": "FreshJ ABI1.1 promotion and ordinary tests; complete clean-source frozen50 retention remains pending",
+  "source_base": "41dc1d44db3f6042d33ff8f1cbcf1a9bb57cfbb1",
+  "working_source": "57 reviewed initial files plus16 reviewed corrective files and bounded parent docs/test-layout changes; uncommitted at verification",
+  "artifact_root": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z",
+  "engine": {
+    "manifest_sha256": "cae3517b532578d539ee111222074db8f397527ea7ba6b074ac83fc37bfedff4",
+    "owned_source_census_count": 81,
+    "sha256": "E4834D02E7C805AF981ECB3C6E357C8D71929EB9C65C5729B06ABDC3BE004784",
+    "profile": "release",
+    "features": [
+      "intel-opencl"
+    ],
+    "path": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\engine-abi10001\\circuit-simulator.exe",
+    "all_source_hashes_match": true
+  },
+  "module": {
+    "equations_changed_by_temperature_fix": false,
+    "actual_old_module_refusal": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\actual-module-abi-boundary\\summary.json",
+    "path": "E:/Artifacts/Spice-gp-runtime-20261203T061333Z/provider-instance-temperature/code/spice_gp_ngspice47.dll",
+    "abi": "0x00010001",
+    "sha256": "ec991b102fc9a736c47bbbdf8f16ce89b20ad5a43ceccb656185e1cb49714d3c"
+  },
+  "tests": {
+    "explicit_native_gp": {
+      "log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\gp-abi10001-parent-complete.log",
+      "environment": {
+        "SPICE_GP_HOST": "newABI1.1 EC991 module",
+        "SPICE_GP_TEST_MODULE_ROOT": "E:/Artifacts/Spice-gp-runtime-20261203T061333Z/fake-modules",
+        "SPICE_GP_LEGACY_HOST": "actualhistoricalFB9 module",
+        "SPICE_INTEL_HOST": "trusted d243 module"
+      },
+      "ignored": 0,
+      "owner_passed": 8,
+      "core_passed": 10
+    },
+    "managed_frontend": {
+      "log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\frontend-abi10001-parent.log",
+      "failed": 0,
+      "skipped": 0,
+      "passed": 71
+    },
+    "managed_client": {
+      "log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\client-abi10001-coverage.log",
+      "failed": 0,
+      "skipped": 0,
+      "passed": 156
+    },
+    "intel": {
+      "device": "Intel UHD Graphics630",
+      "routine_passed": 16,
+      "probe_cases": 6,
+      "probe_log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\intel-parent-probe.log",
+      "routine_log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\intel-parent-qualified.log"
+    },
+    "full_rust": {
+      "top_level_harnesses": 153,
+      "nested_summaries_excluded": 1,
+      "summary_sha256": "6F926CEB63BE47733C8BC0C1EE7485F1D1DF3F3451EACE2F88F7E88826BD6D0F",
+      "failed": 0.0,
+      "passed": 1049.0,
+      "ignored": 55.0
+    }
+  },
+  "requirements": {
+    "report_sha256": "8a31be6e024ac667c4a4c4c68fb57c0b4191735db741c6c8228c1b03d5956927",
+    "unique_ids": 844,
+    "sphinx": "9.1 warnings-as-errors passed against newABI currentFrontend/ClientXML; Markdown assessment/result files not rendered by helper",
+    "parser": {
+      "strictdoc_version": "0.30.4",
+      "documents": 204
+    },
+    "parent_relations": 498
+  },
+  "coverage": {
+    "client_file": "GummelPoon.cs27/27lines; converter41/44branches; generated record types have no measured branch locations",
+    "client_report_sha256": "ed95fae9f53c2eb7ecf042ffbccf263aefa9fc9c8957132bb24eb3966dcfcf73",
+    "corrected_native_owned_c_branches": "229/360",
+    "corrected_owner_lines": "328/409",
+    "corrected_native_owned_c_lines": "137/160",
+    "native_scope": "Separate Clang-instrumented module, not MSVC product/vendor union",
+    "rust_branches": null,
+    "core_lines": "102/120"
+  },
+  "clippy": {
+    "exit": 0,
+    "source_warnings": 23,
+    "exfat_incremental_hardlink_fallback_warnings": 2,
+    "log_sha256": "4950a50c183323551eae31c69eeb96c3932da832e28cf7cd50e6f9232ad474d0",
+    "warning_clean": false
+  },
+  "example": {
+    "response_sha256": "71a58e85fd408513ce0c588173a9f20ab3185d5a348e6eec2ff98d29fe52e2e9",
+    "conservative_topology_warnings": [
+      {
+        "code": "no_obvious_dc_reference_path",
+        "subject": "collector-prime"
+      },
+      {
+        "code": "no_obvious_dc_reference_path",
+        "subject": "base-prime"
+      },
+      {
+        "code": "no_obvious_dc_reference_path",
+        "subject": "emitter-prime"
+      }
+    ],
+    "physical_audit_failures": 0,
+    "path": "examples/gummel-poon-series-dc.json",
+    "schema_passed": true,
+    "complete": true
+  },
+  "comparisons": {
+    "rspice_scope": "Only23 emitted mismatchsamples across3backends, cappedlists; not fullparity",
+    "tighter_reference_diagnostic_failed": 0,
+    "new_supplementary_agreements": 0,
+    "initial_ABI1_original_stock_failed_per_backend": 41,
+    "rspice_emitted_witness_checks": 69,
+    "rspice_witness_failures": 0,
+    "checks_per_backend": 294,
+    "initial_epoch": "FB9/FA2B; corrected1.1 source has additional boundary/native proofs; no fresh entire original1.1comparison yet"
+  },
+  "limitations": [
+    "Frozen50 retained count24explicitpolicy/23ordinary is previous cleancheckpoint until replay, not a new result here.",
+    "No broad fuzz, Linux, UI/MCP, general variableRB/dynamic GP or production qualification.",
+    "Source mutation outcomes in earlier evidence are their exact epochs; not a new ABI1.1 whole-source score.",
+    "Intermediates include missing Intel/fake-module/legacy env setup failures; final fully configured tests above supersede them."
+  ],
+  "checked_utc": "2026-12-03T01:33:43.0863051-08:00"
+}

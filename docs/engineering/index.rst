@@ -10,6 +10,7 @@ It does not yet satisfy the complete M1 release gates.
    scope
    testing
    semantic
+   gp-dc
    api
 
 Canonical requirements

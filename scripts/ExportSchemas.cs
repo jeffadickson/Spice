@@ -18,6 +18,15 @@ void Constrain(JsonNode node)
             couplingProperties["p"]!["const"]=0;couplingProperties["n"]!["const"]=0;
             foreach(var name in new[]{"first","second"}){couplingProperties[name]!["minLength"]=1;couplingProperties[name]!["maxLength"]=256;}
         }
+        if(obj["properties"] is JsonObject gp&&gp["kind"]?["const"]?.GetValue<string>()=="gummel_poon") {
+            foreach(var name in new[]{"base","substrate"}){gp[name]!["minimum"]=0;gp[name]!["maximum"]=127;}
+            gp["internal_nodes"]!["maxItems"]=59;gp["internal_nodes"]!["uniqueItems"]=true;
+            gp["internal_nodes"]!["items"]!["minimum"]=0;gp["internal_nodes"]!["items"]!["maximum"]=127;
+            var model=gp["model"]!["properties"]!;model["polarity"]!["enum"]=new JsonArray(-1,1);
+            model["temperature_celsius"]!["exclusiveMinimum"]=-273.15;model["gmin_siemens"]!["minimum"]=0;
+            foreach(var name in new[]{"model_parameters","instance_parameters"}){model[name]!["maxProperties"]=2048;model[name]!["propertyNames"]=JsonNode.Parse("{\"minLength\":1,\"maxLength\":128}");}
+            model["internal_node_names"]!["maxItems"]=59;model["internal_node_names"]!["uniqueItems"]=true;
+        }
         if(obj["properties"] is JsonObject properties)
         {
             obj["additionalProperties"]=false;

@@ -90,7 +90,7 @@ public static class CircuitReadiness
                     if(card.Kind=="bjt")
                     {
                         var bjt=bound[scope].FirstOrDefault(i=>i.Header.Range==card.Range);
-                        if(bjt!=null&&!VbicPreparation.IsSelector(bjt)&&!BjtPreparation.AssignmentsAreSupported(bjt))AddIssue(new("model_contract","unsupported_bjt_profile",card.Kind,scope,path,card.Range));
+                        if(bjt!=null&&!VbicPreparation.IsSelector(bjt)&&!GpPreparation.IsSelector(bjt)&&!BjtPreparation.AssignmentsAreSupported(bjt))AddIssue(new("model_contract","unsupported_bjt_profile",card.Kind,scope,path,card.Range));
                         continue;
                     }
                     if(card.Kind=="switchCard"&&bound[scope].FirstOrDefault(i=>i.Header.Range==card.Range&&i.Status==BindingStatus.Bound&&i.Target?.ModelFamily=="vswitch") is {} sw)

@@ -1,0 +1,164 @@
+{
+  "source_manifest": {
+    "path": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\managed-source-freeze.json",
+    "sha256": "aa84c7eaa7d9a5ba99c387d01ef2cf80db2d3db67e3a5123ccae60e39fbfbad2"
+  },
+  "limitations": [
+    "DC only; variable effective RB/RCO/dynamic/AC/TF/sensitivity/noise/PZ refuse",
+    "Metadata preparation is not a circuit solution or model qualification",
+    "Collector sensor is full external current, not universal intrinsic @q[ic] equivalence",
+    "Malformed native metadata fixtures and quantitative substrate/PNP circuit laws are separate core evidence",
+    "Reported coverage is selected files/scopes, not global branch closure",
+    "No source signature, hermetic build or cross-platform native execution claim",
+    "Historical broader Frontend known-failing run preserved; corrected full run1930passed/0failed/68skipped"
+  ],
+  "engine_sha256": "fa2bfeb50bbe1146c24188fe5265379b82718bd58b21f72d6d084b64be45c94c",
+  "status": "bounded managed GP DC implementation; original default reference disagreement remains",
+  "actual_utc": "2026-12-03T07:11:18.7353836+00:00",
+  "provider_sha256": "fb9a605a1ffdf78c442aed73acb854dc03cc80db1d640660a5de0a511afdffd4",
+  "requirements": [
+    "REQ-GP-MANAGED-001",
+    "REQ-GP-PROVENANCE-001",
+    "REQ-GP-DC-INTEGRATION-001",
+    "REQ-GP-DC-LEGACY-001"
+  ],
+  "originals": {
+    "default_agreed_cases": 0,
+    "cases": 3,
+    "diagnostic_root": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\native-tight-diagnostic",
+    "points": 41,
+    "default_missing_maps": 0,
+    "checks_per_backend": 294,
+    "default_failed_per_backend": 41,
+    "diagnostic": {
+      "individual_cause_not_attributed": true,
+      "missing_maps": 0,
+      "options": "reltol=1e-9 abstol=1e-15 vntol=1e-10 bypass=0",
+      "checks_per_backend": 294,
+      "scope": "one changed-reference diagnostic per case; no original credit",
+      "failed": 0
+    },
+    "frozen50_count_unchanged": "24/50explicit observation policy;23/50ordinary comparison;0GPsupplementary agreements",
+    "raw_root": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\native-fullmap",
+    "backends": [
+      "lu",
+      "faer",
+      "intel"
+    ]
+  },
+  "oracle_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+  "source_base": "41dc1d4",
+  "verification": {
+    "strictdoc": "real SDReader.read final managed Draft grammar passed; combined UID/reference validation separate",
+    "mutation": {
+      "lease_release": "2026-12-03T06:58:54.7577243Z",
+      "manual_replays_are_not_framework_score": true,
+      "killed": 8,
+      "tested": 10,
+      "selection": "GP converter Read condition character span2084..2359 of historical source copy",
+      "exact_survivor_replays": {
+        "id181": "killed by new exact128 boundary positive test:18pass1fail",
+        "id174": "survived19tests; redundant token check accepted-language equivalence candidate: TryGetDouble/outer JSON reader still reject nonnumber/incomplete data; not a formal equivalence proof"
+      },
+      "survived": 2,
+      "filtered_out": 348,
+      "framework": "Stryker.NET5.0.0",
+      "compile_invalid": 29,
+      "score_percent": 80
+    },
+    "runtime": "10.0.15",
+    "sdk": "10.0.404",
+    "sphinx": {
+      "version": "9.1.0",
+      "status": "warnings-as-errors passed",
+      "verification": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\engineering\\verification.json",
+      "initial_heading_warning": "preserved logs/sphinx-first-underline-red.log"
+    },
+    "frontend_full": {
+      "elapsed_minutes": 4.1119,
+      "warnings": 0,
+      "total": 1998,
+      "coverage": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\frontend-full-final\\b3af7899-a1e5-4248-9c89-b9a3b14d5616\\coverage.cobertura.xml",
+      "skipped": 68,
+      "log": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\logs\\frontend-full-final.log",
+      "failed": 0,
+      "passed": 1930
+    },
+    "schemas": {
+      "tool": "check-jsonschema 0.39.0",
+      "regenerated_request_bytes_identical": 41,
+      "negative_refusals": 5,
+      "results": 41,
+      "requests": 41,
+      "full_export_drift": "retained E-only; only GP alternative surgically merged into request schema, result schema unchanged"
+    },
+    "property": {
+      "replay": "7151,2026120305",
+      "framework": "FsCheck.Xunit 3.5.0",
+      "cases": 16
+    },
+    "coverage": [
+      {
+        "scope": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\client-final3\\715b1c6a-48f7-4661-81de-a57d4b0e0e75\\coverage.cobertura.xml",
+        "total_branches": 44,
+        "covered_branches": 41,
+        "covered_lines": 27,
+        "file": "source/dotnet/Simulator.Client/GummelPoon.cs",
+        "total_lines": 27
+      },
+      {
+        "scope": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\frontend-final4\\934d75c2-b485-496a-bf87-0c3b07f9d206\\coverage.cobertura.xml",
+        "total_branches": 44,
+        "covered_branches": 9,
+        "covered_lines": 17,
+        "file": "source/dotnet/Simulator.Client/GummelPoon.cs",
+        "total_lines": 27
+      },
+      {
+        "scope": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\frontend-final4\\934d75c2-b485-496a-bf87-0c3b07f9d206\\coverage.cobertura.xml",
+        "total_branches": 144,
+        "covered_branches": 98,
+        "covered_lines": 35,
+        "file": "source/dotnet/Simulator.Frontend/GpNativeMetadata.cs",
+        "total_lines": 36
+      },
+      {
+        "scope": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\frontend-final4\\934d75c2-b485-496a-bf87-0c3b07f9d206\\coverage.cobertura.xml",
+        "total_branches": 44,
+        "covered_branches": 21,
+        "covered_lines": 10,
+        "file": "source/dotnet/Simulator.Frontend/GpPreparation.cs",
+        "total_lines": 10
+      },
+      {
+        "scope": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\frontend-final4\\934d75c2-b485-496a-bf87-0c3b07f9d206\\coverage.cobertura.xml",
+        "total_branches": 0,
+        "covered_branches": 0,
+        "covered_lines": 3,
+        "file": "source/dotnet/Simulator.Frontend/GummelPoonPreparationInfo.cs",
+        "total_lines": 3
+      },
+      {
+        "scope": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\frontend-final4\\934d75c2-b485-496a-bf87-0c3b07f9d206\\coverage.cobertura.xml",
+        "total_branches": 106,
+        "covered_branches": 73,
+        "covered_lines": 35,
+        "file": "source/dotnet/Simulator.RequestedQualification/GummelPoonModuleProvenance.cs",
+        "total_lines": 35
+      }
+    ],
+    "client": {
+      "log": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\logs\\client-final3.log",
+      "failed": 0,
+      "passed": 156,
+      "skipped": 0
+    },
+    "frontend_relevant": {
+      "warnings": 0,
+      "log": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\logs\\frontend-final4.log",
+      "failed": 0,
+      "passed": 145,
+      "skipped": 0
+    }
+  }
+}

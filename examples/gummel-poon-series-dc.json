@@ -1,0 +1,28 @@
+{
+  "schema_version": "1",
+  "case_id": "gummel-poon-series-dc",
+  "backend": "faer",
+  "circuit": {
+    "nodes": ["0", "collector", "base", "collector-prime", "base-prime", "emitter-prime"],
+    "elements": [
+      {"kind": "voltage", "id": "Vcollector", "p": 1, "n": 0, "volts": 1.5},
+      {"kind": "voltage", "id": "Vbase", "p": 2, "n": 0, "volts": 0.75},
+      {
+        "kind": "gummel_poon", "id": "Q1", "p": 1, "n": 0,
+        "base": 2, "substrate": 0, "internal_nodes": [3, 4, 5],
+        "model": {
+          "polarity": 1, "temperature_celsius": 27, "gmin_siemens": 1e-12,
+          "model_parameters": {
+            "is": 1e-14, "bf": 150, "br": 4, "ikf": 0.1, "ikr": 0.2,
+            "ise": 1e-14, "ne": 1.7, "isc": 1e-14, "nc": 2,
+            "vaf": 100, "var": 20, "nk": 0.9,
+            "rb": 2, "rbm": 2, "rc": 1, "re": 0.1
+          },
+          "instance_parameters": {"area": 1.7, "m": 2},
+          "internal_node_names": ["collCX", "base", "emitter"]
+        }
+      }
+    ]
+  },
+  "analysis": {"kind": "operating_point"}
+}

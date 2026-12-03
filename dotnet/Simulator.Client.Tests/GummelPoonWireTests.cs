@@ -1,0 +1,17 @@
+using System.Text.Json;
+using Xunit;
+namespace Simulator.Client.Tests;
+public sealed class GummelPoonWireTests
+{
+ private const string Payload="""{"kind":"gummel_poon","id":"Q","p":1,"n":0,"base":2,"substrate":0,"internal_nodes":[],"model":{"polarity":1,"temperature_celsius":27,"gmin_siemens":1e-12,"model_parameters":{"is":1e-16,"nk":0.9},"instance_parameters":{"area":1,"m":2},"internal_node_names":[]}}""";
+ [Fact] public void WholeElementUsesActualSourceGeneratedPolymorphicWire(){var value=JsonSerializer.Deserialize<Element>(Payload,WireFormat.Options)!;Assert.Equal("GummelPoon",value.GetType().Name);var text=JsonSerializer.Serialize(value,WireFormat.Options);Assert.Contains("\"kind\":\"gummel_poon\"",text);Assert.Contains("\"nk\":0.9",text);}
+ [Theory][InlineData("\"is\":1e-16,\"IS\":2e-16")][InlineData("\"is\":1e-16,\"is\":2e-16")][InlineData("\"is\":\"missing\"")][InlineData("\"is\":1e999")]
+ public void ScalarMapsNeverLoseDuplicateOrNonNumericInput(string fields)=>Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<Element>(Payload.Replace("\"is\":1e-16,\"nk\":0.9",fields,StringComparison.Ordinal),WireFormat.Options));
+ [Fact] public void MissingModelMetadataIsNotSilentlyDefaulted()=>Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<Element>(Payload.Replace("\"polarity\":1,","",StringComparison.Ordinal),WireFormat.Options));
+ [Theory][InlineData("null")][InlineData("[]")][InlineData("0")]
+ public void ScalarMapRequiresAnObject(string replacement)=>Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<Element>(Payload.Replace("{\"is\":1e-16,\"nk\":0.9}",replacement,StringComparison.Ordinal),WireFormat.Options));
+ [Theory][InlineData(0)][InlineData(129)]
+ public void ScalarMapNamesAreBounded(int length)=>Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<Element>(Payload.Replace("\"is\":1e-16,\"nk\":0.9","\""+new string('x',length)+"\":1",StringComparison.Ordinal),WireFormat.Options));
+ [Fact] public void ScalarMapEntryBudgetIsEnforced(){var fields=string.Join(",",Enumerable.Range(0,2049).Select(i=>"\"p"+i+"\":1"));Assert.Throws<JsonException>(()=>JsonSerializer.Deserialize<Element>(Payload.Replace("\"is\":1e-16,\"nk\":0.9",fields,StringComparison.Ordinal),WireFormat.Options));} [Fact] public void ExactMapLimitsRemainUsable(){var fields=string.Join(",",Enumerable.Range(0,2048).Select(i=>"\"p"+i+"\":1"));Assert.NotNull(JsonSerializer.Deserialize<Element>(Payload.Replace("\"is\":1e-16,\"nk\":0.9",fields,StringComparison.Ordinal),WireFormat.Options));Assert.NotNull(JsonSerializer.Deserialize<Element>(Payload.Replace("\"is\":1e-16,\"nk\":0.9","\""+new string('x',128)+"\":1",StringComparison.Ordinal),WireFormat.Options));}
+ [Theory][InlineData("duplicate")][InlineData("nan")][InlineData("empty")][InlineData("long")][InlineData("budget")][InlineData("null")]
+ public void ProgrammaticMapCannotSerializeInvalidEngineeringData(string fault){var element=(GummelPoon)JsonSerializer.Deserialize<Element>(Payload,WireFormat.Options)!;var map=new Dictionary<string,double>();switch(fault){case "duplicate":map.Add("is",1);map.Add("IS",2);break;case "nan":map.Add("is",double.NaN);break;case "empty":map.Add("",1);break;case "long":map.Add(new string('x',129),1);break;case "budget":for(var i=0;i<2049;i++)map.Add("p"+i,1);break;default:map=null!;break;}Element changed=element with{Model=element.Model with{ModelParameters=map}};Assert.Throws<JsonException>(()=>JsonSerializer.Serialize(changed,WireFormat.Options));}}

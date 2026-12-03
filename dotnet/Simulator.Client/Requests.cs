@@ -37,6 +37,7 @@ public sealed record Circuit(string[] Nodes, Element[] Elements);
 [JsonDerivedType(typeof(Bsim482), "bsim482")]
 [JsonDerivedType(typeof(Bsim1), "bsim1")]
 [JsonDerivedType(typeof(Vbic), "vbic")]
+[JsonDerivedType(typeof(GummelPoon), "gummel_poon")]
 [JsonDerivedType(typeof(Ltra), "ltra")]
 [JsonDerivedType(typeof(BsimSoiFdReference), "bsim_soi_fd_reference")]
 [JsonDerivedType(typeof(Mos1Channel), "mos1_channel")]

@@ -20,6 +20,8 @@ public sealed record ElementOrigin(string WireId,string LocalName,ImmutableArray
     public string? NativeBranchName {get;init;}
     /// <summary>Explicit native diode-capacitance attribute, distinct from any terminal branch.</summary>
     public string? NativeCapacitanceName {get;init;}
+    /// <summary>Queried native GP profile/aliases and selector provenance; absent for other model families.</summary>
+    public GummelPoonPreparationInfo? GummelPoon {get;init;}
 }
 /// <summary>Atomic typed request preparation; this operation does not run a simulator.</summary>
 public sealed record BridgeResult(SimulationRequest? Request,ImmutableDictionary<string,string> RootNodes,ImmutableArray<ElementOrigin> Origins,ImmutableArray<BridgeDiagnostic> Diagnostics)
@@ -643,6 +645,20 @@ public static class OperatingPointBridge
                             var inner=PrivateNode();var internals=model!.InternalNodeNames.Select(_=>PrivateNode()).ToArray();
                             if(elements.Count+2>limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
                             elements.Add(new Voltage(qid,collector,inner,0));elements.Add(new Vbic(qid+"_native",inner,emitter,qb,substrate,internals,model));origins.Add(new(qid,call.Header.Name,path,call.Header.Range));continue;
+                        }
+                        if(GpPreparation.IsSelector(call)){
+                            if(!path.IsEmpty)throw new BridgeFailure("unsupported_gummel_poon_hierarchy",call.Header.Range);
+                            GummelPoonModel model;GummelPoonPreparationInfo metadata;
+                            try{model=GpPreparation.Bind(catalog,environment,call,limits.TemperatureCelsius,limits.DeviceGminSiemens??1e-12,out metadata);}
+                            catch(InvalidDataException failure){throw new BridgeFailure(failure.Message,call.Header.Range);}
+                            var gpId="e"+elements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                            var collector=Node(call.Ports[0].Actual.Text);var qb=Node(call.Ports[1].Actual.Text);var emitter=Node(call.Ports[2].Actual.Text);var substrate=call.Ports.Length==4?Node(call.Ports[3].Actual.Text):0;
+                            var inner=PrivateNode();var internals=model.InternalNodeNames.Select(_=>PrivateNode()).ToArray();
+                            if(elements.Count+2>limits.MaxElements)throw new BridgeFailure("element_budget",call.Header.Range);
+                            // This real zero-volt sensor measures total external collector
+                            // current. Native @q[ic] is not universally the same quantity.
+                            elements.Add(new Voltage(gpId,collector,inner,0));elements.Add(new GummelPoon(gpId+"_native",inner,emitter,qb,substrate,internals,model));
+                            origins.Add(new(gpId,call.Header.Name,path,call.Header.Range){GummelPoon=metadata});continue;
                         }
                         if(!BjtPreparation.TryPrepare(catalog,environment,call,out var bjt,out var error))throw new BridgeFailure(error!.Code,error.Range);
                         var c=Node(call.Ports[0].Actual.Text);var b=Node(call.Ports[1].Actual.Text);var e=Node(call.Ports[2].Actual.Text);

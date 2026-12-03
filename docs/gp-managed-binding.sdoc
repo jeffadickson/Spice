@@ -1,0 +1,54 @@
+[DOCUMENT]
+TITLE: Draft managed classic Gummel-Poon DC boundary
+
+[REQUIREMENT]
+UID: REQ-GP-MANAGED-001
+STATUS: Draft
+TITLE: Preserve authored GP scalar and full-node metadata
+STATEMENT: >>>
+Advanced qualified classic Gummel-Poon DC preparation shall preserve the authored
+model and instance scalar values, typed polarity, temperature, Gmin and queried
+native setup node order. ABI 0x10001 shall report the actual instance operating
+temperature in kelvin: explicit instance TEMP overrides DTEMP, otherwise global
+ambient plus DTEMP applies. Global ambient Celsius, model TNOM and authored
+instance scalars shall remain distinct and unchanged. Older metadata ABI shall
+refuse before publishing a prepared operation. LEVEL=1 shall remain a selector with explicit origin,
+not a fabricated native catalog entry. Model-map NPN and PNP shall refuse.
+Missing, duplicate, nonfinite, unknown, aliased or incorrectly typed values shall
+refuse atomically. Existing bounded BJT preparation shall retain its current path.
+Unsupported model laws and analyses shall not fall back to another physical law.
+<<<
+COMMENT: >>>
+Parent integration contract: REQ-GP-DC-INTEGRATION-001 and
+REQ-GP-DC-LEGACY-001. Implemented by GpPreparation, GpNativeMetadata,
+GummelPoon DTO and OperatingPointBridge. Verification: GummelPoonWireTests,
+GummelPoonPreparationTests and complete original all-map comparisons. Draft:
+default original comparison disagreement remains; tighter-reference diagnostics
+are separately labelled and do not establish original qualification.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-GP-DC-INTEGRATION-001
+- TYPE: Parent
+  VALUE: REQ-GP-INSTANCE-TEMPERATURE-001
+
+[REQUIREMENT]
+UID: REQ-GP-PROVENANCE-001
+STATUS: Draft
+TITLE: Bind the explicitly selected GP native module to captured inputs
+STATEMENT: >>>
+The qualification source inventory shall validate the selected GP module hash,
+exact ABI lineage/source pin, owned wrapper/header/glue, nine pinned native source
+inputs including devsup, captured compatibility headers, compiler and actual
+include-file hashes. Proof-hook builds shall not claim production identity.
+The metadata transaction shall use one loaded module, serialize all native calls,
+and destroy its native context before unloading the library.
+<<<
+COMMENT: >>>
+Implementation: GummelPoonModuleProvenance and GpNativeMetadata. Verification:
+GummelPoonProvenanceTests malformed pin/module/compiler/proof/path/support/include
+cases. The captured include inventory is not a hermetic build or source signature.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-GP-DC-INTEGRATION-001

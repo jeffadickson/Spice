@@ -1,0 +1,131 @@
+{
+  "law": {
+    "nominal": "bjtmpar.c41-43: model TNOM Celsius converted independently to kelvin",
+    "source_files": [
+      {
+        "sha256": "083b33ff81002d3609f23c6a071113875e97ab0cc607f90aa13010291e55a719",
+        "path": "src/spicelib/devices/bjt/bjttemp.c"
+      },
+      {
+        "sha256": "91c7fc0afcae00825dd1b547921abd9f2c6ae3a4ffb219d5510b9b81850dc6e3",
+        "path": "src/spicelib/devices/bjt/bjtparam.c"
+      },
+      {
+        "sha256": "aa5dab71ca54fddf46a4fa4bb0d0b256fbd9ab9f4169c5ef30ac30a6ad4e7d02",
+        "path": "src/spicelib/devices/bjt/bjtmpar.c"
+      }
+    ],
+    "temperature": "bjttemp.c87-91: explicit instance TEMP wins; otherwise global ambient + DTEMP",
+    "setter": "bjtparam.c46-52: TEMP Celsius converted to kelvin; DTEMP is a Celsius/kelvin difference",
+    "pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce"
+  },
+  "source_hashes": [
+    {
+      "sha256": "855b0c51a0bd41e1a75937cfc5012dd6fbb30696ccfce9ead711ab4faf577575",
+      "path": "dotnet/Simulator.Frontend/GpNativeMetadata.cs"
+    },
+    {
+      "sha256": "33b6821ac7a2ce7771f00dd2ed464587890d8889ee51b890d6b620465a783b6c",
+      "path": "dotnet/Simulator.Frontend/GummelPoonPreparationInfo.cs"
+    },
+    {
+      "sha256": "933cf3749972bb40d37d875fc1cd261a6d5b0a49c479da4b7ffc35537fb4e42b",
+      "path": "dotnet/Simulator.Frontend.Tests/GummelPoonPreparationTests.cs"
+    },
+    {
+      "sha256": "d50a7c519c30128c5244b634a96f7ea97ca1166ea1be74c08ab77de725d451d6",
+      "path": "dotnet/Simulator.Frontend.Tests/GummelPoonNativeCollection.cs"
+    },
+    {
+      "sha256": "dae5d7366357c1cfcffe356e33f4c913d172f51e94217e59330663cd89bc4ff3",
+      "path": "dotnet/Simulator.Client/GummelPoon.cs"
+    },
+    {
+      "sha256": "c200af80925553a93d64ec113399a64550788d5aa7e6698c531195d39c299fe8",
+      "path": "docs/gp-managed-binding.sdoc"
+    }
+  ],
+  "scope": "Actual native instance temperature metadata and exact ABI admission; global temperature admission and physical equations unchanged",
+  "old_module": {
+    "path": "provider-canonical/code/spice_gp_ngspice47.dll",
+    "status": "historical metadata ABI refused by current regular frontend",
+    "abi": "0x00010000",
+    "sha256": "fb9a605a1ffdf78c442aed73acb854dc03cc80db1d640660a5de0a511afdffd4"
+  },
+  "status": "verified bounded metadata correction; no new model or original credit",
+  "verification": {
+    "requirements": {
+      "strictdoc": "0.30.4",
+      "unique_ids": 843,
+      "report": "requirements-global-final.json",
+      "documents": 203,
+      "resolved_parents": 497
+    },
+    "original_wire_requests_regenerated_byte_identical": 41,
+    "final_exact_six": {
+      "note": "Canonical LF C# source; subsequent requirement Parent links are documentation-only",
+      "log": "final-six.log",
+      "passed": 6,
+      "warnings": 0,
+      "failed": 0
+    },
+    "old_abi_refusal_green": {
+      "note": "Includes preserved legacy BJT composition without GP module",
+      "passed": 2,
+      "log": "old-abi-refusal-green.log"
+    },
+    "causal_red": {
+      "log": "causal-red.log",
+      "failed": 4,
+      "wrong_old_metadata_kelvin": 300.15,
+      "model_tnom_celsius": 10,
+      "passed": 1,
+      "cases": "no override; DTEMP7; TEMP80; TEMP80+DTEMP7 for NPN; TEMP80+DTEMP7 for PNP",
+      "global_celsius": 27
+    },
+    "new_green": {
+      "excluded": "three actual-circuit tests require a fresh matching-ABI engine; prior engine outcomes not relabelled",
+      "log": "green.log",
+      "passed": 31,
+      "warnings": 0,
+      "failed": 0
+    },
+    "sphinx": {
+      "version": "9.1.0",
+      "status": "warnings-as-errors passed",
+      "report": "engineering/verification.json"
+    },
+    "coverage": {
+      "file": "dotnet/Simulator.Frontend/GpNativeMetadata.cs",
+      "scope": "31 focused managed preparation/provenance cases; source line positions before final LF-only normalization",
+      "coverage_xml": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\temperature-metadata-20261203T073002Z\\green\\14ed2284-2ec7-459d-89bc-d9c0f10e72c6\\coverage.cobertura.xml",
+      "total_branches": 144,
+      "covered_branches": 102,
+      "covered_lines": 36,
+      "total_lines": 37
+    },
+    "old_abi_refusal_red": {
+      "log": "old-abi-refusal-red.log",
+      "failed": 1
+    }
+  },
+  "requirements": [
+    "REQ-GP-MANAGED-001",
+    "REQ-GP-INSTANCE-TEMPERATURE-001"
+  ],
+  "actual_utc": "2026-12-03T07:40:07.3569008+00:00",
+  "raw_root": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z\\managed-work\\temperature-metadata-20261203T073002Z",
+  "new_module": {
+    "path": "provider-instance-temperature/code/spice_gp_ngspice47.dll",
+    "abi": "0x00010001",
+    "sha256": "ec991b102fc9a736c47bbbdf8f16ce89b20ad5a43ceccb656185e1cb49714d3c",
+    "manifest_sha256": "9a8831a3bbb74136b5239890ade8003215653acbd419e217a1ae4d21984dc04c"
+  },
+  "limitations": [
+    "No wider global operating-temperature admission: initial global TEMP40 fixture was correctly refused and retained as setup-global40-refusal.log",
+    "No fresh engine/oracle original comparison performed by this corrective managed epoch",
+    "Earlier Client156 and Frontend1930/68 results remain historical old-provider epochs, not new-module broad regression claims",
+    "Historical selected mutation outcomes remain historical; ABI refusal has its own causal RED/GREEN, no new mutation score",
+    "Original defaults retain their numerical disagreement; frozen counts remain24/50 explicit observation policy and23/50 ordinary, zero GP supplementary agreements"
+  ]
+}
