@@ -1,0 +1,105 @@
+{
+  "scope": "Complete frozen50 regression after const-vector admission; gains only by original input hash against prior23",
+  "summary": "E:\\Artifacts\\Spice-full50-const-vectors-20261203T002930Z\\results\\summary.json",
+  "summary_sha256": "A0DD2DA8FFCF5FF28F7E2F0B558E2D00A48E4D0197DF8CCCF59D27A4327907F7",
+  "state": "completed_with_results",
+  "source_commit": "6bb45dabaf5a570287e0ab23a7d76d73dd0bab1e",
+  "provenance_valid": true,
+  "source_inventory_error": null,
+  "changed_paths": [],
+  "elapsed_seconds": 628.6863522,
+  "rows": 50,
+  "requested_executed": 32,
+  "agreed": 23,
+  "row_statuses": [
+    {
+      "status": "all_individual_requested_analyses_agreed",
+      "count": 23
+    },
+    {
+      "status": "requested_executed_not_fully_qualified",
+      "count": 9
+    },
+    {
+      "status": "requested_execution_failed",
+      "count": 4
+    },
+    {
+      "status": "requested_preparation_refused",
+      "count": 14
+    }
+  ],
+  "operation_statuses": [
+    {
+      "status": "agreed",
+      "count": 25
+    },
+    {
+      "status": "engine_operation_failed_atomically",
+      "count": 4
+    },
+    {
+      "status": "numerical_disagreement",
+      "count": 10
+    }
+  ],
+  "operation_count": 39,
+  "prior_agreed": 23,
+  "retained": 23,
+  "lost": [],
+  "new_agreed_hashes": [],
+  "rehash_counts": [
+    {
+      "count": 25,
+      "kind": "launch_artifact"
+    },
+    {
+      "count": 70,
+      "kind": "native_artifact"
+    },
+    {
+      "count": 52,
+      "kind": "original_or_include"
+    },
+    {
+      "count": 475,
+      "kind": "source_or_module"
+    }
+  ],
+  "rehash_mismatches": [],
+  "partial_rows": [
+    {
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "status": "requested_execution_failed",
+      "operations": [
+        {
+          "ordinal": 0,
+          "kind": "op",
+          "status": "agreed",
+          "executed": true,
+          "agreed": true
+        },
+        {
+          "ordinal": 1,
+          "kind": "tran",
+          "status": "engine_operation_failed_atomically",
+          "executed": false,
+          "agreed": null
+        },
+        {
+          "ordinal": 2,
+          "kind": "ac",
+          "status": "numerical_disagreement",
+          "executed": true,
+          "agreed": false
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Normal release a9c0d2 engine built in resistor-noise worktree before final evidence/test/doc commits. Twelve core runtime input hashes independently match build census; fresh coordinator includes the qualified managed const-vector admission, whose exact sources were separately replayed clean on67b65b9. Fresh coordinator built in the same frozen source checkout. Separate proof does not assert a clean whole-commit executable rebuild.",
+    "Actual faer full-deck regression; no whole-deck Intel comparison. Intel adapter hash alone does not qualify GPU execution.",
+    "Physical consistency/global_accuracy NotChecked is not a formal accuracy guarantee.",
+    "Historical default numerical differences retained; no refined reference substitution."
+  ]
+}

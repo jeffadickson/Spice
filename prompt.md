@@ -9,6 +9,10 @@ refusals,4 execution failures,0 unattempted; all prior22 retained.27/50 remain.
 See evidence/blocked-fifty-20261202-noise-regression.json and the current chart.
 The replay took658.7712913s;625 recorded hashes independently rechecked unchanged.
 Raw E:/Artifacts/Spice-full50-noise-20261202T231856Z. This is not a speed ranking.
+Subsequent clean6bb45da full50 retention replay628.6863522s again23agree/32execute,
+all23 retained,9differences/14prep/4execution/0pending.622recorded hashes rechecked
+unchanged. See evidence/blocked-fifty-20261203-const-vectors.json;
+raw E:/Artifacts/Spice-full50-const-vectors-20261203T002930Z.27/50 remain.
 
 Full Rust package runtime:1022pass,0fail,42explicit ignores. Scoped three-backend
 noise comparisons144/144; actual Intel numerical execution is evidenced for that

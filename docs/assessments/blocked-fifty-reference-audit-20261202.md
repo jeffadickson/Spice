@@ -203,8 +203,19 @@ found zero mismatches. No speed ranking follows from the changed build/scope.
 [Bounded replay evidence](../../evidence/blocked-fifty-20261202-noise-regression.json)
 and [noise contracts, tests and limits](../resistor-noise.md) retain the details.
 The source remains27originals short of full agreement. Adjacent test-noise-2 is
-outside this frozen inventory and currently refuses a pre-analysis control effect;
-its refusal is not an additional frozen50 failure or a new success.
+outside this frozen inventory. Its pre-analysis control refusal was subsequently
+fixed in67b65b9; the clean three-backend replay passes all72mapped comparisons.
+It is a separate original, not a replacement row or an extra frozen50 success.
+
+The subsequent clean6bb45da full50 replay completes in628.6863522s and retains
+all23agreements:32execute,9numerical differences,14preparation refusals,
+4execution failures,0unattempted. Independent rehash of622recorded artifacts
+finds no mismatches. The source inventory differs in count from the earlier
+checkout; each run is checked against its own complete recorded paths rather
+than treating counts as coverage. The same normal Rust engine is reused;
+the managed coordinator is freshly built in the frozen6bb45da checkout.
+[Post-control regression evidence](../../evidence/blocked-fifty-20261203-const-vectors.json)
+is separate from the supplementary example and from performance diagnostics.
 
 ## Third-engine line checks use different contracts
 
