@@ -1,4 +1,41 @@
-# Current checkpoint — resistor noise and complete frozen50 retention — 2026-12-02
+# Current checkpoint — RC output queries and unchanged fifty — 2026-12-03
+
+Code checkpoint afbf12d adds bounded TIMEINT ERROPTION=1 for initially-flat
+linear RC and separate public grounded-RC algebraic output queries. Read
+`docs/rc-output-observations.md`, both new StrictDoc contracts, and
+`evidence/bug986-timeint-observations-20261203.json`.
+Clean-source Faer frozen50: 24 agree,33 execute,9 numerical differences,
+13 preparation refusals,4 execution failures,0 unattempted; all prior23 retained.
+The explicit `algebraic-output-v1` policy earns BUG986 at295 checks/backend on
+LU/Faer/actualIntel, preserving67 accepted states and59 separate query rows.
+Ordinary comparison remains23/50 and its58-failure BUG986 result is retained.
+Do not conflate these output policies or claim improved integration accuracy.
+
+Full50 elapsed625.474271s;633 recorded source/module/original/native/launch hashes
+independently rechecked with0changes. Read
+`evidence/blocked-fifty-20261203-rc-observations.json` and the labelled chart.
+Raw E:/Artifacts/Spice-bug986-promotion-20261203T045236Z. Fresh J optimized
+intel-opencl engine2d1075ef has79 exact runtime/build inputs matched after commit.
+Private complete runtime1044pass/42ignored, Client137pass, Syntax671pass/1skip;
+parent27client+77frontend+16core+16Intel routine and6actual Intel probes pass.
+Rust selected4caught; managed2eligible killed,776compile-invalid/3864filtered
+remain separate. Rust observation287/324lines; iteration78/89; branch unavailable.
+.NET coverage scopes are separate, not merged; see the client supplement.
+StrictDoc201documents/838IDs/494parents and Sphinx9.1/715XML entries pass.
+Requirements remain Draft; dQ/dt/energy, Linux and general Xyce semantics are not closed.
+
+Next: native model-only GP DC for three supplementary NK/constant-base originals;
+read-only assessment and private kernel proof live under
+E:/Artifacts/Spice-gp-reuse-20261203T045904Z and
+E:/Artifacts/Spice-gp-kernel-20261203T052528Z. No production GP integration or
+original credit yet. Variable RB has an executed missing-derivative witness;
+never label its native iteration matrix a true Jacobian without qualification.
+The exact TXL runtime stays private in J:/dev/spice-txl-experiment; its clock
+counterexample and source-only controller assessment are documented. Do not
+repeat old failed remedies or change source clocks/current bounds to earn credit.
+Supplementary test-noise-2 remains outside frozen50. Never swap inventory rows.
+All bulk outputs stay E:; ordinary Windows memory remains unrestricted.
+# Historical checkpoint — resistor noise and complete frozen50 retention — 2026-12-02
 
 This supersedes the historical checkpoints below. Pushed runtime checkpoint
 61041ce qualifies bounded R/V/I resistor thermal/flicker noise with paired

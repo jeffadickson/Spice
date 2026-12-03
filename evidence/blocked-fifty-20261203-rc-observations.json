@@ -1,0 +1,101 @@
+{
+  "scope": "Complete unchanged frozen50, explicit public algebraic-output-v1 observation policy; ordinary comparisons retained",
+  "checked_utc": "2026-12-02T21:35:24.5986692-08:00",
+  "source_commit": "afbf12db67a455a9ba95937df6ccb795cd506392",
+  "source_dirty": false,
+  "summary": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\full50\\results\\summary.json",
+  "summary_sha256": "5b524632139451fedbfc6f90ce5e56553ccc6b8ce160ea4443a99bce06f00e74",
+  "state": "completed_with_results",
+  "provenance_valid": true,
+  "elapsed_seconds": 625.474271,
+  "launcher_wall_seconds": 626.3620414,
+  "rows": 50,
+  "requested_executed": 33,
+  "agreed": 24,
+  "ordinary_comparison_agreeing_rows": 23,
+  "prior_agreed": 23,
+  "retained": 23,
+  "lost": [],
+  "new_agreed_hashes": [
+    "b4c5533637c0c723c67749017aeba27e39e372c6680160e7848d909350667cbd"
+  ],
+  "unattempted": 0,
+  "row_statuses": [
+    {
+      "status": "all_individual_requested_analyses_agreed",
+      "count": 24
+    },
+    {
+      "status": "requested_executed_not_fully_qualified",
+      "count": 9
+    },
+    {
+      "status": "requested_execution_failed",
+      "count": 4
+    },
+    {
+      "status": "requested_preparation_refused",
+      "count": 13
+    }
+  ],
+  "operation_statuses": [
+    {
+      "status": "agreed",
+      "count": 26
+    },
+    {
+      "status": "engine_operation_failed_atomically",
+      "count": 4
+    },
+    {
+      "status": "numerical_disagreement",
+      "count": 10
+    }
+  ],
+  "operation_count": 40,
+  "recorded_rehash_counts": [
+    {
+      "kind": "launch_artifact",
+      "count": 27
+    },
+    {
+      "kind": "native_artifact",
+      "count": 72
+    },
+    {
+      "kind": "original_or_include",
+      "count": 52
+    },
+    {
+      "kind": "source_or_module",
+      "count": 482
+    }
+  ],
+  "recorded_rehash_mismatches": [],
+  "query_artifact_snapshots": [
+    {
+      "path": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\full50\\results\\cases\\0035\\requested_0\\observation.request.json",
+      "sha256": "a2f483503bcfc75e189f4f39632868b8997fea35e957fcbcc35e3bae50c688b8",
+      "scope": "Post-run checksum snapshot; not a hash recorded by the coordinator at creation"
+    },
+    {
+      "path": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\full50\\results\\cases\\0035\\requested_0\\observation.response.json",
+      "sha256": "6467daa2c4617824fd11b70311fb8b1089d883d9e4431449302981d9a2d749dd",
+      "scope": "Post-run checksum snapshot; not a hash recorded by the coordinator at creation"
+    }
+  ],
+  "limitations": [
+    "Full50 is Faer execution, not a whole50 Intel run. The new original separately passes LU/Faer/actualIntel.",
+    "Output-only query policy differs explicitly from ordinary linear output interpolation; the ordinary58-failure BUG986 result remains visible.",
+    "Finite numerical qualification; capacitor dQ/dt and energy between accepted times remain NotChecked.",
+    "Nine historical default-reference differences,13 preparation refusals and4 execution failures remain.",
+    "No fair cross-simulator speed ratio follows from coordinator wall time. Source/kernel coverage is scoped separately."
+  ],
+  "chart_review": {
+    "source": "docs/assessments/blocked-fifty-20261203-output.svg",
+    "render": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\burndown-render.png",
+    "renderer_record": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\chart-render.json",
+    "visually_reviewed": true,
+    "finding": "Bars, labels and explicit ordinary/query policy footnotes fit; no clipping or overlap observed."
+  }
+}

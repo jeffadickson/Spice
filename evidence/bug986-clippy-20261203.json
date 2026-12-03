@@ -1,0 +1,10 @@
+{
+  "source_commit": "afbf12db67a455a9ba95937df6ccb795cd506392",
+  "command": "cargo clippy --locked --features intel-opencl --lib -j2",
+  "exit": 0,
+  "warnings": 22,
+  "log": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\clippy-lib.log",
+  "log_sha256": "48300c1566dcea4738a6c07731207a9965d6ffd7bc893c7fd8007cc48498c376",
+  "scope": "Library with intel-opencl, normal Clippy policy; no -D warnings or warning-free claim",
+  "limitations": "Warnings remain in library code; no claim every warning is unchanged, all targets were linted, or a warning-clean baseline."
+}
