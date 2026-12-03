@@ -1,0 +1,1064 @@
+diff --git a/src/api.rs b/src/api.rs
+index b3a567e..904cd5d 100644
+--- a/src/api.rs
++++ b/src/api.rs
+@@ -92,6 +92,7 @@ pub fn run_with_registry(
+     request: &Request,
+     registry: &crate::registry::BackendRegistry,
+ ) -> SimResult<Manifest> {
++    let _profile_run=crate::ltra_profile::RunGuard::new();
+     if request.schema_version != "1" || request.case_id.is_empty() || request.case_id.len() > 256 {
+         return Err(SimError::invalid("unsupported schema or invalid case_id"));
+     }
+diff --git a/src/configured.rs b/src/configured.rs
+index 245be1e..f83c4c7 100644
+--- a/src/configured.rs
++++ b/src/configured.rs
+@@ -262,6 +262,8 @@ pub fn run_observed(
+     cancel: &std::sync::atomic::AtomicBool,
+     mut observer: impl FnMut(&Sample) -> SimResult<()>,
+ ) -> SimResult<ConfiguredResult> {
++    let _initial_profile_scope=crate::ltra_profile::Scope::new(crate::ltra_profile::Role::Initialization);
++    let _initial_profile_timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::Initialization);
+     let has_lines=crate::ltra_history::History::present(plan); if has_lines {plan.require_dynamic_native_models()?;if options.initial_state.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"LTRA requires actual operating-point history; explicit distributed state unavailable"));}} else {plan.require_transient_models()?;}
+     options.validate()?;
+     if !plan.behaviors.is_empty() && (!plan.memoryless_behavioral_profile()
+@@ -356,7 +358,8 @@ pub fn run_observed(
+                 None,
+             )
+         };
+-    let mut line_history=if has_lines {Some(crate::ltra_history::History::new(plan,&state)?)}else{None}; if let (Some(history),Some(adaptive))=(&line_history,&options.adaptive){if adaptive.min_step_s>history.maximum_step(){return Err(SimError::invalid("MINSTEP exceeds native line safe step"));}} let mut samples = vec![Sample {
++    drop(_initial_profile_timer);drop(_initial_profile_scope);
++    let mut line_history=if has_lines {Some({let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::HistoryInitialization);crate::ltra_history::History::new(plan,&state)?})}else{None}; if let (Some(history),Some(adaptive))=(&line_history,&options.adaptive){if adaptive.min_step_s>history.maximum_step(){return Err(SimError::invalid("MINSTEP exceeds native line safe step"));}} let mut samples = vec![Sample {
+         time_s: 0.,
+         values: state.clone(),
+     }];
+@@ -418,6 +421,7 @@ pub fn run_observed(
+     let mut midpoint_history = Vec::new();
+     let line_absolute_recoveries=std::cell::Cell::new(0usize);let mut midpoint_count = 0usize;
+     'intervals: while time < options.stop_s {
++        crate::ltra_profile::progress(time,steps,rejected,attempts,line_history.as_ref().map_or(0,|h|h.record_count()));
+         if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+             return Err(SimError::new(
+                 ErrorCode::Cancelled,
+@@ -542,7 +546,7 @@ pub fn run_observed(
+         }
+         let line_new_states=if options.adaptive.is_some(){2}else{1};
+         let line_other_scalars=(samples.len()+midpoint_count+line_new_states)*plan.unknown_count()+line_history.as_ref().map_or(0,|h|h.device_count())*7*if options.adaptive.is_some(){3}else{1};
+-        let mut coarse_line=None; let (coarse, _coarse_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,line_other_scalars,&line_absolute_recoveries,None,plan,&trial_provider,step_policy,&state,next,&new_rhs,&old_rhs,trial_method,options.raw_residual_inf_tolerance));coarse_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
++        let mut coarse_line=None; let (coarse, _coarse_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,crate::ltra_profile::Role::Coarse,line_other_scalars,&line_absolute_recoveries,None,plan,&trial_provider,step_policy,&state,next,&new_rhs,&old_rhs,trial_method,options.raw_residual_inf_tolerance));coarse_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
+             let (values, report) = nonlinear_trial!(&state,h,&new_rhs,&old_rhs);
+             (values, report.linear_solves)
+         } else {
+@@ -561,7 +565,7 @@ pub fn run_observed(
+                 ));
+             }
+             let mid_rhs = sources.rhs(mid)?;
+-            let mut half_line=None;let (half, _half_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,line_other_scalars,&line_absolute_recoveries,None,plan,&trial_provider,step_policy,&state,mid,&mid_rhs,&old_rhs,trial_method,options.raw_residual_inf_tolerance));half_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
++            let mut half_line=None;let (half, _half_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,crate::ltra_profile::Role::Half,line_other_scalars,&line_absolute_recoveries,None,plan,&trial_provider,step_policy,&state,mid,&mid_rhs,&old_rhs,trial_method,options.raw_residual_inf_tolerance));half_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
+                 let (values, report) = nonlinear_trial!(&state,if linear_rc_output {mid-time} else {h/2.},&mid_rhs,&old_rhs);
+                 (values, report.linear_solves)
+             } else {
+@@ -570,7 +574,7 @@ pub fn run_observed(
+                     0,
+                 )
+             };
+-            let mut fine_line=None;let (fine, _fine_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,line_other_scalars,&line_absolute_recoveries,half_line.as_ref(),plan,&trial_provider,step_policy,&half,next,&new_rhs,&mid_rhs,trial_method,options.raw_residual_inf_tolerance));fine_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
++            let mut fine_line=None;let (fine, _fine_solves) = if let Some(history)=&line_history {let (values,frame)=trial_result!(line_step(history,crate::ltra_profile::Role::Fine,line_other_scalars,&line_absolute_recoveries,half_line.as_ref(),plan,&trial_provider,step_policy,&half,next,&new_rhs,&mid_rhs,trial_method,options.raw_residual_inf_tolerance));fine_line=Some(frame);(values,0)} else if plan.has_nodal_nonlinearity() {
+                 let (values, report) = nonlinear_trial!(&half,next-mid,&new_rhs,&mid_rhs);
+                 (values, report.linear_solves)
+             } else {
+@@ -755,12 +759,15 @@ fn behavior_seed(plan:&CompiledCircuit,solver:&dyn LinearSolver,rhs:&[f64])->Sim
+ 
+ /// Prepare one model-only companion against an immutable accepted prefix. The
+ /// selected provider solves the full circuit; fine midpoint forks stay private.
+-fn line_step(history:&crate::ltra_history::History,other_scalars:usize,recoveries:&std::cell::Cell<usize>,prefix:Option<&crate::ltra_history::Frame>,plan:&CompiledCircuit,solver:&dyn LinearSolver,policy:crate::newton::NewtonOptions,previous:&[f64],time:f64,rhs:&[f64],old_rhs:&[f64],method:Method,raw_bound:Option<f64>)->SimResult<(Vec<f64>,crate::ltra_history::Frame)> {
++fn line_step(history:&crate::ltra_history::History,profile_role:crate::ltra_profile::Role,other_scalars:usize,recoveries:&std::cell::Cell<usize>,prefix:Option<&crate::ltra_history::Frame>,plan:&CompiledCircuit,solver:&dyn LinearSolver,policy:crate::newton::NewtonOptions,previous:&[f64],time:f64,rhs:&[f64],old_rhs:&[f64],method:Method,raw_bound:Option<f64>)->SimResult<(Vec<f64>,crate::ltra_history::Frame)> {
++ let _scope=crate::ltra_profile::Scope::new(profile_role);let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::LineTotal);
+  let prepared=history.prepare(plan,previous,time,rhs,old_rhs,prefix)?;
+- history.ensure_budget(other_scalars)?;
++ {let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::Budget);history.ensure_budget(other_scalars)?;}
+  let h=time-prefix.map_or_else(||history.last_time(),|f|f.time);
++ let _solve_timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::TrialSolve);
+  let values=if plan.has_nodal_nonlinearity(){nonlinear_step(&prepared.plan,solver,policy,previous,h,&prepared.current_rhs,&prepared.previous_rhs,method,raw_bound)?.0}
+  else {let mut stepper=crate::integrator::Stepper::new(&prepared.plan,solver,method).with_absolute_recovery(recoveries);let values=stepper.advance(previous,h,crate::integrator::RhsPair{previous:&prepared.previous_rhs,current:&prepared.current_rhs})?;crate::newton::check_dynamic_raw_residual(&prepared.plan,&values,previous,h,&prepared.current_rhs,&prepared.previous_rhs,method==Method::Trapezoidal,raw_bound)?;values};
++ drop(_solve_timer);let _endpoint_timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::Endpoint);
+  let frame=prepared.endpoint(&values)?;Ok((values,frame))
+ }
+ fn is_zero(value:&usize)->bool {*value==0}
+diff --git a/src/lib.rs b/src/lib.rs
+index 1675879..feb6db7 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,6 +1,7 @@
+ //! Bounded circuit engine with finite sparse CPU and nonlinear evidence.
+ //! Full SPICE, GPU, global convergence and production qualification are not claimed.
+ pub mod ac;
++mod ltra_profile;
+ pub mod adaptive;
+ pub mod api;
+ pub mod artifact;
+diff --git a/src/ltra_history.rs b/src/ltra_history.rs
+index 8e06384..b288749 100644
+--- a/src/ltra_history.rs
++++ b/src/ltra_history.rs
+@@ -85,6 +85,7 @@ pub(crate) struct Frame {
+ }
+ /// One request's native model owners and committed records. No trial mutates it.
+ pub(crate) struct History {
++    profile_id:u64,
+     devices: Vec<Device>,
+     frames: Vec<Frame>,
+     maximum_step: f64,
+@@ -310,6 +311,7 @@ impl History {
+         }
+         Ok(Self {
+             devices,
++            profile_id:crate::ltra_profile::history_id(),
+             frames: vec![Frame { time: 0., records }],
+             maximum_step,
+             lineage,
+@@ -377,6 +379,7 @@ impl History {
+         Ok(())
+     }
+     fn native_records(&self, index: usize, prefix: Option<&Frame>) -> Vec<Sample> {
++        let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::Marshal);
+         let mut records: Vec<_> = self
+             .frames
+             .iter()
+@@ -393,8 +396,17 @@ impl History {
+         }
+         records
+     }
++    fn profile_evaluate(&self,index:usize,prefix:Option<&Frame>,time:f64)->SimResult<Trial>{
++        let started=std::time::Instant::now();let records=self.native_records(index,prefix);
++        let marshal_ns=started.elapsed().as_nanos() as u64;
++        let extra=prefix.map(|_|records.last().unwrap());
++        let key=crate::ltra_profile::key(self.profile_id,index,self.frames.len(),time,extra);
++        crate::ltra_profile::evaluate(&self.devices[index].model,&records,time,key,marshal_ns).map_err(native_error)
++    }
+     /// Read delayed event hints before solving. An internal event clips the trial.
+     pub fn event(&self, candidate: f64) -> SimResult<Option<f64>> {
++        let _scope=crate::ltra_profile::Scope::new(crate::ltra_profile::Role::Event);
++        let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::EventTotal);
+         let now = self.frames.last().unwrap().time;
+         let mut event = self
+             .initial_events
+@@ -402,11 +414,8 @@ impl History {
+             .copied()
+             .filter(|t| *t > now && *t <= candidate)
+             .min_by(f64::total_cmp);
+-        for (i, d) in self.devices.iter().enumerate() {
+-            let raw = d
+-                .model
+-                .evaluate(&self.native_records(i, None), candidate)
+-                .map_err(native_error)?;
++        for (i, _d) in self.devices.iter().enumerate() {
++            let raw = self.profile_evaluate(i,None,candidate)?;
+             if raw.breakpoint > now && raw.breakpoint <= candidate {
+                 event = Some(event.map_or(raw.breakpoint, |old| old.min(raw.breakpoint)));
+             }
+@@ -429,6 +438,7 @@ impl History {
+         old: &[f64],
+         prefix: Option<&Frame>,
+     ) -> SimResult<Prepared> {
++        let mut math_timer=crate::ltra_profile::ExcludingTimer::new(crate::ltra_profile::Stage::PrepareMath);
+         let mut stamps = SparseAccumulator::new(plan.unknown_count())?;
+         let base = plan
+             .conductance_without_lines
+@@ -450,11 +460,10 @@ impl History {
+             true,
+         )?;
+         for (index, d) in self.devices.iter().enumerate() {
+-            let r = Reduced::new(
+-                d.model
+-                    .evaluate(&self.native_records(index, prefix), time)
+-                    .map_err(native_error)?,
+-            )?;
++            math_timer.pause();
++            let raw=self.profile_evaluate(index,prefix,time)?;
++            math_timer.resume();
++            let r = Reduced::new(raw)?;
+             for a in 0..4 {
+                 let mut offset = -r.raw.rhs[a];
+                 let mut g = [0.; 4];
+@@ -491,13 +500,14 @@ impl History {
+             nodes.push(d.nodes);
+             reduced.push(r);
+         }
+-        let mut trial = plan.clone();
++        math_timer.pause();
++        let mut trial = {let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::PlanClone);plan.clone()};
+         trial
+             .circuit
+             .elements
+             .retain(|e| !matches!(e, Element::Ltra { .. }));
+-        trial.conductance_sparse = stamps.to_csc()?;
+-        trial.conductance = trial.conductance_sparse.to_dense()?;
++        trial.conductance_sparse = {let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::Csc);stamps.to_csc()?};
++        trial.conductance = {let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::Dense);trial.conductance_sparse.to_dense()?};
+         trial.conductance_without_lines = None;
+         trial.rhs = current_rhs.clone();
+         Ok(Prepared {
+@@ -562,6 +572,8 @@ impl History {
+             .collect())
+     }
+     pub fn audit(&self, time: f64, options: AuditOptions) -> SimResult<Vec<Check>> {
++        let _scope=crate::ltra_profile::Scope::new(crate::ltra_profile::Role::Audit);
++        let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::AuditTotal);
+         let index = self
+             .frames
+             .binary_search_by(|f| f.time.total_cmp(&time))
+@@ -571,6 +583,8 @@ impl History {
+         }
+         let mut checks = Vec::new();
+         for (i, d) in self.devices.iter().enumerate() {
++            let marshalled=std::time::Instant::now();
++            let _marshal_timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::Marshal);
+             let records: Vec<_> = self.frames[..index]
+                 .iter()
+                 .map(|f| Sample {
+@@ -578,7 +592,9 @@ impl History {
+                     values: f.records[i],
+                 })
+                 .collect();
+-            let raw = d.model.evaluate(&records, time).map_err(native_error)?;
++            let marshal_ns=marshalled.elapsed().as_nanos() as u64;drop(_marshal_timer);
++            let key=crate::ltra_profile::key(self.profile_id,i,index,time,None);
++            let raw = crate::ltra_profile::evaluate(&d.model,&records,time,key,marshal_ns).map_err(native_error)?;
+             let state = self.frames[index].records[i];
+             for row in 4..6 {
+                 let terms = (0..6).map(|j| raw.matrix[row][j] * state[j]);
+diff --git a/src/newton.rs b/src/newton.rs
+index 74cef55..473d216 100644
+--- a/src/newton.rs
++++ b/src/newton.rs
+@@ -1120,7 +1120,7 @@ fn solve_from_rhs(
+             break;
+         }
+         let correction_rhs: Vec<f64> = system.residual.iter().map(|value| -value).collect();
+-        let delta = solver.solve(&system.jacobian, &correction_rhs)?;
++        let delta = {let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::LinearProvider);solver.solve(&system.jacobian, &correction_rhs)}?;
+         validate_correction(plan, &delta)?;
+         let references = if voltage_constraints_infeasible(plan, &system.residual, rhs, options)? {
+             Some(line_search_references(
+@@ -1574,14 +1574,12 @@ fn solve_dynamic_step(
+         if iteration == options.max_iterations {
+             break;
+         }
+-        let update = solver.solve(
+-            &system.jacobian,
+-            &system
++        let profile_rhs=system
+                 .residual
+                 .iter()
+                 .map(|value| -value)
+-                .collect::<Vec<_>>(),
+-        )?;
++                .collect::<Vec<_>>();
++        let update = {let _timer=crate::ltra_profile::Timer::new(crate::ltra_profile::Stage::LinearProvider);solver.solve(&system.jacobian,&profile_rhs)}?;
+         validate_correction(plan, &update)?;
+         let references = if voltage_constraints_infeasible(plan, &system.residual, rhs, options)? {
+             Some(line_search_references(
+diff --git a/src/ltra_profile.rs b/src/ltra_profile.rs
+new file mode 100644
+index e69de29..5b641e6 100644
+--- /dev/null
++++ b/src/ltra_profile.rs
+@@ -0,0 +1,390 @@
++//! Isolated experiment only: aggregate observations, never solver decisions.
++use spice_ltra_host::{Model, NATIVE_PROFILE_NAMES, ProfileSnapshot, Sample, Trial};
++use std::{
++    cell::Cell,
++    collections::HashMap,
++    io::Write,
++    path::PathBuf,
++    sync::{
++        Mutex, OnceLock,
++        atomic::{AtomicU64, Ordering},
++    },
++    time::{Duration, Instant},
++};
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum Role {
++    Other,
++    Initialization,
++    Event,
++    Coarse,
++    Half,
++    Fine,
++    Audit,
++}
++const ROLES: [&str; 7] = [
++    "other",
++    "initialization",
++    "event",
++    "coarse",
++    "half",
++    "fine",
++    "audit",
++];
++#[derive(Clone, Copy)]
++pub(crate) enum Stage {
++    Initialization,
++    HistoryInitialization,
++    Marshal,
++    ModelEvaluate,
++    PrepareMath,
++    PlanClone,
++    Csc,
++    Dense,
++    TrialSolve,
++    LinearProvider,
++    LineTotal,
++    EventTotal,
++    AuditTotal,
++    Budget,
++    Endpoint,
++    Observation,
++}
++const STAGES: [&str; 16] = [
++    "initialization_total",
++    "history_initialization",
++    "prefix_marshalling",
++    "model_evaluate_inclusive",
++    "prepare_math_exclusive",
++    "plan_clone",
++    "csc_build",
++    "dense_conversion",
++    "trial_solve_inclusive",
++    "linear_provider_inclusive",
++    "line_step_inclusive",
++    "event_inclusive",
++    "audit_inclusive",
++    "budget_query",
++    "endpoint_reconstruction",
++    "profile_observation",
++];
++thread_local! {static ROLE:Cell<Role>=const{Cell::new(Role::Other)};}
++pub(crate) struct Scope(Role);
++impl Scope {
++    pub fn new(role: Role) -> Self {
++        Self(ROLE.with(|v| v.replace(role)))
++    }
++}
++impl Drop for Scope {
++    fn drop(&mut self) {
++        ROLE.with(|v| v.set(self.0));
++    }
++}
++#[derive(Clone, Default)]
++struct RoleData {
++    stages: [[u64; 2]; 16],
++    native: [u64; 20],
++    owner: [u64; 3],
++    eligible_calls: u64,
++    eligible_model_ns: u64,
++    eligible_marshal_ns: u64,
++}
++#[derive(Clone, PartialEq, Eq)]
++pub(crate) struct Key {
++    history: u64,
++    device: usize,
++    prefix_len: usize,
++    time: u64,
++    extra: Option<[u64; 7]>,
++}
++pub(crate) fn key(
++    history: u64,
++    device: usize,
++    prefix_len: usize,
++    time: f64,
++    extra: Option<&Sample>,
++) -> Key {
++    Key {
++        history,
++        device,
++        prefix_len,
++        time: time.to_bits(),
++        extra: extra.map(|s| {
++            let mut a = [0; 7];
++            a[0] = s.time.to_bits();
++            for i in 0..6 {
++                a[i + 1] = s.values[i].to_bits();
++            }
++            a
++        }),
++    }
++}
++static HISTORY_ID: AtomicU64 = AtomicU64::new(1);
++pub(crate) fn history_id() -> u64 {
++    HISTORY_ID.fetch_add(1, Ordering::Relaxed)
++}
++struct Store {
++    start: Instant,
++    last: Instant,
++    path: Option<PathBuf>,
++    roles: [RoleData; 7],
++    events: HashMap<(u64, usize), Key>,
++    frequency: u64,
++    errors: Vec<String>,
++    rows: usize,
++    bytes: usize,
++    progress: serde_json::Value,
++}
++impl Store {
++    fn new() -> Self {
++        let now = Instant::now();
++        let mut s = Self {
++            start: now,
++            last: now,
++            path: None,
++            roles: std::array::from_fn(|_| RoleData::default()),
++            events: HashMap::new(),
++            frequency: 0,
++            errors: Vec::new(),
++            rows: 0,
++            bytes: 0,
++            progress: serde_json::Value::Null,
++        };
++        if let Some(raw) = std::env::var_os("SPICE_LTRA_PROFILE_OUTPUT") {
++            let p = PathBuf::from(raw);
++            if p.is_absolute() && p.parent().is_some_and(|p| p.is_dir()) {
++                match std::fs::OpenOptions::new()
++                    .write(true)
++                    .create_new(true)
++                    .open(&p)
++                {
++                    Ok(_) => s.path = Some(p),
++                    Err(e) => eprintln!("LTRA profiler output unavailable: {e}"),
++                }
++            } else {
++                eprintln!(
++                    "LTRA profiler requires fresh absolute output beneath an existing directory"
++                );
++            }
++        }
++        s
++    }
++}
++static STORE: OnceLock<Mutex<Store>> = OnceLock::new();
++fn store() -> &'static Mutex<Store> {
++    STORE.get_or_init(|| Mutex::new(Store::new()))
++}
++fn enabled() -> bool {
++    static ENABLED: OnceLock<bool> = OnceLock::new();
++    *ENABLED.get_or_init(|| std::env::var_os("SPICE_LTRA_PROFILE_OUTPUT").is_some())
++}
++fn role() -> usize {
++    ROLE.with(|r| r.get() as usize)
++}
++fn record(stage: Stage, nanos: u64) {
++    if !enabled() {
++        return;
++    }
++    let mut s = store().lock().unwrap();
++    let d = &mut s.roles[role()].stages[stage as usize];
++    d[0] += 1;
++    d[1] += nanos;
++}
++pub(crate) struct Timer {
++    stage: Stage,
++    start: Option<Instant>,
++}
++impl Timer {
++    pub fn new(stage: Stage) -> Self {
++        Self {
++            stage,
++            start: enabled().then(Instant::now),
++        }
++    }
++}
++impl Drop for Timer {
++    fn drop(&mut self) {
++        if let Some(t) = self.start {
++            record(self.stage, t.elapsed().as_nanos() as u64);
++        }
++    }
++}
++pub(crate) struct ExcludingTimer {
++    stage: Stage,
++    start: Option<Instant>,
++    total: u64,
++}
++impl ExcludingTimer {
++    pub fn new(stage: Stage) -> Self {
++        Self {
++            stage,
++            start: enabled().then(Instant::now),
++            total: 0,
++        }
++    }
++    pub fn pause(&mut self) {
++        if let Some(t) = self.start.take() {
++            self.total += t.elapsed().as_nanos() as u64;
++        }
++    }
++    pub fn resume(&mut self) {
++        if enabled() {
++            self.start = Some(Instant::now());
++        }
++    }
++}
++impl Drop for ExcludingTimer {
++    fn drop(&mut self) {
++        self.pause();
++        if enabled() {
++            record(self.stage, self.total);
++        }
++    }
++}
++fn delta(before: ProfileSnapshot, after: ProfileSnapshot) {
++    let mut s = store().lock().unwrap();
++    if before.native.frequency != after.native.frequency
++        || before.native.version != 1
++        || after.native.version != 1
++    {
++        if s.errors.len() < 8 {
++            s.errors.push("native clock/version changed".into());
++        }
++        return;
++    }
++    if after
++        .native
++        .values
++        .iter()
++        .zip(before.native.values)
++        .any(|(a, b)| *a < b)
++        || after.validation_ns < before.validation_ns
++        || after.lock_wait_ns < before.lock_wait_ns
++        || after.ffi_ns < before.ffi_ns
++    {
++        if s.errors.len() < 8 {
++            s.errors.push("profiling counter decreased".into());
++        }
++        return;
++    }
++    s.frequency = after.native.frequency;
++    let d = &mut s.roles[role()];
++    for i in 0..20 {
++        d.native[i] += after.native.values[i].saturating_sub(before.native.values[i]);
++    }
++    for (i, (a, b)) in [
++        (after.validation_ns, before.validation_ns),
++        (after.lock_wait_ns, before.lock_wait_ns),
++        (after.ffi_ns, before.ffi_ns),
++    ]
++    .into_iter()
++    .enumerate()
++    {
++        d.owner[i] += a.saturating_sub(b);
++    }
++}
++pub(crate) fn evaluate(
++    model: &Model,
++    records: &[Sample],
++    time: f64,
++    key: Key,
++    marshal_ns: u64,
++) -> Result<Trial, spice_ltra_host::Error> {
++    if !enabled() {
++        return model.evaluate(records, time);
++    }
++    let eligible = {
++        let mut s = store().lock().unwrap();
++        let id = (key.history, key.device);
++        let found = ROLE.with(|r| r.get() == Role::Coarse) && s.events.get(&id) == Some(&key);
++        if ROLE.with(|r| r.get() == Role::Event) && s.events.len() < 1024 {
++            s.events.insert(id, key);
++        }
++        found
++    };
++    let observed = Instant::now();
++    let before = model.profile_snapshot();
++    record(Stage::Observation, observed.elapsed().as_nanos() as u64);
++    let started = Instant::now();
++    let result = model.evaluate(records, time);
++    let elapsed = started.elapsed().as_nanos() as u64;
++    record(Stage::ModelEvaluate, elapsed);
++    let observed = Instant::now();
++    let after = model.profile_snapshot();
++    record(Stage::Observation, observed.elapsed().as_nanos() as u64);
++    match (before, after) {
++        (Ok(a), Ok(b)) => delta(a, b),
++        (a, b) => {
++            let mut s = store().lock().unwrap();
++            if s.errors.len() < 8 {
++                s.errors
++                    .push(format!("profiling observation unavailable: {a:?} {b:?}"));
++            }
++        }
++    }
++    if eligible && result.is_ok() {
++        let mut s = store().lock().unwrap();
++        let d = &mut s.roles[role()];
++        d.eligible_calls += 1;
++        d.eligible_model_ns += elapsed;
++        d.eligible_marshal_ns += marshal_ns;
++    }
++    emit(false, "running");
++    result
++}
++pub(crate) fn progress(time: f64, steps: usize, rejected: usize, attempts: usize, records: usize) {
++    if enabled() {
++        store().lock().unwrap().progress = serde_json::json!({"accepted_time_s":time,"accepted_steps":steps,"rejected":rejected,"attempts":attempts,"records":records});
++    }
++}
++fn emit(force: bool, state: &str) {
++    if !enabled() {
++        return;
++    }
++    let mut s = store().lock().unwrap();
++    if s.path.is_none()
++        || s.rows >= 64
++        || s.bytes >= 2 * 1024 * 1024
++        || (!force && s.last.elapsed() < Duration::from_secs(1))
++    {
++        return;
++    }
++    let roles:Vec<_>=s.roles.iter().enumerate().map(|(i,d)|{let stages:serde_json::Map<_,_>=STAGES.iter().enumerate().map(|(j,n)|(n.to_string(),serde_json::json!({"calls":d.stages[j][0],"nanoseconds":d.stages[j][1]}))).collect();let native:serde_json::Map<_,_>=NATIVE_PROFILE_NAMES.iter().enumerate().map(|(j,n)|(n.to_string(),serde_json::json!(d.native[j]))).collect();serde_json::json!({"role":ROLES[i],"stages":stages,"native":native,"owner_validation_ns":d.owner[0],"owner_lock_wait_ns":d.owner[1],"owner_ffi_ns":d.owner[2],"eligible_event_coarse_calls":d.eligible_calls,"eligible_model_ns":d.eligible_model_ns,"eligible_marshal_ns":d.eligible_marshal_ns})}).collect();
++    let row = serde_json::json!({"schema":"ltra_profile_v1","state":state,"elapsed_seconds":s.start.elapsed().as_secs_f64(),"qpc_frequency":s.frequency,"timings_valid":s.errors.is_empty()&&s.frequency>0,"errors":s.errors,"progress":s.progress,"roles":roles,"instrumentation_only_native_bytes_per_context":std::mem::size_of::<spice_ltra_host::NativeProfile>(),"observer_inline_store_bytes":std::mem::size_of::<Store>(),"added_owner_counter_pointer_field_bytes":3*std::mem::size_of::<std::sync::atomic::AtomicU64>()+std::mem::size_of::<usize>(),"history_identity_field_bytes":8,"observer_dynamic_allocations":"not measured; keys<=1024/errors<=8/output<=2MiB; no RSS claim","limits":{"rows":64,"bytes":2*1024*1024},"scope":"instrumented partial aggregate; nested totals are not additive; later private-to-committed prefix equivalences conservatively not counted"});
++    let mut text = serde_json::to_vec(&row).unwrap();
++    text.push(b'\n');
++    if s.bytes + text.len() > 2 * 1024 * 1024 {
++        return;
++    }
++    let path = s.path.clone().unwrap();
++    match std::fs::OpenOptions::new()
++        .append(true)
++        .open(path)
++        .and_then(|mut f| {
++            f.write_all(&text)?;
++            f.flush()
++        }) {
++        Ok(_) => {
++            s.bytes += text.len();
++            s.rows += 1;
++            s.last = Instant::now();
++        }
++        Err(e) => {
++            eprintln!("LTRA profile write unavailable: {e}");
++            s.path = None;
++        }
++    }
++}
++pub(crate) struct RunGuard;
++impl RunGuard {
++    pub fn new() -> Self {
++        if enabled() {
++            let _ = store();
++        }
++        Self
++    }
++}
++impl Drop for RunGuard {
++    fn drop(&mut self) {
++        emit(true, "scope_exit_not_a_success_claim");
++    }
++}
+diff --git a/native/ltra-host/lib.rs b/native/ltra-host/lib.rs
+index ee126c1..14a3b53 100644
+--- a/native/ltra-host/lib.rs
++++ b/native/ltra-host/lib.rs
+@@ -112,9 +112,12 @@ impl fmt::Display for Error {
+ impl std::error::Error for Error {}
+ /// Trusted module remains loaded for the owner's lifetime. Native cache calls
+ /// are serialized, and the owned context is destroyed before unloading the DLL.
++mod profile;
++pub use profile::{NativeProfile,ProfileSnapshot,NATIVE_PROFILE_NAMES};
+ pub struct Model {
+     parameters: Parameters,
+     provider: platform::Provider,
++    validation_ns:std::sync::atomic::AtomicU64,
+ }
+ impl Model {
+     /// Loads an explicitly trusted absolute DLL and checks its ABI version.
+@@ -156,6 +159,7 @@ impl Model {
+         Ok(Self {
+             parameters,
+             provider: platform::Provider::new(path, &parameters)?,
++            validation_ns:std::sync::atomic::AtomicU64::new(0),
+         })
+     }
+     /// Pure native preprocessing, without history loads or acceptance.
+@@ -165,7 +169,9 @@ impl Model {
+     /// Pure trial against immutable accepted records. Sample zero is the DC solution at t=0.
+     /// No acceptance occurs here. The caller appends a converged result only after its own gates.
+     pub fn evaluate(&self, accepted: &[Sample], time: f64) -> Result<Trial, Error> {
+-        self.validate_history(accepted, time)?;
++        let started=std::time::Instant::now();let validation=self.validate_history(accepted,time);
++        self.validation_ns.fetch_add(started.elapsed().as_nanos() as u64,std::sync::atomic::Ordering::Relaxed);
++        validation?;
+         self.provider
+             .evaluate(&self.parameters, accepted, time, true)
+     }
+@@ -180,6 +186,11 @@ impl Model {
+     pub fn allocation(&self) -> Result<Allocation, Error> {
+         self.provider.allocation()
+     }
++    /// Profiling-only observation; original evaluate remains numerically unchanged.
++    pub fn profile_snapshot(&self)->Result<ProfileSnapshot,Error>{
++        let (native,lock_wait_ns,ffi_ns)=self.provider.profile_snapshot()?;
++        Ok(ProfileSnapshot{native,validation_ns:self.validation_ns.load(std::sync::atomic::Ordering::Relaxed),lock_wait_ns,ffi_ns})
++    }
+     fn validate_history(&self, accepted: &[Sample], time: f64) -> Result<(), Error> {
+         if accepted.is_empty()
+             || accepted.len() > (i32::MAX - 100) as usize
+@@ -206,6 +217,7 @@ mod platform {
+     type Destroy = unsafe extern "C" fn(*mut c_void);
+     type CachedEval = unsafe extern "C" fn(*mut c_void, *const Sample, i32, f64, *mut Trial) -> i32;
+     type GetAllocation = unsafe extern "C" fn(*mut c_void, *mut Allocation) -> i32;
++    type GetProfile = unsafe extern "C" fn(*mut c_void,*mut NativeProfile)->i32;
+     #[link(name = "kernel32")]
+     unsafe extern "system" {
+         fn LoadLibraryExW(path: *const u16, file: *mut c_void, flags: u32) -> *mut c_void;
+@@ -220,6 +232,9 @@ mod platform {
+         cached_eval: CachedEval,
+         destroy: Destroy,
+         allocation: GetAllocation,
++        profile:GetProfile,
++        lock_wait_ns:std::sync::atomic::AtomicU64,
++        ffi_ns:std::sync::atomic::AtomicU64,
+     }
+     impl Provider {
+         pub fn new(path: &Path, parameters: &Parameters) -> Result<Self, Error> {
+@@ -253,12 +268,14 @@ mod platform {
+                 let cached = GetProcAddress(m, c"spice_ltra_context_evaluate".as_ptr().cast());
+                 let allocation =
+                     GetProcAddress(m, c"spice_ltra_context_allocation".as_ptr().cast());
++                let profile=GetProcAddress(m,c"spice_ltra_context_profile".as_ptr().cast());
+                 if e.is_null()
+                     || l.is_null()
+                     || create.is_null()
+                     || destroy.is_null()
+                     || cached.is_null()
+                     || allocation.is_null()
++                    || profile.is_null()
+                 {
+                     FreeLibrary(m);
+                     return Err(Error("LTRA exports missing".into()));
+@@ -269,6 +286,12 @@ mod platform {
+                     FreeLibrary(m);
+                     return Err(Error("LTRA context creation refused".into()));
+                 }
++                let profile:GetProfile=std::mem::transmute(profile);
++                let mut check=NativeProfile::default();
++                if profile(context,&mut check)!=0||check.version!=1||check.frequency==0||check.values[18]!=0 {
++                    let destroy:Destroy=std::mem::transmute(destroy);destroy(context);FreeLibrary(m);
++                    return Err(Error("LTRA profiling extension/clock unavailable".into()));
++                }
+                 Ok(Self {
+                     module: m as usize,
+                     eval: std::mem::transmute(e),
+@@ -277,6 +300,9 @@ mod platform {
+                     cached_eval: std::mem::transmute(cached),
+                     destroy: std::mem::transmute(destroy),
+                     allocation: std::mem::transmute(allocation),
++                    profile,
++                    lock_wait_ns:std::sync::atomic::AtomicU64::new(0),
++                    ffi_ns:std::sync::atomic::AtomicU64::new(0),
+                 })
+             }
+         }
+@@ -325,10 +351,13 @@ mod platform {
+             // SAFETY: matching repr(C), live immutable input, exclusive output.
+             // The context copies accepted inputs, never retains caller pointers,
+             // and is exclusively borrowed under this lock for each native call.
++            let lock_started=std::time::Instant::now();
+             let context = self
+                 .context
+                 .lock()
+                 .map_err(|_| Error("LTRA context lock poisoned".into()))?;
++            self.lock_wait_ns.fetch_add(lock_started.elapsed().as_nanos() as u64,std::sync::atomic::Ordering::Relaxed);
++            let ffi_started=std::time::Instant::now();
+             let code = unsafe {
+                 if cached {
+                     (self.cached_eval)(
+@@ -342,6 +371,7 @@ mod platform {
+                     (self.eval)(p, h.as_ptr(), h.len() as i32, t, &mut out)
+                 }
+             };
++            self.ffi_ns.fetch_add(ffi_started.elapsed().as_nanos() as u64,std::sync::atomic::Ordering::Relaxed);
+             if code != 0 {
+                 return Err(Error(format!("LTRA trial refused ({code})")));
+             }
+@@ -363,6 +393,12 @@ mod platform {
+             }
+             Ok(out)
+         }
++        pub fn profile_snapshot(&self)->Result<(NativeProfile,u64,u64),Error>{
++            let context=self.context.lock().map_err(|_|Error("LTRA profile context lock poisoned".into()))?;
++            let mut out=NativeProfile::default();let code=unsafe{(self.profile)(*context as *mut c_void,&mut out)};
++            if code!=0||out.version!=1||out.frequency==0||out.values[18]!=0{return Err(Error("LTRA profiling data unavailable".into()));}
++            Ok((out,self.lock_wait_ns.load(std::sync::atomic::Ordering::Relaxed),self.ffi_ns.load(std::sync::atomic::Ordering::Relaxed)))
++        }
+     }
+     impl Drop for Provider {
+         fn drop(&mut self) {
+@@ -399,6 +435,7 @@ mod platform {
+         pub fn allocation(&self) -> Result<Allocation, Error> {
+             Err(Error("LTRA provider unavailable".into()))
+         }
++        pub fn profile_snapshot(&self)->Result<(NativeProfile,u64,u64),Error>{Err(Error("LTRA profiler unavailable".into()))}
+     }
+ }
+ #[cfg(test)]
+diff --git a/native/ltra-host/cache.c b/native/ltra-host/cache.c
+index b79dfd3..4dc714c 100644
+--- a/native/ltra-host/cache.c
++++ b/native/ltra-host/cache.c
+@@ -3,12 +3,17 @@
+  * Every trial loads a deep clone, so rejected candidates cannot publish model state.
+  */
+ #include "provider.c"
++#include "profile.h"
+ typedef struct State {
+  CKTcircuit c; LTRAmodel m; LTRAinstance i; Stamp stamp;
+  double old[6],breaks[2],*events; int nevents,ecap,n,capacity;
+  double *times; Sample *samples;
+ } State;
+-typedef struct { Parameters p; Limits limits; State *slot[2]; uint64_t peak_bytes; } Context;
++typedef struct { Parameters p; Limits limits; State *slot[2]; uint64_t peak_bytes; LtraProfile profile; } Context;
++/* Keep the original logical simulation budget unchanged. Instrumentation-only
++ * storage is separately reported by the profiling getter and manifest. */
++#define LTRA_LOGICAL_CONTEXT_BYTES offsetof(Context,profile)
++_Static_assert(LTRA_LOGICAL_CONTEXT_BYTES==120,"original ABI3 Context accounting");
+ int CKTsetBreak(CKTcircuit *c,double t){
+  if(c->CKTbreakSize==-713){State *s=(State*)c;
+   if(s->nevents==s->ecap){if(s->ecap>INT_MAX/2)abort();s->ecap=s->ecap?2*s->ecap:32;s->events=trealloc(s->events,(size_t)s->ecap*sizeof(double));}
+@@ -22,10 +27,11 @@ static void repoint(State *s){
+  s->c.CKTtimePoints=s->times;s->c.CKTrhsOld=s->old;s->c.CKTrhs=s->stamp.b;s->c.CKTbreaks=s->breaks;
+  wire(&s->i,s->stamp.a);
+ }
+-static void destroy(State *s){if(!s)return;
++static void destroy(State *s){if(!s)return;uint64_t profile_start=profile_now();
+  free(s->m.LTRAh1dashCoeffs);free(s->m.LTRAh2Coeffs);free(s->m.LTRAh3dashCoeffs);
+  free(s->i.LTRAv1);free(s->i.LTRAv2);free(s->i.LTRAi1);free(s->i.LTRAi2);
+  free(s->events);free(s->times);free(s->samples);free(s);
++ profile_elapsed(P_DESTROY,profile_start);
+ }
+ /* Requested owned storage: capacities, not logical sample count. Allocator
+  * metadata/realloc internals are outside this public accounting scope. */
+@@ -38,19 +44,19 @@ static uint64_t state_bytes(const State *s){if(!s)return 0;
+  if(s->events)bytes+=(uint64_t)s->ecap*sizeof(double);
+  return bytes;
+ }
+-static uint64_t retained_bytes(const Context *q){return sizeof(*q)+state_bytes(q->slot[0])+state_bytes(q->slot[1]);}
++static uint64_t retained_bytes(const Context *q){return LTRA_LOGICAL_CONTEXT_BYTES+state_bytes(q->slot[0])+state_bytes(q->slot[1]);}
+ /* Extra is an owned temporary not yet stored in either prefix slot. At most
+  * three full States are live: two retained plus construction OR candidate. */
+ static void observe_peak(Context *q,const State *extra){uint64_t b=retained_bytes(q)+state_bytes(extra);if(b>q->peak_bytes)q->peak_bytes=b;}
+ static double *dup_d(const double *p,int n){if(!p)return NULL;double *q=tmalloc(n*sizeof(double));memcpy(q,p,n*sizeof(double));return q;}
+-static State *clone(const State *a){State *s=tmalloc(sizeof(*s));memcpy(s,a,sizeof(*s));
++static State *clone(const State *a){uint64_t profile_start=profile_now();profile_add(P_CLONE_CALLS,1);profile_add(P_CLONE_REQUESTED,state_bytes(a));profile_add(P_CLONE_COPIED,state_bytes(a)-(uint64_t)(a->capacity-a->n)*sizeof(Sample));State *s=tmalloc(sizeof(*s));memcpy(s,a,sizeof(*s));
+  s->m.LTRAh1dashCoeffs=dup_d(a->m.LTRAh1dashCoeffs,a->m.LTRAmodelListSize);
+  s->m.LTRAh2Coeffs=dup_d(a->m.LTRAh2Coeffs,a->m.LTRAmodelListSize);
+  s->m.LTRAh3dashCoeffs=dup_d(a->m.LTRAh3dashCoeffs,a->m.LTRAmodelListSize);
+  s->i.LTRAv1=dup_d(a->i.LTRAv1,a->i.LTRAinstListSize);s->i.LTRAv2=dup_d(a->i.LTRAv2,a->i.LTRAinstListSize);
+  s->i.LTRAi1=dup_d(a->i.LTRAi1,a->i.LTRAinstListSize);s->i.LTRAi2=dup_d(a->i.LTRAi2,a->i.LTRAinstListSize);
+  s->times=dup_d(a->times,a->capacity);s->events=dup_d(a->events,a->ecap);
+- s->samples=tmalloc(a->capacity*sizeof(Sample));memcpy(s->samples,a->samples,a->n*sizeof(Sample));repoint(s);return s;
++ s->samples=tmalloc(a->capacity*sizeof(Sample));memcpy(s->samples,a->samples,a->n*sizeof(Sample));repoint(s);profile_elapsed(P_CLONE,profile_start);return s;
+ }
+ static State *initial(const Parameters *p){State *s=tmalloc(sizeof(*s));
+  LTRAinstance i={.LTRAposNode1=0,.LTRAnegNode1=1,.LTRAposNode2=2,.LTRAnegNode2=3};memcpy(&s->i,&i,sizeof(i));
+@@ -60,39 +66,53 @@ static State *initial(const Parameters *p){State *s=tmalloc(sizeof(*s));
+  repoint(s);LTRAtemp((GENmodel*)m,c);return s;
+ }
+ /* Prefix identity compares all seven binary64 fields. No approximate matching. */
+-static int matches(State *s,const Sample *h,int n){return s&&s->n<=n&&!memcmp(s->samples,h,s->n*sizeof(Sample));}
++static int matches(State *s,const Sample *h,int n){if(s&&s->n<=n)profile_add(P_COMPARE_BYTES,(uint64_t)s->n*sizeof(Sample));return s&&s->n<=n&&!memcmp(s->samples,h,s->n*sizeof(Sample));}
+ static int append(State *s,const Sample *h,int n){
+  if(n>s->capacity){s->capacity=n+100;s->times=trealloc(s->times,s->capacity*sizeof(double));s->samples=trealloc(s->samples,s->capacity*sizeof(Sample));repoint(s);}
+  s->c.CKTtimeListSize=n;
+  for(int k=s->n;k<n;k++){
+   s->c.CKTtime=h[k].t;s->times[k]=h[k].t;s->c.CKTtimeIndex=k;s->c.CKTmode=k?MODEINITPRED:MODEINITTRAN;memcpy(s->old,h[k].v,sizeof(s->old));
+-  if(k){s->c.CKTtimeIndex=k-1;s->c.CKTmode=k==1?MODEINITTRAN:MODEINITPRED;memcpy(s->old,h[0].v,sizeof(s->old));memset(&s->stamp,0,sizeof(s->stamp));int rc=LTRAload((GENmodel*)&s->m,&s->c);if(rc)return rc;s->c.CKTtimeIndex=k;s->c.CKTmode=MODEINITPRED;memcpy(s->old,h[k].v,sizeof(s->old));}
+-  int rc=LTRAaccept(&s->c,(GENmodel*)&s->m);if(rc)return rc;s->samples[k]=h[k];s->n=k+1;
++  if(k){s->c.CKTtimeIndex=k-1;s->c.CKTmode=k==1?MODEINITTRAN:MODEINITPRED;memcpy(s->old,h[0].v,sizeof(s->old));memset(&s->stamp,0,sizeof(s->stamp));uint64_t pl=profile_now();int rc=LTRAload((GENmodel*)&s->m,&s->c);profile_elapsed(P_REPLAY_LOAD,pl);profile_add(P_REPLAY_CALLS,1);if(rc)return rc;s->c.CKTtimeIndex=k;s->c.CKTmode=MODEINITPRED;memcpy(s->old,h[k].v,sizeof(s->old));}
++  uint64_t pa=profile_now();int rc=LTRAaccept(&s->c,(GENmodel*)&s->m);profile_elapsed(P_ACCEPT,pa);profile_add(P_ACCEPT_CALLS,1);if(rc)return rc;s->samples[k]=h[k];s->n=k+1;
+  }
+  return 0;
+ }
+-__declspec(dllexport) void *spice_ltra_context_create(const Parameters *p){Limits l;if(spice_ltra_limits(p,&l))return NULL;Context *q=tmalloc(sizeof(*q));q->p=*p;q->limits=l;State *s=initial(p);if(!isfinite(s->m.LTRAadmit)||!isfinite(s->m.LTRAattenuation)){destroy(s);free(q);return NULL;}observe_peak(q,s);destroy(s);return q;}
++__declspec(dllexport) void *spice_ltra_context_create(const Parameters *p){Limits l;if(spice_ltra_limits(p,&l))return NULL;Context *q=tmalloc(sizeof(*q));q->p=*p;q->limits=l;LARGE_INTEGER frequency;q->profile.version=1;if(QueryPerformanceFrequency(&frequency))q->profile.frequency=(uint64_t)frequency.QuadPart;else q->profile.values[P_CLOCK_ERRORS]++;State *s=initial(p);if(!isfinite(s->m.LTRAadmit)||!isfinite(s->m.LTRAattenuation)){destroy(s);free(q);return NULL;}observe_peak(q,s);destroy(s);return q;}
+ __declspec(dllexport) void spice_ltra_context_free(void *handle){Context *q=handle;if(!q)return;destroy(q->slot[0]);destroy(q->slot[1]);free(q);}
+-__declspec(dllexport) int spice_ltra_context_evaluate(void *handle,const Sample *h,int n,double t,Stamp *out){
+- Context *q=handle;if(!q||!out||!h||n<1||n>INT_MAX-100||h[0].t!=0||!isfinite(t)||t<=h[n-1].t)return -1;
+- for(int k=0;k<n;k++){if(!isfinite(h[k].t)||(k&&h[k].t<=h[k-1].t))return -1;for(int j=0;j<6;j++)if(!isfinite(h[k].v[j]))return -1;}
+- if(t-h[n-1].t>q->limits.maximum_step)return -2;for(int k=1;k<n;k++)if(h[k].t-h[k-1].t>q->limits.maximum_step)return -2;
++static int evaluate_profile_body(void *handle,const Sample *h,int n,double t,Stamp *out){
++ uint64_t validation_start=profile_now();
++ Context *q=handle;if(!q||!out||!h||n<1||n>INT_MAX-100||h[0].t!=0||!isfinite(t)||t<=h[n-1].t){profile_elapsed(P_VALIDATE,validation_start);return -1;}
++ for(int k=0;k<n;k++){if(!isfinite(h[k].t)||(k&&h[k].t<=h[k-1].t)){profile_add(P_SAMPLES,(uint64_t)k+1);profile_elapsed(P_VALIDATE,validation_start);return -1;}for(int j=0;j<6;j++)if(!isfinite(h[k].v[j])){profile_add(P_SAMPLES,(uint64_t)k+1);profile_elapsed(P_VALIDATE,validation_start);return -1;}}
++ profile_add(P_SAMPLES,(uint64_t)n);
++ if(t-h[n-1].t>q->limits.maximum_step){profile_elapsed(P_VALIDATE,validation_start);return -2;}for(int k=1;k<n;k++)if(h[k].t-h[k-1].t>q->limits.maximum_step){profile_elapsed(P_VALIDATE,validation_start);return -2;}
++ profile_elapsed(P_VALIDATE,validation_start);uint64_t match_start=profile_now();
+  int best=-1;for(int k=0;k<2;k++)if(matches(q->slot[k],h,n)&&(best<0||q->slot[k]->n>q->slot[best]->n))best=k;
++ profile_elapsed(P_MATCH,match_start);
+  State *s;int dest;
+  if(best>=0&&q->slot[best]->n==n){s=q->slot[best];}
+  else {
++  profile_add(P_EXTENSIONS,1);
+   s=best<0?initial(&q->p):clone(q->slot[best]);dest=best<0?0:1-best;
+   int rc=append(s,h,n);observe_peak(q,s);if(rc){destroy(s);return rc;}destroy(q->slot[dest]);q->slot[dest]=s;
+  }
+  State *trial=clone(s);memset(&trial->stamp,0,sizeof(trial->stamp));trial->c.CKTtime=t;trial->c.CKTtimeIndex=n-1;trial->c.CKTmode=n==1?MODEINITTRAN:MODEINITPRED;
+  /* Reference always supplies the DC vector to replay loads; its final candidate
+   * supplies the latest accepted vector. Preserve that exact convention. */
+- memcpy(trial->old,h[n-1].v,sizeof(trial->old));int rc=LTRAload((GENmodel*)&trial->m,&trial->c);
++ memcpy(trial->old,h[n-1].v,sizeof(trial->old));uint64_t load_start=profile_now();int rc=LTRAload((GENmodel*)&trial->m,&trial->c);profile_elapsed(P_LOAD,load_start);profile_add(P_LOAD_CALLS,1);
+  trial->stamp.delay=q->limits.delay;trial->stamp.maximum_step=q->limits.maximum_step;trial->stamp.breakpoint=HUGE_VAL;
+- for(int k=0;k<trial->nevents;k++)if(trial->events[k]>h[n-1].t&&trial->events[k]<trial->stamp.breakpoint)trial->stamp.breakpoint=trial->events[k];
++ uint64_t event_start=profile_now();for(int k=0;k<trial->nevents;k++)if(trial->events[k]>h[n-1].t&&trial->events[k]<trial->stamp.breakpoint)trial->stamp.breakpoint=trial->events[k];profile_elapsed(P_EVENTS,event_start);
+  *out=trial->stamp;observe_peak(q,trial);destroy(trial);return rc;
+ }
+ 
++__declspec(dllexport) int spice_ltra_context_evaluate(void *handle,const Sample *h,int n,double t,Stamp *out){
++ Context *q=handle;LtraProfile *before=active_profile;active_profile=q?&q->profile:NULL;
++ uint64_t start=profile_now();profile_add(P_CALLS,1);int rc=evaluate_profile_body(handle,h,n,t,out);
++ profile_elapsed(P_TOTAL,start);active_profile=before;return rc;
++}
++__declspec(dllexport) int spice_ltra_context_profile(void *handle,LtraProfile *out){
++ Context *q=handle;if(!q||!out)return -1;*out=q->profile;return 0;
++}
++
+ 
+ /* No caller ownership transfer; query is side-effect free and must be serialized
+  * with evaluation/free on the same handle. Samples counts both retained slots. */
+diff --git a/native/ltra-host/cache-proof.c b/native/ltra-host/cache-proof.c
+index 8a7c62f..3d14088 100644
+--- a/native/ltra-host/cache-proof.c
++++ b/native/ltra-host/cache-proof.c
+@@ -27,7 +27,7 @@ static uint64_t expected_state_bytes(const State *s){if(!s)return 0;uint64_t b=s
+  if(s->times)b+=8ull*s->capacity;if(s->samples)b+=56ull*s->capacity;if(s->events)b+=8ull*s->ecap;return b;
+ }
+ static void allocation_check(Context *c){Allocation a;assert(!spice_ltra_context_allocation(c,&a));
+- assert(a.retained_bytes==sizeof(Context)+expected_state_bytes(c->slot[0])+expected_state_bytes(c->slot[1]));
++ assert(a.retained_bytes==LTRA_LOGICAL_CONTEXT_BYTES+expected_state_bytes(c->slot[0])+expected_state_bytes(c->slot[1]));
+  assert(a.retained_samples==(uint64_t)(c->slot[0]?c->slot[0]->n:0)+(uint64_t)(c->slot[1]?c->slot[1]->n:0));
+  assert(a.peak_bytes>=a.retained_bytes);allocation_checks++;
+ }
+diff --git a/native/ltra-host/Build.ps1 b/native/ltra-host/Build.ps1
+index ae0b0ef..cf68631 100644
+--- a/native/ltra-host/Build.ps1
++++ b/native/ltra-host/Build.ps1
+@@ -17,6 +17,7 @@ Copy-Item -LiteralPath "$PSScriptRoot/abi.h" -Destination "$Output/code"
+ Copy-Item -LiteralPath "$PSScriptRoot/ltra_abi.h" -Destination "$Output/code"
+ Copy-Item -LiteralPath "$PSScriptRoot/provider.c" -Destination "$Output/code"
+ Copy-Item -LiteralPath "$PSScriptRoot/cache.c" -Destination "$Output/code"
++Copy-Item -LiteralPath "$PSScriptRoot/profile.h" -Destination "$Output/code"
+ Copy-Item -LiteralPath "$PSScriptRoot/cache-proof.c" -Destination "$Output/code"
+ Copy-Item -LiteralPath "$PSScriptRoot/proof.c" -Destination "$Output/code"
+ Copy-Item -LiteralPath "$SourceCheckout/COPYING" -Destination "$Output/NGSPICE-COPYING.txt"
+@@ -34,6 +35,6 @@ try{
+   & './ltra_cache_proof.exe' *> "$Output/cache-test.log";if($LASTEXITCODE){throw 'Cache differential proof failed'}
+   & './ltra_history_proof.exe' *> "$Output/test.log";if($LASTEXITCODE){throw 'Lifecycle proof failed'}
+  }finally{Pop-Location}
+- @{abi_version="0x00030000";policy_inputs=@(@("ltra.c","ltratrun.c","ltrampar.c")|ForEach-Object {@{path=$_;sha256=(Get-FileHash -LiteralPath "$SourceCheckout/src/spicelib/devices/ltra/$_").Hash}});pin=$pin;dll_sha256=(Get-FileHash -LiteralPath "$Output/code/spice_ltra_history.dll").Hash;owned=@(@("provider.c","cache.c","proof.c","cache-proof.c","ltra_abi.h","abi.h")|ForEach-Object {@{path=$_;sha256=(Get-FileHash -LiteralPath "$Output/code/$_").Hash}});config_sha256=(Get-FileHash -LiteralPath "$Output/include/ngspice/config.h").Hash;headers=@(Get-ChildItem -LiteralPath "$SourceCheckout/src/include/ngspice" -File|ForEach-Object {@{path=$_.Name;sha256=(Get-FileHash -LiteralPath $_.FullName).Hash}});compiler=(Get-Command cl.exe).Source;compiler_sha256=(Get-FileHash -LiteralPath (Get-Command cl.exe).Source).Hash;inputs=@($files|ForEach-Object {@{path=$_;sha256=(Get-FileHash -LiteralPath "$Output/code/$_").Hash}})}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath "$Output/build-manifest.json"
++ @{profiling_only=$true;profile_version=1;logical_context_bytes=120;profiling_context_bytes=176;abi_version="0x00030000";policy_inputs=@(@("ltra.c","ltratrun.c","ltrampar.c")|ForEach-Object {@{path=$_;sha256=(Get-FileHash -LiteralPath "$SourceCheckout/src/spicelib/devices/ltra/$_").Hash}});pin=$pin;dll_sha256=(Get-FileHash -LiteralPath "$Output/code/spice_ltra_history.dll").Hash;owned=@(@("provider.c","cache.c","profile.h","proof.c","cache-proof.c","ltra_abi.h","abi.h")|ForEach-Object {@{path=$_;sha256=(Get-FileHash -LiteralPath "$Output/code/$_").Hash}});config_sha256=(Get-FileHash -LiteralPath "$Output/include/ngspice/config.h").Hash;headers=@(Get-ChildItem -LiteralPath "$SourceCheckout/src/include/ngspice" -File|ForEach-Object {@{path=$_.Name;sha256=(Get-FileHash -LiteralPath $_.FullName).Hash}});compiler=(Get-Command cl.exe).Source;compiler_sha256=(Get-FileHash -LiteralPath (Get-Command cl.exe).Source).Hash;inputs=@($files|ForEach-Object {@{path=$_;sha256=(Get-FileHash -LiteralPath "$Output/code/$_").Hash}})}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath "$Output/build-manifest.json"
+  "$Output/code/spice_ltra_history.dll"
+ }finally{$env:TEMP=$saved.TEMP;$env:TMP=$saved.TMP}
+diff --git a/native/ltra-host/profile.h b/native/ltra-host/profile.h
+new file mode 100644
+index e69de29..9208e22 100644
+--- /dev/null
++++ b/native/ltra-host/profile.h
+@@ -0,0 +1,19 @@
++/* Profiling-only additive export. Numerical ABI3 structures are unchanged. */
++#ifndef SPICE_LTRA_PROFILE_H
++#define SPICE_LTRA_PROFILE_H
++#include <stdint.h>
++#include <windows.h>
++enum { P_CALLS, P_VALIDATE, P_SAMPLES, P_MATCH, P_COMPARE_BYTES,
++ P_CLONE, P_CLONE_CALLS, P_CLONE_REQUESTED, P_CLONE_COPIED,
++ P_REPLAY_LOAD, P_REPLAY_CALLS, P_ACCEPT, P_ACCEPT_CALLS,
++ P_LOAD, P_LOAD_CALLS, P_EVENTS, P_DESTROY, P_TOTAL,
++ P_CLOCK_ERRORS, P_EXTENSIONS, P_COUNT };
++typedef struct { uint64_t version,frequency,values[P_COUNT]; } LtraProfile;
++_Static_assert(sizeof(LtraProfile)==176,"profile extension ABI1 size");
++static __declspec(thread) LtraProfile *active_profile;
++static uint64_t profile_now(void){LARGE_INTEGER t;if(!active_profile)return 0;
++ if(!QueryPerformanceCounter(&t)){active_profile->values[P_CLOCK_ERRORS]++;return 0;}return (uint64_t)t.QuadPart;}
++static void profile_add(int field,uint64_t value){if(active_profile)active_profile->values[field]+=value;}
++static void profile_elapsed(int field,uint64_t start){if(active_profile){uint64_t end=profile_now();
++ if(end>=start)active_profile->values[field]+=end-start;else active_profile->values[P_CLOCK_ERRORS]++;}}
++#endif
+diff --git a/native/ltra-host/profile.rs b/native/ltra-host/profile.rs
+new file mode 100644
+index e69de29..0794385 100644
+--- /dev/null
++++ b/native/ltra-host/profile.rs
+@@ -0,0 +1,41 @@
++//! Private experiment counters; no numerical ABI or parameter transformation.
++pub const NATIVE_PROFILE_NAMES: [&str; 20] = [
++    "calls",
++    "validation_ticks",
++    "validation_samples",
++    "prefix_match_ticks",
++    "prefix_compared_bytes",
++    "clone_ticks",
++    "clone_calls",
++    "clone_requested_bytes",
++    "clone_copied_bytes",
++    "replay_load_ticks",
++    "replay_load_calls",
++    "accept_ticks",
++    "accept_calls",
++    "candidate_load_ticks",
++    "candidate_load_calls",
++    "event_scan_ticks",
++    "destroy_ticks",
++    "total_ticks",
++    "clock_errors",
++    "prefix_extensions",
++];
++/// Matches profiling-only profile.h; original Trial/Allocation layouts stay ABI3.
++#[repr(C)]
++#[derive(Debug, Default, Clone, Copy)]
++pub struct NativeProfile {
++    pub version: u64,
++    pub frequency: u64,
++    pub values: [u64; 20],
++}
++const _: () = assert!(std::mem::size_of::<NativeProfile>() == 176);
++/// C counters are cumulative per serialized model context. Owner timers exclude
++/// observation/getter calls, and can be differenced around one evaluation.
++#[derive(Debug, Clone, Copy)]
++pub struct ProfileSnapshot {
++    pub native: NativeProfile,
++    pub validation_ns: u64,
++    pub lock_wait_ns: u64,
++    pub ffi_ns: u64,
++}
+diff --git a/native/ltra-host/tests/profile_probe.rs b/native/ltra-host/tests/profile_probe.rs
+new file mode 100644
+index e69de29..f6f7153 100644
+--- /dev/null
++++ b/native/ltra-host/tests/profile_probe.rs
+@@ -0,0 +1,25 @@
++//! Profiling ABI/observation checks, not original-deck accuracy qualification.
++use spice_ltra_host::{Model,Parameters,Sample};
++#[test]
++#[ignore="requires private profiling DLL in explicit SPICE_LTRA_HOST"]
++fn native_profile_counts_without_changing_the_trial(){
++ let path=std::env::var_os("SPICE_LTRA_HOST").expect("trusted profile module");
++ let model=Model::new(std::path::Path::new(&path),Parameters{resistance:10.,inductance:2.5e-7,capacitance:1e-10,conductance:0.,length:1.,..Parameters::default()}).unwrap();
++ let history=[Sample{time:0.,values:[0.2,0.,0.2,0.,0.,0.]}];
++ let before=model.profile_snapshot().unwrap();
++ let trial=model.evaluate(&history,1e-10).unwrap();
++ let after=model.profile_snapshot().unwrap();
++ assert_eq!(after.native.version,1);assert!(after.native.frequency>0);
++ assert_eq!(after.native.values[0]-before.native.values[0],1);
++ assert_eq!(after.native.values[2]-before.native.values[2],1);
++ assert_eq!(after.native.values[14]-before.native.values[14],1);
++ assert_eq!(after.native.values[18],0);assert!(after.native.values[17]>before.native.values[17]);
++ assert!(after.validation_ns>before.validation_ns);assert!(after.ffi_ns>before.ffi_ns);
++ let reference=model.evaluate_reference(&history,1e-10).unwrap();
++ let bits=|x:spice_ltra_host::Trial|x.matrix.into_iter().flatten().chain(x.rhs).chain([x.breakpoint,x.delay,x.maximum_step]).map(f64::to_bits).collect::<Vec<_>>();
++ assert_eq!(bits(trial),bits(reference));
++ assert!(model.evaluate(&[],1e-10).is_err());
++ let invalid=model.profile_snapshot().unwrap();
++ assert_eq!(invalid.native.values[0],after.native.values[0],"Rust rejection cannot masquerade as native work");
++ assert!(invalid.validation_ns>after.validation_ns);
++}

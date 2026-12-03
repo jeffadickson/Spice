@@ -1,0 +1,32 @@
+#:property PublishAot=false
+using System.Text.Json;
+using System.Security.Cryptography;
+// Diagnostic glue over bounded native/Rust aggregates; not a solver or proof.
+if(args is not [var input,var exit,var output]||!File.Exists(input)||!File.Exists(exit)||!Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(output)))||File.Exists(output))throw new ArgumentException("Fresh output and existing profile/exit inputs required");
+var rows=new List<JsonElement>();var truncated=0;
+foreach(var line in File.ReadLines(input)){
+ try{using var doc=JsonDocument.Parse(line);rows.Add(doc.RootElement.Clone());}
+ catch(JsonException){truncated++;}
+}
+if(rows.Count==0)throw new InvalidDataException("No complete aggregate row");
+var last=rows[^1];var roles=last.GetProperty("roles").EnumerateArray().ToArray();
+var valid=truncated<=1&&rows.All(r=>r.GetProperty("timings_valid").GetBoolean()&&r.GetProperty("qpc_frequency").GetUInt64()>0&&r.GetProperty("errors").GetArrayLength()==0&&r.GetProperty("roles").EnumerateArray().All(x=>x.GetProperty("native").GetProperty("clock_errors").GetUInt64()==0));
+if(!valid)throw new InvalidDataException("Measurement unavailable: clock/errors/aggregate validation failed; no zero timing substitution permitted");
+ulong Total(Func<JsonElement,ulong> get){ulong n=0;foreach(var r in roles)n=checked(n+get(r));return n;}
+ulong Native(string name)=>Total(r=>r.GetProperty("native").GetProperty(name).GetUInt64());
+ulong Stage(string name,bool trialOnly=false)=>Total(r=>trialOnly&&r.GetProperty("role").GetString() is not ("coarse" or "half" or "fine")?0:r.GetProperty("stages").GetProperty(name).GetProperty("nanoseconds").GetUInt64());
+var frequency=last.GetProperty("qpc_frequency").GetUInt64();double Ms(ulong ns)=>ns/1e6;double TickMs(ulong ticks)=>ticks*1000d/frequency;
+string[] names=["validation_ticks","prefix_match_ticks","clone_ticks","replay_load_ticks","accept_ticks","candidate_load_ticks","event_scan_ticks","destroy_ticks"];
+ulong nativeChildren=0;var native=new Dictionary<string,double>();foreach(var name in names){var n=Native(name);nativeChildren=checked(nativeChildren+n);native[name]=TickMs(n);}
+var nativeTotal=Native("total_ticks");if(nativeChildren>nativeTotal)throw new InvalidDataException("Native exclusive children exceed total");native["other_native_ticks"]=TickMs(nativeTotal-nativeChildren);
+var model=Stage("model_evaluate_inclusive");var validation=Total(r=>r.GetProperty("owner_validation_ns").GetUInt64());var wait=Total(r=>r.GetProperty("owner_lock_wait_ns").GetUInt64());var ffi=Total(r=>r.GetProperty("owner_ffi_ns").GetUInt64());
+if(validation+wait+ffi>model)throw new InvalidDataException("Owner child timers exceed model evaluation");
+var trial=Stage("trial_solve_inclusive",true);var linear=Stage("linear_provider_inclusive",true);if(linear>trial)throw new InvalidDataException("Linear provider timing exceeds trial solve");
+var disjoint=new Dictionary<string,double>{["rust_prefix_marshalling"]=Ms(Stage("prefix_marshalling")),["rust_owner_validation"]=Ms(validation),["owner_lock_wait"]=Ms(wait),["native_ffi_including_native_children"]=Ms(ffi),["owner_other"]=Ms(model-validation-wait-ffi),["schur_base_preparation"]=Ms(Stage("prepare_math_exclusive")),["plan_clone"]=Ms(Stage("plan_clone")),["csc_build"]=Ms(Stage("csc_build")),["dense_conversion"]=Ms(Stage("dense_conversion")),["linear_provider_calls"]=Ms(linear),["newton_other"]=Ms(trial-linear),["budget_queries"]=Ms(Stage("budget_query")),["endpoint_reconstruction"]=Ms(Stage("endpoint_reconstruction")),["explicit_profile_observation"]=Ms(Stage("profile_observation")),["initialization"]=Ms(Stage("initialization_total")),["history_initialization"]=Ms(Stage("history_initialization"))};
+var elapsed=last.GetProperty("elapsed_seconds").GetDouble();var accounted=disjoint.Values.Sum();
+var eligible=Total(r=>r.GetProperty("eligible_event_coarse_calls").GetUInt64());var removable=Total(r=>checked(r.GetProperty("eligible_model_ns").GetUInt64()+r.GetProperty("eligible_marshal_ns").GetUInt64()));
+var fraction=removable/(elapsed*1e9);if(fraction<0||fraction>=1)throw new InvalidDataException("Invalid instrumented removable-work bound");
+using var exitDoc=JsonDocument.Parse(File.ReadAllText(exit));
+var report=new{scope="Single original, censored instrumented RELEASE diagnostic; no original agreement or uninstrumented speed claim",rows=rows.Count,truncated_rows=truncated,last_available_elapsed_seconds=elapsed,progress=last.GetProperty("progress").Clone(),process=exitDoc.RootElement.Clone(),native_frequency=frequency,clock_errors=Native("clock_errors"),native_calls=Native("calls"),native_candidate_loads=Native("candidate_load_calls"),native_replay_loads=Native("replay_load_calls"),native_clone_calls=Native("clone_calls"),native_clone_copied_bytes=Native("clone_copied_bytes"),native_validation_samples=Native("validation_samples"),native_prefix_compared_bytes=Native("prefix_compared_bytes"),native_total_ms=TickMs(nativeTotal),native_exclusive_ms=native,rust_disjoint_completed_scope_ms=disjoint,accounted_ms=accounted,unpartitioned_instrumented_wall_ms=elapsed*1000-accounted,eligible_event_coarse_calls=eligible,eligible_fraction_of_native_calls=eligible/(double)Native("calls"),eligible_removable_measured_ms=Ms(removable),eligible_fraction_of_instrumented_elapsed=fraction,optimistic_instrumented_speed_bound=1/(1-fraction),audit_native_calls=roles.Single(r=>r.GetProperty("role").GetString()=="audit").GetProperty("native").GetProperty("calls").GetUInt64(),limitations=new[]{"Nested native children are inside FFI: never add both hierarchies.","Snapshot occurs between operations: open outer timers and final unobserved interval are incomplete.","Counter, getter and clock overhead perturb wall time; the bound is instrumented/optimistic only.","Audit phase was not observed when audit_native_calls is zero.","Private-to-later-accepted identical-prefix equivalences are deliberately not counted.","No cache optimization, pruning, changed tolerance or controller was tested."},profile_sha256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(input))).ToLowerInvariant()};
+File.WriteAllText(output,JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}));
+Console.WriteLine($"{Native("calls")} native calls; native {TickMs(nativeTotal):F1}ms; eligible {eligible}, measured removable {Ms(removable):F1}ms, optimistic instrumented bound {1/(1-fraction):F3}x; last time {report.progress.GetProperty("accepted_time_s").GetDouble():G17}s");

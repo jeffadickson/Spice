@@ -1,0 +1,96 @@
+{
+  "baseline": "61041cebf716fe7fd17f32fc55cf54e81a102535",
+  "stage": "built_and_proof_checked_no_original_run_yet",
+  "files": [
+    {
+      "path": "src/api.rs",
+      "baseline_sha256": "50c2e0834a1e98fec14603632b7e99a52feccc4317e64de134dbe719ffc6e2ec",
+      "profile_sha256": "1a8becfc1976f7b28ba132d8e032f0531553ffd0d37a9fa214a7470a629bb275"
+    },
+    {
+      "path": "src/configured.rs",
+      "baseline_sha256": "47da6a4e606b29664cdb0d30a18c064fd7d08cd73282bdc86dfec3b017407dc1",
+      "profile_sha256": "4edad96bcf3bc4c21d1a4bf98478e59d426ffac97a5e92c4162af917c523e249"
+    },
+    {
+      "path": "src/lib.rs",
+      "baseline_sha256": "fc3ac3ba65d3903eb07558fccfc413e219a7c7d77e5fbb9fd67309ffd725a631",
+      "profile_sha256": "ae18ed8a89b811a8518fada0de91d0e990fd236436b294fc87cd81ffb4b4c50d"
+    },
+    {
+      "path": "src/ltra_history.rs",
+      "baseline_sha256": "f0290260bc5919d3d1da8b8f3fda8ec617827875c8748d9d0748b13339ac96b4",
+      "profile_sha256": "211031c38044c4e2ccf0eab74915bff4e4be01e283a44aecae318d7c6abe9816"
+    },
+    {
+      "path": "src/newton.rs",
+      "baseline_sha256": "7ba44c866c03a93330e59d941e256c027f86862fecc76a2c8b2f1f21c58e0d84",
+      "profile_sha256": "7bf5eb85d2b8d36d767eebec872a020b3a31a07d5dad5b49adf2f76998bfc0b5"
+    },
+    {
+      "path": "src/ltra_profile.rs",
+      "baseline_sha256": null,
+      "profile_sha256": "99a5d5ffc33d7f1dab2377bb0df2a95b07ab11ef662993a012e76af88481b3b4"
+    },
+    {
+      "path": "native/ltra-host/lib.rs",
+      "baseline_sha256": "d1c3f093e1860675b6a949f7be4ede30e252f866af745a4914fca8f99144ef73",
+      "profile_sha256": "fb0f63b405ff7ce9ad9a8530d73510f565d51cea8dd11811570bfd9bd0bc41e8"
+    },
+    {
+      "path": "native/ltra-host/cache.c",
+      "baseline_sha256": "ca5d8154726b491d07847a22bcab50bbe0242cb7a569c19a9392d2e7a7f8bf01",
+      "profile_sha256": "6dbd2d6db8675643437b9ba95ac04f6d24216df463189fa379962f6f6c4ed251"
+    },
+    {
+      "path": "native/ltra-host/cache-proof.c",
+      "baseline_sha256": "c4519688b242c44246d4c81296daade774c3b658f1bc8bcdc0a7a32d74903eb8",
+      "profile_sha256": "d8cba99555d31d364453bdc678942df2ba35779b67e2359f4a69656e748b1e21"
+    },
+    {
+      "path": "native/ltra-host/Build.ps1",
+      "baseline_sha256": "f5d8f5bd8583bf4aa8825485e33057492ce8bead0e5fa4fbe41197c84ece69fc",
+      "profile_sha256": "37a55f357296a98cafb17f75bb87126813da5b9501a60019c35c97a44843a001"
+    },
+    {
+      "path": "native/ltra-host/profile.h",
+      "baseline_sha256": null,
+      "profile_sha256": "9257ffea8e1af469c1f37860af0930dd06c75fde8d058c1340bd37cf67989a78"
+    },
+    {
+      "path": "native/ltra-host/profile.rs",
+      "baseline_sha256": null,
+      "profile_sha256": "614cb899b26d35b25f73b6aa3171cd2642064ec76f74e22273e0970065e1a474"
+    },
+    {
+      "path": "native/ltra-host/tests/profile_probe.rs",
+      "baseline_sha256": null,
+      "profile_sha256": "3c190873e1a1b2f4884ccd10c0fda03ec1ad102cbcd6a344c365f0a189073363"
+    }
+  ],
+  "engine_sha256": "35664b6974338b0db7c798ec99462f418b2f95cb36ae41a4c81dd5f4e3531507",
+  "module_sha256": "51452ac9216dfaaa07382487111271285777e7bc485f25a3aa41fb3c691bf731",
+  "numerical_abi": "0x00030000 unchanged",
+  "profiling_getter_abi": 1,
+  "proof": {
+    "owner_profile_probe_pass": 1,
+    "lifecycle_assertions": 2657,
+    "cached_reference_comparisons": 17408,
+    "allocation_checks": 17408
+  },
+  "native_profile_bytes": 176,
+  "native_logical_context_bytes": 120,
+  "root_package_locks": "both unchanged",
+  "no_optimization": true,
+  "launch_script_sha256": "d06617edd4a430a871333d1bb92175c9b5f931ef174ea3d29781d5515ce58ae3",
+  "request_sha256": "b3ca7d8f21afd3ff9df5987a38f23db042b689d0b7c4ca388ba7f7d3fd0a7409",
+  "limitations": [
+    "Counter/timer overhead changes measured wall cost; no uninstrumented speed claim.",
+    "Nested totals must not be added as exclusive time.",
+    "Exact eligible event/coarse count relies on production append-only History ownership; private-to-later-accepted equivalences deliberately undercounted.",
+    "Native clock_errors must remain zero; missing/decreasing data invalidates timing.",
+    "Per-call deltas assume this single controller thread; not a concurrent host attribution proof.",
+    "Initialization physical kernels and late full-run audit may not finish inside30s.",
+    "Observer dynamic allocations/RSS are not measured; bounded output and keys are separate from unchanged simulation logical budgets."
+  ]
+}
