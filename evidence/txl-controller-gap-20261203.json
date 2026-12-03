@@ -1,0 +1,125 @@
+{
+  "scope": "Source-only controller assessment; retained failed native replay is historical execution evidence, not a fresh test",
+  "reviewed_utc": "2026-12-03T03:57:56.1659842+00:00",
+  "source_commit": "694cfd644c7cbb35568988fafb8849a46588e874",
+  "assessment_input_sha256": "c8cdd982bebf3d10b8276655f507168093dbf7fced2a08c3f37cbd8d1332672b",
+  "raw": "E:/Artifacts/Spice-txl-controller-assessment-20261203T035200Z",
+  "checked_sources": [
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/analysis/cktterr.c",
+      "sha256": "11e30610e0e7f54012853126bb93f469b88d205825125fdc1d323356ff09e269",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/analysis/ckttrunc.c",
+      "sha256": "474547234a0b4f49e4890d81fee58a38ce00ae9fedd58451c7e4ea80c9251341",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/analysis/dctran.c",
+      "sha256": "0e42d6de3e2afa0bad4c42491d2bef8907067ca904f745d6d798de2eb8b8e024",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/analysis/cktntask.c",
+      "sha256": "67781144df4698c0541735ed29a7c67a317f234b97484a2d471aabd8dd3d5c68",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/devices/cap/capload.c",
+      "sha256": "1bd00ed46392fce2cd6b452d36f8faae46731e8ca75812b414b634a60b69c2f0",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/devices/cap/captrunc.c",
+      "sha256": "c89d3d5ef598e2157189ae3e357985ff27a6121c56a959349dae1327100f69c9",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/devices/mos1/mos1load.c",
+      "sha256": "a300757ff54bf28e742235099d764ab7b85009eb95843f1b5916fe6fcb9ca727",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/devices/mos1/mos1trun.c",
+      "sha256": "5ae9c788bbc6e6d29ab20d05d56892cce871d7023277f5cf42ea42e501471141",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/devices/txl/txlinit.c",
+      "sha256": "e586afa4bcf36e84ed77c381023c391a55ac3c4ceda68c440eebbdac28a3bc87",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/spicelib/devices/txl/txlload.c",
+      "sha256": "56f87979df088ac6a08e416a5c42dc6eaf1032a583a5ac9f86bcaf3c066f7522",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/maths/ni/nipred.c",
+      "sha256": "d332fcd8100fd763fdf009e218e44da98d81eb146923259faedffb86407d7387",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/src/maths/ni/niinteg.c",
+      "sha256": "256b291ba5c4744d2a0b500f3790cccd0b039850f323f10c776a6f4a16ef0768",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/ngspice-ngspice/COPYING",
+      "sha256": "ef4d37dc42c6895c3f411bfe9f4e50f6e8db3d72cd9d8fbf6b0a6dc24b73ca12",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/spice-txl-experiment/src/configured.rs",
+      "sha256": "c5a7789a2f0b2bcb7c87929550cd1b583bb26723d795d388aa6398dc7de914f4",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/spice-txl-experiment/src/adaptive.rs",
+      "sha256": "c10a0f42fb9a8ad44aebda8a06121ad4b6a7e423c6982939a2c832a749fc419b",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/spice-txl-experiment/src/newton.rs",
+      "sha256": "861b7eab7686356872ab8f6b156c6e9b1ad28e1f711adabacfddf31c01316987",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/spice-txl-experiment/src/mos1.rs",
+      "sha256": "361871b89fcf38e4aee2423ae9c0e402c068d6dce54f73508b9afcc309364dfd",
+      "unchanged": true
+    },
+    {
+      "path": "J:/dev/spice-txl-experiment/src/txl_history.rs",
+      "sha256": "b970ce48038922d242ad82b82226c16a2904065622ec7fc429e2df517a76b82b",
+      "unchanged": true
+    },
+    {
+      "path": "E:/Artifacts/RSpice-inspection-20261108T032637Z/source/crates/rspice-core/src/engine/transient/truncation.rs",
+      "sha256": "28d06b406974c292b0d8885e7b08937e3753e24a3286f817cff44b226ba7d9b3",
+      "unchanged": true
+    },
+    {
+      "path": "E:/Artifacts/RSpice-inspection-20261108T032637Z/source/crates/rspice-core-devices/src/device/transmission_line/txl.rs",
+      "sha256": "f8b8abae40a06f87caa5a1d0b64052ebe756b4762fd0c811c60a570af6390eae",
+      "unchanged": true
+    },
+    {
+      "path": "E:/Artifacts/Spice-txl-runtime-20261203T015246Z/isolated-clock-discriminator/evidence.json",
+      "sha256": "f4e7b4bc085f5d36f920a0ef2ece642064008b3b60dde22e316949dcfb8c3379",
+      "unchanged": true
+    }
+  ],
+  "new_agreeing_originals": 0,
+  "cohort_agreeing": 23,
+  "cohort_total": 50,
+  "runtime_promotion": false,
+  "tests_run": 0,
+  "coverage": "Not collected: no executable code changed by this source-only assessment",
+  "requirements": [
+    "REQ-TXL-HISTORY-001",
+    "REQ-TXL-QUAL-001"
+  ],
+  "disposition": "Keep TXL runtime private; no clock fitting, dropped currents or relaxed bounds. Any future distinct charge-controller experiment requires accepted per-device Q/I history and unchanged full-map gates."
+}

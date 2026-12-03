@@ -59,3 +59,27 @@ E:/Artifacts/Spice-txl-proof-preparation-20261203T002640Z; no product provider,
 frontend or runtime capability is advertised by this plan. A small Dafny clock
 range proof would not establish native binary64 conversion/lifecycle semantics;
 the retained ULP/serialization and actual boundary tests address those first.
+
+## Runtime/controller disposition after the capacity checkpoint
+
+The model-only capacity checkpoint `694cfd6` separately records 9,170 boundary
+assertions and 540 constitutive observations. Its current coverage and capacity
+evidence supersede the earlier model-only figures above; neither result closes
+whole-deck qualification.
+
+The private integration now exposes a native-history subdivision discontinuity.
+At held terminal voltages, inserting a midpoint changes a line current by
+36.817 microamperes against its unchanged 0.783 microampere comparison bound.
+This isolates a limitation of the present all-current Richardson policy without
+establishing universal native-model invalidity. Raising history capacity did
+not repair it. Both TXL originals remain uncounted and the runtime stays private.
+
+Read the [controller assessment](assessments/txl-controller-gap-20261203.md)
+and [source/evidence inventory](../evidence/txl-controller-gap-20261203.json).
+A native-style charge controller would need accepted per-device charge/current
+history and explicit restart/rollback semantics. A charge or voltage estimate
+alone cannot bound the held-voltage line-current counterexample. Any future
+bounded experiment must retain the original full signal maps, clocks, physical
+tolerances and comparison bounds; defer the model if those gates fail.
+REQ-TXL-HISTORY-001 and REQ-TXL-QUAL-001 remain Draft. This assessment does
+not implement a new controller.
