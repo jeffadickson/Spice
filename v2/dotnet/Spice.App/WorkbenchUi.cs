@@ -199,13 +199,43 @@ public static class WorkbenchUi
     }
 
     /* ---- WAVEFORM & TABLES ---- */
-    canvas.plot { width: 100%; height: 225px; background: #080e1a; border: 1px solid var(--border); border-radius: 8px; cursor: crosshair; }
+    canvas.plot { width: 100%; height: 225px; background: #080e1a; border: 1px solid var(--border); border-radius: 8px; cursor: crosshair; display: block; }
+    .wv-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+    .wv-math-bar { display: flex; gap: 5px; align-items: center; }
+    .wv-math-bar input {
+      flex: 1; min-width: 120px; padding: 4px 8px; border-radius: 6px;
+      border: 1px solid var(--border); background: #080e1a; color: var(--text);
+      font-family: var(--mono); font-size: 11px;
+    }
+    .wv-panes { display: flex; flex-direction: column; gap: 6px; }
+    .wv-pane-wrap { position: relative; }
+    .wv-pane-hdr {
+      position: absolute; top: 4px; right: 6px; z-index: 2; display: flex; gap: 4px; align-items: center;
+      font-family: var(--mono); font-size: 10px; color: var(--muted); pointer-events: auto;
+    }
+    .wv-pane-badge {
+      background: rgba(8, 14, 26, 0.85); border: 1px solid var(--border); border-radius: 4px;
+      padding: 1px 5px; color: var(--text);
+    }
+    .wv-meas-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 4px;
+      background: #0a101e; border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px;
+      font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+    }
+    .wv-meas-cell b { color: var(--text); font-weight: 600; }
+    .wv-bode-strip { display: flex; flex-wrap: wrap; gap: 5px; font-family: var(--mono); font-size: 10.5px; }
+    .wv-bode-pill {
+      padding: 2px 7px; border-radius: 999px; background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7;
+    }
     .chips { display: flex; flex-wrap: wrap; gap: 5px; }
     .chip {
       font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 999px;
       border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer;
     }
     .chip.on { color: #fff; border-color: var(--accent); background: rgba(56, 189, 248, 0.22); }
+    .chip.math { border-color: #a855f7; }
+    .chip.math.on { background: rgba(168, 85, 247, 0.26); border-color: #c084fc; }
     table { width: 100%; border-collapse: collapse; font-size: 11.5px; font-family: var(--mono); }
     th, td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; }
     th { color: var(--dim); font-weight: 600; font-size: 10.5px; }
@@ -453,15 +483,29 @@ public static class WorkbenchUi
             <!-- RESULTS & WAVEFORMS -->
             <div id="right-results" class="dock-section active">
               <div class="sec-title">
-                <span>Live Cross-Probed Waveforms</span>
-                <div style="display:flex;gap:4px">
-                  <button id="btn-bode-toggle" class="icon-btn" style="padding:2px 6px;font-size:10.5px">dB: Off</button>
+                <span>SPICE Waveform Viewer</span>
+                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                  <button id="btn-bode-toggle" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle 20*log10 dB scale">dB: Off</button>
+                  <button id="btn-schem-phase" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle Bode Phase pane">Phase</button>
+                  <button id="btn-schem-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Add synchronized split pane">+ Pane</button>
+                  <button id="btn-schem-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Reset X zoom to full sweep (double-click)">Fit</button>
+                  <button id="btn-schem-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Clear cursors A &amp; B">Clr A/B</button>
                   <button id="btn-csv-wave" class="icon-btn" style="padding:2px 6px;font-size:10.5px">CSV</button>
                 </div>
               </div>
+              <div class="wv-math-bar">
+                <input id="schem-math-input" placeholder="Trace math: v(in)-v(out), d(v(out)), db(v(out)), v(out)*i(v1)" />
+                <button id="btn-schem-math" class="icon-btn primary" style="padding:3px 8px;font-size:10.5px">Add</button>
+              </div>
               <div class="chips" id="schem-signals"></div>
-              <canvas id="schem-canvas" class="plot" width="700" height="260"></canvas>
-              <div id="schem-readout" style="font-family:var(--mono);font-size:11px;color:var(--muted)">Hover plot for cursor readout. Click schematic nets to probe.</div>
+              <div id="schem-bode-strip" class="wv-bode-strip"></div>
+              <div id="schem-panes" class="wv-panes">
+                <div class="wv-pane-wrap">
+                  <canvas id="schem-canvas" class="plot" width="700" height="230"></canvas>
+                </div>
+              </div>
+              <div id="schem-readout" style="font-family:var(--mono);font-size:11px;color:var(--muted)">Drag to zoom · Click=Cursor A · Right-click=Cursor B · Shift+Click net=Diff probe</div>
+              <div id="schem-meas-strip" class="wv-meas-strip" style="display:none"></div>
 
               <div class="sec-title"><span>DC Operating Point (Live Node V &amp; Branch I)</span></div>
               <div class="op-grid">
@@ -728,10 +772,30 @@ n_emission=1.85</textarea>
           <div id="deck-status" style="font-family:var(--mono);font-size:11.5px;color:var(--muted)"></div>
         </div>
         <div class="card">
-          <h3>Engine Output Waveform</h3>
+          <div class="wv-toolbar">
+            <h3 style="margin:0">SPICE / RF Waveform Viewer</h3>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <button id="btn-deck-db" class="icon-btn" style="padding:2px 6px;font-size:10.5px">dB: Off</button>
+              <button id="btn-deck-phase" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Phase</button>
+              <button id="btn-deck-smith" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle Smith Chart for complex S-parameters">Smith</button>
+              <button id="btn-deck-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px">+ Pane</button>
+              <button id="btn-deck-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Fit</button>
+              <button id="btn-deck-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Clr A/B</button>
+            </div>
+          </div>
+          <div class="wv-math-bar">
+            <input id="deck-math-input" placeholder="Trace math: v(in)-v(out), db(v(out)), ph(v(out)), d(v(out)), integ(v(out))" />
+            <button id="btn-deck-math" class="icon-btn primary" style="padding:3px 8px;font-size:10.5px">Add</button>
+          </div>
           <div class="chips" id="deck-signals"></div>
-          <canvas id="deck-canvas" class="plot" style="height:340px" width="700" height="340"></canvas>
-          <div id="deck-readout" style="font-family:var(--mono);font-size:11.5px;color:var(--muted)"></div>
+          <div id="deck-bode-strip" class="wv-bode-strip"></div>
+          <div id="deck-panes" class="wv-panes">
+            <div class="wv-pane-wrap">
+              <canvas id="deck-canvas" class="plot" style="height:310px" width="700" height="310"></canvas>
+            </div>
+          </div>
+          <div id="deck-readout" style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">Drag to zoom · Wheel to zoom · Shift+Drag to pan · Click=Cursor A · Right-click=Cursor B</div>
+          <div id="deck-meas-strip" class="wv-meas-strip" style="display:none"></div>
         </div>
       </div>
     </section>
@@ -1889,7 +1953,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       });
       window.addEventListener('pointerup', () => { if (panning) { panning = false; svg.style.cursor = 'default'; } });
 
-      // Net click -> toggle waveform cross-probe
+      // Net click -> toggle waveform cross-probe (Shift+Click -> differential probe v(a)-v(b))
       svg.querySelectorAll('.spice-net').forEach(el => {
         const sig = el.getAttribute('data-signal');
         if (!sig) return;
@@ -1897,6 +1961,13 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         el.addEventListener('click', (e) => {
           if (editMode !== 'move') return;
           e.stopPropagation();
+          if (e.shiftKey && schemWaveViewer && schemProbed.size > 0) {
+            const refSig = [...schemProbed].find(s => s !== sig);
+            if (refSig) {
+              schemWaveViewer.addMathExpression(`${sig} - ${refSig}`);
+              return;
+            }
+          }
           if (schemProbed.has(sig)) schemProbed.delete(sig); else schemProbed.add(sig);
           renderSchemPlot();
           renderNavigator(lastSchemResult?.diagnostics || []);
@@ -2019,84 +2090,824 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       });
     }
 
-    // ---- INTERACTIVE CROSSHAIR WAVEFORM PLOTTER ----
-    function drawPlot(canvas, axis, seriesMap, activeKeys, logX = false, barMode = false, dbMode = false, cursorIdx = -1) {
-      const ctx = canvas.getContext('2d');
-      const W = canvas.width, H = canvas.height;
-      ctx.clearRect(0, 0, W, H);
-      ctx.fillStyle = '#080e1a';
-      ctx.fillRect(0, 0, W, H);
-      const pad = { l: 58, r: 16, t: 16, b: 28 };
-      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-
-      const keys = [...activeKeys].filter(k => seriesMap[k] && seriesMap[k].length > 0);
-      if (!axis || axis.length === 0 || keys.length === 0) {
-        ctx.fillStyle = '#64748b'; ctx.font = '12.5px monospace';
-        ctx.fillText('Click any net wire or signal chip to plot waveform.', pad.l + 14, H / 2);
-        return null;
-      }
-
-      const txVal = (y) => dbMode ? 20.0 * Math.log10(Math.max(Math.abs(y), 1e-12)) : y;
-      const xs = logX ? axis.map(v => Math.log10(Math.max(v, 1e-30))) : axis;
-      let minX = Math.min(...xs), maxX = Math.max(...xs);
-      if (maxX === minX) { minX -= 1; maxX += 1; }
-      let minY = Infinity, maxY = -Infinity;
-      for (const k of keys) {
-        for (const rawY of seriesMap[k]) {
-          const y = txVal(rawY);
-          if (Number.isFinite(y)) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    // ---- SPICE-NATIVE MULTI-PANE WAVEFORM VIEWER (SIMD-BACKED) ----
+    function fmtSiAxis(v, unit = '') {
+      if (!Number.isFinite(v)) return '—';
+      if (unit === 'dB') return `${v.toFixed(1)} dB`;
+      if (unit === '°' || unit === 'deg') return `${v.toFixed(1)}°`;
+      if (Math.abs(v) < 1e-18) return `0${unit ? ' ' + unit : ''}`;
+      const abs = Math.abs(v);
+      const prefixes = [
+        [1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'],
+        [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']
+      ];
+      for (const [scale, p] of prefixes) {
+        if (abs >= scale * 0.999) {
+          const s = (v / scale);
+          const txt = Math.abs(s) >= 100 ? s.toFixed(1) : (Math.abs(s) >= 10 ? s.toFixed(2) : s.toFixed(3));
+          return `${txt.replace(/\.?0+$/, '')}${p}${unit}`;
         }
       }
-      if (!Number.isFinite(minY)) return null;
-      if (barMode) minY = Math.min(0, minY);
-      if (maxY === minY) { minY -= 0.5; maxY += 0.5; }
-      const margin = (maxY - minY) * 0.08;
-      minY -= margin; maxY += margin;
+      return v.toExponential(2) + (unit ? ' ' + unit : '');
+    }
 
-      const toX = x => pad.l + ((x - minX) / (maxX - minX)) * pw;
-      const toY = y => pad.t + ph - ((y - minY) / (maxY - minY)) * ph;
+    function inferSignalUnit(sig, dbMode, mode) {
+      if (mode === 'phase') return '°';
+      if (dbMode) return 'dB';
+      const s = (sig || '').toLowerCase();
+      if (s.startsWith('i(')) return 'A';
+      if (s.startsWith('v(')) return 'V';
+      if (s.startsWith('s1') || s.startsWith('s2')) return '';
+      return '';
+    }
 
-      ctx.strokeStyle = '#172235'; ctx.lineWidth = 1;
-      for (let g = 0; g <= 4; ++g) {
-        const y = pad.t + (ph * g) / 4;
-        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-        const val = maxY - ((maxY - minY) * g) / 4;
-        ctx.fillStyle = '#94a3b8'; ctx.font = '10.5px monospace';
-        ctx.fillText(val.toPrecision(3) + (dbMode ? 'dB' : ''), 4, y + 4);
+    class SpiceWaveViewer {
+      constructor(cfg) {
+        this.panesEl = document.getElementById(cfg.panesId);
+        this.primaryCanvas = document.getElementById(cfg.primaryCanvasId);
+        this.chipsEl = document.getElementById(cfg.chipsId);
+        this.readoutEl = document.getElementById(cfg.readoutId);
+        this.measEl = document.getElementById(cfg.measId);
+        this.bodeEl = document.getElementById(cfg.bodeId);
+        this.mathInput = document.getElementById(cfg.mathInputId);
+        this.onProbedChange = cfg.onProbedChange || null;
+        this.defaultHeight = cfg.height || 230;
+
+        this.dataset = null;
+        this.datasetId = null;
+        this.axis = [];
+        this.series = {};
+        this.phaseDeg = {};
+        this.complexRe = {};
+        this.complexIm = {};
+        this.bodeMetrics = {};
+        this.mathExprs = new Set();
+        this.activeSignals = new Set();
+        this.logX = false;
+        this.barMode = false;
+        this.dbMode = false;
+        this.showPhase = false;
+        this.smithMode = false;
+        this.extraPanes = [];
+
+        this.viewMinX = null;
+        this.viewMaxX = null;
+        this.fullMinX = null;
+        this.fullMaxX = null;
+        this.cursorAX = null;
+        this.cursorBX = null;
+        this.hoverX = null;
+        this.dragState = null;
+        this.paneMetas = new Map();
+        this.sliceReqToken = 0;
+        this.measReqToken = 0;
+
+        this.bindCanvasEvents(this.primaryCanvas, 'main');
       }
 
-      keys.forEach((k, idx) => {
-        const col = COLORS[idx % COLORS.length];
-        const ys = seriesMap[k].map(txVal);
-        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
-        if (barMode || ys.length === 1) {
-          ys.forEach((y, i) => {
-            const x = toX(xs[i]), y0 = toY(0), y1 = toY(y);
-            ctx.fillRect(x - 6, Math.min(y0, y1), 12, Math.max(2, Math.abs(y1 - y0)));
-          });
+      setDataset(data, opts = {}) {
+        this.dataset = data;
+        this.datasetId = data?.dataset_id || null;
+        this.axis = data?.axis || [];
+        this.series = { ...(data?.series || {}) };
+        this.phaseDeg = { ...(data?.phase_deg || {}) };
+        this.complexRe = { ...(data?.complex_re || {}) };
+        this.complexIm = { ...(data?.complex_im || {}) };
+        this.bodeMetrics = data?.bode_metrics || {};
+        this.logX = !!opts.logX;
+        this.barMode = !!opts.barMode;
+        if (typeof opts.dbMode === 'boolean') this.dbMode = opts.dbMode;
+        this.showPhase = !!opts.autoPhase && !!data?.is_complex && Object.keys(this.phaseDeg).length > 0;
+        this.smithMode = !!opts.smithMode && !!data?.is_complex && Object.keys(this.complexRe).length > 0;
+        this.mathExprs.clear();
+        this.extraPanes = [];
+        this.cursorAX = null;
+        this.cursorBX = null;
+        this.hoverX = null;
+
+        if (opts.activeSignals) {
+          this.activeSignals = opts.activeSignals;
         } else {
-          ctx.beginPath();
-          ys.forEach((y, i) => { const x = toX(xs[i]), yy = toY(y); if (i === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy); });
-          ctx.stroke();
+          const keys = Object.keys(this.series);
+          this.activeSignals = new Set(keys.includes('v(out)') ? ['v(out)'] : keys.slice(0, 2));
         }
-      });
 
-      if (cursorIdx >= 0 && cursorIdx < xs.length) {
-        const cx = toX(xs[cursorIdx]);
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, pad.t + ph); ctx.stroke();
-        ctx.setLineDash([]);
-        keys.forEach((k, idx) => {
-          const y = txVal(seriesMap[k][cursorIdx]);
-          ctx.fillStyle = COLORS[idx % COLORS.length];
-          ctx.beginPath(); ctx.arc(cx, toY(y), 4, 0, Math.PI * 2); ctx.fill();
+        const xs = this.mappedAxis(this.axis);
+        if (xs.length > 0) {
+          this.fullMinX = Math.min(...xs);
+          this.fullMaxX = Math.max(...xs);
+          if (this.fullMaxX === this.fullMinX) { this.fullMinX -= 1; this.fullMaxX += 1; }
+          this.viewMinX = this.fullMinX;
+          this.viewMaxX = this.fullMaxX;
+        } else {
+          this.fullMinX = this.fullMaxX = this.viewMinX = this.viewMaxX = null;
+        }
+
+        this.rebuildPanesDom();
+        this.renderAll();
+        this.requestMeasurements();
+      }
+
+      mappedAxis(rawAxis) {
+        return this.logX ? rawAxis.map(v => Math.log10(Math.max(v, 1e-30))) : rawAxis;
+      }
+
+      unmapX(mx) {
+        return this.logX ? Math.pow(10.0, mx) : mx;
+      }
+
+      toggleDb() {
+        this.dbMode = !this.dbMode;
+        this.renderAll();
+        return this.dbMode;
+      }
+
+      togglePhase() {
+        if (!this.dataset?.is_complex || Object.keys(this.phaseDeg).length === 0) return false;
+        this.showPhase = !this.showPhase;
+        this.rebuildPanesDom();
+        this.renderAll();
+        return this.showPhase;
+      }
+
+      toggleSmith() {
+        if (!this.dataset?.is_complex || Object.keys(this.complexRe).length === 0) return false;
+        this.smithMode = !this.smithMode;
+        this.rebuildPanesDom();
+        this.renderAll();
+        return this.smithMode;
+      }
+
+      addSplitPane() {
+        const allKeys = Object.keys(this.series);
+        const pick = allKeys.find(k => !this.activeSignals.has(k)) || allKeys[0];
+        this.extraPanes.push({ id: 'pane_' + (this.extraPanes.length + 1), traces: new Set(pick ? [pick] : []) });
+        this.rebuildPanesDom();
+        this.renderAll();
+      }
+
+      fitZoom() {
+        this.viewMinX = this.fullMinX;
+        this.viewMaxX = this.fullMaxX;
+        if (this.dataset?.decimated && this.datasetId) {
+          this.fetchViewportSlice(null, null);
+        } else {
+          this.renderAll();
+        }
+      }
+
+      clearCursors() {
+        this.cursorAX = null;
+        this.cursorBX = null;
+        this.renderAll();
+        this.requestMeasurements();
+      }
+
+      async addMathExpression(exprText) {
+        const expr = (exprText || '').trim();
+        if (!expr || !this.datasetId) return;
+        try {
+          const resp = await fetch('/api/waveform/math', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              datasetId: this.datasetId,
+              expression: expr,
+              xMin: this.viewMinX !== null && this.viewMinX > this.fullMinX ? this.unmapX(this.viewMinX) : null,
+              xMax: this.viewMaxX !== null && this.viewMaxX < this.fullMaxX ? this.unmapX(this.viewMaxX) : null,
+              maxBuckets: 2048
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (this.readoutEl) this.readoutEl.textContent = `Math error: ${data.error || resp.statusText}`;
+            return;
+          }
+          if (data.axis && data.axis.length === this.axis.length) {
+            this.series[data.expression] = data.values;
+          } else if (data.axis && data.values) {
+            this.axis = data.axis;
+            this.series[data.expression] = data.values;
+          }
+          this.mathExprs.add(data.expression);
+          this.activeSignals.add(data.expression);
+          if (this.mathInput) this.mathInput.value = '';
+          this.renderAll();
+          if (data.measurement) this.renderMeasurementStrip(data.measurement);
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Math error: ${err.message}`;
+        }
+      }
+
+      async fetchViewportSlice(xMinRaw, xMaxRaw) {
+        if (!this.datasetId) return;
+        const token = ++this.sliceReqToken;
+        try {
+          const resp = await fetch('/api/waveform/slice', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              datasetId: this.datasetId,
+              xMin: xMinRaw,
+              xMax: xMaxRaw,
+              maxBuckets: 1024,
+              signals: Object.keys(this.dataset.series || {}),
+              expressions: [...this.mathExprs]
+            })
+          });
+          if (!resp.ok || token !== this.sliceReqToken) return;
+          const sl = await resp.json();
+          this.axis = sl.axis || [];
+          this.series = { ...(sl.series || {}) };
+          if (sl.phase_deg) this.phaseDeg = { ...sl.phase_deg };
+          if (sl.complex_re) this.complexRe = { ...sl.complex_re };
+          if (sl.complex_im) this.complexIm = { ...sl.complex_im };
+          this.renderAll();
+        } catch (_) { /* keep existing slice */ }
+      }
+
+      async requestMeasurements() {
+        if (!this.datasetId || !this.measEl) return;
+        const target = [...this.activeSignals].find(s => this.series[s]);
+        if (!target) { this.measEl.style.display = 'none'; return; }
+        const token = ++this.measReqToken;
+        try {
+          const resp = await fetch('/api/waveform/measure', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              datasetId: this.datasetId,
+              signal: target,
+              cursorAX: this.cursorAX !== null ? this.unmapX(this.cursorAX) : null,
+              cursorBX: this.cursorBX !== null ? this.unmapX(this.cursorBX) : null
+            })
+          });
+          if (!resp.ok || token !== this.measReqToken) return;
+          const m = await resp.json();
+          this.renderMeasurementStrip(m);
+        } catch (_) { /* ignore transient network cancellation */ }
+      }
+
+      renderMeasurementStrip(m) {
+        if (!this.measEl || !m) return;
+        const unit = inferSignalUnit(m.expression, false, 'xy');
+        const xUnit = this.dataset?.axis_unit || '';
+        const cells = [
+          `<span>Sig: <b>${m.expression}</b> (N=${m.sample_count})</span>`,
+          `<span>Min: <b>${fmtSiAxis(m.min, unit)}</b></span>`,
+          `<span>Max: <b>${fmtSiAxis(m.max, unit)}</b></span>`,
+          `<span>PP: <b>${fmtSiAxis(m.peak_to_peak, unit)}</b></span>`,
+          `<span>Avg: <b>${fmtSiAxis(m.mean, unit)}</b></span>`,
+          `<span>RMS: <b>${fmtSiAxis(m.rms, unit)}</b></span>`,
+          `<span>Std: <b>${fmtSiAxis(m.stddev, unit)}</b></span>`,
+          `<span>∫dt: <b>${fmtSiAxis(m.integral, unit ? unit + '·' + xUnit : '')}</b></span>`
+        ];
+        if (m.cursor_a_x != null) cells.push(`<span style="color:#fbbf24">A: <b>${fmtSiAxis(m.cursor_a_x, xUnit)}</b>, ${fmtSiAxis(m.cursor_a_y, unit)}</span>`);
+        if (m.cursor_b_x != null) cells.push(`<span style="color:#34d399">B: <b>${fmtSiAxis(m.cursor_b_x, xUnit)}</b>, ${fmtSiAxis(m.cursor_b_y, unit)}</span>`);
+        if (m.delta_x != null) cells.push(`<span>ΔX: <b>${fmtSiAxis(m.delta_x, xUnit)}</b>${m.inverse_delta_x != null && xUnit === 's' ? ' (' + fmtSiAxis(m.inverse_delta_x, 'Hz') + ')' : ''}</span>`);
+        if (m.delta_y != null) cells.push(`<span>ΔY: <b>${fmtSiAxis(m.delta_y, unit)}</b>${m.slope != null ? ' | dY/dX=' + fmtSiAxis(m.slope, '') : ''}</span>`);
+        this.measEl.innerHTML = cells.map(c => `<div class="wv-meas-cell">${c}</div>`).join('');
+        this.measEl.style.display = 'grid';
+      }
+
+      rebuildPanesDom() {
+        if (!this.panesEl) return;
+        // Remove all secondary panes while keeping primary canvas wrap intact
+        while (this.panesEl.children.length > 1) {
+          this.panesEl.removeChild(this.panesEl.lastChild);
+        }
+        const addCanvasPane = (id, label, heightPx, removable) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'wv-pane-wrap';
+          const hdr = document.createElement('div');
+          hdr.className = 'wv-pane-hdr';
+          const badge = document.createElement('span');
+          badge.className = 'wv-pane-badge';
+          badge.textContent = label;
+          hdr.appendChild(badge);
+          if (removable) {
+            const xBtn = document.createElement('button');
+            xBtn.className = 'icon-btn';
+            xBtn.style.cssText = 'padding:1px 5px;font-size:10px';
+            xBtn.textContent = '×';
+            xBtn.onclick = () => {
+              this.extraPanes = this.extraPanes.filter(p => p.id !== id);
+              this.rebuildPanesDom();
+              this.renderAll();
+            };
+            hdr.appendChild(xBtn);
+          }
+          const c = document.createElement('canvas');
+          c.className = 'plot';
+          c.dataset.paneId = id;
+          c.style.height = heightPx + 'px';
+          c.width = 700;
+          c.height = heightPx;
+          this.bindCanvasEvents(c, id);
+          wrap.appendChild(hdr);
+          wrap.appendChild(c);
+          this.panesEl.appendChild(wrap);
+        };
+
+        if (this.showPhase && !this.smithMode) {
+          addCanvasPane('phase', 'Bode Phase (°)', 145, false);
+        }
+        this.extraPanes.forEach((p, idx) => {
+          addCanvasPane(p.id, `Pane ${idx + 2}: ${[...p.traces].join(', ') || 'empty'}`, 160, true);
         });
       }
 
-      ctx.fillStyle = '#94a3b8'; ctx.font = '10.5px monospace';
-      ctx.fillText(axis[0].toPrecision(3), pad.l, H - 8);
-      ctx.fillText(axis[axis.length - 1].toPrecision(3), W - pad.r - 58, H - 8);
-      return { xs, minX, maxX, pad, pw };
+      bindCanvasEvents(canvas, paneId) {
+        if (canvas.dataset.wvBound) return;
+        canvas.dataset.wvBound = '1';
+        canvas.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          const meta = this.paneMetas.get(paneId);
+          if (!meta || meta.mode === 'smith') return;
+          const mx = this.clientToMappedX(canvas, e.clientX, meta);
+          if (mx !== null) {
+            this.cursorBX = mx;
+            this.renderAll();
+            this.requestMeasurements();
+          }
+        });
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          const meta = this.paneMetas.get(paneId);
+          if (!meta || meta.mode === 'smith') return;
+          canvas.setPointerCapture(e.pointerId);
+          const rect = canvas.getBoundingClientRect();
+          const px = (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
+          this.dragState = {
+            paneId,
+            startPx: px,
+            curPx: px,
+            panning: e.shiftKey,
+            origMinX: this.viewMinX,
+            origMaxX: this.viewMaxX,
+            moved: false
+          };
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          const meta = this.paneMetas.get(paneId);
+          if (!meta) return;
+          if (meta.mode === 'smith') {
+            this.updateSmithHover(canvas, e, meta);
+            return;
+          }
+          const rect = canvas.getBoundingClientRect();
+          const px = (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
+          if (this.dragState) {
+            if (Math.abs(px - this.dragState.startPx) > 4) this.dragState.moved = true;
+            this.dragState.curPx = px;
+            if (this.dragState.panning && this.dragState.origMinX !== null) {
+              const span = this.dragState.origMaxX - this.dragState.origMinX;
+              const dFrac = (px - this.dragState.startPx) / Math.max(1, meta.pw);
+              this.viewMinX = this.dragState.origMinX - dFrac * span;
+              this.viewMaxX = this.dragState.origMaxX - dFrac * span;
+            }
+            this.renderAll();
+            return;
+          }
+          const mx = this.clientToMappedX(canvas, e.clientX, meta);
+          this.hoverX = mx;
+          this.renderAll();
+        });
+        canvas.addEventListener('pointerup', (e) => {
+          if (!this.dragState) return;
+          const st = this.dragState;
+          this.dragState = null;
+          const meta = this.paneMetas.get(paneId);
+          if (!meta || meta.mode === 'smith') return;
+          if (!st.moved) {
+            const mx = this.clientToMappedX(canvas, e.clientX, meta);
+            if (mx !== null) {
+              if (e.altKey) this.cursorBX = mx; else this.cursorAX = mx;
+              this.renderAll();
+              this.requestMeasurements();
+            }
+          } else if (!st.panning) {
+            const p0 = Math.min(st.startPx, st.curPx);
+            const p1 = Math.max(st.startPx, st.curPx);
+            const x0 = meta.minX + Math.max(0, (p0 - meta.pad.l) / Math.max(1, meta.pw)) * (meta.maxX - meta.minX);
+            const x1 = meta.minX + Math.min(1, (p1 - meta.pad.l) / Math.max(1, meta.pw)) * (meta.maxX - meta.minX);
+            if (x1 > x0 + 1e-18) {
+              this.viewMinX = x0;
+              this.viewMaxX = x1;
+              if (this.dataset?.decimated && this.datasetId) {
+                this.fetchViewportSlice(this.unmapX(x0), this.unmapX(x1));
+              } else {
+                this.renderAll();
+              }
+            }
+          } else if (this.dataset?.decimated && this.datasetId && this.viewMinX !== null) {
+            this.fetchViewportSlice(this.unmapX(this.viewMinX), this.unmapX(this.viewMaxX));
+          }
+        });
+        canvas.addEventListener('pointerleave', () => {
+          if (!this.dragState) {
+            this.hoverX = null;
+            this.renderAll();
+          }
+        });
+        canvas.addEventListener('dblclick', () => this.fitZoom());
+        canvas.addEventListener('wheel', (e) => {
+          const meta = this.paneMetas.get(paneId);
+          if (!meta || meta.mode === 'smith' || this.viewMinX === null) return;
+          e.preventDefault();
+          const mx = this.clientToMappedX(canvas, e.clientX, meta);
+          if (mx === null) return;
+          const factor = e.deltaY > 0 ? 1.25 : 0.8;
+          const nMin = mx - (mx - this.viewMinX) * factor;
+          const nMax = mx + (this.viewMaxX - mx) * factor;
+          if (nMax - nMin >= (this.fullMaxX - this.fullMinX)) {
+            this.fitZoom();
+          } else {
+            this.viewMinX = Math.max(this.fullMinX, nMin);
+            this.viewMaxX = Math.min(this.fullMaxX, nMax);
+            this.renderAll();
+          }
+        }, { passive: false });
+      }
+
+      clientToMappedX(canvas, clientX, meta) {
+        const rect = canvas.getBoundingClientRect();
+        const px = (clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
+        const frac = Math.min(1, Math.max(0, (px - meta.pad.l) / Math.max(1, meta.pw)));
+        return meta.minX + frac * (meta.maxX - meta.minX);
+      }
+
+      updateSmithHover(canvas, e, meta) {
+        const rect = canvas.getBoundingClientRect();
+        const px = (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
+        const py = (e.clientY - rect.top) * (canvas.height / Math.max(1, rect.height));
+        const gRe = (px - meta.cx) / meta.R;
+        const gIm = (meta.cy - py) / meta.R;
+        const gMag = Math.hypot(gRe, gIm);
+        if (gMag <= 1.05 && this.readoutEl) {
+          const denom = (1 - gRe) * (1 - gRe) + gIm * gIm;
+          const zRe = denom > 1e-12 ? (1 - gRe * gRe - gIm * gIm) / denom : 999;
+          const zIm = denom > 1e-12 ? (2 * gIm) / denom : 0;
+          const vswr = gMag < 0.999 ? (1 + gMag) / (1 - gMag) : Infinity;
+          this.readoutEl.textContent = `Smith: |Γ|=${gMag.toFixed(3)} ∠${(Math.atan2(gIm, gRe) * 180 / Math.PI).toFixed(1)}° | VSWR=${Number.isFinite(vswr) ? vswr.toFixed(2) : '∞'} | z=(${zRe.toFixed(2)} ${zIm >= 0 ? '+' : '-'} j${Math.abs(zIm).toFixed(2)})`;
+        }
+      }
+
+      renderChipsAndBode() {
+        if (this.chipsEl) {
+          this.chipsEl.innerHTML = '';
+          const keys = Object.keys(this.series);
+          keys.forEach((sig, idx) => {
+            const b = document.createElement('button');
+            const isMath = this.mathExprs.has(sig);
+            b.className = 'chip' + (isMath ? ' math' : '') + (this.activeSignals.has(sig) ? ' on' : '');
+            b.textContent = sig;
+            if (this.activeSignals.has(sig)) {
+              b.style.borderColor = COLORS[idx % COLORS.length];
+            }
+            b.onclick = (ev) => {
+              if (ev.shiftKey && this.extraPanes.length > 0) {
+                const p = this.extraPanes[this.extraPanes.length - 1];
+                if (p.traces.has(sig)) p.traces.delete(sig); else p.traces.add(sig);
+                this.rebuildPanesDom();
+              } else {
+                if (this.activeSignals.has(sig)) this.activeSignals.delete(sig); else this.activeSignals.add(sig);
+                if (this.onProbedChange) this.onProbedChange();
+              }
+              this.renderAll();
+              this.requestMeasurements();
+            };
+            this.chipsEl.appendChild(b);
+          });
+        }
+
+        if (this.bodeEl) {
+          this.bodeEl.innerHTML = '';
+          const active = [...this.activeSignals];
+          for (const sig of active) {
+            const bm = this.bodeMetrics?.[sig];
+            if (!bm) continue;
+            const parts = [`${sig}: DC=${bm.dcGainDb.toFixed(1)} dB`];
+            if (bm.cutoff3DbHz != null) parts.push(`f(-3dB)=${fmtSiAxis(bm.cutoff3DbHz, 'Hz')}`);
+            if (bm.unityGainFreqHz != null) parts.push(`UGF=${fmtSiAxis(bm.unityGainFreqHz, 'Hz')}`);
+            if (bm.phaseMarginDeg != null) parts.push(`PM=${bm.phaseMarginDeg.toFixed(1)}°`);
+            if (bm.gainMarginDb != null) parts.push(`GM=${bm.gainMarginDb.toFixed(1)} dB`);
+            const pill = document.createElement('span');
+            pill.className = 'wv-bode-pill';
+            pill.textContent = parts.join(' · ');
+            this.bodeEl.appendChild(pill);
+          }
+        }
+      }
+
+      renderAll() {
+        this.renderChipsAndBode();
+        if (this.smithMode) {
+          const meta = this.drawSmithPane(this.primaryCanvas, this.activeSignals);
+          this.paneMetas.set('main', meta);
+        } else {
+          const meta = this.drawXyPane(this.primaryCanvas, 'main', this.series, this.activeSignals, {
+            dbMode: this.dbMode,
+            barMode: this.barMode,
+            mode: 'xy'
+          });
+          this.paneMetas.set('main', meta);
+        }
+
+        if (this.panesEl) {
+          this.panesEl.querySelectorAll('canvas[data-pane-id]').forEach(c => {
+            const pid = c.dataset.paneId;
+            if (pid === 'phase') {
+              const meta = this.drawXyPane(c, 'phase', this.phaseDeg, this.activeSignals, {
+                dbMode: false,
+                barMode: false,
+                mode: 'phase'
+              });
+              this.paneMetas.set('phase', meta);
+            } else {
+              const ep = this.extraPanes.find(p => p.id === pid);
+              if (ep) {
+                const meta = this.drawXyPane(c, pid, this.series, ep.traces, {
+                  dbMode: this.dbMode,
+                  barMode: this.barMode,
+                  mode: 'xy'
+                });
+                this.paneMetas.set(pid, meta);
+              }
+            }
+          });
+        }
+        this.updateHoverReadout();
+      }
+
+      updateHoverReadout() {
+        if (!this.readoutEl || this.smithMode) return;
+        const xs = this.mappedAxis(this.axis);
+        if (xs.length === 0) return;
+        const targetMx = this.hoverX ?? this.cursorAX;
+        const keys = [...this.activeSignals].filter(k => this.series[k]?.length);
+        if (keys.length === 0) {
+          this.readoutEl.textContent = 'Click any schematic wire or signal chip to plot waveform.';
+          return;
+        }
+        const xUnit = this.dataset?.axis_unit || '';
+        if (targetMx !== null) {
+          const idx = this.nearestIndex(xs, targetMx);
+          const xDisp = fmtSiAxis(this.axis[idx], xUnit);
+          const vals = keys.map(k => {
+            const raw = this.series[k][idx];
+            const v = this.dbMode ? 20.0 * Math.log10(Math.max(Math.abs(raw), 1e-30)) : raw;
+            const u = inferSignalUnit(k, this.dbMode, 'xy');
+            const ph = this.showPhase && this.phaseDeg[k] ? ` ∠${this.phaseDeg[k][idx].toFixed(1)}°` : '';
+            return `${k}=${fmtSiAxis(v, u)}${ph}`;
+          }).join('  |  ');
+          const decTag = this.dataset?.decimated ? ` [SIMD ${this.dataset.sample_count} pts]` : '';
+          this.readoutEl.textContent = `X=${xDisp}  |  ${vals}${decTag}`;
+        } else {
+          const zoomPct = (this.fullMaxX > this.fullMinX && this.viewMaxX !== null)
+            ? Math.round(((this.fullMaxX - this.fullMinX) / Math.max(1e-30, this.viewMaxX - this.viewMinX)) * 100)
+            : 100;
+          const decTag = this.dataset?.decimated ? ` · SIMD decimated (${this.dataset.sample_count} pts)` : '';
+          this.readoutEl.textContent = `Zoom ${zoomPct}%${decTag} · Drag=Zoom · Wheel=Zoom · Shift+Drag=Pan · Click=A · Right-Click=B · DblClick=Fit`;
+        }
+      }
+
+      nearestIndex(xs, targetMx) {
+        let best = 0, bestD = Infinity;
+        for (let i = 0; i < xs.length; ++i) {
+          const d = Math.abs(xs[i] - targetMx);
+          if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+      }
+
+      drawSmithPane(canvas, activeKeys) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#080e1a';
+        ctx.fillRect(0, 0, W, H);
+        const cx = W * 0.5, cy = H * 0.5, R = Math.min(W, H) * 0.42;
+
+        // Constant resistance circles: center = (r/(1+r), 0), radius = 1/(1+r)
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+        [0, 0.2, 0.5, 1.0, 2.0, 5.0].forEach(r => {
+          const cr = R / (1 + r);
+          const ccx = cx + (r / (1 + r)) * R;
+          ctx.beginPath(); ctx.arc(ccx, cy, cr, 0, Math.PI * 2); ctx.stroke();
+        });
+        // Real axis
+        ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.stroke();
+
+        // Constant reactance arcs clipped inside unit circle
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+        [0.2, 0.5, 1.0, 2.0, 5.0].forEach(x => {
+          const xr = R / x;
+          ctx.beginPath(); ctx.arc(cx + R, cy - xr, xr, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx + R, cy + xr, xr, 0, Math.PI * 2); ctx.stroke();
+        });
+        ctx.restore();
+
+        // Outer unit reflection boundary
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.fillStyle = '#64748b'; ctx.font = '10px monospace';
+        ctx.fillText('0', cx - R - 10, cy + 3);
+        ctx.fillText('1.0', cx - 6, cy + 12);
+        ctx.fillText('∞', cx + R + 4, cy + 3);
+        ctx.fillText('+j1', cx - 8, cy - R - 4);
+        ctx.fillText('-j1', cx - 8, cy + R + 12);
+
+        const keys = [...activeKeys].filter(k => this.complexRe[k]?.length && this.complexIm[k]?.length);
+        keys.forEach((k, idx) => {
+          const re = this.complexRe[k], im = this.complexIm[k];
+          const col = COLORS[idx % COLORS.length];
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let i = 0; i < re.length; ++i) {
+            const px = cx + re[i] * R, py = cy - im[i] * R;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          if (re.length > 0) {
+            ctx.beginPath(); ctx.arc(cx + re[0] * R, cy - im[0] * R, 4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillText(`${k} (f0)`, cx + re[0] * R + 6, cy - im[0] * R - 4);
+          }
+        });
+        return { mode: 'smith', cx, cy, R };
+      }
+
+      drawXyPane(canvas, paneId, dataMap, activeKeys, opts) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#080e1a';
+        ctx.fillRect(0, 0, W, H);
+        const pad = { l: 64, r: 16, t: 16, b: 28 };
+        const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+        const keys = [...activeKeys].filter(k => dataMap[k] && dataMap[k].length > 0);
+        if (!this.axis || this.axis.length === 0 || keys.length === 0) {
+          ctx.fillStyle = '#64748b'; ctx.font = '12px monospace';
+          ctx.fillText('Click any net wire or signal chip to plot waveform.', pad.l + 12, H / 2);
+          return null;
+        }
+
+        const xs = this.mappedAxis(this.axis);
+        let minX = this.viewMinX ?? Math.min(...xs);
+        let maxX = this.viewMaxX ?? Math.max(...xs);
+        if (maxX === minX) { minX -= 1; maxX += 1; }
+
+        const txVal = (y) => opts.dbMode ? 20.0 * Math.log10(Math.max(Math.abs(y), 1e-30)) : y;
+        let minY = Infinity, maxY = -Infinity;
+        for (const k of keys) {
+          const arr = dataMap[k];
+          for (let i = 0; i < arr.length; ++i) {
+            if (xs[i] < minX - 1e-12 || xs[i] > maxX + 1e-12) continue;
+            const y = txVal(arr[i]);
+            if (Number.isFinite(y)) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+          }
+        }
+        if (!Number.isFinite(minY)) {
+          for (const k of keys) {
+            for (const rawY of dataMap[k]) {
+              const y = txVal(rawY);
+              if (Number.isFinite(y)) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+            }
+          }
+        }
+        if (!Number.isFinite(minY)) return null;
+        if (opts.barMode) minY = Math.min(0, minY);
+        if (maxY === minY) { minY -= 0.5; maxY += 0.5; }
+        const margin = (maxY - minY) * 0.08;
+        minY -= margin; maxY += margin;
+
+        const toX = x => pad.l + ((x - minX) / (maxX - minX)) * pw;
+        const toY = y => pad.t + ph - ((y - minY) / (maxY - minY)) * ph;
+
+        // Horizontal Y gridlines + SI engineering ticks
+        const yUnit = inferSignalUnit(keys[0], opts.dbMode, opts.mode);
+        ctx.strokeStyle = '#172235'; ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; ++g) {
+          const y = pad.t + (ph * g) / 4;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+          const val = maxY - ((maxY - minY) * g) / 4;
+          ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+          ctx.fillText(fmtSiAxis(val, yUnit), 4, y + 3.5);
+        }
+
+        // Vertical X gridlines (decade grid for logX, linear grid otherwise)
+        const xUnit = this.dataset?.axis_unit || (this.logX ? 'Hz' : '');
+        if (this.logX) {
+          const decLo = Math.floor(minX), decHi = Math.ceil(maxX);
+          for (let d = decLo; d <= decHi; ++d) {
+            const x = toX(d);
+            if (x >= pad.l - 1 && x <= W - pad.r + 1) {
+              ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+              ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+              ctx.fillText(fmtSiAxis(Math.pow(10, d), xUnit), Math.max(pad.l, Math.min(W - pad.r - 44, x - 14)), H - 8);
+            }
+            for (const sub of [2, 3, 5]) {
+              const sx = toX(d + Math.log10(sub));
+              if (sx > pad.l && sx < W - pad.r) {
+                ctx.strokeStyle = 'rgba(30,41,59,0.45)';
+                ctx.beginPath(); ctx.moveTo(sx, pad.t); ctx.lineTo(sx, pad.t + ph); ctx.stroke();
+              }
+            }
+          }
+        } else {
+          for (let g = 0; g <= 4; ++g) {
+            const gx = pad.l + (pw * g) / 4;
+            ctx.strokeStyle = '#172235'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, pad.t + ph); ctx.stroke();
+            const xv = minX + ((maxX - minX) * g) / 4;
+            ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+            const lbl = fmtSiAxis(xv, xUnit);
+            ctx.fillText(lbl, Math.max(pad.l, Math.min(W - pad.r - 48, gx - 16)), H - 8);
+          }
+        }
+
+        // Clip to plot interior and draw traces
+        ctx.save();
+        ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+        keys.forEach((k, idx) => {
+          const col = COLORS[idx % COLORS.length];
+          const arr = dataMap[k];
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.9;
+          if (opts.barMode || arr.length === 1) {
+            for (let i = 0; i < arr.length; ++i) {
+              const x = toX(xs[i]), y0 = toY(0), y1 = toY(txVal(arr[i]));
+              ctx.fillRect(x - 5, Math.min(y0, y1), 10, Math.max(2, Math.abs(y1 - y0)));
+            }
+          } else {
+            ctx.beginPath();
+            let started = false;
+            for (let i = 0; i < arr.length; ++i) {
+              const y = txVal(arr[i]);
+              if (!Number.isFinite(y)) { started = false; continue; }
+              const x = toX(xs[i]), yy = toY(y);
+              if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
+            }
+            ctx.stroke();
+          }
+        });
+
+        // Shade cursor [A, B] measurement window
+        if (this.cursorAX !== null && this.cursorBX !== null) {
+          const xa = toX(this.cursorAX), xb = toX(this.cursorBX);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.09)';
+          ctx.fillRect(Math.min(xa, xb), pad.t, Math.abs(xb - xa), ph);
+        }
+
+        // Draw Cursor A (amber), Cursor B (emerald), and hover crosshair
+        const drawVLine = (mx, color, label, dash) => {
+          if (mx === null || mx < minX || mx > maxX) return;
+          const cx = toX(mx);
+          ctx.strokeStyle = color; ctx.setLineDash(dash); ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, pad.t + ph); ctx.stroke();
+          ctx.setLineDash([]);
+          if (label) {
+            ctx.fillStyle = color; ctx.font = 'bold 10px monospace';
+            ctx.fillText(label, cx + 3, pad.t + 11);
+          }
+          const idx = this.nearestIndex(xs, mx);
+          keys.forEach((k, idxK) => {
+            const y = txVal(dataMap[k][idx]);
+            if (!Number.isFinite(y)) return;
+            ctx.fillStyle = COLORS[idxK % COLORS.length];
+            ctx.beginPath(); ctx.arc(cx, toY(y), 3.5, 0, Math.PI * 2); ctx.fill();
+          });
+        };
+        drawVLine(this.cursorAX, '#fbbf24', 'A', [4, 3]);
+        drawVLine(this.cursorBX, '#34d399', 'B', [4, 3]);
+        if (this.hoverX !== null) drawVLine(this.hoverX, 'rgba(248,250,252,0.35)', '', [2, 3]);
+
+        // Drag zoom selection box
+        if (this.dragState && !this.dragState.panning && this.dragState.moved) {
+          const x0 = Math.min(this.dragState.startPx, this.dragState.curPx);
+          const x1 = Math.max(this.dragState.startPx, this.dragState.curPx);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1;
+          ctx.fillRect(x0, pad.t, x1 - x0, ph);
+          ctx.strokeRect(x0, pad.t, x1 - x0, ph);
+        }
+        ctx.restore();
+
+        return { mode: opts.mode, xs, minX, maxX, pad, pw, ph };
+      }
+    }
+
+    // Backwards-compatible standalone plotter (used by Campaign Trajectory tab)
+    function drawPlot(canvas, axis, seriesMap, activeKeys, logX = false, barMode = false, dbMode = false) {
+      const tmp = new SpiceWaveViewer({
+        panesId: null, primaryCanvasId: canvas.id, chipsId: null, readoutId: null, measId: null, bodeId: null, mathInputId: null
+      });
+      tmp.axis = axis || [];
+      tmp.series = seriesMap || {};
+      tmp.logX = logX;
+      tmp.barMode = barMode;
+      tmp.dbMode = dbMode;
+      return tmp.drawXyPane(canvas, 'tmp', seriesMap || {}, activeKeys || new Set(), { dbMode, barMode, mode: 'xy' });
     }
 
     function renderOpTables(data) {
@@ -2116,60 +2927,87 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       }
     }
 
-    let lastPlotMeta = null;
-    function renderSchemPlot(cursorIdx = -1) {
+    const schemWaveViewer = new SpiceWaveViewer({
+      panesId: 'schem-panes',
+      primaryCanvasId: 'schem-canvas',
+      chipsId: 'schem-signals',
+      readoutId: 'schem-readout',
+      measId: 'schem-meas-strip',
+      bodeId: 'schem-bode-strip',
+      mathInputId: 'schem-math-input',
+      onProbedChange: () => {
+        const host = document.getElementById('svg-host');
+        host.querySelectorAll('.spice-net').forEach(el => {
+          const sig = el.getAttribute('data-signal');
+          el.classList.toggle('probed', !!sig && schemProbed.has(sig));
+        });
+      }
+    });
+
+    const deckWaveViewer = new SpiceWaveViewer({
+      panesId: 'deck-panes',
+      primaryCanvasId: 'deck-canvas',
+      chipsId: 'deck-signals',
+      readoutId: 'deck-readout',
+      measId: 'deck-meas-strip',
+      bodeId: 'deck-bode-strip',
+      mathInputId: 'deck-math-input',
+      height: 310
+    });
+
+    function renderSchemPlot() {
       if (!lastSchemResult) return;
       const host = document.getElementById('svg-host');
       host.querySelectorAll('.spice-net').forEach(el => {
         const sig = el.getAttribute('data-signal');
         el.classList.toggle('probed', !!sig && schemProbed.has(sig));
       });
-      const chips = document.getElementById('schem-signals');
-      chips.innerHTML = '';
       const series = lastSchemResult.series || {};
       const keys = Object.keys(series);
       if (keys.length > 0 && ![...schemProbed].some(k => series[k])) {
         schemProbed = new Set([keys.includes('v(out)') ? 'v(out)' : keys[0]]);
       }
-      keys.forEach(sig => {
-        const b = document.createElement('button');
-        b.className = 'chip' + (schemProbed.has(sig) ? ' on' : '');
-        b.textContent = sig;
-        b.onclick = () => { if (schemProbed.has(sig)) schemProbed.delete(sig); else schemProbed.add(sig); renderSchemPlot(); };
-        chips.appendChild(b);
-      });
       const isAc = document.getElementById('schem-analysis').value === 'ac';
-      lastPlotMeta = drawPlot(document.getElementById('schem-canvas'), lastSchemResult.axis || [], series, schemProbed, isAc, false, isAc && bodeDb, cursorIdx);
-      const axis = lastSchemResult.axis || [];
-      if (cursorIdx >= 0 && cursorIdx < axis.length) {
-        const vals = [...schemProbed].filter(s => series[s]).map(s => `${s}=${series[s][cursorIdx].toPrecision(5)}`).join('  |  ');
-        document.getElementById('schem-readout').textContent = `Cursor X=${axis[cursorIdx].toPrecision(5)}  |  ${vals}`;
+      if (schemWaveViewer.dataset !== lastSchemResult) {
+        schemWaveViewer.setDataset(lastSchemResult, {
+          logX: isAc,
+          barMode: false,
+          dbMode: isAc && bodeDb,
+          autoPhase: isAc,
+          activeSignals: schemProbed
+        });
       } else {
-        const summary = [...schemProbed].filter(s => series[s]).map(s => {
-          const arr = series[s];
-          return `${s}: ${arr[0].toPrecision(4)} → ${arr[arr.length - 1].toPrecision(4)}`;
-        }).join('  |  ');
-        document.getElementById('schem-readout').textContent = summary || 'Click any net wire on the schematic to cross-probe.';
+        schemWaveViewer.activeSignals = schemProbed;
+        schemWaveViewer.dbMode = isAc && bodeDb;
+        schemWaveViewer.renderAll();
+        schemWaveViewer.requestMeasurements();
       }
     }
 
-    document.getElementById('schem-canvas').addEventListener('pointermove', (e) => {
-      if (!lastPlotMeta || !lastSchemResult?.axis?.length) return;
-      const canvas = e.target;
-      const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-      const frac = Math.min(1, Math.max(0, (x - lastPlotMeta.pad.l) / Math.max(1, lastPlotMeta.pw)));
-      const targetX = lastPlotMeta.minX + frac * (lastPlotMeta.maxX - lastPlotMeta.minX);
-      let best = 0, bestD = Infinity;
-      lastPlotMeta.xs.forEach((v, i) => { const d = Math.abs(v - targetX); if (d < bestD) { bestD = d; best = i; } });
-      renderSchemPlot(best);
-    });
-    document.getElementById('schem-canvas').addEventListener('pointerleave', () => renderSchemPlot(-1));
     document.getElementById('btn-bode-toggle').addEventListener('click', (e) => {
       bodeDb = !bodeDb;
       e.target.textContent = 'dB: ' + (bodeDb ? 'On' : 'Off');
-      renderSchemPlot();
+      schemWaveViewer.dbMode = bodeDb;
+      schemWaveViewer.renderAll();
     });
+    document.getElementById('btn-schem-phase').addEventListener('click', () => schemWaveViewer.togglePhase());
+    document.getElementById('btn-schem-add-pane').addEventListener('click', () => schemWaveViewer.addSplitPane());
+    document.getElementById('btn-schem-fit').addEventListener('click', () => schemWaveViewer.fitZoom());
+    document.getElementById('btn-schem-clr-cur').addEventListener('click', () => schemWaveViewer.clearCursors());
+    document.getElementById('btn-schem-math').addEventListener('click', () => schemWaveViewer.addMathExpression(document.getElementById('schem-math-input').value));
+    document.getElementById('schem-math-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') schemWaveViewer.addMathExpression(e.target.value); });
+
+    document.getElementById('btn-deck-db').addEventListener('click', (e) => {
+      const on = deckWaveViewer.toggleDb();
+      e.target.textContent = 'dB: ' + (on ? 'On' : 'Off');
+    });
+    document.getElementById('btn-deck-phase').addEventListener('click', () => deckWaveViewer.togglePhase());
+    document.getElementById('btn-deck-smith').addEventListener('click', () => deckWaveViewer.toggleSmith());
+    document.getElementById('btn-deck-add-pane').addEventListener('click', () => deckWaveViewer.addSplitPane());
+    document.getElementById('btn-deck-fit').addEventListener('click', () => deckWaveViewer.fitZoom());
+    document.getElementById('btn-deck-clr-cur').addEventListener('click', () => deckWaveViewer.clearCursors());
+    document.getElementById('btn-deck-math').addEventListener('click', () => deckWaveViewer.addMathExpression(document.getElementById('deck-math-input').value));
+    document.getElementById('deck-math-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') deckWaveViewer.addMathExpression(e.target.value); });
     document.getElementById('btn-csv-wave').addEventListener('click', () => {
       if (!lastSchemResult?.axis?.length) return;
       const cols = Object.keys(lastSchemResult.series || {});
@@ -2752,18 +3590,19 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     }
     function renderDeckPlot() {
       if (!lastDeckResult) return;
-      const chips = document.getElementById('deck-signals');
-      chips.innerHTML = '';
-      const series = lastDeckResult.series || {};
-      Object.keys(series).forEach(sig => {
-        const b = document.createElement('button');
-        b.className = 'chip' + (deckSelected.has(sig) ? ' on' : '');
-        b.textContent = sig;
-        b.onclick = () => { if (deckSelected.has(sig)) deckSelected.delete(sig); else deckSelected.add(sig); renderDeckPlot(); };
-        chips.appendChild(b);
-      });
       const an = document.getElementById('deck-analysis').value;
-      drawPlot(document.getElementById('deck-canvas'), lastDeckResult.axis || [], series, deckSelected, an === 'ac' || an === 'noise', an === 'hb');
+      const isLog = an === 'ac' || an === 'noise' || an === 'sp';
+      const autoDb = an === 'ac' || an === 'sp';
+      const autoPhase = an === 'ac' || an === 'sp';
+      document.getElementById('btn-deck-db').textContent = 'dB: ' + (autoDb ? 'On' : 'Off');
+      deckWaveViewer.setDataset(lastDeckResult, {
+        logX: isLog,
+        barMode: an === 'hb',
+        dbMode: autoDb,
+        autoPhase,
+        smithMode: false,
+        activeSignals: deckSelected
+      });
     }
     async function runDeckSim() {
       const an = document.getElementById('deck-analysis').value;
@@ -2780,7 +3619,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       const data = await resp.json();
       const st = document.getElementById('deck-status');
       if (data.status !== 'Succeeded') { st.className = 'err'; st.textContent = `Error: ${data.error_message || data.status}`; return; }
-      st.className = 'ok'; st.textContent = `Succeeded (${an.toUpperCase()}) | Samples=${(data.axis || []).length} | Backend=${data.backend}`;
+      st.className = 'ok'; st.textContent = `Succeeded (${an.toUpperCase()}) | Samples=${data.sample_count ?? (data.axis || []).length}${data.decimated ? ' (SIMD decimated)' : ''} | Backend=${data.backend}`;
       lastDeckResult = data;
       const keys = Object.keys(data.series || {});
       deckSelected = new Set(keys.includes('v(out)') ? ['v(out)'] : keys.slice(0, 2));

@@ -32,12 +32,14 @@ public sealed class WorkbenchServer : IAsyncDisposable
     private readonly NativeCppBackend _backend;
     private readonly bool _ownsBackend;
     private readonly ComponentLibraryStore _library;
+    private readonly WaveformDatasetStore _waveforms = new(capacity: 24);
     private readonly HttpListener _listener;
     private readonly CancellationTokenSource _cts = new();
     private Task? _loopTask;
 
     public string BaseUrl { get; }
     public ComponentLibraryStore Library => _library;
+    public WaveformDatasetStore Waveforms => _waveforms;
 
     public WorkbenchServer(int port = 0, NativeCppBackend? backend = null, ComponentLibraryStore? library = null)
     {
@@ -749,7 +751,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     lightTheme: req.LightTheme ?? false,
                     gridStyle: req.GridStyle,
                     activeSheetId: req.ActiveSheetId);
-                var (axis, series) = FlattenResult(sim);
+                var ds = _waveforms.Store(sim);
+                var view = WaveformSessionEngine.SliceViewport(ds, maxBuckets: 2048);
                 var spiceText = SchematicExporter.ExportNetlist(
                     doc,
                     new SchematicExportOptions(NetlistDialect.CanonicalSpice3f5, analysis, numOpts, req.Source),
@@ -765,8 +768,18 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     error_message = sim.ErrorMessage,
                     op_voltages = overlay.NodeVoltages,
                     op_currents = overlay.BranchCurrents,
-                    axis,
-                    series
+                    dataset_id = ds.DatasetId,
+                    axis_name = view.AxisName,
+                    axis_unit = view.AxisUnit,
+                    is_complex = view.IsComplex,
+                    sample_count = view.TotalSamples,
+                    decimated = view.Decimated,
+                    axis = view.Axis,
+                    series = view.Series,
+                    phase_deg = view.PhaseDeg,
+                    complex_re = view.ComplexReal,
+                    complex_im = view.ComplexImag,
+                    bode_metrics = view.BodeMetrics
                 });
                 return;
             }
@@ -822,17 +835,121 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         SParamPorts: [("p1", "0"), ("p2", "0")],
                         NumericOptions: numOpts),
                     ct);
-                var (axis, series) = FlattenResult(sim);
+                var ds = _waveforms.Store(sim);
+                var view = WaveformSessionEngine.SliceViewport(ds, maxBuckets: 2048);
                 await WriteJsonAsync(ctx.Response, 200, new
                 {
                     status = sim.Status.ToString(),
                     backend = sim.BackendId,
                     error_message = sim.ErrorMessage,
-                    axis,
-                    series
+                    dataset_id = ds.DatasetId,
+                    axis_name = view.AxisName,
+                    axis_unit = view.AxisUnit,
+                    is_complex = view.IsComplex,
+                    sample_count = view.TotalSamples,
+                    decimated = view.Decimated,
+                    axis = view.Axis,
+                    series = view.Series,
+                    phase_deg = view.PhaseDeg,
+                    complex_re = view.ComplexReal,
+                    complex_im = view.ComplexImag,
+                    bode_metrics = view.BodeMetrics
                 });
                 return;
             }
+
+            // ---- SIMD WAVEFORM VIEWER ENDPOINTS ----
+            if (method == "POST" && path == "/api/waveform/slice")
+            {
+                var req = await ReadJsonAsync<WaveformSliceRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                int maxBuckets = Math.Clamp(req.MaxBuckets ?? 1024, 32, 8192);
+                var slice = WaveformSessionEngine.SliceViewport(
+                    ds,
+                    req.XMin,
+                    req.XMax,
+                    maxBuckets,
+                    req.Signals,
+                    req.Expressions);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    dataset_id = slice.DatasetId,
+                    axis_name = slice.AxisName,
+                    axis_unit = slice.AxisUnit,
+                    is_complex = slice.IsComplex,
+                    total_samples = slice.TotalSamples,
+                    returned_samples = slice.ReturnedSamples,
+                    decimated = slice.Decimated,
+                    axis = slice.Axis,
+                    series = slice.Series,
+                    phase_deg = slice.PhaseDeg,
+                    complex_re = slice.ComplexReal,
+                    complex_im = slice.ComplexImag,
+                    bode_metrics = slice.BodeMetrics
+                });
+                return;
+            }
+            if (method == "POST" && path == "/api/waveform/measure")
+            {
+                var req = await ReadJsonAsync<WaveformMeasureRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId) || string.IsNullOrWhiteSpace(req.Signal))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id or signal" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                var m = WaveformSessionEngine.MeasureWindow(ds, req.Signal, req.CursorAX, req.CursorBX);
+                await WriteJsonAsync(ctx.Response, 200, FormatMeasurementJson(m));
+                return;
+            }
+            if (method == "POST" && path == "/api/waveform/math")
+            {
+                var req = await ReadJsonAsync<WaveformMathRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId) || string.IsNullOrWhiteSpace(req.Expression))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id or expression" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                int maxBuckets = Math.Clamp(req.MaxBuckets ?? 2048, 32, 8192);
+                string label = req.Expression.Trim();
+                var slice = WaveformSessionEngine.SliceViewport(
+                    ds,
+                    req.XMin,
+                    req.XMax,
+                    maxBuckets,
+                    signals: [],
+                    expressions: [label]);
+                var meas = WaveformSessionEngine.MeasureWindow(ds, label);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    dataset_id = ds.DatasetId,
+                    expression = label,
+                    axis = slice.Axis,
+                    values = slice.Series.TryGetValue(label, out var vals) ? vals : [],
+                    decimated = slice.Decimated,
+                    measurement = FormatMeasurementJson(meas)
+                });
+                return;
+            }
+
             if (method == "POST" && path == "/api/campaign/run")
             {
                 var req = await ReadJsonAsync<CampaignRequest>(ctx.Request);
@@ -941,27 +1058,32 @@ public sealed class WorkbenchServer : IAsyncDisposable
         return numOpts;
     }
 
-    private static (IReadOnlyList<double> Axis, Dictionary<string, double[]> Series) FlattenResult(ResultManifestIr res)
+    private static double? FiniteOrNull(double? v) =>
+        v.HasValue && double.IsFinite(v.Value) ? v.Value : null;
+
+    private static object FormatMeasurementJson(WaveformWindowMeasurement m) => new
     {
-        var series = new Dictionary<string, double[]>(StringComparer.Ordinal);
-        if (res.RealData is not null)
-        {
-            foreach (var (sig, vals) in res.RealData.SignalValues)
-            {
-                series[sig] = [.. vals];
-            }
-            return (res.RealData.AxisValues, series);
-        }
-        if (res.ComplexData is not null)
-        {
-            foreach (var (sig, vals) in res.ComplexData.SignalValues)
-            {
-                series[sig] = SimdWaveformOps.ComplexMagnitude(vals);
-            }
-            return (res.ComplexData.AxisValues, series);
-        }
-        return ([], series);
-    }
+        expression = m.Expression,
+        sample_count = m.SampleCount,
+        x_start = FiniteOrNull(m.XStart),
+        x_end = FiniteOrNull(m.XEnd),
+        min = FiniteOrNull(m.Min),
+        max = FiniteOrNull(m.Max),
+        peak_to_peak = FiniteOrNull(m.PeakToPeak),
+        mean = FiniteOrNull(m.Mean),
+        rms = FiniteOrNull(m.Rms),
+        stddev = FiniteOrNull(m.StdDev),
+        integral = FiniteOrNull(m.Integral),
+        cursor_a_x = FiniteOrNull(m.CursorAX),
+        cursor_a_y = FiniteOrNull(m.CursorAY),
+        cursor_b_x = FiniteOrNull(m.CursorBX),
+        cursor_b_y = FiniteOrNull(m.CursorBY),
+        delta_x = FiniteOrNull(m.DeltaX),
+        inverse_delta_x = FiniteOrNull(m.InverseDeltaX),
+        delta_y = FiniteOrNull(m.DeltaY),
+        slope = FiniteOrNull(m.Slope),
+        bode_metrics = m.BodeMetrics
+    };
 
     private static AnalysisKind ParseAnalysis(string s) => s.ToLowerInvariant() switch
     {
@@ -1089,6 +1211,27 @@ public sealed class WorkbenchServer : IAsyncDisposable
         double? Vdd,
         double? R1,
         double[]? R2Values);
+
+    private sealed record WaveformSliceRequest(
+        string? DatasetId,
+        double? XMin = null,
+        double? XMax = null,
+        int? MaxBuckets = null,
+        string[]? Signals = null,
+        string[]? Expressions = null);
+
+    private sealed record WaveformMeasureRequest(
+        string? DatasetId,
+        string? Signal,
+        double? CursorAX = null,
+        double? CursorBX = null);
+
+    private sealed record WaveformMathRequest(
+        string? DatasetId,
+        string? Expression,
+        double? XMin = null,
+        double? XMax = null,
+        int? MaxBuckets = null);
 
     private sealed record SchematicAutoConnectRequest(
         SchematicDocument? Document,
