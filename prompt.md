@@ -16,10 +16,28 @@ Three supplementary originals execute 41 points/backend on LU, Faer and Intel,
 but default stock comparisons retain 41 failures/294 checks per backend. One
 combined tighter-reference diagnostic agrees; RSpice's 23 emitted mismatch
 values agree with ours on three backends (69 checks), not a complete RSpice map.
-ZERO supplementary original agreements. Prior frozen50 count: 24 with explicit
-query policy, 23 ordinary, 33 executing. Clean new-checkpoint retention replay
-is pending. Never replace inventory rows or count a tighter diagnostic as a
-default pass.
+ZERO supplementary original agreements. Clean fbbd84f frozen-fifty retention is
+24 with explicit query policy, 23 ordinary, and 33 executing; all prior 24 retained.
+Read evidence/blocked-fifty-20261203-gp-retention.json and the updated SVG.
+The initial 1,800-second segment exhausted admission. Only its three unfinished
+decks were resumed in a 239-second segment. All 50 results are complete across
+two segments, not one uninterrupted run. The parent performed 1,431 recorded
+hash checks with zero changes; these include duplicates. Nine differences,
+13 preparation refusals and four execution failures remain. No new original
+agreement was awarded. Fresh GP runs retain 41 failed values among 294 checks
+per backend, with no mapping gaps. Intel 159 s versus Faer 24 s includes reporting.
+A one-point alternating BSIM1 diagnostic produced identical samples with old/new
+452/445 ms medians under load; no speed change or cross-simulator ranking follows.
+
+scripts/Run-GpBoundaryTests.ps1 builds its negative fixtures, requires known
+executed test counts, accepts genuine Windows Cargo targets without CACHEDIR.TAG,
+and puts optional OpenCL caches under E:. Parent ten core and eight owner tests,
+including Intel, pass. The promoted J entrypoint also passes eight owner tests.
+Historical Pester fourteen and focused five/two source epochs stay separate;
+they are not twenty-one current passes. Read the README, Draft requirement and
+bounded evidence. Final real StrictDoc passes 206 documents, 847 UIDs and 500
+parent relations; Sphinx passes warnings-as-errors. Runtime Rust/managed scopes
+above remain unchanged; PS coverage and unavailable branch metrics stay separate.
 
 Parent also fixed Client.Tests fixture copying for SDK `--artifacts-path`:
 query actual referenced GetTargetPath, do not copy old source/bin. Fresh
@@ -36,7 +54,7 @@ endpoint-derived delta and 0/68 with measured olddelta. RHS differs by 1.357 uA;
 matrix bits are unchanged. That different reference is not stock: no-op sync
 changes 217 to 253 rows, and stable47 versus stock has 309/2,170 numerical
 failures. No stock attribution, original credit or public integration follows.
-Preserve these failures and inspect measured lifecycle data. Raw shared-reference
+The longer measured-step replay now stops at index 98 (8.25 ns): -51.99 nA exceeds 39.22 nA. It completed 390 constitutive checks and 490 external KCL checks (zero failures); indices 99–252 and the tail remain unattempted. Cause unresolved; exact h alone is insufficient. Read docs/assessments/cpl-step-metadata-20261203.md and evidence/cpl-step-metadata-20261203.json. Two new requirements remain Draft; do not integrate publicly or claim a gain. Preserve failures and inspect lifecycle data. Raw shared-reference
 packet: E:/Artifacts/Spice-cpl-shared-oracle-20261203T080000Z.
 
 # Historical checkpoint — RC output queries and unchanged fifty — 2026-12-03

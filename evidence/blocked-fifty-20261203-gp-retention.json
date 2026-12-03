@@ -1,0 +1,446 @@
+{
+  "scope": "Unchanged frozen50 completed across initial budget-exhausted segment plus exact unfinished-deck resume; not one uninterrupted complete coordinator run",
+  "state": "all_rows_completed_across_resume_segments",
+  "source_commit": "fbbd84facdaf853a715f144cbe5280a6e4f5bc40",
+  "source_dirty": false,
+  "provenance_valid": true,
+  "segments": [
+    {
+      "summary_sha256": "5730165B3EC8F70A3A861B0D37E58D9C3D4D5F2F4DF1B21B1DBB7F03A0131FFA",
+      "elapsed_seconds": 1800.7287558,
+      "name": "full50-abi10001",
+      "state": "budget_exhausted"
+    },
+    {
+      "summary_sha256": "4184900CBEB01AE37974C385D2B26DE8D02BF36CC62CEE585BA968629190DC98",
+      "elapsed_seconds": 239.2161783,
+      "name": "full50-resume-1",
+      "state": "completed_with_results"
+    }
+  ],
+  "combined_elapsed_seconds": 2039.9449341,
+  "output_policy": "algebraic-output-v1",
+  "recorded_hash_checks": 1431,
+  "changed_paths": [],
+  "prior_agreeing": 24,
+  "agreeing": 24,
+  "retained": 24,
+  "lost": [],
+  "newly_agreeing": [],
+  "requested_executed": 33,
+  "statuses": [
+    {
+      "status": "all_individual_requested_analyses_agreed",
+      "count": 24
+    },
+    {
+      "status": "requested_executed_not_fully_qualified",
+      "count": 9
+    },
+    {
+      "status": "requested_execution_failed",
+      "count": 4
+    },
+    {
+      "status": "requested_preparation_refused",
+      "count": 13
+    }
+  ],
+  "ordinary_agreeing": 23,
+  "gp_supplementary": [
+    {
+      "job": "gp-faer-v2",
+      "source": "fbbd84facdaf853a715f144cbe5280a6e4f5bc40",
+      "source_dirty": false,
+      "executed": 3,
+      "agreed": 0,
+      "points": 41,
+      "checks": 294.0,
+      "failed_checks": 41.0,
+      "gaps": 0,
+      "summary_sha256": "AB67FDD0823DD920BAF62A0868C6E6BAE45AC571453E277D0D4ABC9259601F23",
+      "elapsed_s": 29.3188489,
+      "dirty_evidence": "Launcher verifies clean exact commit before execution; coordinator verifies immutable source hashes through completion."
+    },
+    {
+      "job": "gp-lu-v2",
+      "source": "fbbd84facdaf853a715f144cbe5280a6e4f5bc40",
+      "source_dirty": false,
+      "executed": 3,
+      "agreed": 0,
+      "points": 41,
+      "checks": 294.0,
+      "failed_checks": 41.0,
+      "gaps": 0,
+      "summary_sha256": "94871B19B5247508FE0B0FB74D5706EF387CE08317EA15C86FDA723671305086",
+      "elapsed_s": 23.9304339,
+      "dirty_evidence": "Launcher verifies clean exact commit before execution; coordinator verifies immutable source hashes through completion."
+    },
+    {
+      "job": "gp-intel-v2",
+      "source": "fbbd84facdaf853a715f144cbe5280a6e4f5bc40",
+      "source_dirty": false,
+      "executed": 3,
+      "agreed": 0,
+      "points": 41,
+      "checks": 294.0,
+      "failed_checks": 41.0,
+      "gaps": 0,
+      "summary_sha256": "372748346C78E3ED0310DE5F38E73FE205381B8C4DCDC4741C95086FDBB09702",
+      "elapsed_s": 158.915461,
+      "dirty_evidence": "Launcher verifies clean exact commit before execution; coordinator verifies immutable source hashes through completion."
+    }
+  ],
+  "rows": [
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/xspice/digital/d_source.cir@f6fcc26ec9747baf1903c85ada8a18d97e527e62fe6804419efdc2901f4d5d96",
+      "path": "tests/ngspice/xspice/digital/d_source.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/transmission/cpl_ibm2.cir@005cd19569dcfc6d98ecb679ecc1df71112006340741f356bc58f4e9fc71a2fd",
+      "path": "tests/ngspice/transmission/cpl_ibm2.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/vbic/temp.cir@9427b4ecd27c083cee7e02a112d5f8a6eed9f05fd0bb04315b8979dda402a11a",
+      "path": "tests/ngspice/vbic/temp.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/vbic/FG.cir@f0d61870ad35a0d78bec27da123d6562ad5da1dba6fc85a8ecce9aca12838fbc",
+      "path": "tests/ngspice/vbic/FG.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/vbic/FO.cir@82a738391f95ea3e75dab44b6bfba712eee400b3649ca96fec23e7f9c7a02283",
+      "path": "tests/ngspice/vbic/FO.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/xspice/digital/d_ram.cir@bc8a857fd4b70ad24e904606902a3aed2ae3fd6dc1701baa4655a4217e895ff5",
+      "path": "tests/ngspice/xspice/digital/d_ram.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/sensitivity/diffpair.cir@a750c4157e78847d3b51e9b3da3312e32e55426dd17cc1bc1116b6edfa80458c",
+      "path": "tests/ngspice/sensitivity/diffpair.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/vbic/CEamp.cir@79cfdf856253eda56809f72f11f9c45897c1cda1ca4ee01fc5ef9777e619bab5",
+      "path": "tests/ngspice/vbic/CEamp.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/vbic/noise_scale_test.cir@d7c170a04c66a3ccbd1bece1bdbb7b278ddcca8b259c08ceca8d07f5bc783c9f",
+      "path": "tests/ngspice/vbic/noise_scale_test.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/transmission/txl1_1_line.cir@40be94a0d077cee9b01afe7c8c912e50a88f5e8936ba74b82db8d3c933064c87",
+      "path": "tests/ngspice/transmission/txl1_1_line.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/misc/test-noise-3.cir@0cdd0dab0f5e923d5684e3e8a4fa9215998948912e74726de17e8bd072beb317",
+      "path": "tests/ngspice/regression/misc/test-noise-3.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/xspice/digital/d_state.cir@e8bee8729bafdadee4f46bb1bb8ebeca93c5531b9e74920940a3e572b9242856",
+      "path": "tests/ngspice/xspice/digital/d_state.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/transmission/ltra1_1_line.cir@ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e",
+      "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "status": "requested_execution_failed"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/transmission/ltra2_2_line.cir@c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352",
+      "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "status": "requested_execution_failed"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/transmission/txl2_3_line.cir@b7eefcd2bcfdff5498de39348c51c122fd3ee4dfcbddca0a5d452201c6c4b58f",
+      "path": "tests/ngspice/transmission/txl2_3_line.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/transmission/cpl3_4_line.cir@91bae2fc54578dc91bf4e5dce2ea09d836a9f57c4d7a2275b759511a0f0922b6",
+      "path": "tests/ngspice/transmission/cpl3_4_line.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/sens/sens-ac-1.cir@5de943aca8d490bd4ab9dffdcd73a100ca117d544cc165c422f1c639f65e6ffa",
+      "path": "tests/ngspice/regression/sens/sens-ac-1.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/sens/sens-dc-2.cir@a2a8ae66afd652cf5b1cb5e828722297fa2f3d355e6cc9b26c08bc3fca16dd4b",
+      "path": "tests/ngspice/regression/sens/sens-dc-2.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/vbic/diffamp.cir@685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "status": "requested_execution_failed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/sens/sens-ac-2.cir@52be53c5d2546395dd3d5e2a43f167f823417384e7deaee503f7e9fe6f8851f4",
+      "path": "tests/ngspice/regression/sens/sens-ac-2.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/model/binning-1.cir@b196a3b3c0e8eb773d3cd8be1018096f4da027f662aa9a00f65acc20404cb802",
+      "path": "tests/ngspice/regression/model/binning-1.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/sens/sens-dc-1.cir@4c58e28708a9d2d418594739ab73790653ebc10502726a8024d72419eac9c073",
+      "path": "tests/ngspice/regression/sens/sens-dc-1.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/ngspice/transient/fourbitadder.cir@914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f",
+      "path": "tests/ngspice/transient/fourbitadder.cir",
+      "status": "requested_execution_failed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/func/func-1.cir@d71ad18e517f889fe23b27ac7c3a154d222e12cae65707f26afe683f2f2540dd",
+      "path": "tests/ngspice/regression/func/func-1.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/bsim1/test.cir@8996a3843bbadf007ce16ceba67cbe6ec227b58389d715b5e325773175ff585d",
+      "path": "tests/ngspice/bsim1/test.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/parser/xpressn-3.cir@66b119475ae5e26105376826d692f20196a096710b9e80ac239d485d8b74d396",
+      "path": "tests/ngspice/regression/parser/xpressn-3.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/parser/xpressn-1.cir@00b1f5d3d029bb3bfb0f03606e69c23f8d6b65d9199a182705cbcccf129e588e",
+      "path": "tests/ngspice/regression/parser/xpressn-1.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/ngspice/regression/parser/bxpressn-1.cir@826cf97064ce16123a9bc7f4337ce28f0572ea4350160b7e698d937dceb9e201",
+      "path": "tests/ngspice/regression/parser/bxpressn-1.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir@5e174151c6fa51bbb7a4b9cf8058246aa28c407abf74e7a6208f64fb68c77790",
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir@ea061ed1465ecb6848d75d9f72a02c6715275fc168d67de860b141885c0fc2b0",
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_801/leadExp.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/xyce/Netlists/GLOBALNODE/global_hspice.cir@005fda02a4cf66696b3e2fe79dff08fa8e3cde72b71dd4bf56526641cbc3ac0c",
+      "path": "tests/xyce/Netlists/GLOBALNODE/global_hspice.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test4.cir@540faeda82210a5a3dc899d6172b7e06381ac86d934938c76eb0f8edfad0a31b",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test4.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/TIA/TRAP/ABM/ddt.cir@78177ad508e954a8bc756a049d6e07664b5f1bdb8866a59472e09c7021218705",
+      "path": "tests/xyce/Netlists/TIA/TRAP/ABM/ddt.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir@b7bbb945ae23441d4f6a0ad72c8c2c13fd753a507df83db0cc18e2b1495577fc",
+      "path": "tests/xyce/Netlists/Certification_Tests/ISSUE_267/test_a2.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test1.cir@207a301aa0fad3679b2722013e1ebd24baff4c72b312077a3d7e17cabcf2739f",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test1.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir@b4c5533637c0c723c67749017aeba27e39e372c6680160e7848d909350667cbd",
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test11.cir@88e8cf30340314591cd556aaef0da670eb7985f3df19adf0acfada5039871d86",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test11.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test5.cir@94b69bf5051c9e3d23f9c2fd9dbdb2aa150ba48a94c76630cdce8f8ee5ecb8ba",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test5.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": null,
+      "requested_executed": false,
+      "id": "ngspice/tests/xyce/Netlists/COMPLEX_NUM/test2.cir@d81c7d9e097154b286b29b076b80dea66c4be9857a6d3b7e8c56516310066e84",
+      "path": "tests/xyce/Netlists/COMPLEX_NUM/test2.cir",
+      "status": "requested_preparation_refused"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir@a222d6b425c334c42ca1aa95980e45ddc550ff1f11c7c35edb3514a09f2aace2",
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_981_SON/bug981A.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir@a788ea8138082465382a2432f7598550503293113cbe54f18723dd9c78fe5dad",
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_ns.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir@cf6eb7353e1658cd862030699de169ffaa74e70ca6650437923baf3b8681c8b9",
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_php.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test12.cir@f4f5562a0fe15e870dd87a1719bdd6a90669815d8394a969fd691880f21f64b7",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test12.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir@613cf39729fd6c8d37d6af9b338188facfa5f40a64d207d65f7d3eab1658c98d",
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_fcs.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir@ec927132b6f68ab8bfc2b17f025cbc140ba1c00d4a3baf1359ff210043afbfd1",
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_mjsw.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test3.cir@cd38c695fcaa2f2bb886acc53abe6b56d5c6b27c9d3f1f391372379e345bfcf8",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test3.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test8.cir@ec7a3107f62845b76e6d7ee3f6d9a6ab8f312c2945dc5caecc1f0ef870612d13",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test8.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test9.cir@0275bdc4dcf683c3acb2c7a2504de75f5988cfaadc1a0438649f6c463d8a8b68",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test9.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    },
+    {
+      "native_agreed": false,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir@ccf5bbd48fd16c4641664ce7bab83112235f0d54e1fb2caaf6d742d331969056",
+      "path": "tests/xyce/Netlists/DIODE/diode_with_sidewall_nbv.cir",
+      "status": "requested_executed_not_fully_qualified"
+    },
+    {
+      "native_agreed": true,
+      "requested_executed": true,
+      "id": "ngspice/tests/xyce/Netlists/BSIM4_v4p82/test10.cir@f0d17bee3699c35bfbf31dec7d74cefdcf87967cda8f3c2014fce8046caa2996",
+      "path": "tests/xyce/Netlists/BSIM4_v4p82/test10.cir",
+      "status": "all_individual_requested_analyses_agreed"
+    }
+  ]
+}

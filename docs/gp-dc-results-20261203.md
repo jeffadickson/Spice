@@ -120,3 +120,41 @@ Detailed bounded evidence: `evidence/gp-dc-runtime-20261203.json` and
 `evidence/gp-effective-temperature-20261203.json` and
 `evidence/gp-temperature-metadata-20261203.json`. Parent promotion/build, exact commands,
 source hashes and clean-checkpoint cohort retention are separate evidence.
+
+## Clean committed cohort retention
+
+Checkpoint `fbbd84facdaf853a715f144cbe5280a6e4f5bc40` retains all 24 prior
+agreements across the unchanged fifty: 33 execute, nine retain numerical
+differences, thirteen refuse preparation, and four fail execution. Ordinary
+comparison remains 23/50. This checkpoint adds zero frozen-cohort agreements.
+
+The first segment reached its 1,800-second admission budget with three decks
+unfinished. A second segment ran only those three to completion. This is a
+source-pinned two-segment retention check, not one uninterrupted successful run.
+Combined worker time was 2,039.945 seconds; all 50 identities were retained.
+The parent independently performed 1,431 recorded hash checks with zero changes
+(including repeated records; not 1,431 distinct files).
+
+Fresh supplementary GP runs reproduce 41 completed points and 41 failed values
+among 294 physical checks on each of LU, Faer and actual Intel, with zero mapping
+gaps. These are zero new default agreements. The single Intel batch took
+158.915 seconds versus 23.930 for Faer, including reference/reporting work;
+there is no demonstrated GPU speed benefit. The longer retention campaign is
+not an isolated throughput benchmark. A separate alternating startup diagnostic
+on one unchanged BSIM1 point found identical sample bytes and medians of
+451.617 ms (prior binary) and 444.856 ms (current), six measurements each under
+concurrent retention load. This does not establish a speed change or a fair
+ngspice/RSpice ranking.
+
+The new GP boundary runner builds its negative fixtures, checks exact known
+test counts, binds build inputs and selected module identities, and redirects
+optional OpenCL caches to E:. Parent verification executes all eight owner and
+ten named core contracts, including the actual Intel contract. Pester's earlier
+14-test run and later focused five- and two-test source epochs remain separate;
+they are not reported as a combined current 21-test pass. Coverage scope and
+limits remain explicit in the tool evidence.
+
+See `evidence/blocked-fifty-20261203-gp-retention.json`,
+`evidence/gp-boundary-runner-20261203.json`, and the updated burndown
+`docs/assessments/blocked-fifty-20261203-gp.svg`. The complete captured CPL
+follow-up still stops at 8.25 ns and remains private; it earns no deck credit.
