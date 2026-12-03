@@ -1,0 +1,124 @@
+{
+  "source_delta": "facade.c MAX_SAMPLES only; no native equation/time/clock/tolerance change",
+  "facade_source_sha256": "0EF5283DDF2C1E05F18D26D8A28291F1631DACBF345FB1A54F5460CED97068AD",
+  "raw": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z",
+  "reason": "Unchanged originalTXL1 core run stopped at1023committed records/7.057507878805471ns before47ns;2next records exceeded1024",
+  "red": {
+    "path": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\red-build\\proof.exit.json",
+    "exit": 1,
+    "timeout": false,
+    "checks": 9161,
+    "reason": "new at-cap test against old1024 module returned unsupported"
+  },
+  "limit_before": 1024,
+  "green": {
+    "checks": 9170,
+    "native_constitutive_observations": 540,
+    "zero_history_resource": {
+      "allocations": 78,
+      "peak_requested_bytes": 8904,
+      "retained_bytes": 0
+    },
+    "normal_and_hook_at_limit": true,
+    "selected_module_final_proof": {
+      "pid": 29012,
+      "inputs": [
+        {
+          "path": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\final-build\\code\\proof.exe",
+          "sha256": "ADA1943DE238A6B9B0B62685389CDDC7A6C69EAEF7AD53D8D6CC09C8BF992E2C"
+        },
+        {
+          "path": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\green-build\\code\\spice_txl_experiment.dll",
+          "sha256": "105660C805FF2111F2385DD688D62B4CABC128A03252C70942C15459532294E9"
+        },
+        {
+          "path": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\final-build\\code\\spice_txl_proof.dll",
+          "sha256": "0D9B11D16F3719D080901177CE36F4AA93AEF04BF8AA20A873E6436833F0A68B"
+        },
+        {
+          "path": "E:/Artifacts/Spice-txl-private-facade-20261203T011824Z/build-boundaries/code/spice_txl_experiment.dll",
+          "sha256": "BA4E503024E9413D43811332C5D08F361EE05B9022EF6835FDF5CCCE9A55DED1"
+        }
+      ],
+      "seconds": 0.319355,
+      "timeout": false,
+      "exit": 0
+    },
+    "one_over_atomic": true,
+    "context_reuse": true
+  },
+  "model_sources_sha256": "866cf70e9ca4853397497e2a1be6abd4b5bf9b4c919348ddbe22b2d44dcb672b",
+  "coverage": {
+    "raw": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\coverage-current",
+    "scope": "Fresh separate Clang/O2 module profiles, not MSVC binary coverage; no merged-function attribution",
+    "files": [
+      {
+        "source": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\coverage-current\\code\\facade.c",
+        "report_sha256": "C5343E294B4FB00F1BB224A93E02B9568376742ECF423369CE0503D47D26527F",
+        "scope": "production-only",
+        "branches": {
+          "count": 348,
+          "covered": 180,
+          "notcovered": 168,
+          "percent": 51.724137931034484
+        },
+        "source_sha256": "0EF5283DDF2C1E05F18D26D8A28291F1631DACBF345FB1A54F5460CED97068AD",
+        "lines": {
+          "count": 449,
+          "covered": 267,
+          "percent": 59.46547884187082
+        }
+      },
+      {
+        "source": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\coverage-current\\code\\facade.c",
+        "report_sha256": "5B5A8515B13A592D42483D724B6818AFE775CBE06DD38A5833A74E6A9F71A1A4",
+        "scope": "proof-hook-only",
+        "branches": {
+          "count": 368,
+          "covered": 267,
+          "notcovered": 101,
+          "percent": 72.55434782608695
+        },
+        "source_sha256": "0EF5283DDF2C1E05F18D26D8A28291F1631DACBF345FB1A54F5460CED97068AD",
+        "lines": {
+          "count": 486,
+          "covered": 409,
+          "percent": 84.15637860082305
+        }
+      }
+    ]
+  },
+  "limit_after": 200001,
+  "historical_proof_reporting_issue": "First green resource printf read counters after smallDC followup;35/5776were smallDC, not largehistory. Final proof saves/reports correct78/8904 and checks normal/hook atlimit.",
+  "parent": "e19472c",
+  "scope": "Model-only history-count envelope extension; no product/runtime original gain",
+  "justification": "1initial+2records per existing100000accepted-step ceiling; independent scalar/point budgets unchanged; not a process RAM cap",
+  "limitations": [
+    "Zero history atcapacity challenges lifecycle/resource handling, not broad accuracy over200001nonzero physical samples",
+    "Both originalTXL decks remain unqualified; first fullrelease run reaches16.1ns then NumericalFailure due quantized native history subdivision",
+    "No currentfloor/clockrounding/currentLTEremoval or comparison-bound changes",
+    "No global mutation score or broad fuzz claim"
+  ],
+  "manual_fault": {
+    "source_sha256": "E1816A5E1C12218EFFA0E42074CAE02E4AE90D3EF613691F104A8E164C52027C",
+    "caught": true,
+    "change": "ordinary count bound replaced by UINT64_MAX-only guard",
+    "log": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\capacity-fault-build\\proof.stderr.log",
+    "limitations": "Short owned0.56s proof bounded30s; no per-process RAM metric collected, no memory cap/intervention; canonical leases released",
+    "exit": {
+      "pid": 1356,
+      "exit": 1,
+      "seconds": 0.5572418,
+      "timeout": false
+    },
+    "assertion": "check9166 line583 expects one-over Unsupported",
+    "scope": "One selected manualC guard fault, not an automated mutation score"
+  },
+  "requirements": {
+    "ids": 832,
+    "parents": 488,
+    "report": "E:\\Artifacts\\Spice-txl-history-cap-20261203T024123Z\\committed-requirements.json",
+    "scope": "Exact committedHEAD requirements snapshot, excluding pendingprivateTXLproducer Draft",
+    "documents": 199
+  }
+}

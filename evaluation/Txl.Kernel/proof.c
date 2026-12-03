@@ -29,7 +29,8 @@ static int checks;
       return 1;                                                                \
     }                                                                          \
   } while (0)
-static double times[1024], values[12288];
+#define PROOF_HISTORY_LIMIT 200001u
+static double times[PROOF_HISTORY_LIMIT + 1], values[12 * (PROOF_HISTORY_LIMIT + 1)];
 static TxlParameters original(void) {
   TxlParameters p = {12.45, 8.972e-9, 0, .468e-12, 16, 1e-12};
   return p;
@@ -559,24 +560,40 @@ int main(int argc, char **argv) {
   TxlTopology resource = t;
   resource.node_count = 6;
   resource.lines = largest;
-  for (int k = 0; k < 1024; k++) {
+  for (uint32_t k = 0; k < PROOF_HISTORY_LIMIT; k++) {
     times[k] = k * 1e-10;
     for (int j = 0; j < 12; j++)
       values[k * 12 + j] = 0;
   }
-  TxlHistory limit = {1024, 12, 1024, 12288, times, values};
-  CHECK(eval(&resource, &limit, 1024e-10, &buffers, &result) == TXL_OK);
+  TxlHistory limit = {PROOF_HISTORY_LIMIT, 12, PROOF_HISTORY_LIMIT, 12ull * PROOF_HISTORY_LIMIT, times, values};
+  CHECK(eval(&resource, &limit, PROOF_HISTORY_LIMIT * 1e-10, &buffers, &result) == TXL_OK);
   CHECK(result.unknown_count == 12 && result.entry_count <= 42 &&
         result.retained_bytes == 0);
-  printf("resource_ceiling samples=1024 nodes=6 lines=3 allocations=%llu "
+  /* One-over-capacity is otherwise a valid accessible zero history. Refusal
+   * must publish no outputs, then a small unrelated context must still work. */
+  TxlEntry capacity_entries[42]; double capacity_rhs[12]; TxlResult capacity_result=result;
+  memcpy(capacity_entries,entries,sizeof(entries));memcpy(capacity_rhs,rhs,sizeof(rhs));
+  CHECK(catalog.maximum_samples==PROOF_HISTORY_LIMIT);
+  CHECK(production_eval(&resource,&limit,PROOF_HISTORY_LIMIT*1e-10,&buffers,&result)==TXL_OK);
+  CHECK(result.entry_count==capacity_result.entry_count&&memcmp(entries,capacity_entries,result.entry_count*sizeof(TxlEntry))==0&&memcmp(rhs,capacity_rhs,sizeof(rhs))==0);
+  capacity_result=result;memcpy(capacity_entries,entries,sizeof(entries));memcpy(capacity_rhs,rhs,sizeof(rhs));
+  times[PROOF_HISTORY_LIMIT]=PROOF_HISTORY_LIMIT * 1e-10;
+  for(uint32_t j=0;j<12;j++)values[12 * PROOF_HISTORY_LIMIT+j]=0;
+  TxlHistory over_limit={PROOF_HISTORY_LIMIT+1ull,12,PROOF_HISTORY_LIMIT+1ull,12ull*(PROOF_HISTORY_LIMIT+1ull),times,values};
+  CHECK(eval(&resource,&over_limit,(PROOF_HISTORY_LIMIT+1ull)*1e-10,&buffers,&result)==TXL_UNSUPPORTED);
+  CHECK(memcmp(entries,capacity_entries,sizeof(entries))==0&&memcmp(rhs,capacity_rhs,sizeof(rhs))==0&&memcmp(&result,&capacity_result,sizeof(result))==0);
+  CHECK(production_eval(&resource,&over_limit,(PROOF_HISTORY_LIMIT+1ull)*1e-10,&buffers,&result)==TXL_UNSUPPORTED);
+  CHECK(memcmp(entries,capacity_entries,sizeof(entries))==0&&memcmp(rhs,capacity_rhs,sizeof(rhs))==0&&memcmp(&result,&capacity_result,sizeof(result))==0);
+  CHECK(dc(&t,&buffers,&result)==TXL_OK&&result.retained_bytes==0);
+  printf("resource_ceiling samples=200001 nodes=6 lines=3 allocations=%llu "
          "peak=%llu\n",
-         (unsigned long long)result.allocations,
-         (unsigned long long)result.peak_requested_bytes);
+         (unsigned long long)capacity_result.allocations,
+         (unsigned long long)capacity_result.peak_requested_bytes);
   printf("checks=%d native_constitutive_observations=%d terminated_max_A=%.17g "
          "shared_max_A=%.17g allocations=%llu peak_bytes=%llu\n",
          checks, observations, maximum, sharedmax,
-         (unsigned long long)result.allocations,
-         (unsigned long long)result.peak_requested_bytes);
+         (unsigned long long)capacity_result.allocations,
+         (unsigned long long)capacity_result.peak_requested_bytes);
   printf("Known native Padé zero-current5V drift and serialized-time "
          "sensitivity remain; no production qualification.\n");
   FreeLibrary(production_module);

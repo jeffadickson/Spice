@@ -19,7 +19,7 @@
 #define MAX_LINES 3
 #define MAX_UNKNOWN 12
 #define MAX_ENTRIES 42
-#define MAX_SAMPLES 1024
+#define MAX_SAMPLES 200001 /* Initial state plus two records per public 100000-step budget. */
 #define ARENA_COUNT 8192
 static volatile LONG active;
 static int held_for_proof, fail_allocation = -1, inject_native_fatal;

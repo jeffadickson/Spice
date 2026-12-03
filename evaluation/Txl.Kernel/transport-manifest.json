@@ -1,9 +1,8 @@
 {
-  "scope": "canonical LF repository bytes; trim terminal blank lines in two logs and authored terminated card; execution-files.json retains measured original hashes",
   "files": [
     {
       "path": "Build.ps1",
-      "sha256": "212516c1349c22046b4127473148304792b36b4061bbf13985b31b06a5834e55"
+      "sha256": "cf82ec7c428b51b2387d9d99615f511e2e5f2b4473da4883983e618a4421acfc"
     },
     {
       "path": "evidence/historical-unit-hold.json",
@@ -47,7 +46,7 @@
     },
     {
       "path": "facade.c",
-      "sha256": "dcf79ffcec44464cd203f44d744fd9e2f1a7d9e1f3e80b992de844179941f2aa"
+      "sha256": "0ef5283ddf2c1e05f18d26d8a28291f1631dacbf345fb1a54f5460ced97068ad"
     },
     {
       "path": "fixtures/shared-history.h",
@@ -87,7 +86,7 @@
     },
     {
       "path": "proof.c",
-      "sha256": "f9acd5d23af3bdfcaca2d06431fa14472e68b1a5df3d6d506ea8c0b72c24d947"
+      "sha256": "b5d636758e1ff148d86ef852346694a791508ef40bd5a500ab496eb647ff1b16"
     },
     {
       "path": "Read-Shared.cs",
@@ -99,7 +98,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "b4987bebe16e889e8f6a01f1d1c5776609c98f664e76e29e9c7f5eaf97cbf9b2"
+      "sha256": "d7ee885ea1d56d2262ee6f2ebced573d5c33121c68c8937f4fce0b3ce32dd5b4"
     },
     {
       "path": "Test-ManualFaults.ps1",
@@ -109,5 +108,6 @@
       "path": "txl_experiment.h",
       "sha256": "67d8653e6ec52d9e4b2e1465f50524c8af701b1f3750e0c3bae1cb0f95887a2b"
     }
-  ]
+  ],
+  "scope": "current canonical LF repository source; execution-files.json/qualification.json retain historical original1024 epoch"
 }

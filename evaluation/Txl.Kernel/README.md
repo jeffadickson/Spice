@@ -8,7 +8,7 @@ Reuse pinned ngspice e8285746c73a8229cf922487c8ccfcf6bea61bce and installed MSVC
 
 Topology native IDs1-based with ground0, local COO/RHS0-based. Both line-current unknowns are retained. Native DC second branch row is VOLTS and is explicitly divided by positive finite represented R*length. All resulting facade rows are A, but physical node KCL and constitutive ENDPOINT rows have separate typed roles; they must not all be TR-averaged. External voltage-source endpoint rows are not owned here. Nonzero subnormal or nonfinite normalization is refused, not erased. Catalog records transformation and nativeLclamp rejection (inputL<1e-12H), source hashes, clock profile, resource ceiling and unit roles.
 
-Experimental ceiling:6nodes/3lines/1024accepted samples, not a claim about original adaptive histories. Topology sizing and role queries publish no partial data. Full native state is destroyed before return; optional maxStep and clock flags distinguish unavailable metadata from knownzero. Trialdelta is reconstructed from exact binary64 timestamps; actual internal ngspice CKTdelta remains unobserved. Integerpicosecond casts use original order; never round the user grid.
+Current model-only ceiling:6nodes/3lines/200001accepted samples (one initial record plus two per existing100000-step budget; other API work budgets remain independent), not a claim about original adaptive histories. Topology sizing and role queries publish no partial data. Full native state is destroyed before return; optional maxStep and clock flags distinguish unavailable metadata from knownzero. Trialdelta is reconstructed from exact binary64 timestamps; actual internal ngspice CKTdelta remains unobserved. Integerpicosecond casts use original order; never round the user grid.
 
 ## Reproduce using existing directories and fresh E outputs
 
@@ -65,3 +65,18 @@ redistribution. See ../../third-party/ATTRIBUTION.md and
 ../../third-party/NGSPICE-COPYING.txt. Fixtures are authored physical test cards;
 observation headers retain the exact selected native output values and full
 precision timestamps. No restricted RSpice code or assets are included.
+
+## History-capacity checkpoint
+
+The historical qualification.json/execution-files.json above retain the original
+1024-record epoch. The current C changes only the declared history-count bound.
+Fresh proof checks both normal and hook builds at200001 zero-history records,
+one-over refusal with untouched outputs, and subsequent context reuse; all540
+retained native constitutive observations remain bitwise-equivalent. This is
+9170 assertions, not200001 new numerical-accuracy tests. See
+../../evidence/txl-history-capacity-20261203.json. Production include closure is
+now recorded from actual MSVC /showIncludes, with compiler/config hashes.
+
+The private complete-circuit integration still fails a source-corner adaptive
+trial: native integer-clock subdivision has a finite current discontinuity.
+This model boundary does not advertise a qualified product TXL runtime.
