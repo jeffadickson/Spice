@@ -15,6 +15,11 @@ upstream conditions are retained in `../../native/ltra-host/NGSPICE-COPYING.txt`
 The fixture header does not identify an individual author. No restricted RSpice
 implementation code or third-party product artwork is included.
 
+`bundle-manifest.json` checksums refer to the canonical LF files stored in Git,
+as enforced by the repository attributes. Historical execution manifests retain
+their original raw source hashes separately; line-ending-normalized patch
+reproduction does not claim byte-identical historical binaries.
+
 instrumentation.patch includes all13 changed/new files. Historical instrumentation.diff included only9 existing files and omitted4new files. Verified portable patch applies to13-file baseline snapshot and reproduces all LF-normalized source contents; byte hashes can differ from original due CRLF. Source manifest records exact original instrumented hashes. Patch transport corrections (CRLF and missing new-file mode headers) were setup-only, no workloads rerun.
 
 Reproduction: verify existing Git/Rust1.99.1/SDK10.0.404/MSVC and pinned ngspice e8285746c73a8229cf922487c8ccfcf6bea61bce. Check source/parent directories with Test-Path -LiteralPath -PathType Container. Create a fresh E:/Artifacts run directory only after verifying its parent. Archive baseline into run/source, apply patch using git apply --check then git apply. Set TEMP/TMP and CARGO_TARGET_DIR to private verified E subdirectories. Preserve LF source line endings.
