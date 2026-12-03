@@ -54,7 +54,7 @@ Implementation gates:
    contracts. Run the frozen cohort and report actual gains. Source-only work,
    finite kernel proofs and larger-timeout diagnostics cannot earn a deck.
 
-REQ-TXL-* remains Draft. Private source and raw evidence currently remain under
+REQ-TXL-* remains Draft. The reviewed model-only packet is versioned in evaluation/Txl.Kernel, with 9162 boundary checks and 540 constitutive observations recorded separately from originals. Production facade scoped Clang coverage is 265/449 lines and 178/348 branches; two selected manual faults were caught, not a general mutation score. Raw execution evidence remains under
 E:/Artifacts/Spice-txl-proof-preparation-20261203T002640Z; no product provider,
 frontend or runtime capability is advertised by this plan. A small Dafny clock
 range proof would not establish native binary64 conversion/lifecycle semantics;

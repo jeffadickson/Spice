@@ -1,0 +1,113 @@
+{
+  "scope": "canonical LF repository bytes; trim terminal blank lines in two logs and authored terminated card; execution-files.json retains measured original hashes",
+  "files": [
+    {
+      "path": "Build.ps1",
+      "sha256": "212516c1349c22046b4127473148304792b36b4061bbf13985b31b06a5834e55"
+    },
+    {
+      "path": "evidence/historical-unit-hold.json",
+      "sha256": "acb78ba69978ef3c5288d7ee8c1ceb334dca6dd5b27621b16a8251c1dd1e3d5b"
+    },
+    {
+      "path": "evidence/independent-review.md",
+      "sha256": "20db27031d2350ef87fc40f4b810083fbe153604da9775422849dff39957ff20"
+    },
+    {
+      "path": "evidence/manifest.json",
+      "sha256": "ef0d46266a35093c8e9eb7b05517523a6df449a02670474f457e6822f2efb409"
+    },
+    {
+      "path": "evidence/manual-faults.json",
+      "sha256": "16460999d291fd16fc8d8c62842ba7f197580ecdc492a257556bef98bd200ea1"
+    },
+    {
+      "path": "evidence/proof.exit.json",
+      "sha256": "7be2f105aa27c41b2596a99025397d2144fc4486b72e0f3cb7fc1ec1c5c463fb"
+    },
+    {
+      "path": "evidence/proof.stderr.log",
+      "sha256": "01eda00aadfc768a2fec2c4b899d3f06885c2a9c64698e09be05c2c9c280c2c2"
+    },
+    {
+      "path": "evidence/proof.stdout.log",
+      "sha256": "8d6da6d6b66defac60874555e2c84d59017bd26e6f227a85027070006119a361"
+    },
+    {
+      "path": "evidence/qualification.json",
+      "sha256": "5c51f333e7bbf27fd824b6ebaee4abf5a025db496e58e1274dfa0015aef1f00d"
+    },
+    {
+      "path": "evidence/time-precision.json",
+      "sha256": "eda113fdae2594ba0cda90bbd70da486e8b388722157c4191f4b5f10116b63e2"
+    },
+    {
+      "path": "execution-files.json",
+      "sha256": "6b8a1f34b019b6788d1a1d3da4cdf17aa12344fb180fbb88d06074c5013c2de2"
+    },
+    {
+      "path": "facade.c",
+      "sha256": "dcf79ffcec44464cd203f44d744fd9e2f1a7d9e1f3e80b992de844179941f2aa"
+    },
+    {
+      "path": "fixtures/shared-history.h",
+      "sha256": "9cd54ad93f097447a117c09a679600aafa248d770d07632f7840a4e04c2f48cf"
+    },
+    {
+      "path": "fixtures/shared.cir",
+      "sha256": "7f1dbbe95297f5d4295e4b81a2088047ec49e7ab5a91956d2956564df674dcdc"
+    },
+    {
+      "path": "fixtures/terminated-history.full17.h",
+      "sha256": "bf849fefa85587b5dbb121ce61e69d4ef4d721cc470e6f97654f0e98579cfe35"
+    },
+    {
+      "path": "fixtures/terminated.cir",
+      "sha256": "db0eb96686ea696e76b1dd66f3a7ca231c18febfafae9236659657b106dcd62c"
+    },
+    {
+      "path": "historical-abi1.0/Build.ps1",
+      "sha256": "dcc8b267e7412303fd49603684177eaabb6297f38cc0fd1c2474931c58a2e969"
+    },
+    {
+      "path": "historical-abi1.0/facade.c",
+      "sha256": "573b6fffae27e215835997bb00cec19b965387112b37f294964e278d50cab7ff"
+    },
+    {
+      "path": "historical-abi1.0/proof.c",
+      "sha256": "4df683cf2b5724dc7391c92c0a1ee9667072e6484e128bfb6bb093590fd55a17"
+    },
+    {
+      "path": "historical-abi1.0/txl_experiment.h",
+      "sha256": "3926da858f1e5bcc8a94fa77ffe7ef14b6af4362fb6e9d9e8392f04827317949"
+    },
+    {
+      "path": "Measure-Coverage.ps1",
+      "sha256": "f512ba7b3196b340bceedaa0372262a845e9396a90a383b7a0808dcbc913c7e4"
+    },
+    {
+      "path": "proof.c",
+      "sha256": "f9acd5d23af3bdfcaca2d06431fa14472e68b1a5df3d6d506ea8c0b72c24d947"
+    },
+    {
+      "path": "Read-Shared.cs",
+      "sha256": "ba3e40bf4658d953ec46d17ace6198a1345b425b963360cdc07e5c687c339e6f"
+    },
+    {
+      "path": "Read-Terminated17.cs",
+      "sha256": "bf512b6125e33199ffdefa3c812f7315e4d384e843afa87ee2f782e82d3db32b"
+    },
+    {
+      "path": "README.md",
+      "sha256": "b4987bebe16e889e8f6a01f1d1c5776609c98f664e76e29e9c7f5eaf97cbf9b2"
+    },
+    {
+      "path": "Test-ManualFaults.ps1",
+      "sha256": "104528a23e441d3fef2cdd64b7efafbca9a555ab48f6b417c88d46045bf18e94"
+    },
+    {
+      "path": "txl_experiment.h",
+      "sha256": "67d8653e6ec52d9e4b2e1465f50524c8af701b1f3750e0c3bae1cb0f95887a2b"
+    }
+  ]
+}

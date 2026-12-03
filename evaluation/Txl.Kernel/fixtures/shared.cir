@@ -1,0 +1,22 @@
+TXL shared-node three-line diagnostic
+V1 n1 0 5
+V2 n2 0 5
+V3 n3 0 5
+V4 n4 0 5
+Y1 n1 0 n2 0 ymod
+Y2 n2 0 n3 0 ymod
+Y3 n3 0 n4 0 ymod
+.model ymod txl R=12.45 L=8.972e-9 G=0 C=.468e-12 length=16
+.tran .2n .2n 0 .1n
+.control
+set filetype=ascii
+run
+let y1_i1 = y1#branch1
+let y1_i2 = y1#branch2
+let y2_i1 = y2#branch1
+let y2_i2 = y2#branch2
+let y3_i1 = y3#branch1
+let y3_i2 = y3#branch2
+write shared.raw time v(n1) v(n2) v(n3) v(n4) y1_i1 y1_i2 y2_i1 y2_i2 y3_i1 y3_i2 i(v1) i(v2) i(v3) i(v4)
+.endc
+.end

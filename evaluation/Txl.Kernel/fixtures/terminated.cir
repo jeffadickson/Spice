@@ -1,0 +1,19 @@
+TXL original-parameter terminated pulse propagation diagnostic
+Vdrive drive 0 PULSE(0 5 .1n .1n .1n 1n 3n)
+Rs drive input 50
+Rl output 0 50
+Y1 input 0 output 0 ymod
+.model ymod txl R=12.45 L=8.972e-9 G=0 C=.468e-12 length=16
+.tran .02n 4n
+.control
+set filetype=ascii
+run
+let line_i1 = y1#branch1
+let line_i2 = y1#branch2
+write terminated.raw time v(drive) v(input) v(output) i(vdrive) line_i1 line_i2
+set numdgt=17
+set wr_singlescale
+set wr_vecnames
+wrdata terminated17.dat v(drive) v(input) v(output) i(vdrive) line_i1 line_i2
+.endc
+.end

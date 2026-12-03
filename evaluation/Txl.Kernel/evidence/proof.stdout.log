@@ -1,0 +1,6 @@
+DCnormalized scale=0.001 Rlen=0.19919999999999999
+DCnormalized scale=1 Rlen=199.19999999999999
+DCnormalized scale=1e+80 Rlen=1.9919999999999998e+82
+resource_ceiling samples=1024 nodes=6 lines=3 allocations=78 peak=8904
+checks=9162 native_constitutive_observations=540 terminated_max_A=6.2450045135165055e-17 shared_max_A=1.9081958235744878e-17 allocations=78 peak_bytes=8904
+Known native Padé zero-current5V drift and serialized-time sensitivity remain; no production qualification.

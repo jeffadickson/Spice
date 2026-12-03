@@ -1,0 +1,18 @@
+[
+  {
+    "raw": "E:\\Artifacts\\Spice-txl-private-facade-20261203T011824Z\\manual-faults\\bypass-dc-units\\build\\proof.stderr.log",
+    "source_sha256": "A0F7E16AC275633CAABFAB41AC852A7C379A638B54BD4047F5AC3C1469C05B19",
+    "status": "caught by proof failure",
+    "exit": 1,
+    "failure": "Proof boundary failed; stop/minimize",
+    "fault": "bypass-dc-units"
+  },
+  {
+    "raw": "E:\\Artifacts\\Spice-txl-private-facade-20261203T011824Z\\manual-faults\\reverse-transient-port-sign\\build\\proof.stderr.log",
+    "source_sha256": "9678EEE7D59B8BD029A023E98555037D52E4E6F6C597E852430632D111EA5BEF",
+    "status": "caught by proof failure",
+    "exit": 1,
+    "failure": "Proof boundary failed; stop/minimize",
+    "fault": "reverse-transient-port-sign"
+  }
+]

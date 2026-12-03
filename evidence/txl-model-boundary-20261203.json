@@ -1,0 +1,97 @@
+{
+  "coverage": "Frozen packet module-scoped LLVM results retained; repository rebuild proof is MSVC, not new coverage",
+  "review": {
+    "path": "evaluation/Txl.Kernel/evidence/independent-review.md",
+    "original_sha256": "20DB27031D2350EF87FC40F4B810083FBE153604DA9775422849DFF39957FF20",
+    "scope": "source-only; no execution"
+  },
+  "build": {
+    "scope": "private model-only ABI",
+    "flags": "/std:c11 /O2 /W4 /showIncludes /LD",
+    "facade_sha256": "dcf79ffcec44464cd203f44d744fd9e2f1a7d9e1f3e80b992de844179941f2aa",
+    "windows_only": true,
+    "dc_voltage_row_transform": "divide actual TXLibr2 row by checked finite positive native R*length, reject nonzero subnormal/nonfinite",
+    "compiler": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+    "owned": [
+      {
+        "path": "facade.c",
+        "sha256": "DCF79FFCEC44464CD203F44D744FD9E2F1A7D9E1F3E80B992DE844179941F2AA"
+      },
+      {
+        "path": "proof.c",
+        "sha256": "F9ACD5D23AF3BDFCACA2D06431FA14472E68B1A5DF3D6D506EA8C0B72C24D947"
+      },
+      {
+        "path": "txl_experiment.h",
+        "sha256": "67D8653E6EC52D9E4B2E1465F50524C8AF701B1F3750E0C3BAE1CB0F95887A2B"
+      }
+    ],
+    "model_hash_algorithm": "SHA256 UTF8 of LF-joined orderedfilename:lowerhexSHA256, no trailingnewline",
+    "production_proof_hooks": false,
+    "dll_sha256": "E06BD0D6D2B21514D410BDE67DA14B77288DE098F2C140380B2000612414E3EF",
+    "baseline_module_sha256": "BA4E503024E9413D43811332C5D08F361EE05B9022EF6835FDF5CCCE9A55DED1",
+    "model_sources_sha256": "866cf70e9ca4853397497e2a1be6abd4b5bf9b4c919348ddbe22b2d44dcb672b",
+    "version": "0x00010001",
+    "inputs": [
+      {
+        "path": "txlsetup.c",
+        "sha256": "110bcb4133a2e216d83a798615f0b7cb5f5f6b835fd3736457ba193f6cabea02"
+      },
+      {
+        "path": "txlload.c",
+        "sha256": "56f87979df088ac6a08e416a5c42dc6eaf1032a583a5ac9f86bcaf3c066f7522"
+      },
+      {
+        "path": "txldefs.h",
+        "sha256": "beed4a4003f1c1979b9428ab14344e41da3355065f3e0b8460e7252a34c89be1"
+      },
+      {
+        "path": "txlext.h",
+        "sha256": "13fb100e059d51dd38a14933e9dcff7152a4088493aa45fb00281ab50c879dfc"
+      }
+    ],
+    "native_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "proof_dll_sha256": "64BCCFFC040081E5F76E010F209A6A8B6F1524322080124A95D5E8B4FD3A2074"
+  },
+  "retained_setup_failures": [
+    "portable coverage parser failure before fix",
+    "guessed nonexistent baseline path refused before workload"
+  ],
+  "source_parent": "8e4159ed228b676dc1dd161ac2f004d35707f7ec",
+  "constitutive_observations": 540,
+  "promotion_process": {
+    "timeout": false,
+    "pid": 17868,
+    "seconds": 0.3938223,
+    "exit": 0
+  },
+  "checks": 9162,
+  "scope": "Repository model-only promotion; no public device and no new original agreement",
+  "corrected_tooling": "portable Measure-Coverage.ps1 lost LLVM assignment; restored parameter assignment; all4scripts parse; C/header/proof content unchanged except canonical line endings",
+  "limitations": [
+    "Windows model-only; no Rust/frontend admission",
+    "No original deck gain or speed measurement",
+    "6nodes/3lines/1024samples; native zero-current drift and CKTdelta observation limit retained",
+    "No general fuzz campaign;2manual faults separately recorded; no automated score"
+  ],
+  "cohort": {
+    "new_agreeing": 0,
+    "total": 50,
+    "agreeing": 23,
+    "executing": 32
+  },
+  "build_command": "evaluation/Txl.Kernel/Build.ps1 -SourceCheckout <pinned-ngspice> -HostCheckout <repo> -ProofInputs evaluation/Txl.Kernel/fixtures -BaselineModule <preserved ABI1.0 DLL> -Output <fresh E>/build -Run",
+  "raw": "E:\\Artifacts\\Spice-txl-promoted-20261203T015231Z",
+  "requirements": {
+    "report": "E:\\Artifacts\\Spice-txl-promoted-20261203T015231Z\\strictdoc.json",
+    "parents": 487,
+    "ids": 831,
+    "documents": 199,
+    "status": "passed"
+  },
+  "engineering": {
+    "sphinx": "9.1",
+    "status": "passed",
+    "path": "E:/Artifacts/Spice-txl-promoted-20261203T015231Z/engineering/verification.json"
+  }
+}

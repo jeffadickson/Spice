@@ -65,3 +65,24 @@ The evaluation/SpiceSharp.Bsim4Reuse project references SpiceSharp3.2.3 and Spic
   BSIM4 ownership implementation and standalone headers. This is a model-only
   DC evaluation, with no foreign Newton/integration/sparse solver linked.
   Retain generated NGSPICE-COPYING.txt and original headers with redistribution.
+
+## Grounded TXL model-only evaluation
+
+- Repository: `evaluation/Txl.Kernel`, owned boundary, test and build helpers.
+- Build-time model source: ngspice commit
+  `e8285746c73a8229cf922487c8ccfcf6bea61bce`,
+  `src/spicelib/devices/txl/{txlsetup.c,txlload.c,txldefs.h,txlext.h}`.
+- Authors/notices: Regents of the University of California (1992), Charles Hough,
+  and ngspice contributors; pinned file notices and Modified BSD root COPYING.
+  Source: https://github.com/ngspice/ngspice/tree/e8285746c73a8229cf922487c8ccfcf6bea61bce/src/spicelib/devices/txl
+- No vendor source or binaries are copied into Git. Build scripts preserve native
+  headers/notices and copy root COPYING into generated E: outputs. Redistribution
+  must retain those notices and `NGSPICE-COPYING.txt`.
+- Changes: owned serialized arena, checked ABI/topology/clock/resource boundary,
+  explicit DC voltage-row normalization, atomic COO/RHS publication and separate
+  fault-hook proof build. Native constitutive equations are included unchanged;
+  no foreign circuit parser, integration controller, Newton or linear solver.
+- Fixtures and observation readers are project-authored; retained numerical
+  headers come from those fixtures and the pinned native oracle. Restricted
+  RSpice source is inspected only and is not copied into this packet.
+- Model-only tests do not establish original-deck agreement or public support.

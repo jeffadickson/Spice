@@ -1,0 +1,95 @@
+{
+  "scope": "samefixture reporting-precision causal discriminator, no original qualification",
+  "native_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "physical_cards_and_tran_same": true,
+  "reporting_only": "setnumdgt17/wr_singlescale/wr_vecnames/wrdata after unchangedrun",
+  "raw_nondatetime_difference_count": 0,
+  "points": 226,
+  "required_columns": 7,
+  "replay": [
+    {
+      "residual_A": 8.975957425648917E-05,
+      "variant": "RAW15times/RAW15values",
+      "first_failure": 79,
+      "bound_A": 2.6138546732043186E-06
+    },
+    {
+      "max_residual_A": 6.245004513516506E-17,
+      "variant": "17digittimes/17digitvalues",
+      "constitutive_rows": 450
+    },
+    {
+      "max_residual_A": 6.591949208711867E-17,
+      "variant": "17digittimes/RAW15values",
+      "constitutive_rows": 450
+    },
+    {
+      "residual_A": 8.9759574256487E-05,
+      "variant": "RAW15times/17digitvalues",
+      "first_failure": 79,
+      "bound_A": 2.613854673204318E-06
+    }
+  ],
+  "clock_witness": [
+    {
+      "index": 78,
+      "raw15_bits": "3E15798EE2308C3A",
+      "raw15_s": 1.25E-09,
+      "full17_tick": 1249.0,
+      "full17_bits": "3E15798EE2308C39",
+      "full17_s": 1.2499999999999998E-09,
+      "raw15_tick": 1250.0
+    },
+    {
+      "index": 79,
+      "raw15_bits": "3E15D184E1B671CC",
+      "raw15_s": 1.27E-09,
+      "full17_tick": 1269.0,
+      "full17_bits": "3E15D184E1B671CB",
+      "full17_s": 1.2699999999999998E-09,
+      "raw15_tick": 1270.0
+    }
+  ],
+  "conclusion": "For this fixed fullhistory fixture, loss of time precision crosses nativeintegerps boundary and causes the mismatch; valueprecision loss alone does not. No model/tolerance/grid modification.",
+  "remaining_delta_gap": "Actual CKTdelta not exported. t-current minus t-previous cannot uniquely establish internaldelta universally. Observed17digitreplay success is finite evidence, not universalclockproof.",
+  "shared_api_inspection": "Pinned sharedspice.h320 GetSyncData receivesactualtime/CKTdelta pointer/olddelta/redostep/location; dctran1059/sharedspice2488 callback is sharedmodule-only, read-onlyobserver possible but notrun.",
+  "shared_dll_availability": "No matching sharedDLL in pinnedconsole-oracle directory; no broaderinstallsearch/build/interopattempt because17digit discriminator resolved fixture.",
+  "commands": [
+    "Run same native -b terminated.cir child30s with reporting-onlywrdata17",
+    "dotnet run --file Read-Terminated17.cs --artifacts-path reader17-build -- <dat> <header> <json>",
+    "Build-Proof.ps1 -SourceCheckout J:/dev/ngspice-ngspice -HostCheckout J:/dev/spnoise-1202 -Output <freshepoch> -Build -Run"
+  ],
+  "files": [
+    {
+      "sha256": "F4CA3B7BE35E8C2D9338E5378303067DE47CF33654A9505C03B1315BC8DE2AB8",
+      "path": "Read-Terminated17.cs"
+    },
+    {
+      "sha256": "A31A8DDFB490C402555BC5946CE75E24FBF517A88A7C8BA96218D8FA991582F9",
+      "path": "native-terminated17/terminated.cir"
+    },
+    {
+      "sha256": "1346F06F3409C01E8ED89FA1083CD92343D7C2F3BCA11B7E0F5E123E810E84A2",
+      "path": "native-terminated17/terminated17.dat"
+    },
+    {
+      "sha256": "045DFC5DEB3CBEEFA8CEABDE3DAC3CFB27D21EADD235FB619DEFF15032B452AA",
+      "path": "native-terminated17/terminated.raw"
+    },
+    {
+      "sha256": "BF849FEFA85587B5DBB121CE61E69D4EF4D721CC470E6F97654F0E98579CFE35",
+      "path": "terminated-history.full17.h"
+    },
+    {
+      "sha256": "EB812183871EDD7234A0204B97B364CF35812B4C191757013D79AAD8E4E59DD6",
+      "path": "terminated-history.high-time-low-values.h"
+    },
+    {
+      "sha256": "0F9B4B36E053B2561E1B2A760677382D2F3C88DF4EC3CEF2432D83BDDF79F641",
+      "path": "terminated-history.low-time-high-values.h"
+    }
+  ],
+  "children_active": 0,
+  "production_changes": 0,
+  "coverage": "No newcoveragefor17digithelper; prior LLVMmodelproofcoverage scope unchanged"
+}

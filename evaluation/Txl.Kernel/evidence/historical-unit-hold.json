@@ -1,0 +1,40 @@
+{
+  "state": "review_hold_unit_contract",
+  "module": "build-boundaries/code/spice_txl_experiment.dll",
+  "scope": "private C ABI, not production",
+  "checks": 7300,
+  "constitutive_observations": 540,
+  "transient_max_A": 6.245004513516506E-17,
+  "shared_max_A": 1.9081958235744878E-17,
+  "resource_ceiling": {
+    "lines": 3,
+    "nodes": 6,
+    "native_peak_requested_bytes": 8904,
+    "allocations": 78,
+    "samples": 1024
+  },
+  "boundary": "Native DC second branch equationV1-V2-RlengthI1 is volts, contrary to proposed allA header. RawTRANbranchrowsareA.",
+  "unaffected": "540 transient observations and failureatomicity tests",
+  "recommendation": "Normalize only DC voltage rows by finitepositive Rlength, explicitlydocument/prove units; or remove DC export",
+  "status": "No allA contract qualification until root review",
+  "children_active": 0,
+  "J_writes": 0,
+  "source": [
+    {
+      "path": "facade.c",
+      "sha256": "573B6FFFAE27E215835997BB00CEC19B965387112B37F294964E278D50CAB7FF"
+    },
+    {
+      "path": "proof.c",
+      "sha256": "4DF683CF2B5724DC7391C92C0A1EE9667072E6484E128BFB6BB093590FD55A17"
+    },
+    {
+      "path": "txl_experiment.h",
+      "sha256": "3926DA858F1E5BCC8A94FA77FFE7EF14B6AF4362FB6E9D9E8392F04827317949"
+    },
+    {
+      "path": "Build.ps1",
+      "sha256": "22E746870F3301DC641C695B3777F0329FDC0876C3FF93FC22B4D419B634B91E"
+    }
+  ]
+}

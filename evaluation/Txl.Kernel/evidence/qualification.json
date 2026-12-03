@@ -1,0 +1,197 @@
+{
+  "scope": "Private Windows model-only facade, no Rust/frontend admission or original gain",
+  "abi": "0x00010001",
+  "normal_release": {
+    "sha256": "73259004B425E5CA394B24C698FFF4EE7E158728F886FCCD8E0D51870B60A45E",
+    "proof_hooks_exported": false,
+    "dll": "E:/Artifacts/Spice-txl-private-facade-20261203T011824Z/build-frozen/code/spice_txl_experiment.dll"
+  },
+  "hook_dll": {
+    "sha256": "C9ED62A1E04E497C5A8A6D81C399E588C67AF3B482BFDA160EAD290E529BF2FD",
+    "proof_hooks_exported": true,
+    "dll": "E:/Artifacts/Spice-txl-private-facade-20261203T011824Z/build-frozen/code/spice_txl_proof.dll"
+  },
+  "source_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+  "model_sources_sha256": "866cf70e9ca4853397497e2a1be6abd4b5bf9b4c919348ddbe22b2d44dcb672b",
+  "facade_sha256": "dcf79ffcec44464cd203f44d744fd9e2f1a7d9e1f3e80b992de844179941f2aa",
+  "checks": 9162,
+  "constitutive_observations": 540,
+  "terminated_max_residual_A": 6.245004513516506E-17,
+  "shared_max_residual_A": 1.9081958235744878E-17,
+  "transient_bitwise": "All225terminated and15shared prefixes: completeCOO/RHS identical production/hook and historicalABI1.0",
+  "dc_units": "Only nativeTXLibr2 voltage equation divided by checked positive finite Rlength; reciprocal preflight and nonzero subnormal/nonfinite rejection; TRAN untouched",
+  "dc_Rlength_witnesses": [
+    0.1992,
+    199.2,
+    1.992E+82
+  ],
+  "row_roles": "node physical KCL A vs line constitutive endpoint A; units alone do not imply TR averaging",
+  "resources": {
+    "maximum_nodes": 6,
+    "scope": "experimental catalogue; original adaptive history counts not yet known",
+    "maximum_COO_entries": 42,
+    "ceiling_native_peak_requested_bytes": 8904,
+    "maximum_lines": 3,
+    "ceiling_test_allocations": 78,
+    "retained_native_bytes": 0,
+    "maximum_unknowns": 12,
+    "maximum_samples": 1024
+  },
+  "coverage": [
+    {
+      "scope": "production",
+      "lines": {
+        "count": 449,
+        "covered": 265,
+        "percent": 59.02004454342984
+      },
+      "file": "facade.c",
+      "branches": {
+        "count": 348,
+        "covered": 178,
+        "notcovered": 170,
+        "percent": 51.14942528735632
+      }
+    },
+    {
+      "scope": "production",
+      "lines": {
+        "count": 480,
+        "covered": 320,
+        "percent": 66.66666666666666
+      },
+      "file": "txlload.c",
+      "branches": {
+        "count": 102,
+        "covered": 73,
+        "notcovered": 29,
+        "percent": 71.56862745098039
+      }
+    },
+    {
+      "scope": "production",
+      "lines": {
+        "count": 687,
+        "covered": 515,
+        "percent": 74.96360989810772
+      },
+      "file": "txlsetup.c",
+      "branches": {
+        "count": 198,
+        "covered": 120,
+        "notcovered": 78,
+        "percent": 60.60606060606061
+      }
+    },
+    {
+      "scope": "proof-hook",
+      "lines": {
+        "count": 486,
+        "covered": 409,
+        "percent": 84.15637860082305
+      },
+      "file": "facade.c",
+      "branches": {
+        "count": 368,
+        "covered": 267,
+        "notcovered": 101,
+        "percent": 72.55434782608695
+      }
+    },
+    {
+      "scope": "proof-hook",
+      "lines": {
+        "count": 480,
+        "covered": 353,
+        "percent": 73.54166666666667
+      },
+      "file": "txlload.c",
+      "branches": {
+        "count": 102,
+        "covered": 79,
+        "notcovered": 23,
+        "percent": 77.45098039215686
+      }
+    },
+    {
+      "scope": "proof-hook",
+      "lines": {
+        "count": 687,
+        "covered": 517,
+        "percent": 75.254730713246
+      },
+      "file": "txlsetup.c",
+      "branches": {
+        "count": 198,
+        "covered": 122,
+        "notcovered": 76,
+        "percent": 61.61616161616161
+      }
+    }
+  ],
+  "coverage_method": "LLVM23.1.6 separate instrumented Clang/O2 build; raw profiles separated by module. Merged common function counters are NOT production attribution. Not MSVC binary coverage.",
+  "manual_faults": {
+    "automated_mutation_score": false,
+    "end": "2026-12-03T01:39:04.4938313Z",
+    "caught": 2,
+    "selected": 2,
+    "both_canonical_leases_reprobed_free": true,
+    "start": "2026-12-03T01:38:24.7907037Z",
+    "source_changes": "bypassDCnormalization and reverseTRANportcoefficientsign",
+    "lease_runner": 29020
+  },
+  "tools": [
+    {
+      "file_version": "19.44.35229.0",
+      "path": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\cl.exe",
+      "sha256": "FE251EF50A1545B1B0835EE17B1E785459712B38D79E45B5C1D3D28970A36619"
+    },
+    {
+      "file_version": "14.44.35229.0",
+      "path": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.44.35207\\bin\\HostX64\\x64\\link.exe",
+      "sha256": "A364AF801A8539E4324D9489313DBF001D959128451FC99A27B24676BBAC058F"
+    },
+    {
+      "file_version": "23.1.6",
+      "path": "C:\\Program Files\\LLVM\\bin\\clang-cl.exe",
+      "sha256": "C82D53B1106753A43C0202DE3F8B44D64B3C1A8FC1865AEC36F3267BFF596272"
+    },
+    {
+      "file_version": "0",
+      "path": "C:\\Program Files\\LLVM\\bin\\llvm-profdata.exe",
+      "sha256": "255A9F3E49F9450136F98CE8A800B5E5B2FCCC397B18A40B114AC351160423DF"
+    },
+    {
+      "file_version": "0",
+      "path": "C:\\Program Files\\LLVM\\bin\\llvm-cov.exe",
+      "sha256": "1885F403EF2A141787ECD7A4187D02C68B6924D7133BE5AE91CD3318D0C86B16"
+    },
+    {
+      "file_version": "23.1.6",
+      "path": "C:\\Program Files\\LLVM\\bin\\clang-format.exe",
+      "sha256": "13E7DF4245F195BFF26610A4F99A141B68B38B67E15691373433F194F13CE39E"
+    }
+  ],
+  "header_census": {
+    "count": 238,
+    "license": "PinnedTXL/ngspice selected files covered by ModifiedBSD/perfileRegentsnotices. MSVC/UCRT headers separatelyinstalled, not redistributed. No vendor source/binary in packet.",
+    "path": "E:/Artifacts/Spice-txl-private-facade-20261203T011824Z/header-census-frozen.json",
+    "sha256": "16BB7064B1DF46554339CD73E33B4F55460E4A37B34B8DC9D8E8DA6D84C33E17"
+  },
+  "limits": [
+    "Known native5V equilibrium drift retained, not repaired or physically validated",
+    "NativeRAW15 clockserialization failure retained;17digit time-only discriminator passes; internalCKTdelta unobserved",
+    "G0/RLC bounded domain; R/L5e5..1.6e10, L>=1e-12; nativeLclamp region rejected",
+    "Windows-only; safeRustowner, originaldecks and hardwareIntel not yet integrated/qualified",
+    "No broad fuzz/property campaign or managedhelpercoverage",
+    "Selected manualfaults only, no global mutation score",
+    "No machineRAMcaps; proofchild30s treecleanup; allchildren exited"
+  ],
+  "source_failures": [
+    "missinglocalCKTcircuit declaration compile-only",
+    "Windows small macro collision compile-only",
+    "ABI1.0 rawDC Vrow contract hold retained then corrected"
+  ],
+  "production_J_writes": 0,
+  "children_active": 0
+}
