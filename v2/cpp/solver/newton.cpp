@@ -362,7 +362,7 @@ Diagnostic solve_newton(
                 const double sc_next = std::min(1.0, sc + dsc);
                 plan.set_source_scale(sc_next);
                 std::vector<double> xc = xs;
-                const std::uint32_t it_before = out_report.iterations;
+                const std::size_t it_before = out_report.iterations;
                 if (run_newton_stage(plan, linear_solver, problem, opts, gmin_assist, xc, scratch, out_report).ok()) {
                     xs = std::move(xc);
                     sc = sc_next;
