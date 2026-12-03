@@ -1,0 +1,46 @@
+{
+  "scope": "Parent promotion checks before code commit and clean frozen50 recount",
+  "verified_utc": "2026-12-03T05:17:31.6532303+00:00",
+  "source_base": "f12dfaf6c4aa2f456e6319ad4592f4b67953066a",
+  "source_manifest_sha256": "cf6a5caece558f1c2f72e2aa27d7da6634ea79d48561e18c522cbb26c04eba30",
+  "promoted_files": 39,
+  "exact_promoted_file_hash_matches": 39,
+  "engine": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\engine\\circuit-simulator.exe",
+  "engine_sha256": "2d1075eff3455ec0f97e6800131c0eba840194b255890eacf10b527058390d88",
+  "build_manifest": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\engine\\build-manifest.json",
+  "tests": {
+    "core_focused_pass": 16,
+    "intel_routine_pass": 16,
+    "client_contract_pass": 27,
+    "frontend_focused_pass": 77,
+    "failed": 0,
+    "skipped": 0
+  },
+  "intel_probe": {
+    "device": "Intel(R) UHD Graphics 630",
+    "cases": 6,
+    "raw": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\Spice-parallel-Intel-e205e25199b7447d8aedd97ff974fdfb\\intel-opencl.json",
+    "sha256": "51bf41e994c491bc4ec10419f8677284d5d55cdb095fe8ed31fec1b1eb8baea3"
+  },
+  "strictdoc": {
+    "documents": 201,
+    "ids": 838,
+    "resolved_parents": 494,
+    "report": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\requirements-parent.json"
+  },
+  "sphinx": {
+    "tool": "9.1.0",
+    "status": "built_with_warnings_as_errors",
+    "xml_members": 715,
+    "report": "E:\\Artifacts\\Spice-bug986-promotion-20261203T045236Z\\engineering\\verification.json"
+  },
+  "coverage": "Separate private-source exact-source coverage scopes in paired evidence; no cross-report sums or native kernel coverage claim",
+  "confirmed_cohort_agreeing_before_recount": 23,
+  "cohort_total": 50,
+  "raw_root": "E:/Artifacts/Spice-bug986-promotion-20261203T045236Z",
+  "limitations": [
+    "Clean full50 recount still pending; no new whole-cohort gain claimed here.",
+    "Output derivative and energy remain NotChecked; no full Xyce controller conformance.",
+    "Private candidate mutation and coverage scopes remain separate from parent targeted reruns."
+  ]
+}

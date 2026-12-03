@@ -1,0 +1,38 @@
+[DOCUMENT]
+TITLE: Bounded Xyce linear iteration-control import
+
+[REQUIREMENT]
+UID: TIMEINT-ITERATION-001
+TITLE: Explicit LTE-disabled linear iteration policy
+STATUS: Draft
+STATEMENT: >>>
+The configured API shall represent the bounded Xyce7.10 ERROPTION=1 specialization explicitly. Only OP-initialized independent-source linear R/C circuits qualify. Local truncation error shall not decide acceptance. Zero Newton iterations select a twofold accepted-step proposal, subject to unchanged authored work/step bounds, source events and ten-step breakpoint-interval ceilings. Actual representable intervals shall respect the proposal and cap, without the legacy stop-scaled event horizon. A non-DCOP restart shall also not exceed the preceding clipped actual step. LTE validity shall be explicitly reported as unevaluated rather than a computed zero. Other numerical model profiles, explicit accepted grids and conflicting adaptive or fixed-step policies shall refuse atomically. Physical equation checks remain required.
+<<<
+COMMENT: >>>
+Primary behavioral specification: Xyce Release-7.10.0 N_TIA_OneStep.C completeStep (inclusive NLmin3), N_TIA_StepErrorControl.C updateStopTime/updateMaxTimeStep, N_TIA_TIAParams.C defaults. GPL source is research only; no code reuse. This is not complete Xyce controller or integration-method conformance. Raw and commands: E:/Artifacts/Spice-bug986-20261203T030745Z. Draft pending execution, coverage, mutation and review.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: FRONTEND-TIMEINT-001
+
+[REQUIREMENT]
+UID: TIMEINT-BREAKPOINT-001
+TITLE: Generated authored event-list boundary
+STATUS: Draft
+STATEMENT: >>>
+A complete generated TIMEINT BREAKPOINTS comma list shall be evaluated once in the root parameter environment as finite ordered seconds. Unknown, duplicate, malformed, non-increasing, oversized or after-stop values shall refuse without publishing operations. Authored integration events shall combine with, and not replace, source events or explicit output-time reporting schedules. Exact event coordinates shall be retained.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: FRONTEND-TIMEINT-001
+
+[REQUIREMENT]
+UID: TIMEINT-COMPAT-001
+TITLE: Honest original and dialect qualification
+STATUS: Draft
+STATEMENT: >>>
+Original BUG986 verification shall preserve its physical cards, analyses and numerical controls and compare all mapped signals at predeclared bounds. Default ngspice source-waveform import and explicit Xyce710 EXP semantics shall remain distinct. An authored-case pass, reference-grid diagnostic or execution with numerical differences shall not count as an agreeing original. Existing requests without the optional policy shall retain their prior controller behavior.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: FRONTEND-TIMEINT-001

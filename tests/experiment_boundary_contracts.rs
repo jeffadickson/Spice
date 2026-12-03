@@ -12,7 +12,7 @@ fn assertion(id:impl Into<String>,low:f64,high:f64)->AssertionSpec {
     AssertionSpec{id:id.into(),measurement:"m0".into(),unit:"V".into(),low,high}
 }
 fn data(points:&[(f64,f64)])->Manifest {
-    Manifest{consistency:AuditReport{checks:vec![]},diagnostics:vec![],schema_version:"1",
+    Manifest{observations:None,consistency:AuditReport{checks:vec![]},diagnostics:vec![],schema_version:"1",
         case_id:"synthetic-measurement-fixture".into(),status:"synthetic_fixture",complete:false,
         backend:BackendCapabilities{id:"no_solver",placement:"fixture",max_unknowns:1,
             sparse:false,gpu:false,complex:false,prepared_real:false,provider_version:"none"},

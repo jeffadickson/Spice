@@ -23,7 +23,10 @@ void Constrain(JsonNode node)
             obj["additionalProperties"]=false;
             foreach(var(key,value) in properties.ToArray())
             {
+                if(key=="iteration_control"){properties[key]=new JsonObject{["type"]="string",["enum"]=new JsonArray("xyce710_linear")};continue;}
                 if(value is not JsonObject field)continue;
+                if(key=="breakpoints_s"){field["maxItems"]=1024;if(field["items"] is JsonObject point)point["minimum"]=0;}
+                if(key=="observation_times_s"){field["minItems"]=1;field["maxItems"]=100000;if(field["items"] is JsonObject time)time["minimum"]=0;}
                 if(key is not ("experiment" or "initial_state" or "adaptive" or "breakdown"))field["not"]=JsonNode.Parse("{\"type\":\"null\"}");
                 if(key=="knee_volts")field["exclusiveMinimum"]=0;
                 if(key=="current_scale"){field["exclusiveMinimum"]=0;field["maximum"]=1;}
@@ -76,6 +79,11 @@ void Relocate(JsonNode node)
             properties["coefficient"]!["minimum"]=-1;properties["coefficient"]!["maximum"]=1;
             properties["p"]!["const"]=0;properties["n"]!["const"]=0;
             foreach(var name in new[]{"first","second"}){properties[name]!["minLength"]=1;properties[name]!["maxLength"]=256;}
+        }
+        if(obj["properties"] is JsonObject policy && policy.ContainsKey("growth_factor") && policy.ContainsKey("lte_evaluated")) {
+            policy["policy"]=new JsonObject{["type"]="string",["const"]="xyce710_linear"};
+            policy["lte_evaluated"]=new JsonObject{["type"]="boolean",["const"]=false};
+            if(obj["required"] is JsonArray fields)foreach(var name in new[]{"lte_evaluated","restart_rule"})if(!fields.Any(n=>n?.GetValue<string>()==name))fields.Add(name);
         }
         if(obj["$ref"] is JsonValue value&&value.TryGetValue<string>(out var reference)&&reference.StartsWith('#'))obj["$ref"]="#/oneOf/0"+reference[1..];
         foreach(var child in obj.ToArray())if(child.Value is not null)Relocate(child.Value);

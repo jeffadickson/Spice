@@ -177,9 +177,7 @@ internal sealed class DeclarationExtraction
         var directTemperature=LiteralTemperatureOption(optionCard,directiveParameters);
         // TIMEINT is a dialect namespace, not an ignored physical option.
         // Retain only whole known cards; unknown companions must not disappear.
-        var timeint = optionCard && directiveParameters[0].value()?.identifier()?.GetText().Equals("timeint",StringComparison.OrdinalIgnoreCase)==true
-            && directiveParameters.Length>1
-            && directiveParameters.Skip(1).All(p=>p.assignment()?.referenceName()?.GetText().ToLowerInvariant() is "abstol" or "reltol" or "delmax" or "conststep" or "method");
+        var timeint = optionCard ? TimeintOptionExtraction.Extract(directiveParameters,Capture) : null;
         var nonlinTransient=optionCard && directiveParameters[0].value()?.GetText().ToLowerInvariant() is "nonlin-tran" or "nonlin-transient"
             && directiveParameters.Length>1 && directiveParameters.Skip(1).All(p=>p.assignment()!=null);
         // Admit the whole option card only when every companion has defined semantics.
@@ -220,7 +218,8 @@ internal sealed class DeclarationExtraction
                 && directiveParameters[0].value()?.identifier()?.GetText().Equals("device",StringComparison.OrdinalIgnoreCase)==true
                 && directiveParameters[1].assignment()?.referenceName()?.GetText().Equals("newexcessphase",StringComparison.OrdinalIgnoreCase)==true
                 && directiveParameters[1].assignment()?.value()?.GetText() is "0" or "1",
-            TimeintOptions = timeint ? directiveParameters.Skip(1).Select(p=>Parameter(p.assignment())).ToImmutableArray() : [],
+            TimeintOptions = timeint?.Options.Select(Parameter).ToImmutableArray() ?? [],
+            TimeintBreakpoints = timeint?.Breakpoints ?? [],
             OutputTimePoints=optionCard?OutputTimePointExtraction.Extract(directiveParameters,Capture):[],
             NonlinTransientOptions=nonlinTransient ? directiveParameters.Skip(1).Select(p=>Parameter(p.assignment())).ToImmutableArray() : [],
             LinearSolverPreference = optionCard && directiveParameters.Length==2

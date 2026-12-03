@@ -58,3 +58,7 @@ pub mod mutual_inductance;
 
 /// Resistor-only independent thermal/flicker noise analysis.
 pub mod noise;
+
+mod linear_iteration;
+
+pub mod observation;

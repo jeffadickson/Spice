@@ -40,6 +40,7 @@ The five paired benchmark cases are a separate, much smaller scope.
 - Bounded resistor thermal/flicker noise with explicit geometry, multiplicity and temperature, ASD spectra, integrated RMS and paired control plots: [profile and JSON example](docs/resistor-noise.md).
 - A bounded Shockley diode with damped Newton DC, DC-biased small-signal AC and qualified backward-Euler nonlinear transient paths; broader nonlinear methods remain unsupported.
 - Configured consistent initial states, PWL/sine source overrides, source corners, optional adaptive step doubling, accepted-sample observers and integration statistics.
+- Separate output-only grounded-RC algebraic observations and bounded TIMEINT iteration control: [contract, example and limits](docs/rc-output-observations.md).
 - Optional bounded linear accepted-time replay for qualification: [RC wire example](examples/rc-accepted-grid.json), [reference-grid assessment](docs/rc-rlc-transient-results.md). This isolates integration physics from adaptive timing; it does not replace or qualify ordinary free-running control.
 - Explicit positive G-source multiplicity and affine CUR aliases: [DC/AC/transient example](examples/controlled-current-multiplier.cir), [five-original assessment](docs/controlled-current-sources-results.md).
 - Unit-aware measurement/assertion results, DC power diagnostics and bounded sequential campaigns with separate case outcomes.

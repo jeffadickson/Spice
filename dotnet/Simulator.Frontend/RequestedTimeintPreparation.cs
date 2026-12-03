@@ -10,6 +10,8 @@ internal static class RequestedTimeintPreparation
         ImmutableHashSet<int> Handled,BridgeDiagnostic? Error)
     {
         internal bool InactiveMethod {get;init;}
+        internal int? ErrorOption {get;init;}
+        internal ImmutableArray<double> Breakpoints {get;init;} = [];
     }
     internal static Settings Prepare(DeclarationCatalog catalog,bool transientOnly,bool hasLegacyAbstol,double temperatureCelsius,bool hasTransient)
     {
@@ -45,14 +47,24 @@ internal static class RequestedTimeintPreparation
                 if(method==null)return Fail("unsupported_timeint_method",item.Range);
                 continue;
             }
+            if(name.Equals("breakpoints",StringComparison.OrdinalIgnoreCase))continue;
             var evaluated=ParameterEvaluator.EvaluateValue(catalog,environment,item.Value);
-            if(evaluated.Value is not {} value||!double.IsFinite(value)||value<=0
+            if(evaluated.Value is not {} value||!double.IsFinite(value)||(name.Equals("erroption",StringComparison.OrdinalIgnoreCase)?value is not (0 or 1):value<=0)
                 ||name.Equals("conststep",StringComparison.OrdinalIgnoreCase)&&value!=1)
                 return Fail("invalid_timeint_option",item.Range);
             values.Add(name,value);
         }
         double? Get(string key)=>values.TryGetValue(key,out var value)?value:null;
+        if(Get("erroption")==1 && values.ContainsKey("conststep"))return Fail("conflicting_timeint_controllers",cards[0].Range);
+        var points=ImmutableArray.CreateBuilder<double>();
+        foreach(var point in cards.SelectMany(c=>c.TimeintBreakpoints))
+        {
+            var evaluated=ParameterEvaluator.EvaluateValue(catalog,environment,point);
+            if(points.Count>=1024||evaluated.Value is not {} value||!double.IsFinite(value)||value<0||points.Count>0&&value<=points[^1])
+                return Fail("invalid_timeint_breakpoints",point.Range);
+            points.Add(value);
+        }
         return new(Get("abstol"),Get("reltol"),Get("delmax"),values.ContainsKey("conststep"),inactive?null:method,
-            cards.Select(c=>c.Range.Start).ToImmutableHashSet(),null){InactiveMethod=inactive};
+            cards.Select(c=>c.Range.Start).ToImmutableHashSet(),null){InactiveMethod=inactive,ErrorOption=Get("erroption") is {} errorOption?(int)errorOption:null,Breakpoints=points.ToImmutable()};
     }
 }

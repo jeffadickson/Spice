@@ -355,6 +355,69 @@
               ],
               "default": null
             },
+            "time_control": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "iteration_policy": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "policy": {
+                  "type": "string",
+                  "const": "xyce710_linear"
+                },
+                "nonlinear_iterations_per_step": {
+                  "type": "integer"
+                },
+                "growth_factor": {
+                  "type": "number"
+                },
+                "minimum_steps_between_breakpoints": {
+                  "type": "integer"
+                },
+                "initial_span_factor": {
+                  "type": "number"
+                },
+                "restart_saved_step_factor": {
+                  "type": "number"
+                },
+                "minimum_step_policy": {
+                  "type": "string"
+                },
+                "lte_evaluated": {
+                  "type": "boolean",
+                  "const": false
+                },
+                "restart_rule": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "policy",
+                "nonlinear_iterations_per_step",
+                "growth_factor",
+                "minimum_steps_between_breakpoints",
+                "initial_span_factor",
+                "restart_saved_step_factor",
+                "minimum_step_policy",
+                "lte_evaluated",
+                "restart_rule"
+              ]
+            },
+            "line_absolute_recoveries": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
             "effective_voltage_absolute_tolerance": {
               "type": [
                 "number",
@@ -364,6 +427,18 @@
             "memoryless_interpolation_control": {
               "type": [
                 "boolean",
+                "null"
+              ]
+            },
+            "linear_rc_interpolation_control": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "linear_rc_absolute_recoveries": {
+              "type": [
+                "integer",
                 "null"
               ]
             },
@@ -602,6 +677,162 @@
             ]
           },
           "default": null
+        },
+        "noise": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "samples": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "frequency_hz": {
+                    "type": "number"
+                  },
+                  "output_density": {
+                    "type": "number"
+                  },
+                  "input_density": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "frequency_hz",
+                  "output_density",
+                  "input_density"
+                ]
+              }
+            },
+            "output_total": {
+              "type": "number"
+            },
+            "input_total": {
+              "type": "number"
+            },
+            "output_unit": {
+              "type": "string"
+            },
+            "input_unit": {
+              "type": "string"
+            },
+            "representation": {
+              "type": "string"
+            },
+            "bias": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "complex_solves": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "samples",
+            "output_total",
+            "input_total",
+            "output_unit",
+            "input_unit",
+            "representation",
+            "bias",
+            "complex_solves"
+          ]
+        },
+        "observations": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "samples": {
+              "type": "array",
+              "items": {
+                "$ref": "#/oneOf/0/properties/samples/items"
+              }
+            },
+            "info": {
+              "type": "object",
+              "properties": {
+                "profile": {
+                  "type": "string"
+                },
+                "audit_scope": {
+                  "type": "string"
+                },
+                "storage_interpolation": {
+                  "type": "string"
+                },
+                "backend_id": {
+                  "type": "string"
+                },
+                "storage_nodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "query_count": {
+                  "type": "integer"
+                },
+                "endpoint_reuses": {
+                  "type": "integer"
+                },
+                "reconstructed_samples": {
+                  "type": "integer"
+                },
+                "linear_solves": {
+                  "type": "integer"
+                },
+                "physical_request_sha256": {
+                  "type": "string"
+                },
+                "query_times_sha256": {
+                  "type": "string"
+                },
+                "accepted_public_trajectory_sha256": {
+                  "type": "string"
+                },
+                "accepted_full_trajectory_sha256": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "profile",
+                "audit_scope",
+                "storage_interpolation",
+                "backend_id",
+                "storage_nodes",
+                "query_count",
+                "endpoint_reuses",
+                "reconstructed_samples",
+                "linear_solves",
+                "physical_request_sha256",
+                "query_times_sha256",
+                "accepted_public_trajectory_sha256",
+                "accepted_full_trajectory_sha256"
+              ]
+            },
+            "consistency": {
+              "type": "object",
+              "properties": {
+                "checks": {
+                  "$ref": "#/oneOf/0/properties/consistency/properties/checks"
+                }
+              },
+              "required": [
+                "checks"
+              ]
+            }
+          },
+          "required": [
+            "samples",
+            "info",
+            "consistency"
+          ]
         }
       },
       "required": [

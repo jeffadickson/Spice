@@ -55,6 +55,8 @@ public sealed record SimulationResponse(string SchemaVersion, string Status, boo
                 previous=sample.FrequencyHz;
             }
         }
+        IterationPolicyValidation.Validate(manifest,Payload);
+        ObservationProvenance.Validate(manifest,Payload);
         return manifest;
     }
     /// <summary>True only for a successful, complete envelope; physical accuracy requires separate evidence.</summary>

@@ -425,6 +425,15 @@ public static partial class RequestedAnalysis
       if(!timeint.Fixed)options=RequestedSourceResolution.Prepare(options,transientRequest.Circuit);
       if(timeint.Fixed)options=options with{Adaptive=null};
       if(!outputPoints.Times.IsEmpty)options=options with{BreakpointsS=outputPoints.Times.ToArray()};
+      if(timeint.Breakpoints.Any(t=>t>options.StopS))throw new PreparationFailure("timeint_breakpoint_after_stop",card.Range);
+      if(!timeint.Breakpoints.IsEmpty)options=options with{BreakpointsS=(options.BreakpointsS??[]).Concat(timeint.Breakpoints).Distinct().Order().ToArray()};
+      if(timeint.ErrorOption==1)
+      {
+       if(usesUic||options.InitialState!=null||options.InitialNewton!=null||transientRequest.Circuit.Elements.Any(e=>e is not (Resistor or Capacitor or Voltage or Current))
+          ||(options.Sources??[]).Any(s=>s.Waveform is not Constant && s.Waveform is not Exponential{RiseDelayS:>0,FallDelayS:>0}))
+        throw new PreparationFailure("unsupported_timeint_iteration_profile",card.Range);
+       options=options with{Adaptive=null,IterationControl=Simulator.Client.IterationControl.Xyce710Linear,LinearTrapezoidalRestarts=true};
+      }
       requests.Add(transientRequest with{Analysis=new TransientConfigured(options)});break;
      default:throw new PreparationFailure("unsupported_requested_analysis:"+card.Kind,card.Range);
     }

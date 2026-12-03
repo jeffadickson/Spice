@@ -8,6 +8,7 @@ use crate::{
     transient::Sample,
 };
 use serde::{Deserialize, Serialize};
+pub use crate::linear_iteration::{IterationControl,IterationControlReport};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Method {
@@ -49,6 +50,12 @@ pub struct TransientConfig {
     pub sources: Vec<SourceOverride>,
     #[serde(default)]
     pub adaptive: Option<AdaptiveOptions>,
+    /// Explicit LTE-disabled zero-Newton RC step proposal policy.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub iteration_control: Option<IterationControl>,
+    /// Output-only API query times; never integrated or used by step control.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub observation_times_s: Option<Vec<f64>>,
     /// Explicit accepted times, including zero and stop. Linear replay only;
     /// mutually exclusive with adaptive control. No interpolation or extra
     /// source-corner steps may silently change this caller-owned sequence.
@@ -82,6 +89,8 @@ impl Default for TransientConfig {
             raw_residual_inf_tolerance: None,
             sources: Vec::new(),
             adaptive: None,
+            iteration_control: None,
+            observation_times_s: None,
             accepted_times_s: None,
             breakpoints_s: Vec::new(),
             linear_trapezoidal_restarts: false,
@@ -91,6 +100,7 @@ impl Default for TransientConfig {
 }
 impl TransientConfig {
     pub fn validate(&self) -> SimResult<()> {
+        if self.iteration_control.is_some()&&(self.adaptive.is_some()||self.accepted_times_s.is_some()){return Err(SimError::invalid("iteration control conflicts with adaptive or explicit accepted grid"));}
         if let Some(bound)=self.raw_residual_inf_tolerance {positive(bound,"raw_residual_inf_tolerance")?;}
         positive(self.stop_s, "stop_s")?;
         positive(self.max_step_s, "max_step_s")?;
@@ -153,6 +163,9 @@ pub struct IntegrationReport {
     pub method: Method,
     /// Explicit-grid physics replay is distinct from adaptive qualification.
     pub time_control: &'static str,
+    /// Effective constants for the separately qualified no-LTE linear profile.
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub iteration_policy: Option<IterationControlReport>,
     /// Accepted trapezoidal subintervals restarted with BE after
     /// startup or a source corner, including adaptive half steps. Endpoints permit independent
     /// audits and current reconstruction to use the actual method. Linear
@@ -264,6 +277,7 @@ pub fn run_observed(
 ) -> SimResult<ConfiguredResult> {
     let has_lines=crate::ltra_history::History::present(plan); if has_lines {plan.require_dynamic_native_models()?;if options.initial_state.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"LTRA requires actual operating-point history; explicit distributed state unavailable"));}} else {plan.require_transient_models()?;}
     options.validate()?;
+    if options.observation_times_s.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"output observations require the public API adapter"));}
     if !plan.behaviors.is_empty() && (!plan.memoryless_behavioral_profile()
         || options.method!=Method::BackwardEuler || options.initial_state.is_some()
         || options.initial_newton.is_some_and(|p|p.continuation.is_some()||p.gmin_continuation.is_some())) {
@@ -291,6 +305,7 @@ pub fn run_observed(
             "initial_newton requires nonlinear transient initialization",
         ));
     }
+    if options.iteration_control.is_some(){crate::linear_iteration::validate(plan,options)?;}
     let sources = BoundSources::new(plan, &options.sources)?;
     if let Some(times) = &options.accepted_times_s {
         for pair in times.windows(2) {
@@ -407,7 +422,11 @@ pub fn run_observed(
             (options.max_step_s*a.relative.sqrt()).clamp(a.min_step_s,options.max_step_s))
             .unwrap_or(options.max_step_s)
     } else {options.max_step_s};
+    let mut iteration_cap=options.max_step_s;
+    let mut initial_step=initial_step;
+    if options.iteration_control.is_some(){let span=crate::linear_iteration::span(options,&sources,0.)?;iteration_cap=crate::linear_iteration::positive((span/10.).min(options.max_step_s))?;initial_step=crate::linear_iteration::positive((0.005*span).min(iteration_cap))?;}
     let (mut time, mut proposed) = (0., initial_step);
+    let mut iteration_saved=initial_step;
     let mut fixed_index = 1usize;
     let (mut steps, mut rejected, mut attempts) = (0, 0, 0);
     let mut max_error = 0_f64;
@@ -448,6 +467,8 @@ pub fn run_observed(
         // Snap only endpoint roundoff before source clipping, never skip a source corner.
         let candidate = if let Some(times) = &options.accepted_times_s {
             times[steps+1]
+        } else if options.iteration_control.is_some(){
+            crate::linear_iteration::endpoint(time,proposed,iteration_cap,options.stop_s)?
         } else if options.adaptive.is_none() {
             // A physical source corner can differ by an ULP from n*h. Do not
             // create a near-zero interval just to visit that reporting grid.
@@ -465,7 +486,7 @@ pub fn run_observed(
         let exact_grid=options.accepted_times_s.is_some();
         let mut next=candidate.min(options.stop_s);
         if let Some(history)=&line_history {next=history.cap_endpoint(next,exact_grid)?;}
-        let endpoint_roundoff=32.*f64::EPSILON*options.stop_s.max(time).max(proposed);
+        let endpoint_roundoff=if options.iteration_control.is_some(){0.}else{32.*f64::EPSILON*options.stop_s.max(time).max(proposed)};
         if !exact_grid&&options.stop_s-next<=endpoint_roundoff {next=options.stop_s;}
         if let Some(history)=&line_history {next=history.cap_endpoint(next,exact_grid)?;}
         // Roundoff-adjacent source corners remain eligible only inside the
@@ -491,7 +512,9 @@ pub fn run_observed(
                 "timestep cannot advance",
             ));
         }
+        if options.iteration_control.is_some()&&next<candidate {iteration_saved=proposed;}
         let h = next - time;
+        if options.iteration_control.is_some()&&(!h.is_finite()||h>proposed.min(iteration_cap)){return Err(SimError::new(ErrorCode::NumericalFailure,"iteration event would exceed the actual step cap"));}
         let new_rhs = sources.rhs(next)?;
         let trial_method = if restart && options.method == Method::Trapezoidal
             && (plan.has_nodal_nonlinearity() || options.linear_trapezoidal_restarts && has_linear_storage) {
@@ -671,6 +694,13 @@ pub fn run_observed(
                 tracing::debug!(time_s=next,next_step_s=proposed,"source_corner_restart_step_limited");
             }
         }
+        if options.iteration_control.is_some() && next<options.stop_s {
+            if restart {
+                let span=crate::linear_iteration::span(options,&sources,next)?;
+                iteration_cap=crate::linear_iteration::positive((span/10.).min(options.max_step_s))?;
+                proposed=crate::linear_iteration::positive(h.min(0.1*iteration_saved.min(span)).min(iteration_cap))?;
+            }else{proposed=crate::linear_iteration::grow(h,iteration_cap)?;}
+        }
         state = accepted;
         old_rhs = new_rhs;
         time = next;
@@ -686,7 +716,8 @@ pub fn run_observed(
         midpoint_history,
         report: IntegrationReport {
             method: options.method,
-            time_control: if options.accepted_times_s.is_some() {"accepted_time_grid"} else if options.adaptive.is_some() {"adaptive"} else {"fixed_step"},
+            iteration_policy:options.iteration_control.map(|_|crate::linear_iteration::report()),
+            time_control: if options.iteration_control.is_some(){"linear_iteration"}else if options.accepted_times_s.is_some() {"accepted_time_grid"} else if options.adaptive.is_some() {"adaptive"} else {"fixed_step"},
             backward_euler_restarts,
             effective_current_absolute_tolerance: step_policy.current_absolute_tolerance,
             effective_voltage_absolute_tolerance: step_policy.voltage_absolute_tolerance,

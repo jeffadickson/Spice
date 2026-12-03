@@ -1,0 +1,41 @@
+[DOCUMENT]
+TITLE: Separate grounded-RC algebraic output observations
+
+[REQUIREMENT]
+UID: API-RC-OBSERVATION-001
+TITLE: Output-only sampling preserves the accepted trajectory
+STATUS: Draft
+STATEMENT: >>>
+A configured transient may request one to 100000 finite, strictly increasing observation_times_s within its integration interval. Integration shall complete without consuming these coordinates as events, step proposals, LTE inputs, or accepted history. The response shall retain its original samples, integration decisions and physical consistency records bit-for-bit and publish observations separately. Exact accepted coordinates, including retained adaptive fine midpoints, shall reuse their original state bits. Requests without the field shall retain their existing behavior.
+<<<
+COMMENT: >>>
+Implementation: src/observation.rs, src/api.rs and managed typed requests/results. Tests: tests/rc_observations.rs; fixed Proptest seed202612030987,24 query-vector cases. This is a bounded output capability, not a continuous-output error certificate.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-API-001
+
+[REQUIREMENT]
+UID: API-RC-OBSERVATION-002
+TITLE: Qualified algebraic reconstruction and explicit storage limitations
+STATUS: Draft
+STATEMENT: >>>
+Only OP-initialized R/C and independent V/I circuits with grounded capacitor storage qualify. A storage node touching an ideal voltage source, floating storage, no storage, other model families, or an experiment shall refuse. Off-grid queries shall interpolate only actual accepted storage voltages, open capacitors in a temporary algebraic network, evaluate original source waveforms at the query time and solve using the same selected backend. Temporary storage injections shall remain internal; original signal IDs and source-current orientations shall be preserved. Extra unknowns, recording work and finite dimensions shall be checked before publication. Failure shall publish no partial query trajectory. Algebraic observation consistency shall be distinguished from capacitor derivative and energy consistency, which remain explicitly NotChecked.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: API-RC-OBSERVATION-001
+
+[REQUIREMENT]
+UID: QUAL-RC-OBSERVATION-001
+TITLE: Explicit query policy and immutable ordinary qualification evidence
+STATUS: Draft
+STATEMENT: >>>
+The optional algebraic-output-v1 qualification policy may sample unchanged physical requests at native accepted coordinates only after retaining the ordinary comparison. It shall require exact query rows, identical accepted-state bits and controller/audit records, same backend, versioned request/query/public/full-trajectory hashes and complete original signal maps at unchanged comparison bounds. It shall apply the existing between-child admission and child deadlines. Authored OUTPUTTIMEPOINTS, explicit reporting windows/control grids and UIC shall not be replaced by this policy. Ordinary mode shall remain the default, and both outcomes and rerun cost shall remain visible.
+<<<
+COMMENT: >>>
+BUG986's ordinary67-sample trajectory has58 comparison failures. The opt-in candidate has59 separate output queries and295 comparisons per backend; it changes output sampling only. Default ngspice imported EXP semantics are distinct from Xyce710 source-dialect conformance. Derivative/energy checks remain unavailable. Current evidence is private-source qualification pending final integration and clean-source replay.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: API-RC-OBSERVATION-001

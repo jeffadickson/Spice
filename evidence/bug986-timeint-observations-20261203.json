@@ -1,0 +1,426 @@
+{
+  "schema": "bug986-private-source-evidence-v1",
+  "source_base": "e19472c8a0fdc1a5813478d31675d292b367a3cd",
+  "source_manifest": "source-manifest.json",
+  "source_manifest_sha256": "CF6A5CAECE558F1C2F72E2AA27D7DA6634EA79D48561E18C522CBB26C04EBA30",
+  "source_scope": "39 frozen changed/new files; private E snapshot, not a clean committed-source result",
+  "original": {
+    "source_dialect": "default ngspice import; not Xyce710 waveform conformance",
+    "final_results": [
+      {
+        "accepted_samples": 67,
+        "policy": "algebraic-output-v1",
+        "ordinary_failed": 58.0,
+        "query_failed": 0.0,
+        "status": "all_individual_requested_analyses_agreed",
+        "summary_path": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\output-frozen-original-faer\\results\\summary.json",
+        "provenance": true,
+        "backend": "faer",
+        "summary_sha256": "362908B0E2CF2E7588FC6F14D21DC79A4DAC0162190A4963AE07007D1A26B9C7",
+        "coordinator_seconds": 1.4965023,
+        "query_samples": 59,
+        "query_seconds": 0.0462796,
+        "query_checks": 295.0
+      },
+      {
+        "accepted_samples": 67,
+        "policy": "algebraic-output-v1",
+        "ordinary_failed": 58.0,
+        "query_failed": 0.0,
+        "status": "all_individual_requested_analyses_agreed",
+        "summary_path": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\output-frozen-original-lu\\results\\summary.json",
+        "provenance": true,
+        "backend": "lu",
+        "summary_sha256": "D3DAFB9D1A1FC8A5359FCBAC51DB5EF86C91DEDDE8707051220D2F38715BE4DF",
+        "coordinator_seconds": 1.3490477,
+        "query_samples": 59,
+        "query_seconds": 0.0478142,
+        "query_checks": 295.0
+      },
+      {
+        "accepted_samples": 67,
+        "policy": "algebraic-output-v1",
+        "ordinary_failed": 58.0,
+        "query_failed": 0.0,
+        "status": "all_individual_requested_analyses_agreed",
+        "summary_path": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\output-frozen-original-intel\\results\\summary.json",
+        "provenance": true,
+        "backend": "intel",
+        "summary_sha256": "FF973E34627B4D40753EEF17C601E24756A1AC828A8C0D80258AF3684E6D2F85",
+        "coordinator_seconds": 7.0908671,
+        "query_samples": 59,
+        "query_seconds": 1.9122822,
+        "query_checks": 295.0
+      }
+    ],
+    "sha256": "b4c5533637c0c723c67749017aeba27e39e372c6680160e7848d909350667cbd",
+    "claim": "Private opt-in observation agreement only. No new frozen50 count before parent clean-source integration/replay.",
+    "path": "tests/xyce/Netlists/Certification_Tests/BUG_986_SON/bug986A.cir",
+    "policy": "algebraic-output-v1",
+    "corpus_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "ordinary_baseline": "67 accepted states,58 mismatches/backend retained; separate ordinary-mode run and final OrdinaryComparison both preserved"
+  },
+  "tools": {
+    "intel_module_sha256": "D243F91843608E9617A0F3707BDA85B76069518EEB90FC04FE430329BBD31602",
+    "normal_release_engine": "output-release-final/circuit-simulator.exe",
+    "ngspice_sha256": "12bc57018aa5142d28065704d09bc6b06da2a3886f7864ca042ed4824ccf910f",
+    "dotnet_sdk": "10.0.404",
+    "rust": "1.99.1",
+    "primary_sources": "primary-sources.json; Xyce7.10 behavioral research only, GPL source not reused",
+    "normal_release_engine_sha256": "C6171A7BD6747D6C9D165E18083419AECEC99FBF732088921578D76FDFFCD0AE",
+    "normal_engine_build": "cargo build --release --features intel-opencl; CARGO_BUILD_JOBS=2,CARGO_INCREMENTAL=0,CARGO_TARGET_DIR=<root>/target"
+  },
+  "verification": {
+    "properties": {
+      "frontend": {
+        "library": "FsCheck3.5.0",
+        "replay": "9861,2026120301",
+        "cases": 64
+      },
+      "queries": {
+        "library": "Proptest1.9.0",
+        "seed": 202612030987,
+        "cases": 24
+      },
+      "controller": {
+        "library": "Proptest1.9.0",
+        "seed": 202612030986,
+        "cases": 32
+      }
+    },
+    "independent_review": {
+      "reports": [
+        "E:/Artifacts/Spice-bug986-source-review-20261203T041000Z/final-disposition.md"
+      ],
+      "scope": "Source inspection only; no reviewer execution or proof",
+      "disposition": "No remaining material findings; prior representable-cap and coordinator admission P2s resolved",
+      "manifest_files_rehashed": 39
+    },
+    "schemas": {
+      "local_request_references_resolved": 402,
+      "scope": "Surgical policy/query/event properties and result metadata; pre-existing broader7k-line generator drift retained E-only, not migrated",
+      "whole_frozen_positive_payloads": 9,
+      "local_result_references_resolved": 4,
+      "malformed_full_payloads_rejected": 8,
+      "validator": "check-jsonschema0.39.0/jsonschema4.26.0/referencing0.37.0 existing cached environment",
+      "logs": [
+        "schema-frozen-results.json",
+        "schema-qualified-results.json",
+        "schema-reference-resolution.json"
+      ]
+    },
+    "client": {
+      "passed": 137,
+      "setup": "Explicit SPICE_TEST_ROOT/EXECUTABLE and copied transport fixture from relocated build; initial48 setup failures retained",
+      "failed": 0,
+      "log": "client-full-qualified.log",
+      "skipped": 0
+    },
+    "strictdoc": {
+      "version": "0.30.4",
+      "ids": 838,
+      "report": "requirements-corrected.json",
+      "parents": 494,
+      "documents": 201,
+      "status": "parsed; requirements remain Draft"
+    },
+    "focused_managed": {
+      "filter": "Timeint|OutputTime|OutputObservationQualification|RequestedComparison",
+      "passed": 77,
+      "failed": 0,
+      "log": "managed-final-qualified.log",
+      "skipped": 0
+    },
+    "syntax": {
+      "skip": "file-link escape test requires NTFS symlink support",
+      "passed": 671,
+      "failed": 0,
+      "log": "syntax-full-final.log",
+      "skipped": 1
+    },
+    "sphinx": {
+      "xml_members": 715,
+      "report": "engineering-final/verification.json",
+      "status": "warnings-as-errors build passed",
+      "version": "9.1.0"
+    },
+    "rust_all_targets": {
+      "passed": 1044,
+      "failed": 0,
+      "harnesses": 151,
+      "log": "full-rust-frozen.log",
+      "command": "cargo test --all-targets --features intel-opencl --no-fail-fast",
+      "ignored": 42,
+      "environment": "CARGO_TARGET_DIR=<root>/target; CARGO_BUILD_JOBS=2; CARGO_INCREMENTAL=0; explicit SPICE_INTEL_HOST=d243 frozen-provider; TEMP/TMP=<root>/temp"
+    }
+  },
+  "coverage": {
+    "rust": [
+      {
+        "file": "src/api.rs",
+        "covered_lines": 172,
+        "percent": 38.05309734513274,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-observations-final\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "rc_observations",
+        "source_sha256": "b7bf45e21269bad3c0206e0d6259b774f82da43b6cf5fc85efcf85e529b17a22",
+        "lines": 452
+      },
+      {
+        "file": "src/configured.rs",
+        "covered_lines": 315,
+        "percent": 56.9620253164557,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-observations-final\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "rc_observations",
+        "source_sha256": "27c9fa28fabd2f9505df755291da361b631ca5da7576a9afe4e3ac5f3b39cc66",
+        "lines": 553
+      },
+      {
+        "file": "src/linear_iteration.rs",
+        "covered_lines": 69,
+        "percent": 77.52808988764045,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-observations-final\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "rc_observations",
+        "source_sha256": "3716024d72ece1c1f7ed3b7b4dbcfe91b69bbe91b3975f4a197f186b7d177ead",
+        "lines": 89
+      },
+      {
+        "file": "src/observation.rs",
+        "covered_lines": 287,
+        "percent": 88.58024691358025,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-observations-final\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "rc_observations",
+        "source_sha256": "243b2ecf0f9e3bd075fae70ae7e7397831dff65cb6cef4720856ba0a48e193e7",
+        "lines": 324
+      },
+      {
+        "file": "src/api.rs",
+        "covered_lines": 159,
+        "percent": 35.176991150442475,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-timeint\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "timeint_iteration",
+        "source_sha256": "b7bf45e21269bad3c0206e0d6259b774f82da43b6cf5fc85efcf85e529b17a22",
+        "lines": 452
+      },
+      {
+        "file": "src/configured.rs",
+        "covered_lines": 272,
+        "percent": 49.186256781193485,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-timeint\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "timeint_iteration",
+        "source_sha256": "27c9fa28fabd2f9505df755291da361b631ca5da7576a9afe4e3ac5f3b39cc66",
+        "lines": 553
+      },
+      {
+        "file": "src/linear_iteration.rs",
+        "covered_lines": 78,
+        "percent": 87.64044943820225,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-timeint\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "timeint_iteration",
+        "source_sha256": "3716024d72ece1c1f7ed3b7b4dbcfe91b69bbe91b3975f4a197f186b7d177ead",
+        "lines": 89
+      },
+      {
+        "file": "src/observation.rs",
+        "covered_lines": 0,
+        "percent": 0,
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\coverage-timeint\\summary.json",
+        "branch_coverage": "not instrumented by this stable Rust invocation",
+        "test": "timeint_iteration",
+        "source_sha256": "243b2ecf0f9e3bd075fae70ae7e7397831dff65cb6cef4720856ba0a48e193e7",
+        "lines": 324
+      }
+    ],
+    "limits": [
+      "Stable Rust invocation reports canonical whole-file line counters, no branch instrumentation; individual test scopes are not unioned.",
+      "No vendor/native/GPU-kernel coverage claimed. Actual selected-provider execution is separate evidence.",
+      "Standalone RequestedCorpus path executed but not coverage-instrumented; focused unit report is0/295 lines.",
+      "Schema exporter/file-based orchestration scripts and generated ANTLR code have no new line/branch claim."
+    ],
+    "managed": [
+      {
+        "file": "source/dotnet/Simulator.Client/IterationControl.cs",
+        "covered_branches": 5,
+        "covered_lines": 5,
+        "scope": "Simulator.Client.IterationControlConverter",
+        "report_sha256": "D6810BF7CEC6C0563E85C1B927F379123FB208324597975F81B1964AAFD321C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\client-qualified-coverage\\3a47b9de-eda5-4f9c-8247-f9329f2743af\\coverage.cobertura.xml",
+        "branches": 6,
+        "lines": 5
+      },
+      {
+        "file": "source/dotnet/Simulator.Client/IterationPolicyValidation.cs",
+        "covered_branches": 31,
+        "covered_lines": 8,
+        "scope": "Simulator.Client.IterationPolicyValidation",
+        "report_sha256": "D6810BF7CEC6C0563E85C1B927F379123FB208324597975F81B1964AAFD321C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\client-qualified-coverage\\3a47b9de-eda5-4f9c-8247-f9329f2743af\\coverage.cobertura.xml",
+        "branches": 44,
+        "lines": 9
+      },
+      {
+        "file": "source/dotnet/Simulator.Client/ObservationProvenance.cs",
+        "covered_branches": 109,
+        "covered_lines": 31,
+        "scope": "Simulator.Client.ObservationProvenance",
+        "report_sha256": "D6810BF7CEC6C0563E85C1B927F379123FB208324597975F81B1964AAFD321C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\client-qualified-coverage\\3a47b9de-eda5-4f9c-8247-f9329f2743af\\coverage.cobertura.xml",
+        "branches": 162,
+        "lines": 31
+      },
+      {
+        "file": "source/dotnet/Simulator.Frontend/RequestedTimeintPreparation.cs",
+        "covered_branches": 69,
+        "covered_lines": 44,
+        "scope": "Simulator.Frontend.RequestedTimeintPreparation",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 70,
+        "lines": 45
+      },
+      {
+        "file": "source/dotnet/Simulator.Frontend/RequestedTimeintPreparation.cs",
+        "covered_branches": 0,
+        "covered_lines": 5,
+        "scope": "Simulator.Frontend.RequestedTimeintPreparation/Settings",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 0,
+        "lines": 5
+      },
+      {
+        "file": "source/dotnet/Simulator.Syntax/TimeintOptionExtraction.cs",
+        "covered_branches": 47,
+        "covered_lines": 26,
+        "scope": "Simulator.Syntax.TimeintOptionExtraction",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 52,
+        "lines": 26
+      },
+      {
+        "file": "source/dotnet/Simulator.Syntax/TimeintOptionExtraction.cs",
+        "covered_branches": 0,
+        "covered_lines": 2,
+        "scope": "Simulator.Syntax.TimeintOptionExtraction/Profile",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 0,
+        "lines": 2
+      },
+      {
+        "file": "source/dotnet/Simulator.Client/IterationControl.cs",
+        "covered_branches": 1,
+        "covered_lines": 4,
+        "scope": "Simulator.Client.IterationControlConverter",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 6,
+        "lines": 5
+      },
+      {
+        "file": "source/dotnet/Simulator.Client/IterationPolicyValidation.cs",
+        "covered_branches": 5,
+        "covered_lines": 4,
+        "scope": "Simulator.Client.IterationPolicyValidation",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 44,
+        "lines": 9
+      },
+      {
+        "file": "source/dotnet/Simulator.Client/ObservationProvenance.cs",
+        "covered_branches": 97,
+        "covered_lines": 31,
+        "scope": "Simulator.Client.ObservationProvenance",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 162,
+        "lines": 31
+      },
+      {
+        "file": "source/dotnet/Simulator.RequestedQualification/OutputObservationQualification.cs",
+        "covered_branches": 88,
+        "covered_lines": 25,
+        "scope": "Simulator.RequestedQualification.OutputObservationQualification",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 126,
+        "lines": 25
+      },
+      {
+        "file": "source/dotnet/Simulator.RequestedQualification/QualificationSupport.cs",
+        "covered_branches": 140,
+        "covered_lines": 84,
+        "scope": "Simulator.RequestedQualification.RequestedComparison",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 308,
+        "lines": 113
+      },
+      {
+        "file": "source/dotnet/Simulator.RequestedQualification/QualificationSupport.cs",
+        "covered_branches": 0,
+        "covered_lines": 1,
+        "scope": "Simulator.RequestedQualification.RequestedComparison/InterpolationBracket",
+        "report_sha256": "AF8A4A4123334B9A90B7AB2BDDFE7AB54D319D3B3DBFDC3FDF04DD92D01E10C1",
+        "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\managed-final-qualified-coverage\\de3cc1c5-3ded-4551-a1a9-e08f64b33fa1\\coverage.cobertura.xml",
+        "branches": 0,
+        "lines": 1
+      }
+    ],
+    "coordinator": "coordinator-coverage-limit.json"
+  },
+  "mutation": {
+    "rust": {
+      "selected": 4,
+      "baseline": "library + rc_observations + timeint_iteration green",
+      "record": "core-mutation-runner.json",
+      "elapsed_seconds": 301.9009504,
+      "tool": "cargo-mutants27.1.0",
+      "timeout": 0,
+      "caught": 4,
+      "source": "separate E mutation-source/mutant-target",
+      "survived": 0,
+      "unviable": 0
+    },
+    "leases": "Actual canonical mutation-survivor-triage.lock and endurance.lock held exclusively per campaign, released; mutation-only telemetry, no ordinary RAM caps",
+    "managed": {
+      "record": "managed-mutants-whole-guard/reports/mutation-report.json",
+      "filtered": 3864,
+      "eligible": 2,
+      "survived": 0,
+      "compile_invalid": 776,
+      "tool": "Stryker.NET5.0.0",
+      "scope": "Only exact new TIMEINT conflict guard; not a whole-project score",
+      "killed": 2
+    }
+  },
+  "timings": {
+    "rspice_ms": 85.0581,
+    "engine_epoch": "0516 normal-release earlier immutable observation epoch, arithmetic unchanged; finalC617 coordinator costs recorded separately",
+    "source": "threeway-ordinary-timing/summary.json",
+    "observation_rerun_cost": "final_results.query_seconds is separately measured; never compare paired coordinator pipeline with one native child as a solver speed ratio",
+    "rspice_profile": "Cached DEV/unoptimized Ngspice-dialect timing probe, TR/minstep1e-12 and probe step ceiling; no complete waveform outputs or all-map agreement",
+    "ngspice_ms": 227.0563,
+    "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",
+    "rspice_points": 71,
+    "ours_ordinary_ms": 30.5961,
+    "repetitions": "one warmup+one measured cold child, contended development session; no speed ratio"
+  },
+  "retained_limitations": [
+    "Storage interpolation does not establish new integration accuracy, capacitor derivative consistency, energy consistency, or a global dense-output error bound.",
+    "Authored OUTPUTTIMEPOINTS/explicit grids and windows/UIC/control operations do not use this qualifier policy.",
+    "Other model families and non-grounded/ideal-source-touched storage remain unsupported.",
+    "No new foreign solver/parser runtime or dependency; no GPL/restricted RSpice source copied.",
+    "Existing JSON omission is backward compatible; added public Rust struct fields required explicit None in full source literals.",
+    "Historical setup errors/RED records retained: missing JSON context, literal initializers, fixture relocation/env, schema file-app invocation/depth, missing prior breakpoints schema, StrictDoc final newline, mutation CLI/jar/partial-span selection, synthetic fixture signal/backend naming. None are counted as physics results."
+  ],
+  "raw_root": "E:/Artifacts/Spice-bug986-20261203T030745Z"
+}

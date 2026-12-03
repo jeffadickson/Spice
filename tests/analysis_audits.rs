@@ -149,7 +149,7 @@ fn configured_rlc_checks_signed_flux_and_midpoint_stored_energy() {
             method,
             current_absolute_tolerance: None, voltage_absolute_tolerance: None,
             relative_tolerance: None, raw_residual_inf_tolerance: None,
-            accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
+            iteration_control:None, observation_times_s:None, accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
             initial_newton: None,
             initial_state: Some(vec![1., 1., 0., 0., 0.]),
             sources: vec![],
@@ -235,7 +235,7 @@ fn config(method: Method) -> TransientConfig {
         max_steps: 100,
         current_absolute_tolerance: None, voltage_absolute_tolerance: None,
         relative_tolerance: None, raw_residual_inf_tolerance: None,
-        accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
+        iteration_control:None, observation_times_s:None, accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
         initial_newton: None,
         initial_state: Some(vec![1., 0., -0.001]),
         sources: vec![SourceOverride {
@@ -418,7 +418,7 @@ fn configured_nonlinear_be_constant_charge_matches_independent_energy() {
         method: Method::BackwardEuler,
         current_absolute_tolerance: None, voltage_absolute_tolerance: None,
         relative_tolerance: None, raw_residual_inf_tolerance: None,
-        accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
+        iteration_control:None, observation_times_s:None, accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
         initial_newton: None,
         initial_state: Some(vec![0., 0.]),
         adaptive: None,
@@ -542,7 +542,7 @@ proptest::proptest! {
         for method in [Method::BackwardEuler,Method::Trapezoidal] {
             let h=ohms*farads/16.;
             let config=TransientConfig{ breakpoints_s: vec![],stop_s:4.*h,max_step_s:h,max_steps:10,method,
-                current_absolute_tolerance: None, voltage_absolute_tolerance: None, relative_tolerance: None, raw_residual_inf_tolerance: None, accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
+                current_absolute_tolerance: None, voltage_absolute_tolerance: None, relative_tolerance: None, raw_residual_inf_tolerance: None, iteration_control:None, observation_times_s:None, accepted_times_s: None, linear_trapezoidal_restarts: false, retain_adaptive_midpoints: false,
                 initial_newton:None, initial_state:Some(vec![1.,0.,-1./ohms]),sources:vec![],adaptive:None};
             let result=run(&plan,&FaerSparseLu,&config,&false.into()).unwrap();
             for pair in result.samples.windows(2) {

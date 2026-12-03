@@ -209,6 +209,8 @@ public sealed record ComparisonResult(string Status,ImmutableArray<ObservableCom
  public string? CoordinatePolicy {get;init;}
  /// <summary>Complete raw engine trajectory retained for a transient comparison, including pre-window states.</summary>
  public int? EngineSamplesRetained {get;init;}
+ /// <summary>Separate exact output-only query rows; never counted as integration steps.</summary>
+ public int? ObservationSamplesRetained {get;init;}
  /// <summary>Supplementary own-grid agreement for an exact known circuit. Does not change Agreed.</summary>
  public MemorylessReferenceResult? AnalyticalReference { get; init; }
  /// <summary>Every required observable and compared point passed within the reported scope.</summary>
@@ -224,6 +226,10 @@ public static class RequestedComparison
   =>Compare(operation,circuit,responses,native,null,voltageAbsolute,currentAbsolute,relative);
 
  internal static ComparisonResult Compare(RequestedOperation operation,BridgeResult circuit,IReadOnlyList<SimulationResponse> responses,NativeRaw native,string? expandedSha256,double voltageAbsolute=1e-6,double currentAbsolute=1e-9,double relative=1e-4)
+  =>CompareCore(operation,circuit,responses,native,expandedSha256,false,voltageAbsolute,currentAbsolute,relative);
+ internal static ComparisonResult CompareObservationRows(RequestedOperation operation,BridgeResult circuit,IReadOnlyList<SimulationResponse> responses,NativeRaw native)
+  =>CompareCore(operation,circuit,responses,native,null,true,1e-6,1e-9,1e-4);
+ private static ComparisonResult CompareCore(RequestedOperation operation,BridgeResult circuit,IReadOnlyList<SimulationResponse> responses,NativeRaw native,string? expandedSha256,bool observationRows,double voltageAbsolute,double currentAbsolute,double relative)
  {
   if(!double.IsFinite(voltageAbsolute)||voltageAbsolute<=0||!double.IsFinite(currentAbsolute)||currentAbsolute<=0||!double.IsFinite(relative)||relative<0)throw new ArgumentOutOfRangeException(nameof(relative));
   try{
@@ -239,6 +245,7 @@ public static class RequestedComparison
         RequestedAnalysis.ReportedManifest(operation,response); // independently require every exact authored endpoint after shape validation
     return m;
    }).ToArray();
+   var transientSamples=operation.Kind=="tran"?(observationRows?manifests[0].Observations?.Samples??throw new InvalidDataException("missing_output_observation_rows"):manifests[0].Samples):Array.Empty<RealSample>();
    var expectedPlot=operation.Kind switch{"op"=>"Operating Point","dc"=>"DC transfer characteristic","ac"=>"AC Analysis","tran"=>"Transient Analysis",_=>""};
    if(native.PlotName!=expectedPlot)throw new InvalidDataException("native_plot_identity_gap");
    var isAc=operation.Kind=="ac";if(native.Complex!=isAc)throw new InvalidDataException("native_analysis_shape_gap");
@@ -264,7 +271,7 @@ public static class RequestedComparison
    }else if(isAc){
     if(native.Variables[0].Dimension!="frequency"||manifests.Length!=1||manifests[0].Samples.Length!=0)throw new InvalidDataException("ac_shape_or_unit_gap");actualAxis=manifests[0].AcSamples.Select(s=>s.FrequencyHz).ToArray();Grid(operation.Coordinates.ToArray(),actualAxis);Grid(actualAxis,axis);StrictAxis(axis);
    }else if(operation.Kind=="tran"){
-    if(native.Variables[0].Dimension!="time"||manifests.Length!=1||manifests[0].AcSamples.Length!=0)throw new InvalidDataException("transient_shape_or_unit_gap");actualAxis=manifests[0].Samples.Select(s=>s.TimeS).ToArray();StrictAxis(axis);StrictAxis(actualAxis);
+    if(native.Variables[0].Dimension!="time"||manifests.Length!=1||manifests[0].AcSamples.Length!=0)throw new InvalidDataException("transient_shape_or_unit_gap");actualAxis=transientSamples.Select(s=>s.TimeS).ToArray();StrictAxis(axis);StrictAxis(actualAxis);if(observationRows&&(actualAxis.Length!=axis.Length||actualAxis.Where((time,index)=>BitConverter.DoubleToInt64Bits(time)!=BitConverter.DoubleToInt64Bits(axis[index])).Any()))throw new InvalidDataException("missing_exact_output_observation_row");
     var stop=operation.Arguments[1];var start=operation.OutputStartS;
     // ngspice UIC may have no zero-time row. Its first actual positive
     // coordinate is still checked; the retained engine zero is not invented
@@ -307,7 +314,7 @@ public static class RequestedComparison
     var failed=0;var maximum=0d;var absolute=mapping.Unit switch{"V"=>voltageAbsolute,"F"=>1e-24,_=>currentAbsolute};var signalRelative=mapping.Unit=="F"?1e-6:relative;
     for(var i=0;i<comparedCount;i++){
      var expected=native.Points[i][column[0]];
-     var actual=isAc?manifests[0].AcSamples[i].Values[columns[0]]:operation.Kind=="dc"?new ComplexValue(manifests[i].Samples[0].Values[columns[i]],0):operation.Kind=="tran"?new ComplexValue(Interpolate(manifests[0],brackets[i],columns[0]),0):new ComplexValue(manifests[0].Samples[0].Values[columns[0]],0);
+     var actual=isAc?manifests[0].AcSamples[i].Values[columns[0]]:operation.Kind=="dc"?new ComplexValue(manifests[i].Samples[0].Values[columns[i]],0):operation.Kind=="tran"?new ComplexValue(Interpolate(transientSamples,brackets[i],columns[0]),0):new ComplexValue(manifests[0].Samples[0].Values[columns[0]],0);
      var error=System.Numerics.Complex.Abs(new(expected.Real-actual.Real,expected.Imag-actual.Imag));var scale=System.Numerics.Complex.Abs(new(expected.Real,expected.Imag));var bound=absolute+signalRelative*scale;
      if(!double.IsFinite(error)||!double.IsFinite(bound))throw new InvalidDataException("nonfinite_comparison");if(error>bound)failed++;maximum=Math.Max(maximum,error);
     }
@@ -316,7 +323,7 @@ public static class RequestedComparison
     // interpolating the oracle across a source corner fabricates an observation
     // that the original OUTPUTTIMEPOINTS contract requires computing directly.
     if(operation.Kind=="tran")foreach(var time in operation.OutputTimePointsS){
-     var sample=manifests[0].Samples.Single(s=>s.TimeS==time);
+     var sample=transientSamples.Single(s=>s.TimeS==time);
      var index=Array.BinarySearch(axis,time);
      if(index<0)throw new InvalidDataException("requested_output_native_coordinate_missing");
      var expected=native.Points[index][column[0]].Real;
@@ -328,9 +335,9 @@ public static class RequestedComparison
    }
    if(mappings.Count==0)gaps.Add("no_root_observables");
    var result=new ComparisonResult(gaps.Count>0?"observable_gap":comparisons.Any(c=>c.Failed>0)?"numerical_disagreement":"agreed",comparisons.ToImmutable(),gaps.ToImmutable()){
-    ExcludedStartupSamples=startupOffset,CoordinatePolicy=operation.Kind=="tran"?operation.OutputTimePointsS.IsEmpty?"native_accepted_times_engine_linear_interpolation_v2":"native_accepted_and_exact_authored_outputs_v2":"original_requested_coordinates_v1",
-    EngineSamplesRetained=operation.Kind=="tran"?manifests[0].Samples.Length:null};
-   if(expandedSha256!=null&&operation.Kind=="tran"&&!operation.UsesUic&&operation.OutputStartS==0&&operation.ControlOrigin==null)
+    ExcludedStartupSamples=startupOffset,CoordinatePolicy=observationRows?"native_accepted_times_exact_algebraic_observations_v1":operation.Kind=="tran"?operation.OutputTimePointsS.IsEmpty?"native_accepted_times_engine_linear_interpolation_v2":"native_accepted_and_exact_authored_outputs_v2":"original_requested_coordinates_v1",
+    EngineSamplesRetained=operation.Kind=="tran"?manifests[0].Samples.Length:null,ObservationSamplesRetained=observationRows?transientSamples.Length:null};
+   if(!observationRows&&expandedSha256!=null&&operation.Kind=="tran"&&!operation.UsesUic&&operation.OutputStartS==0&&operation.ControlOrigin==null)
     result=result with{AnalyticalReference=MemorylessReference.Compare(expandedSha256,result,manifests[0],native)};
    return result;
   }catch(InvalidDataException e){return new(e.Message,[],[e.Message]);}
@@ -353,9 +360,9 @@ public static class RequestedComparison
   var index=Array.BinarySearch(axis,coordinate);if(index>=0)return new(index,index,0);
   var right=~index;var left=right-1;return new(left,right,(coordinate-axis[left])/(axis[right]-axis[left]));
  }
- private static double Interpolate(ResultManifest manifest,InterpolationBracket bracket,int column)=>bracket.Left==bracket.Right
-  ?manifest.Samples[bracket.Left].Values[column]
-  :double.Lerp(manifest.Samples[bracket.Left].Values[column],manifest.Samples[bracket.Right].Values[column],bracket.Fraction);
+ private static double Interpolate(RealSample[] samples,InterpolationBracket bracket,int column)=>bracket.Left==bracket.Right
+  ?samples[bracket.Left].Values[column]
+  :double.Lerp(samples[bracket.Left].Values[column],samples[bracket.Right].Values[column],bracket.Fraction);
 }
 /// <summary>One stage's measured completions, known refusals/failures and unattempted or unavailable outcomes.</summary>
 public sealed record StageCount(string Name,int Passed,int Refused,int Unknown);

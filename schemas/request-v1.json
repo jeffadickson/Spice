@@ -10928,6 +10928,47 @@
                   "not": {
                     "type": "null"
                   }
+                },
+                "iteration_control": {
+                  "type": "string",
+                  "enum": [
+                    "xyce710_linear"
+                  ]
+                },
+                "observation_times_s": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "minItems": 1,
+                  "maxItems": 100000,
+                  "not": {
+                    "type": "null"
+                  }
+                },
+                "breakpoints_s": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "not": {
+                      "type": "null"
+                    }
+                  },
+                  "maxItems": 1024,
+                  "not": {
+                    "type": "null"
+                  }
                 }
               },
               "required": [

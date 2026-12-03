@@ -163,6 +163,12 @@ public sealed record TransientConfiguration(double StopS, double MaxStepS, int M
     string Method = "backward_euler", double[]? InitialState = null, SourceOverride[]? Sources = null, AdaptiveOptions? Adaptive = null,
     NewtonOptions? InitialNewton = null)
 {
+      /// <summary>Optional xyce710_linear LTE-disabled iteration policy, qualified only for OP-started independent-source linear RC. Zero Newton iterations select growth2; native Xyce solver equivalence is not implied.</summary>
+      [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+      public IterationControl? IterationControl {get;init;}
+      /// <summary>Output-only sorted finite query seconds. They do not become integration steps. Only the qualified grounded-capacitor RC algebraic profile supports reconstruction.</summary>
+      [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+      public double[]? ObservationTimesS {get;init;}
     /// <summary>Opt into backward-Euler startup/source-corner history for linear storage requested with TRAP. False retains the pure linear method; nonlinear restart behavior is unchanged.</summary>
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
     public bool LinearTrapezoidalRestarts {get;init;}

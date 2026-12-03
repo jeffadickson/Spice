@@ -1,0 +1,32 @@
+[
+  {
+    "file": "source/dotnet/Simulator.Client/IterationControl.cs",
+    "covered_branches": 5,
+    "covered_lines": 5,
+    "scope": "Simulator.Client.IterationControlConverter",
+    "report_sha256": "D6810BF7CEC6C0563E85C1B927F379123FB208324597975F81B1964AAFD321C1",
+    "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\client-qualified-coverage\\3a47b9de-eda5-4f9c-8247-f9329f2743af\\coverage.cobertura.xml",
+    "branches": 6,
+    "lines": 5
+  },
+  {
+    "file": "source/dotnet/Simulator.Client/IterationPolicyValidation.cs",
+    "covered_branches": 31,
+    "covered_lines": 8,
+    "scope": "Simulator.Client.IterationPolicyValidation",
+    "report_sha256": "D6810BF7CEC6C0563E85C1B927F379123FB208324597975F81B1964AAFD321C1",
+    "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\client-qualified-coverage\\3a47b9de-eda5-4f9c-8247-f9329f2743af\\coverage.cobertura.xml",
+    "branches": 44,
+    "lines": 9
+  },
+  {
+    "file": "source/dotnet/Simulator.Client/ObservationProvenance.cs",
+    "covered_branches": 109,
+    "covered_lines": 31,
+    "scope": "Simulator.Client.ObservationProvenance",
+    "report_sha256": "D6810BF7CEC6C0563E85C1B927F379123FB208324597975F81B1964AAFD321C1",
+    "report": "E:\\Artifacts\\Spice-bug986-20261203T030745Z\\client-qualified-coverage\\3a47b9de-eda5-4f9c-8247-f9329f2743af\\coverage.cobertura.xml",
+    "branches": 162,
+    "lines": 31
+  }
+]

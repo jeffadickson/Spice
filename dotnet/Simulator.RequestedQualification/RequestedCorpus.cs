@@ -16,13 +16,15 @@ public static class RequestedCorpus
  /// <summary>Runs a frozen inventory against existing executables with per-child deadlines, between-job admission budget and a final immutable-source gate.</summary>
  public static async Task<int> RunAsync(string[] args)
  {
-  if(args.Length is <6 or >9)throw new ArgumentException("Expected checkout, corpus, engine, ngspice, inventory JSON, fresh output, optional admission seconds, backend (lu/faer/intel) and explicit max points (1..100000).");
+  if(args.Length is <6 or >10)throw new ArgumentException("Expected checkout, corpus, engine, ngspice, inventory JSON, fresh output, optional admission seconds, backend (lu/faer/intel) explicit max points (1..100000), and output policy (ordinary/algebraic-output-v1).");
   var root=Path.GetFullPath(args[0]);var corpus=Path.GetFullPath(args[1]);var engine=Path.GetFullPath(args[2]);var ngspice=Path.GetFullPath(args[3]);var inventory=Path.GetFullPath(args[4]);var output=Path.GetFullPath(args[5]);
   var seconds=args.Length>=7?int.Parse(args[6],NumberStyles.None,CultureInfo.InvariantCulture):1800;if(seconds is <1 or >21600)throw new ArgumentOutOfRangeException(nameof(args));
   var backend=args.Length>=8?args[7]:"lu";
   // A caller may opt into the already supported native ceiling. Keep the
   // historical 10,000 default and record the effective budget in evidence.
-  var maxPoints=args.Length==9?int.Parse(args[8],NumberStyles.None,CultureInfo.InvariantCulture):10000;
+  var maxPoints=args.Length>=9?int.Parse(args[8],NumberStyles.None,CultureInfo.InvariantCulture):10000;
+  var outputPolicy=args.Length==10?args[9]:"ordinary";
+  if(outputPolicy is not ("ordinary" or "algebraic-output-v1"))throw new ArgumentException("Unknown output qualification policy.");
   if(maxPoints is <1 or >100000)throw new ArgumentOutOfRangeException(nameof(args));
   if(backend is not ("lu" or "faer" or "intel"))throw new ArgumentException("Supported qualification backends are lu, faer and experimental intel.");
   foreach(var path in new[]{root,corpus,Path.GetDirectoryName(output)!})if(!Directory.Exists(path))throw new DirectoryNotFoundException(path);
@@ -46,7 +48,7 @@ public static class RequestedCorpus
   // Escalate only after successful typed dynamic work; proof failure belongs
   // to final provenance, not the original engine/numerical failure outcome.
   var requireVbicQc=false;var sourceInventory=new SourceInventory(root,()=>SourcePathsWithVbicQc(root,requireVbicQc).Concat(artifactPaths));
-  var report=new CorpusReport{State="running",StartedUtc=DateTimeOffset.UtcNow,InventorySha256=sourceInventory.Hashes[inventory],SourceHashes=sourceInventory.Hashes,Rows=rows,AdmissionSeconds=seconds,Backend=backend,MaxPoints=maxPoints};
+  var report=new CorpusReport{State="running",StartedUtc=DateTimeOffset.UtcNow,InventorySha256=sourceInventory.Hashes[inventory],SourceHashes=sourceInventory.Hashes,Rows=rows,AdmissionSeconds=seconds,Backend=backend,MaxPoints=maxPoints,OutputPolicy=outputPolicy};
   // Trust only the explicitly supplied existing roots for this read-only Git
   // invocation. exFAT cannot record ownership; never alter global Git trust.
   report.SourceCommit=(await Child("git",["-c","safe.directory="+root,"-C",root,"rev-parse","HEAD"],output,null,"source-git")).Output.Trim();
@@ -169,6 +171,28 @@ public static class RequestedCorpus
       }
       var raw=AsciiRaw.Read(await File.ReadAllTextAsync(rawPath));result.NativePoints=raw.Points.Length;
       result.Comparison=sensitivityValue!=null?SensitivityQualification.Compare(operation.Sensitivity!,sensitivityValue,raw):transferValue!=null?TransferFunctionQualification.Compare(operation.TransferFunction!,transferValue,raw):controlRoots==null?RequestedComparison.Compare(operation,circuit,responses,raw,row.ExpandedSha256):PoleZeroQualification.Compare(controlRoots,raw);result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
+      // Opt-in native coordinates remain output queries, never accepted-time control.
+      // Preserve the ordinary disagreement and both immutable response documents.
+      if(outputPolicy=="algebraic-output-v1"&&result.Comparison.Status=="numerical_disagreement"&&OutputObservationQualification.Eligible(operation))
+      {
+       result.OrdinaryComparison=result.Comparison;
+       if(!OutputObservationQualification.HasAdmission(watch.Elapsed.TotalSeconds,seconds)){result.Status="output_observation_unattempted_budget";result.Agreed=false;continue;}
+       var observationRequest=OutputObservationQualification.CreateRequest(operation,raw);
+       await File.WriteAllTextAsync(Path.Combine(operationFolder,"observation.request.json"),JsonSerializer.Serialize(observationRequest,WireFormat.Options));
+       using var observationDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+       var observationWatch=Stopwatch.StartNew();
+       try
+       {
+        var observed=await client.RunAsync(observationRequest,observationDeadline.Token);
+        await File.WriteAllTextAsync(Path.Combine(operationFolder,"observation.response.json"),observed.Payload.GetRawText());
+        result.OutputObservationElapsedSeconds=observationWatch.Elapsed.TotalSeconds;
+        result.Comparison=OutputObservationQualification.Compare(operation,circuit,responses,observed,raw);
+        if(observed.Succeeded)result.OutputObservation=observed.ReadManifest().Observations?.Info;
+        result.Agreed=result.Comparison.Agreed;result.Status=result.Comparison.Status;
+       }
+       catch(Exception error)when(error is IOException or InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception or JsonException or InvalidDataException)
+       {result.OutputObservationElapsedSeconds=observationWatch.Elapsed.TotalSeconds;result.Agreed=false;result.Status="output_observation_failed";result.Detail=error.GetType().Name+":"+error.Message;}
+      }
      }catch(Exception e)when(e is IOException or InvalidDataException or TimeoutException){result.Status=e is TimeoutException?"native_timeout":"native_result_refused";result.Detail=e.Message;}
     }
     if(plan.ControlProfile=="ordered_direct_commands"){
@@ -331,6 +355,7 @@ public static class RequestedCorpus
  private sealed record PointRow(int Index,string Status,string? Detail);
  private sealed class OperationRow{
   public string? AnalyticStatus{get;set;}
+  public ComparisonResult? OrdinaryComparison{get;set;}public OutputObservationInfo? OutputObservation{get;set;}public double? OutputObservationElapsedSeconds{get;set;}
   public string Id{get;set;}="";public int Ordinal{get;set;}public string Kind{get;set;}="";public SourceRange? Range{get;set;}public string? CoordinateUnit{get;set;}public double[] Arguments{get;set;}=[];public double[] RequestedCoordinates{get;set;}=[];public NestedDcSweep? NestedDc{get;set;}public double OutputStartS{get;set;}public double[] OutputTimePointsS{get;set;}=[];public bool UsesUic{get;set;}public PreparedNodeInitialCondition[] InitialConditions{get;set;}=[];public RequestedControlOrigin? ControlOrigin{get;set;}public string[] NativeInstrumentation{get;set;}=[];public OutputTimeObservationManifest? NativeOutputObservation{get;set;}public bool? Executed{get;set;}public bool? Agreed{get;set;}public string Status{get;set;}="pending";public string? Detail{get;set;}public List<PointRow> Points{get;set;}=[];public ProjectionOmission[] Omissions{get;set;}=[];public string? NativeProjectionSha256{get;set;}public string? NativeRawSha256{get;set;}public int? NativeExit{get;set;}public int? NativePoints{get;set;}public string NativeDialect{get;set;}="default";public ComparisonResult? Comparison{get;set;}
  }
  private sealed class CorpusRow{
@@ -344,6 +369,7 @@ public static class RequestedCorpus
   // An unavailable final census invalidates qualification while preserving rows and recorded hashes.
   public string? SourceInventoryError{get;set;}
   public int MaxPoints{get;set;}=10000;
+  public string OutputPolicy{get;set;}="ordinary";
   public string Backend{get;set;}="lu";public string State{get;set;}="";public DateTimeOffset StartedUtc{get;set;}public DateTimeOffset UpdatedUtc{get;set;}public string SourceCommit{get;set;}="";public string CorpusCommit{get;set;}="";public string InventorySha256{get;set;}="";public string NativeVersion{get;set;}="";public Dictionary<string,string> SourceHashes{get;set;}=[];public bool? ProvenanceValid{get;set;}public string[] ChangedPaths{get;set;}=[];public double ElapsedSeconds{get;set;}public int AdmissionSeconds{get;set;}public StageCount[] Stages{get;set;}=[];public List<CorpusRow> Rows{get;set;}=[];public string Scope{get;set;}="Individual ordinary requested analyses; not input-control-program parity. No hardcoded selected OP counts as requested execution. Full mapped root voltage and supported branch-current grids; transient native accepted coordinates with bracketed engine interpolation (v2), retained raw trajectories and no extrapolation; finite-coordinate conformance only.";
  }
 }

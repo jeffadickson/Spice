@@ -72,6 +72,9 @@ pub struct Manifest {
     pub signals: Vec<Signal>,
     pub samples: Vec<Sample>,
     pub ac_samples: Vec<crate::ac::AcSample>,
+    /// Output-only query states and separate algebraic accounting, absent by default.
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub observations: Option<crate::observation::ObservationResult>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub noise: Option<crate::noise::NoiseResult>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -104,6 +107,7 @@ pub fn run_with_registry(
         experiment.validate()?;
     }
     let solver: &dyn LinearSolver = provider.as_ref();
+    if let Analysis::TransientConfigured{options}=&request.analysis{if options.observation_times_s.is_some(){crate::observation::validate(&request.circuit,options,request.experiment.is_some())?;}}
     let mut diagnostics = crate::topology::inspect(&request.circuit)?;
     if let Some(diagnostic) = diagnostics.iter().find(|d| d.severity == "error") {
         return Err(SimError::invalid(format!(
@@ -184,7 +188,8 @@ pub fn run_with_registry(
         Analysis::Ac { .. } => Vec::new(),
         Analysis::Noise{frequencies_hz,output_p,output_n,input_source,resistors}=>{let result=crate::noise::run(&plan,frequencies_hz,*output_p,*output_n,input_source,resistors,solver)?;let values=result.bias.clone();noise=Some(result);vec![Sample{time_s:0.,values}]}
         Analysis::TransientConfigured { options } => {
-            let result = crate::configured::run(&plan, solver, options, &false.into())?;
+            let physical_options=options.observation_times_s.as_ref().map(|_|{let mut value=options.clone();value.observation_times_s=None;value});
+            let result = crate::configured::run(&plan, solver, physical_options.as_ref().unwrap_or(options), &false.into())?;
             line_history=result.line_history; integration = Some(result.report);
             midpoint_history = result.midpoint_history;
             result.samples
@@ -331,6 +336,9 @@ pub fn run_with_registry(
         checks = consistency.checks.len(),
         "physical_audit_completed"
     );
+    let observations=if let Analysis::TransientConfigured{options}=&request.analysis{
+        if options.observation_times_s.is_some(){let result=crate::observation::evaluate(request,&plan,options,solver,&samples,&midpoint_history)?;diagnostics.push(crate::topology::Diagnostic{code:"output_observation_scope",severity:"info",subject:"grounded_rc_algebraic_v1".into(),message:"Algebraic observation consistency only; interpolated storage derivative/current and energy are not checked. Accepted integration states and counters are unchanged.".into()});Some(result)}else{None}
+    }else{None};
     let mut signals: Vec<Signal> = request
         .circuit
         .nodes
@@ -544,6 +552,7 @@ pub fn run_with_registry(
         signals,
         samples,
         ac_samples,
+        observations,
         noise,
         integration,
         dc_power,

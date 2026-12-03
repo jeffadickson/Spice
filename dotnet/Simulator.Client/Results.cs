@@ -9,6 +9,8 @@ public sealed record ResultManifest(string SchemaVersion, string CaseId, string 
 {
     /// <summary>Optional resistor noise spectrum and RMS totals; absent for other analyses and older engines.</summary>
     public NoiseInfo? Noise {get;init;}
+    /// <summary>Optional output-only query states and algebraic accounting, separate from accepted integration samples.</summary>
+    public OutputObservations? Observations {get;init;}
 }
 /// <summary>Accepted nonlinear convergence evidence; absent for linear analyses.
 /// Iterations and DampedSteps describe the final stage. LinearSolves includes
@@ -41,13 +43,18 @@ public sealed record AcSample(double FrequencyHz, ComplexValue[] Values);
 public sealed record MeasurementValue(string Id, string Signal, string Unit, string Status, double? Value, string? Reason);
 /// <summary>Bound-check outcome linked to a measurement, with an explicit failure/unavailable reason.</summary>
 public sealed record AssertionValue(string Id, string Measurement, string Outcome, string? Reason);
-/// <summary>Accepted/rejected integration work and factor reuse; MaxAcceptedError is the controller's scaled error. Optional InitialNewton retains actual nonlinear time-zero recovery evidence separately from transient step work.</summary>
+/// <summary>Accepted/rejected integration work and factor reuse; MaxAcceptedError is the controller's scaled error only when LTE was evaluated; IterationPolicy.LteEvaluated=false means its zero value is not an LTE measurement. Legacy omitted policy metadata leaves LTE validity unknown. Optional InitialNewton retains actual nonlinear time-zero recovery evidence separately from transient step work.</summary>
 /// <remarks>BackwardEulerRestarts records accepted subinterval endpoints for nonlinear startup/corners and opted-in linear storage restarts. Consumers must use those actual methods when reconstructing currents or auditing histories.</remarks>
 public sealed record IntegrationInfo(string Method, string Initialization, int AcceptedSteps, int RejectedSteps,
     int Attempts, double MaxAcceptedError, int LinearSolves, int PreparedFactors, int PreparedReuses, NewtonInfo? InitialNewton = null,
     double[]? BackwardEulerRestarts = null, double? EffectiveCurrentAbsoluteTolerance = null,
     int? RetainedMidpoints = null, int? FailedNonlinearTrials = null)
 {
+    /// <summary>Effective controller identity; absent in older payloads, never inferred from the method.</summary>
+    public string? TimeControl {get;init;}
+    /// <summary>Applied constants for an explicitly qualified LTE-disabled linear iteration profile.</summary>
+    public IterationPolicyInfo? IterationPolicy {get;init;}
+
     /// <summary>Bounded line-profile absolute-equation recoveries using the selected provider; absent when none occurred or in older engine payloads.</summary>
     public int? LineAbsoluteRecoveries {get;init;}
     /// <summary>Effective step-Newton voltage bound in volts; absent in older engine payloads.</summary>
@@ -91,3 +98,19 @@ public sealed record NoiseSample(double FrequencyHz,double OutputDensity,double 
 /// <summary>Noise amplitude densities and integrated RMS totals. OutputUnit/InputUnit are the base RMS units (V and A/V); each spectrum sample uses the corresponding base unit per sqrt(Hz). Bias is the unchanged operating-point state.</summary>
 public sealed record NoiseInfo(NoiseSample[] Samples,double OutputTotal,double InputTotal,string OutputUnit,string InputUnit,
     string Representation,double[] Bias,int ComplexSolves);
+
+/// <summary>Applied linear-controller proposal constants. Counts are dimensionless; factors multiply existing step or event-span seconds. MinimumStepPolicy describes explicit precision refusal rather than a hidden physical step floor.</summary>
+public sealed record IterationPolicyInfo(IterationControl Policy,int NonlinearIterationsPerStep,double GrowthFactor,
+    int MinimumStepsBetweenBreakpoints,double InitialSpanFactor,double RestartSavedStepFactor,string MinimumStepPolicy)
+{
+    /// <summary>False explicitly denotes an unevaluated LTE estimate; omission in older records remains unknown.</summary>
+    public bool? LteEvaluated {get;init;}
+    /// <summary>Applied clipped-step/saved-proposal/event-span restart rule; absent in older records.</summary>
+    public string? RestartRule {get;init;}
+}
+/// <summary>Output query rows use the unchanged Signals columns. Temporary storage injections are not public signals.</summary>
+public sealed record OutputObservations(RealSample[] Samples,OutputObservationInfo Info,ConsistencyInfo Consistency);
+/// <summary>Versioned storage-only interpolation provenance and separate public provider-call counts. Full-trajectory hash may include private accepted midpoints; its public counterpart is independently reproducible from Samples.</summary>
+public sealed record OutputObservationInfo(string Profile,string AuditScope,string StorageInterpolation,string BackendId,
+    string[] StorageNodes,int QueryCount,int EndpointReuses,int ReconstructedSamples,int LinearSolves,
+    string PhysicalRequestSha256,string QueryTimesSha256,string AcceptedPublicTrajectorySha256,string AcceptedFullTrajectorySha256);
