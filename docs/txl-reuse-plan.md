@@ -34,11 +34,18 @@ Implementation gates:
    Challenge missing cross entries, signs/order, capacities, OOM/fatal behavior,
    parameter domains and source/ABI provenance. Measure owned/native coverage
    with scope and compiler distinctions retained.
+   Native DC has a voltage branch equation even though transient rows are A;
+   explicitly normalize that DC row by finite positive R times length and test
+   analytical nonzero-current states and scaling. Do not relabel raw V rows A.
 2. Add a safe Rust owner and typed compiler representation only after facade
    review. Carry shared topology, both currents and clock metadata end to end;
    preserve nonlinear bias, selected solver, adaptive rollback, current audits
    and energy-coverage limitations. Qualify mixed-base companion semantics;
    do not silently treat native-history stamping as arbitrary BE/TR support.
+   The [role-aware source trace](assessments/txl-integration-20261203/plan.md)
+   separates integrated node-current equations, endpoint TXL current equations
+   and endpoint source-voltage constraints. Unit A alone does not select an
+   integration law; both originals require the existing MOS1/C companions.
 3. Lower generated Y/TXL syntax into that representation, requiring grounded
    common nodes and qualified parameters. Preserve explicit refusals for other
    Y families and unqualified model/analysis combinations.

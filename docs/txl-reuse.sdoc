@@ -51,7 +51,12 @@ STATEMENT: >>>
 The boundary shall distinguish native ground/node numbering from zero-based
 local sparse row/column indices and provide complete unknown-role metadata.
 Node columns are volts, branch-current columns amperes and qualified TXL rows
-amperes. Sparse entries and RHS shall retain native accumulation semantics.
+amperes. The native DC voltage branch equation shall be normalized explicitly
+by finite positive distributed R times length, including its RHS; the transform
+and native mixed units shall remain in provenance. Invalid/overflowing products
+or unqualified coefficient underflow shall refuse without partial publication.
+Transient rows shall not inherit this DC transform. Sparse entries and RHS
+shall retain native accumulation semantics.
 Topology-only sizing, checked lengths/count products, declared resource limits,
 structured errors and source provenance shall precede publication. Expected
 failure shall preserve every caller output byte. Unavailable native step hints

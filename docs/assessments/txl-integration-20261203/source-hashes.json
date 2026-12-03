@@ -1,0 +1,66 @@
+{
+  "head": "28f3d4558ae7af1b502e166d00cdfcd58bbff6f3",
+  "files": [
+    {
+      "path": "src/compile.rs",
+      "sha256": "c82090cfe3c4ddc4b84b07af41dac069406f75e813deed0f27b5b853f6daadf1"
+    },
+    {
+      "path": "src/ltra_history.rs",
+      "sha256": "f0290260bc5919d3d1da8b8f3fda8ec617827875c8748d9d0748b13339ac96b4"
+    },
+    {
+      "path": "src/configured.rs",
+      "sha256": "6b91af4c16b63f7b8239f6f164d571a471abb26d4094eb515bcf6818a228d57c"
+    },
+    {
+      "path": "src/newton.rs",
+      "sha256": "d6611258cdefe698eab6089243784472503cc7cb8bb5011b2744216187e6c3d1"
+    },
+    {
+      "path": "src/adaptive.rs",
+      "sha256": "c10a0f42fb9a8ad44aebda8a06121ad4b6a7e423c6982939a2c832a749fc419b"
+    },
+    {
+      "path": "src/api.rs",
+      "sha256": "50c2e0834a1e98fec14603632b7e99a52feccc4317e64de134dbe719ffc6e2ec"
+    },
+    {
+      "path": "src/audit.rs",
+      "sha256": "822bc7bcbf46bc865d68c352d4714282bfc7a5eb74569be9f0315297ce0a7bc0"
+    },
+    {
+      "path": "src/audit_configured.rs",
+      "sha256": "9131070d053c096bba8dfce246a0c6d38833b1b9a65d1dac8c7e01f4a29d277b"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/LtraPreparation.cs",
+      "sha256": "942c8aa7ee25e82435ce9e15880cbd82dc2910c54cac11812cdefb4a6d7b6aa2"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/OperatingPointBridge.cs",
+      "sha256": "e842234cebc9f59ed67e81ea51703ba9c2c8ab8eddbe1fea19207b304ccd73ef"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/RequestedAnalysis.cs",
+      "sha256": "71646e795638a6c663c018b2ab764c69a393ddfdc7fc4b3bf3e0bd56c951e191"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/TransientSelection.cs",
+      "sha256": "d2aa7ce4fb01d35a07f3fb4cff415345d96bb5b88fe074536804b9826d483e6a"
+    },
+    {
+      "path": "dotnet/Simulator.RequestedQualification/QualificationSupport.cs",
+      "sha256": "eac74540f9f3cae66406e23d3083fd524682761ae43803c9fd9177f4c2f00f44"
+    },
+    {
+      "path": "dotnet/Simulator.RequestedQualification/RequestedCorpus.cs",
+      "sha256": "ec812fae4eaf6cf3eabef4bb4f192d29106704ff9928ce0f439883db3d543dc3"
+    },
+    {
+      "path": "docs/txl-reuse.sdoc",
+      "sha256": "87a16472034a7641efa9ee79639cd3d964dd699df64976738f668810e25375b7"
+    }
+  ],
+  "scope": "Read-only current source trace; unknown working changes preserved; no builds or executions"
+}
