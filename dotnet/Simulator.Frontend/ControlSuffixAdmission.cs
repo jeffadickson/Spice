@@ -6,10 +6,11 @@ namespace Simulator.Frontend;
 // evaluator. A declaration cannot influence a later dispatched analysis.
 internal static class ControlSuffixAdmission
 {
-    internal static string? Admit(ControlCommandSyntax command,int lastAnalysisStart,HashSet<string> locals,bool allowPrefixDefinition=false,bool allowPrefixScalar=false)
+    internal static string? Admit(ControlCommandSyntax command,int lastAnalysisStart,HashSet<string> locals,bool allowPrefixDefinition=false,bool allowPrefixScalar=false,bool allowPrefixVector=false)
     {
         var allowedPrefix=allowPrefixDefinition&&command.Postprocessing?.Kind==ControlPostprocessingKind.Define||
-            allowPrefixScalar&&command.Postprocessing?.Kind==ControlPostprocessingKind.Let;
+            allowPrefixScalar&&command.Postprocessing?.Kind==ControlPostprocessingKind.Let||
+            allowPrefixVector&&command.Postprocessing?.Kind is (ControlPostprocessingKind.Let or ControlPostprocessingKind.Compose);
         if(!allowedPrefix&&(lastAnalysisStart<0||command.Range.Start<=lastAnalysisStart))
             return "unsupported_control_postprocessing_before_analysis";
         if(command.Postprocessing is not {} candidate||candidate.Names.IsEmpty||

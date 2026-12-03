@@ -1,0 +1,546 @@
+{
+  "schema_version": 1,
+  "status": "verified_exact_sources_before_commit",
+  "source_parent": "8f81e76e6c8275520cb31090c9933c7baca45540",
+  "raw_root": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z",
+  "scope": "Ordered named-plot pre-analysis compose and derived vectors; no solver/parser/evaluator changes",
+  "requirement": "REQ-CTRL-CONST-VECTORS-001",
+  "source_hashes": {
+    "docs/control-compose-values.sdoc": "6d4d85ef5ac2e03a245e3d16276c8ccf5b6552521a260282d589866c84b22aa0",
+    "dotnet/Simulator.Frontend.Tests/ConstPlotVectorTests.cs": "450c24b89f52ca0f099cb062b8d45484398eb0237b3d8ef2a3f3c3930c5f63e3",
+    "dotnet/Simulator.Frontend/ControlSuffixAdmission.cs": "7281d992614004995e258d9be42dbc07b4c7689038f1769e967677f48b15fc13",
+    "dotnet/Simulator.Frontend/OrderedControlPreparation.cs": "d84703ac7ae9232e8a655507aae0e6b0d078d525e07fe3f04dbeb23af3019ba5"
+  },
+  "originals": [
+    {
+      "summary_sha256": "FF9A7EDE923854CFF56BF86CB03A7E742B9F97703F95AAC7D1560FAAD8097E8F",
+      "control_locals": {
+        "onoise_relerr": [
+          {
+            "real": 3.958519590918641E-05,
+            "imag": 0
+          }
+        ],
+        "inoise_relerr": [
+          {
+            "real": 3.958519590918641E-05,
+            "imag": 0
+          }
+        ]
+      },
+      "backend": "lu",
+      "input_sha256": "272ef83f052cefdf2d9780e30a2df75eb5518e20335578f4a4a55ba8a2660eb8",
+      "summary": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\original-lu\\summary.json",
+      "coordinator_seconds": 1.5103811,
+      "checks": 24.0,
+      "control_exit": 0,
+      "native_child": {
+        "measurement_started_utc": "2026-12-02T15:49:12.6277372-08:00",
+        "elapsed_seconds": 0.1082092,
+        "exit_code": 0,
+        "executable": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+        "scope": "process_creation_through_exit_and_stream_drain"
+      },
+      "tested_parent": "8f81e76e6c8275520cb31090c9933c7baca45540",
+      "source_dirty": true,
+      "comparison": {
+        "status": "agreed",
+        "observables": [
+          {
+            "engine_signal": "onoise_spectrum",
+            "native_signal": "onoise_spectrum",
+            "unit": "V/sqrt(Hz)",
+            "points": 11,
+            "failed": 0,
+            "maximum_absolute_error": 1.3010426069826053E-18,
+            "absolute_tolerance": 1E-12,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "inoise_spectrum",
+            "native_signal": "inoise_spectrum",
+            "unit": "V/sqrt(Hz)",
+            "points": 11,
+            "failed": 0,
+            "maximum_absolute_error": 1.3010426069826053E-18,
+            "absolute_tolerance": 1E-12,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "onoise_total",
+            "native_signal": "v(onoise_total)",
+            "unit": "V",
+            "points": 1,
+            "failed": 0,
+            "maximum_absolute_error": 6.938893903907228E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "inoise_total",
+            "native_signal": "v(inoise_total)",
+            "unit": "V",
+            "points": 1,
+            "failed": 0,
+            "maximum_absolute_error": 6.938893903907228E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "gaps": [],
+        "excluded_startup_samples": 0,
+        "coordinate_policy": "noise_paired_plots_v1",
+        "engine_samples_retained": null,
+        "analytical_reference": null,
+        "agreed": true
+      },
+      "failed": 0.0,
+      "native_raw_sha256": "7725c3fbd04513396a75158d7f772cd51a7bacee4608d70730f2d93fd7f1f214",
+      "native_projection_sha256": "87553396bd45d6bfd0d4aab0b82157531a36a13d70cb817b32eecb7801372bc7"
+    },
+    {
+      "summary_sha256": "CBBA1DB3C0F10BDD7613AB66938848213F89711021190660D9F8A2C787F534DB",
+      "control_locals": {
+        "onoise_relerr": [
+          {
+            "real": 3.958519590918641E-05,
+            "imag": 0
+          }
+        ],
+        "inoise_relerr": [
+          {
+            "real": 3.958519590918641E-05,
+            "imag": 0
+          }
+        ]
+      },
+      "backend": "faer",
+      "input_sha256": "272ef83f052cefdf2d9780e30a2df75eb5518e20335578f4a4a55ba8a2660eb8",
+      "summary": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\original-faer\\summary.json",
+      "coordinator_seconds": 1.4113249,
+      "checks": 24.0,
+      "control_exit": 0,
+      "native_child": {
+        "measurement_started_utc": "2026-12-02T15:49:14.8208772-08:00",
+        "elapsed_seconds": 0.1021708,
+        "exit_code": 0,
+        "executable": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+        "scope": "process_creation_through_exit_and_stream_drain"
+      },
+      "tested_parent": "8f81e76e6c8275520cb31090c9933c7baca45540",
+      "source_dirty": true,
+      "comparison": {
+        "status": "agreed",
+        "observables": [
+          {
+            "engine_signal": "onoise_spectrum",
+            "native_signal": "onoise_spectrum",
+            "unit": "V/sqrt(Hz)",
+            "points": 11,
+            "failed": 0,
+            "maximum_absolute_error": 1.3010426069826053E-18,
+            "absolute_tolerance": 1E-12,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "inoise_spectrum",
+            "native_signal": "inoise_spectrum",
+            "unit": "V/sqrt(Hz)",
+            "points": 11,
+            "failed": 0,
+            "maximum_absolute_error": 1.3010426069826053E-18,
+            "absolute_tolerance": 1E-12,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "onoise_total",
+            "native_signal": "v(onoise_total)",
+            "unit": "V",
+            "points": 1,
+            "failed": 0,
+            "maximum_absolute_error": 6.938893903907228E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "inoise_total",
+            "native_signal": "v(inoise_total)",
+            "unit": "V",
+            "points": 1,
+            "failed": 0,
+            "maximum_absolute_error": 6.938893903907228E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "gaps": [],
+        "excluded_startup_samples": 0,
+        "coordinate_policy": "noise_paired_plots_v1",
+        "engine_samples_retained": null,
+        "analytical_reference": null,
+        "agreed": true
+      },
+      "failed": 0.0,
+      "native_raw_sha256": "24947931c1166173d8204a2fe5d2d2cb75c491680438528338886eb26070d886",
+      "native_projection_sha256": "87553396bd45d6bfd0d4aab0b82157531a36a13d70cb817b32eecb7801372bc7"
+    },
+    {
+      "summary_sha256": "1788AC0FCB110C61055F0C84DB45DB3238C658254068F55EA79761DAE9FCB9E2",
+      "control_locals": {
+        "onoise_relerr": [
+          {
+            "real": 3.958519590918641E-05,
+            "imag": 0
+          }
+        ],
+        "inoise_relerr": [
+          {
+            "real": 3.958519591007459E-05,
+            "imag": 0
+          }
+        ]
+      },
+      "backend": "intel",
+      "input_sha256": "272ef83f052cefdf2d9780e30a2df75eb5518e20335578f4a4a55ba8a2660eb8",
+      "summary": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\original-intel\\summary.json",
+      "coordinator_seconds": 24.8059666,
+      "checks": 24.0,
+      "control_exit": 0,
+      "native_child": {
+        "measurement_started_utc": "2026-12-02T15:49:40.4160114-08:00",
+        "elapsed_seconds": 0.1074374,
+        "exit_code": 0,
+        "executable": "E:\\Artifacts\\Spice-RSpice-parity-20261108T054942Z\\console-oracle\\ngspice_con.exe",
+        "scope": "process_creation_through_exit_and_stream_drain"
+      },
+      "tested_parent": "8f81e76e6c8275520cb31090c9933c7baca45540",
+      "source_dirty": true,
+      "comparison": {
+        "status": "agreed",
+        "observables": [
+          {
+            "engine_signal": "onoise_spectrum",
+            "native_signal": "onoise_spectrum",
+            "unit": "V/sqrt(Hz)",
+            "points": 11,
+            "failed": 0,
+            "maximum_absolute_error": 1.3010426069826053E-18,
+            "absolute_tolerance": 1E-12,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "inoise_spectrum",
+            "native_signal": "inoise_spectrum",
+            "unit": "V/sqrt(Hz)",
+            "points": 11,
+            "failed": 0,
+            "maximum_absolute_error": 1.951563910473908E-18,
+            "absolute_tolerance": 1E-12,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "onoise_total",
+            "native_signal": "v(onoise_total)",
+            "unit": "V",
+            "points": 1,
+            "failed": 0,
+            "maximum_absolute_error": 6.938893903907228E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          },
+          {
+            "engine_signal": "inoise_total",
+            "native_signal": "v(inoise_total)",
+            "unit": "V",
+            "points": 1,
+            "failed": 0,
+            "maximum_absolute_error": 2.498001805406602E-16,
+            "absolute_tolerance": 1E-09,
+            "relative_tolerance": 0.0001
+          }
+        ],
+        "gaps": [],
+        "excluded_startup_samples": 0,
+        "coordinate_policy": "noise_paired_plots_v1",
+        "engine_samples_retained": null,
+        "analytical_reference": null,
+        "agreed": true
+      },
+      "failed": 0.0,
+      "native_raw_sha256": "aebbb558c8026d45b189d69ad0ac9ca5157022b7901654f971088416d7d95397",
+      "native_projection_sha256": "87553396bd45d6bfd0d4aab0b82157531a36a13d70cb817b32eecb7801372bc7"
+    }
+  ],
+  "frozen50": {
+    "agreed": 23,
+    "remaining": 27,
+    "executed": 32,
+    "supplementary_original_is_outside_inventory": true,
+    "unchanged_last_complete_source": "61041cebf716fe7fd17f32fc55cf54e81a102535"
+  },
+  "tests": {
+    "causal_red": {
+      "failed": 2,
+      "log": "red-corrected.log",
+      "passed": 5,
+      "initial_compile_setup_error": "red.log preserved; incorrect test wrapper type, not a failing behavioral test"
+    },
+    "regression": {
+      "scope": "Frontend control/noise/compose/named-plot filter; ten optional native fixtures skipped",
+      "failed": 0,
+      "skipped": 10,
+      "passed": 320
+    },
+    "property": {
+      "framework": "FsCheck.Xunit3.5.0",
+      "cases": 32,
+      "replay": "7139,2026120301"
+    },
+    "focused": {
+      "failed": 0,
+      "skipped": 0,
+      "passed": 8
+    },
+    "malformed": "Unknown/nonfinite values, reserved frequency, unknown plot, vector length4097 and physical-frequency vector refusal"
+  },
+  "coverage": {
+    "method": "Union source line numbers using hits>0; sum exact covered/valid branch fractions per line after requiring zero repeated branch lines across classes. Class.lines is already the method aggregate; method.lines is not counted again. Each file uses one current-source test scope; no disjoint-branch union across separate runs.",
+    "limitations": [
+      "Not repository-wide, cumulative, native or generated-code coverage.",
+      "Coverage is execution evidence, not proof of numerical accuracy.",
+      "Other product files are outside this selected whole-file report; full raw XML retained."
+    ],
+    "files": [
+      {
+        "source": "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\OrderedControlPreparation.cs",
+        "sha256": "d84703ac7ae9232e8a655507aae0e6b0d078d525e07fe3f04dbeb23af3019ba5",
+        "classes_including_nested": 1,
+        "unique_lines_valid": 107,
+        "unique_lines_covered": 98,
+        "line_percent": 91.58878504672897,
+        "branches_valid": 212,
+        "branches_covered": 167,
+        "branch_percent": 78.77358490566037,
+        "duplicate_branch_line_groups": 0,
+        "coverage_xml": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\control-regression-final\\36245d94-931a-4a18-8660-1d48cb881945\\coverage.cobertura.xml",
+        "coverage_xml_sha256": "49b3129f8c6982e24b8b1a8717442ec734bb4ee372e4abf511a5a22d78c3b010"
+      },
+      {
+        "source": "J:\\dev\\spice-deck-next\\dotnet\\Simulator.Frontend\\ControlSuffixAdmission.cs",
+        "sha256": "7281d992614004995e258d9be42dbc07b4c7689038f1769e967677f48b15fc13",
+        "classes_including_nested": 1,
+        "unique_lines_valid": 29,
+        "unique_lines_covered": 27,
+        "line_percent": 93.10344827586206,
+        "branches_valid": 77,
+        "branches_covered": 63,
+        "branch_percent": 81.81818181818181,
+        "duplicate_branch_line_groups": 0,
+        "coverage_xml": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\control-regression-final\\36245d94-931a-4a18-8660-1d48cb881945\\coverage.cobertura.xml",
+        "coverage_xml_sha256": "49b3129f8c6982e24b8b1a8717442ec734bb4ee372e4abf511a5a22d78c3b010"
+      }
+    ],
+    "scope": "Canonical whole source files across every Cobertura class, including nested compiler-generated classes whose filename resolves to the actual source. Generated regex/wire files are separate files and excluded.",
+    "schema_version": 1
+  },
+  "mutation": {
+    "source_restored": true,
+    "tool": "Stryker.NET5.0.0",
+    "scope": "Three selected pattern guards only; global compile-invalid/ignored labels are not kills or a broad score",
+    "eligible_killed": [
+      {
+        "id": "2113",
+        "mutatorName": "Equality mutation",
+        "replacement": "c.Postprocessing?.Kind is (ControlPostprocessingKind.Let or ControlPostprocessingKind.Define or ControlPostprocessingKind.Compose)",
+        "location": {
+          "start": {
+            "line": 19,
+            "column": 109
+          },
+          "end": {
+            "line": 19,
+            "column": 243
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e872004b-516a-d5ba-7c77-3bf2baaaa155",
+          "066759f1-b572-2049-ed85-bebcd9226d53",
+          "025f9c5f-1907-f6c3-d995-ad94f86bef2b",
+          "eb914cb1-f81d-3467-370a-b9030e14d4fa",
+          "e58fd9c9-b10d-ab25-0bff-b362845c8b99",
+          "f0709156-b06a-49ad-a926-33046f7a2c49"
+        ],
+        "killedBy": [
+          "eb914cb1-f81d-3467-370a-b9030e14d4fa",
+          "f0709156-b06a-49ad-a926-33046f7a2c49"
+        ]
+      },
+      {
+        "id": "2114",
+        "mutatorName": "Logical mutation",
+        "replacement": "ControlPostprocessingKind.Let or ControlPostprocessingKind.Define and ControlPostprocessingKind.Compose",
+        "location": {
+          "start": {
+            "line": 19,
+            "column": 140
+          },
+          "end": {
+            "line": 19,
+            "column": 242
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e872004b-516a-d5ba-7c77-3bf2baaaa155",
+          "066759f1-b572-2049-ed85-bebcd9226d53",
+          "025f9c5f-1907-f6c3-d995-ad94f86bef2b",
+          "eb914cb1-f81d-3467-370a-b9030e14d4fa",
+          "e58fd9c9-b10d-ab25-0bff-b362845c8b99",
+          "f0709156-b06a-49ad-a926-33046f7a2c49"
+        ],
+        "killedBy": [
+          "eb914cb1-f81d-3467-370a-b9030e14d4fa",
+          "f0709156-b06a-49ad-a926-33046f7a2c49"
+        ]
+      },
+      {
+        "id": "2115",
+        "mutatorName": "Logical mutation",
+        "replacement": "ControlPostprocessingKind.Let and ControlPostprocessingKind.Define",
+        "location": {
+          "start": {
+            "line": 19,
+            "column": 140
+          },
+          "end": {
+            "line": 19,
+            "column": 205
+          }
+        },
+        "status": "Killed",
+        "static": false,
+        "coveredBy": [
+          "e872004b-516a-d5ba-7c77-3bf2baaaa155",
+          "066759f1-b572-2049-ed85-bebcd9226d53",
+          "025f9c5f-1907-f6c3-d995-ad94f86bef2b",
+          "eb914cb1-f81d-3467-370a-b9030e14d4fa",
+          "e58fd9c9-b10d-ab25-0bff-b362845c8b99",
+          "f0709156-b06a-49ad-a926-33046f7a2c49"
+        ],
+        "killedBy": [
+          "eb914cb1-f81d-3467-370a-b9030e14d4fa",
+          "f0709156-b06a-49ad-a926-33046f7a2c49"
+        ]
+      }
+    ],
+    "compile_invalid": 768,
+    "ignored": 3827,
+    "report_sha256": "F30E02E48D4E1F3583683FF18A00D7AA2BA002047AE6C28D81F8BFD9B0A909CE",
+    "initial_attempt": {
+      "compile_invalid": 768,
+      "reason": "Basic mutation level generated no executable mutant for selected unary property guard",
+      "ignored": 3830,
+      "executable_selected": 0,
+      "score": null
+    }
+  },
+  "documentation": {
+    "sphinx": {
+      "tool": "sphinx-build 9.1.0",
+      "status": "built_with_warnings_as_errors",
+      "xml_entries": 692
+    },
+    "strictdoc": {
+      "parents": 482,
+      "documents": 198,
+      "ids": 827,
+      "report": "requirements.json"
+    },
+    "retained_failure": "engineering.log rejected accidentally inherited Sphinx9.2; corrected existing isolated9.1 environment with PYTHONPATH/PYTHONHOME unset"
+  },
+  "review": {
+    "scope": "Independent agent source-only review; no external human or independent executions",
+    "sha256": "77E13D2214BE55DA238236726BFBB3C3E32B05F189E48461909836BA5E89F30C",
+    "material_findings": 0,
+    "path": "E:/Artifacts/Spice-const-vector-independent-review-20261203/review.md"
+  },
+  "rspice": {
+    "result": "SMOKE only; no numerical NOISE third check",
+    "process": {
+      "binary": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/target/debug/rspice-ngspice-case-runner.exe",
+      "binary_sha256": "4F54523100FB57FFF20B4944A755812D4B5129D2E6E0EB1BDC43B0A50AC739F8",
+      "profile": "cached DEV/unoptimized; not comparable to product RELEASE",
+      "arguments": [
+        "--test-dir",
+        "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice",
+        "--circuit",
+        "E:\\Artifacts\\RSpice-inspection-20261108T032637Z\\source\\tests\\ngspice\\regression\\misc\\test-noise-2.cir",
+        "--result",
+        "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\rspice-noise\\result.txt",
+        "--relative-tolerance",
+        "0.0001",
+        "--absolute-tolerance",
+        "0.000000001",
+        "--skip-unsupported",
+        "false",
+        "--max-time-per-test-ms",
+        "28000",
+        "--verbose",
+        "true"
+      ],
+      "original_sha256": "272EF83F052CEFDF2D9780E30A2DF75EB5518E20335578F4A4A55BA8A2660EB8",
+      "pid": 10456,
+      "started_utc": "2026-12-03T00:01:49.7699417Z",
+      "scope": "Case-runner process includes parse, its own analysis/validation, and live native reference; not isolated solver timing",
+      "elapsed_seconds": 0.1945315,
+      "cpu_seconds": 0.078125,
+      "hard_timeout": false,
+      "exit": 0,
+      "original_unchanged": true
+    },
+    "helper_milliseconds": 43
+  },
+  "limitations": [
+    "Supplementary example is not a replacement/addition to the frozen50 counter.",
+    "Precommit source was dirty: parent plus exact source hashes define tested content, not a clean parent-commit claim.",
+    "Single coordinator timings include reference/preparation; Intel24.806s offers no demonstrated speed benefit. No isolated/repeated speed ranking.",
+    "No new byte-fuzz campaign, Rust/native changes or whole-product coverage. Finite property/negative tests are not formal proof.",
+    "Previous complete Rust1022/0/42 is historical610 evidence, not a rerun of this managed-only change.",
+    "No general pre-analysis conditionals, file effects or variable physical dispatch added."
+  ],
+  "tools": {
+    "sdk": "10.0.404",
+    "engine": {
+      "path": "E:/Artifacts/Spice-resistor-noise-20261202T220403Z/release-engine/circuit-simulator.exe",
+      "profile": "normal optimized release; unchanged610 runtime, not a rebuild of future managed commit",
+      "sha256": "A9C0D2E2177B4AD7AE17CAA797A86F2CBC185D1595706D824893A21F20FFD22E"
+    },
+    "native": {
+      "path": "E:/Artifacts/Spice-RSpice-parity-20261108T054942Z/console-oracle/ngspice_con.exe",
+      "sha256": "12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F"
+    },
+    "intel": {
+      "path": "E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll",
+      "scope": "actual selected GPU complex linear solves; noise arithmetic remainsCPU",
+      "sha256": "D243F91843608E9617A0F3707BDA85B76069518EEB90FC04FE430329BBD31602"
+    },
+    "coordinator": {
+      "path": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\coordinator-build\\bin\\debug\\Run-RequestedCorpus.exe",
+      "sha256": "D3B038E23979334F96C1E85D850D4D3CF34E15ABE724FCD2C625F2FA5FC4076C"
+    },
+    "corpus_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074"
+  },
+  "commands": {
+    "behavioral_red": "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <raw>/red-build -p:GrammarOutput=<raw>/red-grammar -p:AntlrJar=<pinned4.13.1jar> --filter FullyQualifiedName~ConstPlotVectorTests --results-directory <raw>/red-results-corrected --logger trx",
+    "regression": "dotnet test dotnet/Simulator.Frontend.Tests/Simulator.Frontend.Tests.csproj --artifacts-path <raw>/red-build -p:GrammarOutput=<raw>/red-grammar -p:AntlrJar=<pinned4.13.1jar> --filter FullyQualifiedName~Control|FullyQualifiedName~Noise|FullyQualifiedName~Compose|FullyQualifiedName~NamedPlot --results-directory <raw>/control-regression-final --logger trx --collect:XPlat Code Coverage",
+    "coordinator": "dotnet build scripts/Run-RequestedCorpus.cs --artifacts-path <raw>/coordinator-build -p:GrammarOutput=<raw>/coordinator-grammar -p:AntlrJar=<pinned4.13.1jar>",
+    "original": "Run-RequestedCorpus.exe J:/dev/spice-deck-next <corpus> <engine> <ngspice> <frozenFull50Raw>/adjacent-noise2/inventory.json <raw>/original-<backend> 300 <backend> 100000",
+    "mutation": "<raw>/pattern-mutation/Run-PlotMutation.ps1; Stryker5 selected pattern span from plot-mutation-selection.json; actual framework filter ConstPlotVectorTests, concurrency1,900s wall bound",
+    "coverage": "<raw>/Measure-WholeFileCoverage.ps1; canonical class-line union, exact branch fractions, rejects repeated branch lines",
+    "requirements": "ValidateRequirements.exe --python <Python313> --report <raw>/requirements.json; existing StrictDoc env PYTHONPATH",
+    "sphinx": "EngineeringDocs.exe --python <existing canonical .tools/sphinx/Scripts/python.exe> --output <raw>/engineering-pinned --api-xml <raw>/coordinator-build/bin/debug/Simulator.Frontend.xml; PYTHONPATH/PYTHONHOME unset"
+  }
+}

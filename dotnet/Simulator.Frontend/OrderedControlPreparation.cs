@@ -16,11 +16,14 @@ internal static partial class RequestedControlPreparation
         if(dispatch.Length is <1 or >128)return Fail("control_analysis_budget",block.Range);
         var first=dispatch[0].Range.Start;var last=dispatch[^1].Range.Start;
         var prefix=block.Commands.Where(c=>c.Range.Start<first).ToArray();
-        if(prefix.Any(c=>c.Kind is not ("comment" or "plot_select" or "plot_bookmark" or "string_compare")&&c.Postprocessing?.Kind is not (ControlPostprocessingKind.Let or ControlPostprocessingKind.Define)))
+        if(prefix.Any(c=>c.Kind is not ("comment" or "plot_select" or "plot_bookmark" or "string_compare")&&c.Postprocessing?.Kind is not (ControlPostprocessingKind.Let or ControlPostprocessingKind.Define or ControlPostprocessingKind.Compose)))
             return Fail("unsupported_control_prefix_effect",block.Range);
         try{
             var initial=ControlVectorExecution.ExecuteComplex(prefix,new Dictionary<string,Complex[]>(),constants);
-            if(!initial.Diagnostics.IsEmpty||initial.Locals.Values.Any(v=>v.Length!=1))
+            // These are bounded const-plot reporting vectors, not dispatch
+            // parameters. The shared evaluator validates finite values and
+            // vector limits; named plot storage owns copying and cell budgets.
+            if(!initial.Diagnostics.IsEmpty)
                 return Fail("unsupported_control_prefix_effect",block.Range);
         }catch(InvalidDataException error){return Fail(error.Message,block.Range);}
 
@@ -126,7 +129,7 @@ internal static partial class RequestedControlPreparation
                         return Fail("control_loop_reference_outside_loop",command.Range);
                     if(inLoop&&command.Postprocessing?.Kind!=ControlPostprocessingKind.Let)
                         return Fail("unsupported_reporting_loop_declaration",command.Range);
-                    if(ControlSuffixAdmission.Admit(command,first-1,locals,allowPrefixDefinition:true,allowPrefixScalar:true) is {} invalid)
+                    if(ControlSuffixAdmission.Admit(command,first-1,locals,allowPrefixDefinition:true,allowPrefixVector:true) is {} invalid)
                         return Fail(invalid,command.Range);
                     break;
                 case "report" when command.Name is "echo" or "print":

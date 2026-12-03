@@ -2,6 +2,31 @@
 TITLE: Bounded scalar compose-values reporting
 
 [REQUIREMENT]
+UID: REQ-CTRL-CONST-VECTORS-001
+STATUS: Draft
+TITLE: Bounded reporting vectors before ordered physical dispatch
+STATEMENT: >>>
+The ordered named-plot profile shall admit finite compose-values vectors and
+derived let vectors before the first analysis as copied const-plot data.
+They shall remain resolvable after spectrum/integrated plot publication and
+explicit plot selection. Unknown/nonfinite values, reserved names and existing
+vector/cell/command limits shall remain enforced. Reporting vectors shall not
+silently become physical analysis arguments or change dispatch. Failed
+preparation shall publish no requested operations. Other scalar-prefix profiles
+shall retain their existing admission policy.
+<<<
+COMMENT: >>>
+Inferred bounded extension for the original resistor-noise reference vector
+program. Reuses generated syntax, ControlVectorExecution and ControlPlotStore;
+no new lexer, evaluator or dependencies. Verification: ConstPlotVectorTests,
+including FsCheck replay7139,2026120301. Original qualification and measured
+coverage/mutation evidence are recorded separately; requirements remain Draft.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-CONTROL-NAMED-PLOTS-001
+
+[REQUIREMENT]
 UID: REQ-CTRL-COMPOSE-VALUES-001
 STATUS: Draft
 TITLE: Generated syntax and ordered scalar values
