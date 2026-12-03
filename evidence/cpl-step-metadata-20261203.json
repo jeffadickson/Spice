@@ -1,0 +1,39 @@
+{
+  "scope": "Private model-only replay against different sync-enabled stable47; no product capability or original gain",
+  "state": "stopped_at_first_new_constitutive_failure",
+  "source_base": "fbbd84facdaf853a715f144cbe5280a6e4f5bc40",
+  "artifact_root": "E:/Artifacts/Spice-cpl-shared-oracle-20261203T080000Z/sync-model-all253",
+  "frozen_manifest_sha256": "EC917C92B8DB1C43B2126EB96B288EE0B9ABB6F31F5E57EAAFE4F667CE792745",
+  "findings_sha256": "87D5A4D0E59EE648A332A744B678C4E4DCDAB9C040F0A00C6495D4E66F0AA3E2",
+  "reference_rows": 253,
+  "metadata_joined_nonzero_rows": 252,
+  "checked_constitutive_terms": 390,
+  "external_kcl_checks": 490,
+  "external_kcl_failures": 0,
+  "first_failure": {
+    "row": 5,
+    "actual_delta_s": 1E-10,
+    "bound_a": 3.922362090997876E-08,
+    "accepted_prefix_tick": 8149,
+    "residual_a": -5.198656774144496E-08,
+    "delta_bits": "3DDB7CDFD9D7BDBB",
+    "recomputed_previous_tick": 8149,
+    "time_s": 8.249999999999994E-09,
+    "current_tick": 8249,
+    "index": 98
+  },
+  "child_exit": 3,
+  "timeout": false,
+  "unattempted": "Indices99..252, including terminal halving tail; no same-tick/subpicosecond claim",
+  "metadata_negatives": "Missing/zero actual delta each refused before header publication",
+  "limitations": [
+    "Exact step alone did not qualify complete prefix; cause unresolved.",
+    "Stable47 sync enabled trajectory differs from stock and sync changes its own tail.",
+    "Experimental allocator GC compile emits C4028 const-declaration mismatch; not warning-clean.",
+    "No coverage, mutation, general model domain, persistent ABI, product integration or original-deck qualification."
+  ],
+  "requirements": [
+    "REQ-CPL-ACTUAL-STEP-METADATA-001",
+    "REQ-CPL-STEP-HISTORY-ATOMIC-001"
+  ]
+}

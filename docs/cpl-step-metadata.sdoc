@@ -1,0 +1,42 @@
+[DOCUMENT]
+TITLE: Draft CPL exact integration-step metadata preservation
+
+[REQUIREMENT]
+UID: REQ-CPL-ACTUAL-STEP-METADATA-001
+STATUS: Draft
+TITLE: Retain the exact scalar used by each accepted integration call
+STATEMENT: >>>
+A CPL trial and accepted history record shall retain the exact binary64 step
+scalar used by its corresponding Rust integration call, endpoint times, actual
+method and predecessor identity. Replay shall pass this scalar unchanged and
+shall not reconstruct it from endpoint subtraction, integer ticks or rounding.
+The initial operating point shall have an explicit no-step role. Missing or
+invalid actual-step metadata shall refuse rather than infer a value.
+<<<
+COMMENT: >>>
+This proposes data preservation only. Existing controller full/half/fine step
+expressions, source events, LTE, numerical bounds and legacy model ABI contracts
+shall remain unchanged. The controlled stable47 sync-enabled pair through 1.028 ns
+is limited evidence, not stock correspondence or original qualification.
+<<<
+
+[REQUIREMENT]
+UID: REQ-CPL-STEP-HISTORY-ATOMIC-001
+STATUS: Draft
+TITLE: Commit physical states and step provenance together
+STATEMENT: >>>
+Failed or rejected coarse, half, fine or Newton trials shall not change accepted
+state or actual-step metadata. Accepted adaptive midpoint and endpoint metadata
+shall follow the actual fine trajectory in both public midpoint modes. Audit and
+model replay shall use the same retained step provenance; output-only observation
+rows shall never be inserted into integration history. Endpoint constitutive rows
+shall remain distinct from physical KCL integration rows regardless of units.
+<<<
+COMMENT: >>>
+Draft acceptance requires exact-bit forward/rollback tests, malformed metadata
+refusals, resource accounting, legacy regression and unchanged original full-map
+qualification. No implementation or closure is claimed by this assessment.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-CPL-ACTUAL-STEP-METADATA-001
