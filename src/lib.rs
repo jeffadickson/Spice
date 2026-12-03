@@ -14,6 +14,7 @@ pub mod behavioral_resistor;
 pub mod bsim330;
 pub mod bsim482;
 pub mod bsim1;
+pub mod gp;
 pub mod vbic;
 pub mod ltra;
 pub(crate) mod ltra_history;

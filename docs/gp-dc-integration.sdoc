@@ -1,0 +1,54 @@
+[DOCUMENT]
+TITLE: Draft full-node constant-base Gummel-Poon DC integration
+
+[REQUIREMENT]
+UID: REQ-GP-DC-INTEGRATION-001
+STATUS: Draft
+TITLE: Execute the complete qualified DC law in Rust Newton
+STATEMENT: >>>
+The typed gummel_poon element shall preserve collector/base/emitter/substrate
+and all setup-created internal voltage nodes. The Rust-owned DC Newton path
+shall scatter complete native F in amperes and true G in siemens, preserving
+aliases and ground. The selected module shall be explicit SPICE_GP_HOST with
+exact version, source lineage, catalog and post-temperature constant-RB metadata.
+Variable RB, RCO and unqualified dynamic analyses shall refuse explicitly.
+<<<
+COMMENT: >>>
+Source base41dc1d4; reuse the separately proved model-only ABI1; the corrected temperature metadata requires ABI1.1. No requirement
+closure or original gain is established by this plan. Verification includes
+wire/ownership negatives, native recovery, off-diagonal and full-node FD tests,
+current/power audits, selected mutations and unchanged original DC all-map checks.
+<<<
+
+[REQUIREMENT]
+UID: REQ-GP-DC-LEGACY-001
+STATUS: Draft
+TITLE: Preserve legacy BJT behavior and unsupported capability boundaries
+STATEMENT: >>>
+Existing composed BJT profiles shall retain their current path. GP module absence
+or mismatched metadata shall not cause fallback to a different model law. GP AC,
+transient, noise, pole-zero and sensitivity support shall not be inferred from
+scalar parameter retention or a successful DC operating point.
+<<<
+
+[REQUIREMENT]
+UID: REQ-GP-INSTANCE-TEMPERATURE-001
+STATUS: Draft
+TITLE: Report actual native effective instance temperature
+STATEMENT: >>>
+The GP profile shall report native postprocessed instance temperature in kelvin,
+not circuit ambient. Explicit instance TEMP shall take priority over DTEMP;
+without TEMP, native effective temperature shall be ambient plus DTEMP.
+Model nominal temperature shall remain a separate quantity. The C facade and
+Rust owner shall require exact ABI 0x00010001 and refuse historical ABI 0x00010000.
+<<<
+COMMENT: >>>
+Primary evidence: pinned bjttemp.c lines87-91 and bjtparam.c TEMP/DTEMP setters.
+The correction changes metadata and version admission only, not native F/G.
+Native temperature_profiles covers both polarities, positive/negative DTEMP,
+TEMP and TEMP+DTEMP priority. Rust effective_instance_temperature_preserves_native_override_priority
+and isolated historical_temperature_metadata_abi_is_refused challenge the owner.
+Historical FB9 RED is retained under temperature-metadata/native-red; new EC991
+proof8706/955/3 and native128 current checks are separate from historical epochs.
+No new original agreement follows from this metadata correction.
+<<<

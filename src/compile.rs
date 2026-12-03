@@ -117,6 +117,7 @@ pub struct CompiledCircuit {
     pub(crate) vbic: Vec<(Vec<NodeId>,crate::vbic::Model)>,
     pub(crate) bsim482: Vec<(Vec<NodeId>,crate::bsim482::Model)>,
     pub(crate) bsim1: Vec<(Vec<NodeId>,crate::bsim1::Model)>,
+    pub(crate) gp: Vec<(Vec<NodeId>,crate::gp::Model)>,
 }
 impl CompiledCircuit {
     pub fn circuit(&self) -> &Circuit {
@@ -160,7 +161,7 @@ impl CompiledCircuit {
             || !self.scaled_currents.is_empty()
             || !self.switches.is_empty()
             || !self.mos1.is_empty()
-            || !self.bsim330.is_empty() || !self.bsim482.is_empty() || !self.bsim1.is_empty() || !self.vbic.is_empty()
+            || !self.bsim330.is_empty() || !self.bsim482.is_empty() || !self.bsim1.is_empty() || !self.gp.is_empty() || !self.vbic.is_empty()
     }
     /// Reject all time-domain entry points until accepted-history rollback is implemented.
     pub(crate) fn require_transient_models(&self)->SimResult<()> {
@@ -174,7 +175,7 @@ impl CompiledCircuit {
     /// Remaining static native families keep their existing explicit refusal.
     pub(crate) fn require_ac_native_models(&self) -> SimResult<()> {
         for (_,model) in &self.vbic {model.require_charge()?;}
-        if !self.bsim482.is_empty() || !self.bsim1.is_empty() || self.bsim330.iter().any(|(_,model)|matches!(model,crate::bsim330::NativeModel::SoiFd)) {
+        if !self.bsim482.is_empty() || !self.bsim1.is_empty() || !self.gp.is_empty() || self.bsim330.iter().any(|(_,model)|matches!(model,crate::bsim330::NativeModel::SoiFd)) {
             return Err(SimError::new(crate::error::ErrorCode::Unsupported,"native model fixed-bias charge unavailable"));
         }
         Ok(())
@@ -182,6 +183,7 @@ impl CompiledCircuit {
     pub(crate) fn require_dynamic_native_models(&self) -> SimResult<()> {
         if !self.vbic.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC DC ABI has no dynamic charge/history"));}
         if !self.bsim482.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is DC-only; charge/history unavailable"));}
+        if !self.gp.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"Gummel-Poon is DC-only; charge/history unavailable"));}
         if !self.bsim1.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM1 ABI1 is DC-only; charge/history unavailable"));}
         if self
             .bsim330
@@ -267,10 +269,12 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
     let mut vbic = Vec::new();
     let mut bsim482 = Vec::new();
     let mut bsim1 = Vec::new();
+    let mut gp = Vec::new();
     for e in &circuit.elements {
         if let Some((nodes,model))=e.native_vbic(){model.native()?;vbic.push((nodes,model.clone()));continue;}
         if let Some((nodes,model))=e.native_bsim482(){model.native()?;bsim482.push((nodes,model.clone()));continue;}
         if let Some((nodes,model))=e.native_bsim1(){model.native()?;bsim1.push((nodes,model.clone()));continue;}
+        if let Some((nodes,model))=e.native_gp(){model.native()?;gp.push((nodes,model.clone()));continue;}
         if let Some(device) = e.native_mos() {
             bsim330.push(device);
             continue;
@@ -293,7 +297,7 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
             Element::BehavioralResistor {p,n,cp,cn,expression,..} => resistances.push(CompiledResistance {
                 p:*p,n:*n,cp:*cp,cn:*cn,expression:expression.clone(),
             }),
-            Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
+            Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::GummelPoon { .. } | Element::Bsim330 { .. } | Element::BsimSoiFdReference { .. } => {
                 unreachable!("native MOS handled above")
             }
             Element::Mos1Channel {
@@ -535,5 +539,6 @@ pub fn compile(circuit: &Circuit) -> SimResult<CompiledCircuit> {
         vbic,
         bsim482,
         bsim1,
+        gp,
     })
 }

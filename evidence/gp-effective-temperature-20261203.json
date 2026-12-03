@@ -1,0 +1,75 @@
+{
+  "scope": "Effective native instance temperature metadata correction, no new original agreement",
+  "source_packet": {
+    "path": "temperature-metadata/owned-source-delta8.json",
+    "sha256": "974AA97AD5B67951E09FEDCB324EA17F09CA6382342AB7E58077433FE8A8D90D"
+  },
+  "abi": {
+    "layout_changed": false,
+    "required": "0x00010001",
+    "old": "0x00010000",
+    "reason": "Old module reports ambient rather than native effective instance temperature; regular Rust and managed paths must refuse it"
+  },
+  "primary": {
+    "source_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "equations_changed": false,
+    "temperature_rule": "bjttemp.c87-91: explicit TEMP wins, else circuit ambient+DTEMP; bjtparam.c TEMP converts Celsius to kelvin"
+  },
+  "module": {
+    "sha256": "EC991B102FC9A736C47BBBDF8F16CE89B20AD5A43CECCB656185E1CB49714D3C",
+    "manifest": "provider-instance-temperature/build-manifest.json",
+    "manifest_sha256": "9A8831A3BBB74136B5239890ADE8003215653ACBD419E217A1AE4D21984DC04C",
+    "path": "provider-instance-temperature/code/spice_gp_ngspice47.dll"
+  },
+  "red": {
+    "historical_sha256": "FB9A605A1FFDF78C442AED73ACB854DC03CC80DB1D640660A5DE0A511AFDFFD4",
+    "native": "temperature-metadata/native-red/run.json",
+    "exit": 2,
+    "cause": "effective instance temperature differs from reported ambient",
+    "historical_module": "provider-canonical/code/spice_gp_ngspice47.dll"
+  },
+  "green": {
+    "coverage": {
+      "owner_total_lines": 409,
+      "provider_total_branches": 360,
+      "owner_branches": null,
+      "provider_lines": 137,
+      "owner_lines": 328,
+      "provider_branches": 229,
+      "scope": "Owner rustc canonical whole-file export; separate same-source Clang23 O2 native DLL, not MSVC product binary",
+      "owner_percent": 80.1955990220049,
+      "provider_total_lines": 160
+    },
+    "native": {
+      "checks": 8706,
+      "fd_comparisons": 955,
+      "deliberate_faults": 3,
+      "log": "temperature-metadata/native-green/run.json"
+    },
+    "owner": {
+      "log": "temperature-metadata/owner-coverage/test.log",
+      "failed": 0,
+      "top_level_tests": 8,
+      "note": "isolated historical-ABI child summary is nested, not an extra unique test"
+    },
+    "native_current_reference": {
+      "checks": 128,
+      "summary": "temperature-metadata/native-comparison/summary.json",
+      "failed": 0,
+      "maximum_absolute_error_A": 3.4416913763379853E-15
+    }
+  },
+  "commands": [
+    "Build.ps1 -SourceCheckout J:/dev/ngspice-ngspice -Output <root>/provider-instance-temperature -HostCheckout <root>/source",
+    "Test.ps1 -Root <root> -Build provider-instance-temperature -Output <root>/temperature-metadata/native-green -HostCheckout <root>/source",
+    "CompareNative.exe <newDLL> <pinnedNgspice> <freshOutput>",
+    "Measure-GpOwnerCoverage.ps1 -Repository <root>/source -Output <root>/temperature-metadata/owner-coverage -Module <newDLL>"
+  ],
+  "limits": [
+    "Historical FA2B/151B builds remain historical ABI1.0 epochs; no claim newABI full runtime replay until parent rebuild.",
+    "No broad Rust suite or selected mutation campaign repeated for metadata-only correction; historical full1049/53 and threeCaughtMutants remain separately scoped.",
+    "No gain: original default294checks/backend retain41 failures; tighter reference diagnostics are not gains.",
+    "Managed temperature/ABI31-test focused gate and docs evidence owned separately by managed worker.",
+    "Rust branch coverage unavailable; no formal/global numerical proof."
+  ]
+}

@@ -209,6 +209,11 @@ fn stamp_bsim_bias(
         let trial=model.evaluate(nodes,values)?;
         for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){matrix.add_stamp(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
     }
+    for (nodes,model) in &plan.gp {
+        if charge{return Err(SimError::new(ErrorCode::Unsupported,"Gummel-Poon charge Jacobian unavailable"));}
+        let trial=model.evaluate(nodes,values)?;
+        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){matrix.add_stamp(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
+    }
     for &(nodes, model) in &plan.bsim330 {
         let trial = crate::bsim330::linearize(model, crate::bsim330::voltages(nodes, values))?;
         for (row, terminal) in nodes.iter().enumerate() {
@@ -443,6 +448,11 @@ fn linearize_with_rhs_gmin(
     }
     for (nodes,model) in &plan.bsim1 {
         if charge_history.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"BSIM1 dynamic history unavailable"));}
+        let trial=model.evaluate(nodes,values)?;
+        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
+    }
+    for (nodes,model) in &plan.gp {
+        if charge_history.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"Gummel-Poon dynamic history unavailable"));}
         let trial=model.evaluate(nodes,values)?;
         for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
     }

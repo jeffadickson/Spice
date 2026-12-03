@@ -116,7 +116,7 @@ pub(crate) fn configured_step_with_lines(
     if circuit.elements.iter().any(|e| {
         matches!(
             e,
-            Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::Bsim330 { .. }
+            Element::Vbic { .. } | Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::GummelPoon { .. } | Element::Bsim330 { .. }
                 | Element::BsimSoiFdReference { .. }
                 | Element::Mos1Channel { .. }
                 | Element::Diode { .. }
@@ -186,7 +186,7 @@ fn nonlinear_trapezoidal(
     config: &TransientConfig, options: AuditOptions,line_currents:Option<&[(String,[f64;2])]>,
 ) -> SimResult<AuditReport> {
     if circuit.elements.iter().any(|e| matches!(e,
-        Element::Vbic{..}|Element::Bsim482{..}|Element::Bsim1{..}|Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
+        Element::Vbic{..}|Element::Bsim482{..}|Element::Bsim1{..}|Element::GummelPoon{..}|Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
         return Ok(AuditReport { checks: vec![Check::not_checked(
             "independent_physical_audit", "", "native nonlinear trapezoidal charge audit is unavailable")] });
     }

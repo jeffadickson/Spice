@@ -87,6 +87,7 @@ dependencies = [
  "spice-bsim1-host",
  "spice-bsim330-host",
  "spice-bsim482-host",
+ "spice-gp-host",
  "spice-intel-host",
  "spice-ltra-host",
  "spice-vbic-host",
@@ -1044,6 +1045,10 @@ version = "0.1.0"
 
 [[package]]
 name = "spice-bsim482-host"
+version = "0.1.0"
+
+[[package]]
+name = "spice-gp-host"
 version = "0.1.0"
 
 [[package]]

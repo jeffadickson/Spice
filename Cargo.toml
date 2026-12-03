@@ -20,6 +20,7 @@ spice-intel-host = { path = "native/intel-host", optional = true }
 spice-bsim330-host = { path = "native/bsim330-host" }
 spice-bsim482-host = { path = "native/bsim482-host" }
 spice-bsim1-host = { path = "native/bsim1-host" }
+spice-gp-host = { path = "native/gp-host" }
 spice-vbic-host = { path = "native/vbic-host" }
 nalgebra = { version = "=0.34.1", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["derive"] }

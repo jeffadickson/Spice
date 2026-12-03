@@ -132,6 +132,9 @@ pub fn run_with_registry(
         if let crate::circuit::Element::Bsim1{id,model,..}=element {
             diagnostics.push(crate::topology::Diagnostic{code:"device_model_lineage",severity:"info",subject:id.clone(),message:model.native()?.lineage().name().to_owned()});
         }
+        if let crate::circuit::Element::GummelPoon{id,model,..}=element {
+            diagnostics.push(crate::topology::Diagnostic{code:"device_model_lineage",severity:"info",subject:id.clone(),message:model.native()?.lineage().name().to_owned()});
+        }
     }
     if !plan.vbic.is_empty(){match request.analysis {
         Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}=>{},
@@ -143,6 +146,9 @@ pub fn run_with_registry(
     }
     if !plan.bsim1.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){
         return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM1 ABI1 is qualified for DC only"));
+    }
+    if !plan.gp.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){
+        return Err(SimError::new(crate::error::ErrorCode::Unsupported,"Gummel-Poon ABI1 is qualified for DC only"));
     }
     let junction_probes=crate::junction_observation::prepare(&plan,request.experiment.as_ref().map_or(&[],|e|e.observables.as_slice()))?;
     if plan

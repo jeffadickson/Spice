@@ -66,7 +66,7 @@ pub(crate) fn ac_at_bias(circuit:&Circuit,sample:&AcSample,phasors:&[AcSourcePha
     if circuit.elements.iter().any(|e| {
         matches!(e,Element::Vbic{..}) && bias.is_none() || matches!(
             e,
-            Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::Bsim330 { .. }
+            Element::Bsim482 { .. } | Element::Bsim1 { .. } | Element::GummelPoon { .. } | Element::Bsim330 { .. }
                 | Element::BsimSoiFdReference { .. }
                 | Element::Mos1Channel { .. }
                 | Element::Diode { .. }

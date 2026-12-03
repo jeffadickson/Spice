@@ -1,0 +1,242 @@
+{
+  "scope": "Qualified bounded constant-post-temperature-base-resistance GP DC implementation; supplementary originals execute but zero default-ngspice agreements",
+  "source_base": "41dc1d44db3f6042d33ff8f1cbcf1a9bb57cfbb1",
+  "artifact_root": "E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z",
+  "source_packet": {
+    "no_j_edits": true,
+    "sha256": "7C209CC792E5D8CB402EFC8228276B9162A9AAFB307937716882CF8666D196DD",
+    "files": 32,
+    "manifest": "core-packet/owned-manifest.source32.json",
+    "canonical_lf": true,
+    "scope": "Immutable32source-only ledger; final33promotionmanifest binds this separate evidence without self-reference"
+  },
+  "engine": {
+    "source_census_sha256": "B7AAB5C7E1CCB2C247CD39E2BDEE29D50C9BF9562EFD604E7C89CE670208C3CA",
+    "features": [
+      "intel-opencl"
+    ],
+    "profile": "release optimized",
+    "sha256": "FA2BFEB50BBE1146C24188FE5265379B82718BD58B21F72D6D084B64BE45C94C",
+    "path": "engine-release/circuit-simulator.exe",
+    "build_command": "cargo build --manifest-path E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z/source/Cargo.toml --release --features intel-opencl --jobs 2"
+  },
+  "kernel": {
+    "native_clamped_current_checks": 128,
+    "source_pin": "e8285746c73a8229cf922487c8ccfcf6bea61bce",
+    "abi": "0x00010000",
+    "scope": "model-only C equations; no foreign parser/Newton/solver/runtime; Windowsx64; normal hook-free module",
+    "lineage": "0x00470110",
+    "maximum_clamped_current_error_a": 3.4416913763379853E-15,
+    "input_closure": "9 pinned original sources,90 actualincludes,3 ownedconfigurationheaders; compiler/compiledC/header/module hashes retained",
+    "module_path": "provider-canonical/code/spice_gp_ngspice47.dll",
+    "canonical_proof": {
+      "fd_comparisons": 955,
+      "assertions": 8636,
+      "intrinsic_faults_caught": 3
+    },
+    "manifest_sha256": "A7FE2947F6DE05627A0A62154F999548686C14EEC529B70987E40CBCE6A998F1",
+    "module_sha256": "FB9A605A1FFDF78C442AED73ACB854DC03CC80DB1D640660A5DE0A511AFDFFD4",
+    "support_source_correction": "Metadata-only ninth-original devsup pin added after exact staged/clean-source hash match. Oldmanifest and support-pin-correction.json retained; no DLL/numerical change."
+  },
+  "tests": {
+    "focused_cpu": {
+      "failed": 0,
+      "command": "cargo test --manifest-path E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z/source/Cargo.toml --test gp --test gp_owner --jobs 2 -- --include-ignored",
+      "log": "gp-review-boundaries-2.log",
+      "scope": "9 core plus6owner tests; isolated child summaries not added; includes alias+ISS/sharednodes/PNPpower",
+      "passed": 15
+    },
+    "intel_existing": {
+      "probe_passed": 6,
+      "probe_log": "intel-probe.log",
+      "module": "E:/Artifacts/Spice-intel-tiny-rhs-20261202T094958Z/frozen-provider/spice_intel_opencl.dll",
+      "routine_passed": 16,
+      "module_sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602",
+      "routine_log": "intel-routine.log"
+    },
+    "property": {
+      "framework": "Proptest1.9",
+      "scope": "finite DC bias, independent ohmic current/power checks",
+      "cases": 32,
+      "seed": 2026120301
+    },
+    "focused_intel": {
+      "failed": 0,
+      "log": "gp-intel-qualified.log",
+      "scope": "7core+6owner beforethree CPU review-boundary additions; one GP same-circuit actualIntel/LU/Faer comparison",
+      "passed": 13
+    },
+    "framework_fuzz": "No coverage-guided campaign; malformed and seededproperty scopes explicit",
+    "full_rust": {
+      "nested_child_summaries_excluded": 1,
+      "ignored": 53,
+      "log_sha256": "A086420035CA336E201D4439D178E20C7422858768F4EBE6C0B0AF43E0D8CFAD",
+      "test_threads": 1,
+      "failed": 0,
+      "command": "cargo test --manifest-path E:\\Artifacts\\Spice-gp-runtime-20261203T061333Z/source/Cargo.toml --all-targets --features intel-opencl --jobs 2 --no-fail-fast",
+      "log": "full-rust.log",
+      "passed": 1049,
+      "top_level_harnesses": 153,
+      "features": [
+        "intel-opencl"
+      ]
+    },
+    "malformed": "raw/case duplicate JSON keys; native aliasIDs; polarity/type/geometry/profile/ABI/intrinsic/capacity/failure recovery and isolated missing-module checks"
+  },
+  "coverage": {
+    "rust_owner": {
+      "report": "coverage-owner/summary.json",
+      "branches": null,
+      "lines_covered": 327,
+      "percent": 79.95110024449878,
+      "lines_total": 409
+    },
+    "canonical_native_facade": {
+      "branches_total": 360,
+      "report": "canonical-native-coverage/summary.json",
+      "branches_covered": 226,
+      "lines_covered": 137,
+      "scope": "Separate same-canonical-source Clang23 O2 instrumented DLL, not MSVC product-binary coverage",
+      "lines_total": 160
+    },
+    "limitations": [
+      "Stable Rust branch coverage unavailable",
+      "Other Rust source files have their own whole-file scoped counters in core report, not complete coverage",
+      "No Linux or OOM injection claim"
+    ],
+    "gp_model": {
+      "report": "coverage-core/summary.json",
+      "branches": null,
+      "lines_covered": 102,
+      "percent": 85,
+      "lines_total": 120
+    }
+  },
+  "mutations": {
+    "baseline": "Success;9GPtests",
+    "selected": 3,
+    "caught": 3,
+    "missed": 0,
+    "lease_runner_pid": 31156,
+    "tool": "cargo-mutants27.1",
+    "source_restored": true,
+    "memory_policy": "Mutation-only observed tree; no RAM caps; no runaway intervention",
+    "scope": "Only selected Model::native internalorder, Model::count and rawmap replacement; not whole-package mutation score",
+    "report": "rust-mutations-qualified/mutants.out/outcomes.json",
+    "target": "mutation-target",
+    "prior_setup_failures": [
+      "mutation-setup-inplace-jobs:CLI conflict,0mutants tested",
+      "mutation-setup-harnessargs:baseline compiled but testCLI rejected missingextra--,0mutants tested"
+    ],
+    "unviable": 0,
+    "lease_end_utc": "2026-12-03T07:11:19.3496647Z"
+  },
+  "originals": {
+    "names": [
+      "BJT_PSPICE_NK/bjt_test_nk.cir",
+      "BJT_EXTNODE/npn_rc_re_1.cir",
+      "BJT_EXTNODE/npn_rc_re_2.cir"
+    ],
+    "outside_frozen_fifty": true,
+    "tight_diagnostic": {
+      "source": "managed-work/native-tight-diagnostic",
+      "scope": "One combined tightened/no-bypass reference experiment; cannot separate controls, not original gain",
+      "failures": 0,
+      "changed_reference_controls": true,
+      "checks_each_backend": 294,
+      "gaps": 0
+    },
+    "early_faer_reporting_correction": "Prior summary accidentally retained41previousLU rows; archived pre-report-fix JSON. Actual41Faer request/response files unchanged; summary filtered by backend, helper fixed.",
+    "supplementary": true,
+    "default_native_gaps": 0,
+    "points": [
+      17,
+      12,
+      12
+    ],
+    "default_native_failures_each_backend": 41,
+    "executed_each_backend": 41,
+    "default_reports": "managed-work/native-fullmap",
+    "failed_by_case": [
+      5,
+      18,
+      18
+    ],
+    "new_agreements": 0,
+    "backends": [
+      "lu",
+      "faer",
+      "intel"
+    ],
+    "default_native_checks_each_backend": 294
+  },
+  "residual_discriminators": {
+    "setup_limits": "Initial helper syntax and SDK11 selection failures preserved; successful runs useSDK10.0.404 and frozen oldAsciiRaw project/source hashes",
+    "rce": {
+      "report": "nk-diagnostic/rce-same-law-residuals.json",
+      "sha256": "7455E7D9DC494724E1220CC3B7C075DEE92C46CD4F50527FA7EA4D8232540EFB",
+      "ours_max_internal_a": 5.077921808268503E-15,
+      "native_max_internal_a": 1.52664693806498E-05
+    },
+    "scope": "Inferred fullbias from exactoriginal constantresistors, reportedV/I and pinnedISSdefault0/gmin; not directly captured nativeprivate states or proof allnativeequationswrong",
+    "nk": {
+      "report": "nk-diagnostic/same-law-residuals.json",
+      "sha256": "84D147D898354034FC9BC7B23FC2047950871C708D42EC554784F609FB20FA8C",
+      "ours_max_internal_a": 8.881784197001252E-16,
+      "native_max_internal_a": 5.2587009833793275E-05
+    },
+    "helper_provenance": "nk-diagnostic/helper-provenance.json"
+  },
+  "timings": {
+    "scope": "Contended single cold process records; ours41processes/backend vsnative/RSpice oneprocess/deck. RSpice optimizedglue+cacheddebugcore; execution/pointcounts only, no exportednumerical outputs; no fair speedratio.",
+    "rspice": "rspice-timings/summary.json",
+    "ours": "early-original-{lu,faer,intel}/summary.json",
+    "ngspice": "managed-work/native-fullmap/*/native-child.timing.json"
+  },
+  "documentation": {
+    "requirements": {
+      "REQ-GP-DC-LEGACY-001": {
+        "verification": [
+          "tests/gp.rs",
+          "tests/gp_owner.rs",
+          "full-rust.log"
+        ],
+        "status": "Draft"
+      },
+      "REQ-GP-DC-INTEGRATION-001": {
+        "implementation": [
+          "native/gp-host",
+          "src/gp.rs",
+          "src/compile.rs",
+          "src/newton.rs",
+          "src/audit.rs",
+          "src/power.rs"
+        ],
+        "verification": [
+          "tests/gp.rs",
+          "tests/gp_owner.rs"
+        ],
+        "status": "Draft"
+      }
+    },
+    "strictdoc": {
+      "version": "0.30.4",
+      "documents": 203,
+      "ids": 842,
+      "report": "requirements.json",
+      "parents": 494
+    },
+    "sphinx": {
+      "version": "9.1.0",
+      "xml_entries": 725,
+      "report": "managed-work/engineering/verification.json"
+    }
+  },
+  "managed_evidence": "evidence/gp-managed-dc-20261203.json",
+  "open": [
+    "VariableRB/RCO/AC/TR/noise/PZ/sensitivity unqualified and explicitlyrefused",
+    "Default stock-ngspice originaldisagreements retained;0GPgains",
+    "DenseOPNewton remains dense; no end-to-end sparse claim",
+    "No generalphysicalproof, Linux, OOM or globalfuzz/mutation qualification"
+  ]
+}
