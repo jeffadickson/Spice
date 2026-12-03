@@ -1,0 +1,48 @@
+{
+  "scope": "Build target for current matching net10.0 project references; not simulator numerics",
+  "source_sha256": "16be24a1bfb20b81cedb231937e5b7021fe16af27086c8c58f19586ee6f19849",
+  "source_base": "41dc1d44db3f6042d33ff8f1cbcf1a9bb57cfbb1 plus reviewedGPoverlay",
+  "red": {
+    "log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\client-parent-before-fixture-fix.log",
+    "failed": 48,
+    "reason": "Old hardcoded source/bin fixture path ignored SDK artifacts layout",
+    "passed": 108
+  },
+  "green": {
+    "redirected_log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\client-abi10001-coverage.log",
+    "normal_source_manifest_sha256": "daf3c910dbee241b4c4767e1a0c6089713038b59f7d3f260a304bbb7f7bd53e8",
+    "client_passed": 156,
+    "normal_layout_transport_passed": 44,
+    "failed": 0,
+    "normal_log": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\fixture-normal-layout.log",
+    "skipped": 0
+  },
+  "negative": {
+    "expected_exit": 1,
+    "case": "UseAppHost=false in fresh artifact layout",
+    "observed": {
+      "expected_failure": true,
+      "exit": 1,
+      "reason": "Missing executable fixture must fail at build boundary",
+      "log_sha256": "5D95E4C943ACFDC7403D2CDDBD887A100F4B96A144AC52EF2E961512AFF3C9E9"
+    }
+  },
+  "intermediate_attempts": [
+    "First item-property-function attempt produced empty directory and correctly failed build; fixed using item metadata transform.",
+    "First post-layout run omitted explicit SPICE_TEST_ROOT/EXECUTABLE: five setup failures/one skip retained; final proper source+engine run156passed."
+  ],
+  "coverage": {
+    "runtime_report": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z\\client-abi10001-coverage\\825d2906-a9de-43f8-939a-ac6d0b0e85d5\\coverage.cobertura.xml",
+    "runtime_report_sha256": "ed95fae9f53c2eb7ecf042ffbccf263aefa9fc9c8957132bb24eb3966dcfcf73",
+    "build_target_line": null,
+    "build_target_branch": null,
+    "reason": "MSBuild XML is not instrumented by Coverlet",
+    "runtime_scope": "Client assembly and generated serializer code, not MSBuild target"
+  },
+  "review": "Independent source-only review, no material finding in present two single-target project references",
+  "limits": [
+    "No Linux run or general multi-target ProjectReference qualification.",
+    "No claim of MSBuild branch coverage or new mutation/fuzz campaign; actual existing transport negatives run end-to-end."
+  ],
+  "raw": "E:\\Artifacts\\Spice-gp-promotion-20261203T071942Z"
+}

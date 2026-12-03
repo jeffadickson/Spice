@@ -1,0 +1,26 @@
+[DOCUMENT]
+TITLE: Transport fixture output-layout contract
+
+[REQUIREMENT]
+UID: REQ-TEST-TRANSPORT-ARTIFACT-001
+STATUS: Draft
+TITLE: Use the referenced fixture output under redirected build layouts
+STATEMENT: >>>
+The Client test build shall obtain its synthetic transport subprocess from the
+actual referenced project's output for the current build configuration, including
+SDK artifact layouts. It shall copy the apphost and its runtime files beside the
+test assembly without relying on a source-tree bin directory. A missing or
+ambiguous fixture output shall fail the build explicitly rather than create an
+apparently successful build whose transport tests cannot execute.
+<<<
+COMMENT: >>>
+Implementation: dotnet/Simulator.Client.Tests/Simulator.Client.Tests.csproj,
+CopyTransportFixture. Verification: the existing real-process transport tests
+under a fresh redirected E: artifact layout, plus an isolated normal-layout
+fixture build and process check. Evidence: transport-fixture-artifacts-20261203.json.
+MSBuild target line/branch coverage is not collected by Coverlet; runtime Client
+coverage is a separate scope and does not establish coverage of this build target.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: TRANSPORT-MUTATION-001

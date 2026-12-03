@@ -18,7 +18,19 @@
   <!-- Keep each test build's synthetic subprocess beside that immutable test
        assembly. Stryker's copied projects get their own fixture outputs. -->
   <Target Name="CopyTransportFixture" AfterTargets="Build">
-    <ItemGroup><TransportFixtureFile Include="../Simulator.TransportFixture/bin/$(Configuration)/net10.0/*" /></ItemGroup>
+    <!-- Resolve the referenced project's real output, including SDK artifact
+         pivots and Stryker-rewritten project references. Never read a stale
+         source-tree bin directory when the build was redirected elsewhere. -->
+    <MSBuild Projects="@(ProjectReference)" Targets="GetTargetPath" BuildInParallel="false" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="TransportReferencedTarget" />
+    </MSBuild>
+    <ItemGroup>
+      <TransportFixtureTarget Include="@(TransportReferencedTarget)" Condition="'%(Filename)' == 'Simulator.TransportFixture'" />
+    </ItemGroup>
+    <Error Condition="'@(TransportFixtureTarget->Count())' != '1'" Text="The transport fixture must resolve to exactly one referenced project output." />
+    <PropertyGroup><TransportFixtureDirectory>@(TransportFixtureTarget->'%(RootDir)%(Directory)')</TransportFixtureDirectory></PropertyGroup>
+    <Error Condition="!Exists('$(TransportFixtureDirectory)/Simulator.TransportFixture.exe') and !Exists('$(TransportFixtureDirectory)/Simulator.TransportFixture')" Text="The referenced transport fixture apphost was not built beside @(TransportFixtureTarget), directory $(TransportFixtureDirectory)." />
+    <ItemGroup><TransportFixtureFile Include="$(TransportFixtureDirectory)/*" /></ItemGroup>
     <Copy SourceFiles="@(TransportFixtureFile)" DestinationFolder="$(OutDir)fixture" SkipUnchangedFiles="true" />
   </Target>
 </Project>
