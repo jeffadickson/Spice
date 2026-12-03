@@ -1,0 +1,84 @@
+[DOCUMENT]
+TITLE: Draft grounded TXL model-only compatibility boundary
+
+[REQUIREMENT]
+UID: REQ-TXL-SCOPE-001
+STATUS: Draft
+TITLE: Explicit grounded native TXL subset
+STATEMENT: >>>
+A TXL compatibility provider shall identify its pinned model source, license,
+parameters and supported numerical/platform envelope. It shall require the
+qualified grounded terminal topology and refuse independent common terminals,
+unsupported model branches and parser-only fallback expansions explicitly.
+It shall link no foreign circuit parser, scheduler, Newton or circuit solver.
+Native discrete-history compatibility shall not be labeled general
+analysis-independent residual/charge support or ideal transmission-line accuracy.
+<<<
+COMMENT: >>>
+Inferred requirement for the two original Y/TXL examples. Reuse assessment:
+evaluation/ltra-profiling/txl-assessment.md. Private feasibility proofs are not
+product admission; this requirement remains Draft and unclosed.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: REQ-TXL-HISTORY-001
+STATUS: Draft
+TITLE: Registered lifecycle and complete accepted history
+STATEMENT: >>>
+The model owner shall retain all required node voltages, both branch currents
+per line and explicit clock provenance for a complete shared topology.
+It shall reproduce the registered native setup/load lifecycle rather than
+calling unused accept/truncation routines. Integer-picosecond conversions shall
+retain their declared arithmetic order and reject invalid cast domains before
+native execution. Distinct real times may share an integer tick; requested times
+shall not be rounded or assigned a hidden one-picosecond floor. Rejected trials,
+temporary midpoints, interleaved contexts and foreign fatal paths shall not
+corrupt accepted histories. Shared pools and static workspace require explicit
+serialized ownership and complete teardown; shallow graph copying is forbidden.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TXL-SCOPE-001
+
+[REQUIREMENT]
+UID: REQ-TXL-ABI-001
+STATUS: Draft
+TITLE: Typed sparse stamp, units and atomic failure
+STATEMENT: >>>
+The boundary shall distinguish native ground/node numbering from zero-based
+local sparse row/column indices and provide complete unknown-role metadata.
+Node columns are volts, branch-current columns amperes and qualified TXL rows
+amperes. Sparse entries and RHS shall retain native accumulation semantics.
+Topology-only sizing, checked lengths/count products, declared resource limits,
+structured errors and source provenance shall precede publication. Expected
+failure shall preserve every caller output byte. Unavailable native step hints
+shall have explicit validity information rather than an invented zero.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TXL-HISTORY-001
+
+[REQUIREMENT]
+UID: REQ-TXL-QUAL-001
+STATUS: Draft
+TITLE: Separate kernel evidence, clock observation and whole-deck agreement
+STATEMENT: >>>
+Qualification shall separately retain model-boundary tests, independent native
+constitutive replay and complete unchanged original-deck execution/comparison.
+Reference timestamps used at native integer-clock boundaries shall retain
+round-trip binary64 precision; value-only and time-only counterexamples shall
+distinguish serialization faults from model faults. Unobserved internal step
+durations shall remain explicitly unobserved, not inferred as proven parity.
+Known native timestep-dependent equilibrium drift shall remain visible and
+shall not be clamped, hidden by looser bounds or described as ideal-model proof.
+Original credit requires every requested analysis and mapped signal at existing
+bounds and budgets; authored, prescribed-history and kernel tests earn no credit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-TXL-ABI-001
+- TYPE: Parent
+  VALUE: ARCH-VERIFY-001
