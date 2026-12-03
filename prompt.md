@@ -20,8 +20,10 @@ semiconductor and correlated-device noise are outside the R/V/I noise profile.
 
 Next: causal release profiling of the original LTRA timeouts, preserving current
 LTE/bounds/history and30s child deadlines; private profiling is not a new gain.
-Adjacent test-noise-2 refuses a pre-analysis control effect and is OUTSIDE the
-frozen50; do not replace inventory rows or silently count it. Public VBIC transient
+Supplementary test-noise-2 now agrees on LU/Faer/actualIntel after67b65b9's
+bounded const-vector prefix admission. It is OUTSIDE the frozen50; do not replace
+inventory rows or silently count it. Read docs/const-plot-vectors.md and
+evidence/const-plot-clean-replay-20261203.json. Public VBIC transient
 work remains an E-only blocked prototype, not part of61041ce. Keep all artifacts
 on E:; Windows manages ordinary job memory; mutation runaway monitoring only.
 

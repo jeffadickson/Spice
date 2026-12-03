@@ -37,3 +37,7 @@ retained separately from the successful existing pinned9.1 environment.
 retain the evidence. Raw files remain on E:. Requirement
 REQ-CTRL-CONST-VECTORS-001 remains Draft; no general control-language, correlated
 device-noise, Linux or full-SPICE qualification is claimed.
+
+The clean67b65b9 replay also passes all72comparisons across the three backends;
+[post-commit source/artifact verification](../evidence/const-plot-clean-replay-20261203.json)
+is separate from the accurately labeled precommit source-bound qualification.

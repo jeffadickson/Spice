@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "source_commit": "67b65b9d899ddbe3986a96aa62f4790d6604d60d",
+  "source_clean_at_launch": true,
+  "scope": "Supplementary unchangedtest-noise-2 outside frozen50, no input/analysis/bounds omissions",
+  "rows": [
+    {
+      "backend": "lu",
+      "summary_sha256": "25E07BB04F34C2F2B3DB3759560778874B10D18FFB0887276A88F4CB17018594",
+      "coordinator_seconds": 1.3517603,
+      "status": "all_individual_requested_analyses_agreed",
+      "failed": 0.0,
+      "checks": 24.0,
+      "summary": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\clean-lu\\summary.json"
+    },
+    {
+      "backend": "faer",
+      "summary_sha256": "FFEBB3B74AFB7F11435FD71E8C266FD82CC6A6CA49BB9A0D32A03A22BF0CA195",
+      "coordinator_seconds": 1.3492908,
+      "status": "all_individual_requested_analyses_agreed",
+      "failed": 0.0,
+      "checks": 24.0,
+      "summary": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\clean-faer\\summary.json"
+    },
+    {
+      "backend": "intel",
+      "summary_sha256": "53DEDBE05BEF8C70DF8A113106891716BB319C76F0B89E9D565A6264B462803D",
+      "coordinator_seconds": 24.8805041,
+      "status": "all_individual_requested_analyses_agreed",
+      "failed": 0.0,
+      "checks": 24.0,
+      "summary": "E:\\Artifacts\\Spice-const-plot-vectors-20261202T234257Z\\clean-intel\\summary.json"
+    }
+  ],
+  "independent_rehashes": 743,
+  "rehash_mismatches": 0,
+  "engine_note": "Unchanged normal610Rust engine a9c0d2; source-bound managed coordinator compiled from identical pending67code before commit",
+  "frozen50_last_complete": {
+    "executed": 32,
+    "remaining": 27,
+    "source": "61041ce",
+    "agree": 23
+  },
+  "limits": "No speed ranking, Linux or general noise qualification. Latest full50 is separate."
+}
