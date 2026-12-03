@@ -463,6 +463,123 @@ R2 out 0 1k
     }
 }
 
+TEST_CASE("M2h.6: Repo netlist compatibility (unit suffixes, R ac=, DISTOF1/2, M=0 diode, zero-port subckt, BJT LEVEL=1)") {
+    /* 1. Dual DC/AC resistor (ac=15k) + bare unit suffixes (1V, 10Hz, 100kHz) + AC physical audit */
+    {
+        const std::string deck_txt =
+            "Res Partition AC vs DC\n"
+            "vin 1 0 dc 1V ac 1V\n"
+            "r1 1 2 5K\n"
+            "r2 2 0 5K ac=15k\n"
+            ".op\n"
+            ".ac dec 10 10Hz 100kHz\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+
+        analysis::AnalysisCommonOptions dc_opts{};
+        dc_opts.enable_audits = true;
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, dc_opts, op).ok());
+        const double v2_dc = op.values[find_sig(plan, "v(2)")];
+        REQUIRE(std::abs(v2_dc - 0.5) < 1e-12);
+
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {10.0, 100.0, 1000.0, 10000.0};
+        ac_opts.common.enable_audits = true;
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(ac.points.size() == 4u);
+        const auto v2_ac = ac.points.front().values[find_sig(plan, "v(2)")];
+        REQUIRE(std::abs(std::abs(v2_ac) - 0.75) < 1e-12);
+    }
+
+    /* 2. DISTOF1 / DISTOF2 source clauses (compat/ngspice/lowpass.cir) */
+    {
+        const std::string deck_txt =
+            "DISTOF Source Clause\n"
+            "V1 1 0 DC 0 AC 1 DISTOF1 1 0 DISTOF2 0.5 90\n"
+            "R1 1 2 1k\n"
+            "C1 2 0 1u\n"
+            ".ac dec 5 10 1k\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {10.0, 100.0, 1000.0};
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(ac.points.size() == 3u);
+    }
+
+    /* 3. Constant-charge diode with M=0 (compat/ngspice/qualification-diode-*.cir) */
+    {
+        const std::string deck_txt =
+            "Constant Charge Diode M=0\n"
+            "V1 in 0 DC 0.6 AC 1\n"
+            "R1 in out 1k\n"
+            "D1 out 0 DCONST\n"
+            ".MODEL DCONST D(IS=1e-14 N=1 CJO=10p VJ=0.7 M=0)\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+        const double vout = op.values[find_sig(plan, "v(out)")];
+        REQUIRE(vout > 0.4 && vout < 0.6);
+    }
+
+    /* 4. Zero-port .SUBCKT and zero-port X instance (compat/ngspice/semantic-zero-port.cir) */
+    {
+        const std::string deck_txt =
+            "Zero Port Subckt\n"
+            ".SUBCKT hidden_block\n"
+            "V1 hidden 0 DC 1\n"
+            "R1 hidden 0 1k\n"
+            ".ENDS hidden_block\n"
+            "X1 hidden_block\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+        const double vh = op.values[find_sig(plan, "v(X1.hidden)")];
+        REQUIRE(std::abs(vh - 1.0) < 1e-12);
+    }
+
+    /* 5. BJT explicit LEVEL=1 (examples/bjt-ebers-moll.cir) */
+    {
+        const std::string deck_txt =
+            "BJT Explicit Level 1\n"
+            "VCC c_sup 0 DC 5\n"
+            "VBB b_sup 0 DC 1.2\n"
+            "RC c_sup c 1k\n"
+            "RB b_sup b 100k\n"
+            "Q1 c b 0 QNPN\n"
+            ".MODEL QNPN NPN(LEVEL=1 IS=1e-15 BF=100)\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+        const double vc = op.values[find_sig(plan, "v(c)")];
+        REQUIRE(vc > 3.0 && vc < 5.0);
+    }
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

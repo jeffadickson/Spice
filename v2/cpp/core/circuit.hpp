@@ -135,6 +135,7 @@ struct ResistorSpec {
     NodeId n;
     double ohms{0.0};
     bool noiseless{false}; /* Suppresses Johnson-Nyquist thermal noise in .NOISE when true */
+    double ac_ohms{0.0};   /* Optional AC small-signal resistance (> 0 overrides ohms in .AC/.NOISE/.SP) */
 };
 
 struct CapacitorSpec {

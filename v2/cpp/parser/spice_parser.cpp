@@ -231,7 +231,15 @@ bool parse_spice_number_prefix(std::string_view sv, std::size_t& pos, double& ou
         else if (suf[0] == 'k') mult = 1.0e3;
         else if (suf[0] == 'g') mult = 1.0e9;
         else if (suf[0] == 't') mult = 1.0e12;
-        else {
+        else if (suf == "v" || suf == "volt" || suf == "volts" ||
+                 suf == "a" || suf == "amp" || suf == "amps" ||
+                 suf == "hz" || suf == "ohm" || suf == "ohms" ||
+                 suf == "h" || suf == "henry" ||
+                 suf == "s" || suf == "sec" || suf == "secs" ||
+                 suf == "w" || suf == "watt" || suf == "watts" ||
+                 suf == "deg" || suf == "rad") {
+            mult = 1.0;
+        } else {
             pos = start;
             return false;
         }
@@ -1524,6 +1532,20 @@ Diagnostic parse_independent_source_tail(
             continue;
         }
 
+        if (low == "distof1" || low == "distof2") {
+            /* Standard SPICE3f5 / ngspice distortion excitation clauses: DISTOF1 [mag [phase]] */
+            ++i;
+            for (int k = 0; k < 2 && i < tokens.size(); ++k) {
+                double dummy = 0.0;
+                if (eval_value(line_no, tokens[i], params, dummy).ok()) {
+                    ++i;
+                } else {
+                    break;
+                }
+            }
+            continue;
+        }
+
         /* Check waveform: PULSE(...), SIN(...), PWL(...), EXP(...), SFFM(...), AM(...), TRNOISE(...), PAT(...) */
         const std::size_t lp = tok.find('(');
         std::string wf_name = (lp == std::string::npos) ? low : to_lower(tok.substr(0, lp));
@@ -1548,7 +1570,8 @@ Diagnostic parse_independent_source_tail(
                 ++i;
                 while (i < tokens.size()) {
                     const std::string nxt = to_lower(tokens[i]);
-                    if (nxt == "dc" || nxt == "ac" || nxt.rfind("rser=", 0) == 0 ||
+                    if (nxt == "dc" || nxt == "ac" || nxt == "distof1" || nxt == "distof2" ||
+                        nxt.rfind("rser=", 0) == 0 ||
                         nxt.rfind("rpar=", 0) == 0 || nxt.rfind("cpar=", 0) == 0) {
                         break;
                     }
@@ -2179,6 +2202,13 @@ Diagnostic parse_model_directive(
             else if (k == "tnom") def.bjt_template.tnom_c = v;
             else if (k == "kf") def.bjt_template.kf = v;
             else if (k == "af") def.bjt_template.af = v;
+            else if (k == "level") {
+                if (std::abs(v - 1.0) > 1.0e-6) {
+                    return line_err(
+                        line_no, StatusCode::InvalidArgument,
+                        "unsupported BJT .MODEL level (only LEVEL=1 Gummel-Poon is built-in; use OSDI for VBIC/MEXTRAM)");
+                }
+            }
             else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -3121,6 +3151,7 @@ Diagnostic elaborate_element_line(
             double tc1 = mp.tc1, tc2 = mp.tc2, tnom_c = mp.tnom_c;
             double temp_c = state.options.temperature_c;
             double mult = 1.0, scale = 1.0;
+            double ac_ohms_raw = 0.0;
             double geom_l = 0.0, geom_w = mp.defw;
             bool geom_w_set = false;
             bool noiseless = false;
@@ -3163,7 +3194,12 @@ Diagnostic elaborate_element_line(
                 else if (k == "w") { geom_w = v * state.options.scale; geom_w_set = true; }
                 else if (k == "r") { ohms = v; has_ohms = true; }
                 else if (k == "noisy" || k == "noise") { noiseless = (v == 0.0); }
-                else if (k == "ac" || k == "segments" || k == "b") {
+                else if (k == "ac") {
+                    if (v <= 0.0) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "resistor AC resistance must be > 0");
+                    }
+                    ac_ohms_raw = v;
+                } else if (k == "segments" || k == "b") {
                     /* Accepted for SPICE3f5 / SKY130 / IHP SG13G2 compatibility */
                 } else {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected resistor option '" + tokens[i] + "'");
@@ -3186,7 +3222,8 @@ Diagnostic elaborate_element_line(
                 return line_err(line.line_no, StatusCode::InvalidArgument, "resistor temperature scaling produced non-positive resistance");
             }
             const double eff_ohms = (ohms * scale * tfactor) / mult;
-            state.circuit.elements.push_back(core::ResistorSpec{elem_id, np, nn, eff_ohms, noiseless});
+            const double eff_ac_ohms = (ac_ohms_raw > 0.0) ? ((ac_ohms_raw * scale * tfactor) / mult) : 0.0;
+            state.circuit.elements.push_back(core::ResistorSpec{elem_id, np, nn, eff_ohms, noiseless, eff_ac_ohms});
             return Diagnostic::success();
         }
         case 'C': {
@@ -4520,7 +4557,7 @@ Diagnostic elaborate_element_line(
             return Diagnostic::success();
         }
         case 'X': {
-            if (auto d = req_tokens(3u, "Subcircuit/OSDI instance"); !d.ok()) return d;
+            if (auto d = req_tokens(2u, "Subcircuit/OSDI instance"); !d.ok()) return d;
             /* Separate optional PARAMS: or trailing key=value overrides. */
             std::size_t split = tokens.size();
             for (std::size_t i = 1u; i < tokens.size(); ++i) {
@@ -4529,7 +4566,7 @@ Diagnostic elaborate_element_line(
                     break;
                 }
             }
-            if (split < 3u) {
+            if (split < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "X instance missing subcircuit or model name");
             }
             const std::string target_name = to_lower(tokens[split - 1u]);
@@ -5286,8 +5323,8 @@ Diagnostic elaborate_lines(
                 continue;
             }
             if (cmd == ".subckt") {
-                if (tokens.size() < 3u) {
-                    return line_err(line.line_no, StatusCode::InvalidArgument, ".SUBCKT requires name and at least one port");
+                if (tokens.size() < 2u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".SUBCKT requires a subcircuit name");
                 }
                 SubcktDef def{};
                 def.name = to_lower(tokens[1]);

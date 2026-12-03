@@ -640,6 +640,44 @@ print mn2
     check("Source V Rser/Cpar AC |v(n1)|", v2_mn1, parse_ngspice_scalar(r30_ng, "mn1"), 1e-4, 1e-4)
     check("Source I Rpar/Cpar AC |v(n2)|", v2_mn2, parse_ngspice_scalar(r30_ng, "mn2"), 1e-4, 1e-4)
 
+    # Case 31: Dual DC/AC resistor (ac=15k) + bare physical unit suffixes (compat/ngspice/res_partition.cir)
+    d31_op_v2 = """Res Partition Dual DC/AC (OP)
+vin 1 0 dc 1V ac 1V
+r1 1 2 5K
+r2 2 0 5K ac=15k
+.op
+.end
+"""
+    d31_ac_v2 = """Res Partition Dual DC/AC (AC)
+vin 1 0 dc 1V ac 1V
+r1 1 2 5K
+r2 2 0 5K ac=15k
+.ac list 1kHz
+.end
+"""
+    d31_ng = """Res Partition Dual DC/AC
+vin 1 0 dc 1V ac 1V
+r1 1 2 5K
+r2 2 0 5K ac=15k
+.control
+op
+let v2dc = v(2)
+print v2dc
+ac dec 1 1k 10k
+let v2ac = mag(v(2))[0]
+print v2ac
+.endc
+.end
+"""
+    r31_v2, _ = run_spice_v2(cli_path, d31_op_v2)
+    _, rows31 = run_spice_v2(cli_path, d31_ac_v2)
+    r31_ng = run_ngspice(d31_ng)
+    op31 = [a for a in r31_v2["analyses"] if a["kind"] == "op"][0]
+    v2_dc31 = op31["values"][r31_v2["signals"].index("v(2)")]
+    v2_ac31 = math.hypot(float(rows31[0]["v(2)_re"]), float(rows31[0]["v(2)_im"]))
+    check("R ac=15k OP v(2) [res_partition]", v2_dc31, parse_ngspice_scalar(r31_ng, "v2dc"), 1e-9, 1e-9)
+    check("R ac=15k AC |v(2)| [res_partition]", v2_ac31, parse_ngspice_scalar(r31_ng, "v2ac"), 1e-6, 1e-6)
+
     print("ALL differential checks vs. ngspice PASSED!")
     return 0
 

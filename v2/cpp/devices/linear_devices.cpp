@@ -75,11 +75,15 @@ public:
     virtual void set_source_scale(double scale) noexcept = 0;
 };
 
-/* 1. Resistor: F_p = G*(v_p - v_n), F_n = -F_p, Q = 0 */
+/* 1. Resistor: F_p = G*(v_p - v_n), F_n = -F_p, Q = 0 (supports ngspice dual DC/AC resistance) */
 class ResistorDevice final : public Device {
 public:
-    ResistorDevice(std::optional<UnknownId> p, std::optional<UnknownId> n, double ohms)
-        : p_(p), n_(n), g_(1.0 / ohms) {
+    ResistorDevice(
+        std::optional<UnknownId> p,
+        std::optional<UnknownId> n,
+        double ohms,
+        double ac_ohms = 0.0)
+        : p_(p), n_(n), g_dc_(1.0 / ohms), g_ac_(ac_ohms > 0.0 ? (1.0 / ac_ohms) : (1.0 / ohms)) {
         desc_.kind_id = "spice.resistor";
         desc_.display_name = "Resistor";
         desc_.pins = {{"p", "positive"}, {"n", "negative"}};
@@ -103,11 +107,12 @@ public:
     }
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double g = (ctx.mode == dae::AnalysisMode::AcLinearize) ? g_ac_ : g_dc_;
         const double v = node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_);
-        const double i = g_ * v;
+        const double i = g * v;
         if (!stamp_f_opt(t, p_, i) || !stamp_f_opt(t, n_, -i) ||
-            !stamp_df_opt(t, pp_, g_) || !stamp_df_opt(t, pn_, -g_) ||
-            !stamp_df_opt(t, np_, -g_) || !stamp_df_opt(t, nn_, g_)) {
+            !stamp_df_opt(t, pp_, g) || !stamp_df_opt(t, pn_, -g) ||
+            !stamp_df_opt(t, np_, -g) || !stamp_df_opt(t, nn_, g)) {
             return Diagnostic::error(StatusCode::NumericalFailure, "resistor stamp failed");
         }
         return Diagnostic::success();
@@ -119,7 +124,8 @@ public:
 private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_;
-    double g_;
+    double g_dc_;
+    double g_ac_;
     std::optional<SlotId> pp_, pn_, np_, nn_;
 };
 
@@ -2727,7 +2733,7 @@ Diagnostic compile_circuit(
             auto p = CompiledPlan::node_unknown(r->p);
             auto n = CompiledPlan::node_unknown(r->n);
             ResistorDevice::record_stencil(coords, p, n);
-            plan.devices.push_back(std::make_unique<ResistorDevice>(p, n, r->ohms));
+            plan.devices.push_back(std::make_unique<ResistorDevice>(p, n, r->ohms, r->ac_ohms));
         } else if (const auto* c = std::get_if<core::CapacitorSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(c->p);
             auto n = CompiledPlan::node_unknown(c->n);

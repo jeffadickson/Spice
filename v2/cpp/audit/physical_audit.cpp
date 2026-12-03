@@ -230,7 +230,8 @@ AuditReport audit_ac(
 
     for (const auto& elem : ckt.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
-            accum_branch(r->p, r->n, (node_vc(x, r->p) - node_vc(x, r->n)) / r->ohms);
+            const double r_ac = (r->ac_ohms > 0.0) ? r->ac_ohms : r->ohms;
+            accum_branch(r->p, r->n, (node_vc(x, r->p) - node_vc(x, r->n)) / r_ac);
         } else if (const auto* c = std::get_if<core::CapacitorSpec>(&elem)) {
             accum_branch(c->p, c->n, jw * c->farads * (node_vc(x, c->p) - node_vc(x, c->n)));
         } else if (const auto* l = std::get_if<core::InductorSpec>(&elem)) {

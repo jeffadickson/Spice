@@ -620,7 +620,7 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(d_spec.vt_volts) || d_spec.vt_volts <= 0.0 ||
                         !std::isfinite(d_spec.cjo_farads) || d_spec.cjo_farads < 0.0 ||
                         !std::isfinite(d_spec.vj_volts) || d_spec.vj_volts <= 0.0 ||
-                        !std::isfinite(d_spec.m_grading) || d_spec.m_grading <= 0.0 || d_spec.m_grading >= 1.0 ||
+                        !std::isfinite(d_spec.m_grading) || d_spec.m_grading < 0.0 || d_spec.m_grading >= 1.0 ||
                         !std::isfinite(d_spec.tt_s) || d_spec.tt_s < 0.0 ||
                         !std::isfinite(d_spec.gmin_siemens) || d_spec.gmin_siemens < 0.0 ||
                         !std::isfinite(d_spec.area) || d_spec.area <= 0.0 ||
