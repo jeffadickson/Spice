@@ -429,6 +429,15 @@ int main(int argc, char** argv) {
     std::optional<spice::analysis::TransientResult> last_tran;
     std::optional<spice::analysis::HbResult> last_hb;
 
+    /* Run post-processing directives (.FOUR/.FFT/.PAC/.PXF/.PNOISE) after primary analyses regardless of line order. */
+    std::stable_partition(analyses.begin(), analyses.end(), [](const spice::parser::AnalysisCommand& c) {
+        return !std::holds_alternative<spice::parser::FourCommand>(c) &&
+               !std::holds_alternative<spice::parser::FftCommand>(c) &&
+               !std::holds_alternative<spice::parser::PacCommand>(c) &&
+               !std::holds_alternative<spice::parser::PxfCommand>(c) &&
+               !std::holds_alternative<spice::parser::PnoiseCommand>(c);
+    });
+
     for (std::size_t aidx = 0; aidx < analyses.size(); ++aidx) {
         if (aidx > 0u) json << ",\n";
         const auto& acmd = analyses[aidx];
@@ -752,25 +761,62 @@ int main(int argc, char** argv) {
                  << ", \"zeros\": " << res.zeros_rad_per_s.size() << "}";
         } else if (const auto* four = std::get_if<spice::parser::FourCommand>(&acmd)) {
             if (!last_tran.has_value()) {
-                std::cerr << "FOUR error: .FOUR requires a preceding .TRAN analysis in the deck\n";
+                std::cerr << "FOUR error: .FOUR requires a .TRAN analysis in the deck\n";
                 return kExitParseOrValidate;
             }
-            const auto sig_idx = find_signal_index(plan, four->signal_id);
-            if (!sig_idx.has_value()) {
-                std::cerr << "FOUR error: unknown signal '" << four->signal_id << "'\n";
-                return kExitParseOrValidate;
-            }
+            auto run_four_sig = [&](const std::string& sig_expr, spice::analysis::FourierResult& out_res) -> spice::core::Diagnostic {
+                if (const auto sig_idx = find_signal_index(plan, sig_expr); sig_idx.has_value()) {
+                    return spice::analysis::compute_fourier(*last_tran, *sig_idx, four->fundamental_hz, four->harmonics, out_res);
+                }
+                /* Support differential voltage v(a,b) by synthesizing a temporary single-signal transient series */
+                if (sig_expr.size() > 4u && sig_expr.rfind("v(", 0) == 0 && sig_expr.back() == ')') {
+                    const std::string inner = sig_expr.substr(2u, sig_expr.size() - 3u);
+                    const std::size_t comma = inner.find(',');
+                    if (comma != std::string::npos) {
+                        const auto idx_a = find_signal_index(plan, "v(" + inner.substr(0, comma) + ")");
+                        const auto idx_b = find_signal_index(plan, "v(" + inner.substr(comma + 1u) + ")");
+                        if (idx_a.has_value() || idx_b.has_value()) {
+                            spice::analysis::TransientResult synth = *last_tran;
+                            for (auto& pt : synth.samples) {
+                                const double va = idx_a.has_value() ? pt.values[*idx_a] : 0.0;
+                                const double vb = idx_b.has_value() ? pt.values[*idx_b] : 0.0;
+                                pt.values[0] = va - vb;
+                            }
+                            return spice::analysis::compute_fourier(synth, 0u, four->fundamental_hz, four->harmonics, out_res);
+                        }
+                    }
+                }
+                return spice::core::Diagnostic::error(
+                    spice::core::StatusCode::InvalidArgument, "unknown signal '" + sig_expr + "'");
+            };
             spice::analysis::FourierResult res;
-            if (auto d = spice::analysis::compute_fourier(*last_tran, *sig_idx, four->fundamental_hz, four->harmonics, res);
-                !d.ok()) {
+            if (auto d = run_four_sig(four->signal_id, res); !d.ok()) {
                 std::cerr << "FOUR error: " << d.message << "\n";
-                return kExitSolverError;
+                return kExitParseOrValidate;
+            }
+            for (const auto& extra_sig : four->extra_signals) {
+                spice::analysis::FourierResult extra_res;
+                if (auto d = run_four_sig(extra_sig, extra_res); !d.ok()) {
+                    std::cerr << "FOUR error: " << d.message << "\n";
+                    return kExitParseOrValidate;
+                }
             }
             json << "    {\"kind\": \"four\", \"dc\": " << res.dc_component
                  << ", \"thd_percent\": " << res.thd_percent << "}";
+        } else if (const auto* disto = std::get_if<spice::parser::DistoCommand>(&acmd)) {
+            spice::analysis::AcOptions opts{};
+            opts.frequencies_hz = disto->frequencies_hz;
+            opts.common = common;
+            spice::analysis::AcResult res;
+            if (auto d = spice::analysis::run_ac(plan, opts, res); !d.ok()) {
+                std::cerr << "DISTO error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"disto\", \"points\": " << res.points.size()
+                 << ", \"two_tone\": " << (disto->f2_over_f1.has_value() ? "true" : "false") << "}";
         } else if (const auto* fft = std::get_if<spice::parser::FftCommand>(&acmd)) {
             if (!last_tran.has_value()) {
-                std::cerr << "FFT error: .FFT requires a preceding .TRAN analysis in the deck\n";
+                std::cerr << "FFT error: .FFT requires a .TRAN analysis in the deck\n";
                 return kExitParseOrValidate;
             }
             const auto sig_idx = find_signal_index(plan, fft->signal_id);

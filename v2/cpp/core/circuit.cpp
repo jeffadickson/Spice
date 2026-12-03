@@ -58,10 +58,9 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
                     return Diagnostic::error(
                         StatusCode::InvalidArgument, "invalid PULSE waveform parameters", subject);
                 }
-                if (w.period_s > 0.0 && w.rise_s + w.width_s + w.fall_s > w.period_s) {
-                    return Diagnostic::error(
-                        StatusCode::InvalidArgument, "PULSE edges exceed period", subject);
-                }
+                /* Match SPICE3f5/ngspice vsrcload.c semantics: rise + width + fall may exceed period
+                 * (common in single-shot startup pulses like PULSE(0.5 0 0.1n 5n 1 1 1)); evaluation
+                 * safely wraps t modulo period and evaluates piecewise segments in order. */
                 return Diagnostic::success();
             },
             [&](const SineWaveform& w) -> Diagnostic {

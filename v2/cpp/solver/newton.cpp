@@ -302,8 +302,9 @@ Diagnostic solve_newton(
         }
     }
 
-    /* Stage 3: Source stepping from 0 -> 1.0, ending at exact source_scale = 1.0, gmin = 0. */
-    if (opts.enable_source_stepping && problem.mode != dae::AnalysisMode::Transient) {
+    /* Stage 3: Source stepping from 0 -> 1.0, ending at exact source_scale = 1.0, gmin = 0.
+     * Safe whenever alpha == 0.0 (both .OP and t=0 transient operating-point startup). */
+    if (opts.enable_source_stepping && problem.alpha == 0.0) {
         out_report.used_source_continuation = true;
         SourceScaleGuard guard{plan};
         std::vector<double> xs(dim, 0.0);

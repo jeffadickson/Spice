@@ -424,22 +424,27 @@ public:
             const Dual6 vov = vgs - vth;
             const double beta = mult * spec_.kp_a_per_v2 * (w / l);
 
-            /* Smooth subthreshold transition width (1 mV) to avoid kink at Vgs = Vth. */
+            /* Smooth subthreshold transition width (1 mV) and exact-zero-at-Vds=0 smooth Vds_eff
+             * (eliminates step discontinuity across the symmetric Vds=0 drain/source swap). */
             const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
-            const Dual6 vds_eff = vov_pos - 0.5 * (vov_pos - vds + d_sqrt((vov_pos - vds) * (vov_pos - vds) + 1.0e-6));
+            constexpr double kVdsDelta = 1.0e-3;
+            const Dual6 vds_diff = vov_pos - vds - kVdsDelta;
+            const Dual6 vds_eff =
+                vov_pos - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vov_pos));
             ids_chan = beta * (vov_pos * vds_eff - 0.5 * vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * vds) +
                        1.0e-12 * vds;
 
-            /* Meyer charge approximation (conserves Qg + Qd + Qs + Qb = 0). */
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx,
+             * exact Qg + Qd + Qs + Qb = 0, continuous across cutoff/linear/saturation and Vds = 0). */
             const double c_ox_tot = mult * cox * w * l;
-            const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp((vov.v) / 0.05, -40.0, 40.0)));
-            const double cgs_m = c_ox_tot * (0.5 * alpha_inv);
-            const double cgd_m = c_ox_tot * (0.5 * alpha_inv * (vds.v < vov_pos.v ? 1.0 : 0.0));
-            const double cgb_m = c_ox_tot * (1.0 - alpha_inv);
-            qg_int = cgs_m * (vg - vs) + cgd_m * (vg - vd) + cgb_m * (vg - vb);
-            qs_int = -cgs_m * (vg - vs);
-            qd_int = -cgd_m * (vg - vd);
-            qb_int = -cgb_m * (vg - vb);
+            const Dual6 q_inv = c_ox_tot * vov_pos;
+            const Dual6 sat_ratio = vds_eff / (vov_pos + 1.0e-3);
+            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
+            const Dual6 s_part = 1.0 - d_part;
+            qd_int = -d_part * q_inv;
+            qs_int = -s_part * q_inv;
+            qb_int = -0.15 * c_ox_tot * (vg - vb);
+            qg_int = -(qd_int + qs_int + qb_int);
         } else if (spec_.level == 2) {
             /*
              * Grove-Frohman Level 2 bulk-charge 3/2-power MOSFET model:
@@ -465,8 +470,10 @@ public:
                 const Dual6 vc = (spec_.vmax_m_per_s * l) / mu_s;
                 vdsat = vdsat + vc - d_sqrt(vdsat * vdsat + vc * vc);
             }
+            constexpr double kVdsDelta = 1.0e-3;
+            const Dual6 vds_diff = vdsat - vds - kVdsDelta;
             const Dual6 vds_eff =
-                vdsat - 0.5 * (vdsat - vds + d_sqrt((vdsat - vds) * (vdsat - vds) + 1.0e-6));
+                vdsat - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vdsat));
             const Dual6 phi_p_vds = phi_m_vbs + vds_eff;
             const Dual6 bulk_term =
                 (2.0 / 3.0) * g * (phi_p_vds * d_sqrt(phi_p_vds) - phi_m_vbs * sqrt_phi_vbs);
@@ -475,16 +482,16 @@ public:
                            (1.0 + spec_.lambda_per_v * vds) +
                        1.0e-12 * vds;
 
-            /* Meyer charge approximation (conserves Qg + Qd + Qs + Qb = 0). */
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx). */
             const double c_ox_tot = mult * cox * w * l;
-            const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp((vov.v) / 0.05, -40.0, 40.0)));
-            const double cgs_m = c_ox_tot * (0.5 * alpha_inv);
-            const double cgd_m = c_ox_tot * (0.5 * alpha_inv * (vds.v < vdsat.v ? 1.0 : 0.0));
-            const double cgb_m = c_ox_tot * (1.0 - alpha_inv);
-            qg_int = cgs_m * (vg - vs) + cgd_m * (vg - vd) + cgb_m * (vg - vb);
-            qs_int = -cgs_m * (vg - vs);
-            qd_int = -cgd_m * (vg - vd);
-            qb_int = -cgb_m * (vg - vb);
+            const Dual6 q_inv = c_ox_tot * vov_pos;
+            const Dual6 sat_ratio = vds_eff / (vdsat + 1.0e-3);
+            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
+            const Dual6 s_part = 1.0 - d_part;
+            qd_int = -d_part * q_inv;
+            qs_int = -s_part * q_inv;
+            qb_int = -0.15 * c_ox_tot * (vg - vb);
+            qg_int = -(qd_int + qs_int + qb_int);
         } else if (spec_.level == 3) {
             /*
              * SPICE3f5 Empirical Short-Channel Level 3 MOSFET model:
@@ -513,8 +520,10 @@ public:
                 vc = (spec_.vmax_m_per_s * l) / mu_s;
                 vdsat = vdsat0 + vc - d_sqrt(vdsat0 * vdsat0 + vc * vc);
             }
+            constexpr double kVdsDelta = 1.0e-3;
+            const Dual6 vds_diff = vdsat - vds - kVdsDelta;
             const Dual6 vds_eff =
-                vdsat - 0.5 * (vdsat - vds + d_sqrt((vdsat - vds) * (vdsat - vds) + 1.0e-6));
+                vdsat - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vdsat));
             const Dual6 lat_deg = (spec_.vmax_m_per_s > 0.0) ? (1.0 + vds_eff / vc) : Dual6::constant(1.0);
             const Dual6 beta_eff = (mult * kp_s * (w / l)) / lat_deg;
 
@@ -529,16 +538,16 @@ public:
             }
             ids_chan = beta_eff * (vov_pos - 0.5 * one_p_fb * vds_eff) * vds_eff * clm + 1.0e-12 * vds;
 
-            /* Meyer charge approximation (conserves Qg + Qd + Qs + Qb = 0). */
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx). */
             const double c_ox_tot = mult * cox * w * l;
-            const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp((vov.v) / 0.05, -40.0, 40.0)));
-            const double cgs_m = c_ox_tot * (0.5 * alpha_inv);
-            const double cgd_m = c_ox_tot * (0.5 * alpha_inv * (vds.v < vdsat.v ? 1.0 : 0.0));
-            const double cgb_m = c_ox_tot * (1.0 - alpha_inv);
-            qg_int = cgs_m * (vg - vs) + cgd_m * (vg - vd) + cgb_m * (vg - vb);
-            qs_int = -cgs_m * (vg - vs);
-            qd_int = -cgd_m * (vg - vd);
-            qb_int = -cgb_m * (vg - vb);
+            const Dual6 q_inv = c_ox_tot * vov_pos;
+            const Dual6 sat_ratio = vds_eff / (vdsat + 1.0e-3);
+            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
+            const Dual6 s_part = 1.0 - d_part;
+            qd_int = -d_part * q_inv;
+            qs_int = -s_part * q_inv;
+            qb_int = -0.15 * c_ox_tot * (vg - vb);
+            qg_int = -(qd_int + qs_int + qb_int);
         } else {
             /*
              * BSIM3v3 (LEVEL=49) & BSIM4 (LEVEL=54) smooth unified C-infinity compact core:

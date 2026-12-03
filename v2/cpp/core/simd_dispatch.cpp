@@ -468,19 +468,25 @@ SPICE_TARGET_AVX2_FMA void mosfet_l1_channel_batch_avx2(
     double* out_gm,
     double* out_gds,
     double* out_gmb,
-    double* out_cgs,
-    double* out_cgd,
-    double* out_cgb) noexcept {
+    double* out_qd,
+    double* out_qs,
+    double* out_dqd_dvgs,
+    double* out_dqd_dvds,
+    double* out_dqd_dvbs,
+    double* out_dqs_dvgs,
+    double* out_dqs_dvds,
+    double* out_dqs_dvbs) noexcept {
     const __m256d v_half = _mm256_set1_pd(0.5);
     const __m256d v_one = _mm256_set1_pd(1.0);
     const __m256d v_zero = _mm256_setzero_pd();
     const __m256d v_phi_floor = _mm256_set1_pd(0.02);
     const __m256d v_phi_eps2 = _mm256_set1_pd(2.5e-5);      /* (5e-3)^2 */
     const __m256d v_vov_eps2 = _mm256_set1_pd(1.0e-6);      /* (1e-3)^2 */
+    const __m256d v_delta = _mm256_set1_pd(1.0e-3);
+    const __m256d v_2delta = _mm256_set1_pd(2.0e-3);
+    const __m256d v_4delta = _mm256_set1_pd(4.0e-3);
+    const __m256d v_01 = _mm256_set1_pd(0.1);
     const __m256d v_gds_min = _mm256_set1_pd(1.0e-12);
-    const __m256d v_inv_005 = _mm256_set1_pd(20.0);
-    const __m256d v_m40 = _mm256_set1_pd(-40.0);
-    const __m256d v_p40 = _mm256_set1_pd(40.0);
     const __m256d v_min_sqrt = _mm256_set1_pd(1.0e-30);
 
     std::size_t i = 0;
@@ -512,23 +518,24 @@ SPICE_TARGET_AVX2_FMA void mosfet_l1_channel_batch_avx2(
         const __m256d vov_pos = _mm256_mul_pd(v_half, _mm256_add_pd(vov, s_v));
         const __m256d dvov_pos_dvov = _mm256_mul_pd(v_half, _mm256_add_pd(v_one, _mm256_div_pd(vov, s_v)));
 
-        /* vds_eff = vov_pos - 0.5*(u + sqrt(u^2 + 1e-6)), where u = vov_pos - vds */
-        const __m256d u = _mm256_sub_pd(vov_pos, vd);
-        const __m256d s_u = _mm256_sqrt_pd(_mm256_max_pd(_mm256_fmadd_pd(u, u, v_vov_eps2), v_min_sqrt));
-        const __m256d vds_eff = _mm256_fnmadd_pd(v_half, _mm256_add_pd(u, s_u), vov_pos);
-        const __m256d du_ratio = _mm256_div_pd(u, s_u);
-        const __m256d dve_dvovp = _mm256_mul_pd(v_half, _mm256_sub_pd(v_one, du_ratio));
-        const __m256d dve_dvds = _mm256_mul_pd(v_half, _mm256_add_pd(v_one, du_ratio));
+        /* Exact-zero-at-Vds=0 smooth Vds_eff:
+         *   diff = vov_pos - vds - delta
+         *   s_u = sqrt(diff^2 + 4*delta*vov_pos)
+         *   vds_eff = vov_pos - 0.5*(diff + s_u)
+         */
+        const __m256d diff = _mm256_sub_pd(_mm256_sub_pd(vov_pos, vd), v_delta);
+        const __m256d s_u = _mm256_sqrt_pd(
+            _mm256_max_pd(_mm256_fmadd_pd(diff, diff, _mm256_mul_pd(v_4delta, vov_pos)), v_min_sqrt));
+        const __m256d vds_eff = _mm256_fnmadd_pd(v_half, _mm256_add_pd(diff, s_u), vov_pos);
+        const __m256d dve_dvovp = _mm256_mul_pd(
+            v_half, _mm256_sub_pd(v_one, _mm256_div_pd(_mm256_add_pd(diff, v_2delta), s_u)));
+        const __m256d dve_dvds = _mm256_mul_pd(v_half, _mm256_add_pd(v_one, _mm256_div_pd(diff, s_u)));
 
         /* core = vov_pos*vds_eff - 0.5*vds_eff^2; ids = beta * core * (1 + lam*vds) + 1e-12*vds */
         const __m256d core = _mm256_fnmadd_pd(_mm256_mul_pd(v_half, vds_eff), vds_eff, _mm256_mul_pd(vov_pos, vds_eff));
         const __m256d clm = _mm256_fmadd_pd(lam, vd, v_one);
         const __m256d ids = _mm256_fmadd_pd(v_gds_min, vd, _mm256_mul_pd(_mm256_mul_pd(bet, core), clm));
 
-        /* Exact analytical derivatives:
-         * d(core)/d(vov_pos) = vds_eff + (vov_pos - vds_eff) * dve_dvovp
-         * d(core)/d(vds)     = (vov_pos - vds_eff) * dve_dvds
-         */
         const __m256d v_diff = _mm256_sub_pd(vov_pos, vds_eff);
         const __m256d dcore_dvovp = _mm256_fmadd_pd(v_diff, dve_dvovp, vds_eff);
         const __m256d dcore_dvds = _mm256_mul_pd(v_diff, dve_dvds);
@@ -538,24 +545,49 @@ SPICE_TARGET_AVX2_FMA void mosfet_l1_channel_batch_avx2(
         const __m256d gds = _mm256_fmadd_pd(
             bet, _mm256_fmadd_pd(clm, dcore_dvds, _mm256_mul_pd(lam, core)), v_gds_min);
 
-        /* Meyer channel capacitances (exact match to MosfetDevice Level 1). */
-        const __m256d neg_arg = _mm256_sub_pd(
-            v_zero, _mm256_min_pd(_mm256_max_pd(_mm256_mul_pd(vov, v_inv_005), v_m40), v_p40));
-        const __m256d alpha_inv = _mm256_div_pd(v_one, _mm256_add_pd(v_one, exp_pd_avx2(neg_arg)));
-        const __m256d cgs_m = _mm256_mul_pd(cox, _mm256_mul_pd(v_half, alpha_inv));
-        const __m256d in_lin = _mm256_cmp_pd(vd, vov_pos, _CMP_LT_OQ);
-        const __m256d cgd_m = _mm256_and_pd(in_lin, cgs_m);
-        const __m256d cgb_m = _mm256_mul_pd(cox, _mm256_sub_pd(v_one, alpha_inv));
+        /* Smooth charge-conserving Ward-Dutton intrinsic channel charges & exact analytical Jacobian. */
+        const __m256d q_inv = _mm256_mul_pd(cox, vov_pos);
+        const __m256d denom = _mm256_add_pd(vov_pos, v_delta);
+        const __m256d inv_denom = _mm256_div_pd(v_one, denom);
+        const __m256d sat_ratio = _mm256_mul_pd(vds_eff, inv_denom);
+        const __m256d p_shift = _mm256_mul_pd(v_01, sat_ratio);
+        const __m256d d_part = _mm256_sub_pd(v_half, p_shift);
+        const __m256d s_part = _mm256_add_pd(v_half, p_shift);
+
+        const __m256d qd = _mm256_sub_pd(v_zero, _mm256_mul_pd(d_part, q_inv));
+        const __m256d qs = _mm256_sub_pd(v_zero, _mm256_mul_pd(s_part, q_inv));
+
+        const __m256d d_sat_dvovp = _mm256_mul_pd(_mm256_sub_pd(dve_dvovp, sat_ratio), inv_denom);
+        const __m256d d_sat_dvds = _mm256_mul_pd(dve_dvds, inv_denom);
+        const __m256d shift_dvovp = _mm256_mul_pd(v_01, _mm256_mul_pd(d_sat_dvovp, q_inv));
+        const __m256d shift_dvds = _mm256_mul_pd(v_01, _mm256_mul_pd(d_sat_dvds, q_inv));
+
+        const __m256d dqd_dvovp = _mm256_sub_pd(shift_dvovp, _mm256_mul_pd(d_part, cox));
+        const __m256d dqs_dvovp = _mm256_sub_pd(v_zero, _mm256_fmadd_pd(s_part, cox, shift_dvovp));
+
+        const __m256d dqd_dvgs = _mm256_mul_pd(dqd_dvovp, dvov_pos_dvov);
+        const __m256d dqd_dvbs = _mm256_mul_pd(_mm256_sub_pd(v_zero, dqd_dvgs), dvth_dvbs);
+        const __m256d dqd_dvds = shift_dvds;
+
+        const __m256d dqs_dvgs = _mm256_mul_pd(dqs_dvovp, dvov_pos_dvov);
+        const __m256d dqs_dvbs = _mm256_mul_pd(_mm256_sub_pd(v_zero, dqs_dvgs), dvth_dvbs);
+        const __m256d dqs_dvds = _mm256_sub_pd(v_zero, shift_dvds);
 
         _mm256_storeu_pd(out_ids + i, ids);
         _mm256_storeu_pd(out_gm + i, gm);
         _mm256_storeu_pd(out_gds + i, gds);
         _mm256_storeu_pd(out_gmb + i, gmb);
-        _mm256_storeu_pd(out_cgs + i, cgs_m);
-        _mm256_storeu_pd(out_cgd + i, cgd_m);
-        _mm256_storeu_pd(out_cgb + i, cgb_m);
+        _mm256_storeu_pd(out_qd + i, qd);
+        _mm256_storeu_pd(out_qs + i, qs);
+        _mm256_storeu_pd(out_dqd_dvgs + i, dqd_dvgs);
+        _mm256_storeu_pd(out_dqd_dvds + i, dqd_dvds);
+        _mm256_storeu_pd(out_dqd_dvbs + i, dqd_dvbs);
+        _mm256_storeu_pd(out_dqs_dvgs + i, dqs_dvgs);
+        _mm256_storeu_pd(out_dqs_dvds + i, dqs_dvds);
+        _mm256_storeu_pd(out_dqs_dvbs + i, dqs_dvbs);
     }
 
+    constexpr double kDelta = 1.0e-3;
     for (; i < count; ++i) {
         const double dx_p = (phi[i] - vbs[i]) - 0.02;
         const double s_p = std::sqrt(std::max(dx_p * dx_p + 2.5e-5, 1.0e-30));
@@ -570,12 +602,11 @@ SPICE_TARGET_AVX2_FMA void mosfet_l1_channel_batch_avx2(
         const double vov_pos = 0.5 * (vov + s_v);
         const double dvov_pos_dvov = 0.5 * (1.0 + vov / s_v);
 
-        const double u = vov_pos - vds[i];
-        const double s_u = std::sqrt(std::max(u * u + 1.0e-6, 1.0e-30));
-        const double vds_eff = vov_pos - 0.5 * (u + s_u);
-        const double du_ratio = u / s_u;
-        const double dve_dvovp = 0.5 * (1.0 - du_ratio);
-        const double dve_dvds = 0.5 * (1.0 + du_ratio);
+        const double diff = vov_pos - vds[i] - kDelta;
+        const double s_u = std::sqrt(std::max(diff * diff + 4.0 * kDelta * vov_pos, 1.0e-30));
+        const double vds_eff = vov_pos - 0.5 * (diff + s_u);
+        const double dve_dvovp = 0.5 * (1.0 - (diff + 2.0 * kDelta) / s_u);
+        const double dve_dvds = 0.5 * (1.0 + diff / s_u);
 
         const double core = vov_pos * vds_eff - 0.5 * vds_eff * vds_eff;
         const double clm = 1.0 + lambda[i] * vds[i];
@@ -589,10 +620,28 @@ SPICE_TARGET_AVX2_FMA void mosfet_l1_channel_batch_avx2(
         out_gmb[i] = -out_gm[i] * dvth_dvbs;
         out_gds[i] = beta[i] * (clm * dcore_dvds + lambda[i] * core) + 1.0e-12;
 
-        const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp(vov * 20.0, -40.0, 40.0)));
-        out_cgs[i] = c_ox_tot[i] * (0.5 * alpha_inv);
-        out_cgd[i] = (vds[i] < vov_pos) ? out_cgs[i] : 0.0;
-        out_cgb[i] = c_ox_tot[i] * (1.0 - alpha_inv);
+        const double q_inv = c_ox_tot[i] * vov_pos;
+        const double inv_denom = 1.0 / (vov_pos + kDelta);
+        const double sat_ratio = vds_eff * inv_denom;
+        const double d_part = 0.5 - 0.1 * sat_ratio;
+        const double s_part = 0.5 + 0.1 * sat_ratio;
+        out_qd[i] = -d_part * q_inv;
+        out_qs[i] = -s_part * q_inv;
+
+        const double d_sat_dvovp = (dve_dvovp - sat_ratio) * inv_denom;
+        const double d_sat_dvds = dve_dvds * inv_denom;
+        const double shift_dvovp = 0.1 * d_sat_dvovp * q_inv;
+        const double shift_dvds = 0.1 * d_sat_dvds * q_inv;
+        const double dqd_dvovp = shift_dvovp - d_part * c_ox_tot[i];
+        const double dqs_dvovp = -(s_part * c_ox_tot[i] + shift_dvovp);
+
+        out_dqd_dvgs[i] = dqd_dvovp * dvov_pos_dvov;
+        out_dqd_dvbs[i] = -out_dqd_dvgs[i] * dvth_dvbs;
+        out_dqd_dvds[i] = shift_dvds;
+
+        out_dqs_dvgs[i] = dqs_dvovp * dvov_pos_dvov;
+        out_dqs_dvbs[i] = -out_dqs_dvgs[i] * dvth_dvbs;
+        out_dqs_dvds[i] = -shift_dvds;
     }
 }
 
@@ -702,7 +751,10 @@ void mosfet_l1_channel_batch_avx2(
     const double* vth0_mag, const double* gamma, const double* phi, const double* sqrt_phi,
     const double* beta, const double* lambda, const double* c_ox_tot,
     double* out_ids, double* out_gm, double* out_gds, double* out_gmb,
-    double* out_cgs, double* out_cgd, double* out_cgb) noexcept {
+    double* out_qd, double* out_qs,
+    double* out_dqd_dvgs, double* out_dqd_dvds, double* out_dqd_dvbs,
+    double* out_dqs_dvgs, double* out_dqs_dvds, double* out_dqs_dvbs) noexcept {
+    constexpr double kDelta = 1.0e-3;
     for (std::size_t i = 0; i < count; ++i) {
         const double dx_p = (phi[i] - vbs[i]) - 0.02;
         const double s_p = std::sqrt(std::max(dx_p * dx_p + 2.5e-5, 1.0e-30));
@@ -717,12 +769,11 @@ void mosfet_l1_channel_batch_avx2(
         const double vov_pos = 0.5 * (vov + s_v);
         const double dvov_pos_dvov = 0.5 * (1.0 + vov / s_v);
 
-        const double u = vov_pos - vds[i];
-        const double s_u = std::sqrt(std::max(u * u + 1.0e-6, 1.0e-30));
-        const double vds_eff = vov_pos - 0.5 * (u + s_u);
-        const double du_ratio = u / s_u;
-        const double dve_dvovp = 0.5 * (1.0 - du_ratio);
-        const double dve_dvds = 0.5 * (1.0 + du_ratio);
+        const double diff = vov_pos - vds[i] - kDelta;
+        const double s_u = std::sqrt(std::max(diff * diff + 4.0 * kDelta * vov_pos, 1.0e-30));
+        const double vds_eff = vov_pos - 0.5 * (diff + s_u);
+        const double dve_dvovp = 0.5 * (1.0 - (diff + 2.0 * kDelta) / s_u);
+        const double dve_dvds = 0.5 * (1.0 + diff / s_u);
 
         const double core = vov_pos * vds_eff - 0.5 * vds_eff * vds_eff;
         const double clm = 1.0 + lambda[i] * vds[i];
@@ -736,10 +787,28 @@ void mosfet_l1_channel_batch_avx2(
         out_gmb[i] = -out_gm[i] * dvth_dvbs;
         out_gds[i] = beta[i] * (clm * dcore_dvds + lambda[i] * core) + 1.0e-12;
 
-        const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp(vov * 20.0, -40.0, 40.0)));
-        out_cgs[i] = c_ox_tot[i] * (0.5 * alpha_inv);
-        out_cgd[i] = (vds[i] < vov_pos) ? out_cgs[i] : 0.0;
-        out_cgb[i] = c_ox_tot[i] * (1.0 - alpha_inv);
+        const double q_inv = c_ox_tot[i] * vov_pos;
+        const double inv_denom = 1.0 / (vov_pos + kDelta);
+        const double sat_ratio = vds_eff * inv_denom;
+        const double d_part = 0.5 - 0.1 * sat_ratio;
+        const double s_part = 0.5 + 0.1 * sat_ratio;
+        out_qd[i] = -d_part * q_inv;
+        out_qs[i] = -s_part * q_inv;
+
+        const double d_sat_dvovp = (dve_dvovp - sat_ratio) * inv_denom;
+        const double d_sat_dvds = dve_dvds * inv_denom;
+        const double shift_dvovp = 0.1 * d_sat_dvovp * q_inv;
+        const double shift_dvds = 0.1 * d_sat_dvds * q_inv;
+        const double dqd_dvovp = shift_dvovp - d_part * c_ox_tot[i];
+        const double dqs_dvovp = -(s_part * c_ox_tot[i] + shift_dvovp);
+
+        out_dqd_dvgs[i] = dqd_dvovp * dvov_pos_dvov;
+        out_dqd_dvbs[i] = -out_dqd_dvgs[i] * dvth_dvbs;
+        out_dqd_dvds[i] = shift_dvds;
+
+        out_dqs_dvgs[i] = dqs_dvovp * dvov_pos_dvov;
+        out_dqs_dvbs[i] = -out_dqs_dvgs[i] * dvth_dvbs;
+        out_dqs_dvds[i] = -shift_dvds;
     }
 }
 

@@ -120,7 +120,13 @@ struct PzCommand {
 struct FourCommand {
     double fundamental_hz{0.0};
     std::string signal_id;
+    std::vector<std::string> extra_signals;
     std::size_t harmonics{9};
+};
+
+struct DistoCommand {
+    std::vector<double> frequencies_hz;
+    std::optional<double> f2_over_f1;
 };
 
 struct FftCommand {
@@ -176,6 +182,7 @@ using AnalysisCommand = std::variant<
     StbCommand,
     PzCommand,
     FourCommand,
+    DistoCommand,
     FftCommand,
     McCommand,
     HbCommand,

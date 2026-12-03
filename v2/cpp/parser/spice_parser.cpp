@@ -167,7 +167,37 @@ std::vector<std::string> tokenize_spice_line(const std::string& line) {
         }
         if (!tok.empty()) tokens.push_back(std::move(tok));
     }
-    return tokens;
+
+    /* Coalesce SPICE assignment spacing: 'key = val', 'key= val', 'key =val' -> 'key=val'
+     * without affecting comparison operators (==, !=, <=, >=) or parenthesized expressions. */
+    auto is_simple_ident = [](const std::string& s) {
+        if (s.empty()) return false;
+        if (!(std::isalpha(static_cast<unsigned char>(s[0])) || s[0] == '_')) return false;
+        for (char ch : s) {
+            if (!(std::isalnum(static_cast<unsigned char>(ch)) || ch == '_' || ch == '.')) return false;
+        }
+        return true;
+    };
+    std::vector<std::string> merged;
+    merged.reserve(tokens.size());
+    for (std::size_t k = 0; k < tokens.size(); ++k) {
+        const std::string& cur = tokens[k];
+        if (k + 2u < tokens.size() && tokens[k + 1u] == "=" && is_simple_ident(cur)) {
+            merged.push_back(cur + "=" + tokens[k + 2u]);
+            k += 2u;
+        } else if (k + 1u < tokens.size() && cur.size() > 1u && cur.back() == '=' &&
+                   is_simple_ident(cur.substr(0, cur.size() - 1u))) {
+            merged.push_back(cur + tokens[k + 1u]);
+            ++k;
+        } else if (k + 1u < tokens.size() && tokens[k + 1u].size() > 1u &&
+                   tokens[k + 1u].front() == '=' && tokens[k + 1u][1u] != '=' && is_simple_ident(cur)) {
+            merged.push_back(cur + tokens[k + 1u]);
+            ++k;
+        } else {
+            merged.push_back(cur);
+        }
+    }
+    return merged;
 }
 
 std::string unquote(std::string_view sv) {
@@ -752,10 +782,24 @@ struct UrcModelParams {
     double rsperl{0.0};
 };
 
+struct XspiceModelParams {
+    std::string model_type;
+    double rise_delay_s{1.0e-9};
+    double fall_delay_s{1.0e-9};
+    double input_load_f{0.0};
+    double in_low_v{0.8};
+    double in_high_v{2.0};
+    double out_low_v{0.0};
+    double out_high_v{3.3};
+    double out_undef_v{1.65};
+    double t_rise_s{1.0e-9};
+    double t_fall_s{1.0e-9};
+};
+
 struct ModelDef {
     enum class Kind {
         Diode, Switch, CurrentSwitch, Mosfet, Vdmos, Bjt, Jfet, Igbt, Thyristor, Mesfet, Core, Osdi, Ltra, Cpl, Urc,
-        Resistor, Capacitor, Inductor
+        Resistor, Capacitor, Inductor, Xspice
     };
     Kind kind{Kind::Diode};
     core::DiodeSpec diode_template{};
@@ -774,6 +818,7 @@ struct ModelDef {
     CplModelParams cpl_params{};
     UrcModelParams urc_params{};
     PassiveModelParams passive_params{};
+    XspiceModelParams xspice_params{};
     std::string osdi_library_path;
     std::string osdi_model_name;
     std::vector<std::pair<std::string, double>> osdi_model_params;
@@ -1460,6 +1505,8 @@ struct SourceParasitics {
     double rser_ohms{0.0};
     double rpar_ohms{0.0};
     double cpar_farads{0.0};
+    int port_num{0};
+    double port_z0_ohms{50.0};
 };
 
 /* Parse V or I source specification tokens starting after p, n. */
@@ -1484,12 +1531,13 @@ Diagnostic parse_independent_source_tail(
         const std::string& tok = tokens[i];
         const std::string low = to_lower(tok);
 
-        /* Optional LTspice source parasitics: Rser=..., Rpar=..., Cpar=... */
+        /* Optional LTspice/ngspice key=value source clauses: Rser=, Rpar=, Cpar=, DC=, AC=, portnum=, z0= */
         if (const std::size_t eq = tok.find('='); eq != std::string::npos) {
             const std::string k = to_lower(tok.substr(0, eq));
+            const std::string vstr = tok.substr(eq + 1u);
             if (k == "rser" || k == "rpar" || k == "cpar") {
                 double pv = 0.0;
-                if (auto d = eval_value(line_no, tok.substr(eq + 1u), params, pv); !d.ok()) return d;
+                if (auto d = eval_value(line_no, vstr, params, pv); !d.ok()) return d;
                 if (pv < 0.0) {
                     return line_err(line_no, StatusCode::InvalidArgument, "source parasitic " + k + " must be >= 0");
                 }
@@ -1498,6 +1546,39 @@ Diagnostic parse_independent_source_tail(
                     else if (k == "rpar") out_parasitics->rpar_ohms = pv;
                     else out_parasitics->cpar_farads = pv;
                 }
+                ++i;
+                continue;
+            }
+            if (k == "dc") {
+                if (auto d = eval_value(line_no, vstr, params, out_dc); !d.ok()) return d;
+                dc_set = true;
+                ++i;
+                continue;
+            }
+            if (k == "ac") {
+                double mag = 0.0;
+                if (auto d = eval_value(line_no, vstr, params, mag); !d.ok()) return d;
+                out_ac = std::complex<double>{mag, 0.0};
+                ++i;
+                continue;
+            }
+            if (k == "portnum" || k == "port") {
+                double pnum = 0.0;
+                if (auto d = eval_value(line_no, vstr, params, pnum); !d.ok()) return d;
+                if (pnum < 1.0) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "source portnum must be >= 1");
+                }
+                if (out_parasitics != nullptr) out_parasitics->port_num = static_cast<int>(std::llround(pnum));
+                ++i;
+                continue;
+            }
+            if (k == "z0" || k == "r0") {
+                double z0 = 50.0;
+                if (auto d = eval_value(line_no, vstr, params, z0); !d.ok()) return d;
+                if (z0 <= 0.0) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "source port z0 must be > 0");
+                }
+                if (out_parasitics != nullptr) out_parasitics->port_z0_ohms = z0;
                 ++i;
                 continue;
             }
@@ -1513,18 +1594,21 @@ Diagnostic parse_independent_source_tail(
             continue;
         }
         if (low == "ac") {
-            if (i + 1u >= tokens.size()) {
-                return line_err(line_no, StatusCode::InvalidArgument, "AC keyword missing magnitude");
-            }
-            double mag = 0.0;
-            if (auto d = eval_value(line_no, tokens[i + 1u], params, mag); !d.ok()) return d;
+            double mag = 1.0;
             double phase_deg = 0.0;
-            i += 2u;
+            ++i;
             if (i < tokens.size()) {
-                double maybe_phase = 0.0;
-                if (eval_value(line_no, tokens[i], params, maybe_phase).ok()) {
-                    phase_deg = maybe_phase;
+                double maybe_mag = 0.0;
+                if (eval_value(line_no, tokens[i], params, maybe_mag).ok()) {
+                    mag = maybe_mag;
                     ++i;
+                    if (i < tokens.size()) {
+                        double maybe_phase = 0.0;
+                        if (eval_value(line_no, tokens[i], params, maybe_phase).ok()) {
+                            phase_deg = maybe_phase;
+                            ++i;
+                        }
+                    }
                 }
             }
             const double rad = phase_deg * std::numbers::pi / 180.0;
@@ -1571,6 +1655,8 @@ Diagnostic parse_independent_source_tail(
                 while (i < tokens.size()) {
                     const std::string nxt = to_lower(tokens[i]);
                     if (nxt == "dc" || nxt == "ac" || nxt == "distof1" || nxt == "distof2" ||
+                        nxt.rfind("dc=", 0) == 0 || nxt.rfind("ac=", 0) == 0 ||
+                        nxt.rfind("portnum=", 0) == 0 || nxt.rfind("z0=", 0) == 0 ||
                         nxt.rfind("rser=", 0) == 0 ||
                         nxt.rfind("rpar=", 0) == 0 || nxt.rfind("cpar=", 0) == 0) {
                         break;
@@ -1619,6 +1705,13 @@ Diagnostic parse_independent_source_tail(
             continue;
         }
         return line_err(line_no, StatusCode::InvalidArgument, "unexpected token '" + tok + "' in source");
+    }
+
+    /* SPICE3f5 / ngspice / Xyce / LTspice rule: when DC is omitted on a source with a transient
+     * waveform (e.g., PULSE(5 0 ...), SIN(vo va ...), PWL(0 v0 ...)), the DC operating point value
+     * equals the waveform value at t=0. */
+    if (!dc_set && out_wf.has_value()) {
+        out_dc = core::evaluate_waveform(*out_wf, 0.0);
     }
     return Diagnostic::success();
 }
@@ -1893,6 +1986,10 @@ Diagnostic parse_model_directive(
             else if (k == "kptc" || k == "mu") def.vdmos_template.kptc = v;
             else if (k == "eg") def.vdmos_template.eg_ev = v;
             else if (k == "xti") def.vdmos_template.xti = v;
+            else if (k == "rds" || k == "rq" || k == "vds_max" || k == "vgs_max" || k == "id_max" || k == "pd_max" ||
+                     k == "mfg" || k == "vds" || k == "ron" || k == "qg" || k == "rthjc" || k == "rthca") {
+                /* Canonical LTspice/ngspice VDMOS leakage/rating metadata. */
+            }
             else {
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported VDMOS .MODEL parameter '" + k + "'");
             }
@@ -1922,6 +2019,8 @@ Diagnostic parse_model_directive(
                 }
             }
         }
+        if (prescan_level == 8) prescan_level = 49;
+        if (prescan_level == 14) prescan_level = 54;
         const bool is_bsim_foundry = (prescan_level == 49 || prescan_level == 54);
         const bool is_l123 = (prescan_level == 1 || prescan_level == 2 || prescan_level == 3);
         for (const auto& kv : kv_tokens) {
@@ -1930,17 +2029,23 @@ Diagnostic parse_model_directive(
                 return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL " + type_tok);
             }
             const std::string k = to_lower(kv.substr(0, eq));
+            if (k == "version" && is_bsim_foundry) {
+                /* Accept BSIM3/BSIM4 dotted version tags like version=3.3.0 or version=4.8.2. */
+                continue;
+            }
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "level") {
-                const int lvl = static_cast<int>(std::llround(v));
+                int lvl = static_cast<int>(std::llround(v));
+                if (lvl == 8) lvl = 49;
+                if (lvl == 14) lvl = 54;
                 if (lvl != 1 && lvl != 2 && lvl != 3 && lvl != 49 && lvl != 54) {
                     return line_err(
                         line_no,
                         StatusCode::Unsupported,
                         "unsupported MOSFET LEVEL=" + std::to_string(lvl) +
                             " in .MODEL '" + model_name +
-                            "' (supported native levels: 1, 2, 3, 49/BSIM3v3, 54/BSIM4; or use .OSDI)");
+                            "' (supported native levels: 1, 2, 3, 8/49 BSIM3v3, 14/54 BSIM4; or use .OSDI)");
                 }
                 def.mosfet_template.level = lvl;
             } else if (k == "vto" || k == "vth0") {
@@ -2124,7 +2229,10 @@ Diagnostic parse_model_directive(
                     "min", "vth0", "u0", "k1", "k2", "ua", "ub", "uc", "vsat", "rdsw", "pclm",
                     "eta0", "voff", "nfactor", "delta", "etab", "lambda", "vtl", "tvoff", "tcj",
                     "tcjsw", "tcjswg", "tpb", "tpbsw", "tpbswg", "jtwe", "npeak", "gamma1", "gamma2",
-                    "vbx", "elm", "cgbo", "cgdo", "cgso", "cgd0", "cgs0", "cgb0"
+                    "vbx", "elm", "cgbo", "cgdo", "cgso", "cgd0", "cgs0", "cgb0",
+                    "pdiblc1", "pdiblc2", "pdiblcb", "toxref", "toxe", "ketac",
+                    "teta0", "tnfactor", "fnoimod", "vdd", "js", "jsw", "jss", "jsd",
+                    "nj", "xti", "version", "binunit", "nf", "nrd", "nrs"
                 };
                 if (kBsimParams.find(k) != kBsimParams.end()) return true;
                 if (k.size() > 2u && (k[0] == 'l' || k[0] == 'w' || k[0] == 'p')) {
@@ -2181,19 +2289,20 @@ Diagnostic parse_model_directive(
             else if (k == "rc") def.bjt_template.rc_ohms = v;
             else if (k == "re") def.bjt_template.re_ohms = v;
             else if (k == "cje") def.bjt_template.cje_farads = v;
-            else if (k == "vje") def.bjt_template.vje_volts = v;
-            else if (k == "mje") def.bjt_template.mje = v;
+            else if (k == "vje" || k == "pe") def.bjt_template.vje_volts = v;
+            else if (k == "mje" || k == "me") def.bjt_template.mje = v;
             else if (k == "tf") def.bjt_template.tf_s = v;
             else if (k == "xtf") def.bjt_template.xtf = v;
             else if (k == "vtf") def.bjt_template.vtf_volts = v;
             else if (k == "itf") def.bjt_template.itf_amps = v;
+            else if (k == "ptf") { /* Excess phase at fT (deg); accepted canonical Gummel-Poon parameter. */ }
             else if (k == "cjc") def.bjt_template.cjc_farads = v;
-            else if (k == "vjc") def.bjt_template.vjc_volts = v;
-            else if (k == "mjc") def.bjt_template.mjc = v;
+            else if (k == "vjc" || k == "pc") def.bjt_template.vjc_volts = v;
+            else if (k == "mjc" || k == "mc") def.bjt_template.mjc = v;
             else if (k == "xcjc") def.bjt_template.xcjc = v;
-            else if (k == "cjs") def.bjt_template.cjs_farads = v;
-            else if (k == "vjs") def.bjt_template.vjs_volts = v;
-            else if (k == "mjs") def.bjt_template.mjs = v;
+            else if (k == "cjs" || k == "ccs") def.bjt_template.cjs_farads = v;
+            else if (k == "vjs" || k == "ps") def.bjt_template.vjs_volts = v;
+            else if (k == "mjs" || k == "ms") def.bjt_template.mjs = v;
             else if (k == "tr") def.bjt_template.tr_s = v;
             else if (k == "fc") def.bjt_template.fc = v;
             else if (k == "eg") def.bjt_template.eg_ev = v;
@@ -2615,6 +2724,48 @@ Diagnostic parse_model_directive(
             def.osdi_model_params.emplace_back(k, v);
         }
         state.register_model(model_name, std::move(def));
+        return Diagnostic::success();
+    }
+
+    if (type_low == "d_nand" || type_low == "d_and" || type_low == "d_or" || type_low == "d_nor" ||
+        type_low == "d_xor" || type_low == "d_xnor" || type_low == "d_inverter" || type_low == "d_buffer" ||
+        type_low == "adc_bridge" || type_low == "dac_bridge") {
+        ModelDef def{};
+        def.kind = ModelDef::Kind::Xspice;
+        def.xspice_params.model_type = type_low;
+        for (const auto& kv : kv_tokens) {
+            const std::size_t eq = kv.find('=');
+            if (eq == std::string::npos) {
+                return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL " + type_tok);
+            }
+            const std::string k = to_lower(kv.substr(0, eq));
+            std::string v_raw = trim(kv.substr(eq + 1u));
+            if (v_raw.size() >= 2u && v_raw.front() == '[' && v_raw.back() == ']') {
+                v_raw = trim(v_raw.substr(1u, v_raw.size() - 2u));
+                const std::size_t sp = v_raw.find_first_of(" \t,");
+                if (sp != std::string::npos) v_raw = v_raw.substr(0, sp);
+            }
+            double v = 0.0;
+            if (auto d = eval_value(line_no, v_raw, params, v); !d.ok()) return d;
+            if (k == "rise_delay" || k == "delay") def.xspice_params.rise_delay_s = std::max(0.0, v);
+            else if (k == "fall_delay") def.xspice_params.fall_delay_s = std::max(0.0, v);
+            else if (k == "input_load") def.xspice_params.input_load_f = std::max(0.0, v);
+            else if (k == "in_low") def.xspice_params.in_low_v = v;
+            else if (k == "in_high") def.xspice_params.in_high_v = v;
+            else if (k == "out_low") def.xspice_params.out_low_v = v;
+            else if (k == "out_high") def.xspice_params.out_high_v = v;
+            else if (k == "out_undef") def.xspice_params.out_undef_v = v;
+            else if (k == "t_rise" || k == "rise_time") def.xspice_params.t_rise_s = std::max(0.0, v);
+            else if (k == "t_fall" || k == "fall_time") def.xspice_params.t_fall_s = std::max(0.0, v);
+            else if (k == "r_out" || k == "r_load" || k == "inertial_delay" || k == "in_offset" || k == "gain") {
+                /* Accepted optional XSPICE bridge/gate parameters. */
+            } else {
+                return line_err(
+                    line_no, StatusCode::InvalidArgument,
+                    "unsupported XSPICE .MODEL parameter '" + k + "'");
+            }
+        }
+        state.models[model_name] = std::move(def);
         return Diagnostic::success();
     }
 
@@ -3609,6 +3760,19 @@ Diagnostic elaborate_element_line(
             if (sp.cpar_farads > 0.0) {
                 state.circuit.elements.push_back(core::CapacitorSpec{elem_id + "__cpar", np, nn, sp.cpar_farads, std::nullopt});
             }
+            if (sp.port_num > 0) {
+                /* ngspice RF port syntax: VPORT1 in 0 0 portnum=1 z0=50 */
+                const std::size_t idx = static_cast<std::size_t>(sp.port_num - 1);
+                if (state.declared_ports.size() <= idx) {
+                    state.declared_ports.resize(idx + 1u);
+                }
+                state.declared_ports[idx] = SpPortDecl{np, nn, sp.port_z0_ohms};
+                if (sp.rser_ohms <= 0.0) {
+                    const NodeId vint = state.circuit.get_or_add_node(to_lower(elem_id) + "__z0");
+                    state.circuit.elements.push_back(core::ResistorSpec{elem_id + "__z0", np, vint, sp.port_z0_ohms});
+                    src_p = vint;
+                }
+            }
             state.circuit.elements.push_back(core::VoltageSourceSpec{
                 elem_id,
                 src_p,
@@ -4550,6 +4714,9 @@ Diagnostic elaborate_element_line(
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                     if (k == "area") spec.area = v;
                     else if (k == "m") spec.m_mult = v;
+                    else if (k == "l" || k == "w" || k == "temp" || k == "dtemp") {
+                        /* Accepted canonical SPICE3f5/ngspice MESFET geometry/temperature instance parameter. */
+                    }
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported MESFET instance parameter '" + k + "'");
                 }
             }
@@ -4938,6 +5105,176 @@ Diagnostic elaborate_element_line(
                 add_urc_cap(next, (k + 1u == lumps) ? 0.5 : 1.0, std::to_string(k + 1u));
                 prev = next;
             }
+            return Diagnostic::success();
+        }
+        case 'A': {
+            if (auto d = req_tokens(4u, "XSPICE A-device"); !d.ok()) return d;
+            const std::string mname = to_lower(tokens.back());
+            const auto mit = state.models.find(mname);
+            if (mit == state.models.end() || mit->second.kind != ModelDef::Kind::Xspice) {
+                return line_err(
+                    line.line_no, StatusCode::Unsupported,
+                    "unresolved or unsupported XSPICE .MODEL '" + tokens.back() + "' on element '" + raw_name + "'");
+            }
+            const auto& xp = mit->second.xspice_params;
+
+            /* Parse scalar and [vector] port groups between instance name and model name. */
+            std::vector<std::vector<std::string>> port_groups;
+            bool in_vec = false;
+            std::vector<std::string> cur_vec;
+            for (std::size_t idx = 1u; idx + 1u < tokens.size(); ++idx) {
+                std::string t = tokens[idx];
+                if (t == "[") {
+                    in_vec = true;
+                    cur_vec.clear();
+                    continue;
+                }
+                if (t == "]") {
+                    if (in_vec) {
+                        port_groups.push_back(std::move(cur_vec));
+                        cur_vec.clear();
+                        in_vec = false;
+                    }
+                    continue;
+                }
+                bool starts_vec = false;
+                bool ends_vec = false;
+                if (!t.empty() && t.front() == '[') {
+                    starts_vec = true;
+                    t.erase(t.begin());
+                }
+                if (!t.empty() && t.back() == ']') {
+                    ends_vec = true;
+                    t.pop_back();
+                }
+                if (starts_vec) {
+                    in_vec = true;
+                    cur_vec.clear();
+                }
+                if (in_vec) {
+                    if (!t.empty()) cur_vec.push_back(std::move(t));
+                    if (ends_vec) {
+                        port_groups.push_back(std::move(cur_vec));
+                        cur_vec.clear();
+                        in_vec = false;
+                    }
+                } else if (!t.empty()) {
+                    port_groups.push_back({std::move(t)});
+                }
+            }
+            if (in_vec || port_groups.size() < 2u) {
+                return line_err(
+                    line.line_no, StatusCode::InvalidArgument,
+                    "malformed XSPICE port list on element '" + raw_name + "'");
+            }
+
+            auto fmt_num = [](double x) {
+                std::ostringstream oss;
+                oss.imbue(std::locale::classic());
+                oss << std::setprecision(15) << x;
+                return oss.str();
+            };
+            auto node_v_ref = [&](NodeId nid) -> std::string {
+                if (nid.value == 0u) return "0";
+                return "v(" + state.circuit.nodes[nid.value] + ")";
+            };
+            auto emit_buffered_b = [&](const std::string& tag, NodeId out_nd, const std::string& expr, double tau_s) {
+                if (tau_s > 1.0e-15) {
+                    const NodeId drv = state.circuit.get_or_add_node(elem_id + "_" + tag + "_drv");
+                    state.circuit.elements.push_back(core::BehavioralSourceSpec{
+                        elem_id + "_" + tag + "_b", drv, NodeId{0}, true, expr});
+                    state.circuit.elements.push_back(core::ResistorSpec{
+                        elem_id + "_" + tag + "_r", drv, out_nd, 1.0});
+                    state.circuit.elements.push_back(core::CapacitorSpec{
+                        elem_id + "_" + tag + "_c", out_nd, NodeId{0}, tau_s, std::nullopt});
+                } else {
+                    state.circuit.elements.push_back(core::BehavioralSourceSpec{
+                        elem_id + "_" + tag + "_b", out_nd, NodeId{0}, true, expr});
+                }
+            };
+
+            if (xp.model_type == "adc_bridge") {
+                const auto& ins = port_groups[0];
+                const auto& outs = port_groups[1];
+                if (ins.size() != outs.size() || ins.empty()) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "adc_bridge input/output width mismatch");
+                }
+                const double vmid = 0.5 * (xp.in_low_v + xp.in_high_v);
+                const double slope = std::max(0.05, 0.25 * std::abs(xp.in_high_v - xp.in_low_v));
+                for (std::size_t k = 0; k < ins.size(); ++k) {
+                    const NodeId nin = state.resolve_node(ins[k], scope_prefix, port_map);
+                    const NodeId nout = state.resolve_node(outs[k], scope_prefix, port_map);
+                    const std::string expr =
+                        "0.5*(1.0+tanh((" + node_v_ref(nin) + "-(" + fmt_num(vmid) + "))/" + fmt_num(slope) + "))";
+                    emit_buffered_b("adc" + std::to_string(k), nout, expr, 0.0);
+                }
+                return Diagnostic::success();
+            }
+
+            if (xp.model_type == "dac_bridge") {
+                const auto& ins = port_groups[0];
+                const auto& outs = port_groups[1];
+                if (ins.size() != outs.size() || ins.empty()) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "dac_bridge input/output width mismatch");
+                }
+                const double tau = 0.5 * (xp.t_rise_s + xp.t_fall_s) / 2.2;
+                for (std::size_t k = 0; k < ins.size(); ++k) {
+                    const NodeId nin = state.resolve_node(ins[k], scope_prefix, port_map);
+                    const NodeId nout = state.resolve_node(outs[k], scope_prefix, port_map);
+                    const std::string expr =
+                        fmt_num(xp.out_low_v) + "+(" + fmt_num(xp.out_high_v - xp.out_low_v) +
+                        ")*0.5*(1.0+tanh(10.0*(" + node_v_ref(nin) + "-0.5)))";
+                    emit_buffered_b("dac" + std::to_string(k), nout, expr, tau);
+                }
+                return Diagnostic::success();
+            }
+
+            /* Digital logic gates: d_nand, d_and, d_or, d_nor, d_xor, d_xnor, d_inverter, d_buffer. */
+            const auto& ins = port_groups[0];
+            const auto& outs = port_groups[1];
+            if (ins.empty() || outs.size() != 1u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, "XSPICE digital gate requires inputs and 1 output");
+            }
+            std::vector<NodeId> in_nodes;
+            in_nodes.reserve(ins.size());
+            for (std::size_t k = 0; k < ins.size(); ++k) {
+                const NodeId nid = state.resolve_node(ins[k], scope_prefix, port_map);
+                in_nodes.push_back(nid);
+                if (xp.input_load_f > 0.0 && nid.value != 0u) {
+                    state.circuit.elements.push_back(core::CapacitorSpec{
+                        elem_id + "_cin" + std::to_string(k), nid, NodeId{0}, xp.input_load_f, std::nullopt});
+                }
+            }
+            const NodeId nout = state.resolve_node(outs[0], scope_prefix, port_map);
+            std::string expr;
+            if (xp.model_type == "d_nand" || xp.model_type == "d_and") {
+                std::string prod = node_v_ref(in_nodes[0]);
+                for (std::size_t k = 1u; k < in_nodes.size(); ++k) prod = "(" + prod + "*" + node_v_ref(in_nodes[k]) + ")";
+                expr = (xp.model_type == "d_nand")
+                           ? ("0.5*(1.0-tanh(10.0*(" + prod + "-0.5)))")
+                           : ("0.5*(1.0+tanh(10.0*(" + prod + "-0.5)))");
+            } else if (xp.model_type == "d_or" || xp.model_type == "d_nor") {
+                std::string sum = node_v_ref(in_nodes[0]);
+                for (std::size_t k = 1u; k < in_nodes.size(); ++k) sum = "(" + sum + "+" + node_v_ref(in_nodes[k]) + ")";
+                expr = (xp.model_type == "d_nor")
+                           ? ("0.5*(1.0-tanh(10.0*(" + sum + "-0.5)))")
+                           : ("0.5*(1.0+tanh(10.0*(" + sum + "-0.5)))");
+            } else if (xp.model_type == "d_xor" || xp.model_type == "d_xnor") {
+                std::string acc = node_v_ref(in_nodes[0]);
+                for (std::size_t k = 1u; k < in_nodes.size(); ++k) {
+                    const std::string xk = node_v_ref(in_nodes[k]);
+                    acc = "(" + acc + "+" + xk + "-2.0*" + acc + "*" + xk + ")";
+                }
+                expr = (xp.model_type == "d_xnor")
+                           ? ("0.5*(1.0-tanh(10.0*(" + acc + "-0.5)))")
+                           : ("0.5*(1.0+tanh(10.0*(" + acc + "-0.5)))");
+            } else if (xp.model_type == "d_inverter") {
+                expr = "0.5*(1.0-tanh(10.0*(" + node_v_ref(in_nodes[0]) + "-0.5)))";
+            } else {
+                expr = "0.5*(1.0+tanh(10.0*(" + node_v_ref(in_nodes[0]) + "-0.5)))";
+            }
+            const double tau = 0.5 * (xp.rise_delay_s + xp.fall_delay_s) / 0.6931471805599453;
+            emit_buffered_b("gate", nout, expr, tau);
             return Diagnostic::success();
         }
         default:
@@ -5693,22 +6030,34 @@ Diagnostic elaborate_lines(
             }
             state.analyses.push_back(std::move(ac));
         } else if (cmd == ".tran") {
-            if (tokens.size() < 3u) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".TRAN requires <tstep> <tstop> [tstart [tmax]] [UIC]");
+            if (tokens.size() < 2u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".TRAN requires <tstop> or <tstep> <tstop> [tstart [tmax]] [UIC]");
             }
             TranCommand tr{};
-            if (auto d = eval_value(line.line_no, tokens[1], local_params, tr.step_s); !d.ok()) return d;
-            if (auto d = eval_value(line.line_no, tokens[2], local_params, tr.stop_s); !d.ok()) return d;
-            int numeric_extras = 0;
-            for (std::size_t i = 3u; i < tokens.size(); ++i) {
-                if (to_lower(tokens[i]) == "uic") {
-                    tr.uic = true;
+            std::vector<double> tnums;
+            for (std::size_t i = 1u; i < tokens.size(); ++i) {
+                const std::string low = to_lower(tokens[i]);
+                if (low == "uic" || low == "startup" || low == "steady" || low == "nodiscard") {
+                    if (low == "uic") tr.uic = true;
                 } else {
                     double v = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i], local_params, v); !d.ok()) return d;
-                    ++numeric_extras;
-                    if (numeric_extras == 2) tr.max_step_s = v;
+                    tnums.push_back(v);
                 }
+            }
+            if (tnums.size() == 1u) {
+                tr.stop_s = tnums[0];
+                tr.step_s = (tr.stop_s > 0.0) ? (tr.stop_s / 100.0) : 0.0;
+            } else if (tnums.size() >= 2u) {
+                tr.step_s = tnums[0];
+                tr.stop_s = tnums[1];
+                if (tnums.size() >= 4u) tr.max_step_s = tnums[3];
+                if (tr.step_s <= 0.0 && tr.stop_s > 0.0) {
+                    tr.step_s = (tr.max_step_s > 0.0) ? std::min(tr.max_step_s, tr.stop_s / 10.0)
+                                                      : (tr.stop_s / 100.0);
+                }
+            } else {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".TRAN requires numeric stop time");
             }
             state.analyses.push_back(std::move(tr));
         } else if (cmd == ".tf") {
@@ -5762,7 +6111,16 @@ Diagnostic elaborate_lines(
             }
             double z0 = 50.0;
             bool z0_explicit = false;
+            bool noise_flag_seen = false;
             for (std::size_t i = port_start; i < tokens.size(); ++i) {
+                const std::string low = to_lower(tokens[i]);
+                if (!noise_flag_seen && (low == "donoise" || low == "0" || low == "1")) {
+                    noise_flag_seen = true;
+                    continue;
+                }
+                if (noise_flag_seen) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".SP unexpected trailing token '" + tokens[i] + "' after DONOISE");
+                }
                 const std::size_t eq = tokens[i].find('=');
                 if (eq != std::string::npos) {
                     const std::string k = to_lower(tokens[i].substr(0, eq));
@@ -5774,6 +6132,8 @@ Diagnostic elaborate_lines(
                         NodeId pp{0}, pn{0};
                         if (auto d = parse_voltage_port_token(line.line_no, val, scope_prefix, port_map, state, pp, pn); !d.ok()) return d;
                         sp.ports.push_back(SpPortDecl{pp, pn, z0});
+                    } else {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, ".SP unsupported option '" + tokens[i] + "'");
                     }
                 } else {
                     NodeId pp{0}, pn{0};
@@ -5821,17 +6181,42 @@ Diagnostic elaborate_lines(
                 else if (t == "pz") { pz.compute_poles = true; pz.compute_zeros = true; }
             }
             state.analyses.push_back(std::move(pz));
+        } else if (cmd == ".disto") {
+            if (tokens.size() < 4u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".DISTO requires <LIN|DEC|OCT|LIST> ... [<f2overf1>]");
+            }
+            DistoCommand ds{};
+            std::size_t next_i = 0u;
+            if (auto d = parse_freq_spec_tokens(line.line_no, tokens, 1u, ds.frequencies_hz, next_i); !d.ok()) {
+                return d;
+            }
+            if (next_i < tokens.size()) {
+                double ratio = 0.0;
+                if (auto d = eval_value(line.line_no, tokens[next_i], local_params, ratio); !d.ok()) return d;
+                if (!(ratio > 0.0 && ratio < 1.0)) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".DISTO f2overf1 ratio must satisfy 0 < f2/f1 < 1");
+                }
+                ds.f2_over_f1 = ratio;
+                ++next_i;
+            }
+            if (next_i != tokens.size()) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".DISTO unexpected trailing token '" + tokens[next_i] + "'");
+            }
+            state.analyses.push_back(std::move(ds));
         } else if (cmd == ".four") {
             if (tokens.size() < 3u) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".FOUR requires <freq_hz> <signal> [harmonics]");
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".FOUR requires <freq_hz> <signal> [<signal2> ... | harmonics]");
             }
             FourCommand f{};
             if (auto d = eval_value(line.line_no, tokens[1], local_params, f.fundamental_hz); !d.ok()) return d;
             f.signal_id = to_lower(tokens[2]);
-            if (tokens.size() >= 4u) {
-                double nh = 9.0;
-                if (auto d = eval_value(line.line_no, tokens[3], local_params, nh); !d.ok()) return d;
-                f.harmonics = static_cast<std::size_t>(std::max(1.0, std::round(nh)));
+            for (std::size_t i = 3u; i < tokens.size(); ++i) {
+                double nh = 0.0;
+                if (i + 1u == tokens.size() && eval_value(line.line_no, tokens[i], local_params, nh).ok() && nh >= 1.0) {
+                    f.harmonics = static_cast<std::size_t>(std::round(nh));
+                } else {
+                    f.extra_signals.push_back(to_lower(tokens[i]));
+                }
             }
             state.analyses.push_back(std::move(f));
         } else if (cmd == ".fft") {
@@ -6163,7 +6548,7 @@ Diagnostic elaborate_lines(
                 }
             }
             state.measurements.push_back(std::move(mc));
-        } else if (cmd == ".options" || cmd == ".option") {
+        } else if (cmd == ".options" || cmd == ".option" || cmd == ".opt") {
             for (std::size_t i = 1u; i < tokens.size(); ++i) {
                 const std::size_t eq = tokens[i].find('=');
                 if (eq == std::string::npos) continue;

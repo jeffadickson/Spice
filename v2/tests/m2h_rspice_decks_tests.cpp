@@ -580,6 +580,138 @@ TEST_CASE("M2h.6: Repo netlist compatibility (unit suffixes, R ac=, DISTOF1/2, M
     }
 }
 
+TEST_CASE("M2h.7: CMOS ring oscillator, XSPICE digital gates/bridges, .DISTO/.SP/.FOUR, BSIM LEVEL=8/14 & SPICE3f5 parity") {
+    /* 1. 3-stage CMOS ring oscillator with NOR2 startup (tests PULSE t=0 DC default,
+     *    exact-zero-at-Vds=0 vds_eff, and Dual6/AVX2 Ward-Dutton charge conservation). */
+    {
+        const std::string deck_txt =
+            "3-Stage CMOS Ring Oscillator\n"
+            "VDD vdd 0 DC 5\n"
+            "VEN en 0 PULSE(5 0 2n 0.2n 0.2n 1 2)\n"
+            "MP1A p1a en vdd vdd PMOS1 L=1u W=8u\n"
+            "MP1B s1 s3 p1a vdd PMOS1 L=1u W=8u\n"
+            "MN1A s1 en 0 0 NMOS1 L=1u W=4u\n"
+            "MN1B s1 s3 0 0 NMOS1 L=1u W=4u\n"
+            "C1 s1 0 50f\n"
+            "MP2 s2 s1 vdd vdd PMOS1 L=1u W=8u\n"
+            "MN2 s2 s1 0 0 NMOS1 L=1u W=4u\n"
+            "C2 s2 0 50f\n"
+            "MP3 s3 s2 vdd vdd PMOS1 L=1u W=8u\n"
+            "MN3 s3 s2 0 0 NMOS1 L=1u W=4u\n"
+            "C3 s3 0 50f\n"
+            ".MODEL NMOS1 NMOS(LEVEL=1 VTO=0.7 KP=120u GAMMA=0.4 PHI=0.65 LAMBDA=0.02 TOX=20n CGSO=0.3n CGDO=0.3n)\n"
+            ".MODEL PMOS1 PMOS(LEVEL=1 VTO=-0.7 KP=40u GAMMA=0.4 PHI=0.65 LAMBDA=0.02 TOX=20n CGSO=0.3n CGDO=0.3n)\n"
+            ".tran 20p 10n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions topts{};
+        topts.step_s = 20e-12;
+        topts.stop_s = 10e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, topts, tr).ok());
+        const std::size_t idx_s3 = find_sig(plan, "v(s3)");
+        double vmin = 1e9, vmax = -1e9;
+        int rising_edges = 0;
+        for (std::size_t i = 0; i < tr.samples.size(); ++i) {
+            const double v = tr.samples[i].values[idx_s3];
+            vmin = std::min(vmin, v);
+            vmax = std::max(vmax, v);
+            if (i > 0 && tr.samples[i - 1].values[idx_s3] < 2.5 && v >= 2.5) ++rising_edges;
+        }
+        REQUIRE(vmin < 0.5 && vmax > 4.5);
+        REQUIRE(rising_edges >= 3);
+    }
+
+    /* 2. XSPICE A-device digital NAND full-adder + adc_bridge + dac_bridge */
+    {
+        const std::string deck_txt =
+            "XSPICE Full Adder\n"
+            ".model nandmod d_nand(rise_delay=0.5n fall_delay=0.5n input_load=0.2p)\n"
+            ".model adcmod adc_bridge(in_low=1 in_high=2)\n"
+            ".model dacmod dac_bridge(out_low=0 out_high=3 t_rise=0.2n t_fall=0.2n)\n"
+            ".subckt nand2 in1 in2 out\n"
+            "a1 [in1 in2] out nandmod\n"
+            ".ends nand2\n"
+            "va na 0 DC 3\n"
+            "vb nb 0 DC 3\n"
+            "vc nc 0 DC 0\n"
+            "aadc [na nb nc] [da db dc] adcmod\n"
+            "x1 da db n1 nand2\n"
+            "x2 da n1 n2 nand2\n"
+            "x3 db n1 n3 nand2\n"
+            "x4 n2 n3 s_ab nand2\n"
+            "x5 s_ab dc n4 nand2\n"
+            "x6 s_ab n4 n5 nand2\n"
+            "x7 dc n4 n6 nand2\n"
+            "x8 n5 n6 dsum nand2\n"
+            "x9 n4 n1 dcout nand2\n"
+            "adac [dsum dcout] [osum ocout] dacmod\n"
+            "rs osum 0 1k\n"
+            "rc ocout 0 1k\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+        /* 1 + 1 + 0 = sum 0 (0V), cout 1 (3V) */
+        const double vsum = op.values[find_sig(plan, "v(osum)")];
+        const double vcout = op.values[find_sig(plan, "v(ocout)")];
+        REQUIRE(vsum < 0.2);
+        REQUIRE(vcout > 2.8);
+    }
+
+    /* 3. .DISTO valid + fail-closed invalid ratio, .SP DONOISE + fail-closed malformed */
+    {
+        parser::ParsedDeck d_ok;
+        REQUIRE(parser::parse_spice_deck(
+            "Disto OK\nV1 in 0 DC 0.5 AC 1\nD1 in 0 DM\n.model DM D(IS=1e-12)\n.disto dec 5 1k 10k 0.8\n.end\n", d_ok).ok());
+        parser::ParsedDeck d_bad;
+        REQUIRE(!parser::parse_spice_deck(
+            "Disto Bad\nV1 in 0 DC 0.5 AC 1\nR1 in 0 1k\n.disto lin 5 1k 2k 1.2\n.end\n", d_bad).ok());
+        parser::ParsedDeck sp_ok;
+        REQUIRE(parser::parse_spice_deck(
+            "SP OK\nV1 in 0 DC 0 AC 1 portnum=1 z0=50\nR1 in 0 50\n.sp lin 5 1meg 10meg donoise\n.end\n", sp_ok).ok());
+        parser::ParsedDeck sp_bad;
+        REQUIRE(!parser::parse_spice_deck(
+            "SP Bad\nV1 in 0 DC 0 AC 1 portnum=1 z0=50\nR1 in 0 50\n.sp lin 5 1meg 10meg donoise bogus\n.end\n", sp_bad).ok());
+    }
+
+    /* 4. BSIM3/4 LEVEL=8/14 + key = val spacing + dotted version=3.3.0 + BJT PE/PC/PTF/CCS + VDMOS RDS + .opt + PULSE */
+    {
+        const std::string deck_txt =
+            "BSIM and SPICE3f5 Synonyms\n"
+            ".opt reltol = 1e-4\n"
+            "VDD vdd 0 DC 1.8\n"
+            "VIN in 0 PULSE(0 1.8 0.1n 1n 1 1 1)\n"
+            "M1 out in 0 0 N8 L = 0.18u W = 1u\n"
+            "R1 vdd out 10k\n"
+            "Q1 qc qb 0 Q1\n"
+            "RC vdd qc 1k\n"
+            "RB vdd qb 100k\n"
+            "M2 vd in 0 VDM1\n"
+            "RD vdd vd 100\n"
+            ".model N8 NMOS (LEVEL = 8 version = 3.3.0 vth0 = 0.4 tox = 4n pdiblc1 = 0.1 toxe = 4n)\n"
+            ".model Q1 NPN (IS=1e-15 BF=100 PE=0.75 PC=0.75 PTF=10 CCS=1p)\n"
+            ".model VDM1 VDMOS (VTO=1.0 KP=1.0 RDS=1e7)\n"
+            ".four 1k v(out,0) i(VDD)\n"
+            ".tran 0 1u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(out)")]));
+    }
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

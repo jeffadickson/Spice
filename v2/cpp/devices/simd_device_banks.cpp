@@ -329,9 +329,14 @@ public:
         gm_.resize(count_);
         gds_.resize(count_);
         gmb_.resize(count_);
-        cgs_m_.resize(count_);
-        cgd_m_.resize(count_);
-        cgb_m_.resize(count_);
+        qd_int_.resize(count_);
+        qs_int_.resize(count_);
+        dqd_dvgs_.resize(count_);
+        dqd_dvds_.resize(count_);
+        dqd_dvbs_.resize(count_);
+        dqs_dvgs_.resize(count_);
+        dqs_dvds_.resize(count_);
+        dqs_dvbs_.resize(count_);
 
         inv_vt_.resize(count_);
         bulk_gmin_.assign(count_, 1.0e-12);
@@ -409,10 +414,13 @@ public:
             vgb_[i] = vg - vb;
         }
 
-        /* 2. Vectorized AVX2+FMA / std::simd Level-1 channel + exact derivatives + Meyer caps. */
+        /* 2. Vectorized AVX2+FMA / std::simd Level-1 channel + exact Ward-Dutton charges & derivatives. */
         simd::mosfet_l1_channel_batch(
             vgs_, vds_, vbs_, vth0_mag_, gamma_, phi_, sqrt_phi_, beta_, lambda_, c_ox_tot_,
-            ids_, gm_, gds_, gmb_, cgs_m_, cgd_m_, cgb_m_);
+            ids_, gm_, gds_, gmb_,
+            qd_int_, qs_int_,
+            dqd_dvgs_, dqd_dvds_, dqd_dvbs_,
+            dqs_dvgs_, dqs_dvds_, dqs_dvbs_);
 
         /* 3. Vectorized bulk PN junction diodes (exact match to pn_junction_current in MosfetDevice). */
         if (has_any_bulk_diode_) {
@@ -442,9 +450,9 @@ public:
             const double i_s_eff = -ids_[i] - ibs_[i];
             const double i_b_eff = ibs_[i] + ibd_[i];
 
-            const double cgs = cgs_m_[i] + cgso_[i];
-            const double cgd = cgd_m_[i] + cgdo_[i];
-            const double cgb = cgb_m_[i] + cgbo_[i];
+            const double cgso = cgso_[i];
+            const double cgdo = cgdo_[i];
+            const double cgb_tot = cgbo_[i] + 0.15 * c_ox_tot_[i];
             const double vgd = vgs_[i] - vds_[i];
 
             double q_bs = 0.0, c_bs = 0.0, q_bd = 0.0, c_bd = 0.0;
@@ -453,10 +461,11 @@ public:
                 pn_depletion_qc(vbd_[i], cbd_eff_[i], 0.8, 0.5, q_bd, c_bd);
             }
 
-            const double q_g = cgs * vgs_[i] + cgd * vgd + cgb * vgb_[i];
-            const double q_d = -cgd * vgd - q_bd;
-            const double q_s = -cgs * vgs_[i] - q_bs;
-            const double q_b = -cgb * vgb_[i] + q_bs + q_bd;
+            const double q_g_chan = -(qd_int_[i] + qs_int_[i]);
+            const double q_g = q_g_chan + cgso * vgs_[i] + cgdo * vgd + cgb_tot * vgb_[i];
+            const double q_d = qd_int_[i] - cgdo * vgd - q_bd;
+            const double q_s = qs_int_[i] - cgso * vgs_[i] - q_bs;
+            const double q_b = -cgb_tot * vgb_[i] + q_bs + q_bd;
 
             const auto& u = terms_[i];
             add_vec(target.f, u[id], sgn * i_d_eff);
@@ -471,6 +480,9 @@ public:
             const auto& sl = slots_[i];
             auto stamp_g = [&](std::size_t r, std::size_t c, double val) noexcept {
                 add_mat(target.df_dx, sl[r * 4u + c], val);
+            };
+            auto stamp_c = [&](std::size_t r, std::size_t c, double val) noexcept {
+                add_mat(target.dq_dx, sl[r * 4u + c], val);
             };
             auto stamp_c_2term = [&](std::size_t a, std::size_t b, double cval) noexcept {
                 if (cval == 0.0) return;
@@ -504,10 +516,36 @@ public:
             stamp_g(ib, is, -gbs);
             stamp_g(ib, ib, gbs + gbd);
 
-            /* Symmetric capacitive stamps */
-            stamp_c_2term(ig, is, cgs);
-            stamp_c_2term(ig, id, cgd);
-            stamp_c_2term(ig, ib, cgb);
+            /* Exact Ward-Dutton channel capacitance stamps: d(qd_int, qs_int, qg_chan)/d(d, g, s, b). */
+            const double dqd_g = dqd_dvgs_[i];
+            const double dqd_d = dqd_dvds_[i];
+            const double dqd_b = dqd_dvbs_[i];
+            const double dqs_g = dqs_dvgs_[i];
+            const double dqs_d = dqs_dvds_[i];
+            const double dqs_b = dqs_dvbs_[i];
+            const double dqg_g = -(dqd_g + dqs_g);
+            const double dqg_d = -(dqd_d + dqs_d);
+            const double dqg_b = -(dqd_b + dqs_b);
+
+            stamp_c(id, id, dqd_d);
+            stamp_c(id, ig, dqd_g);
+            stamp_c(id, is, -(dqd_d + dqd_g + dqd_b));
+            stamp_c(id, ib, dqd_b);
+
+            stamp_c(is, id, dqs_d);
+            stamp_c(is, ig, dqs_g);
+            stamp_c(is, is, -(dqs_d + dqs_g + dqs_b));
+            stamp_c(is, ib, dqs_b);
+
+            stamp_c(ig, id, dqg_d);
+            stamp_c(ig, ig, dqg_g);
+            stamp_c(ig, is, -(dqg_d + dqg_g + dqg_b));
+            stamp_c(ig, ib, dqg_b);
+
+            /* Symmetric overlap, bulk depletion, and junction capacitive stamps. */
+            stamp_c_2term(ig, is, cgso);
+            stamp_c_2term(ig, id, cgdo);
+            stamp_c_2term(ig, ib, cgb_tot);
             stamp_c_2term(ib, is, c_bs);
             stamp_c_2term(ib, id, c_bd);
         }
@@ -551,9 +589,14 @@ private:
     std::vector<double> gm_;
     std::vector<double> gds_;
     std::vector<double> gmb_;
-    std::vector<double> cgs_m_;
-    std::vector<double> cgd_m_;
-    std::vector<double> cgb_m_;
+    std::vector<double> qd_int_;
+    std::vector<double> qs_int_;
+    std::vector<double> dqd_dvgs_;
+    std::vector<double> dqd_dvds_;
+    std::vector<double> dqd_dvbs_;
+    std::vector<double> dqs_dvgs_;
+    std::vector<double> dqs_dvds_;
+    std::vector<double> dqs_dvbs_;
 
     std::vector<double> inv_vt_;
     std::vector<double> bulk_gmin_;

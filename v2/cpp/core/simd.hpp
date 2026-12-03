@@ -111,7 +111,9 @@ void mosfet_l1_channel_batch_avx2(
     const double* vth0_mag, const double* gamma, const double* phi, const double* sqrt_phi,
     const double* beta, const double* lambda, const double* c_ox_tot,
     double* out_ids, double* out_gm, double* out_gds, double* out_gmb,
-    double* out_cgs, double* out_cgd, double* out_cgb) noexcept;
+    double* out_qd, double* out_qs,
+    double* out_dqd_dvgs, double* out_dqd_dvds, double* out_dqd_dvbs,
+    double* out_dqs_dvgs, double* out_dqs_dvds, double* out_dqs_dvbs) noexcept;
 
 }  // namespace detail
 
@@ -889,7 +891,7 @@ inline void shockley_diode_batch(
 
 /*
  * Batched SOA MOSFET Level-1 Shichman-Hodges channel + exact analytical derivatives
- * (ids, gm, gds, gmb) + Meyer capacitances (cgs, cgd, cgb) across SIMD lanes.
+ * (ids, gm, gds, gmb) + charge-conserving Ward-Dutton channel charges & analytical Jacobian.
  */
 inline void mosfet_l1_channel_batch(
     std::span<const double> vgs,
@@ -906,23 +908,33 @@ inline void mosfet_l1_channel_batch(
     std::span<double> out_gm,
     std::span<double> out_gds,
     std::span<double> out_gmb,
-    std::span<double> out_cgs,
-    std::span<double> out_cgd,
-    std::span<double> out_cgb) noexcept {
+    std::span<double> out_qd,
+    std::span<double> out_qs,
+    std::span<double> out_dqd_dvgs,
+    std::span<double> out_dqd_dvds,
+    std::span<double> out_dqd_dvbs,
+    std::span<double> out_dqs_dvgs,
+    std::span<double> out_dqs_dvds,
+    std::span<double> out_dqs_dvbs) noexcept {
     const std::size_t n = vgs.size();
     SPICE_CONTRACT_PRE(vds.size() == n && vbs.size() == n && vth0_mag.size() == n);
     SPICE_CONTRACT_PRE(gamma.size() == n && phi.size() == n && sqrt_phi.size() == n);
     SPICE_CONTRACT_PRE(beta.size() == n && lambda.size() == n && c_ox_tot.size() == n);
     SPICE_CONTRACT_PRE(out_ids.size() == n && out_gm.size() == n && out_gds.size() == n && out_gmb.size() == n);
-    SPICE_CONTRACT_PRE(out_cgs.size() == n && out_cgd.size() == n && out_cgb.size() == n);
+    SPICE_CONTRACT_PRE(out_qd.size() == n && out_qs.size() == n);
+    SPICE_CONTRACT_PRE(out_dqd_dvgs.size() == n && out_dqd_dvds.size() == n && out_dqd_dvbs.size() == n);
+    SPICE_CONTRACT_PRE(out_dqs_dvgs.size() == n && out_dqs_dvds.size() == n && out_dqs_dvbs.size() == n);
     if (n >= 4 && detail::runtime_avx2_fma_supported()) {
         detail::mosfet_l1_channel_batch_avx2(
             n, vgs.data(), vds.data(), vbs.data(), vth0_mag.data(), gamma.data(),
             phi.data(), sqrt_phi.data(), beta.data(), lambda.data(), c_ox_tot.data(),
             out_ids.data(), out_gm.data(), out_gds.data(), out_gmb.data(),
-            out_cgs.data(), out_cgd.data(), out_cgb.data());
+            out_qd.data(), out_qs.data(),
+            out_dqd_dvgs.data(), out_dqd_dvds.data(), out_dqd_dvbs.data(),
+            out_dqs_dvgs.data(), out_dqs_dvds.data(), out_dqs_dvbs.data());
         return;
     }
+    constexpr double kDelta = 1.0e-3;
     for (std::size_t i = 0; i < n; ++i) {
         const double dx_p = (phi[i] - vbs[i]) - 0.02;
         const double s_p = std::sqrt(std::max(dx_p * dx_p + 2.5e-5, 1.0e-30));
@@ -937,12 +949,11 @@ inline void mosfet_l1_channel_batch(
         const double vov_pos = 0.5 * (vov + s_v);
         const double dvov_pos_dvov = 0.5 * (1.0 + vov / s_v);
 
-        const double u = vov_pos - vds[i];
-        const double s_u = std::sqrt(std::max(u * u + 1.0e-6, 1.0e-30));
-        const double vds_eff = vov_pos - 0.5 * (u + s_u);
-        const double du_ratio = u / s_u;
-        const double dve_dvovp = 0.5 * (1.0 - du_ratio);
-        const double dve_dvds = 0.5 * (1.0 + du_ratio);
+        const double diff = vov_pos - vds[i] - kDelta;
+        const double s_u = std::sqrt(std::max(diff * diff + 4.0 * kDelta * vov_pos, 1.0e-30));
+        const double vds_eff = vov_pos - 0.5 * (diff + s_u);
+        const double dve_dvovp = 0.5 * (1.0 - (diff + 2.0 * kDelta) / s_u);
+        const double dve_dvds = 0.5 * (1.0 + diff / s_u);
 
         const double core = vov_pos * vds_eff - 0.5 * vds_eff * vds_eff;
         const double clm = 1.0 + lambda[i] * vds[i];
@@ -956,10 +967,28 @@ inline void mosfet_l1_channel_batch(
         out_gmb[i] = -out_gm[i] * dvth_dvbs;
         out_gds[i] = beta[i] * (clm * dcore_dvds + lambda[i] * core) + 1.0e-12;
 
-        const double alpha_inv = 1.0 / (1.0 + std::exp(-std::clamp(vov * 20.0, -40.0, 40.0)));
-        out_cgs[i] = c_ox_tot[i] * (0.5 * alpha_inv);
-        out_cgd[i] = (vds[i] < vov_pos) ? out_cgs[i] : 0.0;
-        out_cgb[i] = c_ox_tot[i] * (1.0 - alpha_inv);
+        const double q_inv = c_ox_tot[i] * vov_pos;
+        const double inv_denom = 1.0 / (vov_pos + kDelta);
+        const double sat_ratio = vds_eff * inv_denom;
+        const double d_part = 0.5 - 0.1 * sat_ratio;
+        const double s_part = 0.5 + 0.1 * sat_ratio;
+        out_qd[i] = -d_part * q_inv;
+        out_qs[i] = -s_part * q_inv;
+
+        const double d_sat_dvovp = (dve_dvovp - sat_ratio) * inv_denom;
+        const double d_sat_dvds = dve_dvds * inv_denom;
+        const double shift_dvovp = 0.1 * d_sat_dvovp * q_inv;
+        const double shift_dvds = 0.1 * d_sat_dvds * q_inv;
+        const double dqd_dvovp = shift_dvovp - d_part * c_ox_tot[i];
+        const double dqs_dvovp = -(s_part * c_ox_tot[i] + shift_dvovp);
+
+        out_dqd_dvgs[i] = dqd_dvovp * dvov_pos_dvov;
+        out_dqd_dvbs[i] = -out_dqd_dvgs[i] * dvth_dvbs;
+        out_dqd_dvds[i] = shift_dvds;
+
+        out_dqs_dvgs[i] = dqs_dvovp * dvov_pos_dvov;
+        out_dqs_dvbs[i] = -out_dqs_dvgs[i] * dvth_dvbs;
+        out_dqs_dvds[i] = -shift_dvds;
     }
 }
 
