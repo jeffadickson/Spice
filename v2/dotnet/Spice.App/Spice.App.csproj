@@ -8,6 +8,7 @@
     <AssemblyName>spice-app</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../external/Cameo-script/src/Cameo.Fst/Cameo.Fst.csproj" />
     <ProjectReference Include="../../external/Cameo-script/src/Cameo.Netlist/Cameo.Netlist.csproj" />
     <ProjectReference Include="../../external/Cameo-script/src/Cameo.Netlist.Scripting/Cameo.Netlist.Scripting.csproj" />
     <ProjectReference Include="../Spice.Ir/Spice.Ir.csproj" />

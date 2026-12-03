@@ -286,7 +286,7 @@ public sealed class WaveformDatasetStore
 /// SPICE-native waveform analytics, SIMD peak-preserving viewport decimation, Bode stability
 /// extraction, and trace-math evaluator backed by <see cref="SimdWaveformOps"/>.
 /// </summary>
-public static class WaveformSessionEngine
+public static partial class WaveformSessionEngine
 {
     /// <summary>
     /// Unwraps phase discontinuities greater than 180 degrees in-place so Bode phase traces

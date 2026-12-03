@@ -485,11 +485,17 @@ public static class WorkbenchUi
               <div class="sec-title">
                 <span>SPICE Waveform Viewer</span>
                 <div style="display:flex;gap:4px;flex-wrap:wrap">
+                  <button id="btn-schem-gpu" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle GPU WebGL2 accelerated trace rendering vs Canvas 2D">GPU: Auto</button>
                   <button id="btn-bode-toggle" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle 20*log10 dB scale">dB: Off</button>
                   <button id="btn-schem-phase" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle Bode Phase pane">Phase</button>
+                  <button id="btn-schem-fft" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compute FFT Spectrum &amp; THD%">FFT</button>
+                  <button id="btn-schem-eye" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Fold transient waveform into Eye Diagram">Eye</button>
+                  <button id="btn-schem-logic" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Show synchronized digital/mixed-signal logic strip">Logic</button>
                   <button id="btn-schem-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Add synchronized split pane">+ Pane</button>
                   <button id="btn-schem-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Reset X zoom to full sweep (double-click)">Fit</button>
                   <button id="btn-schem-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Clear cursors A &amp; B">Clr A/B</button>
+                  <button id="btn-schem-fst" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export compressed FST waveform (Surfer/GTKWave)">FST</button>
+                  <button id="btn-schem-vcd" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export IEEE 1364 VCD waveform">VCD</button>
                   <button id="btn-csv-wave" class="icon-btn" style="padding:2px 6px;font-size:10.5px">CSV</button>
                 </div>
               </div>
@@ -775,12 +781,19 @@ n_emission=1.85</textarea>
           <div class="wv-toolbar">
             <h3 style="margin:0">SPICE / RF Waveform Viewer</h3>
             <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <button id="btn-deck-gpu" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle GPU WebGL2 accelerated trace rendering vs Canvas 2D">GPU: Auto</button>
               <button id="btn-deck-db" class="icon-btn" style="padding:2px 6px;font-size:10.5px">dB: Off</button>
               <button id="btn-deck-phase" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Phase</button>
               <button id="btn-deck-smith" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle Smith Chart for complex S-parameters">Smith</button>
+              <button id="btn-deck-fft" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compute FFT Spectrum &amp; THD%">FFT</button>
+              <button id="btn-deck-eye" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Fold transient waveform into Eye Diagram">Eye</button>
+              <button id="btn-deck-logic" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Show synchronized digital/mixed-signal logic strip">Logic</button>
               <button id="btn-deck-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px">+ Pane</button>
               <button id="btn-deck-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Fit</button>
               <button id="btn-deck-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Clr A/B</button>
+              <button id="btn-deck-fst" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export compressed FST waveform (Surfer/GTKWave)">FST</button>
+              <button id="btn-deck-vcd" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export IEEE 1364 VCD waveform">VCD</button>
+              <button id="btn-deck-surfer" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export FST and send WCP load command to external Surfer viewer">Surfer</button>
             </div>
           </div>
           <div class="wv-math-bar">
@@ -811,7 +824,8 @@ n_emission=1.85</textarea>
             <label>Vdd (V): <input id="camp-vdd" value="10" size="6" /></label>
             <label>R1 (Ohm): <input id="camp-r1" value="1000" size="7" /></label>
             <label>R2 Corners: <input id="camp-r2" value="500,1000,2000,4000,9000" size="24" /></label>
-            <button id="camp-run" class="icon-btn sim-btn">&#9654; Run Parallel Sweep</button>
+            <button id="camp-run" class="icon-btn sim-btn">&#9654; Run OP Sweep</button>
+            <button id="camp-run-env" class="icon-btn primary" title="Run parallel transient RC corners with Min/Max/±3σ shaded envelope">&#9654; Corner Envelope (±3σ)</button>
           </div>
           <table id="camp-table">
             <thead><tr><th>Case</th><th>R2 (Ohm)</th><th>Status</th><th>V(out) (V)</th></tr></thead>
@@ -819,7 +833,10 @@ n_emission=1.85</textarea>
           </table>
         </div>
         <div class="card">
-          <h3>Corner Trajectory Plot</h3>
+          <div class="wv-toolbar">
+            <h3 style="margin:0">Corner Trajectory &amp; Envelope Plot</h3>
+            <span id="camp-env-badge" class="badge" style="font-family:var(--mono);font-size:10.5px">Mode: OP Sweep</span>
+          </div>
           <canvas id="camp-canvas" class="plot" style="height:320px" width="700" height="320"></canvas>
         </div>
       </div>
@@ -2121,6 +2138,120 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       return '';
     }
 
+    // Shared offscreen GPU WebGL2 trace rasterizer (single context across all panes, zero npm deps, automatic 2D fallback)
+    class WebGl2TraceEngine {
+      constructor() {
+        this.canvas = document.createElement('canvas');
+        this.gl = null;
+        this.program = null;
+        this.vbo = null;
+        this.available = false;
+        this.rendererLabel = '2D';
+        this.init();
+      }
+      init() {
+        try {
+          const gl = this.canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true });
+          if (!gl) return;
+          const vsSrc = `#version 300 es
+            precision highp float;
+            in vec2 a_pos;
+            uniform vec2 u_min;
+            uniform vec2 u_max;
+            uniform vec4 u_plot; // left, top, pw, ph (in canvas pixels)
+            uniform vec2 u_size; // canvas W, H
+            void main() {
+              vec2 span = max(u_max - u_min, vec2(1e-30));
+              vec2 norm = (a_pos - u_min) / span;
+              float px = u_plot.x + norm.x * u_plot.z;
+              float py = u_plot.y + u_plot.w - norm.y * u_plot.w;
+              float ndcX = (px / u_size.x) * 2.0 - 1.0;
+              float ndcY = 1.0 - (py / u_size.y) * 2.0;
+              gl_Position = vec4(ndcX, ndcY, 0.0, 1.0);
+            }`;
+          const fsSrc = `#version 300 es
+            precision mediump float;
+            uniform vec4 u_color;
+            out vec4 outColor;
+            void main() { outColor = u_color; }`;
+          const compile = (type, src) => {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, src);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null; }
+            return sh;
+          };
+          const vs = compile(gl.VERTEX_SHADER, vsSrc);
+          const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+          if (!vs || !fs) return;
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          gl.deleteShader(vs);
+          gl.deleteShader(fs);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); return; }
+          this.gl = gl;
+          this.program = prog;
+          this.vbo = gl.createBuffer();
+          this.locPos = gl.getAttribLocation(prog, 'a_pos');
+          this.locMin = gl.getUniformLocation(prog, 'u_min');
+          this.locMax = gl.getUniformLocation(prog, 'u_max');
+          this.locPlot = gl.getUniformLocation(prog, 'u_plot');
+          this.locSize = gl.getUniformLocation(prog, 'u_size');
+          this.locColor = gl.getUniformLocation(prog, 'u_color');
+          this.available = true;
+          this.rendererLabel = 'WebGL2';
+        } catch (_) {
+          this.available = false;
+          this.rendererLabel = '2D';
+        }
+      }
+      static parseHexRgba(hex, alpha = 1.0) {
+        const h = (hex || '#38bdf8').replace('#', '');
+        const r = parseInt(h.slice(0, 2), 16) / 255.0;
+        const g = parseInt(h.slice(2, 4), 16) / 255.0;
+        const b = parseInt(h.slice(4, 6), 16) / 255.0;
+        return [r * alpha, g * alpha, b * alpha, alpha];
+      }
+      renderTracesTo2d(ctx2d, W, H, pad, pw, ph, minX, maxX, minY, maxY, traces) {
+        if (!this.available || !this.gl || !traces || traces.length === 0) return false;
+        const gl = this.gl;
+        if (this.canvas.width !== W || this.canvas.height !== H) {
+          this.canvas.width = W;
+          this.canvas.height = H;
+        }
+        gl.viewport(0, 0, W, H);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(Math.floor(pad.l), Math.floor(H - pad.t - ph), Math.ceil(pw), Math.ceil(ph));
+        gl.useProgram(this.program);
+        gl.uniform2f(this.locMin, minX, minY);
+        gl.uniform2f(this.locMax, maxX, maxY);
+        gl.uniform4f(this.locPlot, pad.l, pad.t, pw, ph);
+        gl.uniform2f(this.locSize, W, H);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+        gl.enableVertexAttribArray(this.locPos);
+        gl.vertexAttribPointer(this.locPos, 2, gl.FLOAT, false, 0, 0);
+
+        for (const tr of traces) {
+          if (!tr.verts || tr.verts.length < 4) continue;
+          const rgba = WebGl2TraceEngine.parseHexRgba(tr.color, tr.alpha ?? 1.0);
+          gl.uniform4f(this.locColor, rgba[0], rgba[1], rgba[2], rgba[3]);
+          gl.bufferData(gl.ARRAY_BUFFER, tr.verts, gl.STREAM_DRAW);
+          gl.drawArrays(gl.LINE_STRIP, 0, tr.verts.length >> 1);
+        }
+        gl.disable(gl.SCISSOR_TEST);
+        ctx2d.drawImage(this.canvas, 0, 0, W, H);
+        return true;
+      }
+    }
+    const sharedGpuEngine = new WebGl2TraceEngine();
+
     class SpiceWaveViewer {
       constructor(cfg) {
         this.panesEl = document.getElementById(cfg.panesId);
@@ -2148,6 +2279,14 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         this.dbMode = false;
         this.showPhase = false;
         this.smithMode = false;
+        this.gpuEnabled = sharedGpuEngine.available;
+        this.fftMode = false;
+        this.fftData = null;
+        this.eyeMode = false;
+        this.eyeData = null;
+        this.digitalMode = false;
+        this.digitalData = null;
+        this.envelope = null;
         this.extraPanes = [];
 
         this.viewMinX = null;
@@ -2179,6 +2318,10 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         if (typeof opts.dbMode === 'boolean') this.dbMode = opts.dbMode;
         this.showPhase = !!opts.autoPhase && !!data?.is_complex && Object.keys(this.phaseDeg).length > 0;
         this.smithMode = !!opts.smithMode && !!data?.is_complex && Object.keys(this.complexRe).length > 0;
+        this.fftMode = false; this.fftData = null;
+        this.eyeMode = false; this.eyeData = null;
+        this.digitalMode = false; this.digitalData = null;
+        this.envelope = opts.envelope || null;
         this.mathExprs.clear();
         this.extraPanes = [];
         this.cursorAX = null;
@@ -2216,6 +2359,17 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         return this.logX ? Math.pow(10.0, mx) : mx;
       }
 
+      toggleGpu() {
+        if (!sharedGpuEngine.available) {
+          this.gpuEnabled = false;
+          this.renderAll();
+          return '2D (No WebGL2)';
+        }
+        this.gpuEnabled = !this.gpuEnabled;
+        this.renderAll();
+        return this.gpuEnabled ? 'WebGL2' : '2D';
+      }
+
       toggleDb() {
         this.dbMode = !this.dbMode;
         this.renderAll();
@@ -2236,6 +2390,132 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         this.rebuildPanesDom();
         this.renderAll();
         return this.smithMode;
+      }
+
+      async toggleFft() {
+        if (this.fftMode) {
+          this.fftMode = false;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return false;
+        }
+        if (!this.datasetId) return false;
+        const sig = [...this.activeSignals].find(s => this.series[s]) || Object.keys(this.series)[0];
+        if (!sig) return false;
+        try {
+          const resp = await fetch('/api/waveform/fft', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ datasetId: this.datasetId, signal: sig, window: 'hann' })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (this.readoutEl) this.readoutEl.textContent = `FFT error: ${data.error || resp.statusText}`;
+            return false;
+          }
+          this.fftData = data;
+          this.fftMode = true;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return true;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `FFT error: ${err.message}`;
+          return false;
+        }
+      }
+
+      async toggleEye() {
+        if (this.eyeMode) {
+          this.eyeMode = false;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return false;
+        }
+        if (!this.datasetId) return false;
+        const sig = [...this.activeSignals].find(s => this.series[s]) || Object.keys(this.series)[0];
+        if (!sig) return false;
+        try {
+          const resp = await fetch('/api/waveform/eye', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ datasetId: this.datasetId, signal: sig, uiSpan: 2, samplesPerTrace: 128 })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (this.readoutEl) this.readoutEl.textContent = `Eye error: ${data.error || resp.statusText}`;
+            return false;
+          }
+          this.eyeData = data;
+          this.eyeMode = true;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return true;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Eye error: ${err.message}`;
+          return false;
+        }
+      }
+
+      async toggleDigital() {
+        if (this.digitalMode) {
+          this.digitalMode = false;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return false;
+        }
+        if (!this.datasetId) return false;
+        const sigs = [...this.activeSignals].filter(s => this.series[s]);
+        try {
+          const resp = await fetch('/api/waveform/digital', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ datasetId: this.datasetId, signals: sigs.length ? sigs : null })
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            if (this.readoutEl) this.readoutEl.textContent = `Logic error: ${data.error || resp.statusText}`;
+            return false;
+          }
+          this.digitalData = data;
+          this.digitalMode = true;
+          this.rebuildPanesDom();
+          this.renderAll();
+          return true;
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Logic error: ${err.message}`;
+          return false;
+        }
+      }
+
+      async exportWaveform(format) {
+        if (!this.datasetId) return;
+        const resp = await fetch('/api/waveform/export', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ datasetId: this.datasetId, format, includeDigital: true })
+        });
+        if (!resp.ok) return;
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `spice_${this.datasetId}.${format}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async sendToSurfer() {
+        if (!this.datasetId) return;
+        try {
+          const resp = await fetch('/api/waveform/surfer-wcp', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ datasetId: this.datasetId, host: '127.0.0.1', port: 54321 })
+          });
+          const data = await resp.json();
+          if (this.readoutEl) {
+            this.readoutEl.textContent = data.connected
+              ? `Surfer WCP loaded ${data.fst_path} via ${data.host}:${data.port}`
+              : `Exported FST to ${data.fst_path} (Surfer WCP offline at ${data.host}:${data.port} — open file in Surfer or start Surfer with WCP enabled)`;
+          }
+        } catch (err) {
+          if (this.readoutEl) this.readoutEl.textContent = `Surfer WCP error: ${err.message}`;
+        }
       }
 
       addSplitPane() {
@@ -2409,6 +2689,16 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         if (this.showPhase && !this.smithMode) {
           addCanvasPane('phase', 'Bode Phase (°)', 145, false);
         }
+        if (this.digitalMode && this.digitalData?.lanes?.length) {
+          const h = Math.min(220, Math.max(76, 26 + this.digitalData.lanes.length * 30));
+          addCanvasPane('digital', `Digital Logic Strip (${this.digitalData.lanes.length} lanes)`, h, false);
+        }
+        if (this.fftMode && this.fftData) {
+          addCanvasPane('fft', `FFT Spectrum (${this.fftData.expression}, ${this.fftData.window}, N=${this.fftData.fft_size})`, 175, false);
+        }
+        if (this.eyeMode && this.eyeData) {
+          addCanvasPane('eye', `Eye Diagram (${this.eyeData.expression}, UI=${fmtSiAxis(this.eyeData.unit_interval_s, 's')})`, 185, false);
+        }
         this.extraPanes.forEach((p, idx) => {
           addCanvasPane(p.id, `Pane ${idx + 2}: ${[...p.traces].join(', ') || 'empty'}`, 160, true);
         });
@@ -2420,7 +2710,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         canvas.addEventListener('contextmenu', (e) => {
           e.preventDefault();
           const meta = this.paneMetas.get(paneId);
-          if (!meta || meta.mode === 'smith') return;
+          if (!meta || meta.mode === 'smith' || meta.mode === 'fft' || meta.mode === 'eye') return;
           const mx = this.clientToMappedX(canvas, e.clientX, meta);
           if (mx !== null) {
             this.cursorBX = mx;
@@ -2431,7 +2721,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         canvas.addEventListener('pointerdown', (e) => {
           if (e.button !== 0) return;
           const meta = this.paneMetas.get(paneId);
-          if (!meta || meta.mode === 'smith') return;
+          if (!meta || meta.mode === 'smith' || meta.mode === 'fft' || meta.mode === 'eye') return;
           canvas.setPointerCapture(e.pointerId);
           const rect = canvas.getBoundingClientRect();
           const px = (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
@@ -2452,6 +2742,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             this.updateSmithHover(canvas, e, meta);
             return;
           }
+          if (meta.mode === 'fft' || meta.mode === 'eye') return;
           const rect = canvas.getBoundingClientRect();
           const px = (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
           if (this.dragState) {
@@ -2475,7 +2766,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           const st = this.dragState;
           this.dragState = null;
           const meta = this.paneMetas.get(paneId);
-          if (!meta || meta.mode === 'smith') return;
+          if (!meta || meta.mode === 'smith' || meta.mode === 'fft' || meta.mode === 'eye') return;
           if (!st.moved) {
             const mx = this.clientToMappedX(canvas, e.clientX, meta);
             if (mx !== null) {
@@ -2510,7 +2801,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         canvas.addEventListener('dblclick', () => this.fitZoom());
         canvas.addEventListener('wheel', (e) => {
           const meta = this.paneMetas.get(paneId);
-          if (!meta || meta.mode === 'smith' || this.viewMinX === null) return;
+          if (!meta || meta.mode === 'smith' || meta.mode === 'fft' || meta.mode === 'eye' || this.viewMinX === null) return;
           e.preventDefault();
           const mx = this.clientToMappedX(canvas, e.clientX, meta);
           if (mx === null) return;
@@ -2594,6 +2885,20 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             pill.textContent = parts.join(' · ');
             this.bodeEl.appendChild(pill);
           }
+          if (this.fftMode && this.fftData) {
+            const f = this.fftData;
+            const pill = document.createElement('span');
+            pill.className = 'wv-bode-pill';
+            pill.textContent = `FFT(${f.expression}): f0=${fmtSiAxis(f.fundamental_hz, 'Hz')} · Peak=${f.fundamental_db != null ? f.fundamental_db.toFixed(1) + ' dB' : '—'} · THD=${f.thd_percent != null ? f.thd_percent.toFixed(2) + '%' : '—'} · Floor=${f.noise_floor_db != null ? f.noise_floor_db.toFixed(1) + ' dB' : '—'}`;
+            this.bodeEl.appendChild(pill);
+          }
+          if (this.eyeMode && this.eyeData) {
+            const e = this.eyeData;
+            const pill = document.createElement('span');
+            pill.className = 'wv-bode-pill';
+            pill.textContent = `Eye(${e.expression}): Height=${fmtSiAxis(e.eye_height_v, 'V')} · Width=${fmtSiAxis(e.eye_width_s, 's')} · Jitter=${fmtSiAxis(e.jitter_pp_s, 's')} · Traces=${(e.traces || []).length}`;
+            this.bodeEl.appendChild(pill);
+          }
         }
       }
 
@@ -2606,7 +2911,8 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           const meta = this.drawXyPane(this.primaryCanvas, 'main', this.series, this.activeSignals, {
             dbMode: this.dbMode,
             barMode: this.barMode,
-            mode: 'xy'
+            mode: 'xy',
+            envelope: this.envelope
           });
           this.paneMetas.set('main', meta);
         }
@@ -2621,6 +2927,15 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
                 mode: 'phase'
               });
               this.paneMetas.set('phase', meta);
+            } else if (pid === 'digital' && this.digitalData) {
+              const meta = this.drawDigitalPane(c, this.digitalData);
+              this.paneMetas.set('digital', meta);
+            } else if (pid === 'fft' && this.fftData) {
+              const meta = this.drawFftPane(c, this.fftData);
+              this.paneMetas.set('fft', meta);
+            } else if (pid === 'eye' && this.eyeData) {
+              const meta = this.drawEyePane(c, this.eyeData);
+              this.paneMetas.set('eye', meta);
             } else {
               const ep = this.extraPanes.find(p => p.id === pid);
               if (ep) {
@@ -2827,30 +3142,89 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           }
         }
 
-        // Clip to plot interior and draw traces
+        // Clip to plot interior and draw optional multi-run envelope bands + traces
         ctx.save();
         ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
-        keys.forEach((k, idx) => {
-          const col = COLORS[idx % COLORS.length];
-          const arr = dataMap[k];
-          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.9;
-          if (opts.barMode || arr.length === 1) {
-            for (let i = 0; i < arr.length; ++i) {
-              const x = toX(xs[i]), y0 = toY(0), y1 = toY(txVal(arr[i]));
-              ctx.fillRect(x - 5, Math.min(y0, y1), 10, Math.max(2, Math.abs(y1 - y0)));
-            }
-          } else {
+
+        // Optional multi-run / corner / .STEP envelope bands (Min..Max outer + Mean±3σ inner + Mean dashed)
+        const env = opts.envelope;
+        if (env && env.axis && env.axis.length >= 2 && !opts.dbMode) {
+          const exs = this.mappedAxis(env.axis);
+          const fillBand = (upper, lower, fillStyle) => {
+            if (!upper || !lower) return;
+            ctx.fillStyle = fillStyle;
             ctx.beginPath();
-            let started = false;
-            for (let i = 0; i < arr.length; ++i) {
-              const y = txVal(arr[i]);
-              if (!Number.isFinite(y)) { started = false; continue; }
-              const x = toX(xs[i]), yy = toY(y);
-              if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
+            for (let i = 0; i < exs.length; ++i) {
+              const x = toX(exs[i]), y = toY(upper[i]);
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            for (let i = exs.length - 1; i >= 0; --i) {
+              ctx.lineTo(toX(exs[i]), toY(lower[i]));
+            }
+            ctx.closePath();
+            ctx.fill();
+          };
+          fillBand(env.max, env.min, 'rgba(56, 189, 248, 0.14)');
+          fillBand(env.plus3_sigma, env.minus3_sigma, 'rgba(129, 140, 248, 0.14)');
+          if (env.mean) {
+            ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+            ctx.setLineDash([5, 3]); ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            for (let i = 0; i < exs.length; ++i) {
+              const x = toX(exs[i]), y = toY(env.mean[i]);
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
             }
             ctx.stroke();
+            ctx.setLineDash([]);
           }
-        });
+        }
+
+        // Hardware GPU WebGL2 trace path (single shared offscreen context, automatic Canvas 2D fallback)
+        let usedGpu = false;
+        if (this.gpuEnabled && sharedGpuEngine.available && !opts.barMode) {
+          const gpuTraces = [];
+          keys.forEach((k, idx) => {
+            const arr = dataMap[k];
+            if (!arr || arr.length < 2) return;
+            const col = COLORS[idx % COLORS.length];
+            const verts = new Float32Array(arr.length * 2);
+            let nPts = 0;
+            for (let i = 0; i < arr.length; ++i) {
+              const y = txVal(arr[i]);
+              if (!Number.isFinite(y) || !Number.isFinite(xs[i])) continue;
+              verts[nPts * 2] = xs[i];
+              verts[nPts * 2 + 1] = y;
+              nPts++;
+            }
+            if (nPts >= 2) gpuTraces.push({ color: col, alpha: 1.0, verts: verts.subarray(0, nPts * 2) });
+          });
+          if (gpuTraces.length > 0) {
+            usedGpu = sharedGpuEngine.renderTracesTo2d(ctx, W, H, pad, pw, ph, minX, maxX, minY, maxY, gpuTraces);
+          }
+        }
+        if (!usedGpu) {
+          keys.forEach((k, idx) => {
+            const col = COLORS[idx % COLORS.length];
+            const arr = dataMap[k];
+            ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.9;
+            if (opts.barMode || arr.length === 1) {
+              for (let i = 0; i < arr.length; ++i) {
+                const x = toX(xs[i]), y0 = toY(0), y1 = toY(txVal(arr[i]));
+                ctx.fillRect(x - 5, Math.min(y0, y1), 10, Math.max(2, Math.abs(y1 - y0)));
+              }
+            } else {
+              ctx.beginPath();
+              let started = false;
+              for (let i = 0; i < arr.length; ++i) {
+                const y = txVal(arr[i]);
+                if (!Number.isFinite(y)) { started = false; continue; }
+                const x = toX(xs[i]), yy = toY(y);
+                if (!started) { ctx.moveTo(x, yy); started = true; } else ctx.lineTo(x, yy);
+              }
+              ctx.stroke();
+            }
+          });
+        }
 
         // Shade cursor [A, B] measurement window
         if (this.cursorAX !== null && this.cursorBX !== null) {
@@ -2893,12 +3267,236 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         }
         ctx.restore();
 
+        // Corner renderer telemetry pill
+        ctx.fillStyle = usedGpu ? '#34d399' : '#64748b';
+        ctx.font = '9.5px monospace';
+        ctx.fillText(usedGpu ? 'GPU: WebGL2' : 'Canvas 2D', W - pad.r - 64, pad.t + 10);
+
         return { mode: opts.mode, xs, minX, maxX, pad, pw, ph };
+      }
+
+      drawFftPane(canvas, fft) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#080e1a';
+        ctx.fillRect(0, 0, W, H);
+        const pad = { l: 64, r: 16, t: 16, b: 28 };
+        const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+        const freqs = fft.frequencies_hz || [];
+        const db = fft.magnitude_db || [];
+        if (freqs.length < 2) return { mode: 'fft' };
+
+        const minX = freqs[0], maxX = freqs[freqs.length - 1];
+        let minY = Infinity, maxY = -Infinity;
+        for (let i = 1; i < db.length; ++i) {
+          if (Number.isFinite(db[i])) { minY = Math.min(minY, db[i]); maxY = Math.max(maxY, db[i]); }
+        }
+        if (!Number.isFinite(minY)) { minY = -120; maxY = 0; }
+        minY = Math.max(minY - 6, maxY - 120);
+        maxY = maxY + 6;
+        const toX = x => pad.l + ((x - minX) / Math.max(1e-30, maxX - minX)) * pw;
+        const toY = y => pad.t + ph - ((y - minY) / Math.max(1e-30, maxY - minY)) * ph;
+
+        ctx.strokeStyle = '#172235'; ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; ++g) {
+          const y = pad.t + (ph * g) / 4;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+          ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+          ctx.fillText(`${(maxY - (maxY - minY) * g / 4).toFixed(0)} dB`, 4, y + 3.5);
+          const gx = pad.l + (pw * g) / 4;
+          ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, pad.t + ph); ctx.stroke();
+          ctx.fillText(fmtSiAxis(minX + (maxX - minX) * g / 4, 'Hz'), Math.max(pad.l, Math.min(W - pad.r - 48, gx - 16)), H - 8);
+        }
+
+        ctx.save();
+        ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+        let usedGpu = false;
+        if (this.gpuEnabled && sharedGpuEngine.available) {
+          const verts = new Float32Array(freqs.length * 2);
+          let n = 0;
+          for (let i = 0; i < freqs.length; ++i) {
+            if (!Number.isFinite(db[i])) continue;
+            verts[n * 2] = freqs[i];
+            verts[n * 2 + 1] = Math.max(minY, db[i]);
+            n++;
+          }
+          if (n >= 2) {
+            usedGpu = sharedGpuEngine.renderTracesTo2d(ctx, W, H, pad, pw, ph, minX, maxX, minY, maxY, [
+              { color: '#a78bfa', alpha: 1.0, verts: verts.subarray(0, n * 2) }
+            ]);
+          }
+        }
+        if (!usedGpu) {
+          ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let i = 0; i < freqs.length; ++i) {
+            const x = toX(freqs[i]), y = toY(Math.max(minY, db[i]));
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+        if (fft.fundamental_hz != null && fft.fundamental_db != null) {
+          const fx = toX(fft.fundamental_hz), fy = toY(fft.fundamental_db);
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath(); ctx.arc(fx, fy, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(`f0=${fmtSiAxis(fft.fundamental_hz, 'Hz')} (${fft.fundamental_db.toFixed(1)} dB)`, Math.min(W - pad.r - 140, fx + 6), Math.max(pad.t + 12, fy - 4));
+        }
+        ctx.restore();
+        return { mode: 'fft', minX, maxX, pad, pw, ph };
+      }
+
+      drawEyePane(canvas, eye) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#080e1a';
+        ctx.fillRect(0, 0, W, H);
+        const pad = { l: 64, r: 16, t: 16, b: 28 };
+        const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+        const axis = eye.phase_axis_s || [];
+        const traces = eye.traces || [];
+        if (axis.length < 2 || traces.length === 0) return { mode: 'eye' };
+
+        const minX = axis[0], maxX = axis[axis.length - 1];
+        let minY = Infinity, maxY = -Infinity;
+        for (const tr of traces) {
+          for (const v of tr) {
+            if (Number.isFinite(v)) { minY = Math.min(minY, v); maxY = Math.max(maxY, v); }
+          }
+        }
+        if (!Number.isFinite(minY)) return { mode: 'eye' };
+        if (maxY === minY) { minY -= 0.5; maxY += 0.5; }
+        const margin = (maxY - minY) * 0.1;
+        minY -= margin; maxY += margin;
+        const toX = x => pad.l + ((x - minX) / Math.max(1e-30, maxX - minX)) * pw;
+        const toY = y => pad.t + ph - ((y - minY) / Math.max(1e-30, maxY - minY)) * ph;
+
+        ctx.strokeStyle = '#172235'; ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; ++g) {
+          const y = pad.t + (ph * g) / 4;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+          ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+          ctx.fillText(fmtSiAxis(maxY - (maxY - minY) * g / 4, 'V'), 4, y + 3.5);
+          const gx = pad.l + (pw * g) / 4;
+          ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, pad.t + ph); ctx.stroke();
+          ctx.fillText(fmtSiAxis(minX + (maxX - minX) * g / 4, 's'), Math.max(pad.l, Math.min(W - pad.r - 48, gx - 16)), H - 8);
+        }
+
+        ctx.save();
+        ctx.beginPath(); ctx.rect(pad.l, pad.t, pw, ph); ctx.clip();
+        let usedGpu = false;
+        if (this.gpuEnabled && sharedGpuEngine.available) {
+          const gpuTraces = traces.map(tr => {
+            const verts = new Float32Array(axis.length * 2);
+            for (let i = 0; i < axis.length; ++i) {
+              verts[i * 2] = axis[i];
+              verts[i * 2 + 1] = tr[i];
+            }
+            return { color: '#38bdf8', alpha: 0.45, verts };
+          });
+          usedGpu = sharedGpuEngine.renderTracesTo2d(ctx, W, H, pad, pw, ph, minX, maxX, minY, maxY, gpuTraces);
+        }
+        if (!usedGpu) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)'; ctx.lineWidth = 1.3;
+          for (const tr of traces) {
+            ctx.beginPath();
+            for (let i = 0; i < axis.length; ++i) {
+              const x = toX(axis[i]), y = toY(tr[i]);
+              if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+        }
+        if (eye.threshold_v != null) {
+          const ty = toY(eye.threshold_v);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+          ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(pad.l, ty); ctx.lineTo(W - pad.r, ty); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+        return { mode: 'eye', minX, maxX, pad, pw, ph };
+      }
+
+      drawDigitalPane(canvas, dig) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#080e1a';
+        ctx.fillRect(0, 0, W, H);
+        const pad = { l: 64, r: 16, t: 10, b: 18 };
+        const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+        const lanes = dig.lanes || [];
+        const minX = this.viewMinX ?? (this.logX ? Math.log10(Math.max(dig.x_min || 1e-30, 1e-30)) : (dig.x_min || 0));
+        const maxX = this.viewMaxX ?? (this.logX ? Math.log10(Math.max(dig.x_max || 1, 1e-30)) : (dig.x_max || 1));
+        const mapT = t => this.logX ? Math.log10(Math.max(t, 1e-30)) : t;
+        const toX = mx => pad.l + ((mx - minX) / Math.max(1e-30, maxX - minX)) * pw;
+        const laneH = ph / Math.max(1, lanes.length);
+
+        ctx.save();
+        lanes.forEach((lane, idx) => {
+          const yTop = pad.t + idx * laneH + 4;
+          const yBot = pad.t + (idx + 1) * laneH - 4;
+          const yMid = 0.5 * (yTop + yBot);
+
+          ctx.fillStyle = '#94a3b8'; ctx.font = '9.5px monospace';
+          ctx.fillText(lane.signal.slice(0, 9), 4, yMid + 3);
+
+          ctx.save();
+          ctx.beginPath(); ctx.rect(pad.l, yTop - 1, pw, (yBot - yTop) + 2); ctx.clip();
+          const trs = lane.transitions || [];
+          for (let i = 0; i < trs.length; ++i) {
+            const x0 = toX(mapT(trs[i].time));
+            const x1 = (i + 1 < trs.length) ? toX(mapT(trs[i + 1].time)) : (W - pad.r);
+            const st = trs[i].state;
+            if (st === '1') {
+              ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+              ctx.fillRect(x0, yTop, Math.max(1, x1 - x0), yBot - yTop);
+              ctx.strokeStyle = '#34d399'; ctx.lineWidth = 1.8;
+              ctx.beginPath(); ctx.moveTo(x0, yTop); ctx.lineTo(x1, yTop); ctx.stroke();
+            } else if (st === '0') {
+              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.moveTo(x0, yBot); ctx.lineTo(x1, yBot); ctx.stroke();
+            } else {
+              ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+              ctx.fillRect(x0, yTop, Math.max(1, x1 - x0), yBot - yTop);
+              ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.moveTo(x0, yMid); ctx.lineTo(x1, yMid); ctx.stroke();
+            }
+            if (i > 0) {
+              ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.moveTo(x0, yTop); ctx.lineTo(x0, yBot); ctx.stroke();
+            }
+          }
+          ctx.restore();
+          ctx.fillStyle = '#64748b'; ctx.font = '9px monospace';
+          ctx.fillText(`E=${lane.edge_count} D=${Math.round((lane.duty_cycle || 0) * 100)}%`, W - pad.r - 68, yMid + 3);
+        });
+
+        // Synchronized A/B cursors across digital strip
+        const drawSyncCur = (mx, color) => {
+          if (mx === null || mx < minX || mx > maxX) return;
+          const cx = toX(mx);
+          ctx.strokeStyle = color; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, pad.t + ph); ctx.stroke();
+          ctx.setLineDash([]);
+        };
+        drawSyncCur(this.cursorAX, '#fbbf24');
+        drawSyncCur(this.cursorBX, '#34d399');
+        if (this.hoverX !== null) drawSyncCur(this.hoverX, 'rgba(248,250,252,0.35)');
+        ctx.restore();
+
+        return { mode: 'digital', minX, maxX, pad, pw, ph };
       }
     }
 
-    // Backwards-compatible standalone plotter (used by Campaign Trajectory tab)
-    function drawPlot(canvas, axis, seriesMap, activeKeys, logX = false, barMode = false, dbMode = false) {
+    // Backwards-compatible standalone plotter (used by Campaign Trajectory & Envelope tab)
+    function drawPlot(canvas, axis, seriesMap, activeKeys, logX = false, barMode = false, dbMode = false, envelope = null) {
       const tmp = new SpiceWaveViewer({
         panesId: null, primaryCanvasId: canvas.id, chipsId: null, readoutId: null, measId: null, bodeId: null, mathInputId: null
       });
@@ -2907,7 +3505,8 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       tmp.logX = logX;
       tmp.barMode = barMode;
       tmp.dbMode = dbMode;
-      return tmp.drawXyPane(canvas, 'tmp', seriesMap || {}, activeKeys || new Set(), { dbMode, barMode, mode: 'xy' });
+      tmp.envelope = envelope || null;
+      return tmp.drawXyPane(canvas, 'tmp', seriesMap || {}, activeKeys || new Set(), { dbMode, barMode, mode: 'xy', envelope });
     }
 
     function renderOpTables(data) {
@@ -2984,6 +3583,16 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       }
     }
 
+    const initGpuLabel = (btnId, viewer) => {
+      const el = document.getElementById(btnId);
+      if (el) el.textContent = 'GPU: ' + (viewer.gpuEnabled ? 'WebGL2' : '2D');
+    };
+    initGpuLabel('btn-schem-gpu', schemWaveViewer);
+    initGpuLabel('btn-deck-gpu', deckWaveViewer);
+
+    document.getElementById('btn-schem-gpu').addEventListener('click', (e) => {
+      e.target.textContent = 'GPU: ' + schemWaveViewer.toggleGpu();
+    });
     document.getElementById('btn-bode-toggle').addEventListener('click', (e) => {
       bodeDb = !bodeDb;
       e.target.textContent = 'dB: ' + (bodeDb ? 'On' : 'Off');
@@ -2991,21 +3600,35 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       schemWaveViewer.renderAll();
     });
     document.getElementById('btn-schem-phase').addEventListener('click', () => schemWaveViewer.togglePhase());
+    document.getElementById('btn-schem-fft').addEventListener('click', () => schemWaveViewer.toggleFft());
+    document.getElementById('btn-schem-eye').addEventListener('click', () => schemWaveViewer.toggleEye());
+    document.getElementById('btn-schem-logic').addEventListener('click', () => schemWaveViewer.toggleDigital());
     document.getElementById('btn-schem-add-pane').addEventListener('click', () => schemWaveViewer.addSplitPane());
     document.getElementById('btn-schem-fit').addEventListener('click', () => schemWaveViewer.fitZoom());
     document.getElementById('btn-schem-clr-cur').addEventListener('click', () => schemWaveViewer.clearCursors());
+    document.getElementById('btn-schem-fst').addEventListener('click', () => schemWaveViewer.exportWaveform('fst'));
+    document.getElementById('btn-schem-vcd').addEventListener('click', () => schemWaveViewer.exportWaveform('vcd'));
     document.getElementById('btn-schem-math').addEventListener('click', () => schemWaveViewer.addMathExpression(document.getElementById('schem-math-input').value));
     document.getElementById('schem-math-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') schemWaveViewer.addMathExpression(e.target.value); });
 
+    document.getElementById('btn-deck-gpu').addEventListener('click', (e) => {
+      e.target.textContent = 'GPU: ' + deckWaveViewer.toggleGpu();
+    });
     document.getElementById('btn-deck-db').addEventListener('click', (e) => {
       const on = deckWaveViewer.toggleDb();
       e.target.textContent = 'dB: ' + (on ? 'On' : 'Off');
     });
     document.getElementById('btn-deck-phase').addEventListener('click', () => deckWaveViewer.togglePhase());
     document.getElementById('btn-deck-smith').addEventListener('click', () => deckWaveViewer.toggleSmith());
+    document.getElementById('btn-deck-fft').addEventListener('click', () => deckWaveViewer.toggleFft());
+    document.getElementById('btn-deck-eye').addEventListener('click', () => deckWaveViewer.toggleEye());
+    document.getElementById('btn-deck-logic').addEventListener('click', () => deckWaveViewer.toggleDigital());
     document.getElementById('btn-deck-add-pane').addEventListener('click', () => deckWaveViewer.addSplitPane());
     document.getElementById('btn-deck-fit').addEventListener('click', () => deckWaveViewer.fitZoom());
     document.getElementById('btn-deck-clr-cur').addEventListener('click', () => deckWaveViewer.clearCursors());
+    document.getElementById('btn-deck-fst').addEventListener('click', () => deckWaveViewer.exportWaveform('fst'));
+    document.getElementById('btn-deck-vcd').addEventListener('click', () => deckWaveViewer.exportWaveform('vcd'));
+    document.getElementById('btn-deck-surfer').addEventListener('click', () => deckWaveViewer.sendToSurfer());
     document.getElementById('btn-deck-math').addEventListener('click', () => deckWaveViewer.addMathExpression(document.getElementById('deck-math-input').value));
     document.getElementById('deck-math-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') deckWaveViewer.addMathExpression(e.target.value); });
     document.getElementById('btn-csv-wave').addEventListener('click', () => {
@@ -3643,7 +4266,32 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         tr.innerHTML = `<td>${r.case_id}</td><td>${r.r2_ohms}</td><td class="ok">${r.status}</td><td>${r.v_out.toFixed(6)}</td>`;
         tb.appendChild(tr);
       });
+      const badge = document.getElementById('camp-env-badge');
+      if (badge) badge.textContent = `Mode: OP Sweep (${(data.runs || []).length} corners)`;
       drawPlot(document.getElementById('camp-canvas'), axis, { 'v(out)': vals }, new Set(['v(out)']), false, false);
+    }
+    async function runCampaignEnvelope() {
+      const vdd = Number(document.getElementById('camp-vdd').value);
+      const r1 = Number(document.getElementById('camp-r1').value);
+      const r2Values = document.getElementById('camp-r2').value.split(',').map(s => Number(s.trim())).filter(Number.isFinite);
+      const resp = await fetch('/api/campaign/run', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vdd, r1, r2Values, analysis: 'tran', capFarads: 1e-6, stopS: 5e-3, stepS: 2e-5 })
+      });
+      const data = await resp.json();
+      const tb = document.querySelector('#camp-table tbody');
+      tb.innerHTML = '';
+      (data.runs || []).forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.case_id}</td><td>${r.r2_ohms}</td><td class="ok">${r.status}</td><td>${r.v_out.toFixed(6)}</td>`;
+        tb.appendChild(tr);
+      });
+      const badge = document.getElementById('camp-env-badge');
+      if (badge && data.envelope) {
+        badge.textContent = `Envelope: ${data.envelope.run_count} corners · Min/Max + Mean ± 3σ`;
+      }
+      const series = data.corner_series || {};
+      drawPlot(document.getElementById('camp-canvas'), data.corner_axis || [], series, new Set(Object.keys(series)), false, false, false, data.envelope || null);
     }
 
     // ---- KEYBOARD SHORTCUTS (RSpice Parity) ----
@@ -3720,6 +4368,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     document.getElementById('deck-preset').addEventListener('change', e => { loadDeckPreset(e.target.value); runDeckSim(); });
     document.getElementById('deck-run').addEventListener('click', runDeckSim);
     document.getElementById('camp-run').addEventListener('click', runCampaign);
+    document.getElementById('camp-run-env').addEventListener('click', runCampaignEnvelope);
 
     // ---- CAMEO STUDIO ----
     const CAMEO_PRESETS = {

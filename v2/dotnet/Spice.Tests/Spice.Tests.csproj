@@ -13,6 +13,7 @@
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../external/Cameo-script/src/Cameo.Fst/Cameo.Fst.csproj" />
     <ProjectReference Include="../../external/Cameo-script/src/Cameo.Netlist/Cameo.Netlist.csproj" />
     <ProjectReference Include="../../external/Cameo-script/src/Cameo.Cosim/Cameo.Cosim.csproj" />
     <ProjectReference Include="../../external/Cameo-script/src/Cameo.Netlist.Scripting/Cameo.Netlist.Scripting.csproj" />

@@ -949,6 +949,216 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 });
                 return;
             }
+            if (method == "POST" && path == "/api/waveform/fft")
+            {
+                var req = await ReadJsonAsync<WaveformFftRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId) || string.IsNullOrWhiteSpace(req.Signal))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id or signal" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                var fft = WaveformSessionEngine.ComputeFftSpectrum(
+                    ds, req.Signal, req.Window ?? "hann", req.TStart, req.TStop, req.MaxFftPoints);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    dataset_id = fft.DatasetId,
+                    expression = fft.Expression,
+                    window = fft.Window,
+                    fft_size = fft.FftSize,
+                    sample_rate_hz = FiniteOrNull(fft.SampleRateHz),
+                    frequency_resolution_hz = FiniteOrNull(fft.FrequencyResolutionHz),
+                    frequencies_hz = fft.FrequenciesHz,
+                    magnitude_linear = fft.MagnitudeLinear,
+                    magnitude_db = fft.MagnitudeDb,
+                    fundamental_hz = FiniteOrNull(fft.FundamentalHz),
+                    fundamental_peak = FiniteOrNull(fft.FundamentalPeak),
+                    fundamental_db = FiniteOrNull(fft.FundamentalDb),
+                    thd_percent = FiniteOrNull(fft.ThdPercent),
+                    noise_floor_db = FiniteOrNull(fft.NoiseFloorDb)
+                });
+                return;
+            }
+            if (method == "POST" && path == "/api/waveform/eye")
+            {
+                var req = await ReadJsonAsync<WaveformEyeRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId) || string.IsNullOrWhiteSpace(req.Signal))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id or signal" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                double uiS = req.UnitIntervalS ?? (ds.Axis.Length >= 2 ? Math.Max(1e-12, (ds.Axis[^1] - ds.Axis[0]) / 8.0) : 1e-6);
+                var eye = WaveformSessionEngine.BuildEyeDiagram(
+                    ds,
+                    req.Signal,
+                    uiS,
+                    req.TriggerOffsetS ?? 0.0,
+                    req.UiSpan ?? 2,
+                    req.SamplesPerTrace ?? 128,
+                    req.MaxTraces ?? 64);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    dataset_id = eye.DatasetId,
+                    expression = eye.Expression,
+                    unit_interval_s = eye.UnitIntervalS,
+                    ui_span = eye.UiSpan,
+                    phase_axis_s = eye.PhaseAxisS,
+                    traces = eye.Traces,
+                    threshold_v = FiniteOrNull(eye.ThresholdV),
+                    eye_height_v = FiniteOrNull(eye.EyeHeightV),
+                    eye_width_s = FiniteOrNull(eye.EyeWidthS),
+                    jitter_pp_s = FiniteOrNull(eye.JitterPeakToPeakS)
+                });
+                return;
+            }
+            if (method == "POST" && path == "/api/waveform/digital")
+            {
+                var req = await ReadJsonAsync<WaveformDigitalRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                var lanes = WaveformSessionEngine.ExtractDigitalLanes(ds, req.Signals, req.ThresholdV, req.HysteresisV);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    dataset_id = ds.DatasetId,
+                    axis_name = ds.AxisName,
+                    axis_unit = ds.AxisUnit,
+                    x_min = ds.Axis.Length > 0 ? ds.Axis[0] : 0.0,
+                    x_max = ds.Axis.Length > 0 ? ds.Axis[^1] : 0.0,
+                    lanes = lanes.Select(l => new
+                    {
+                        signal = l.SignalId,
+                        threshold_v = l.ThresholdV,
+                        hysteresis_v = l.HysteresisV,
+                        edge_count = l.EdgeCount,
+                        duty_cycle = l.DutyCycle,
+                        transitions = l.Transitions.Select(t => new { time = t.Time, state = t.State.ToString() }).ToArray()
+                    }).ToArray()
+                });
+                return;
+            }
+            if (method == "POST" && path == "/api/waveform/envelope")
+            {
+                var req = await ReadJsonAsync<WaveformEnvelopeRequest>(ctx.Request);
+                if (req is null || req.DatasetIds is not { Length: > 0 } || string.IsNullOrWhiteSpace(req.Signal))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_ids or signal" });
+                    return;
+                }
+                var datasets = new List<WaveformDataset>();
+                foreach (var id in req.DatasetIds)
+                {
+                    if (_waveforms.TryGet(id, out var ds)) datasets.Add(ds);
+                }
+                if (datasets.Count == 0)
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = "no matching datasets found in cache" });
+                    return;
+                }
+                var env = WaveformSessionEngine.ComputeFamilyEnvelope(datasets, req.Signal, req.GridPoints ?? 512);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    expression = env.Expression,
+                    axis_name = env.AxisName,
+                    axis_unit = env.AxisUnit,
+                    run_count = env.RunCount,
+                    axis = env.Axis,
+                    min = env.Min,
+                    max = env.Max,
+                    mean = env.Mean,
+                    stddev = env.StdDev,
+                    plus3_sigma = env.Plus3Sigma,
+                    minus3_sigma = env.Minus3Sigma
+                });
+                return;
+            }
+            if (method == "POST" && path == "/api/waveform/export")
+            {
+                var req = await ReadJsonAsync<WaveformExportRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                string fmt = (req.Format ?? "fst").Trim().ToLowerInvariant();
+                bool includeDig = req.IncludeDigital ?? true;
+                if (fmt == "fst")
+                {
+                    byte[] bytes = WaveformExportAndWcp.ExportFstBytes(ds, includeDig, req.ThresholdV);
+                    ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"spice_{ds.DatasetId}.fst\"");
+                    await WriteBytesAsync(ctx.Response, 200, "application/octet-stream", bytes);
+                    return;
+                }
+                if (fmt == "vcd")
+                {
+                    string vcd = WaveformSessionEngine.ExportVcd(ds, includeDig, req.ThresholdV);
+                    ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"spice_{ds.DatasetId}.vcd\"");
+                    await WriteTextAsync(ctx.Response, 200, "text/plain; charset=utf-8", vcd);
+                    return;
+                }
+                if (fmt == "csv")
+                {
+                    string csv = WaveformSessionEngine.ExportCsv(ds);
+                    ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"spice_{ds.DatasetId}.csv\"");
+                    await WriteTextAsync(ctx.Response, 200, "text/csv; charset=utf-8", csv);
+                    return;
+                }
+                await WriteJsonAsync(ctx.Response, 400, new { error = $"unsupported export format '{fmt}' (expected fst, vcd, or csv)" });
+                return;
+            }
+            if (method == "POST" && path == "/api/waveform/surfer-wcp")
+            {
+                var req = await ReadJsonAsync<SurferWcpRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.DatasetId))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing dataset_id" });
+                    return;
+                }
+                if (!_waveforms.TryGet(req.DatasetId, out var ds))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"dataset '{req.DatasetId}' not found or evicted" });
+                    return;
+                }
+                string outFile = Path.Combine(Path.GetTempPath(), $"spice_surfer_{ds.DatasetId}.fst");
+                WaveformExportAndWcp.WriteFstFile(ds, outFile, includeDigitalLanes: true);
+                string host = string.IsNullOrWhiteSpace(req.Host) ? "127.0.0.1" : req.Host.Trim();
+                int port = req.Port is > 0 and <= 65535 ? req.Port.Value : 54321;
+                string cmdJson = SurferWcpClient.BuildLoadWaveformCommand(outFile);
+                var wcp = await SurferWcpClient.SendCommandAsync(host, port, cmdJson, TimeSpan.FromMilliseconds(800), ct);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    dataset_id = ds.DatasetId,
+                    fst_path = outFile,
+                    host,
+                    port,
+                    connected = wcp.Connected,
+                    command_json = wcp.CommandJson,
+                    response_json = wcp.ResponseJson,
+                    error_message = wcp.ErrorMessage
+                });
+                return;
+            }
 
             if (method == "POST" && path == "/api/campaign/run")
             {
@@ -956,7 +1166,77 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 var vdd = req?.Vdd ?? 10.0;
                 var r1 = req?.R1 ?? 1000.0;
                 var r2Vals = (req?.R2Values is { Length: > 0 } arr) ? arr : [1000.0, 2000.0, 4000.0, 9000.0];
-                var results = await CampaignRunner.RunParallelMapAsync(
+                string mode = (req?.Analysis ?? "op").Trim().ToLowerInvariant();
+                if (mode == "tran")
+                {
+                    double capF = req?.CapFarads ?? 1e-6;
+                    double stopS = req?.StopS ?? 5e-3;
+                    double stepS = req?.StepS ?? 2e-5;
+                    var numOpts = new Dictionary<string, double>
+                    {
+                        ["step_s"] = stepS,
+                        ["stop_s"] = stopS,
+                        ["uic"] = 1.0,
+                        ["method"] = 2.0
+                    };
+                    var results = await CampaignRunner.RunParallelMapAsync(
+                        r2Vals,
+                        (r2, idx) => new SimulationRequestIr(
+                            $"corner_{idx}",
+                            new CircuitBuilder($"c_{idx}")
+                                .AddVoltageSource("V1", "in", "0", SiUnits.Volts(vdd))
+                                .AddResistor("R1", "in", "out", r1)
+                                .AddResistor("R2", "out", "0", r2)
+                                .AddCapacitor("C1", "out", "0", capF)
+                                .Build(),
+                            AnalysisKind.Transient,
+                            numOpts),
+                        _backend,
+                        maxDegreeOfParallelism: 4,
+                        cancellationToken: ct);
+                    var stored = results.Select(r => _waveforms.Store(r)).ToArray();
+                    var env = WaveformSessionEngine.ComputeFamilyEnvelope(stored, "v(out)", gridPoints: 256);
+                    var cornerSeries = new Dictionary<string, double[]>();
+                    for (int i = 0; i < stored.Length; ++i)
+                    {
+                        var sl = WaveformSessionEngine.SliceViewport(stored[i], maxBuckets: 256, signals: ["v(out)"]);
+                        if (sl.Series.TryGetValue("v(out)", out var vals))
+                            cornerSeries[$"R2={r2Vals[i]:G4}Ω"] = vals;
+                    }
+                    var runs = results.Select((r, i) => new
+                    {
+                        case_id = r.CaseId,
+                        dataset_id = stored[i].DatasetId,
+                        r2_ohms = r2Vals[i],
+                        status = r.Status.ToString(),
+                        v_out = stored[i].TryGetSeries("v(out)", out var arrOut) && arrOut.Length > 0 ? arrOut[^1] : double.NaN
+                    }).ToArray();
+                    await WriteJsonAsync(ctx.Response, 200, new
+                    {
+                        analysis = "tran",
+                        dataset_ids = stored.Select(d => d.DatasetId).ToArray(),
+                        runs,
+                        corner_axis = stored[0].Axis.Length > 256 ? WaveformSessionEngine.SliceViewport(stored[0], maxBuckets: 256, signals: ["v(out)"]).Axis : stored[0].Axis,
+                        corner_series = cornerSeries,
+                        envelope = new
+                        {
+                            expression = env.Expression,
+                            axis_name = env.AxisName,
+                            axis_unit = env.AxisUnit,
+                            run_count = env.RunCount,
+                            axis = env.Axis,
+                            min = env.Min,
+                            max = env.Max,
+                            mean = env.Mean,
+                            stddev = env.StdDev,
+                            plus3_sigma = env.Plus3Sigma,
+                            minus3_sigma = env.Minus3Sigma
+                        }
+                    });
+                    return;
+                }
+
+                var opResults = await CampaignRunner.RunParallelMapAsync(
                     r2Vals,
                     (r2, idx) => new SimulationRequestIr(
                         $"corner_{idx}",
@@ -969,14 +1249,14 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     _backend,
                     maxDegreeOfParallelism: 4,
                     cancellationToken: ct);
-                var runs = results.Select((r, i) => new
+                var opRuns = opResults.Select((r, i) => new
                 {
                     case_id = r.CaseId,
                     r2_ohms = r2Vals[i],
                     status = r.Status.ToString(),
                     v_out = r.RealData?.SignalValues.TryGetValue("v(out)", out var v) == true ? v[0] : double.NaN
                 }).ToArray();
-                await WriteJsonAsync(ctx.Response, 200, new { runs });
+                await WriteJsonAsync(ctx.Response, 200, new { runs = opRuns });
                 return;
             }
 
@@ -1123,6 +1403,11 @@ public sealed class WorkbenchServer : IAsyncDisposable
     private static async Task WriteTextAsync(HttpListenerResponse response, int statusCode, string contentType, string text)
     {
         var bytes = Encoding.UTF8.GetBytes(text);
+        await WriteBytesAsync(response, statusCode, contentType, bytes);
+    }
+
+    private static async Task WriteBytesAsync(HttpListenerResponse response, int statusCode, string contentType, byte[] bytes)
+    {
         response.StatusCode = statusCode;
         response.ContentType = contentType;
         response.ContentLength64 = bytes.Length;
@@ -1210,7 +1495,11 @@ public sealed class WorkbenchServer : IAsyncDisposable
     private sealed record CampaignRequest(
         double? Vdd,
         double? R1,
-        double[]? R2Values);
+        double[]? R2Values,
+        string? Analysis = null,
+        double? CapFarads = null,
+        double? StopS = null,
+        double? StepS = null);
 
     private sealed record WaveformSliceRequest(
         string? DatasetId,
@@ -1232,6 +1521,45 @@ public sealed class WorkbenchServer : IAsyncDisposable
         double? XMin = null,
         double? XMax = null,
         int? MaxBuckets = null);
+
+    private sealed record WaveformFftRequest(
+        string? DatasetId,
+        string? Signal,
+        string? Window = null,
+        double? TStart = null,
+        double? TStop = null,
+        int? MaxFftPoints = null);
+
+    private sealed record WaveformEyeRequest(
+        string? DatasetId,
+        string? Signal,
+        double? UnitIntervalS = null,
+        double? TriggerOffsetS = null,
+        int? UiSpan = null,
+        int? SamplesPerTrace = null,
+        int? MaxTraces = null);
+
+    private sealed record WaveformDigitalRequest(
+        string? DatasetId,
+        string[]? Signals = null,
+        double? ThresholdV = null,
+        double? HysteresisV = null);
+
+    private sealed record WaveformEnvelopeRequest(
+        string[]? DatasetIds,
+        string? Signal,
+        int? GridPoints = null);
+
+    private sealed record WaveformExportRequest(
+        string? DatasetId,
+        string? Format = null,
+        bool? IncludeDigital = null,
+        double? ThresholdV = null);
+
+    private sealed record SurferWcpRequest(
+        string? DatasetId,
+        string? Host = null,
+        int? Port = null);
 
     private sealed record SchematicAutoConnectRequest(
         SchematicDocument? Document,
