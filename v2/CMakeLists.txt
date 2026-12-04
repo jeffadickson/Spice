@@ -161,6 +161,7 @@ target_link_libraries(spice_audit PUBLIC spice_devices PRIVATE spice_v2_warnings
 # 8. Analyses: OP, DC sweep, AC, Transient (BE/Trap/BDF2 + LTE), M2c, M3 RF (.HB/.PSS/.PAC/.PXF/.PNOISE).
 add_library(spice_analysis STATIC
     cpp/analysis/analyses.cpp
+    cpp/analysis/live_session.cpp
     cpp/analysis/m2c_analyses.cpp
     cpp/analysis/rf_steady_state.cpp
 )
@@ -609,6 +610,22 @@ if(SPICE_V2_BUILD_TESTS)
         spice_v2_warnings
     )
     add_test(NAME spice_v2_cpp26_contracts_simd_tests COMMAND spice_v2_cpp26_contracts_simd_tests)
+
+    add_executable(spice_v2_m2i_live_tests
+        tests/m2i_live_engine_tests.cpp
+    )
+    target_include_directories(spice_v2_m2i_live_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests
+    )
+    target_link_libraries(spice_v2_m2i_live_tests PRIVATE
+        spice_capi
+        spice_parser
+        spice_analysis
+        spice_v2_warnings
+    )
+    add_test(NAME spice_v2_m2i_live_tests COMMAND spice_v2_m2i_live_tests)
 endif()
 
 if(SPICE_V2_BUILD_BENCHMARKS)

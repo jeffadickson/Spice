@@ -323,6 +323,52 @@ SPICE_CAPI_EXPORT spice_status_t spice_result_audit_passed(
     const spice_result_t* result,
     int* out_passed);
 
+/* ABI 2.2: Auto-timestep advisor & state-preserving interactive live simulation session. */
+typedef struct spice_live_session spice_live_session_t;
+
+SPICE_CAPI_EXPORT spice_status_t spice_auto_timestep(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    double* out_step_s,
+    double* out_stop_s,
+    double* out_fastest_feature_s,
+    int* out_symmetric_oscillator_hint,
+    char* out_reason_utf8,
+    size_t out_reason_capacity);
+
+SPICE_CAPI_EXPORT spice_status_t spice_live_create(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    spice_backend_t backend,
+    spice_integration_method_t method,
+    spice_startup_mode_t startup,
+    spice_live_session_t** out_session);
+
+SPICE_CAPI_EXPORT void spice_live_destroy(spice_live_session_t* session);
+
+SPICE_CAPI_EXPORT spice_status_t spice_live_update_circuit(
+    const spice_engine_t* engine,
+    spice_live_session_t* session,
+    const spice_circuit_t* new_circuit,
+    size_t* out_preserved_nodes,
+    size_t* out_preserved_branches);
+
+SPICE_CAPI_EXPORT spice_status_t spice_live_step(
+    const spice_engine_t* engine,
+    spice_live_session_t* session,
+    double dt_s,
+    size_t step_count,
+    spice_result_t** out_result);
+
+SPICE_CAPI_EXPORT spice_status_t spice_live_reset(
+    const spice_engine_t* engine,
+    spice_live_session_t* session);
+
+SPICE_CAPI_EXPORT spice_status_t spice_live_power_ledger_json(
+    const spice_live_session_t* session,
+    char* out_json_utf8,
+    size_t out_json_capacity);
+
 #ifdef __cplusplus
 }
 #endif

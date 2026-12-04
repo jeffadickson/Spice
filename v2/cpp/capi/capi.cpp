@@ -1,6 +1,7 @@
 #include "spice/capi.h"
 
 #include "analysis/analyses.hpp"
+#include "analysis/live_session.hpp"
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
 #include "core/circuit.hpp"
@@ -13,8 +14,10 @@
 #include <cstdint>
 #include <cstring>
 #include <exception>
+#include <iomanip>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -23,6 +26,7 @@ namespace {
 constexpr std::uint64_t kEngineMagic = 0x5350494345563201ULL;
 constexpr std::uint64_t kCircuitMagic = 0x5350494345563202ULL;
 constexpr std::uint64_t kResultMagic = 0x5350494345563203ULL;
+constexpr std::uint64_t kLiveSessionMagic = 0x5350494345563204ULL;
 constexpr std::uint64_t kDefaultMaxUnknowns = 1'000'000ULL;
 
 spice_status_t map_status(spice::core::StatusCode code) noexcept {
@@ -1039,6 +1043,258 @@ spice_status_t spice_result_audit_passed(const spice_result_t* result, int* out_
     if (out_passed == nullptr) return SPICE_STATUS_INVALID_ARGUMENT;
     *out_passed = result->audit_passed ? 1 : 0;
     return SPICE_STATUS_OK;
+}
+
+}  // extern "C"
+
+struct spice_live_session {
+    std::uint64_t magic{kLiveSessionMagic};
+    spice::analysis::LiveSession session;
+    spice::analysis::PowerLedger last_ledger;
+
+    [[nodiscard]] bool valid() const noexcept { return magic == kLiveSessionMagic; }
+};
+
+namespace {
+
+std::string json_escape_str(const std::string& in) {
+    std::string out;
+    out.reserve(in.size() + 4);
+    for (char c : in) {
+        if (c == '"' || c == '\\') {
+            out.push_back('\\');
+            out.push_back(c);
+        } else if (c == '\n') {
+            out += "\\n";
+        } else if (c == '\r') {
+            out += "\\r";
+        } else if (c == '\t') {
+            out += "\\t";
+        } else {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+std::string serialize_power_ledger_json(const spice::analysis::PowerLedger& ledger) {
+    std::ostringstream os;
+    os << std::setprecision(12);
+    os << "{\"totalSourcedW\":" << ledger.total_sourced_w
+       << ",\"totalDissipatedW\":" << ledger.total_dissipated_w
+       << ",\"netReactiveW\":" << ledger.net_reactive_w
+       << ",\"balanceErrorW\":" << ledger.balance_error_w
+       << ",\"efficiencyPct\":" << ledger.efficiency_pct
+       << ",\"components\":[";
+    for (std::size_t i = 0; i < ledger.components.size(); ++i) {
+        const auto& c = ledger.components[i];
+        if (i > 0u) os << ',';
+        os << "{\"id\":\"" << json_escape_str(c.id)
+           << "\",\"kind\":\"" << json_escape_str(c.kind)
+           << "\",\"voltageV\":" << c.voltage_v
+           << ",\"currentA\":" << c.current_a
+           << ",\"powerW\":" << c.power_w << '}';
+    }
+    os << "]}";
+    return os.str();
+}
+
+}  // namespace
+
+extern "C" {
+
+spice_status_t spice_auto_timestep(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    double* out_step_s,
+    double* out_stop_s,
+    double* out_fastest_feature_s,
+    int* out_symmetric_oscillator_hint,
+    char* out_reason_utf8,
+    size_t out_reason_capacity) {
+    if (engine == nullptr || !engine->valid() || circuit == nullptr || !circuit->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    if (out_step_s == nullptr || out_stop_s == nullptr) {
+        return SPICE_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        const auto rec = spice::analysis::recommend_auto_timestep(circuit->circuit);
+        *out_step_s = rec.step_s;
+        *out_stop_s = rec.stop_s;
+        if (out_fastest_feature_s != nullptr) *out_fastest_feature_s = rec.fastest_feature_s;
+        if (out_symmetric_oscillator_hint != nullptr) {
+            *out_symmetric_oscillator_hint = rec.symmetric_oscillator_hint ? 1 : 0;
+        }
+        if (out_reason_utf8 != nullptr && out_reason_capacity > 0u) {
+            const std::size_t n = std::min(rec.reason.size(), out_reason_capacity - 1u);
+            std::memcpy(out_reason_utf8, rec.reason.data(), n);
+            out_reason_utf8[n] = '\0';
+        }
+        return SPICE_STATUS_OK;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_live_create(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    spice_backend_t backend,
+    spice_integration_method_t method,
+    spice_startup_mode_t startup,
+    spice_live_session_t** out_session) {
+    if (engine == nullptr || !engine->valid() || circuit == nullptr || !circuit->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    if (out_session == nullptr) return SPICE_STATUS_INVALID_ARGUMENT;
+    *out_session = nullptr;
+
+    spice::linalg::BackendPreference pref{};
+    if (!map_backend(backend, pref)) return SPICE_STATUS_INVALID_ARGUMENT;
+
+    try {
+        auto live = std::make_unique<spice_live_session>();
+        spice::analysis::LiveSessionOptions opts{};
+        opts.method = map_method(method);
+        opts.startup = (startup == SPICE_STARTUP_UIC)
+                           ? spice::analysis::StartupMode::Uic
+                           : spice::analysis::StartupMode::OperatingPoint;
+        opts.common.backend = pref;
+        opts.common.enable_audits = engine->audits_enabled;
+
+        if (auto d = live->session.initialize(circuit->circuit, opts); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        live->last_ledger = spice::analysis::compute_power_ledger(
+            live->session.plan(), live->session.current_state(), 0.0, opts.common.temperature_k);
+        *out_session = live.release();
+        return SPICE_STATUS_OK;
+    } catch (const std::bad_alloc&) {
+        return SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (const std::exception& ex) {
+        engine->last_error = ex.what();
+        return SPICE_STATUS_INTERNAL_ERROR;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+void spice_live_destroy(spice_live_session_t* session) {
+    if (session == nullptr || !session->valid()) return;
+    session->magic = 0;
+    delete session;
+}
+
+spice_status_t spice_live_update_circuit(
+    const spice_engine_t* engine,
+    spice_live_session_t* session,
+    const spice_circuit_t* new_circuit,
+    size_t* out_preserved_nodes,
+    size_t* out_preserved_branches) {
+    if (engine == nullptr || !engine->valid() ||
+        session == nullptr || !session->valid() ||
+        new_circuit == nullptr || !new_circuit->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    try {
+        spice::analysis::LiveHotSwapReport report{};
+        if (auto d = session->session.hot_swap_circuit(new_circuit->circuit, report); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        if (out_preserved_nodes != nullptr) *out_preserved_nodes = report.preserved_nodes;
+        if (out_preserved_branches != nullptr) *out_preserved_branches = report.preserved_branches;
+        return SPICE_STATUS_OK;
+    } catch (const std::bad_alloc&) {
+        return SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (const std::exception& ex) {
+        engine->last_error = ex.what();
+        return SPICE_STATUS_INTERNAL_ERROR;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_live_step(
+    const spice_engine_t* engine,
+    spice_live_session_t* session,
+    double dt_s,
+    size_t step_count,
+    spice_result_t** out_result) {
+    if (engine == nullptr || !engine->valid() || session == nullptr || !session->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    if (out_result == nullptr) return SPICE_STATUS_INVALID_ARGUMENT;
+    *out_result = nullptr;
+
+    try {
+        spice::analysis::LiveChunkResult chunk{};
+        if (auto d = session->session.step_chunk(dt_s, step_count, chunk); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        session->last_ledger = chunk.power_ledger;
+
+        auto res = std::make_unique<spice_result>();
+        res->is_complex = false;
+        res->audit_passed = true;
+        res->signal_names = std::move(chunk.signal_names);
+        const std::size_t n_sig = res->signal_names.size();
+        const std::size_t n_samp = chunk.samples.size();
+        res->axis.resize(n_samp);
+        res->real_values.resize(n_samp * n_sig);
+        for (std::size_t s = 0; s < n_samp; ++s) {
+            res->axis[s] = chunk.samples[s].time_s;
+            for (std::size_t k = 0; k < n_sig && k < chunk.samples[s].values.size(); ++k) {
+                res->real_values[s * n_sig + k] = chunk.samples[s].values[k];
+            }
+        }
+        *out_result = res.release();
+        return SPICE_STATUS_OK;
+    } catch (const std::bad_alloc&) {
+        return SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (const std::exception& ex) {
+        engine->last_error = ex.what();
+        return SPICE_STATUS_INTERNAL_ERROR;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_live_reset(
+    const spice_engine_t* engine,
+    spice_live_session_t* session) {
+    if (engine == nullptr || !engine->valid() || session == nullptr || !session->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    try {
+        if (auto d = session->session.reset(); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        return SPICE_STATUS_OK;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_live_power_ledger_json(
+    const spice_live_session_t* session,
+    char* out_json_utf8,
+    size_t out_json_capacity) {
+    if (session == nullptr || !session->valid()) return SPICE_STATUS_INVALID_HANDLE;
+    if (out_json_utf8 == nullptr || out_json_capacity == 0u) return SPICE_STATUS_INVALID_ARGUMENT;
+    try {
+        const std::string json = serialize_power_ledger_json(session->last_ledger);
+        const std::size_t n = std::min(json.size(), out_json_capacity - 1u);
+        std::memcpy(out_json_utf8, json.data(), n);
+        out_json_utf8[n] = '\0';
+        return (json.size() < out_json_capacity) ? SPICE_STATUS_OK : SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
 }
 
 }  // extern "C"
