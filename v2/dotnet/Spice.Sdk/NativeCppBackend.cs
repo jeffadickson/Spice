@@ -169,6 +169,54 @@ internal static partial class NativeCapi
 
     [LibraryImport(LibraryName, EntryPoint = "spice_result_audit_passed")]
     internal static partial int ResultAuditPassed(nint result, out int passed);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_auto_timestep")]
+    internal static unsafe partial int AutoTimestep(
+        nint engine,
+        nint circuit,
+        out double stepS,
+        out double stopS,
+        out double fastestFeatureS,
+        out int symmetricOscillatorHint,
+        byte* reasonUtf8,
+        nuint reasonCapacity);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_create")]
+    internal static partial int LiveCreate(
+        nint engine,
+        nint circuit,
+        int backend,
+        int method,
+        int startup,
+        out nint session);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_destroy")]
+    internal static partial void LiveDestroy(nint session);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_update_circuit")]
+    internal static partial int LiveUpdateCircuit(
+        nint engine,
+        nint session,
+        nint newCircuit,
+        out nuint preservedNodes,
+        out nuint preservedBranches);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_step")]
+    internal static partial int LiveStep(
+        nint engine,
+        nint session,
+        double dtS,
+        nuint stepCount,
+        out nint result);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_reset")]
+    internal static partial int LiveReset(nint engine, nint session);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_power_ledger_json")]
+    internal static unsafe partial int LivePowerLedgerJson(
+        nint session,
+        byte* outJsonUtf8,
+        nuint outJsonCapacity);
 }
 
 internal sealed class NativeEngineHandle : SafeHandle
@@ -647,5 +695,207 @@ public sealed class NativeCppBackend : ISimulationBackend
         }
     }
 
+    /// <summary>
+    /// Inspects a SPICE netlist via the native C++26 advisor to recommend an interactive
+    /// transient timestep, stop window, fastest feature timescale, and symmetric-oscillator kick hint.
+    /// </summary>
+    public AutoTimestepAdvice RecommendAutoTimestep(string spiceNetlist, string? baseDir = null)
+    {
+        if (string.IsNullOrWhiteSpace(spiceNetlist))
+            throw new ArgumentException("Netlist must not be empty.", nameof(spiceNetlist));
+
+        int pStatus = NativeCapi.CircuitParseSpice(_engine.DangerousGetHandle(), spiceNetlist, baseDir, out var ckt);
+        if (pStatus != 0 || ckt == nint.Zero)
+        {
+            throw new InvalidOperationException($"spice_circuit_parse_spice failed ({pStatus}): {QueryLastError()}");
+        }
+        try
+        {
+            unsafe
+            {
+                var buf = new byte[512];
+                fixed (byte* ptr = buf)
+                {
+                    int st = NativeCapi.AutoTimestep(
+                        _engine.DangerousGetHandle(), ckt,
+                        out double stepS, out double stopS, out double fastestS, out int oscHint,
+                        ptr, (nuint)buf.Length);
+                    if (st != 0)
+                    {
+                        throw new InvalidOperationException($"spice_auto_timestep failed ({st}): {QueryLastError()}");
+                    }
+                    int len = Array.IndexOf(buf, (byte)0);
+                    string reason = Encoding.UTF8.GetString(buf, 0, len < 0 ? buf.Length : len);
+                    return new AutoTimestepAdvice(stepS, stopS, fastestS, oscHint != 0, reason);
+                }
+            }
+        }
+        finally
+        {
+            NativeCapi.CircuitDestroy(ckt);
+        }
+    }
+
+    /// <summary>
+    /// Creates a state-preserving C++26 interactive live simulation session for a SPICE netlist.
+    /// </summary>
+    public NativeLiveSession CreateLiveSession(
+        string spiceNetlist,
+        string? baseDir = null,
+        int method = 1,
+        int startup = 0)
+    {
+        if (string.IsNullOrWhiteSpace(spiceNetlist))
+            throw new ArgumentException("Netlist must not be empty.", nameof(spiceNetlist));
+
+        int pStatus = NativeCapi.CircuitParseSpice(_engine.DangerousGetHandle(), spiceNetlist, baseDir, out var ckt);
+        if (pStatus != 0 || ckt == nint.Zero)
+        {
+            throw new InvalidOperationException($"spice_circuit_parse_spice failed ({pStatus}): {QueryLastError()}");
+        }
+        try
+        {
+            int status = NativeCapi.LiveCreate(_engine.DangerousGetHandle(), ckt, 0, method, startup, out var session);
+            if (status != 0 || session == nint.Zero)
+            {
+                throw new InvalidOperationException($"spice_live_create failed ({status}): {QueryLastError()}");
+            }
+            return new NativeLiveSession(this, _engine, session);
+        }
+        finally
+        {
+            NativeCapi.CircuitDestroy(ckt);
+        }
+    }
+
+    internal ResultManifestIr ReadResultHandleForLive(string caseId, nint resultHandle) =>
+        ReadResultManifest(caseId, AnalysisKind.Transient, resultHandle);
+
     public void Dispose() => _engine.Dispose();
+}
+
+/// <summary>
+/// Auto-timestep recommendation returned by the C++26 source/time-constant analyzer.
+/// </summary>
+public sealed record AutoTimestepAdvice(
+    double StepS,
+    double StopS,
+    double FastestFeatureS,
+    bool SymmetricOscillatorHint,
+    string Reason);
+
+/// <summary>
+/// Result of hot-swapping an edited circuit into a running <see cref="NativeLiveSession"/>.
+/// </summary>
+public sealed record LiveHotSwapInfo(
+    int PreservedNodes,
+    int PreservedBranches);
+
+/// <summary>
+/// Managed wrapper over a native C++26 state-preserving interactive live simulation session.
+/// </summary>
+public sealed class NativeLiveSession : IDisposable
+{
+    private readonly NativeCppBackend _owner;
+    private readonly NativeEngineHandle _engine;
+    private nint _session;
+    private bool _disposed;
+
+    internal NativeLiveSession(NativeCppBackend owner, NativeEngineHandle engine, nint session)
+    {
+        _owner = owner;
+        _engine = engine;
+        _session = session;
+    }
+
+    public ResultManifestIr Step(double dtS, int stepCount = 16, string caseId = "live_step")
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        int status = NativeCapi.LiveStep(_engine.DangerousGetHandle(), _session, dtS, (nuint)Math.Max(1, stepCount), out var res);
+        if (status != 0 || res == nint.Zero)
+        {
+            throw new InvalidOperationException($"spice_live_step failed ({status}): {_owner.QueryLastError()}");
+        }
+        try
+        {
+            return _owner.ReadResultHandleForLive(caseId, res);
+        }
+        finally
+        {
+            NativeCapi.ResultDestroy(res);
+        }
+    }
+
+    public LiveHotSwapInfo UpdateNetlist(string newSpiceNetlist, string? baseDir = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        int pStatus = NativeCapi.CircuitParseSpice(_engine.DangerousGetHandle(), newSpiceNetlist, baseDir, out var ckt);
+        if (pStatus != 0 || ckt == nint.Zero)
+        {
+            throw new InvalidOperationException($"spice_circuit_parse_spice failed ({pStatus}): {_owner.QueryLastError()}");
+        }
+        try
+        {
+            int status = NativeCapi.LiveUpdateCircuit(
+                _engine.DangerousGetHandle(), _session, ckt, out var nodes, out var branches);
+            if (status != 0)
+            {
+                throw new InvalidOperationException($"spice_live_update_circuit failed ({status}): {_owner.QueryLastError()}");
+            }
+            return new LiveHotSwapInfo((int)nodes, (int)branches);
+        }
+        finally
+        {
+            NativeCapi.CircuitDestroy(ckt);
+        }
+    }
+
+    public void Reset()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        int status = NativeCapi.LiveReset(_engine.DangerousGetHandle(), _session);
+        if (status != 0)
+        {
+            throw new InvalidOperationException($"spice_live_reset failed ({status}): {_owner.QueryLastError()}");
+        }
+    }
+
+    public string GetPowerLedgerJson()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        int cap = 16384;
+        for (int attempt = 0; attempt < 4; ++attempt)
+        {
+            var buf = new byte[cap];
+            unsafe
+            {
+                fixed (byte* ptr = buf)
+                {
+                    int st = NativeCapi.LivePowerLedgerJson(_session, ptr, (nuint)buf.Length);
+                    if (st == 0)
+                    {
+                        int len = Array.IndexOf(buf, (byte)0);
+                        return Encoding.UTF8.GetString(buf, 0, len < 0 ? buf.Length : len);
+                    }
+                    if (st == 3)
+                    {
+                        cap *= 4;
+                        continue;
+                    }
+                    throw new InvalidOperationException($"spice_live_power_ledger_json failed ({st}).");
+                }
+            }
+        }
+        throw new InvalidOperationException("Power ledger JSON exceeded maximum buffer size.");
+    }
+
+    public void Dispose()
+    {
+        if (!_disposed && _session != nint.Zero)
+        {
+            NativeCapi.LiveDestroy(_session);
+            _session = nint.Zero;
+            _disposed = true;
+        }
+    }
 }

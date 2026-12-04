@@ -1,0 +1,402 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+
+namespace Spice.Sdk;
+
+/// <summary>
+/// Sensitivity contribution of one varied circuit parameter to a Monte Carlo output metric,
+/// ranked for horizontal Tornado chart rendering.
+/// </summary>
+public sealed record TornadoSensitivityEntry(
+    string ParameterName,
+    double PearsonCorrelation,
+    double VarianceSharePercent,
+    double MetricAtLowParam,
+    double MetricAtHighParam);
+
+/// <summary>
+/// Instantaneous electrical &amp; power telemetry for one component, paired with optional SOA rating utilization.
+/// </summary>
+public sealed record ComponentPowerAndSoa(
+    string Id,
+    string Kind,
+    double VoltageV,
+    double CurrentA,
+    double PowerW,
+    double? MaxPowerW = null,
+    double? MaxVoltageV = null,
+    double? MaxCurrentA = null,
+    double? PowerUtilizationPct = null,
+    double? VoltageUtilizationPct = null,
+    double? CurrentUtilizationPct = null,
+    bool Overstressed = false);
+
+/// <summary>
+/// Safe Operating Area (SOA) overstress diagnostic warning matching engineering review codes.
+/// </summary>
+public sealed record SoaDiagnostic(
+    string Code,
+    string Severity,
+    string ComponentId,
+    string Message,
+    double ActualValue,
+    double RatingLimit,
+    double UtilizationPct);
+
+/// <summary>
+/// Balanced circuit power/energy flow ledger paired with per-part SOA diagnostics.
+/// </summary>
+public sealed record PowerAndSoaReport(
+    double TotalSourcedW,
+    double TotalDissipatedW,
+    double NetReactiveW,
+    double BalanceErrorW,
+    double EfficiencyPct,
+    IReadOnlyList<ComponentPowerAndSoa> Components,
+    IReadOnlyList<SoaDiagnostic> Diagnostics);
+
+/// <summary>
+/// Named engineering specification check rendered in the HTML Engineering Report.
+/// </summary>
+public sealed record SpecCheckEntry(
+    string Name,
+    double MeasuredValue,
+    string Unit,
+    double? MinLimit = null,
+    double? MaxLimit = null)
+{
+    public bool Passed =>
+        (!MinLimit.HasValue || MeasuredValue >= MinLimit.Value) &&
+        (!MaxLimit.HasValue || MeasuredValue <= MaxLimit.Value);
+}
+
+/// <summary>
+/// Input payload for generating a standalone one-click HTML Engineering Report.
+/// </summary>
+public sealed record EngineeringReportRequest(
+    string CircuitName,
+    string? Summary = null,
+    IReadOnlyDictionary<string, double>? OperatingPointVoltages = null,
+    PowerAndSoaReport? PowerAndSoa = null,
+    IReadOnlyList<SpecCheckEntry>? Measurements = null,
+    FftSpectrumResult? Fft = null,
+    IReadOnlyList<TornadoSensitivityEntry>? Tornado = null,
+    double? MonteCarloYieldPct = null,
+    double? MonteCarloCp = null,
+    double? MonteCarloCpk = null,
+    IReadOnlyList<string>? Notes = null);
+
+/// <summary>
+/// Clean-room engineering analytics: Monte Carlo sensitivity tornado, SOA/power flow auditing,
+/// and standalone HTML engineering report generation.
+/// </summary>
+public static class EngineeringAnalytics
+{
+    /// <summary>
+    /// Computes normalized squared-correlation sensitivity shares (Tornado chart bars)
+    /// across all varied parameters in a Monte Carlo campaign.
+    /// </summary>
+    public static IReadOnlyList<TornadoSensitivityEntry> ComputeSensitivityTornado(
+        IReadOnlyDictionary<string, double[]> parameterSamples,
+        double[] metricValues)
+    {
+        ArgumentNullException.ThrowIfNull(parameterSamples);
+        ArgumentNullException.ThrowIfNull(metricValues);
+        int n = metricValues.Length;
+        if (n < 3) return [];
+
+        double meanY = 0.0;
+        for (int i = 0; i < n; ++i) meanY += metricValues[i];
+        meanY /= n;
+
+        double varY = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            double dy = metricValues[i] - meanY;
+            varY += dy * dy;
+        }
+        if (!(varY > 1e-30)) return [];
+
+        var raw = new List<(string Name, double R, double R2, double LowY, double HighY)>();
+        double sumR2 = 0.0;
+
+        foreach (var (name, xs) in parameterSamples)
+        {
+            if (xs.Length != n) continue;
+            double meanX = 0.0;
+            for (int i = 0; i < n; ++i) meanX += xs[i];
+            meanX /= n;
+
+            double varX = 0.0;
+            double cov = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                double dx = xs[i] - meanX;
+                double dy = metricValues[i] - meanY;
+                varX += dx * dx;
+                cov += dx * dy;
+            }
+            if (!(varX > 1e-30)) continue;
+
+            double r = Math.Clamp(cov / Math.Sqrt(varX * varY), -1.0, 1.0);
+            double r2 = r * r;
+            sumR2 += r2;
+
+            // Mean output in lowest quartile vs highest quartile of parameter X for tornado span.
+            var order = Enumerable.Range(0, n).OrderBy(idx => xs[idx]).ToArray();
+            int q = Math.Max(1, n / 4);
+            double lowY = 0.0, highY = 0.0;
+            for (int k = 0; k < q; ++k)
+            {
+                lowY += metricValues[order[k]];
+                highY += metricValues[order[n - 1 - k]];
+            }
+            lowY /= q;
+            highY /= q;
+            raw.Add((name, r, r2, lowY, highY));
+        }
+
+        double denom = sumR2 > 1e-12 ? sumR2 : 1.0;
+        return raw
+            .OrderByDescending(e => e.R2)
+            .Select(e => new TornadoSensitivityEntry(
+                ParameterName: e.Name,
+                PearsonCorrelation: e.R,
+                VarianceSharePercent: (e.R2 / denom) * 100.0,
+                MetricAtLowParam: e.LowY,
+                MetricAtHighParam: e.HighY))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Evaluates per-component SOA rating utilization and produces W_OVER_POWER / W_OVER_VOLTAGE /
+    /// W_OVER_CURRENT diagnostics over a power ledger.
+    /// </summary>
+    public static PowerAndSoaReport EvaluateSoa(
+        double totalSourcedW,
+        double totalDissipatedW,
+        double netReactiveW,
+        double balanceErrorW,
+        double efficiencyPct,
+        IEnumerable<(string Id, string Kind, double VoltageV, double CurrentA, double PowerW, double? MaxPowerW, double? MaxVoltageV, double? MaxCurrentA)> components)
+    {
+        var list = new List<ComponentPowerAndSoa>();
+        var diags = new List<SoaDiagnostic>();
+
+        foreach (var c in components)
+        {
+            // Default conservative engineering limits when not explicitly specified on passive parts:
+            // only flag when caller supplies explicit limits OR extreme thermal dissipation (> 10 W default off).
+            double absP = Math.Abs(c.PowerW);
+            double absV = Math.Abs(c.VoltageV);
+            double absI = Math.Abs(c.CurrentA);
+
+            double? pUtil = c.MaxPowerW is > 0 ? (absP / c.MaxPowerW.Value) * 100.0 : null;
+            double? vUtil = c.MaxVoltageV is > 0 ? (absV / c.MaxVoltageV.Value) * 100.0 : null;
+            double? iUtil = c.MaxCurrentA is > 0 ? (absI / c.MaxCurrentA.Value) * 100.0 : null;
+            bool over = false;
+
+            if (pUtil is > 100.0 && c.MaxPowerW.HasValue)
+            {
+                over = true;
+                diags.Add(new SoaDiagnostic(
+                    "W_OVER_POWER", "warning", c.Id,
+                    $"{c.Id} dissipates {FmtSi(absP, "W")} exceeding rated {FmtSi(c.MaxPowerW.Value, "W")} ({pUtil.Value:F0}%).",
+                    absP, c.MaxPowerW.Value, pUtil.Value));
+            }
+            if (vUtil is > 100.0 && c.MaxVoltageV.HasValue)
+            {
+                over = true;
+                diags.Add(new SoaDiagnostic(
+                    "W_OVER_VOLTAGE", "warning", c.Id,
+                    $"{c.Id} sees {FmtSi(absV, "V")} exceeding rated {FmtSi(c.MaxVoltageV.Value, "V")} ({vUtil.Value:F0}%).",
+                    absV, c.MaxVoltageV.Value, vUtil.Value));
+            }
+            if (iUtil is > 100.0 && c.MaxCurrentA.HasValue)
+            {
+                over = true;
+                diags.Add(new SoaDiagnostic(
+                    "W_OVER_CURRENT", "warning", c.Id,
+                    $"{c.Id} carries {FmtSi(absI, "A")} exceeding rated {FmtSi(c.MaxCurrentA.Value, "A")} ({iUtil.Value:F0}%).",
+                    absI, c.MaxCurrentA.Value, iUtil.Value));
+            }
+
+            list.Add(new ComponentPowerAndSoa(
+                c.Id, c.Kind, c.VoltageV, c.CurrentA, c.PowerW,
+                c.MaxPowerW, c.MaxVoltageV, c.MaxCurrentA,
+                pUtil, vUtil, iUtil, over));
+        }
+
+        return new PowerAndSoaReport(
+            totalSourcedW, totalDissipatedW, netReactiveW, balanceErrorW, efficiencyPct, list, diags);
+    }
+
+    /// <summary>
+    /// Generates a self-contained, printable, zero-external-dependency HTML Engineering Report
+    /// covering OP, Power/Energy Balance, SOA Ratings, PASS/FAIL Measurements, FFT Spectral Metrics,
+    /// Monte Carlo Yield &amp; Tornado Sensitivity SVG, and Convergence/Audit Notes.
+    /// </summary>
+    public static string GenerateEngineeringReportHtml(EngineeringReportRequest req)
+    {
+        ArgumentNullException.ThrowIfNull(req);
+        var sb = new StringBuilder(8192);
+        string title = Html(string.IsNullOrWhiteSpace(req.CircuitName) ? "Untitled Circuit" : req.CircuitName);
+        int passCount = req.Measurements?.Count(m => m.Passed) ?? 0;
+        int totalMeas = req.Measurements?.Count ?? 0;
+        int soaCount = req.PowerAndSoa?.Diagnostics.Count ?? 0;
+        string overallStatus = (totalMeas == passCount && soaCount == 0) ? "PASS" : "REVIEW";
+        string statusColor = overallStatus == "PASS" ? "#16a34a" : "#d97706";
+
+        sb.AppendLine("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">");
+        sb.AppendLine($"<title>Spice V2 Engineering Report — {title}</title>");
+        sb.AppendLine("""
+<style>
+  :root { color-scheme: light dark; --bg:#0f172a; --card:#1e293b; --fg:#f1f5f9; --muted:#94a3b8; --border:#334155; --accent:#38bdf8; }
+  @media print { :root { --bg:#ffffff; --card:#f8fafc; --fg:#0f172a; --muted:#475569; --border:#cbd5e1; --accent:#0284c7; } }
+  body { font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--fg); margin:0; padding:28px; line-height:1.5; }
+  .wrap { max-width:1040px; margin:0 auto; }
+  header { display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--border); padding-bottom:14px; margin-bottom:20px; }
+  h1 { margin:0; font-size:22px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent); margin:24px 0 10px; }
+  .badge { padding:4px 12px; border-radius:999px; font-weight:700; font-size:12px; color:#fff; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:18px; }
+  .kpi { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .kpi .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; }
+  .kpi .val { font-size:20px; font-weight:700; margin-top:2px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--border); border-radius:8px; overflow:hidden; font-size:13px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; font-variant-numeric:tabular-nums; }
+  th { background:rgba(56,189,248,0.1); font-size:11.5px; text-transform:uppercase; color:var(--muted); }
+  .pass { color:#22c55e; font-weight:700; }
+  .fail { color:#ef4444; font-weight:700; }
+  .warn { color:#f59e0b; font-weight:700; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .muted { color:var(--muted); font-size:12px; }
+</style>
+</head><body><div class="wrap">
+""");
+
+        sb.AppendLine($"<header><div><h1>{title}</h1><div class=\"muted\">Spice V2 Engineering Qualification Report &bull; Generated {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC</div></div>");
+        sb.AppendLine($"<span class=\"badge\" style=\"background:{statusColor}\">{overallStatus}</span></header>");
+
+        if (!string.IsNullOrWhiteSpace(req.Summary))
+        {
+            sb.AppendLine($"<div class=\"card\">{Html(req.Summary)}</div>");
+        }
+
+        sb.AppendLine("<div class=\"kpis\">");
+        if (totalMeas > 0)
+            sb.AppendLine($"<div class=\"kpi\"><div class=\"lbl\">Spec Checks</div><div class=\"val\">{passCount} / {totalMeas}</div></div>");
+        if (req.PowerAndSoa is not null)
+        {
+            sb.AppendLine($"<div class=\"kpi\"><div class=\"lbl\">Power Sourced</div><div class=\"val\">{FmtSi(req.PowerAndSoa.TotalSourcedW, "W")}</div></div>");
+            sb.AppendLine($"<div class=\"kpi\"><div class=\"lbl\">Power Dissipated</div><div class=\"val\">{FmtSi(req.PowerAndSoa.TotalDissipatedW, "W")}</div></div>");
+            sb.AppendLine($"<div class=\"kpi\"><div class=\"lbl\">SOA Warnings</div><div class=\"val\" style=\"color:{(soaCount == 0 ? "#22c55e" : "#f59e0b")}\">{soaCount}</div></div>");
+        }
+        if (req.Fft is not null)
+        {
+            sb.AppendLine($"<div class=\"kpi\"><div class=\"lbl\">THD / SINAD</div><div class=\"val\">{req.Fft.ThdPercent:F3}% / {req.Fft.SinadDb:F1} dB</div></div>");
+            sb.AppendLine($"<div class=\"kpi\"><div class=\"lbl\">ENOB / SFDR</div><div class=\"val\">{req.Fft.EnobBits:F2} b / {req.Fft.SfdrDb:F1} dB</div></div>");
+        }
+        if (req.MonteCarloYieldPct.HasValue)
+        {
+            sb.AppendLine($"<div class=\"kpi\"><div class=\"lbl\">MC Yield / Cpk</div><div class=\"val\">{req.MonteCarloYieldPct.Value:F2}% / {(req.MonteCarloCpk?.ToString("F2", CultureInfo.InvariantCulture) ?? "—")}</div></div>");
+        }
+        sb.AppendLine("</div>");
+
+        if (req.Measurements is { Count: > 0 })
+        {
+            sb.AppendLine("<h2>Measurements &amp; Spec Limits</h2><table><thead><tr><th>Name</th><th>Measured</th><th>Min</th><th>Max</th><th>Status</th></tr></thead><tbody>");
+            foreach (var m in req.Measurements)
+            {
+                string minStr = m.MinLimit.HasValue ? FmtSi(m.MinLimit.Value, m.Unit) : "—";
+                string maxStr = m.MaxLimit.HasValue ? FmtSi(m.MaxLimit.Value, m.Unit) : "—";
+                sb.AppendLine($"<tr><td>{Html(m.Name)}</td><td>{FmtSi(m.MeasuredValue, m.Unit)}</td><td>{minStr}</td><td>{maxStr}</td><td class=\"{(m.Passed ? "pass" : "fail")}\">{(m.Passed ? "PASS" : "FAIL")}</td></tr>");
+            }
+            sb.AppendLine("</tbody></table>");
+        }
+
+        if (req.PowerAndSoa is not null)
+        {
+            sb.AppendLine("<h2>Power / Energy Balance &amp; SOA Ratings</h2>");
+            sb.AppendLine($"<div class=\"card\">Sourced: <b>{FmtSi(req.PowerAndSoa.TotalSourcedW, "W")}</b> &bull; Dissipated: <b>{FmtSi(req.PowerAndSoa.TotalDissipatedW, "W")}</b> &bull; Reactive: <b>{FmtSi(req.PowerAndSoa.NetReactiveW, "W")}</b> &bull; Balance Residual: <b>{FmtSi(req.PowerAndSoa.BalanceErrorW, "W")}</b> &bull; Efficiency: <b>{req.PowerAndSoa.EfficiencyPct:F2}%</b></div>");
+            if (req.PowerAndSoa.Components.Count > 0)
+            {
+                sb.AppendLine("<table><thead><tr><th>Part</th><th>Kind</th><th>Voltage</th><th>Current</th><th>Power</th><th>SOA Status</th></tr></thead><tbody>");
+                foreach (var c in req.PowerAndSoa.Components)
+                {
+                    string status = c.Overstressed ? "<span class=\"fail\">OVERSTRESS</span>" : "<span class=\"pass\">OK</span>";
+                    sb.AppendLine($"<tr><td>{Html(c.Id)}</td><td>{Html(c.Kind)}</td><td>{FmtSi(c.VoltageV, "V")}</td><td>{FmtSi(c.CurrentA, "A")}</td><td>{FmtSi(c.PowerW, "W")}</td><td>{status}</td></tr>");
+                }
+                sb.AppendLine("</tbody></table>");
+            }
+        }
+
+        if (req.Fft is not null)
+        {
+            sb.AppendLine("<h2>FFT Spectral Distortion &amp; Noise</h2>");
+            sb.AppendLine($"<div class=\"card\">Signal: <b>{Html(req.Fft.Expression)}</b> ({Html(req.Fft.Window)} window, {req.Fft.FftSize} pts, f0={FmtSi(req.Fft.FundamentalHz, "Hz")})<br>");
+            sb.AppendLine($"THD: <b>{req.Fft.ThdPercent:F4}% ({req.Fft.ThdDb:F2} dB)</b> &bull; SNR: <b>{req.Fft.SnrDb:F2} dB</b> &bull; SINAD: <b>{req.Fft.SinadDb:F2} dB</b> &bull; SFDR: <b>{req.Fft.SfdrDb:F2} dB</b> &bull; ENOB: <b>{req.Fft.EnobBits:F2} bits</b></div>");
+        }
+
+        if (req.Tornado is { Count: > 0 })
+        {
+            sb.AppendLine("<h2>Monte Carlo Sensitivity Tornado (Share of Spread)</h2><div class=\"card\">");
+            int rowH = 26;
+            int svgH = 16 + req.Tornado.Count * rowH;
+            sb.AppendLine($"<svg viewBox=\"0 0 680 {svgH}\" width=\"100%\" style=\"max-width:680px;display:block\">");
+            for (int i = 0; i < req.Tornado.Count; ++i)
+            {
+                var t = req.Tornado[i];
+                int y = 8 + i * rowH;
+                double barW = Math.Clamp(t.VarianceSharePercent, 0.0, 100.0) * 3.8;
+                string fill = t.PearsonCorrelation >= 0 ? "#38bdf8" : "#f472b6";
+                sb.AppendLine(FormattableString.Invariant($"<text x=\"4\" y=\"{y + 15}\" fill=\"currentColor\" font-size=\"12\">{Html(t.ParameterName)}</text>"));
+                sb.AppendLine(FormattableString.Invariant($"<rect x=\"180\" y=\"{y + 3}\" width=\"{barW:F1}\" height=\"16\" rx=\"3\" fill=\"{fill}\"/>"));
+                sb.AppendLine(FormattableString.Invariant($"<text x=\"{188 + barW:F1}\" y=\"{y + 15}\" fill=\"currentColor\" font-size=\"11.5\">{t.VarianceSharePercent:F1}% (r={t.PearsonCorrelation:+0.00;-0.00})</text>"));
+            }
+            sb.AppendLine("</svg></div>");
+        }
+
+        if (req.OperatingPointVoltages is { Count: > 0 })
+        {
+            sb.AppendLine("<h2>DC Operating Point</h2><table><thead><tr><th>Signal</th><th>Value</th></tr></thead><tbody>");
+            foreach (var kv in req.OperatingPointVoltages.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                string unit = kv.Key.StartsWith("I(", StringComparison.OrdinalIgnoreCase) ? "A" : "V";
+                sb.AppendLine($"<tr><td>{Html(kv.Key)}</td><td>{FmtSi(kv.Value, unit)}</td></tr>");
+            }
+            sb.AppendLine("</tbody></table>");
+        }
+
+        if (req.Notes is { Count: > 0 })
+        {
+            sb.AppendLine("<h2>Convergence, Physical Audit &amp; Diagnostic Notes</h2><div class=\"card\"><ul>");
+            foreach (var note in req.Notes)
+            {
+                sb.AppendLine($"<li>{Html(note)}</li>");
+            }
+            sb.AppendLine("</ul></div>");
+        }
+
+        sb.AppendLine("</div></body></html>");
+        return sb.ToString();
+    }
+
+    private static string Html(string s) => WebUtility.HtmlEncode(s);
+
+    private static string FmtSi(double v, string unit)
+    {
+        if (!double.IsFinite(v)) return $"NaN {unit}";
+        double a = Math.Abs(v);
+        if (a < 1e-15) return $"0 {unit}";
+        if (a >= 1e9) return FormattableString.Invariant($"{v / 1e9:F3} G{unit}");
+        if (a >= 1e6) return FormattableString.Invariant($"{v / 1e6:F3} M{unit}");
+        if (a >= 1e3) return FormattableString.Invariant($"{v / 1e3:F3} k{unit}");
+        if (a >= 1.0) return FormattableString.Invariant($"{v:F4} {unit}");
+        if (a >= 1e-3) return FormattableString.Invariant($"{v * 1e3:F3} m{unit}");
+        if (a >= 1e-6) return FormattableString.Invariant($"{v * 1e6:F3} u{unit}");
+        if (a >= 1e-9) return FormattableString.Invariant($"{v * 1e9:F3} n{unit}");
+        return FormattableString.Invariant($"{v * 1e12:F3} p{unit}");
+    }
+}

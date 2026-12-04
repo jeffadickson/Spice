@@ -5,7 +5,18 @@ using System.Text;
 namespace Spice.Sdk;
 
 /// <summary>
-/// Single-sided FFT spectrum and distortion summary computed from a transient waveform trace.
+/// Single harmonic component identified in an FFT spectrum.
+/// </summary>
+public sealed record HarmonicPeak(
+    int Order,
+    double FrequencyHz,
+    double MagnitudeLinear,
+    double MagnitudeDb,
+    double RelativeDb);
+
+/// <summary>
+/// Single-sided FFT spectrum and full distortion/noise summary (THD, SNR, SINAD, SFDR, ENOB)
+/// computed from a transient waveform trace.
 /// </summary>
 public sealed record FftSpectrumResult(
     string DatasetId,
@@ -21,7 +32,13 @@ public sealed record FftSpectrumResult(
     double FundamentalPeak,
     double FundamentalDb,
     double ThdPercent,
-    double NoiseFloorDb);
+    double NoiseFloorDb,
+    double ThdDb = -200.0,
+    double SnrDb = 0.0,
+    double SinadDb = 0.0,
+    double SfdrDb = 0.0,
+    double EnobBits = 0.0,
+    HarmonicPeak[]? Harmonics = null);
 
 /// <summary>
 /// Folded eye diagram traces and eye-opening metrics for a transient waveform.
@@ -172,8 +189,32 @@ public static partial class WaveformSessionEngine
         double fundHz = freqs[fundBin];
         double fundDb = magDb[fundBin];
 
-        // THD% across harmonics 2..10 (local +/-1 bin peak around each integer multiple).
-        double harmPower = 0.0;
+        // Window main-lobe half-width (bins) so coherent/windowed power isn't leaked into noise/spurs.
+        int lobe = winKind switch
+        {
+            "rect" or "rectangular" => 0,
+            "blackman" or "flattop" or "blackmanharris" => 3,
+            _ => 2
+        };
+
+        var excludedFromNoise = new bool[bins];
+        excludedFromNoise[0] = true;
+        for (int b = 1; b <= Math.Min(bins - 1, lobe); ++b) excludedFromNoise[b] = true;
+
+        double sigPower = 0.0;
+        int fLo = Math.Max(1, fundBin - lobe);
+        int fHi = Math.Min(bins - 1, fundBin + lobe);
+        for (int b = fLo; b <= fHi; ++b)
+        {
+            sigPower += magLin[b] * magLin[b];
+            excludedFromNoise[b] = true;
+        }
+        if (sigPower <= 1e-30) sigPower = fundPeak * fundPeak;
+
+        // Harmonics 2..10 (peak and integrated lobe power).
+        var harmonics = new List<HarmonicPeak>(9);
+        double harmPowerPeak = 0.0;
+        double harmPowerLobe = 0.0;
         if (fundPeak > 1e-15 && fundBin >= 1)
         {
             for (int h = 2; h <= 10; ++h)
@@ -181,16 +222,70 @@ public static partial class WaveformSessionEngine
                 int center = fundBin * h;
                 if (center >= bins) break;
                 double peakH = 0.0;
+                int peakBin = center;
                 int lo = Math.Max(1, center - 1);
                 int hi = Math.Min(bins - 1, center + 1);
                 for (int b = lo; b <= hi; ++b)
                 {
-                    if (magLin[b] > peakH) peakH = magLin[b];
+                    if (magLin[b] > peakH)
+                    {
+                        peakH = magLin[b];
+                        peakBin = b;
+                    }
                 }
-                harmPower += peakH * peakH;
+                harmPowerPeak += peakH * peakH;
+
+                int hLo = Math.Max(1, peakBin - lobe);
+                int hHi = Math.Min(bins - 1, peakBin + lobe);
+                for (int b = hLo; b <= hHi; ++b)
+                {
+                    if (!excludedFromNoise[b])
+                    {
+                        harmPowerLobe += magLin[b] * magLin[b];
+                        excludedFromNoise[b] = true;
+                    }
+                }
+
+                double hDb = peakH > 1e-15 ? 20.0 * Math.Log10(peakH) : -300.0;
+                harmonics.Add(new HarmonicPeak(
+                    Order: h,
+                    FrequencyHz: freqs[peakBin],
+                    MagnitudeLinear: peakH,
+                    MagnitudeDb: hDb,
+                    RelativeDb: hDb - fundDb));
             }
         }
-        double thdPct = fundPeak > 1e-15 ? (Math.Sqrt(harmPower) / fundPeak) * 100.0 : 0.0;
+
+        // Noise power (all bins outside DC, fundamental lobe, and harmonic lobes) + highest spur for SFDR.
+        double noisePower = 0.0;
+        double maxSpur = 0.0;
+        for (int b = 1; b < bins; ++b)
+        {
+            if (b < fLo || b > fHi)
+            {
+                if (b > lobe && magLin[b] > maxSpur) maxSpur = magLin[b];
+            }
+            if (!excludedFromNoise[b])
+            {
+                noisePower += magLin[b] * magLin[b];
+            }
+        }
+
+        double thdPct = fundPeak > 1e-15 ? (Math.Sqrt(harmPowerPeak) / fundPeak) * 100.0 : 0.0;
+        double thdDb = (sigPower > 1e-30 && harmPowerLobe > 1e-30)
+            ? 10.0 * Math.Log10(harmPowerLobe / sigPower)
+            : (thdPct > 1e-12 ? 20.0 * Math.Log10(thdPct / 100.0) : -200.0);
+        double snrDb = (sigPower > 1e-30 && noisePower > 1e-30)
+            ? 10.0 * Math.Log10(sigPower / noisePower)
+            : (sigPower > 1e-30 ? 200.0 : 0.0);
+        double noiseAndDist = noisePower + harmPowerLobe;
+        double sinadDb = (sigPower > 1e-30 && noiseAndDist > 1e-30)
+            ? 10.0 * Math.Log10(sigPower / noiseAndDist)
+            : (sigPower > 1e-30 ? 200.0 : 0.0);
+        double sfdrDb = (fundPeak > 1e-15 && maxSpur > 1e-15)
+            ? 20.0 * Math.Log10(fundPeak / maxSpur)
+            : (fundPeak > 1e-15 ? 200.0 : 0.0);
+        double enobBits = Math.Max(0.0, (sinadDb - 1.76) / 6.02);
 
         // Median noise floor (dB) across non-DC bins.
         var sortedDb = new double[Math.Max(1, bins - 1)];
@@ -212,7 +307,13 @@ public static partial class WaveformSessionEngine
             fundPeak,
             fundDb,
             thdPct,
-            noiseFloorDb);
+            noiseFloorDb,
+            thdDb,
+            snrDb,
+            sinadDb,
+            sfdrDb,
+            enobBits,
+            harmonics.ToArray());
     }
 
     /// <summary>

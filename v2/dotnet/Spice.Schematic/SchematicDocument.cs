@@ -115,6 +115,14 @@ public sealed record SchematicSheet(
     double GridPitch = 20.0,
     string GridStyle = "lines");
 
+/// <summary>
+/// Safe Operating Area (SOA) electrical/thermal limits for a placed schematic part.
+/// </summary>
+public sealed record ComponentRatings(
+    double? MaxPowerW = null,
+    double? MaxVoltageV = null,
+    double? MaxCurrentA = null);
+
 public sealed record PlacedComponent(
     string InstanceId,
     string DeviceKindId,
@@ -127,7 +135,9 @@ public sealed record PlacedComponent(
     string? ModelName = null,
     string? LibraryPartId = null,
     string? DisplayValue = null,
-    string? ControlSourceId = null);
+    string? ControlSourceId = null,
+    string? BypassMode = null,
+    ComponentRatings? Ratings = null);
 
 /// <summary>
 /// Single orthogonal routed wire segment between (X1, Y1) and (X2, Y2) in schematic canvas units.

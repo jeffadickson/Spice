@@ -39,6 +39,9 @@ public static class Program
                 "schematic" => await RunSchematicAsync(args[1..]),
                 "library" => RunLibrary(args[1..]),
                 "campaign" => await RunCampaignAsync(args[1..]),
+                "mcp" => await RunMcpAsync(),
+                "import" => RunExternalImport(args[1..]),
+                "report" => await RunReportAsync(args[1..]),
                 _ => UnknownCommand(args[0])
             };
         }
@@ -64,6 +67,9 @@ public static class Program
               spice-app info
               spice-app bench-simd [--samples 65536] [--iters 200] [--json]
               spice-app serve [--port 5180]
+              spice-app mcp
+              spice-app import <file(.asc|.kicad_sch)> [--out out.spice.json] [--spice out.cir]
+              spice-app report <deck.cir|schematic.spice.json> [--out report.html]
               spice-app run <deck.cir> [--analysis op|dc|ac|tran|noise|hb|pss|sp]
                                        [--source V1] [--start 0] [--stop 1.2] [--step 0.1]
                                        [--f0 1e6] [--harmonics 7] [--out-p out]
@@ -83,6 +89,115 @@ public static class Program
               spice-app library [list]
               spice-app campaign [--preset rc-sweep]
             """);
+    }
+
+    private static async Task<int> RunMcpAsync()
+    {
+        using var mcp = new SpiceMcpServer();
+        await mcp.RunStdioAsync(Console.In, Console.Out);
+        return 0;
+    }
+
+    private static int RunExternalImport(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine("usage: spice-app import <file(.asc|.kicad_sch)> [--out out.spice.json] [--spice out.cir]");
+            return 2;
+        }
+        string inputPath = args[0];
+        string? outJson = null;
+        string? outSpice = null;
+        for (int i = 1; i < args.Length; ++i)
+        {
+            if (args[i] == "--out" && i + 1 < args.Length) outJson = args[++i];
+            else if (args[i] == "--spice" && i + 1 < args.Length) outSpice = args[++i];
+        }
+        var res = ExternalSchematicImporters.ImportAuto(inputPath, File.ReadAllText(inputPath));
+        if (!string.IsNullOrWhiteSpace(outJson))
+        {
+            File.WriteAllText(outJson, SchematicCompiler.SerializeJson(res.Document));
+        }
+        if (!string.IsNullOrWhiteSpace(outSpice))
+        {
+            File.WriteAllText(outSpice, SchematicCompiler.ExportSpiceNetlist(res.Document));
+        }
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            res.SourceFormat,
+            name = res.Document.Name,
+            res.MappedComponentCount,
+            res.NetCount,
+            res.DirectiveCount,
+            res.UnmappedSymbols,
+            res.Warnings
+        }, JsonOpts));
+        return 0;
+    }
+
+    private static async Task<int> RunReportAsync(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Console.Error.WriteLine("usage: spice-app report <deck.cir|schematic.spice.json> [--out report.html]");
+            return 2;
+        }
+        string inputPath = args[0];
+        string? outHtml = null;
+        for (int i = 1; i < args.Length; ++i)
+        {
+            if (args[i] == "--out" && i + 1 < args.Length) outHtml = args[++i];
+        }
+        string raw = File.ReadAllText(inputPath);
+        string netlist = Path.GetExtension(inputPath).Equals(".json", StringComparison.OrdinalIgnoreCase)
+            ? SchematicCompiler.ExportSpiceNetlist(SchematicCompiler.DeserializeJson(raw))
+            : raw;
+
+        using var backend = new NativeCppBackend(enableAudits: false);
+        var op = await backend.RunSpiceDeckAsync("report_op", netlist, AnalysisKind.OperatingPoint);
+        var opMap = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (op.RealData is not null)
+        {
+            foreach (var kv in op.RealData.SignalValues)
+            {
+                if (kv.Value.Count > 0) opMap[kv.Key] = kv.Value[0];
+            }
+        }
+        using var live = backend.CreateLiveSession(netlist);
+        using var ldoc = JsonDocument.Parse(live.GetPowerLedgerJson());
+        var lroot = ldoc.RootElement;
+        var items = lroot.GetProperty("components").EnumerateArray().Select(el => (
+            el.GetProperty("id").GetString() ?? "",
+            el.GetProperty("kind").GetString() ?? "",
+            el.GetProperty("voltageV").GetDouble(),
+            el.GetProperty("currentA").GetDouble(),
+            el.GetProperty("powerW").GetDouble(),
+            (double?)null, (double?)null, (double?)null)).ToList();
+        var soa = EngineeringAnalytics.EvaluateSoa(
+            lroot.GetProperty("totalSourcedW").GetDouble(),
+            lroot.GetProperty("totalDissipatedW").GetDouble(),
+            lroot.GetProperty("netReactiveW").GetDouble(),
+            lroot.GetProperty("balanceErrorW").GetDouble(),
+            lroot.GetProperty("efficiencyPct").GetDouble(),
+            items);
+        var auto = backend.RecommendAutoTimestep(netlist);
+        var html = EngineeringAnalytics.GenerateEngineeringReportHtml(new EngineeringReportRequest(
+            CircuitName: Path.GetFileNameWithoutExtension(inputPath),
+            Summary: $"Auto-timestep advisory: {auto.Reason}",
+            OperatingPointVoltages: opMap,
+            PowerAndSoa: soa,
+            Notes: [auto.Reason]));
+
+        if (!string.IsNullOrWhiteSpace(outHtml))
+        {
+            File.WriteAllText(outHtml, html);
+            Console.WriteLine($"Wrote engineering report ({html.Length} bytes) to {outHtml}");
+        }
+        else
+        {
+            Console.WriteLine(html);
+        }
+        return 0;
     }
 
     private static async Task<int> RunServeAsync(string[] args)

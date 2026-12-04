@@ -1401,8 +1401,47 @@ public static class SchematicCompiler
                 ? customPart.Pins.Select(p => p.Name).ToList()
                 : null;
 
+            var resolvedId = ResolveInstanceId(document, sheet, comp);
+            var bypass = comp.BypassMode?.Trim().ToLowerInvariant();
+            if (bypass == "open")
+            {
+                // Replace bypassed-open part with a 1 TOhm gigaresistor between its first two distinct pins
+                // so any otherwise-isolated node stays numerically nonsingular while conducting < 1 pA.
+                var pair = ResolvePrimaryBypassPinPair(conns);
+                if (pair is not null)
+                {
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"R__open_{resolvedId}",
+                        KindId: "spice.resistor",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal)
+                        {
+                            ["p"] = pair.Value.NetA,
+                            ["n"] = pair.Value.NetB
+                        },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = 1e12 }));
+                }
+                continue;
+            }
+            if (bypass == "short")
+            {
+                var pair = ResolvePrimaryBypassPinPair(conns);
+                if (pair is not null)
+                {
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"R__short_{resolvedId}",
+                        KindId: "spice.resistor",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal)
+                        {
+                            ["p"] = pair.Value.NetA,
+                            ["n"] = pair.Value.NetB
+                        },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = 1e-6 }));
+                }
+                continue;
+            }
+
             devices.Add(new DeviceInstanceIr(
-                Id: ResolveInstanceId(document, sheet, comp),
+                Id: resolvedId,
                 KindId: comp.DeviceKindId,
                 PinConnections: conns,
                 Parameters: new Dictionary<string, double>(comp.Parameters, StringComparer.Ordinal),
@@ -1410,6 +1449,16 @@ public static class SchematicCompiler
                 PinOrder: pinOrder,
                 ControlSourceId: comp.ControlSourceId));
         }
+    }
+
+    private static (string NetA, string NetB)? ResolvePrimaryBypassPinPair(IReadOnlyDictionary<string, string> conns)
+    {
+        if (conns.TryGetValue("p", out var p) && conns.TryGetValue("n", out var n)) return (p, n);
+        if (conns.TryGetValue("d", out var d) && conns.TryGetValue("s", out var s)) return (d, s);
+        if (conns.TryGetValue("c", out var c) && conns.TryGetValue("e", out var e)) return (c, e);
+        if (conns.TryGetValue("in", out var inp) && conns.TryGetValue("out", out var outp)) return (inp, outp);
+        var vals = conns.Values.ToList();
+        return vals.Count >= 2 ? (vals[0], vals[1]) : null;
     }
 
     private static string EscapeXml(string s) =>

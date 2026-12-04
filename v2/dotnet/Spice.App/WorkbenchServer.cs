@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -34,6 +35,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
     private readonly ComponentLibraryStore _library;
     private readonly WaveformDatasetStore _waveforms = new(capacity: 24);
     private readonly WaveformStreamHub _streams = new(capacity: 16);
+    private readonly ConcurrentDictionary<string, NativeLiveSession> _liveSessions = new(StringComparer.Ordinal);
     private readonly HttpListener _listener;
     private readonly CancellationTokenSource _cts = new();
     private Task? _loopTask;
@@ -78,6 +80,11 @@ public sealed class WorkbenchServer : IAsyncDisposable
         {
             try { await _loopTask; } catch (OperationCanceledException) { } catch (HttpListenerException) { }
         }
+        foreach (var kv in _liveSessions)
+        {
+            kv.Value.Dispose();
+        }
+        _liveSessions.Clear();
         if (_ownsBackend)
         {
             _backend.Dispose();
@@ -981,7 +988,20 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     fundamental_peak = FiniteOrNull(fft.FundamentalPeak),
                     fundamental_db = FiniteOrNull(fft.FundamentalDb),
                     thd_percent = FiniteOrNull(fft.ThdPercent),
-                    noise_floor_db = FiniteOrNull(fft.NoiseFloorDb)
+                    thd_db = FiniteOrNull(fft.ThdDb),
+                    snr_db = FiniteOrNull(fft.SnrDb),
+                    sinad_db = FiniteOrNull(fft.SinadDb),
+                    sfdr_db = FiniteOrNull(fft.SfdrDb),
+                    enob_bits = FiniteOrNull(fft.EnobBits),
+                    noise_floor_db = FiniteOrNull(fft.NoiseFloorDb),
+                    harmonics = fft.Harmonics?.Select(h => new
+                    {
+                        order = h.Order,
+                        frequency_hz = FiniteOrNull(h.FrequencyHz),
+                        magnitude_linear = FiniteOrNull(h.MagnitudeLinear),
+                        magnitude_db = FiniteOrNull(h.MagnitudeDb),
+                        relative_db = FiniteOrNull(h.RelativeDb)
+                    }).ToArray()
                 });
                 return;
             }
@@ -1428,6 +1448,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 var req = await ReadJsonAsync<CampaignHistogramRequest>(ctx.Request);
                 double[] samples;
                 string metricName = req?.MetricName ?? "v(out)";
+                IReadOnlyList<TornadoSensitivityEntry>? tornado = null;
                 if (req?.Samples is { Length: > 0 } provided)
                 {
                     samples = provided;
@@ -1461,10 +1482,29 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         _backend,
                         maxDegreeOfParallelism: 4,
                         cancellationToken: ct);
-                    samples = results
-                        .Select(r => r.RealData?.SignalValues.TryGetValue("v(out)", out var v) == true ? v[0] : double.NaN)
-                        .Where(double.IsFinite)
-                        .ToArray();
+                    var validR1 = new List<double>(trials);
+                    var validR2 = new List<double>(trials);
+                    var validY = new List<double>(trials);
+                    for (int i = 0; i < results.Count; ++i)
+                    {
+                        if (results[i].RealData?.SignalValues.TryGetValue("v(out)", out var v) == true && double.IsFinite(v[0]))
+                        {
+                            validR1.Add(pairs[i].R1);
+                            validR2.Add(pairs[i].R2);
+                            validY.Add(v[0]);
+                        }
+                    }
+                    samples = validY.ToArray();
+                    if (samples.Length >= 3)
+                    {
+                        tornado = EngineeringAnalytics.ComputeSensitivityTornado(
+                            new Dictionary<string, double[]>
+                            {
+                                ["R1 (Ohms)"] = validR1.ToArray(),
+                                ["R2 (Ohms)"] = validR2.ToArray()
+                            },
+                            samples);
+                    }
                 }
 
                 var dist = WaveformSessionEngine.ComputeDistributionHistogram(
@@ -1486,7 +1526,15 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     cp = FiniteOrNull(dist.Cp),
                     cpk = FiniteOrNull(dist.Cpk),
                     bin_edges = dist.BinEdges,
-                    bin_counts = dist.BinCounts
+                    bin_counts = dist.BinCounts,
+                    tornado = tornado?.Select(t => new
+                    {
+                        parameter = t.ParameterName,
+                        correlation = t.PearsonCorrelation,
+                        variance_share_pct = t.VarianceSharePercent,
+                        metric_low = t.MetricAtLowParam,
+                        metric_high = t.MetricAtHighParam
+                    }).ToArray()
                 });
                 return;
             }
@@ -1588,6 +1636,218 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     v_out = r.RealData?.SignalValues.TryGetValue("v(out)", out var v) == true ? v[0] : double.NaN
                 }).ToArray();
                 await WriteJsonAsync(ctx.Response, 200, new { runs = opRuns });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/auto-timestep")
+            {
+                var req = await ReadJsonAsync<AutoTimestepRequest>(ctx.Request);
+                string netlist = !string.IsNullOrWhiteSpace(req?.Netlist)
+                    ? req.Netlist
+                    : (req?.Document is not null
+                        ? SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.Transient, library: _library)
+                        : throw new ArgumentException("missing netlist or document"));
+                var advice = _backend.RecommendAutoTimestep(netlist);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    step_s = advice.StepS,
+                    stop_s = advice.StopS,
+                    fastest_feature_s = advice.FastestFeatureS,
+                    symmetric_oscillator_hint = advice.SymmetricOscillatorHint,
+                    reason = advice.Reason
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/import-external")
+            {
+                var req = await ReadJsonAsync<ExternalImportRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.Content))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing content" });
+                    return;
+                }
+                var imported = ExternalSchematicImporters.ImportAuto(req.FileName ?? "import.asc", req.Content);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    source_format = imported.SourceFormat,
+                    document = imported.Document,
+                    mapped_component_count = imported.MappedComponentCount,
+                    net_count = imported.NetCount,
+                    directive_count = imported.DirectiveCount,
+                    unmapped_symbols = imported.UnmappedSymbols,
+                    warnings = imported.Warnings,
+                    svg = SchematicCompiler.ExportSvg(imported.Document, library: _library)
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/power-soa")
+            {
+                var req = await ReadJsonAsync<PowerSoaRequest>(ctx.Request);
+                string netlist = !string.IsNullOrWhiteSpace(req?.Netlist)
+                    ? req.Netlist
+                    : (req?.Document is not null
+                        ? SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.OperatingPoint, library: _library)
+                        : throw new ArgumentException("missing netlist or document"));
+                using var session = _backend.CreateLiveSession(netlist);
+                var report = ParsePowerAndSoa(session.GetPowerLedgerJson(), req?.Document);
+                await WriteJsonAsync(ctx.Response, 200, report);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/live/start")
+            {
+                var req = await ReadJsonAsync<LiveStartRequest>(ctx.Request);
+                string netlist = !string.IsNullOrWhiteSpace(req?.Netlist)
+                    ? req.Netlist
+                    : (req?.Document is not null
+                        ? SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.Transient, library: _library)
+                        : throw new ArgumentException("missing netlist or document"));
+                string sid = $"live_{Guid.NewGuid():N}"[..16];
+                var live = _backend.CreateLiveSession(netlist, method: req?.Method ?? 1, startup: req?.Startup ?? 0);
+                _liveSessions[sid] = live;
+                var powerSoa = ParsePowerAndSoa(live.GetPowerLedgerJson(), req?.Document);
+                var auto = _backend.RecommendAutoTimestep(netlist);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    session_id = sid,
+                    recommended_step_s = auto.StepS,
+                    recommended_stop_s = auto.StopS,
+                    reason = auto.Reason,
+                    power_soa = powerSoa
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/live/step")
+            {
+                var req = await ReadJsonAsync<LiveStepRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.SessionId) || !_liveSessions.TryGetValue(req.SessionId, out var live))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = "live session not found" });
+                    return;
+                }
+                double dt = req.DtS is > 0 ? req.DtS.Value : 1e-5;
+                int steps = Math.Clamp(req.Steps ?? 16, 1, 2000);
+                var manifest = live.Step(dt, steps, req.SessionId);
+                var ds = _waveforms.Store(manifest);
+                var powerSoa = ParsePowerAndSoa(live.GetPowerLedgerJson(), req.Document);
+                var latest = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in ds.Series)
+                {
+                    if (kv.Value.Length > 0) latest[kv.Key] = kv.Value[^1];
+                }
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    session_id = req.SessionId,
+                    dataset_id = ds.DatasetId,
+                    axis = ds.Axis,
+                    series = ds.Series,
+                    latest_signals = latest,
+                    current_time_s = ds.Axis.Length > 0 ? ds.Axis[^1] : 0.0,
+                    power_soa = powerSoa
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/live/edit")
+            {
+                var req = await ReadJsonAsync<LiveEditRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.SessionId) || !_liveSessions.TryGetValue(req.SessionId, out var live))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = "live session not found" });
+                    return;
+                }
+                string netlist = !string.IsNullOrWhiteSpace(req.Netlist)
+                    ? req.Netlist
+                    : (req.Document is not null
+                        ? SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.Transient, library: _library)
+                        : throw new ArgumentException("missing netlist or document"));
+                var swap = live.UpdateNetlist(netlist);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    session_id = req.SessionId,
+                    preserved_nodes = swap.PreservedNodes,
+                    preserved_branches = swap.PreservedBranches
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/live/stop")
+            {
+                var req = await ReadJsonAsync<LiveStopRequest>(ctx.Request);
+                bool removed = false;
+                if (!string.IsNullOrWhiteSpace(req?.SessionId) && _liveSessions.TryRemove(req.SessionId, out var live))
+                {
+                    live.Dispose();
+                    removed = true;
+                }
+                await WriteJsonAsync(ctx.Response, 200, new { stopped = removed });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/report/html")
+            {
+                var req = await ReadJsonAsync<HtmlReportRequest>(ctx.Request);
+                string name = req?.CircuitName ?? req?.Document?.Name ?? "Spice V2 Circuit";
+                string? netlist = !string.IsNullOrWhiteSpace(req?.Netlist)
+                    ? req.Netlist
+                    : (req?.Document is not null
+                        ? SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.OperatingPoint, library: _library)
+                        : null);
+
+                Dictionary<string, double>? opMap = req?.OperatingPointVoltages;
+                PowerAndSoaReport? powerSoa = null;
+                var notes = new List<string>();
+                if (req?.Notes is not null) notes.AddRange(req.Notes);
+
+                if (!string.IsNullOrWhiteSpace(netlist))
+                {
+                    if (opMap is null)
+                    {
+                        var opRes = await _backend.RunSpiceDeckAsync("report_op", netlist, AnalysisKind.OperatingPoint, cancellationToken: ct);
+                        opMap = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                        if (opRes.RealData is not null)
+                        {
+                            foreach (var kv in opRes.RealData.SignalValues)
+                            {
+                                if (kv.Value.Count > 0) opMap[kv.Key] = kv.Value[0];
+                            }
+                        }
+                    }
+                    using var live = _backend.CreateLiveSession(netlist);
+                    powerSoa = ParsePowerAndSoa(live.GetPowerLedgerJson(), req?.Document);
+                    var auto = _backend.RecommendAutoTimestep(netlist);
+                    notes.Add(auto.Reason);
+                }
+
+                FftSpectrumResult? fft = null;
+                if (!string.IsNullOrWhiteSpace(req?.DatasetId) && _waveforms.TryGet(req.DatasetId, out var ds) &&
+                    !string.IsNullOrWhiteSpace(req.FftSignal))
+                {
+                    fft = WaveformSessionEngine.ComputeFftSpectrum(ds, req.FftSignal, req.FftWindow ?? "hann");
+                }
+
+                string html = EngineeringAnalytics.GenerateEngineeringReportHtml(new EngineeringReportRequest(
+                    CircuitName: name,
+                    Summary: req?.Summary,
+                    OperatingPointVoltages: opMap,
+                    PowerAndSoa: powerSoa,
+                    Measurements: req?.Measurements,
+                    Fft: fft,
+                    Tornado: req?.Tornado,
+                    MonteCarloYieldPct: req?.MonteCarloYieldPct,
+                    MonteCarloCp: req?.MonteCarloCp,
+                    MonteCarloCpk: req?.MonteCarloCpk,
+                    Notes: notes));
+
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    circuit_name = name,
+                    bytes = html.Length,
+                    html
+                });
                 return;
             }
 
@@ -1960,4 +2220,85 @@ public sealed class WorkbenchServer : IAsyncDisposable
         SchematicDocument? Document,
         string? ActiveSheetId = null,
         string? GridStyle = null);
+
+    private sealed record AutoTimestepRequest(
+        SchematicDocument? Document = null,
+        string? Netlist = null);
+
+    private sealed record ExternalImportRequest(
+        string? FileName = null,
+        string? Content = null);
+
+    private sealed record PowerSoaRequest(
+        SchematicDocument? Document = null,
+        string? Netlist = null);
+
+    private sealed record LiveStartRequest(
+        SchematicDocument? Document = null,
+        string? Netlist = null,
+        int? Method = null,
+        int? Startup = null);
+
+    private sealed record LiveStepRequest(
+        string? SessionId = null,
+        double? DtS = null,
+        int? Steps = null,
+        SchematicDocument? Document = null);
+
+    private sealed record LiveEditRequest(
+        string? SessionId = null,
+        SchematicDocument? Document = null,
+        string? Netlist = null);
+
+    private sealed record LiveStopRequest(string? SessionId = null);
+
+    private sealed record HtmlReportRequest(
+        string? CircuitName = null,
+        string? Summary = null,
+        SchematicDocument? Document = null,
+        string? Netlist = null,
+        string? DatasetId = null,
+        string? FftSignal = null,
+        string? FftWindow = null,
+        Dictionary<string, double>? OperatingPointVoltages = null,
+        List<SpecCheckEntry>? Measurements = null,
+        List<TornadoSensitivityEntry>? Tornado = null,
+        double? MonteCarloYieldPct = null,
+        double? MonteCarloCp = null,
+        double? MonteCarloCpk = null,
+        List<string>? Notes = null);
+
+    private static PowerAndSoaReport ParsePowerAndSoa(string ledgerJson, SchematicDocument? doc)
+    {
+        using var jdoc = JsonDocument.Parse(ledgerJson);
+        var root = jdoc.RootElement;
+        double sourced = root.GetProperty("totalSourcedW").GetDouble();
+        double diss = root.GetProperty("totalDissipatedW").GetDouble();
+        double react = root.GetProperty("netReactiveW").GetDouble();
+        double bal = root.GetProperty("balanceErrorW").GetDouble();
+        double eff = root.GetProperty("efficiencyPct").GetDouble();
+
+        var ratingsMap = new Dictionary<string, ComponentRatings>(StringComparer.OrdinalIgnoreCase);
+        if (doc is not null)
+        {
+            foreach (var c in doc.RootSheet.Components)
+            {
+                if (c.Ratings is not null) ratingsMap[c.InstanceId] = c.Ratings;
+            }
+        }
+
+        var items = new List<(string, string, double, double, double, double?, double?, double?)>();
+        foreach (var el in root.GetProperty("components").EnumerateArray())
+        {
+            string id = el.GetProperty("id").GetString() ?? "";
+            string kind = el.GetProperty("kind").GetString() ?? "";
+            double v = el.GetProperty("voltageV").GetDouble();
+            double i = el.GetProperty("currentA").GetDouble();
+            double p = el.GetProperty("powerW").GetDouble();
+            ratingsMap.TryGetValue(id, out var rat);
+            items.Add((id, kind, v, i, p, rat?.MaxPowerW, rat?.MaxVoltageV, rat?.MaxCurrentA));
+        }
+
+        return EngineeringAnalytics.EvaluateSoa(sourced, diss, react, bal, eff, items);
+    }
 }

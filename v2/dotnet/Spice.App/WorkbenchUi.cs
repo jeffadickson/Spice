@@ -363,6 +363,8 @@ public static class WorkbenchUi
           <button id="btn-open-schem" class="icon-btn" title="Open saved .spice.json file">Open</button>
           <input id="file-open-schem" type="file" accept=".json,.spice.json" style="display:none" />
           <button id="btn-import-spice" class="icon-btn" title="Import legacy SPICE deck onto schematic">Import SPICE</button>
+          <button id="btn-import-ext" class="icon-btn" title="Import LTspice (.asc) or KiCad (.kicad_sch) schematic">Import .asc/.kicad</button>
+          <input id="file-import-ext" type="file" accept=".asc,.kicad_sch" style="display:none" />
           <button id="btn-import-spicenet" class="icon-btn primary" title="Import hierarchical .spicenet, polyglot .spice.svg, or VeloSim JSON (auto-layout)">Import .spicenet</button>
         </div>
 
@@ -371,6 +373,7 @@ public static class WorkbenchUi
           <button id="btn-redo" class="icon-btn" title="Redo (Ctrl+Y)">Redo</button>
           <button id="btn-rotate" class="icon-btn" title="Rotate selected 90° (Ctrl+R)">Rot 90°</button>
           <button id="btn-mirror" class="icon-btn" title="Mirror horizontal (Ctrl+M)">Mirror</button>
+          <button id="btn-bypass" class="icon-btn" title="Cycle Bypass Mode: Normal / Open / Short without deleting wires (Ctrl+Shift+D)">Bypass</button>
           <button id="btn-align-x" class="icon-btn" title="Align all components horizontally">Align Y</button>
           <button id="btn-snap-all" class="icon-btn" title="Snap all components to grid">Snap</button>
           <button id="btn-delete" class="icon-btn danger" title="Delete selected component (Del)">Del</button>
@@ -397,6 +400,7 @@ public static class WorkbenchUi
             <option value="40">40px</option>
           </select>
           <label class="chk"><input id="chk-op" type="checkbox" checked /> DC V/I</label>
+          <label class="chk" title="Color wires by voltage and animate current-flow dashes"><input id="chk-live-look" type="checkbox" checked /> Live Look</label>
         </div>
 
         <div class="rib-group">
@@ -406,9 +410,15 @@ public static class WorkbenchUi
             <option value="dc">DC Sweep + DC OP</option>
             <option value="op">DC Operating Point</option>
           </select>
-          <button id="schem-run" class="icon-btn sim-btn" title="Run native C++20 simulation (F5)">&#9654; Simulate</button>
+          <button id="schem-run" class="icon-btn sim-btn" title="Run native C++26 simulation (F5)">&#9654; Simulate</button>
+          <button id="btn-live-run" class="icon-btn primary" title="Start/Pause state-preserving C++26 Live Simulation (hot-swaps edits without resetting C/L)">&#9889; Live Run</button>
+          <button id="btn-power-flow" class="icon-btn" title="Toggle Energy / Power Flow &amp; SOA Overstress Ledger (Alt+E)">Power Flow</button>
+          <button id="btn-auto-step" class="icon-btn" title="Auto-select transient timestep from source edges and RC/LC time constants">Auto Step</button>
+          <button id="btn-html-report" class="icon-btn" title="Generate one-click standalone HTML Engineering Report">HTML Report</button>
+          <button id="btn-calculators" class="icon-btn" title="Open 17 Interactive Engineering Calculators">Calculators</button>
         </div>
       </div>
+      <div id="power-flow-banner" style="display:none;padding:6px 12px;background:rgba(15,23,42,0.92);border-bottom:1px solid var(--border);font-size:11.5px;display:none;gap:14px;align-items:center;flex-wrap:wrap"></div>
 
       <div class="studio-grid">
         <!-- LEFT DOCK: COMPONENT SHELF & NAVIGATOR -->
@@ -507,13 +517,27 @@ public static class WorkbenchUi
                   <button id="btn-schem-fst" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export compressed FST waveform (Surfer/GTKWave)">FST</button>
                   <button id="btn-schem-vcd" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export IEEE 1364 VCD waveform">VCD</button>
                   <button id="btn-csv-wave" class="icon-btn" style="padding:2px 6px;font-size:10.5px">CSV</button>
+                  <select id="sel-wave-digits" class="icon-btn" style="padding:2px 4px;font-size:10.5px" title="Significant digits for axis &amp; cursor readouts (auto switches to Base+Offset on zoomed ripple)">
+                    <option value="auto" selected>Digits: Auto</option>
+                    <option value="3">3 sig figs</option>
+                    <option value="4">4 sig figs</option>
+                    <option value="5">5 sig figs</option>
+                    <option value="6">6 sig figs</option>
+                    <option value="7">7 sig figs</option>
+                    <option value="8">8 sig figs</option>
+                    <option value="9">9 sig figs</option>
+                  </select>
                 </div>
               </div>
               <div class="wv-math-bar">
                 <input id="schem-math-input" placeholder="Trace math: v(in)-v(out), d(v(out)), db(v(out)), v(out)*i(v1)" />
                 <button id="btn-schem-math" class="icon-btn primary" style="padding:3px 8px;font-size:10.5px">Add</button>
+                <input id="inp-sig-filter" placeholder="Filter signals (V/I)..." style="max-width:150px" title="Filter All Signals list; hover chips to highlight nets on schematic" />
               </div>
-              <div class="chips" id="schem-signals"></div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <div class="chips" id="schem-signals" style="flex:1"></div>
+                <span id="schem-notes-chip" class="chip" style="display:none;background:rgba(245,158,11,0.16);border-color:#f59e0b;color:#fde68a;cursor:pointer" title="Simulation, convergence, auto-step, and SOA notes">Notes</span>
+              </div>
               <div id="schem-bode-strip" class="wv-bode-strip"></div>
               <div id="schem-panes" class="wv-panes">
                 <div class="wv-pane-wrap">
@@ -3195,7 +3219,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             const f = this.fftData;
             const pill = document.createElement('span');
             pill.className = 'wv-bode-pill';
-            pill.textContent = `FFT(${f.expression}): f0=${fmtSiAxis(f.fundamental_hz, 'Hz')} · Peak=${f.fundamental_db != null ? f.fundamental_db.toFixed(1) + ' dB' : '—'} · THD=${f.thd_percent != null ? f.thd_percent.toFixed(2) + '%' : '—'} · Floor=${f.noise_floor_db != null ? f.noise_floor_db.toFixed(1) + ' dB' : '—'}`;
+            pill.textContent = `FFT(${f.expression}): f0=${fmtSiAxis(f.fundamental_hz, 'Hz')} · Peak=${f.fundamental_db != null ? f.fundamental_db.toFixed(1) + ' dB' : '—'} · THD=${f.thd_percent != null ? f.thd_percent.toFixed(2) + '%' : '—'} (${f.thd_db != null ? f.thd_db.toFixed(1) + ' dB' : '—'}) · SNR=${f.snr_db != null ? f.snr_db.toFixed(1) + ' dB' : '—'} · SINAD=${f.sinad_db != null ? f.sinad_db.toFixed(1) + ' dB' : '—'} · SFDR=${f.sfdr_db != null ? f.sfdr_db.toFixed(1) + ' dB' : '—'} · ENOB=${f.enob_bits != null ? f.enob_bits.toFixed(2) + 'b' : '—'}`;
             this.bodeEl.appendChild(pill);
           }
           if (this.eyeMode && this.eyeData) {
@@ -4789,6 +4813,15 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         tr.innerHTML = `<td>MC</td><td>${k}</td><td class="ok">Succeeded</td><td>${v}</td>`;
         tb.appendChild(tr);
       });
+      if (Array.isArray(dist.tornado) && dist.tornado.length > 0) {
+        dist.tornado.forEach((t) => {
+          const pct = Math.max(0, Math.min(100, t.variance_share_pct || 0));
+          const col = (t.correlation || 0) >= 0 ? '#38bdf8' : '#f472b6';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>Tornado</td><td>${t.parameter}</td><td class="ok">r=${(t.correlation || 0).toFixed(2)}</td><td><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:8px;background:rgba(148,163,184,0.2);border-radius:4px;overflow:hidden"><div style="width:${pct.toFixed(1)}%;height:100%;background:${col}"></div></div><span>${pct.toFixed(1)}%</span></div></td>`;
+          tb.appendChild(tr);
+        });
+      }
       drawHistogramPlot(document.getElementById('camp-canvas'), dist);
     }
 
@@ -5022,6 +5055,352 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       await runDeckSim();
       await runCampaign();
     }
+
+    // ---- INTERACTIVE LIVE SIMULATION, LIVE LOOK, POWER FLOW, BYPASS, IMPORTER, REPORT & 17 CALCULATORS ----
+    const liveCtrl = {
+      sessionId: null,
+      running: false,
+      timer: null,
+      dtS: 1e-5,
+      dashOffset: 0,
+      lastPowerSoa: null,
+      notes: []
+    };
+
+    function voltageToLiveColor(v) {
+      if (!Number.isFinite(v)) return '#94a3b8';
+      const av = Math.abs(v);
+      if (av < 1e-3) return '#94a3b8';
+      const t = Math.max(0, Math.min(1, (Math.log10(av) + 3) / 6)); // 1mV..1kV log scale
+      if (v > 0) {
+        if (t < 0.35) return '#fde047';      // pale yellow (mV)
+        if (t < 0.72) return '#4ade80';      // lime -> green (1V..48V)
+        return '#38bdf8';                    // teal -> blue (50V..1kV)
+      }
+      return t < 0.5 ? '#f87171' : '#c084fc'; // red -> purple (negative)
+    }
+
+    function applyLiveLookOverlay(latestSignals, powerSoa) {
+      const liveLook = document.getElementById('chk-live-look')?.checked;
+      const svg = document.querySelector('#schem-stage svg');
+      if (!svg || !liveLook) return;
+      liveCtrl.dashOffset = (liveCtrl.dashOffset + 4) % 40;
+      svg.querySelectorAll('[data-net]').forEach((el) => {
+        const net = el.getAttribute('data-net');
+        if (!net) return;
+        const key = Object.keys(latestSignals || {}).find((k) => k.toLowerCase() === `v(${net.toLowerCase()})`);
+        if (key != null) {
+          const v = latestSignals[key];
+          const col = voltageToLiveColor(v);
+          el.style.stroke = col;
+          if (Math.abs(v) > 1e-3 && liveCtrl.running) {
+            el.style.strokeDasharray = '6 6';
+            el.style.strokeDashoffset = `${-liveCtrl.dashOffset}`;
+          } else {
+            el.style.strokeDasharray = '';
+          }
+        }
+      });
+      if (powerSoa && Array.isArray(powerSoa.components)) {
+        const overIds = new Set(powerSoa.components.filter((c) => c.overstressed).map((c) => c.id.toLowerCase()));
+        svg.querySelectorAll('[data-instance]').forEach((g) => {
+          const inst = (g.getAttribute('data-instance') || '').toLowerCase();
+          g.style.filter = overIds.has(inst) ? 'drop-shadow(0 0 6px #ef4444)' : '';
+        });
+      }
+    }
+
+    function updateNotesChip(notes) {
+      liveCtrl.notes = (notes || []).filter(Boolean);
+      const chip = document.getElementById('schem-notes-chip');
+      if (!chip) return;
+      if (liveCtrl.notes.length === 0) {
+        chip.style.display = 'none';
+        return;
+      }
+      chip.style.display = 'inline-flex';
+      chip.textContent = `Notes (${liveCtrl.notes.length})`;
+      chip.title = liveCtrl.notes.join('\n');
+    }
+
+    function renderPowerFlowBanner(ps) {
+      liveCtrl.lastPowerSoa = ps;
+      const bar = document.getElementById('power-flow-banner');
+      if (!bar || !ps) return;
+      const soaCount = (ps.diagnostics || []).length;
+      const soaBadge = soaCount > 0
+        ? `<span style="color:#f87171;font-weight:700">SOA Warnings: ${soaCount}</span>`
+        : `<span style="color:#4ade80;font-weight:700">SOA OK</span>`;
+      bar.innerHTML =
+        `<b>Power Flow:</b>` +
+        `<span>Sourced: <b>${fmtSiAxis(ps.totalSourcedW || 0, 'W')}</b></span>` +
+        `<span>Dissipated: <b>${fmtSiAxis(ps.totalDissipatedW || 0, 'W')}</b></span>` +
+        `<span>Reactive: <b>${fmtSiAxis(ps.netReactiveW || 0, 'W')}</b></span>` +
+        `<span>Balance Err: <b>${fmtSiAxis(ps.balanceErrorW || 0, 'W')}</b></span>` +
+        `<span>Efficiency: <b>${(ps.efficiencyPct || 0).toFixed(1)}%</b></span>` +
+        soaBadge;
+      if (soaCount > 0) {
+        updateNotesChip([...liveCtrl.notes.filter((n) => !n.startsWith('SOA:')), ...ps.diagnostics.map((d) => `SOA: ${d.message}`)]);
+      }
+    }
+
+    async function toggleLiveRun() {
+      const btn = document.getElementById('btn-live-run');
+      if (liveCtrl.running) {
+        liveCtrl.running = false;
+        if (liveCtrl.timer) clearInterval(liveCtrl.timer);
+        liveCtrl.timer = null;
+        if (liveCtrl.sessionId) {
+          fetch('/api/live/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: liveCtrl.sessionId }) }).catch(() => {});
+          liveCtrl.sessionId = null;
+        }
+        if (btn) btn.textContent = '\u26A1 Live Run';
+        return;
+      }
+      try {
+        const resp = await fetch('/api/live/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ document: currentSchem })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'Failed to start live session');
+        liveCtrl.sessionId = data.session_id;
+        liveCtrl.dtS = data.recommended_step_s || 1e-5;
+        liveCtrl.running = true;
+        if (btn) btn.textContent = '\u23F8 Pause Live';
+        if (data.reason) updateNotesChip([data.reason]);
+        if (data.power_soa) renderPowerFlowBanner(data.power_soa);
+        liveCtrl.timer = setInterval(async () => {
+          if (!liveCtrl.running || !liveCtrl.sessionId) return;
+          try {
+            const sr = await fetch('/api/live/step', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sessionId: liveCtrl.sessionId, dtS: liveCtrl.dtS, steps: 12, document: currentSchem })
+            });
+            const stepData = await sr.json();
+            if (sr.ok) {
+              applyLiveLookOverlay(stepData.latest_signals, stepData.power_soa);
+              if (stepData.power_soa) renderPowerFlowBanner(stepData.power_soa);
+            }
+          } catch {}
+        }, 160);
+      } catch (err) {
+        alert('Live Simulation error: ' + err.message);
+      }
+    }
+
+    async function hotSwapLiveIfRunning() {
+      if (!liveCtrl.running || !liveCtrl.sessionId) return;
+      try {
+        const resp = await fetch('/api/live/edit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: liveCtrl.sessionId, document: currentSchem })
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+          updateNotesChip([`Live hot-swap preserved ${data.preserved_nodes} node voltages & ${data.preserved_branches} branch currents`]);
+        }
+      } catch {}
+    }
+
+    function cycleBypassSelected() {
+      if (!selectedInstance) { alert('Select a component first to toggle Bypass (Normal / Open / Short).'); return; }
+      const sheet = activeSheet();
+      const idx = sheet.components.findIndex((c) => c.instanceId === selectedInstance);
+      if (idx < 0) return;
+      pushUndo();
+      const cur = (sheet.components[idx].bypassMode || 'normal').toLowerCase();
+      const next = cur === 'normal' ? 'open' : (cur === 'open' ? 'short' : null);
+      sheet.components[idx] = { ...sheet.components[idx], bypassMode: next };
+      updateNotesChip([`${selectedInstance} bypass mode -> ${next || 'normal'}`]);
+      refreshAllSchematicViews();
+      hotSwapLiveIfRunning();
+      runSchematicSim();
+    }
+
+    document.getElementById('btn-live-run')?.addEventListener('click', toggleLiveRun);
+    document.getElementById('btn-bypass')?.addEventListener('click', cycleBypassSelected);
+    document.getElementById('btn-power-flow')?.addEventListener('click', async () => {
+      const bar = document.getElementById('power-flow-banner');
+      if (!bar) return;
+      if (bar.style.display === 'flex') { bar.style.display = 'none'; return; }
+      bar.style.display = 'flex';
+      bar.textContent = 'Computing power & SOA ledger...';
+      const resp = await fetch('/api/schematic/power-soa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ document: currentSchem })
+      });
+      const ps = await resp.json();
+      if (resp.ok) renderPowerFlowBanner(ps);
+      else bar.textContent = 'Power/SOA error: ' + (ps.error || resp.status);
+    });
+
+    document.getElementById('btn-auto-step')?.addEventListener('click', async () => {
+      const resp = await fetch('/api/schematic/auto-timestep', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ document: currentSchem })
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        liveCtrl.dtS = data.step_s;
+        updateNotesChip([data.reason]);
+        alert(`Auto Timestep Advisor:\n${data.reason}`);
+      } else {
+        alert('Auto Step failed: ' + (data.error || resp.status));
+      }
+    });
+
+    document.getElementById('btn-import-ext')?.addEventListener('click', () => document.getElementById('file-import-ext')?.click());
+    document.getElementById('file-import-ext')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const resp = await fetch('/api/schematic/import-external', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileName: file.name, content: text })
+      });
+      const data = await resp.json();
+      e.target.value = '';
+      if (!resp.ok) { alert('Import failed: ' + (data.error || resp.status)); return; }
+      pushUndo();
+      currentSchem = data.document;
+      activeSheetId = currentSchem.rootSheet?.sheetId || 'root';
+      selectedInstance = null;
+      updateNotesChip([`Imported ${data.source_format}: ${data.mapped_component_count} parts, ${data.net_count} nets`, ...(data.warnings || [])]);
+      refreshAllSchematicViews();
+      runSchematicSim();
+    });
+
+    document.getElementById('btn-html-report')?.addEventListener('click', async () => {
+      const resp = await fetch('/api/report/html', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          circuitName: currentSchem.name || 'Spice V2 Schematic',
+          document: currentSchem,
+          notes: liveCtrl.notes
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok) { alert('Report error: ' + (data.error || resp.status)); return; }
+      const blob = new Blob([data.html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(currentSchem.name || 'spice-report').replace(/\s+/g, '_')}.report.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    });
+
+    document.getElementById('inp-sig-filter')?.addEventListener('input', (e) => {
+      const q = (e.target.value || '').trim().toLowerCase();
+      document.querySelectorAll('#schem-signals .chip').forEach((chip) => {
+        chip.style.display = (!q || chip.textContent.toLowerCase().includes(q)) ? '' : 'none';
+      });
+    });
+
+    document.getElementById('schem-signals')?.addEventListener('mouseover', (e) => {
+      const chip = e.target.closest('.chip');
+      if (!chip) return;
+      const m = chip.textContent.match(/v\(([^)]+)\)/i);
+      const svg = document.querySelector('#schem-stage svg');
+      if (!svg) return;
+      svg.querySelectorAll('[data-net]').forEach((el) => {
+        const hit = m && el.getAttribute('data-net')?.toLowerCase() === m[1].toLowerCase();
+        el.style.strokeWidth = hit ? '4px' : '';
+      });
+    });
+
+    document.getElementById('schem-notes-chip')?.addEventListener('click', () => {
+      if (liveCtrl.notes.length > 0) alert('Spice V2 Simulation & Audit Notes:\n\n• ' + liveCtrl.notes.join('\n• '));
+    });
+
+    // 17 Interactive Engineering Calculators Modal
+    const CALC_DEFS = [
+      { id: 'rc', name: '1. RC Low/High-Pass Filter', fields: [['R (Ω)', 1000], ['C (F)', 1e-6]], calc: (a, b) => `fc = ${fmtSiAxis(1 / (2 * Math.PI * a * b), 'Hz')} · τ = ${fmtSiAxis(a * b, 's')}` },
+      { id: 'rl', name: '2. RL Filter Cutoff', fields: [['R (Ω)', 100], ['L (H)', 1e-3]], calc: (a, b) => `fc = ${fmtSiAxis(a / (2 * Math.PI * b), 'Hz')} · τ = ${fmtSiAxis(b / a, 's')}` },
+      { id: 'lc', name: '3. LC Resonant Tank', fields: [['L (H)', 10e-6], ['C (F)', 100e-9]], calc: (a, b) => `f0 = ${fmtSiAxis(1 / (2 * Math.PI * Math.sqrt(a * b)), 'Hz')} · Z0 = ${fmtSiAxis(Math.sqrt(a / b), 'Ω')}` },
+      { id: 'div', name: '4. Voltage Divider', fields: [['Vin (V)', 12], ['R1 (Ω)', 10000], ['R2 (Ω)', 4700]], calc: (v, r1, r2) => `Vout = ${(v * r2 / (r1 + r2)).toFixed(4)} V · Rth = ${fmtSiAxis((r1 * r2) / (r1 + r2), 'Ω')}` },
+      { id: 'opni', name: '5. Non-Inverting Op-Amp', fields: [['Rf (Ω)', 20000], ['Rg (Ω)', 10000]], calc: (rf, rg) => `Av = ${(1 + rf / rg).toFixed(3)} V/V (${(20 * Math.log10(1 + rf / rg)).toFixed(2)} dB)` },
+      { id: 'opin', name: '6. Inverting Op-Amp', fields: [['Rf (Ω)', 20000], ['Rin (Ω)', 10000]], calc: (rf, ri) => `Av = ${(-rf / ri).toFixed(3)} V/V (${(20 * Math.log10(rf / ri)).toFixed(2)} dB)` },
+      { id: 'buck', name: '7. Buck Converter Sizing', fields: [['Vin (V)', 12], ['Vout (V)', 5], ['fsw (Hz)', 100000], ['ΔI (A)', 0.5]], calc: (vi, vo, f, di) => `D = ${(100 * vo / vi).toFixed(1)}% · L = ${fmtSiAxis((vi - vo) * (vo / vi) / (f * di), 'H')}` },
+      { id: 'boost', name: '8. Boost Converter Sizing', fields: [['Vin (V)', 5], ['Vout (V)', 12], ['fsw (Hz)', 100000], ['ΔI (A)', 0.5]], calc: (vi, vo, f, di) => `D = ${(100 * (1 - vi / vo)).toFixed(1)}% · L = ${fmtSiAxis(vi * (1 - vi / vo) / (f * di), 'H')}` },
+      { id: 'led', name: '9. LED Series Resistor', fields: [['Vs (V)', 5], ['Vf (V)', 2.1], ['If (A)', 0.02]], calc: (vs, vf, i) => `R = ${fmtSiAxis((vs - vf) / i, 'Ω')} · P_R = ${fmtSiAxis((vs - vf) * i, 'W')}` },
+      { id: 'therm', name: '10. Thermal Junction Temp', fields: [['Ta (°C)', 25], ['Pd (W)', 1.5], ['RθJA (°C/W)', 62]], calc: (ta, p, r) => `Tj = ${(ta + p * r).toFixed(1)} °C` },
+      { id: 'dbm', name: '11. dBm ↔ Watts / Vrms (50Ω)', fields: [['Power (dBm)', 10]], calc: (dbm) => { const w = Math.pow(10, (dbm - 30) / 10); return `P = ${fmtSiAxis(w, 'W')} · Vrms = ${fmtSiAxis(Math.sqrt(w * 50), 'V')}`; } },
+      { id: 'ipc', name: '12. IPC-2221 Trace Width (1oz)', fields: [['Current (A)', 2.0], ['ΔT (°C)', 10]], calc: (i, dt) => { const areaMil2 = Math.pow(i / (0.048 * Math.pow(dt, 0.44)), 1 / 0.725); const wMil = areaMil2 / 1.378; return `External Width ≈ ${wMil.toFixed(1)} mil (${(wMil * 0.0254).toFixed(2)} mm)`; } },
+      { id: 'pad', name: '13. Pi Attenuator Pad', fields: [['Atten (dB)', 6], ['Z0 (Ω)', 50]], calc: (db, z0) => { const k = Math.pow(10, db / 20); const r1 = z0 * (k + 1) / (k - 1); const r2 = z0 * (k * k - 1) / (2 * k); return `Rshunt = ${r1.toFixed(2)} Ω · Rseries = ${r2.toFixed(2)} Ω`; } },
+      { id: '555', name: '14. 555 Astable Timer', fields: [['R1 (Ω)', 1000], ['R2 (Ω)', 10000], ['C (F)', 100e-9]], calc: (r1, r2, c) => `f = ${fmtSiAxis(1.44 / ((r1 + 2 * r2) * c), 'Hz')} · Duty = ${(100 * (r1 + r2) / (r1 + 2 * r2)).toFixed(1)}%` },
+      { id: 'snub', name: '15. RC Snubber Network', fields: [['Lparasitic (H)', 100e-9], ['Cparasitic (F)', 200e-12]], calc: (l, c) => `Rsnub ≈ ${fmtSiAxis(Math.sqrt(l / c), 'Ω')} · Csnub ≈ ${fmtSiAxis(3 * c, 'F')}` },
+      { id: 'lmatch', name: '16. L-Match Network (Rs < Rl)', fields: [['Rs (Ω)', 50], ['Rl (Ω)', 200], ['f (Hz)', 100e6]], calc: (rs, rl, f) => { const q = Math.sqrt(Math.max(0, rl / rs - 1)); const w = 2 * Math.PI * f; return `Q = ${q.toFixed(2)} · Lser = ${fmtSiAxis((q * rs) / w, 'H')} · Cshunt = ${fmtSiAxis(q / (w * rl), 'F')}`; } },
+      { id: 'react', name: '17. Capacitive & Inductive Reactance', fields: [['f (Hz)', 1000], ['C (F)', 1e-6], ['L (H)', 10e-3]], calc: (f, c, l) => `Xc = ${fmtSiAxis(1 / (2 * Math.PI * f * c), 'Ω')} · Xl = ${fmtSiAxis(2 * Math.PI * f * l, 'Ω')}` }
+    ];
+
+    document.getElementById('btn-calculators')?.addEventListener('click', () => {
+      let modal = document.getElementById('calc-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'calc-modal';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.75);display:flex;align-items:center;justify-content:center;z-index:9999';
+        modal.innerHTML = `<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;width:620px;max-width:94vw;max-height:85vh;overflow:auto;padding:18px;color:#f1f5f9">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h3 style="margin:0;font-size:15px">Spice V2 Engineering Calculators (17 Tools)</h3>
+            <button id="calc-close" class="icon-btn">Close</button>
+          </div>
+          <select id="calc-select" style="width:100%;margin-bottom:12px;padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"></select>
+          <div id="calc-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"></div>
+          <div id="calc-out" style="padding:10px 12px;background:#1e293b;border:1px solid #38bdf8;border-radius:8px;font-weight:700;font-size:13px"></div>
+        </div>`;
+        document.body.appendChild(modal);
+        const sel = modal.querySelector('#calc-select');
+        CALC_DEFS.forEach((c, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = c.name;
+          sel.appendChild(opt);
+        });
+        function renderCalc(idx) {
+          const def = CALC_DEFS[idx];
+          const box = modal.querySelector('#calc-fields');
+          box.innerHTML = '';
+          const inputs = def.fields.map(([lbl, defVal]) => {
+            const wrap = document.createElement('label');
+            wrap.style.cssText = 'display:flex;flex-direction:column;font-size:11.5px;gap:4px';
+            wrap.innerHTML = `<span>${lbl}</span><input type="number" step="any" value="${defVal}" style="padding:5px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px">`;
+            box.appendChild(wrap);
+            return wrap.querySelector('input');
+          });
+          const recompute = () => {
+            const vals = inputs.map((i) => Number(i.value));
+            modal.querySelector('#calc-out').textContent = def.calc(...vals);
+          };
+          inputs.forEach((i) => i.addEventListener('input', recompute));
+          recompute();
+        }
+        sel.addEventListener('change', () => renderCalc(Number(sel.value)));
+        modal.querySelector('#calc-close').addEventListener('click', () => { modal.style.display = 'none'; });
+        renderCalc(0);
+      }
+      modal.style.display = 'flex';
+    });
+
+    // Global shortcuts: Ctrl+Shift+D = Bypass Part, Alt+E = Power Flow Ledger
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        cycleBypassSelected();
+      } else if (e.altKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        document.getElementById('btn-power-flow')?.click();
+      }
+    });
+
     boot();
   </script>
 </body>
