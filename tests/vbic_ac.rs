@@ -34,7 +34,7 @@ fn legacy_module_keeps_dc_and_explicitly_refuses_missing_or_bad_charge_extension
 }
 #[test]
 #[ignore = "requires trusted full-node QC provider"]
-fn complete_charge_extension_enables_full_node_ac_without_transient_admission() {
+fn complete_charge_extension_enables_full_node_ac_but_refuses_uic() {
     let mut r = request();
     r.analysis = api::Analysis::Ac {
         frequencies_hz: vec![1e3, 1e6, 1e9],
@@ -59,6 +59,7 @@ fn complete_charge_extension_enables_full_node_ac_without_transient_admission() 
         options: circuit_simulator::configured::TransientConfig {
             stop_s: 1e-6,
             max_step_s: 1e-8,
+            initial_state: Some(vec![0.; 13]),
             ..Default::default()
         },
     };
@@ -465,4 +466,116 @@ fn seeded_complex_forcing_and_frequency_preserve_loaded_linear_response_on_cpu_p
             },
         )
         .unwrap();
+}
+
+/// A moving base excitation must integrate every QC coordinate, including the
+/// two normalized excess-phase states, instead of holding an AC-only bias.
+#[test]
+#[ignore = "requires trusted full-node QC provider"]
+fn configured_vbic_backward_euler_integrates_charge_and_audits_full_state() {
+    configured_vbic_charge_check(circuit_simulator::configured::Method::BackwardEuler);
+}
+#[test]
+#[ignore = "requires trusted full-node QC provider"]
+fn configured_vbic_trapezoidal_integrates_charge_and_audits_full_state() {
+    configured_vbic_charge_check(circuit_simulator::configured::Method::Trapezoidal);
+}
+fn configured_vbic_charge_check(method: circuit_simulator::configured::Method) {
+    use circuit_simulator::{configured::TransientConfig, sources::SourceOverride, waveform::Waveform};
+    let mut r = request();
+    r.analysis = api::Analysis::TransientConfigured { options: TransientConfig {
+        stop_s: 2e-10, max_step_s: 1e-11, method,
+        sources: vec![SourceOverride { id: "vb".into(), waveform: Waveform::Sine {
+            offset: 0.65, amplitude: 0.001, frequency_hz: 1e9, phase_rad: 0.,
+        }}], ..Default::default()
+    }};
+    let result = api::run(&r).expect("QC endpoint charge integration must execute");
+    assert!(result.samples.len() >= 20);
+    assert!(!result.consistency.has_failures());
+    let first = &result.samples[0].values;
+    let last = &result.samples.last().unwrap().values;
+    assert!((last[1] - first[1]).abs() > 1e-4, "base excitation must move");
+    if let api::Analysis::TransientConfigured { options } = &r.analysis {
+        let previous = &result.samples[result.samples.len()-2];
+        let endpoint = result.samples.last().unwrap();
+        let audit = circuit_simulator::audit::configured_step(&r.circuit,previous,endpoint,options,Default::default()).unwrap();
+        assert!(!audit.has_failures());
+        assert!(audit.checks.iter().any(|c| c.id.starts_with("device_state:")), "auxiliary checks must be present");
+        let mut broken = endpoint.clone(); broken.values[9] += 0.01;
+        assert!(circuit_simulator::audit::configured_step(&r.circuit,previous,&broken,options,Default::default()).unwrap().has_failures(),
+            "tampering with normalized storage must fail the independent audit");
+    }
+    assert!((last[9] - first[9]).abs() > 1e-12 || (last[10] - first[10]).abs() > 1e-12,
+        "excess-phase coordinates must evolve");
+}
+
+/// Cross derivatives must include storage in electrical AND normalized rows.
+/// Central differences challenge the assembled analytic Jacobian at two time
+/// scales; the history is immutable and invalid trials cannot poison a retry.
+#[test]
+#[ignore = "requires trusted full-node QC provider"]
+fn vbic_transient_jacobian_and_failed_trial_recovery() {
+    use circuit_simulator::{compile::compile, newton::{linearize_backward_euler, linearize}};
+    let r = request();
+    let dc = api::run(&r).unwrap();
+    let old = dc.samples[0].values.clone();
+    let plan = compile(&r.circuit).unwrap();
+    let mut trial = old.clone();
+    trial[1] += 0.0003;
+    trial[9] += 1e-6;
+    for h in [1e-11, 1e-9] {
+        let exact = linearize_backward_euler(&plan,&trial,&old,h,plan.rhs()).unwrap();
+        for column in 0..trial.len() {
+            let delta = 1e-7 * trial[column].abs().max(1e-3);
+            let mut plus = trial.clone(); plus[column] += delta;
+            let mut minus = trial.clone(); minus[column] -= delta;
+            let a = linearize_backward_euler(&plan,&plus,&old,h,plan.rhs()).unwrap();
+            let b = linearize_backward_euler(&plan,&minus,&old,h,plan.rhs()).unwrap();
+            for row in 0..trial.len() {
+                let fd = (a.residual[row]-b.residual[row])/(2.*delta);
+                let analytic = exact.jacobian.values[row * exact.jacobian.n + column];
+                assert!((fd-analytic).abs() <= 1e-6 + 2e-4*analytic.abs(),
+                    "row {row}, col {column}, h {h}: finite difference {fd}, analytic {analytic}");
+            }
+        }
+        assert!(linearize_backward_euler(&plan,&trial,&old,0.,plan.rhs()).is_err());
+        let retried = linearize_backward_euler(&plan,&trial,&old,h,plan.rhs()).unwrap();
+        assert_eq!(exact.residual,retried.residual);
+        assert!(exact.residual.iter().zip(linearize(&plan,&trial).unwrap().residual)
+            .any(|(dynamic,static_f)|(dynamic-static_f).abs()>1e-8), "storage must contribute");
+    }
+    assert_eq!(old,dc.samples[0].values,"accepted history must stay unchanged");
+}
+#[test]
+#[ignore = "requires trusted full-node QC provider"]
+fn loaded_polarities_adaptive_retry_preserves_endpoint_history() {
+    use circuit_simulator::{adaptive::AdaptiveOptions, configured::{Method,TransientConfig}, sources::SourceOverride, waveform::Waveform};
+    for polarity in [-1,1] {
+        for method in [Method::BackwardEuler,Method::Trapezoidal] {
+            let mut r = loaded_request(polarity);
+            r.analysis = api::Analysis::TransientConfigured { options: TransientConfig {
+                stop_s: 2e-10, max_step_s: 1e-10, method,
+                sources: vec![SourceOverride { id:"vb".into(), waveform:Waveform::Sine {
+                    offset:0.65*f64::from(polarity), amplitude:0.001*f64::from(polarity),
+                    frequency_hz:1e9, phase_rad:0.,
+                }}],
+                adaptive:Some(AdaptiveOptions { relative:1e-4,current_relative:None,
+                    voltage_absolute:1e-7,current_absolute:1e-10,min_step_s:1e-14,max_attempts:10000 }),
+                ..Default::default()
+            }};
+            let endpoints = api::run(&r).unwrap();
+            assert!(!endpoints.consistency.has_failures());
+            assert!(endpoints.samples.len()>3,"adaptive work must resolve the excitation");
+            if let api::Analysis::TransientConfigured{options}=&mut r.analysis {
+                options.retain_adaptive_midpoints=true;
+            }
+            let retained = api::run(&r).unwrap();
+            assert!(!retained.consistency.has_failures());
+            for sample in &endpoints.samples {
+                let same = retained.samples.iter().find(|s|s.time_s==sample.time_s).unwrap();
+                assert_eq!(sample.values,same.values,"publication must not change accepted history");
+            }
+            assert!(retained.samples.len()>endpoints.samples.len());
+        }
+    }
 }

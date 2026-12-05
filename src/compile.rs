@@ -181,7 +181,7 @@ impl CompiledCircuit {
         Ok(())
     }
     pub(crate) fn require_dynamic_native_models(&self) -> SimResult<()> {
-        if !self.vbic.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC DC ABI has no dynamic charge/history"));}
+        for (_, model) in &self.vbic { model.require_charge()?; }
         if !self.bsim482.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM4 ABI1 is DC-only; charge/history unavailable"));}
         if !self.gp.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"Gummel-Poon is DC-only; charge/history unavailable"));}
         if !self.bsim1.is_empty(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"BSIM1 ABI1 is DC-only; charge/history unavailable"));}

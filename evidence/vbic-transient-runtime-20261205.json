@@ -1,0 +1,174 @@
+{
+  "status": "bounded_api_integration_verified_original_default_qualification_open",
+  "baseline_commit": "cb73cc4c5a4358e0c6828bed25ee9649bfe5cf89",
+  "source_dirty": true,
+  "raw_root": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z",
+  "engine_sha256": "01580A9C164E58B842B883C089D90ACAFCD8E511FF5767474FD714996E8752B7",
+  "vbic_provider_sha256": "109cd1ae349f635fff7cf21bb42c0d356afe129d54de4215c5c3a48a3ca199e0",
+  "implementation": [
+    "Complete electrical and auxiliary endpoint Q differences and Jacobians.",
+    "Independent BE/TR full-state model-law audits; no independent model-physics claim.",
+    "OP initialization only; explicit-state/UIC and raw legacy transient remain refused.",
+    "VBIC default requested method uses adaptive TR; explicit BE/TR and step ceilings retained; default bias retains full sources."
+  ],
+  "tests": {
+    "owned_rust_coverage": {
+      "intel_feature_excluded": true,
+      "filtered_legacy_module": 1,
+      "passed": 10
+    },
+    "targeted_cargo_mutants": {
+      "timeouts": 0,
+      "enumerated": 18,
+      "version": "27.1.0",
+      "failed_attempts": [
+        "Initial incompatible in-place/jobs arguments; no candidates tested.",
+        "First full baseline built successfully but harness delimiter rejected ignored arguments; no candidates tested."
+      ],
+      "invalid": 0,
+      "baseline": "fresh owned-package cleanup; vendor cache isolated from normal builds",
+      "report_sha256": "7B85E0879FB0FF743A09F18AD8457DEB68EEED89A6FF80EEF6D25167B1DBABF6",
+      "unattempted": 0,
+      "caught": 18,
+      "survived": 0
+    },
+    "intel_probe": {
+      "scope": "FP64 SpMV and corrupted/NaN/shape negatives; model evaluation remains CPU",
+      "seed": 18117,
+      "device": "Intel UHD Graphics 630"
+    },
+    "shared_audit_regressions": {
+      "ignored": 1,
+      "seed": "88320261205",
+      "passed": 27
+    },
+    "frontend": {
+      "skipped": 0,
+      "failed": 0,
+      "passed": 80
+    },
+    "intel_routine": {
+      "provider_sha256": "d243f91843608e9617a0f3707bda85b76069518eeb90fc04fe430329bbd31602",
+      "passed": 16
+    },
+    "native_qc_and_intel_ac": {
+      "filtered_legacy_module": 1,
+      "passed": 11
+    }
+  },
+  "coverage": {
+    "dotnet": {
+      "scope": "Assemblies loaded by 80 selected frontend tests; not whole-suite coverage",
+      "covered": 19103,
+      "branches_covered": 3318,
+      "branches": 15999,
+      "lines": 38451
+    },
+    "rust": {
+      "percent": 30.457713317008853,
+      "branches": null,
+      "scope": "Library exercised by vbic_ac, excludes vendors, tests and executable main",
+      "files": [
+        {
+          "file": "src/api.rs",
+          "sha256": "4cf65fdab93889cf78de1adf194b1388ddcac183aa7fb4c26f21eb7215a191e3",
+          "lines": {
+            "count": 461,
+            "covered": 238,
+            "percent": 51.62689804772235
+          }
+        },
+        {
+          "file": "src/audit.rs",
+          "sha256": "3e68eb97ee1684d07cdf50d2e09da46955fcabe5928615cd3ecdb68ed29487a6",
+          "lines": {
+            "count": 692,
+            "covered": 330,
+            "percent": 47.687861271676304
+          }
+        },
+        {
+          "file": "src/audit_configured.rs",
+          "sha256": "37c046a53da95d086ec63d09277795e120ef52f1ed3c2e716b185ef79f8cc545",
+          "lines": {
+            "count": 190,
+            "covered": 105,
+            "percent": 55.26315789473685
+          }
+        },
+        {
+          "file": "src/compile.rs",
+          "sha256": "49232bb8d43137a046f1d4fc2dc1b638f85c03176daf34c0ab83583153146133",
+          "lines": {
+            "count": 395,
+            "covered": 197,
+            "percent": 49.87341772151899
+          }
+        },
+        {
+          "file": "src/newton.rs",
+          "sha256": "ceae22bbfdfccea5104fd831fcbaaa32485b62a0709fc1dc75ef9fdec7334bee",
+          "lines": {
+            "count": 1287,
+            "covered": 679,
+            "percent": 52.75835275835276
+          }
+        }
+      ],
+      "lines": 10618.0,
+      "covered": 3234.0
+    }
+  },
+  "originals": {
+    "new_agreeing_decks": 0,
+    "baseline_four_execution_failures": 4,
+    "first_fixed_BE_profile": "diffamp executes all OP/TRAN/AC, but has 477 transient and 388 AC mapped differences; not a gain",
+    "rspice": "Pinned helper reports all four upstream contracts passing after exact LTRA2 sidecar retry; these contracts are not our full-map numerical comparator.",
+    "default_TR_profile": "Direct full-source bias succeeds; adaptive transient exceeds 30-second operation limit. Forced source continuation failure retained as failed experiment."
+  },
+  "limitations": [
+    "No full SPICE, production, Linux or GPU model qualification.",
+    "Nonlinear stored energy remains NotChecked.",
+    "Total model-terminal current publication and complete native-evaluation work accounting remain broader Draft requirements.",
+    "No new fuzz campaign or measured Rust branch coverage.",
+    "No whole-deck speedup claim; active-job contention and different comparator scopes prevent interpreting helper elapsed time as solver speed."
+  ],
+  "source_files": [
+    {
+      "path": "src/api.rs",
+      "sha256": "4CF65FDAB93889CF78DE1ADF194B1388DDCAC183AA7FB4C26F21EB7215A191E3"
+    },
+    {
+      "path": "src/audit.rs",
+      "sha256": "3E68EB97EE1684D07CDF50D2E09DA46955FCABE5928615CD3ECDB68ED29487A6"
+    },
+    {
+      "path": "src/audit_configured.rs",
+      "sha256": "37C046A53DA95D086EC63D09277795E120EF52F1ED3C2E716B185EF79F8CC545"
+    },
+    {
+      "path": "src/compile.rs",
+      "sha256": "49232BB8D43137A046F1D4FC2DC1B638F85C03176DAF34C0AB83583153146133"
+    },
+    {
+      "path": "src/newton.rs",
+      "sha256": "CEAE22BBFDFCCEA5104FD831FCBAAA32485B62A0709FC1DC75EF9FDEC7334BEE"
+    },
+    {
+      "path": "tests/vbic_ac.rs",
+      "sha256": "01FD7CEA61998ED9B9F370029D185E2D2D246A283AA38595E84897CC024E7190"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/RequestedAnalysis.cs",
+      "sha256": "89C00E70F9698D4ACCA60635E59B79C67DC71F2E371A3E7045352505ABD4F1D0"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/TransientSelection.cs",
+      "sha256": "FDF8067D5F594DB081F74CC035BFE6002A7FC1EB46AB2269286726DC53D03DBC"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/VbicTests.cs",
+      "sha256": "33BDE8E4B5F23FB2E8074397D01DD6FF06171A3A978274E07E3AB0FBA54EFDF6"
+    }
+  ]
+}

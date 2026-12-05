@@ -402,6 +402,14 @@ public static partial class RequestedAnalysis
       options=options with{CurrentAbsoluteTolerance=abstol,VoltageAbsoluteTolerance=vntol};
       options=options with{RelativeTolerance=timeint.Relative};
       options=options with{RawResidualInfTolerance=nonlinTransient.Bound};
+      // Complete-node QC devices need integration-error control even when no
+      // separate capacitor card exists. Preserve authored BE/TR overrides;
+      // the SPICE default is TR, not the low-level API's historical BE default.
+      if(!usesUic && transientRequest.Circuit.Elements.Any(e=>e is Vbic)) {
+       if(requestedMethod is null)options=options with{Method="trapezoidal"};
+       options=options with{Adaptive=options.Adaptive??new AdaptiveOptions(1e-7,1e-9,1e-9,
+           Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps,CurrentRelative:1e-4)};
+      }
       // Native MOS decks default to trapezoidal. The runtime records source-
       // corner BE restarts and reconstructs junction current with that method.
       if(!usesUic && requestedMethod is null && transientRequest.Circuit.Elements.Any(e=>e is Mos1Channel) &&

@@ -27,4 +27,25 @@ public sealed class VbicTests
         var plan=RequestedAnalysis.Prepare(DeckParser.Parse(text,collectDeclarations:true));
         var q=Assert.Single(Assert.Single(Assert.Single(plan.Operations).Requests).Circuit.Elements.OfType<Vbic>());
         Assert.Equal(temperature,q.Model.TemperatureCelsius);
-    }}
+    }    [Theory]
+    [InlineData("", "trapezoidal")]
+    [InlineData(".options method=gear maxord=1\n", "backward_euler")]
+    [InlineData(".options method=trap\n", "trapezoidal")]
+    public void Charged_vbic_transient_preserves_method_and_adaptive_history(string setting,string method)
+    {
+        var text="VBIC charge\nVc c 0 1\nVb b 0 dc .65 sin(.65 .001 1g)\nQ1 c b 0 mm\n.model mm npn(level=4 td=20p cje=1p cjc=2p)\n"
+            +setting+".tran 1p 200p 0 10p\n.end\n";
+        var plan=RequestedAnalysis.Prepare(DeckParser.Parse(text,collectDeclarations:true));
+        Assert.Empty(plan.Diagnostics);
+        var operation=Assert.Single(plan.Operations);
+        var request=Assert.Single(operation.Requests);
+        var options=Assert.IsType<TransientConfigured>(request.Analysis).Options;
+        Assert.Equal(method,options.Method);
+        Assert.NotNull(options.Adaptive);
+        Assert.Null(options.InitialState);
+        Assert.NotNull(options.InitialNewton);
+        Assert.Null(options.InitialNewton.Continuation);
+        Assert.InRange(Math.Abs(options.MaxStepS-10e-12),0,1e-26);
+        Assert.True(options.RetainAdaptiveMidpoints);
+    }
+}

@@ -186,7 +186,7 @@ fn nonlinear_trapezoidal(
     config: &TransientConfig, options: AuditOptions,line_currents:Option<&[(String,[f64;2])]>,
 ) -> SimResult<AuditReport> {
     if circuit.elements.iter().any(|e| matches!(e,
-        Element::Vbic{..}|Element::Bsim482{..}|Element::Bsim1{..}|Element::GummelPoon{..}|Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
+        Element::Bsim482{..}|Element::Bsim1{..}|Element::GummelPoon{..}|Element::Bsim330{..}|Element::BsimSoiFdReference{..})) {
         return Ok(AuditReport { checks: vec![Check::not_checked(
             "independent_physical_audit", "", "native nonlinear trapezoidal charge audit is unavailable")] });
     }
@@ -223,8 +223,8 @@ fn nonlinear_trapezoidal(
     // is a branch capacitance law, so its displacement uses BOTH actual endpoint
     // voltages/capacitances; evaluating charge at the midpoint halves a change.
     // kcl_checks assembles terminal currents independently, without a Jacobian.
-    checks.extend(kcl_checks_with_lines(&effective,&state.values,&currents,options,None,
-        Some((&previous.values,h)),line_currents)?);
+    checks.extend(kcl_checks_with_native_rule(&effective,&state.values,&currents,options,None,
+        Some((&previous.values,h)),line_currents,NativeChargeRule::Trapezoidal)?);
     checks.push(Check::not_checked("trap_energy_balance","J","nonlinear stored-energy audit is unavailable; endpoint KCL is checked"));
     Ok(AuditReport{checks})
 }

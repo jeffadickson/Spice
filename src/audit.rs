@@ -273,6 +273,21 @@ fn kcl_checks_with_lines(
     gmin: Option<f64>,
     charge_history: Option<(&[f64], f64)>,
     line_currents:Option<&[(String,[f64;2])]>,) -> SimResult<Vec<Check>> {
+    kcl_checks_with_native_rule(circuit,state,currents,options,gmin,charge_history,line_currents,NativeChargeRule::BackwardEuler)
+}
+
+#[derive(Clone, Copy)]
+enum NativeChargeRule { BackwardEuler, Trapezoidal }
+
+/// Reconstruct native endpoint currents independently of the production MNA.
+/// TR uses averaged conduction plus a full charge difference, whereas BE uses
+/// endpoint conduction. The rule affects only native full-state QC devices.
+#[allow(clippy::too_many_arguments)]
+fn kcl_checks_with_native_rule(
+    circuit: &Circuit, state: &[f64], currents: &[f64], options: AuditOptions,
+    gmin: Option<f64>, charge_history: Option<(&[f64],f64)>,
+    line_currents: Option<&[(String,[f64;2])]>, native_rule: NativeChargeRule,
+) -> SimResult<Vec<Check>> {
     let mut sums = vec![0.; circuit.nodes.len()];
     let mut scales = sums.clone();
     for (element, current) in circuit.elements.iter().zip(currents) {
@@ -286,7 +301,19 @@ fn kcl_checks_with_lines(
             continue;
         }
         if let Some((nodes,model))=element.native_vbic(){
-            if charge_history.is_some(){return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC dynamic audit unavailable"));}
+            if let Some((previous,h)) = charge_history {
+                let after = model.evaluate_dynamic(&nodes,state)?;
+                let before = model.evaluate_dynamic(&nodes,previous)?;
+                for (r,node) in nodes.iter().enumerate() {
+                    let conduction = if matches!(native_rule, NativeChargeRule::Trapezoidal) {
+                        0.5 * before.currents[r] + 0.5 * after.currents[r]
+                    } else { after.currents[r] };
+                    let current = conduction + (after.charges[r] - before.charges[r]) / h;
+                    sums[node.0] += current;
+                    scales[node.0] += current.abs();
+                }
+                continue;
+            }
             let trial=model.evaluate(&nodes,state)?;
             for (node,current) in nodes.iter().zip(trial.currents){sums[node.0]+=current;scales[node.0]+=current.abs();}continue;
         }

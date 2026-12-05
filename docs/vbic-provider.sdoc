@@ -44,3 +44,30 @@ Excess-phase auxiliary coordinates shall retain the pinned model's normalized st
 COMMENT: >>>
 Tests exercise full-node DC audits, explicit state descriptors, private control rejection and seeded CPU agreement. Native coefficient convention: pinned vbicload.c uses Ixf1=Vxf2-Itzf and Ixf2=Vxf2-Vxf1; state values represent the numerical current normalized by one ampere. AC/storage/thermal normalization is not qualified by this static slice.
 <<<
+
+[REQUIREMENT]
+UID: VBIC-RUNTIME-003
+STATUS: Draft
+TITLE: Bound OP-initialized complete-node VBIC charge integration
+STATEMENT: >>>
+Configured backward-Euler and trapezoidal transients with a qualified QC provider
+shall integrate every electrical and normalized excess-phase storage coordinate.
+The residual shall use endpoint charge differences and the complete charge
+Jacobian, without applying provider normalization twice. Accepted history shall
+remain immutable across Newton trials and rejected adaptive steps. Explicit
+initial-state and legacy transient profiles shall refuse until separately qualified.
+Independent KCL/device-state checks shall reconstruct endpoint charge currents;
+trapezoidal checks shall average endpoint conduction. Unavailable nonlinear stored
+energy shall be reported as not checked. Original-deck agreement, active thermal
+ports and other model families shall remain separate qualification gates.
+<<<
+COMMENT: >>>
+Implementation: src/newton.rs, src/compile.rs, src/api.rs, src/audit.rs and
+src/audit_configured.rs. Verification in progress: tests/vbic_ac.rs and original
+VBIC diffamp OP/AC/transient replay. This bounded child profile does not close
+REQ-VBIC-DYNAMIC-HISTORY-001: general terminal-current publication, complete
+work accounting, wider initialization and original-default agreement remain open.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: REQ-VBIC-DYNAMIC-HISTORY-001

@@ -437,7 +437,26 @@ fn linearize_with_rhs_gmin(
         }
     }
     for (nodes,model) in &plan.vbic {
-        if charge_history.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"VBIC dynamic history unavailable"));}
+        if let Some((previous, h)) = charge_history {
+            // QC owns the units and normalization of ALL local coordinates.
+            // Electrical charge is in C; excess-phase storage is in seconds.
+            // Immutable endpoint evaluation makes rejected Newton/LTE trials
+            // unable to commit or corrupt the accepted device history.
+            let trial = model.evaluate_dynamic(nodes, values)?;
+            let old = model.evaluate_dynamic(nodes, previous)?;
+            for (r, node) in nodes.iter().enumerate() {
+                if let Some(i) = node.unknown() {
+                    residual[i] += trial.currents[r] + (trial.charges[r] - old.charges[r]) / h;
+                    for (c, node) in nodes.iter().enumerate() {
+                        if let Some(j) = node.unknown() {
+                            let k = r * nodes.len() + c;
+                            jacobian.add(i, j, trial.jacobian[k] + trial.capacitance[k] / h);
+                        }
+                    }
+                }
+            }
+            continue;
+        }
         let trial=model.evaluate(nodes,values)?;
         for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
     }

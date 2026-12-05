@@ -138,7 +138,11 @@ pub fn run_with_registry(
     }
     if !plan.vbic.is_empty(){match request.analysis {
         Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}=>{},
-        Analysis::Ac{..}=>{plan.require_ac_native_models()?;diagnostics.push(crate::topology::Diagnostic{code:"device_charge_capability",severity:"info",subject:"VBIC".into(),message:"QC ABI1 fixed-bias F/G/Q/C; public normalized auxiliary units, Iref=1 A; DC bias Newton assembles dense matrices; transient remains unavailable".into()});},
+        Analysis::Ac{..}=>{plan.require_ac_native_models()?;diagnostics.push(crate::topology::Diagnostic{code:"device_charge_capability",severity:"info",subject:"VBIC".into(),message:"QC ABI1 fixed-bias F/G/Q/C; public normalized auxiliary units, Iref=1 A; DC bias Newton assembles dense matrices".into()});},
+        Analysis::TransientConfigured{ref options} if options.initial_state.is_none()=>{
+            plan.require_dynamic_native_models()?;
+            diagnostics.push(crate::topology::Diagnostic{code:"device_charge_capability",severity:"info",subject:"VBIC".into(),message:"QC ABI1 full-state endpoint charge integration, OP initialized; electrical and normalized auxiliary residuals; nonlinear stored energy remains unaudited".into()});
+        },
         _=>return Err(SimError::new(crate::error::ErrorCode::Unsupported,"VBIC transient charge history is not qualified")),
     }}
     if !plan.bsim482.is_empty()&&!matches!(request.analysis,Analysis::OperatingPoint|Analysis::OperatingPointNewton{..}){
