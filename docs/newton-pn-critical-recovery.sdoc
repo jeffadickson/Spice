@@ -1,0 +1,72 @@
+[DOCUMENT]
+TITLE: Critical forward junction startup recovery
+
+[REQUIREMENT]
+UID: NEWTON-PN-RECOVERY-001
+STATUS: Draft
+TITLE: Preserve subcritical forward progress while recovering voltage constraints
+STATEMENT: >>>
+When the explicitly selected pn_critical_tolerance_band recovery profile is
+active and linear voltage-defined branch constraints remain infeasible, the Newton
+common-direction limiter shall admit a predicted forward junction voltage below
+its finite positive conventional critical voltage without imposing the steady
+state two-thermal-voltage increment. Above that knee it shall use a bounded
+logarithmic PN startup increment. Once the voltage constraints are feasible,
+the prior thermal limiter shall remain in force. Physical residual/update
+acceptance, source/Gmin stage budgets and observable comparison bounds shall
+remain unchanged. Qualification shall distinguish a reduced limiter witness
+from original-deck convergence and numerical agreement.
+<<<
+COMMENT: >>>
+Inferred from a reduced safe-forward startup witness and original adder trace.
+Implementation: model.rs forward_critical_volts and newton.rs limited_candidate.
+Verification: critical_forward_recovery_contracts, existing feasibility/reverse/
+avalanche/continuation tests, and unchanged original-deck replays. Evidence and
+failed alternate-merit experiments are retained under the dated assessment.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-MERIT-002
+
+[REQUIREMENT]
+UID: NEWTON-PN-RECOVERY-002
+STATUS: Draft
+TITLE: Finite common-direction and domain safeguards
+STATEMENT: >>>
+Critical-voltage arithmetic shall avoid overflow in the ratio preceding its
+logarithm. Unrepresentable or nonpositive critical values shall retain the
+conservative limiter. Every recovered candidate shall preserve the common MNA
+direction, explicit backtracking, reverse/avalanche safeguards and the existing
+finite exponential-domain ceiling. Diagnostic logging shall identify the
+limiting junction and voltage-constraint phase without changing calculations.
+<<<
+COMMENT: >>>
+Verification includes finite saturation-scale cases and seeded forward-direction
+properties. These are finite numerical checks, not a global convergence proof.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-PN-RECOVERY-001
+
+[REQUIREMENT]
+UID: NEWTON-RECOVERY-PROFILE-001
+STATUS: Draft
+TITLE: Opt-in feasibility merit and conservative compatibility
+STATEMENT: >>>
+The conservative recovery profile shall remain the wire default. The named PN
+profile may measure infeasibility-phase progress using residual excess above
+the unchanged physical tolerance, normalized by frozen dimensional references.
+It shall not change final residual or update acceptance. Requested-analysis
+selection shall enable this profile only for the qualified PN subset, preserve
+MOS, distributed-line and native-model policies, and preserve explicit methods.
+The PN subset shall select trapezoidal integration by default. UIC qualification
+and complete original-deck numerical agreement shall be reported separately.
+<<<
+COMMENT: >>>
+Verification: newton_recovery analytical load-line and seeded properties;
+NewtonRecoveryTests serialization, method and excluded-family regression tests.
+The global-profile experiment regressed MOS/line runtime and was not promoted.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-PN-RECOVERY-001

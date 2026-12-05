@@ -32,6 +32,46 @@ mod cancellation_residual_contracts {
         assert!(!compensated_product_sum([(f64::MAX,2.)].into_iter(),0.).is_finite());
     }
 
+    fn assert_sparse_dense_bits(matrix: &Matrix, values: &[f64], rhs: &[f64]) {
+        let sparse=crate::sparse::CscMatrix::from_dense(matrix).unwrap();
+        let actual=compensated_sparse_residual(&sparse,values,rhs);
+        for row in 0..matrix.n {
+            let expected=compensated_product_sum((0..matrix.n)
+                .map(|column|(matrix.at(row,column),values[column])),-rhs[row]);
+            assert_eq!(actual[row].to_bits(),expected.to_bits(),"row {row}");
+        }
+    }
+
+    #[test]
+    fn sparse_base_preserves_cancellation_signed_zero_and_subnormal_reduction() {
+        let mut matrix=Matrix::zeros(4).unwrap();
+        matrix.values[0]=2_f64.powi(54);matrix.values[1]=1.;matrix.values[2]=-2_f64.powi(54);
+        matrix.values[8]=f64::from_bits(1);matrix.values[11]=f64::MIN_POSITIVE;
+        assert_sparse_dense_bits(&matrix,&[1.,1.,1.,f64::MIN_POSITIVE],&[1.,-0.,0.,0.]);
+        let empty=Matrix::zeros(4).unwrap();
+        assert_sparse_dense_bits(&empty,&[-0.,0.,-1.,1.],&[-0.,0.,f64::from_bits(1),-f64::from_bits(1)]);
+        let overflow=crate::sparse::CscMatrix::new(1,vec![0,1],vec![0],vec![f64::MAX]).unwrap();
+        assert!(!compensated_sparse_residual(&overflow,&[2.],&[0.])[0].is_finite(),
+            "sparsity must not hide an overflowing present coefficient");
+    }
+
+    proptest::proptest! {
+        // The runner retains the fixed seed and minimized failing inputs in its
+        // E: log; do not create regression artifacts beside the source checkout.
+        #![proptest_config(proptest::test_runner::Config {
+            cases:256, failure_persistence:None, ..Default::default()
+        })]
+        #[test]
+        fn csc_base_matches_dense_term_order(
+            coefficients in proptest::collection::vec((-1e12_f64..1e12,proptest::prelude::any::<bool>()),16),
+            values in proptest::collection::vec(-1e12_f64..1e12,4),
+            rhs in proptest::collection::vec(-1e24_f64..1e24,4),
+        ) {
+            let matrix=Matrix {n:4,values:coefficients.into_iter().map(|(value,present)|if present{value}else{0.}).collect()};
+            assert_sparse_dense_bits(&matrix,&values,&rhs);
+        }
+    }
+
     proptest::proptest! {
         #![proptest_config(proptest::test_runner::Config::with_cases(128))]
         #[test]
@@ -196,7 +236,7 @@ fn stamp_bsim_bias(
     include_vbic:bool,
 ) -> SimResult<()> {
     for (nodes,model) in plan.vbic.iter().filter(|_|include_vbic) {
-        let jacobian=if charge{model.evaluate_dynamic(nodes,values)?.capacitance}else{model.evaluate(nodes,values)?.jacobian};
+        let jacobian=if charge{model.evaluate_dynamic(nodes,values)?.capacitance.clone()}else{model.evaluate(nodes,values)?.jacobian};
         for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){matrix.add_stamp(i,j,jacobian[r*nodes.len()+c]);}}}}
     }
     for (nodes,model) in &plan.bsim482 {
@@ -289,42 +329,96 @@ pub fn linearize_with_rhs(
 // This improves evaluation of the SAME binary64 equations, not tolerances.
 // No exactness claim is made for underflow/overflow; nonfinite results still
 // fail the existing residual checks. Do not enable reassociation/fast-math.
+fn compensated_add_product(sum: &mut f64, correction: &mut f64, a:f64, b:f64) {
+    let product=a*b;
+    let product_error=a.mul_add(b,-product);
+    let next=*sum+product;
+    let back=next-*sum;
+    let addition_error=(*sum-(next-back))+(product-back);
+    *correction+=product_error+addition_error;
+    *sum=next;
+}
+
+#[cfg(test)]
 fn compensated_product_sum(products: impl Iterator<Item=(f64,f64)>, offset:f64) -> f64 {
     let mut sum=offset;let mut correction=0.;
-    for (a,b) in products {
-        let product=a*b;
-        let product_error=a.mul_add(b,-product);
-        let next=sum+product;
-        let back=next-sum;
-        let addition_error=(sum-(next-back))+(product-back);
-        correction+=product_error+addition_error;
-        sum=next;
-    }
+    for (a,b) in products { compensated_add_product(&mut sum,&mut correction,a,b); }
     sum+correction
 }
 
+/// Reduce the immutable base in O(nnz+n), without a fused multiply/add for
+/// every structural zero. Canonical CSC visits each row's terms in the same
+/// increasing-column order as the dense reference. Inputs have already passed
+/// finite-state/RHS validation; omitted entries are known mathematical zeros.
+fn compensated_sparse_residual(matrix:&crate::sparse::CscMatrix,values:&[f64],rhs:&[f64]) -> Vec<f64> {
+    let mut sums:Vec<_>=rhs.iter().map(|&value|-value).collect();
+    let mut corrections=vec![0.;rhs.len()];
+    for (row,column,coefficient) in matrix.entries() {
+        compensated_add_product(&mut sums[row],&mut corrections[row],coefficient,values[column]);
+    }
+    sums.into_iter().zip(corrections).map(|(sum,correction)|sum+correction).collect()
+}
+
 fn linearize_with_rhs_gmin(
+    plan:&CompiledCircuit, values:&[f64], rhs:&[f64], gmin_siemens:Option<f64>,
+    charge_history:Option<(&[f64],f64)>,
+)->SimResult<LinearizedSystem> {
+    let system=assemble_system(plan,values,rhs,gmin_siemens,charge_history,plan.conductance.clone())?;
+    Ok(LinearizedSystem{residual:system.residual,jacobian:system.jacobian})
+}
+
+/// Shared stamp order for public dense references and internal sparse trials.
+struct AssembledSystem<M> { residual:Vec<f64>, jacobian:M }
+
+/// Backtracked trials consume only F. Models still evaluate/validate the same
+/// constitutive terms; discard derivative stamps instead of allocating a matrix.
+struct ResidualStamps;
+impl crate::compile::StampMatrix for ResidualStamps {
+    fn add_stamp(&mut self,_row:usize,_column:usize,_value:f64) {}
+}
+
+/// Tiny matrices retain the bounded contiguous reference buffer: tree stamps
+/// cost more than its few cache lines. Large graphs never allocate n*n here.
+enum NewtonJacobian { Tiny(Matrix), Sparse(crate::sparse::SparseAccumulator) }
+impl crate::compile::StampMatrix for NewtonJacobian {
+    fn add_stamp(&mut self,row:usize,column:usize,value:f64) {
+        match self {Self::Tiny(matrix)=>matrix.add(row,column,value),Self::Sparse(matrix)=>matrix.add(row,column,value)}
+    }
+}
+impl NewtonJacobian {
+    fn to_csc(&self)->SimResult<crate::sparse::CscMatrix> {
+        match self {Self::Tiny(matrix)=>crate::sparse::CscMatrix::from_dense(matrix),Self::Sparse(matrix)=>matrix.to_csc()}
+    }
+}
+fn sparse_base(plan:&CompiledCircuit)->SimResult<NewtonJacobian> {
+    if plan.unknown_count()<=32{return Ok(NewtonJacobian::Tiny(plan.conductance.clone()));}
+    let mut matrix=crate::sparse::SparseAccumulator::new(plan.unknown_count())?;
+    for (row,column,value) in plan.conductance_sparse.entries(){matrix.add(row,column,value);}
+    Ok(NewtonJacobian::Sparse(matrix))
+}
+fn sparse_system(plan:&CompiledCircuit,values:&[f64],rhs:&[f64],gmin:Option<f64>)
+    ->SimResult<AssembledSystem<NewtonJacobian>> {
+    assemble_system(plan,values,rhs,gmin,None,sparse_base(plan)?)
+}
+
+fn assemble_system<M:crate::compile::StampMatrix>(
     plan: &CompiledCircuit,
     values: &[f64],
     rhs: &[f64],
     gmin_siemens: Option<f64>,
     charge_history: Option<(&[f64], f64)>,
-) -> SimResult<LinearizedSystem> {
+    mut jacobian:M,
+) -> SimResult<AssembledSystem<M>> {
     require_finite_mna_state(plan, values, "invalid Newton trial vector")?;
     if rhs.len() != values.len() || rhs.iter().any(|value| !value.is_finite()) {
         return Err(SimError::invalid("invalid Newton source right-hand side"));
     }
-    let mut residual = vec![0.; values.len()];
-    for (row, residual_value) in residual.iter_mut().enumerate() {
-        *residual_value = compensated_product_sum((0..values.len())
-            .map(|column| (plan.conductance.at(row, column), values[column])), -rhs[row]);
-    }
-    let mut jacobian = plan.conductance.clone();
+    let mut residual = compensated_sparse_residual(&plan.conductance_sparse,values,rhs);
     for source in &plan.behaviors {
         let (value,slope)=source.expression.evaluate(voltage(values,source.cp,source.cn))?;
         residual[source.branch]-=value;
-        if let Some(column)=source.cp.unknown(){jacobian.add(source.branch,column,-slope);}
-        if let Some(column)=source.cn.unknown(){jacobian.add(source.branch,column,slope);}
+        if let Some(column)=source.cp.unknown(){jacobian.add_stamp(source.branch,column,-slope);}
+        if let Some(column)=source.cn.unknown(){jacobian.add_stamp(source.branch,column,slope);}
     }
     for diode in &plan.diodes {
         if diode.early_effect.is_some() { diode.charge(values)?; }
@@ -388,10 +482,10 @@ fn linearize_with_rhs_gmin(
                             return Err(SimError::invalid("nonfinite Meyer companion slope"));
                         }
                         if let Some(i) = channel.gate.unknown() {
-                            jacobian.add(i, j, slope);
+                            jacobian.add_stamp(i, j, slope);
                         }
                         if let Some(i) = terminal.unknown() {
-                            jacobian.add(i, j, -slope);
+                            jacobian.add_stamp(i, j, -slope);
                         }
                     }
                 }
@@ -430,7 +524,7 @@ fn linearize_with_rhs_gmin(
                         let dynamic = history
                             .as_ref()
                             .map_or(0.0, |(_, _, derivative, h)| derivative[row][col] / h);
-                        jacobian.add(i, j, trial.derivative[row][col] + dynamic);
+                        jacobian.add_stamp(i, j, trial.derivative[row][col] + dynamic);
                     }
                 }
             }
@@ -450,7 +544,7 @@ fn linearize_with_rhs_gmin(
                     for (c, node) in nodes.iter().enumerate() {
                         if let Some(j) = node.unknown() {
                             let k = r * nodes.len() + c;
-                            jacobian.add(i, j, trial.jacobian[k] + trial.capacitance[k] / h);
+                            jacobian.add_stamp(i, j, trial.jacobian[k] + trial.capacitance[k] / h);
                         }
                     }
                 }
@@ -458,46 +552,54 @@ fn linearize_with_rhs_gmin(
             continue;
         }
         let trial=model.evaluate(nodes,values)?;
-        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
+        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add_stamp(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
     }
     for (nodes,model) in &plan.bsim482 {
         if charge_history.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"BSIM4 dynamic history unavailable"));}
         let trial=model.evaluate(nodes,values)?;
-        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
+        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add_stamp(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
     }
     for (nodes,model) in &plan.bsim1 {
         if charge_history.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"BSIM1 dynamic history unavailable"));}
         let trial=model.evaluate(nodes,values)?;
-        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
+        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add_stamp(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
     }
     for (nodes,model) in &plan.gp {
         if charge_history.is_some(){return Err(SimError::new(ErrorCode::Unsupported,"Gummel-Poon dynamic history unavailable"));}
         let trial=model.evaluate(nodes,values)?;
-        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
+        for (r,node) in nodes.iter().enumerate(){if let Some(i)=node.unknown(){residual[i]+=trial.currents[r];for (c,node) in nodes.iter().enumerate(){if let Some(j)=node.unknown(){jacobian.add_stamp(i,j,trial.jacobian[r*nodes.len()+c]);}}}}
     }
     if let Some(gmin) = gmin_siemens {
         for node in 0..plan.circuit.nodes.len() - 1 {
             if plan.circuit.is_auxiliary(crate::ids::NodeId(node+1)){continue;}
             residual[node] += gmin * values[node];
-            jacobian.add(node, node, gmin);
+            jacobian.add_stamp(node, node, gmin);
         }
     }
     if residual.iter().any(|value| !value.is_finite()) {
         return Err(SimError::invalid("nonfinite Newton residual"));
     }
-    Ok(LinearizedSystem { residual, jacobian })
+    Ok(AssembledSystem { residual, jacobian })
 }
 
 /// Assemble a backward-Euler residual/Jacobian for one nonlinear transient step.
 /// `previous` is committed only by the caller after this solve converges; this keeps
 /// rejected trials from mutating capacitor/inductor history.
 pub fn linearize_backward_euler(
+    plan:&CompiledCircuit, values:&[f64], previous:&[f64], step_s:f64, rhs:&[f64],
+)->SimResult<LinearizedSystem> {
+    let system=assemble_backward_euler(plan,values,previous,step_s,rhs,plan.conductance.clone())?;
+    Ok(LinearizedSystem{residual:system.residual,jacobian:system.jacobian})
+}
+
+fn assemble_backward_euler<M:crate::compile::StampMatrix>(
     plan: &CompiledCircuit,
     values: &[f64],
     previous: &[f64],
     step_s: f64,
     rhs: &[f64],
-) -> SimResult<LinearizedSystem> {
+    jacobian:M,
+) -> SimResult<AssembledSystem<M>> {
     plan.require_transient_models()?;
     if previous.len() != plan.unknown_count()
         || rhs.len() != plan.unknown_count()
@@ -517,7 +619,7 @@ pub fn linearize_backward_euler(
     }
     // Assemble the requested excitation directly. Cancelling the nominal RHS
     // afterwards can overflow even when the requested residual is finite.
-    let mut system = linearize_with_rhs_gmin(plan, values, rhs, None, Some((previous, step_s)))?;
+    let mut system = assemble_system(plan, values, rhs, None, Some((previous, step_s)),jacobian)?;
     for diode in &plan.diodes {
         if let Some(q) = diode.charge(values)?
         {
@@ -536,13 +638,15 @@ pub fn linearize_backward_euler(
             }
         }
     }
-    for row in 0..values.len() {
-        for column in 0..values.len() {
-            let coefficient = plan.charge.at(row, column) / step_s;
+    // CSC retains each row's increasing-column summation order while avoiding
+    // dense scans/divisions for absent storage terms. The public Jacobian is
+    // dense in the public reference; internal Newton retains sparse stamps.
+    for (row,column,charge) in plan.charge_sparse.entries() {
+            let coefficient = charge / step_s;
             if coefficient == 0. {
                 continue;
             }
-            system.jacobian.add(row, column, coefficient);
+            system.jacobian.add_stamp(row, column, coefficient);
             let difference = values[column] - previous[column];
             // If subtraction overflows, separately scaled finite terms may
             // still represent a finite displacement current.
@@ -552,7 +656,6 @@ pub fn linearize_backward_euler(
                 coefficient * values[column] - coefficient * previous[column]
             };
             system.residual[row] += displacement;
-        }
     }
     if system.residual.iter().any(|value| !value.is_finite()) {
         return Err(SimError::invalid("nonfinite nonlinear transient residual"));
@@ -705,6 +808,7 @@ fn voltage_constraints_infeasible(
 /// larger current-state/correction magnitude estimates each row's SI magnitude without
 /// cancelling opposing terms. These weights guide progress only: acceptance
 /// still requires the unchanged dimensional residual and update tolerances.
+#[cfg(test)]
 fn line_search_references(
     plan: &CompiledCircuit,
     jacobian: &Matrix,
@@ -760,6 +864,35 @@ fn line_search_norm(residual: &[f64], references: &[f64]) -> SimResult<f64> {
     }
     Ok(worst)
 }
+
+/// Measure only the deficit outside the unchanged physical convergence band.
+/// Otherwise an already acceptable almost-off current equation can obstruct
+/// reducing an unfinished voltage constraint by demanding sub-tolerance KCL.
+/// This merit guides recovery only; final residual/update tests remain strict.
+fn line_search_deficit_norm(plan:&CompiledCircuit,residual:&[f64],rhs:&[f64],
+    references:&[f64],options:NewtonOptions)->SimResult<f64> {
+    if residual.len()!=plan.unknown_count() || rhs.len()!=residual.len() {
+        return Err(SimError::invalid("invalid feasibility merit dimensions"));
+    }
+    let nodes=plan.circuit.nodes.len()-1;
+    let mut deficits=Vec::with_capacity(residual.len());
+    for (row,(&value,&source)) in residual.iter().zip(rhs).enumerate() {
+        let absolute=if row<nodes{options.current_absolute_tolerance}else{options.voltage_absolute_tolerance};
+        scaled_component(value,source,absolute,options.relative_tolerance)?;
+        let threshold=absolute+options.relative_tolerance*source.abs().max(absolute);
+        deficits.push((value.abs()-threshold).max(0.));
+    }
+    let merit=line_search_norm(&deficits,references)?;
+    tracing::trace!(merit,raw_merit=?line_search_norm(residual,references),"newton_feasibility_merit");
+    Ok(merit)
+}
+
+fn recovery_merit(plan:&CompiledCircuit,residual:&[f64],rhs:&[f64],references:&[f64],options:NewtonOptions)->SimResult<f64> {
+    match options.recovery_profile {
+        RecoveryProfile::Conservative=>line_search_norm(residual,references),
+        RecoveryProfile::PnCriticalToleranceBand=>line_search_deficit_norm(plan,residual,rhs,references,options),
+    }
+}
 fn scaled_update_norm(
     plan: &CompiledCircuit,
     update: &[f64],
@@ -792,6 +925,21 @@ fn scaled_update_norm(
 }
 
 /// Bounded Newton policy for the reference diode operating-point solver.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum RecoveryProfile {
+    /// Preserve the established MOS/line bias trajectory and raw recovery merit.
+    #[default]
+    Conservative,
+    /// Critical PN startup steps with a tolerance-band voltage-feasibility merit.
+    PnCriticalToleranceBand,
+}
+impl RecoveryProfile {
+    fn is_conservative(&self)->bool{*self==Self::Conservative}
+}
+
+/// Explicit convergence budgets and recovery policy; final physical tests are
+/// independent of the selected recovery profile.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewtonOptions {
@@ -813,6 +961,9 @@ pub struct NewtonOptions {
     /// Optional staged Gmin warm-start policy; the final stage is always unregularized.
     #[serde(default)]
     pub gmin_continuation: Option<GminContinuationOptions>,
+    /// Omitted legacy requests retain the conservative recovery trajectory.
+    #[serde(default,skip_serializing_if="RecoveryProfile::is_conservative")]
+    pub recovery_profile: RecoveryProfile,
 }
 
 impl Default for NewtonOptions {
@@ -826,6 +977,7 @@ impl Default for NewtonOptions {
             continuation: None,
             gmin_siemens: None,
             gmin_continuation: None,
+            recovery_profile: RecoveryProfile::Conservative,
         }
     }
 }
@@ -1002,15 +1154,26 @@ pub struct GminContinuationReport {
     pub final_unregularized: bool,
 }
 
+#[cfg(test)]
 fn limited_candidate(
+    plan:&CompiledCircuit,current:&[f64],delta:&[f64],alpha:f64,establishing_voltage_constraints:bool,
+) -> (Vec<f64>,bool) {
+    limited_candidate_with_profile(plan,current,delta,alpha,establishing_voltage_constraints,RecoveryProfile::Conservative)
+}
+
+fn limited_candidate_with_profile(
     plan: &CompiledCircuit,
     current: &[f64],
     delta: &[f64],
     alpha: f64,
     establishing_voltage_constraints: bool,
+    profile: RecoveryProfile,
 ) -> (Vec<f64>, bool) {
     let mut limit = 1_f64;
+    let mut limiting_device="";
+    let mut limiting_bias=0.;let mut limiting_change=0.;
     for diode in &plan.diodes {
+        let previous_limit=limit;
         let old = voltage(current, diode.p, diode.n);
         let change = voltage(delta, diode.p, diode.n);
         if change<0. {
@@ -1027,7 +1190,34 @@ fn limited_candidate(
         // Once voltage constraints are feasible, retain the conservative thermal
         // limiter: a larger step can change the basin of a bistable MOS circuit
         // during Gmin reduction. The full MNA vector shares one scale throughout.
-        let maximum_change = (2. * diode.model.thermal_volts()).min(0.5);
+        let vt=diode.model.thermal_volts();
+        let mut maximum_change = (2. * vt).min(0.5);
+        if profile==RecoveryProfile::PnCriticalToleranceBand && establishing_voltage_constraints && change>maximum_change {
+            if let Some(critical)=diode.model.forward_critical_volts() {
+                if old+change<=critical {
+                    // Do not globally stall a linear source constraint merely
+                    // because an almost-off junction moves by more than 2 VT.
+                    maximum_change=change;
+                } else {
+                    // RSpice's logarithmic PN increment, applied as one common
+                    // MNA direction scale (not independent per-device clipping).
+                    // Avoid overflowing a finite change/VT ratio first.
+                    let ratio=change/vt;
+                    let logarithm=if ratio.is_finite(){ratio.ln_1p()}
+                        else{change.ln()-vt.ln()};
+                    let predicted=old+change;
+                    let allowed=if old<=0. && predicted.is_finite() {
+                        // The classical reverse-to-forward startup branch
+                        // limits the new junction voltage, not its distance
+                        // from a potentially far-reverse accepted state.
+                        vt*(predicted.ln()-vt.ln())-old
+                    }else{vt*logarithm};
+                    if allowed.is_finite() && allowed>0. {
+                        maximum_change=allowed.min(change);
+                    }
+                }
+            }
+        }
         if change > maximum_change || (!establishing_voltage_constraints && -change > maximum_change) {
             limit = limit.min(maximum_change / change.abs());
         } else if change < 0. {
@@ -1040,10 +1230,12 @@ fn limited_candidate(
             let ceiling = (700. * diode.model.thermal_volts()).min(f64::MAX);
             limit = limit.min(((ceiling - old).max(0.) / change).min(1.));
         }
+        if limit<previous_limit {limiting_device=&diode.id;limiting_bias=old;limiting_change=change;}
     }
     // Backtracking scales the already-limited direction. min(alpha, limit)
     // repeats an identical candidate until alpha becomes smaller than limit.
     let scale = alpha * limit;
+    tracing::trace!(limit,alpha,scale,establishing_voltage_constraints,?profile,limiting_device,limiting_bias,limiting_change,"newton_direction_limit");
     (
         current
             .iter()
@@ -1124,7 +1316,7 @@ fn solve_from_rhs(
     let mut damped_steps = 0;
     let mut last_update = f64::INFINITY;
     for iteration in 0..=options.max_iterations {
-        let system = linearize_with_rhs_gmin(plan, &values, rhs, options.gmin_siemens, None)?;
+        let system = sparse_system(plan, &values, rhs, options.gmin_siemens)?;
         let residual = norm_inf(&system.residual)?;
         tracing::trace!(iteration, residual_inf = residual, "newton_iteration");
         let scaled_residual = scaled_residual_norm(plan, &system.residual, rhs, options)?;
@@ -1149,12 +1341,13 @@ fn solve_from_rhs(
             break;
         }
         let correction_rhs: Vec<f64> = system.residual.iter().map(|value| -value).collect();
-        let delta = solver.solve(&system.jacobian, &correction_rhs)?;
+        let jacobian=system.jacobian.to_csc()?;
+        let delta = solve_newton_csc(solver,&jacobian, &correction_rhs)?;
         validate_correction(plan, &delta)?;
         let references = if voltage_constraints_infeasible(plan, &system.residual, rhs, options)? {
-            Some(line_search_references(
+            Some(sparse_line_search_references(
                 plan,
-                &system.jacobian,
+                &jacobian,
                 rhs,
                 &values,
                 &delta,
@@ -1164,15 +1357,15 @@ fn solve_from_rhs(
             None
         };
         let merit = if let Some(ref weights) = references {
-            line_search_norm(&system.residual, weights)?
+            recovery_merit(plan,&system.residual,rhs,weights,options)?
         } else {
             scaled_residual
         };
         let mut accepted = None;
         for attempt in 0..MAX_BACKTRACK_TRIALS {
-            let (candidate, damped) = limited_candidate(plan, &values, &delta, 2f64.powi(-(attempt as i32)), references.is_some());
+            let (candidate, damped) = limited_candidate_with_profile(plan, &values, &delta, 2f64.powi(-(attempt as i32)), references.is_some(),options.recovery_profile);
             let candidate_system = match
-                linearize_with_rhs_gmin(plan, &candidate, rhs, options.gmin_siemens, None)
+                assemble_system(plan, &candidate, rhs, options.gmin_siemens, None, ResidualStamps)
             {
                 Ok(system) => system,
                 Err(error) => {
@@ -1185,7 +1378,7 @@ fn solve_from_rhs(
             let candidate_residual =
                 scaled_residual_norm(plan, &candidate_system.residual, rhs, options)?;
             let candidate_merit = if let Some(ref weights) = references {
-                line_search_norm(&candidate_system.residual, weights)?
+                recovery_merit(plan,&candidate_system.residual,rhs,weights,options)?
             } else {
                 candidate_residual
             };
@@ -1442,7 +1635,7 @@ pub(crate) fn solve_trapezoidal_step_with_raw_bound(
 ) -> SimResult<(Vec<f64>,NewtonReport)> {
     options.validate()?;
     require_trapezoidal_models(plan)?;
-    let old = linearize_with_rhs(plan, previous, previous_rhs)?.residual;
+    let old = assemble_system(plan, previous, previous_rhs, None, None, ResidualStamps)?.residual;
     // Endpoint averaging is valid only for a committed state satisfying its
     // algebraic voltage constraints. Otherwise Fold would change the next
     // source voltage. KCL may contain displacement current, and an inductor's
@@ -1499,14 +1692,65 @@ fn grounded_behavior_seed(plan:&CompiledCircuit, solver:&dyn LinearSolver, rhs:&
 // Full physical residual, shared by Newton stopping and cached linear trials.
 // TRAP uses Fold + Fnew + 2*(Qnew-Qold)/h, never J(x)*x as a substitute.
 fn dynamic_system(plan:&CompiledCircuit,trial:&[f64],previous:&[f64],step_s:f64,
-    rhs:&[f64],old_conduction:Option<&[f64]>) -> SimResult<LinearizedSystem> {
+    rhs:&[f64],old_conduction:Option<&[f64]>) -> SimResult<AssembledSystem<ResidualStamps>> {
+    assemble_dynamic_system(plan,trial,previous,step_s,rhs,old_conduction,ResidualStamps)
+}
+
+/// Sparse dynamic assembly shares the exact device/charge stamp sequence with
+/// the public dense reference. Rejected candidates need no CSC materialization.
+fn dynamic_sparse_system(plan:&CompiledCircuit,trial:&[f64],previous:&[f64],step_s:f64,
+    rhs:&[f64],old_conduction:Option<&[f64]>)
+    ->SimResult<AssembledSystem<NewtonJacobian>> {
+    assemble_dynamic_system(plan,trial,previous,step_s,rhs,old_conduction,sparse_base(plan)?)
+}
+
+fn assemble_dynamic_system<M:crate::compile::StampMatrix>(plan:&CompiledCircuit,trial:&[f64],
+    previous:&[f64],step_s:f64,rhs:&[f64],old_conduction:Option<&[f64]>,jacobian:M)
+    ->SimResult<AssembledSystem<M>> {
     let h=if old_conduction.is_some(){step_s/2.}else{step_s};
-    let mut system=linearize_backward_euler(plan,trial,previous,h,rhs)?;
+    let mut system=assemble_backward_euler(plan,trial,previous,h,rhs,jacobian)?;
     if let Some(old)=old_conduction {
         for (value,before) in system.residual.iter_mut().zip(old){*value+=before;}
-        if system.residual.iter().any(|v|!v.is_finite()){return Err(SimError::invalid("nonfinite trapezoidal residual"));}
+        if system.residual.iter().any(|v|!v.is_finite()){
+            return Err(SimError::invalid("nonfinite trapezoidal residual"));
+        }
     }
     Ok(system)
+}
+
+/// Only Unsupported permits materialization for the SAME selected provider.
+/// Numerical/backend failures must never select another solver or method.
+fn solve_newton_csc(solver:&dyn LinearSolver,matrix:&crate::sparse::CscMatrix,rhs:&[f64])->SimResult<Vec<f64>> {
+    match solver.solve_csc(matrix,rhs) {
+        Err(error) if error.code==ErrorCode::Unsupported=>solver.solve(&matrix.to_dense()?,rhs),
+        result=>result,
+    }
+}
+
+fn sparse_line_search_references(plan:&CompiledCircuit,jacobian:&crate::sparse::CscMatrix,
+    rhs:&[f64],values:&[f64],delta:&[f64],options:NewtonOptions)->SimResult<Vec<f64>> {
+    options.validate()?;
+    let n=plan.unknown_count();
+    if jacobian.dimension()!=n || values.len()!=n || delta.len()!=n || rhs.len()!=n
+        || values.iter().chain(delta).chain(rhs).any(|v|!v.is_finite()) {
+        return Err(SimError::invalid("invalid Newton line-search dimensions"));
+    }
+    let mut magnitudes=vec![0.;n];
+    // Per-row increasing-column order matches the dense sum. Omitted terms
+    // are known zeros, after validating all state components as finite.
+    for (row,column,value) in jacobian.entries(){
+        magnitudes[row]+=value.abs()*values[column].abs().max(delta[column].abs());
+    }
+    let nodes=plan.circuit.nodes.len()-1;
+    magnitudes.into_iter().enumerate().map(|(row,magnitude)|{
+        // Finite nonnegative products can sum to +Inf, but cannot yield NaN.
+        // With validated finite RHS and positive finite tolerances, the max
+        // below is finite and positive exactly when this sum is finite.
+        if !magnitude.is_finite(){return Err(SimError::invalid("nonfinite Newton line-search scale"));}
+        let absolute=if row<nodes{options.current_absolute_tolerance}else{options.voltage_absolute_tolerance};
+        let scale=magnitude.max(rhs[row].abs()).max(absolute);
+        Ok(scale)
+    }).collect()
 }
 
 fn raw_residual_met(residual:&[f64],bound:Option<f64>)->SimResult<bool> {
@@ -1521,7 +1765,7 @@ fn raw_residual_met(residual:&[f64],bound:Option<f64>)->SimResult<bool> {
 pub(crate) fn check_dynamic_raw_residual(plan:&CompiledCircuit,trial:&[f64],previous:&[f64],
     step_s:f64,rhs:&[f64],previous_rhs:&[f64],trap:bool,bound:Option<f64>)->SimResult<()> {
     if bound.is_none(){return Ok(());}
-    let old=if trap{Some(linearize_with_rhs(plan,previous,previous_rhs)?.residual)}else{None};
+    let old=if trap{Some(assemble_system(plan,previous,previous_rhs,None,None,ResidualStamps)?.residual)}else{None};
     let system=dynamic_system(plan,trial,previous,step_s,rhs,old.as_deref())?;
     if !raw_residual_met(&system.residual,bound)? {
         return Err(SimError::new(ErrorCode::NumericalFailure,format!("transient raw residual {} exceeds strict bound {}",norm_inf(&system.residual)?,bound.unwrap())));
@@ -1577,7 +1821,7 @@ fn solve_dynamic_step(
     // BE contributes (Q-Qold)/h. Halving h and adding Fold gives the
     // trapezoidal identity Fnew+Fold+2*(Q-Qold)/h=0, including source/inductor
     // rows and each nonlinear junction charge derivative.
-    let linearize = |trial: &[f64]| dynamic_system(plan,trial,previous,step_s,rhs,old_conduction);
+    let linearize = |trial: &[f64]| dynamic_sparse_system(plan,trial,previous,step_s,rhs,old_conduction);
     let mut damped_steps = 0;
     let mut last_update = f64::INFINITY;
     for iteration in 0..=options.max_iterations {
@@ -1603,8 +1847,9 @@ fn solve_dynamic_step(
         if iteration == options.max_iterations {
             break;
         }
-        let update = solver.solve(
-            &system.jacobian,
+        let jacobian=system.jacobian.to_csc()?;
+        let update = solve_newton_csc(solver,
+            &jacobian,
             &system
                 .residual
                 .iter()
@@ -1613,9 +1858,9 @@ fn solve_dynamic_step(
         )?;
         validate_correction(plan, &update)?;
         let references = if voltage_constraints_infeasible(plan, &system.residual, rhs, options)? {
-            Some(line_search_references(
+            Some(sparse_line_search_references(
                 plan,
-                &system.jacobian,
+                &jacobian,
                 rhs,
                 &values,
                 &update,
@@ -1625,16 +1870,16 @@ fn solve_dynamic_step(
             None
         };
         let merit = if let Some(ref weights) = references {
-            line_search_norm(&system.residual, weights)?
+            recovery_merit(plan,&system.residual,rhs,weights,options)?
         } else {
             scaled_residual
         };
         let mut accepted = None;
         for attempt in 0..MAX_BACKTRACK_TRIALS {
             let (candidate, damped) =
-                limited_candidate(plan, &values, &update, 2f64.powi(-(attempt as i32)), references.is_some());
+                limited_candidate_with_profile(plan, &values, &update, 2f64.powi(-(attempt as i32)), references.is_some(),options.recovery_profile);
             let candidate_system = match
-                linearize(&candidate)
+                dynamic_system(plan,&candidate,previous,step_s,rhs,old_conduction)
             {
                 Ok(system) => system,
                 Err(error) => {
@@ -1646,7 +1891,7 @@ fn solve_dynamic_step(
             let candidate_residual =
                 scaled_residual_norm(plan, &candidate_system.residual, rhs, options)?;
             let candidate_merit = if let Some(ref weights) = references {
-                line_search_norm(&candidate_system.residual, weights)?
+                recovery_merit(plan,&candidate_system.residual,rhs,weights,options)?
             } else {
                 candidate_residual
             };
@@ -2114,4 +2359,253 @@ mod sparse_counter_contract {
   let a=crate::sparse::CscMatrix::new(1,vec![0,1],vec![0],vec![2.]).unwrap();
   assert_eq!(counter.solve_csc(&a,&[6.]).unwrap(),vec![3.]);assert_eq!(counter.calls.load(std::sync::atomic::Ordering::Relaxed),1);
  }
+}
+
+#[cfg(test)]
+mod sparse_newton_contracts {
+    use super::*;
+    struct ScalarSparse;
+    impl LinearSolver for ScalarSparse {
+        fn name(&self)->&'static str {"scalar_sparse_only"}
+        fn solve(&self,_:&Matrix,_:&[f64])->SimResult<Vec<f64>> {
+            panic!("Newton must use the selected direct CSC provider");
+        }
+        fn solve_csc(&self,a:&crate::sparse::CscMatrix,b:&[f64])->SimResult<Vec<f64>> {
+            assert_eq!(a.dimension(),1);
+            Ok(vec![b[0]/a.coefficient(0,0)])
+        }
+    }
+    fn scalar(storage:bool)->CompiledCircuit {
+        let deck=if storage {"scalar\nR1 x 0 2\nI1 0 x 3\nC1 x 0 1\n.end"}
+            else {"scalar\nR1 x 0 2\nI1 0 x 3\n.end"};
+        crate::compile::compile(&crate::netlist::parse(deck).unwrap()).unwrap()
+    }
+    #[test]
+    fn operating_point_uses_direct_csc_and_keeps_analytical_solution() {
+        let p=scalar(false);
+        let (x,_)=solve(&p,&ScalarSparse,Default::default()).unwrap();
+        assert_eq!(x,vec![6.]); // V=IR, not an implementation-derived oracle.
+    }
+    #[test]
+    fn dynamic_steps_use_direct_csc_and_preserve_charge_balance() {
+        let p=scalar(true);
+        let (be,_)=solve_backward_euler_step(&p,&ScalarSparse,Default::default(),&[0.],2.,&p.rhs).unwrap();
+        assert_eq!(be,vec![3.]); // 3=A: V/2 + V/2.
+        let (tr,_)=solve_trapezoidal_step(&p,&ScalarSparse,Default::default(),&[0.],2.,&p.rhs,&[0.]).unwrap();
+        assert!((tr[0]-2.).abs()<1e-14); // V/2 + V = 3 A.
+    }
+
+    fn assert_system_bits(dense:&LinearizedSystem,sparse:AssembledSystem<NewtonJacobian>) {
+        assert_eq!(dense.residual.iter().map(|v|v.to_bits()).collect::<Vec<_>>(),
+            sparse.residual.iter().map(|v|v.to_bits()).collect::<Vec<_>>());
+        let matrix=sparse.jacobian.to_csc().unwrap().to_dense().unwrap();
+        assert_eq!(dense.jacobian.values.iter().map(|v|v.to_bits()).collect::<Vec<_>>(),
+            matrix.values.iter().map(|v|v.to_bits()).collect::<Vec<_>>());
+    }
+    #[test]
+    fn large_sparse_and_tiny_paths_preserve_duplicate_stamps_and_trial_residuals() {
+        for n in [31,32,33,64] {
+            let mut deck=String::from("* sparse threshold\n");
+            for i in 1..=n {
+                deck.push_str(&format!("R{i} n{i} 0 1k\nC{i} n{i} 0 2n\n"));
+                if i>1{deck.push_str(&format!("Rx{i} n{i} n{} 3k\n",i-1));}
+            }
+            deck.push_str("D1 n1 n2 1p 25m\nD2 n1 n2 2p 25m\n.end\n");
+            let p=crate::compile::compile(&crate::netlist::parse(&deck).unwrap()).unwrap();
+            let x:Vec<_>=(0..n).map(|i|0.01*(i as f64).sin()).collect();
+            let previous=vec![0.;n];
+            let dense=linearize_backward_euler(&p,&x,&previous,1e-8,&p.rhs).unwrap();
+            let sparse=assemble_backward_euler(&p,&x,&previous,1e-8,&p.rhs,sparse_base(&p).unwrap()).unwrap();
+            assert_system_bits(&dense,sparse);
+            let residual=dynamic_system(&p,&x,&previous,1e-8,&p.rhs,None).unwrap().residual;
+            assert_eq!(residual,dense.residual);
+            if n>32{assert!(matches!(sparse_base(&p).unwrap(),NewtonJacobian::Sparse(_)));}
+        }
+    }
+    proptest::proptest! {
+        #![proptest_config(proptest::test_runner::Config {
+            cases:128,failure_persistence:None,..Default::default()
+        })]
+        #[test]
+        fn sparse_stamps_match_dense_dc_and_charge_derivatives(
+            a in -0.2_f64..0.5,b in -0.2_f64..0.5,old in -0.1_f64..0.4,h in 1e-9_f64..1e-6
+        ) {
+            let p=crate::compile::compile(&crate::netlist::parse(
+                "derivatives\nV1 a 0 .5\nR1 a b 1k\nD1 b 0 1p 25m\nC1 b 0 2n\n.end").unwrap()).unwrap();
+            let values=[a,b,0.001];let previous=[0.1,old,0.];
+            assert_system_bits(&linearize_with_rhs_gmin(&p,&values,&p.rhs,Some(1e-10),None).unwrap(),
+                sparse_system(&p,&values,&p.rhs,Some(1e-10)).unwrap());
+            assert_system_bits(&linearize_backward_euler(&p,&values,&previous,h,&p.rhs).unwrap(),
+                assemble_backward_euler(&p,&values,&previous,h,&p.rhs,sparse_base(&p).unwrap()).unwrap());
+            let jac=crate::sparse::CscMatrix::from_dense(&linearize(&p,&values).unwrap().jacobian).unwrap();
+            let dense=jac.to_dense().unwrap();let delta=[0.3,-0.2,0.01];
+            let reference=line_search_references(&p,&dense,&p.rhs,&values,&delta,Default::default()).unwrap();
+            let actual=sparse_line_search_references(&p,&jac,&p.rhs,&values,&delta,Default::default()).unwrap();
+            proptest::prop_assert_eq!(actual,reference);
+        }
+    }
+    #[test]
+    fn sparse_merit_rejects_invalid_and_overflowing_scales() {
+        let p=scalar(false);let a=crate::sparse::CscMatrix::from_dense(&p.conductance).unwrap();
+        for state in [f64::NAN,f64::INFINITY] {
+            assert!(sparse_line_search_references(&p,&a,&p.rhs,&[state],&[0.],Default::default()).is_err());
+            assert!(sparse_line_search_references(&p,&a,&[state],&[0.],&[0.],Default::default()).is_err());
+            assert!(sparse_line_search_references(&p,&a,&p.rhs,&[0.],&[state],Default::default()).is_err());
+        }
+        // Each boundary is independently invalid. Combining malformed inputs
+        // would conceal a dropped OR guard behind a different valid rejection.
+        for bad in [vec![],vec![0.,0.]] {
+            assert!(sparse_line_search_references(&p,&a,&bad,&[0.],&[0.],Default::default()).is_err());
+            assert!(sparse_line_search_references(&p,&a,&p.rhs,&bad,&[0.],Default::default()).is_err());
+            assert!(sparse_line_search_references(&p,&a,&p.rhs,&[0.],&bad,Default::default()).is_err());
+        }
+        let large=crate::sparse::CscMatrix::new(1,vec![0,1],vec![0],vec![f64::MAX]).unwrap();
+        assert!(sparse_line_search_references(&p,&large,&p.rhs,&[2.],&[0.],Default::default()).is_err());
+        for absolute in [0.,-1.,f64::NAN,f64::INFINITY] {
+            let options=NewtonOptions{current_absolute_tolerance:absolute,..Default::default()};
+            assert!(sparse_line_search_references(&p,&a,&p.rhs,&[0.],&[0.],options).is_err());
+        }
+    }
+    #[test]
+    fn sparse_row_floors_distinguish_current_and_voltage_equations() {
+        let p=crate::compile::compile(&crate::netlist::parse(
+            "* SI floors\nV1 x 0 0\nR1 x 0 1k\n.end").unwrap()).unwrap();
+        let a=crate::sparse::CscMatrix::from_dense(&p.conductance).unwrap();
+        let options=NewtonOptions{current_absolute_tolerance:1e-12,
+            voltage_absolute_tolerance:1e-3,..Default::default()};
+        let reference=sparse_line_search_references(&p,&a,&p.rhs,&[0.;2],&[0.;2],options).unwrap();
+        assert_eq!(reference,vec![1e-12,1e-3]); // KCL is A; source constraint is V.
+    }
+    #[test]
+    fn only_unsupported_uses_same_provider_dense_fallback() {
+        struct Provider { unsupported:bool,dense_calls:std::sync::atomic::AtomicUsize }
+        impl LinearSolver for Provider {
+            fn name(&self)->&'static str{"test_selected_provider"}
+            fn solve(&self,a:&Matrix,b:&[f64])->SimResult<Vec<f64>> {
+                self.dense_calls.fetch_add(1,std::sync::atomic::Ordering::Relaxed);Ok(vec![b[0]/a.at(0,0)])
+            }
+            fn solve_csc(&self,_:&crate::sparse::CscMatrix,_:&[f64])->SimResult<Vec<f64>> {
+                Err(SimError::new(if self.unsupported {ErrorCode::Unsupported}else{ErrorCode::NumericalFailure},"test failure"))
+            }
+        }
+        let a=crate::sparse::CscMatrix::new(1,vec![0,1],vec![0],vec![2.]).unwrap();
+        for unsupported in [false,true] {
+            let provider=Provider{unsupported,dense_calls:std::sync::atomic::AtomicUsize::new(0)};
+            let result=solve_newton_csc(&provider,&a,&[6.]);
+            assert_eq!(provider.dense_calls.load(std::sync::atomic::Ordering::Relaxed),usize::from(unsupported));
+            if unsupported{assert_eq!(result.unwrap(),vec![3.]);}
+            else{assert_eq!(result.unwrap_err().code,ErrorCode::NumericalFailure);}
+        }
+    }
+}
+
+#[cfg(test)]
+mod critical_forward_recovery_contracts {
+    use super::*;
+    #[test]
+    fn subcritical_forward_prediction_does_not_throttle_voltage_constraint_recovery() {
+        let p=crate::compile::compile(&crate::netlist::parse(
+            "* PN startup\nV1 s 0 3\nR1 s x 1k\nD1 x 0 1e-16 25m\n.end").unwrap()).unwrap();
+        let initial=[0.;3];let direction=[3.,0.6,-0.0024];
+        // At 0.6 V this junction carries about 2.65 uA. Its critical voltage
+        // is about 0.820 V; no exponential-growth limiter is needed yet.
+        let (recovery,damped)=limited_candidate_with_profile(&p,&initial,&direction,1.,true,RecoveryProfile::PnCriticalToleranceBand);
+        assert_eq!(recovery,direction);assert!(!damped);
+        // Once voltage constraints are feasible, retain the earlier thermal
+        // limiter; startup recovery must not silently change a latch basin.
+        let (steady,damped)=limited_candidate_with_profile(&p,&initial,&direction,1.,false,RecoveryProfile::PnCriticalToleranceBand);
+        assert!(damped);assert!((steady[1]-0.05).abs()<1e-15);
+    }
+    #[test]
+    fn critical_voltage_is_finite_across_saturation_scales() {
+        let profile=|saturation_amps,thermal_volts|crate::model::DiodeProfile::Shockley(
+            crate::model::DiodeModel{saturation_amps,thermal_volts});
+        let knee=profile(1e-16,0.025).forward_critical_volts().unwrap();
+        assert!((0.820..0.821).contains(&knee));
+        assert!((0.589..0.591).contains(&profile(1e-12,0.025).forward_critical_volts().unwrap()));
+        assert!(profile(1e-300,0.025).forward_critical_volts().unwrap().is_finite());
+        assert!(profile(1.,0.025).forward_critical_volts().is_none());
+        assert!(profile(1e-300,f64::MAX).forward_critical_volts().is_none());
+    }
+    proptest::proptest! {
+        #![proptest_config(proptest::test_runner::Config {
+            cases:128,failure_persistence:None,..Default::default()
+        })]
+        #[test]
+        fn startup_forward_steps_keep_direction_and_exponential_domain(
+            old_units in -100_f64..100.,change_units in 0_f64..1000.,alpha in 0_f64..1.,
+            vt in 0.01_f64..0.05,exponent in -300_i32..-10
+        ) {
+            let p=crate::compile::compile(&crate::circuit::Circuit {
+                nodes:vec!["0".into(),"x".into()],elements:vec![crate::circuit::Element::Diode {
+                    id:"D".into(),p:crate::ids::NodeId(1),n:crate::ids::NodeId(0),
+                    saturation_amps:10_f64.powi(exponent),thermal_volts:vt,
+                }],
+            }).unwrap();
+            let old=old_units*vt;let change=change_units*vt;
+            let (x,_)=limited_candidate_with_profile(&p,&[old],&[change],alpha,true,RecoveryProfile::PnCriticalToleranceBand);
+            proptest::prop_assert!(x[0].is_finite());
+            proptest::prop_assert!(x[0]>=old-1e-14);
+            proptest::prop_assert!(x[0]<=old+alpha*change+1e-14);
+            proptest::prop_assert!(x[0]<=700.*vt+1e-14);
+        }
+    }
+}
+
+#[cfg(test)]
+mod feasibility_band_contracts {
+    use super::*;
+    fn plan()->CompiledCircuit {
+        crate::compile::compile(&crate::netlist::parse("* feasible SI bands\nV1 x 0 3\nR1 x 0 1k\n.end").unwrap()).unwrap()
+    }
+    #[test]
+    fn acceptable_current_rows_must_not_block_improving_a_voltage_constraint() {
+        // Both KCL values already meet the unchanged 1pA physical threshold.
+        // The remaining linear voltage deficit is halved. Comparing raw
+        // normalized currents (0.8 -> 0.9) incorrectly rejects that progress.
+        let weights=[1e-12,3.];
+        let p=plan();let options=NewtonOptions::default();
+        let before=line_search_deficit_norm(&p,&[8e-13,1e-3],&p.rhs,&weights,options).unwrap();
+        let after=line_search_deficit_norm(&p,&[9e-13,5e-4],&p.rhs,&weights,options).unwrap();
+        assert!(after<before,"physically acceptable KCL must not require sub-tolerance progress");
+        assert!((before-(1e-3-4e-9)/3.).abs()<1e-18);
+        assert!((after-(5e-4-4e-9)/3.).abs()<1e-18);
+    }
+    #[test]
+    fn deficit_keeps_dimensional_boundaries_signs_and_finite_failures() {
+        let p=plan();let options=NewtonOptions{relative_tolerance:1e-300,
+            current_absolute_tolerance:1e-12,voltage_absolute_tolerance:1e-3,..Default::default()};
+        let weights=[1e-12,1e-3];let rhs=[0.,0.];
+        for sign in [-1.,1.] {
+            assert_eq!(line_search_deficit_norm(&p,&[sign*1e-12,sign*1e-3],&rhs,&weights,options).unwrap(),0.);
+            assert!(line_search_deficit_norm(&p,&[sign*1e-12_f64.next_up(),0.],&rhs,&weights,options).unwrap()>0.);
+            assert!(line_search_deficit_norm(&p,&[0.,sign*1e-3_f64.next_up()],&rhs,&weights,options).unwrap()>0.);
+        }
+        for bad in [f64::NAN,f64::INFINITY] {
+            assert!(line_search_deficit_norm(&p,&[bad,0.],&rhs,&weights,options).is_err());
+            assert!(line_search_deficit_norm(&p,&rhs,&[bad,0.],&weights,options).is_err());
+            assert!(line_search_deficit_norm(&p,&rhs,&rhs,&[bad,1.],options).is_err());
+        }
+        assert!(line_search_deficit_norm(&p,&[],&rhs,&weights,options).is_err());
+        assert!(line_search_deficit_norm(&p,&rhs,&[],&weights,options).is_err());
+        assert!(line_search_deficit_norm(&p,&rhs,&rhs,&[],options).is_err());
+    }
+    #[test]
+    fn recovery_profile_preserves_legacy_wire_and_requires_explicit_selection() {
+        let p=plan();let conservative=NewtonOptions::default();
+        let mut wire=serde_json::to_value(conservative).unwrap();
+        assert!(wire.get("recovery_profile").is_none());
+        let roundtrip:NewtonOptions=serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(roundtrip.recovery_profile,RecoveryProfile::Conservative);
+        let band=NewtonOptions{recovery_profile:RecoveryProfile::PnCriticalToleranceBand,..conservative};
+        let weights=[1e-12,3.];let residual=[8e-13,1e-3];
+        assert_eq!(recovery_merit(&p,&residual,&p.rhs,&weights,conservative).unwrap(),0.8);
+        assert!(recovery_merit(&p,&residual,&p.rhs,&weights,band).unwrap()<0.001);
+        assert_eq!(band.max_iterations,conservative.max_iterations);
+        assert_eq!(band.current_absolute_tolerance,conservative.current_absolute_tolerance);
+        for invalid in [serde_json::json!("unknown"),serde_json::json!(true),serde_json::json!(42)] {
+            wire["recovery_profile"]=invalid;
+            assert!(serde_json::from_value::<NewtonOptions>(wire.clone()).is_err());
+        }
+    }
 }

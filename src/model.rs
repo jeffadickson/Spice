@@ -67,6 +67,15 @@ impl DiodeProfile {
     pub fn thermal_volts(self) -> f64 {
         self.reference_junction().thermal_volts
     }
+    /// Conventional PN critical voltage. Log differences avoid overflowing or
+    /// underflowing VT/(sqrt(2)*IS) before taking its logarithm. An unrepresentable
+    /// or nonpositive knee retains the caller's conservative thermal limiter.
+    pub(crate) fn forward_critical_volts(self)->Option<f64> {
+        let model=self.reference_junction();
+        let critical=model.thermal_volts*(model.thermal_volts.ln()
+            -model.saturation_amps.ln()-0.5*std::f64::consts::LN_2);
+        (critical.is_finite() && critical>0.).then_some(critical)
+    }
     /// Reverse exponential growth is bounded separately from the ordinary
     /// reverse floor. Far from the knee, retain useful reverse-bias progress.
     pub(crate) fn avalanche_reverse_headroom(self, voltage:f64)->Option<f64>{

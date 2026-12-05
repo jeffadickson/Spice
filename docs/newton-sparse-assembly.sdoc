@@ -1,0 +1,48 @@
+[DOCUMENT]
+TITLE: Sparse Newton assembly and provider routing
+
+[REQUIREMENT]
+UID: NEWTON-SPARSE-ASSEMBLY-001
+STATUS: Draft
+TITLE: Direct sparse DC and dynamic correction assembly
+STATEMENT: >>>
+For graphs larger than 32 unknowns, internal DC, backward-Euler and trapezoidal Newton iterations shall assemble
+conductance and charge derivatives directly into sparse storage. Device stamp
+order, compensated residual reduction, dimensional line-search references,
+physical convergence tolerances and accepted-history ownership shall match the
+dense reference. Known structural zeros may be omitted only after validating
+finite state and excitation. Candidate evaluation shall not materialize dense
+Jacobians that its caller discards. Sparse assembly shall retain explicit
+nonfinite and overflow failure behavior.
+<<<
+COMMENT: >>>
+Inferred from the original 982-unknown adder timeout. Implementation:
+src/newton.rs assemble_system, assemble_backward_euler, sparse_system,
+dynamic_sparse_system, compensated_sparse_residual and
+sparse_line_search_references. Verification: sparse_newton_contracts and
+cancellation_residual_contracts, nonlinear/continuation regression suites,
+original-deck replays and scoped coverage. Tiny systems retain a bounded contiguous buffer, still dispatched through CSC. Public dense linearization remains
+a reference interface; this is not symbolic-factor reuse or parallel execution.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-MERIT-001
+
+[REQUIREMENT]
+UID: NEWTON-SPARSE-PROVIDER-001
+STATUS: Draft
+TITLE: Preserve selected solver and failure semantics
+STATEMENT: >>>
+Newton corrections shall use the selected provider's canonical CSC entry point.
+Only an explicit Unsupported result may cause dense materialization and a call
+to that same provider. Numerical failures shall propagate without switching
+provider, integration method, iteration budget or comparison tolerances.
+<<<
+COMMENT: >>>
+Implementation: solve_newton_csc and CorrectionCounter. Verification:
+sparse-only analytical DC/BE/TR tests and explicit Unsupported versus numerical
+failure tests. Original-deck timing and numerical agreement remain distinct.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-MERIT-002

@@ -131,14 +131,19 @@ public static class TransientSelection
   // instead. This changes neither
   // timestep Newton budgets nor provider selection, and is retained on the wire.
   var nonlinear=prepared.Request!.Circuit.Elements.Any(e=>e is Diode or DiodeWithCapacitance or SpiceDiode or JunctionStorage or Mos1Channel or Bsim330 or Vbic or PspiceSwitch or Ltra);
+  // Qualify the PN composition separately from sensitive MOS/line bias paths.
+  // The named policy is carried on the public wire; no deck-name exception.
+  var pnRecovery=prepared.Request.Circuit.Elements.Any(e=>e is Diode or DiodeWithCapacitance or SpiceDiode or JunctionStorage)
+    && !prepared.Request.Circuit.Elements.Any(e=>e is Mos1Channel or Bsim330 or Bsim482 or Bsim1 or BsimSoiFdReference or Vbic or Ltra or GummelPoon);
   var request=prepared.Request with{CaseId="frontend_transient",Analysis=new TransientConfigured(new(stopS,maxStepS,maxSteps,Sources:sources.ToArray(),
+      Method:pnRecovery?"trapezoidal":"backward_euler",
       InitialNewton:nonlinear?(prepared.Request.Circuit.Elements.Any(e=>e is Mos1Channel)
         ?new NewtonOptions(GminContinuation:new())
         // VBIC's verified full-source bias must not be replaced by a forced
         // source-zero path: coupled amplifier bias can fail at tiny scales
         // even when the authored operating point converges directly.
         :prepared.Request.Circuit.Elements.Any(e=>e is Vbic)
-          ?new NewtonOptions():new NewtonOptions(Continuation:new())):null)
+          ?new NewtonOptions():new NewtonOptions(Continuation:new(),RecoveryProfile:pnRecovery?NewtonRecoveryProfile.PnCriticalToleranceBand:null)):null)
         {LinearTrapezoidalRestarts=preparedCircuit!=null,RetainAdaptiveMidpoints=preparedCircuit!=null})};
   var omissions=selected.Omissions.Where(o=>o.Kind!="source_transient").Select(o=>o.Reason=="analysis_replaced_by_explicit_op"?o with{Reason="analysis_not_selected"}:o).ToImmutableArray();
   return new(prepared with{Request=request},omissions);

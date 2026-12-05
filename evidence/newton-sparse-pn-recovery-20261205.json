@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "scope": "Sparse Newton assembly and explicit PN feasibility recovery checkpoint",
+  "base": "26e9a151b625e8db48c0c9d3ffde9dc9d3aa79ea",
+  "tested_source": "dirty source; exact input hashes below; other memo changes were present during integrated tests",
+  "inputs": [
+    {
+      "path": "src/newton.rs",
+      "sha256": "288359a808dd1c84362114d83e8f62ec6cd3651d222ef7e14dfee59771aab86a"
+    },
+    {
+      "path": "src/model.rs",
+      "sha256": "2d45eb0ab3953636e8a3c7618b44f0df923f8caf983ef897e806868196d8101e"
+    },
+    {
+      "path": "dotnet/Simulator.Client/Requests.cs",
+      "sha256": "60da6c196a0ced7bf4711df560eff36e77c12c5841859286b954c7633186cb6e"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend/TransientSelection.cs",
+      "sha256": "9326d43e896b9823f1fdcb230b5a7b0bd3b378f1a10280dfb36e7c1695391f0f"
+    },
+    {
+      "path": "dotnet/Simulator.Frontend.Tests/NewtonRecoveryTests.cs",
+      "sha256": "e7e22f7378b134a445d090e02af7bde421e1c9d7c93ffe6eb0843ac018a9dde8"
+    },
+    {
+      "path": "tests/newton_recovery.rs",
+      "sha256": "08d7b808dfd2504ee6fe1df1cff2d9a15f5fd7b9013ac019fd0e35bc2200d336"
+    }
+  ],
+  "verification": {
+    "mutation": {
+      "evidence": "E:/Artifacts/Spice-four-execution-20261205T174001Z/sparse-mutation/retry3/mutants.out/outcomes.json",
+      "affected_rerun": {
+        "caught": 10,
+        "timeout": 0,
+        "unviable": 0,
+        "missed": 0
+      },
+      "scope": "Affected Newton residual/sign/reference operators; not whole simulator or native model mutation",
+      "prior33": {
+        "caught": 24,
+        "unviable": 1,
+        "missed": 8
+      },
+      "tool": "cargo-mutants27.1.0"
+    },
+    "frontend": {
+      "coverage_branches": "3590/16041",
+      "skipped": 0,
+      "failed": 0,
+      "coverage_lines": "19256/38508",
+      "scope": "Selected suites; loaded assemblies; not whole application",
+      "log": "E:/Artifacts/Spice-four-execution-20261205T174001Z/frontend-review-boundaries.log",
+      "passed": 139
+    },
+    "rust_lib": {
+      "ignored": 4,
+      "log": "E:/Artifacts/Spice-four-execution-20261205T174001Z/final-lib-default.log",
+      "passed": 102
+    },
+    "strictdoc": {
+      "documents": 209,
+      "resolved_parents": 507,
+      "unique_ids": 855,
+      "report": "E:/Artifacts/Spice-four-execution-20261205T174001Z/requirements-memo-final.json"
+    },
+    "analytic_properties": {
+      "coverage": "E:/Artifacts/Spice-four-execution-20261205T174001Z/final-newton-coverage/summary.json",
+      "tests": 2,
+      "model_lines": "63/112",
+      "finite_random_cases": 32,
+      "environment_seed": "88320261103",
+      "rust_branches": null,
+      "newton_lines": "448/1373"
+    }
+  },
+  "original_decks": {
+    "input_policy": "unchanged originals; faer;30s operation deadline; algebraic-output-v1 with ordinary comparisons retained",
+    "replay": "E:/Artifacts/Spice-four-execution-20261205T174001Z/vbic-memo-audit-four/results/summary.json",
+    "executing": 3,
+    "limitations": "Replay includes separately uncommitted cache work; latest stateless LTRA audit routing still awaits original replay. No full50 retention or global count claimed.",
+    "newly_agreeing": 0,
+    "total": 4
+  },
+  "limitations": [
+    "No global convergence proof.",
+    "Windows optional native providers; Linux/native unavailable here.",
+    "RSpice authored-contract success is narrower than complete observable waveform agreement.",
+    "Failed merit/global-profile and medium-buffer experiments preserved locally, not promoted."
+  ],
+  "artifact_root": "E:/Artifacts/Spice-four-execution-20261205T174001Z"
+}

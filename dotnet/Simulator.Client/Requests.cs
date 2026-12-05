@@ -132,7 +132,18 @@ public sealed record OperatingPointNewton(NewtonOptions Options) : Analysis;
 public sealed record NewtonOptions(int MaxIterations = 50, double AbsoluteTolerance = 1e-12,
     double RelativeTolerance = 1e-9, ContinuationOptions? Continuation = null, double? GminSiemens = null,
     double VoltageAbsoluteTolerance = 1e-9, double CurrentAbsoluteTolerance = 1e-12,
-    GminContinuationOptions? GminContinuation = null);
+    GminContinuationOptions? GminContinuation = null, NewtonRecoveryProfile? RecoveryProfile = null);
+/// <summary>Named startup recovery policies; final physical tolerances are unchanged.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<NewtonRecoveryProfile>))]
+public enum NewtonRecoveryProfile
+{
+    /// <summary>Retain the established raw feasibility merit and thermal junction limiter.</summary>
+    [JsonStringEnumMemberName("conservative")]
+    Conservative,
+    /// <summary>Use critical PN startup steps and a physical-tolerance-band feasibility merit.</summary>
+    [JsonStringEnumMemberName("pn_critical_tolerance_band")]
+    PnCriticalToleranceBand
+}
 /// <summary>Bounded DC source-stepping policy; each accepted stage seeds the next stage.</summary>
 public sealed record ContinuationOptions(double InitialStep = 0.125, double MinimumStep = 1e-4, int MaxStages = 64);
 /// <summary>Bounded DC Gmin warm starts followed by one mandatory unregularized final solve.</summary>
