@@ -1,0 +1,39 @@
+[DOCUMENT]
+TITLE: Exact model evaluation reuse and audit independence
+
+[REQUIREMENT]
+UID: MODEL-EXACT-MEMO-001
+STATUS: Draft
+TITLE: Bounded exact immutable-result reuse
+STATEMENT: >>>
+LTRA evaluation reuse shall match every candidate-time bit and the immutable
+accepted-history revision, bypass private prefixes, and invalidate on accepted
+commit or evaluation failure. VBIC reuse shall match every local bias bit under
+an immutable model owner, retain at most two complete fixed-bias evaluations,
+and clear on DC or dynamic evaluation error. Neither memo shall replace accepted
+transient history, alter integration settings, prune coefficients or approximate
+biases. Payload accounting shall include retained memo storage where applicable.
+<<<
+COMMENT: >>>
+Verification: exact/ULP/signed-zero, eviction, private-prefix, commit and error
+recovery tests; native reference bit comparisons. Finite tests are not a global
+model-law proof. Implementation: src/ltra_history.rs and src/vbic.rs.
+<<<
+
+[REQUIREMENT]
+UID: MODEL-MEMO-AUDIT-001
+STATUS: Draft
+TITLE: Recompute audit model laws without optimization memo reuse
+STATEMENT: >>>
+Model-law consistency audits shall bypass solver evaluation memos. A deliberately
+corrupted cached result shall not be returned by the reference evaluation path.
+This separation shall not be described as an independent physical model: the
+reference path still uses the same native constitutive implementation.
+<<<
+COMMENT: >>>
+Verification: native VBIC cached-current corruption and uncached reference test;
+LTRA direct-reference comparisons and dynamic/AC wrong-sign audit regressions.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: MODEL-EXACT-MEMO-001

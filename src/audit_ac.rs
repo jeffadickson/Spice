@@ -100,7 +100,7 @@ pub(crate) fn ac_at_bias(circuit:&Circuit,sample:&AcSample,phasors:&[AcSourcePha
     for e in &circuit.elements {
         if let Some((nodes,model))=e.native_vbic(){
             let bias=bias.ok_or_else(||SimError::invalid("missing retained VBIC bias"))?;
-            let trial=model.evaluate_dynamic(&nodes,bias)?;let reference=model.require_charge()?.reference_current_amperes;
+            let trial=model.evaluate_dynamic_reference(&nodes,bias)?;let reference=model.require_charge()?.reference_current_amperes;
             for (row,target) in nodes.iter().enumerate(){
                 let mut current=C::default();let mut scale=0.;
                 for (col,input) in nodes.iter().enumerate(){let term=C::new(trial.jacobian[row*nodes.len()+col],omega*trial.capacitance[row*nodes.len()+col])*node(&state,*input);current+=term;scale+=term.norm();}

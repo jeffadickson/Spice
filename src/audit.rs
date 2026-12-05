@@ -302,8 +302,8 @@ fn kcl_checks_with_native_rule(
         }
         if let Some((nodes,model))=element.native_vbic(){
             if let Some((previous,h)) = charge_history {
-                let after = model.evaluate_dynamic(&nodes,state)?;
-                let before = model.evaluate_dynamic(&nodes,previous)?;
+                let after = model.evaluate_dynamic_reference(&nodes,state)?;
+                let before = model.evaluate_dynamic_reference(&nodes,previous)?;
                 for (r,node) in nodes.iter().enumerate() {
                     let conduction = if matches!(native_rule, NativeChargeRule::Trapezoidal) {
                         0.5 * before.currents[r] + 0.5 * after.currents[r]

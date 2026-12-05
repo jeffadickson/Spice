@@ -76,6 +76,108 @@ struct Device {
     id: String,
     nodes: [NodeId; 4],
     model: Model,
+    memo:AcceptedTrialMemo,
+}
+
+#[derive(Clone,Copy,PartialEq,Eq)]
+enum TrialPrefix { Accepted, Private }
+
+/// One exact candidate for the current immutable accepted-history revision.
+/// Private adaptive midpoints must never read or replace this entry.
+#[derive(Default)]
+struct AcceptedTrialMemo {
+    value:std::sync::Mutex<Option<(u64,Trial)>>,
+}
+impl AcceptedTrialMemo {
+    fn evaluate(&self,time:f64,prefix:TrialPrefix,evaluate:impl FnOnce()->SimResult<Trial>)->SimResult<Trial> {
+        if prefix==TrialPrefix::Accepted {
+            let entry=self.value.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some((bits,raw))=*entry {
+                if bits==time.to_bits(){
+                    tracing::trace!(time_s=time,"line_exact_trial_memo_hit");
+                    return Ok(raw);
+                }
+            }
+        }
+        // Never hold the memo lock over a native call. Duplicate concurrent
+        // computations are safe; this is bounded reuse, not exactly-once work.
+        match evaluate() {
+            Ok(raw)=>{
+                if prefix==TrialPrefix::Accepted {
+                    *self.value.lock().unwrap_or_else(std::sync::PoisonError::into_inner)=Some((time.to_bits(),raw));
+                }
+                Ok(raw)
+            }
+            Err(error)=>{self.clear();Err(error)}
+        }
+    }
+    fn clear(&self) {
+        *self.value.lock().unwrap_or_else(std::sync::PoisonError::into_inner)=None;
+    }
+}
+
+#[cfg(test)]
+mod exact_trial_memo_contracts {
+    use super::*;
+    use std::cell::Cell;
+    fn raw(v:f64)->Trial {Trial{matrix:[[v;6];6],rhs:[v;6],breakpoint:0.,delay:1.,maximum_step:1.}}
+    #[test]
+    fn exact_accepted_candidate_is_reused_but_a_different_time_is_not() {
+        let memo=AcceptedTrialMemo::default();let calls=Cell::new(0);
+        for time in [1_f64,1.,1_f64.next_up()] {
+            memo.evaluate(time,TrialPrefix::Accepted,||{calls.set(calls.get()+1);Ok(raw(1.))}).unwrap();
+        }
+        assert_eq!(calls.get(),2);
+    }
+    #[test]
+    fn private_prefixes_bypass_the_entry_and_failures_invalidate_it() {
+        let memo=AcceptedTrialMemo::default();
+        memo.evaluate(1.,TrialPrefix::Accepted,||Ok(raw(1.))).unwrap();
+        assert_eq!(memo.evaluate(1.,TrialPrefix::Private,||Ok(raw(2.))).unwrap().rhs,[2.;6]);
+        assert_eq!(memo.evaluate(1.,TrialPrefix::Accepted,||Ok(raw(3.))).unwrap().rhs,[1.;6]);
+        assert!(memo.evaluate(2.,TrialPrefix::Private,||Err(SimError::invalid("rejected private trial"))).is_err());
+        assert_eq!(memo.evaluate(1.,TrialPrefix::Accepted,||Ok(raw(4.))).unwrap().rhs,[4.;6]);
+        memo.clear();
+        assert_eq!(memo.evaluate(1.,TrialPrefix::Accepted,||Ok(raw(5.))).unwrap().rhs,[5.;6]);
+    }
+    #[test]
+    #[ignore="requires trusted corrected Windows ABI3 SPICE_LTRA_HOST"]
+    fn native_memo_revision_and_private_prefixes_match_stateless_full_history() {
+        let circuit:crate::circuit::Circuit=serde_json::from_str(r#"{"nodes":["0","a","b"],"elements":[{"kind":"voltage","id":"va","p":1,"n":0,"volts":0},{"kind":"voltage","id":"vb","p":2,"n":0,"volts":0},{"kind":"ltra","id":"o","p":1,"n":0,"p2":2,"n2":0,"model":{"resistance":100,"inductance":1e-6,"capacitance":1e-9,"length":1}}]}"#).unwrap();
+        let plan=crate::compile::compile(&circuit).unwrap();
+        let mut owner=History::new(&plan,&vec![0.;plan.unknown_count()]).unwrap();
+        // Audit a committed zero solution before any solver trial has populated
+        // either native prefix slot. A cached audit would retain that prefix;
+        // the stateless audit must leave the native cache empty.
+        let mut audit_owner=History::new(&plan,&vec![0.;plan.unknown_count()]).unwrap();
+        let audit_time=0.2*audit_owner.maximum_step();
+        audit_owner.commit(None,Frame{time:audit_time,records:vec![[0.;6]]}).unwrap();
+        assert_eq!(audit_owner.devices[0].model.allocation().unwrap().retained_samples,0);
+        let checks=audit_owner.audit(audit_time,AuditOptions::default()).unwrap();
+        assert_eq!(checks.len(),2);
+        assert!(checks.iter().all(|check|check.status==crate::audit::CheckStatus::Passed));
+        assert_eq!(audit_owner.devices[0].model.allocation().unwrap().retained_samples,0,
+            "audits must not consult or populate native prefix caches");
+        let candidate=0.8*owner.maximum_step();let earlier=0.4*owner.maximum_step();
+        let initial=owner.trial(0,None,candidate).unwrap();
+        assert!(owner.commit(None,Frame{time:0.,records:vec![[0.;6]]}).is_err());
+        let bits=|trial:Trial|trial.matrix.into_iter().flatten().chain(trial.rhs)
+            .chain([trial.breakpoint,trial.delay,trial.maximum_step]).map(f64::to_bits).collect::<Vec<_>>();
+        assert_eq!(bits(owner.trial(0,None,candidate).unwrap()),bits(initial));
+        owner.commit(None,Frame{time:earlier,records:vec![[0.;6]]}).unwrap();
+        let accepted=owner.trial(0,None,candidate).unwrap();
+        let reference=owner.devices[0].model.evaluate_reference(&owner.native_records(0,None),candidate).unwrap();
+        assert_eq!(bits(accepted),bits(reference));
+        assert_ne!(bits(accepted),bits(initial),"revision witness must change the numerical companion");
+        let private=Frame{time:0.6*owner.maximum_step(),records:vec![[0.;6]]};
+        let trial=owner.trial(0,Some(&private),candidate).unwrap();
+        let reference=owner.devices[0].model.evaluate_reference(&owner.native_records(0,Some(&private)),candidate).unwrap();
+        assert_eq!(bits(trial),bits(reference));
+        assert_eq!(bits(owner.trial(0,None,candidate).unwrap()),bits(accepted));
+        let invalid=Frame{time:private.time,records:vec![[f64::NAN;6]]};
+        assert!(owner.trial(0,Some(&invalid),candidate).is_err());
+        assert_eq!(bits(owner.trial(0,None,candidate).unwrap()),bits(accepted));
+    }
 }
 /// Physical records of one accepted time, including both entering port currents.
 #[derive(Clone, Debug)]
@@ -300,6 +402,7 @@ impl History {
                     id: id.clone(),
                     nodes,
                     model: native,
+                    memo:AcceptedTrialMemo::default(),
                 });
             }
         }
@@ -364,6 +467,10 @@ impl History {
             .len()
             .saturating_mul(self.devices.len())
             .saturating_mul(7)
+            // Include the actual fixed memo-cell footprint of the allocated
+            // device capacity, including unused cells and synchronization.
+            // This remains payload accounting, not total process memory.
+            .saturating_add(self.devices.capacity().saturating_mul(std::mem::size_of::<AcceptedTrialMemo>()).div_ceil(8))
             .saturating_add(native_scalars)
             .saturating_add(self.frames.len().saturating_add(1).saturating_mul(7)))
     }
@@ -393,6 +500,12 @@ impl History {
         }
         records
     }
+    fn trial(&self,index:usize,prefix:Option<&Frame>,time:f64)->SimResult<Trial> {
+        let device=&self.devices[index];
+        let _span=tracing::trace_span!("line_trial",device=%device.id,time_s=time,private_prefix=prefix.is_some()).entered();
+        let kind=if prefix.is_some(){TrialPrefix::Private}else{TrialPrefix::Accepted};
+        device.memo.evaluate(time,kind,||device.model.evaluate(&self.native_records(index,prefix),time).map_err(native_error))
+    }
     /// Read delayed event hints before solving. An internal event clips the trial.
     pub fn event(&self, candidate: f64) -> SimResult<Option<f64>> {
         let now = self.frames.last().unwrap().time;
@@ -402,11 +515,8 @@ impl History {
             .copied()
             .filter(|t| *t > now && *t <= candidate)
             .min_by(f64::total_cmp);
-        for (i, d) in self.devices.iter().enumerate() {
-            let raw = d
-                .model
-                .evaluate(&self.native_records(i, None), candidate)
-                .map_err(native_error)?;
+        for i in 0..self.devices.len() {
+            let raw = self.trial(i,None,candidate)?;
             if raw.breakpoint > now && raw.breakpoint <= candidate {
                 event = Some(event.map_or(raw.breakpoint, |old| old.min(raw.breakpoint)));
             }
@@ -450,11 +560,7 @@ impl History {
             true,
         )?;
         for (index, d) in self.devices.iter().enumerate() {
-            let r = Reduced::new(
-                d.model
-                    .evaluate(&self.native_records(index, prefix), time)
-                    .map_err(native_error)?,
-            )?;
+            let r = Reduced::new(self.trial(index,prefix,time)?)?;
             for a in 0..4 {
                 let mut offset = -r.raw.rhs[a];
                 let mut g = [0.; 4];
@@ -526,6 +632,8 @@ impl History {
             self.frames.push(mid);
         }
         self.frames.push(end);
+        // Only a fully validated atomic publication changes the revision.
+        for device in &self.devices {device.memo.clear();}
         Ok(())
     }
     fn frame(&self, time: f64) -> SimResult<&Frame> {
@@ -578,7 +686,7 @@ impl History {
                     values: f.records[i],
                 })
                 .collect();
-            let raw = d.model.evaluate(&records, time).map_err(native_error)?;
+            let raw = d.model.evaluate_reference(&records, time).map_err(|error|{d.memo.clear();native_error(error)})?;
             let state = self.frames[index].records[i];
             for row in 4..6 {
                 let terms = (0..6).map(|j| raw.matrix[row][j] * state[j]);

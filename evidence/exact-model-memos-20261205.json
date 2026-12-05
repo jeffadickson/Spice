@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "scope": "Exact LTRA/VBIC fixed-input evaluation reuse with uncached model-law audits",
+  "base": "6dd3cf2791abe77dd1c4a9ee84e5c085190383da",
+  "tested_source": "dirty checkpoint; hashes below; Windows x64 optional pinned native modules",
+  "inputs": [
+    {
+      "path": "src/api.rs",
+      "sha256": "5e72b85591c10e92816675795d0db998735e0b6ae4ecc534d9c19be7907d3489"
+    },
+    {
+      "path": "src/ltra_history.rs",
+      "sha256": "8848ee55653dae82abbac6b399c99db0ebc2df4c751a83d27c0c10dfabeac8bf"
+    },
+    {
+      "path": "src/vbic.rs",
+      "sha256": "e205c54d07a5ee14fbd48cb2142c8d7520eba6fbe59b2ee230e1f2f111440d87"
+    },
+    {
+      "path": "src/audit.rs",
+      "sha256": "cbc6e24d359a3bf8e6e0c3965fa6fe24713e07b75df050b024a3efd65b9666be"
+    },
+    {
+      "path": "src/audit_ac.rs",
+      "sha256": "19910155e2741237a1ac2fde13b071f52eca0961867082a5bdbac5928d9bfbab"
+    }
+  ],
+  "tests": {
+    "qualified_native_intel": {
+      "ltra": 7,
+      "vbic": 11
+    },
+    "default_library_pass": 102,
+    "coverage": [
+      {
+        "files": [
+          {
+            "sha256": "cbc6e24d359a3bf8e6e0c3965fa6fe24713e07b75df050b024a3efd65b9666be",
+            "lines": {
+              "count": 692,
+              "covered": 330,
+              "percent": 47.687861271676304
+            },
+            "file": "src/audit.rs"
+          },
+          {
+            "sha256": "19910155e2741237a1ac2fde13b071f52eca0961867082a5bdbac5928d9bfbab",
+            "lines": {
+              "count": 165,
+              "covered": 117,
+              "percent": 70.9090909090909
+            },
+            "file": "src/audit_ac.rs"
+          },
+          {
+            "sha256": "8848ee55653dae82abbac6b399c99db0ebc2df4c751a83d27c0c10dfabeac8bf",
+            "lines": {
+              "count": 570,
+              "covered": 7,
+              "percent": 1.2280701754385965
+            },
+            "file": "src/ltra_history.rs"
+          },
+          {
+            "sha256": "288359a808dd1c84362114d83e8f62ec6cd3651d222ef7e14dfee59771aab86a",
+            "lines": {
+              "count": 1373,
+              "covered": 731,
+              "percent": 53.241077931536786
+            },
+            "file": "src/newton.rs"
+          },
+          {
+            "sha256": "e205c54d07a5ee14fbd48cb2142c8d7520eba6fbe59b2ee230e1f2f111440d87",
+            "lines": {
+              "count": 80,
+              "covered": 75,
+              "percent": 93.75
+            },
+            "file": "src/vbic.rs"
+          }
+        ],
+        "limitations": [
+          "Stable Rust instrumentation provides no measured branch coverage.",
+          "Other tests and executable main are outside this run.",
+          "A named test can pin its own seed, overriding the environment seed; retain actual test replay configuration alongside this report."
+        ],
+        "tests": 11,
+        "run": "final-vbic-coverage-retry",
+        "branches": null
+      },
+      {
+        "files": [
+          {
+            "file": "src/audit.rs",
+            "sha256": "cbc6e24d359a3bf8e6e0c3965fa6fe24713e07b75df050b024a3efd65b9666be",
+            "lines": {
+              "count": 692,
+              "covered": 262,
+              "percent": 37.861271676300575
+            }
+          },
+          {
+            "file": "src/audit_ac.rs",
+            "sha256": "19910155e2741237a1ac2fde13b071f52eca0961867082a5bdbac5928d9bfbab",
+            "lines": {
+              "count": 165,
+              "covered": 0,
+              "percent": 0
+            }
+          },
+          {
+            "file": "src/ltra_history.rs",
+            "sha256": "8848ee55653dae82abbac6b399c99db0ebc2df4c751a83d27c0c10dfabeac8bf",
+            "lines": {
+              "count": 570,
+              "covered": 491,
+              "percent": 86.14035087719299
+            }
+          },
+          {
+            "file": "src/newton.rs",
+            "sha256": "288359a808dd1c84362114d83e8f62ec6cd3651d222ef7e14dfee59771aab86a",
+            "lines": {
+              "count": 1373,
+              "covered": 37,
+              "percent": 2.69482884195193
+            }
+          },
+          {
+            "file": "src/vbic.rs",
+            "sha256": "e205c54d07a5ee14fbd48cb2142c8d7520eba6fbe59b2ee230e1f2f111440d87",
+            "lines": {
+              "count": 80,
+              "covered": 0,
+              "percent": 0
+            }
+          }
+        ],
+        "limitations": [
+          "Stable Rust instrumentation provides no measured branch coverage.",
+          "Other tests and executable main are outside this run.",
+          "A named test can pin its own seed, overriding the environment seed; retain actual test replay configuration alongside this report."
+        ],
+        "tests": 7,
+        "run": "final-ltra-coverage-complete-deps",
+        "branches": null
+      }
+    ],
+    "ignored_diagnostics": 4,
+    "native_ltra_owner_audit": 1,
+    "native_vbic_corrupted_solver_memo": 1,
+    "seed": "88320261205"
+  },
+  "mutation": {
+    "outcomes": "E:/Artifacts/Spice-four-execution-20261205T174001Z/memo-mutation-focused/mutants.out/outcomes.json",
+    "caught": 2,
+    "timeouts": 0,
+    "missed": 0,
+    "target": "DynamicMemo operators",
+    "limitations": "Only selected cache-key/nonfinite operators; not all memo paths or native physics. Initial overly broad selection stopped and preserved, not counted complete.",
+    "unviable": 0,
+    "tool": "cargo-mutants27.1.0"
+  },
+  "review": "E:/Artifacts/Spice-four-execution-20261205T174001Z/code-review-disposition.json",
+  "original_replay": "E:/Artifacts/Spice-four-execution-20261205T174001Z/vbic-memo-audit-four/results/summary.json",
+  "original_limitations": "Prior replay includes uncached VBIC audit but predates stateless LTRA audit routing.3/4 execute,0 agree. Subsequent promotion replay pending; no global gains claimed.",
+  "coverage_attempt_limitations": "Initial coverage harness invocations omitted explicit dependency crates and failed to compile. Corrected VBIC and LTRA invocations passed; failed artifacts retained.",
+  "artifact_root": "E:/Artifacts/Spice-four-execution-20261205T174001Z"
+}
