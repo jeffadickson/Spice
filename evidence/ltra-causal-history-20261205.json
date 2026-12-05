@@ -1,0 +1,367 @@
+{
+  "schema": 1,
+  "source_parent": "903fb08ae1ede56d35f3eab325e184a709a0c50d",
+  "artifact_root": "E:/Artifacts/Spice-four-execution-20261205T174001Z",
+  "requirements": [
+    "LTRA-H2-DELAYED-SUPPORT-001",
+    "LTRA-ZERO-CHOP-HISTORY-001"
+  ],
+  "module_sha256": "49551C322D31CCA9CE9F96C2C55099304E58CEF72F57CF68D750BFAB9133B568",
+  "kernel": {
+    "transformed_sha256": "108841839CA5E1CED52F42A1C2905F8DBCA6321DFEE49A6BACD13AA082D39625",
+    "original_sha256": "58B6834FFDB2CBFC042687D970EA87CDAC0D66320B3003935CB3E511E45A4E7B",
+    "ids": [
+      "LTRA-H2-DELAYED-SUPPORT-001",
+      "LTRA-ZERO-CHOP-HISTORY-001"
+    ],
+    "scope": "Causal first delayed RLC interval and complete zero-chop tails; no history pruning or tolerance changes"
+  },
+  "fault_replays": [
+    {
+      "mode": "full",
+      "exit": 0
+    },
+    {
+      "mode": "omit_support",
+      "exit": 3
+    },
+    {
+      "mode": "omit_h1dash",
+      "exit": 3
+    },
+    {
+      "mode": "omit_h2",
+      "exit": 3
+    },
+    {
+      "mode": "omit_h3dash",
+      "exit": 3
+    }
+  ],
+  "coverage": {
+    "compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+    "flags": [
+      "/O2",
+      "-fprofile-instr-generate",
+      "-fcoverage-mapping",
+      "-fprofile-update=atomic"
+    ],
+    "scope": "Component continuity, analytic ramp and independent quadrature tests; not original-deck C coverage",
+    "files": [
+      {
+        "sha256": "CA5D8154726B491D07847A22BCAB50BBE0242CB7A569C19A9392D2E7A7F8BF01",
+        "branches": {
+          "count": 126,
+          "covered": 68,
+          "notcovered": 58,
+          "percent": 53.96825396825397
+        },
+        "lines": {
+          "count": 79,
+          "covered": 67,
+          "percent": 84.81012658227847
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\cache.c"
+      },
+      {
+        "sha256": "9148FEFBA07E277A05285F905753E06931A845B2C4162FBAC51791E423FAAC6A",
+        "branches": {
+          "count": 98,
+          "covered": 75,
+          "notcovered": 23,
+          "percent": 76.53061224489795
+        },
+        "lines": {
+          "count": 97,
+          "covered": 97,
+          "percent": 100
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\convolution-support-proof.c"
+      },
+      {
+        "sha256": "ED4345B01AE0286371D94E1FE15770DD2399B42A25F69BE7D5B7C384F9BEF6E9",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\ltra_abi.h"
+      },
+      {
+        "sha256": "F91405DDB1F2E94FD6535C1C4C2FF1A2261031976AE63B27E6C749E1AFD6F966",
+        "branches": {
+          "count": 121,
+          "covered": 37,
+          "notcovered": 84,
+          "percent": 30.57851239669421
+        },
+        "lines": {
+          "count": 159,
+          "covered": 92,
+          "percent": 57.861635220125784
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\ltraacct.c"
+      },
+      {
+        "sha256": "FB683398533FAD1B084E704077B83F8FC0B7014F0BA1ED2BC9FA77F7C981AFE1",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\ltradefs.h"
+      },
+      {
+        "sha256": "4545BBE558E5A7F436539C1128E7473888B5E3A17FEF34E92DA9BCD20DD3DFE8",
+        "branches": {
+          "count": 268,
+          "covered": 134,
+          "notcovered": 134,
+          "percent": 50
+        },
+        "lines": {
+          "count": 518,
+          "covered": 317,
+          "percent": 61.196911196911195
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\ltraload.c"
+      },
+      {
+        "sha256": "108841839CA5E1CED52F42A1C2905F8DBCA6321DFEE49A6BACD13AA082D39625",
+        "branches": {
+          "count": 224,
+          "covered": 75,
+          "notcovered": 149,
+          "percent": 33.482142857142854
+        },
+        "lines": {
+          "count": 664,
+          "covered": 286,
+          "percent": 43.07228915662651
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\ltramisc.c"
+      },
+      {
+        "sha256": "4F9563EC99C13210E97ECEDF2ED6E2860082F4540AA1A2B52101638251128399",
+        "branches": {
+          "count": 24,
+          "covered": 14,
+          "notcovered": 10,
+          "percent": 58.333333333333336
+        },
+        "lines": {
+          "count": 99,
+          "covered": 72,
+          "percent": 72.72727272727273
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\ltratemp.c"
+      },
+      {
+        "sha256": "940E535253BCBAD997793415CAA8394338E7BC5D50C4036BBB528AF9A0EA8A20",
+        "branches": {
+          "count": 174,
+          "covered": 33,
+          "notcovered": 141,
+          "percent": 18.96551724137931
+        },
+        "lines": {
+          "count": 44,
+          "covered": 19,
+          "percent": 43.18181818181818
+        },
+        "file": "E:\\Artifacts\\Spice-four-execution-20261205T174001Z\\ltra-full-history-qualified\\code\\provider.c"
+      },
+      {
+        "sha256": "A3801D109143552335544B3ABFA5E46F7E4964736A1AD32306988E215CDD1D2C",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\cktdefs.h"
+      },
+      {
+        "sha256": "F4B72AF50B05312C7E1AE7D8CFFB6EF4ED839125787A56A6EC9B39192F97CF63",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\const.h"
+      },
+      {
+        "sha256": "2FB0C312DDBAB0BCBC572DA869567E53BC834EA8ED93001A92D1B35D96C6C286",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\defines.h"
+      },
+      {
+        "sha256": "F3F4834455219E613EEC360BFEAB176341984C8EE378C52077906A38B8F37DD1",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 3,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\gendefs.h"
+      },
+      {
+        "sha256": "CCAB44FDF73631C0370484736838F5A1BE6B0C3CD3C907FF00BE0F012A90417F",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\iferrmsg.h"
+      },
+      {
+        "sha256": "29EC8508D6A859F25902010D3734BF6799324AEAA7BF3D41BB01A7FA6AD3574F",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\macros.h"
+      },
+      {
+        "sha256": "503625256E78B8708855D5183EB233315861DF09A4BD28588850D5722EFD778E",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\memory.h"
+      },
+      {
+        "sha256": "3CD81F5679AA135AF04F1B0CDAAF9E0DACB48DA3D8806710F513C58BB22D3CDF",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 1,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\ngspice.h"
+      },
+      {
+        "sha256": "161CF85287C60147FEA9D1F837549C8389F7BB097C525704BF2294201D223595",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 0,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\sperror.h"
+      },
+      {
+        "sha256": "2CF566373C8DE12D4DB49B418138D7B7F250AECDC8DAC6052843282F4E5099E1",
+        "branches": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 13,
+          "covered": 0,
+          "percent": 0
+        },
+        "file": "J:\\dev\\ngspice-ngspice\\src\\include\\ngspice\\stringutil.h"
+      }
+    ],
+    "limits": [
+      "Positive coefficient-chopping policy is not exposed by this ABI and is outside these test scenarios.",
+      "Rust/CLI/provider loading and GPU execution are not instrumented here.",
+      "Executable finite numerical checks are not formal proof."
+    ]
+  },
+  "checks": {
+    "native_requirements_parsed": true,
+    "owner_pass": 4,
+    "runtime_known_original_excluded": 1,
+    "runtime_pass": 7,
+    "docs_parsed": 206
+  },
+  "limitations": [
+    "Finite component checks, not formal proof",
+    "Clang component coverage is not MSVC DLL or whole simulator coverage",
+    "Positive coefficient chopping not exposed or qualified",
+    "Original line waveforms still disagree; no newly agreeing deck",
+    "Windows x64 only; Linux unavailable"
+  ],
+  "evidence": [
+    "ltra-full-history-qualified/build-manifest.json",
+    "ltra-full-history-qualified/support-test.log",
+    "ltra-owner-tests.log",
+    "ltra-runtime-qualified-tests.log",
+    "strictdoc-ltra.json",
+    "strictdoc-ltra-native.log",
+    "ltra-full-history-originals/results/summary.json",
+    "csc-first-four/results/summary.json"
+  ]
+}

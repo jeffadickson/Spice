@@ -1,7 +1,15 @@
 # LTRA model-only transient trial boundary
 
 Reuses unmodified ngspice LTRA model equations from pinned source
-`e8285746c73a8229cf922487c8ccfcf6bea61bce`. This module links no foreign
+`e8285746c73a8229cf922487c8ccfcf6bea61bce`, with two declared numerical
+corrections in `Build.ps1`: the first delayed RLC quadrature interval begins at
+the physical delay, and zero chopping tolerance retains older nonzero H1/H2/H3
+history after a rounded zero coefficient. Original and transformed source hashes
+are retained in the native build manifest. This is not an unmodified upstream
+kernel. `convolution-support-proof.c` checks finite knot continuity, an independent
+Bessel-series/quadrature reference, and collinear-grid invariance against the
+closed-form ramp response. Its name denotes executable tests, not formal proof.
+This module links no foreign
 Newton, time integrator, sparse solver, analysis dispatcher or interpreter.
 
 `Model::new(trusted_absolute_dll_path, Parameters)` prepares immutable configuration.

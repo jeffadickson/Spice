@@ -101,3 +101,52 @@ Verification: cache-proof.c17408 bitwise/status and17408 allocation checks,
 five qualified Rust owner tests and verification-abi3.md. Scalar-budget and
 native delayed-knot limitations remain explicit; no original gain follows.
 <<<
+
+[REQUIREMENT]
+UID: LTRA-H2-DELAYED-SUPPORT-001
+STATUS: Draft
+TITLE: Respect causal support in the first delayed RLC quadrature interval
+STATEMENT: >>>
+The first partial delayed RLC convolution interval shall begin at the physical
+line delay, rather than at a preceding accepted sample before kernel support.
+The correction shall preserve complete caller-owned histories, model parameters,
+ABI layout, breakpoint policy and all authored numerical comparison bounds.
+Finite continuous forcing shall not acquire a finite current jump solely because
+the delayed cursor crosses an accepted history knot. Qualification shall retain
+an independently calculated convolution reference and distinguish component-law
+checks from original-deck execution and numerical agreement.
+<<<
+COMMENT: >>>
+Inferred from a saved original-deck prefix and reduced synthetic witnesses.
+Implementation: guarded pinned-source transform in Build.ps1. Verification:
+convolution-support-proof.c uses a separate Bessel series and refined Simpson
+quadrature, four nonuniform history grids and ULP-neighbor knot checks. Removing
+the correction fails these tests. Actual corpus results and coverage remain
+separate evidence gates; this requirement remains Draft.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-HISTORY-001
+
+[REQUIREMENT]
+UID: LTRA-ZERO-CHOP-HISTORY-001
+STATUS: Draft
+TITLE: Preserve older history when coefficient chopping is disabled
+STATEMENT: >>>
+At zero coefficient-chopping relative tolerance, one rounded zero H1, H2 or H3
+coefficient shall not terminate calculation of older nonzero contributions.
+Inserting strictly increasing collinear accepted samples shall preserve the
+constitutive response within declared numerical bounds. Qualification shall
+exercise each kernel independently and retain complete histories, allocation
+accounting, cache/replay equivalence and explicit failed experiments.
+<<<
+COMMENT: >>>
+Implementation: Build.ps1 requires positive chopping tolerance before any of the
+three coefficient-tail cutoffs. Verification: analytic self-end voltage ramp,
+remote voltage/current forcing and ULP-clustered grids in
+convolution-support-proof.c. Separate removal of each guard is detected by the
+finite fault replays. This is not global stability or original-deck qualification.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: LTRA-HISTORY-005

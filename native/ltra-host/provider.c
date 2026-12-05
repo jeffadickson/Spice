@@ -1,4 +1,5 @@
-/* Scratch model-only lifecycle proof. Original LTRA equations remain unmodified.
+/* Model-only lifecycle boundary. The pinned LTRA constitutive laws are reused;
+ * Build.ps1 declares causal delayed support and zero-chop history corrections.
  * Host owns accepted time/value records; each evaluation rebuilds all native
  * mutable arrays by replay. Trials never publish accepted history. Units SI.
  */
