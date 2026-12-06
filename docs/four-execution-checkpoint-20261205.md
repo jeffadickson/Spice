@@ -119,3 +119,47 @@ before use and place fresh bulk outputs beneath `CODEX_ARTIFACT_ROOT` or
 
 Raw work remains in `E:/Artifacts/Spice-four-execution-20261205T174001Z`.
 Canonical main, unknown work, raw historical failures and CI policy are preserved.
+
+## Committed retention and three-way timings — December 5, 2026
+
+The clean `d77393f1adb5e5beed1ce91f52792e31bd7cbe7f` replay is complete.
+[Final bounded evidence](../evidence/four-execution-retention-20261205.json)
+records exact raw hashes. The four originals execute all six analyses in 65.33 s
+coordinator elapsed, with **zero stock-default agreements**. The frozen fifty
+finishes in 626.25 s: **37 execute, 24 meet the explicit output policy, 23 meet
+ordinary comparisons, 13 execute with differences and 13 refuse preparation**.
+There are no execution failures or unattempted inputs. All 24 previous policy
+agreements are retained; none are newly agreeing. One analytical-output-policy
+agreement still fails ordinary comparison. The updated burndown uses the policy
+count, not an assertion of 24 ordinary agreements. Independent parent rehashes
+558 four-run inputs and 633 fifty-run inputs with zero mismatches.
+
+One warmup plus three serial measured repetitions completed for each provider:
+
+| Original | Ours, prepared native (ms) | ngspice, original (ms) | RSpice, full export (ms) |
+| --- | ---: | ---: | ---: |
+| ltra1_1_line | 5,026 | 120 | 198 |
+| ltra2_2_line | 14,660 | 107 | 225 |
+| VBIC diffamp, three analyses | 19,402 | 129 | 689 |
+| fourbitadder | 15,437 | 124 | 1,671 |
+
+These are process-wall medians, not an accuracy-matched speed ranking. Ours is
+release and consumes prepared JSON; ngspice includes original parsing and RAW
+writing; RSpice uses the cached debug core with original parsing, explicit
+27 C/ngspice/trapezoidal settings and complete analog snapshot exports. Error
+controls, accepted grids and retained derived signals differ. Nevertheless,
+ours remains substantially slower on all four. Raw samples, errors, profile
+identities and exports are retained; no numerical bounds were weakened.
+
+The shared correctness/performance fixes are verified, but the next work is
+not more syntax acceptance: LTRA waveform/history accuracy and nonlinear charge
+error control still need independent trajectory evidence. VBIC AC agrees among
+all three only with a more tightly converged ngspice operating point; that is a
+diagnostic, not original-default credit. The thirteen preparation refusals still
+include CPL/TXL model execution, three digital XSPICE models, requested-program
+and physical-directive gaps, a transient step budget and a nonfinite parameter.
+Removing an incidental reporting option alone cannot qualify those decks.
+
+The preceding coverage/mutation scopes remain separate; no additional coverage
+or mutation score is inferred from this fifty-deck replay. Main and CI policy
+remain unchanged. All raw artifacts remain on E:.

@@ -3338,3 +3338,15 @@ The authored refined RC witness agrees on CPU but times out on Intel; do not
 promote it to an original-deck gain or whole-waveform GPU qualification.
 Preserve the separate pending tests/meyer_partition_contracts.rs and mutation
 suite inclusion. Frozen4411 outcomes/index counts are unchanged by this work.
+
+## December 5 committed execution checkpoint
+
+Read docs/four-execution-checkpoint-20261205.md and
+ evidence/four-execution-retention-20261205.json before continuing. Clean d77393f
+frozen fifty: 37 executing, 24 policy agreements, 23 ordinary agreements; all prior
+24 retained. Four former execution failures now run every requested analysis,
+but none fully agrees with stock-default ngspice. Three-way full-map diagnostics
+and repeated timing evidence are on E:. Ours remains substantially slower on all
+four; retain error-control/build/output differences when comparing timings.
+Next: LTRA trajectory accuracy and nonlinear charge LTE; CPL/TXL and digital
+XSPICE are still unqualified. Do not recount execution as numerical agreement.

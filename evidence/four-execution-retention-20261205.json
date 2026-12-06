@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "scope": "Committed Windows x64 Faer four-original replay and frozen fifty retention; no full SPICE/GPU/Linux qualification",
+  "recorded_utc": "2026-12-05T16:24:43.5347802-08:00",
+  "artifact_root": "E:/Artifacts/Spice-four-execution-20261205T174001Z",
+  "source_commit": "d77393f1adb5e5beed1ce91f52792e31bd7cbe7f",
+  "source_dirty": false,
+  "source_provenance_valid": true,
+  "independently_rehashed_inputs": 633,
+  "hash_mismatches": [],
+  "four": {
+    "executing": 4,
+    "analyses": 6,
+    "ordinary_agreeing": 0,
+    "operation_limit_seconds": 30,
+    "elapsed_seconds": 65.3305019,
+    "paths": [
+      "tests/ngspice/transmission/ltra1_1_line.cir",
+      "tests/ngspice/transmission/ltra2_2_line.cir",
+      "tests/ngspice/vbic/diffamp.cir",
+      "tests/ngspice/transient/fourbitadder.cir"
+    ]
+  },
+  "fifty": {
+    "total": 50,
+    "executing": 37,
+    "execution_failures": 0,
+    "policy_agreeing": 24,
+    "ordinary_agreeing": 23,
+    "executing_with_differences": 13,
+    "preparation_refused": 13,
+    "unattempted": 0,
+    "prior_agreements_retained": 24,
+    "prior_agreements_lost": 0,
+    "new_agreements": 0,
+    "elapsed_seconds": 626.2482025,
+    "output_policy": "algebraic-output-v1",
+    "scope": "Individual ordinary requested analyses; not input-control-program parity. No hardcoded selected OP counts as requested execution. Full mapped root voltage and supported branch-current grids; transient native accepted coordinates with bracketed engine interpolation (v2), retained raw trajectories and no extrapolation; finite-coordinate conformance only."
+  },
+  "timings": {
+    "repetitions": 3,
+    "warmups": 1,
+    "state": "completed",
+    "scope": "Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser. Core build, numerical settings and retained signal counts differ and remain explicit; this is not an accuracy-matched speed ranking. No reference invocation inside RSpice probe; comparison outside time.",
+    "rspice_core_profile": "debug",
+    "rows": [
+      {
+        "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+        "ours_prepared_ms": 5026.3465,
+        "ngspice_original_ms": 119.5555,
+        "rspice_full_export_ms": 198.1923,
+        "all_measured_completed": true
+      },
+      {
+        "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+        "ours_prepared_ms": 14660.0674,
+        "ngspice_original_ms": 106.5649,
+        "rspice_full_export_ms": 224.614,
+        "all_measured_completed": true
+      },
+      {
+        "path": "tests/ngspice/vbic/diffamp.cir",
+        "ours_prepared_ms": 19401.672399999996,
+        "ngspice_original_ms": 129.2734,
+        "rspice_full_export_ms": 688.9093,
+        "all_measured_completed": true
+      },
+      {
+        "path": "tests/ngspice/transient/fourbitadder.cir",
+        "ours_prepared_ms": 15437.3642,
+        "ngspice_original_ms": 124.1867,
+        "rspice_full_export_ms": 1671.3393,
+        "all_measured_completed": true
+      }
+    ]
+  },
+  "blockers": [
+    {
+      "path": "tests/ngspice/xspice/digital/d_source.cir",
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl_ibm2.cir",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_ram.cir",
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "path": "tests/ngspice/sensitivity/diffpair.cir",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_requested_program"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/CEamp.cir",
+      "diagnostics": [
+        "unsupported_pz_program"
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/noise_scale_test.cir",
+      "diagnostics": [
+        "unsupported_requested_program"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/txl1_1_line.cir",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/xspice/digital/d_state.cir",
+      "diagnostics": [
+        "unsupported_xspice_model",
+        "unsupported_control_setting:noacct"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/txl2_3_line.cir",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/cpl3_4_line.cir",
+      "diagnostics": [
+        "unsupported_active_card"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/Certification_Tests/BUG_664_SON/bug664son.cir",
+      "diagnostics": [
+        "unsupported_physical_directive",
+        "unsupported_nonlin_tran_option"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/GLOBALNODE/global_hspice.cir",
+      "diagnostics": [
+        "transient_step_budget"
+      ]
+    },
+    {
+      "path": "tests/xyce/Netlists/COMPLEX_NUM/test2.cir",
+      "diagnostics": [
+        "nonfinite_parameter"
+      ]
+    }
+  ],
+  "limits": [
+    "Zero new stock-default agreements. Refined ngspice references are diagnostics only.",
+    "RSpice cached core is debug; ours release. Prepared native excludes original SPICE preparation; ngspice/RSpice include parsing. Numerical controllers and retained signals differ; no accuracy-matched ranking.",
+    "Complete RSpice maps also fail stock-default ngspice for these four originals; authored narrow gates are not complete qualification.",
+    "Coverage and mutation scopes are in the preceding checkpoint; this replay adds numerical retention, not whole-project coverage. Rust branch/native C coverage and Linux execution unavailable."
+  ],
+  "raw_files": [
+    {
+      "path": "committed-four/results/summary.json",
+      "sha256": "cc92a56075ae99f4bff3f350565f7c51dbde08e97dec7093ff40edf25fb985d1"
+    },
+    {
+      "path": "committed-fifty/results/summary.json",
+      "sha256": "2527da08e32b5f6dcbd92cddc811f406d7945025af641807a3c4b48a4363f928"
+    },
+    {
+      "path": "committed-four-independent-rehash.json",
+      "sha256": "b7ee5d6ff18f4617b9cad0d26c29048989851d85b7b0124f5aa370775c0f03f6"
+    },
+    {
+      "path": "committed-fifty-independent-rehash.json",
+      "sha256": "f64fc0f65d59c11ecdcb1d2dd410770b6c3580f47bb59ec8b08d5e86deee4b38"
+    },
+    {
+      "path": "committed-three-way-timings/summary.json",
+      "sha256": "37c7634ed13b8a2ffcb14a092bad6dcc7190c963ba6dff7600db1030938dd57e"
+    },
+    {
+      "path": "three-way-hardened-current.json",
+      "sha256": "c7fd56f007d6042b684d49c7aa350abb86af65ac77fb59834cfc22ca27866955"
+    },
+    {
+      "path": "three-way-refined-ac.json",
+      "sha256": "a84725fed05fa241af193b5c52ca47aab43b4a85fed527ff8a2153ad9c21aed9"
+    },
+    {
+      "path": "three-way-refined-tran.json",
+      "sha256": "c0f424845ad6fec05734d1e080c3ce255703e53611f4afa9f1c5804defe4c0ed"
+    },
+    {
+      "path": "requirements-checkpoint-all-owned.json",
+      "sha256": "5ef8e1385da8f7658a068c9ae9dad9b77cfb714ddae81b141afece5586bfb2ee"
+    },
+    {
+      "path": "engine-committed/manifest.json",
+      "sha256": "f2d4b5073a2a7e5deb260f565935a358edd5e4e365457ac330c669b5f9c99cf9"
+    },
+    {
+      "path": "rspice-result-probe-final.exe.provenance.json",
+      "sha256": "ee1b9e9b9861a6a9fdd330c0ff819d1faba040271cf8912aa652bf01ca6c2caa"
+    }
+  ],
+  "final_requirement_validation": {
+    "path": "requirements-retention-final.json",
+    "sha256": "dc26a540385152589ad985defaf35dbfe7db12dc9e2712769f350f2c996266bf",
+    "result": {
+      "status": "passed",
+      "parser": {
+        "strictdoc_version": "0.30.4",
+        "documents": 216
+      },
+      "unique_ids": 873,
+      "parent_relations": 517,
+      "source_hashes": {
+        "docs/ac-bias-reuse.sdoc": "4ddf1064148443baaabcc474eafdf318a8ff13e4e126bca8d20348723385eacd",
+        "docs/ac-decade-grid.sdoc": "d1dba9838ac2399313cc9aec1f0a535bcf01dd8101063f963138a01b47126a0b",
+        "docs/accepted-transient-midpoints.sdoc": "a02d1f4f368fd21bb88628767f07caf0d4fd632e58d041b004e5d6011dadbd20",
+        "docs/accurate-residual-reduction.sdoc": "690e6726b56c5d43b5d0178e466985cfe982bb54eacb525c746dbf66fd145b92",
+        "docs/affine-behavior.sdoc": "cf80c839cb0f033f1deb4ce03e1dc5c318d7ca9ca7b737a263a16b64c6f8f4e8",
+        "docs/affine-branch-current.sdoc": "fb7a0132f2d0a554f11710797690cc293c898ca9d7744abe91735cf5856aeddb",
+        "docs/affine-runtime-functions.sdoc": "cfb58a9e6601f62f0274d5eb3a8eedd0156a80f8d3e2e6fa0c9662f75cff0af1",
+        "docs/architecture.sdoc": "6a68cbef7671e9db51c07a4ef31cda2350fbccbba17ce060106d40674d8683d2",
+        "docs/artifact-flush-equivalence.sdoc": "a963e2cd741cdfe9cfac991dc5c05c68387342ab3768490ef219b7d6f8ffe2b2",
+        "docs/asrc-functions.sdoc": "2092df1c7836436a059ff8879292b4ad8a4aee597ebb4cd1219c77cf68d81daa",
+        "docs/audit-charge-boundaries.sdoc": "bb75b840228edbe0ee06a491b8d71bbf6d50214fecaeefb4bd8ff8eece1b1cd0",
+        "docs/audit-indexed-reconstruction.sdoc": "8f0588ebcfa8a73b731dc353845b0dcf491c775b3bd3d5355114257e341b315d",
+        "docs/audit-mos-polarity.sdoc": "532add6b2973daafcc09d29e33d50eeea5b6ed7058d61bc64e0f21b28a0d8440",
+        "docs/audit-refinement-contracts.sdoc": "9895f06ecc4a2d708d2fb41b6e3b18a3d83ddfa4eaf85c499f7c071478c3b96c",
+        "docs/backlog-findings-20261118.sdoc": "13df36fb385e5866907301d3675b88fc99694c2d537ba2fda91438d9959f0944",
+        "docs/behavior-xspice-gain.sdoc": "6b940c37dc04bfbcb0ce9be91f8aadf69956013f2f59064544887ab089f433ae",
+        "docs/behavioral-branch-current.sdoc": "8b76b270b9a9665ab8ac44088adc14186c2f65ef4f5766684bc03981302630d2",
+        "docs/behavioral-derivative.sdoc": "d9ebbc314cabb5360e52250046058765e6567848cfd30100010e6607e2c46287",
+        "docs/behavioral-resistance.sdoc": "e2079a4dbdf7495a88700b615e934a9896900da90e06323205ab44106d1c0755",
+        "docs/behavioral-source-graph.sdoc": "042a55cb08d19c68f40c6cbe2e22096b17de1764fb43325e294344cdcd9a3acc",
+        "docs/behavioral-temperature.sdoc": "9146c8ba2f0d36db06d17160093fba0746afdc62bb33a2e67d33f90a06d83c90",
+        "docs/behavioral-voltage-op.sdoc": "0d4962e23e1403c06f225809bea17c4f4cca0762e4b8a061efa266af1536b18a",
+        "docs/bias-matrix-contracts.sdoc": "8c1b8eb8992f88c9d479de074c6641b9737853b94d1d2dfcb13673da2fd22ca8",
+        "docs/bjt-corpus-initialization.sdoc": "7452f4286e92629d430d37adced4fdf48d79b365c456c1b4816882a810c6f447",
+        "docs/bjt-coupled-charge.sdoc": "946877a96cccd8d9e5f1aa3638fe15b084cc01e44279127a400c95604ae3cd53",
+        "docs/bjt-profile.sdoc": "0f524d67c56003c846acc06174ddb2a599f319c1443473abe58afdb7ab5cbb5f",
+        "docs/bjt-zero-delay-option.sdoc": "a23f492074d55eceb5a663ea3d9a886978a18a04b3a58a0e729ede3ac6f50e63",
+        "docs/blocked-fifty-20261130.sdoc": "32001b4a01a45647b5142fec56e7a27eee03d98da7ee8e0bc9af46c3902c57b4",
+        "docs/bsim1-runtime.sdoc": "21b4ecd2e7e05f7dd5581f9a05e238c0da1446e9fec36c33e34d52dd00fb3eaf",
+        "docs/bsim4-reuse.sdoc": "9308c64ad22af62411ebc43e56e6291e16c03c6c1fa20b5c1ea336be7a039bfe",
+        "docs/campaign-bounds.sdoc": "8d52f77238cf52e4c5cba27cf699a67081737147eb564941f468eb092959b489",
+        "docs/capability-inventory.sdoc": "6d9253abacfb057f43356095a67b1b2ca0adc6fb1d3d2f82d7385eb9fcea22ab",
+        "docs/capacitive-audit-representation.sdoc": "679cdd4bd1097d480f3aec904bb115e8a903558b1967cddcb5cc23ff125fd52a",
+        "docs/charged-junction-convergence.sdoc": "1af268ad4c2a978896703186c62a5506c656ac4ff2257706d770d32b85869b76",
+        "docs/circuit-rust-admission.sdoc": "32e3d30158a32f75c65191d6d75dba04382e138ca14c620cd466418db0698433",
+        "docs/common-preparation.sdoc": "df51c6d7c690a994cd60c0ac38734042af1de6490aa4598e0b1df4b15498624e",
+        "docs/complex-lu-finiteness.sdoc": "382a1bf0e1f2fe62f8beb59a2ab2e412f221951f619d1b5ab09c530965639727",
+        "docs/complex-refinement.sdoc": "c4c9f8f025474b3f0e56d93980d7b7c15e7aa754f7e7f8901382eb603419f1ad",
+        "docs/composed-device-options.sdoc": "3a15bf990e29e6ef19622e79c39364fb0a285c66aa3841c34ad95e1e3c302d93",
+        "docs/configured-audit-metrics.sdoc": "e457cd75604603b4a24f3eb0c28806dd86a9dfe80e9bbbd4104a706a0278905a",
+        "docs/configured-execution-contracts.sdoc": "43f9df05f3c1877e9e3ca337f131a4bbfe0da180b3d3647c61b90780b3d58440",
+        "docs/configured-grid-boundaries.sdoc": "202a7799b46dc5fb633f50a519e02c35f7ccff8c2e5358997e5ae389ef813816",
+        "docs/configured-interval-contracts.sdoc": "4fe2ac3896d35cd9eb4b6b1a35f8250181e1d5da81e4b7865812e44e98f640f9",
+        "docs/configured-source-budget.sdoc": "931514a403dd85c37ed0b998aa1a947300c2c9c3abea3ef69ced4c295eef1538",
+        "docs/consistency.sdoc": "c0605989f940b3c9bdd3f00ed473faa7bc07ca4cc70409738fe9a00af9f6be66",
+        "docs/control-batch-dispatch.sdoc": "1c12c8b5719a97624de6aa2ab5e3df4bb22d64d742f203b194ee1de6c5c05872",
+        "docs/control-compose-values.sdoc": "6d4d85ef5ac2e03a245e3d16276c8ccf5b6552521a260282d589866c84b22aa0",
+        "docs/controlled-current-sources.sdoc": "bac677afd24063b82124c722e44c83efa35e8745b5d735c2c240cb0a860c53b2",
+        "docs/controlled-source-validation.sdoc": "482da36e4c4327e5851117d64dd3dd037eef7597c14f59cff49d8cd06c4c076c",
+        "docs/corpus-cohort-qualification.sdoc": "d8ad844a59f863f9da77c96a2613239cfc6bf7195eb9f539ad73091bf8afad35",
+        "docs/cpl-step-metadata.sdoc": "6ec65d10ad342f53741b3f982e215ba12ac9db9ee0f8296e1619cbc222c122ec",
+        "docs/current-control-wire.sdoc": "9b0a2f3608c94823527f7fc411c2136feeacaefc244591962fd79538c63c161a",
+        "docs/dc-validation-contracts.sdoc": "7373f8326743b8c11e30426082319a267fd3a170409c306c53ec4d0185639031",
+        "docs/decimal-roundtrip.sdoc": "026d5c77fb57dc94aa8a5b393235573e2e42304b51ac8fe680eac48766b00cec",
+        "docs/declaration-catalog.sdoc": "e8c62b8ff3d1e48050244b871f8d8630cfbfb5c99839d86c38e59b01e2cbb228",
+        "docs/development-standards.sdoc": "c9eb47ed7822b9fe2dd2f8efa1c29ae320c44afc8069e4bf241c38ae132398bc",
+        "docs/differential-current-conditioning.sdoc": "403a69844f671fe836091857bd7cf243ba53cf68de6da373c48f0bdd1147f9bd",
+        "docs/diode-avalanche.sdoc": "26a1422edd81a6dea862cb08986aa7363ddff7b73a554397121b69ab7f28364a",
+        "docs/diode-reference-quality.sdoc": "10e519ca9ac47f17b9daec70443a2feb04fad2a245e557dcb368a24e7e810d57",
+        "docs/diode-sidewall.sdoc": "fd16010155cd0a0e0147c1f24983bfedeed6c240d5fd20df4b2eed68bb7ee982",
+        "docs/diode-terminal-current.sdoc": "fae121d4cd0dd9b2d9b47ea2b1337eca725a03bcb00f78c6fb02e3b1632d6c96",
+        "docs/dynamic-bilinear.sdoc": "ceb8062ad7dd6af626c7955186c851035a68f4e43a51014a35c6652ce84d1c78",
+        "docs/endurance-snapshot-inputs.sdoc": "9b26ece01ac43911aa7d06508c6814e64a9a908494afa354ab07a292d0dd14c0",
+        "docs/epoch-admission-contracts.sdoc": "a3ebc9996c52f756c35cec6132fc03612f5cd066b1784f2a1958051ca84cae23",
+        "docs/epoch-api-diagnostics.sdoc": "ffb4a1605a3222fe95e6bb69d8454444833b1f65ef925d4395f77b22b7dfc7bd",
+        "docs/epoch-audit-admission.sdoc": "5cbb4e50706092d74df973b51530ac6d977b4393ff2d7e141984f7e4952c6078",
+        "docs/epoch-audit-outputs.sdoc": "9cced3100a4d38bb378996ceeb09d3d2f841c7f59a541ecdfc974b1cef08796e",
+        "docs/epoch-audit-reference.sdoc": "050f9fa24161a0ad1dd9a253963e9a1bab85bf0e02f2eaf352e06f9002f4ca52",
+        "docs/epoch-publication-admission.sdoc": "296fcac0e9e4dd0db5cca6df525d01838f08bd56e5fbac2e831ae2611339bdc8",
+        "docs/exact-model-evaluation-memos.sdoc": "346c19c93a86a6f7e296c37f17341af9066d0e1faafcd73fdcfc22ca9b0200d8",
+        "docs/experiment-boundary-contracts.sdoc": "a8514d07065d8f2ba6a3d54dd8f3d06ceda9a0e5b65dc6fa572ab9cad5c61d1c",
+        "docs/explicit-output-points.sdoc": "00257bad26b90f197a566b2ae50c1a48db2a5ef5120d013711f97f8ba523388a",
+        "docs/exponential-delay-order.sdoc": "28c29e50215b6c9053184fc7b54061d02844f601933a350a792dc19897d01fc0",
+        "docs/expression-boundary-contracts.sdoc": "b291fab7c94dfd0525b762cf8a880a4eb63e48b2db86da8435a5092e361e11dc",
+        "docs/faer-refinement-arithmetic.sdoc": "587df06b12fc3b91fc5ba6dcd47e30e368e5a0e990654a3ca153fddeb0385b82",
+        "docs/faer-symbolic-reuse.sdoc": "6ab072a138dd6465c47acaa53e0f823600b9ee6e775aac77fb74542baa6e275f",
+        "docs/fourth-slice.sdoc": "1ef257ed904e89de2db6a6d12c355482154bbbe93a0dcae8bf8b0ce50b8f6dac",
+        "docs/fragment-terminators.sdoc": "faa2842f6b05431fd0718e2f7371220feecc61e59ca5b3627f20f41b25b98c88",
+        "docs/framework-physical-paths.sdoc": "c3582a4521605572c69ee4fb49fe56db57dc073b68053648f6a72b25cc27ce68",
+        "docs/gain-grid-diagnosis.sdoc": "a99137f15a3b19e335faddf45e0b54776ae1724f31e70f3ee3dc926df9f2691f",
+        "docs/gp-boundary-runner.sdoc": "3a75b4f9239e73db370bb9c52798c205d701cf8ee66b27f91fb4891bf8674a08",
+        "docs/gp-dc-integration.sdoc": "5a70f6b5abad3b9736471081ce75019ed0b2bf12b39f939570e9de692629317e",
+        "docs/gp-managed-binding.sdoc": "c200af80925553a93d64ec113399a64550788d5aa7e6698c531195d39c299fe8",
+        "docs/grammar-implementation.sdoc": "72697844df8686cdbb4b54c334ad5f7eaab803b78835d8d46390d9b48ef1c5e1",
+        "docs/ground-alias-admission.sdoc": "f259469f97cae41f4672975a3d5ebae99506171573e09c20fa3c75bf680a1230",
+        "docs/grounded-junctions.sdoc": "80f7d013792d6639971774daa4f96be33df78fa23027e850281ada98bc425144",
+        "docs/host-memory-policy.sdoc": "95153f1ca949a7c4280fe366feb95d275eb034f15d0d2eef33766df2db57149c",
+        "docs/implementation-plan.sdoc": "ccc83c8679fd0548b57c16cb29be42dcf9a60f6200cb9537a51b78cad8ce55c0",
+        "docs/independent-source-default.sdoc": "c9b21db42a67a9f82021c1e9d8cda77de3da4e18817a118a0a3e0501ed239cad",
+        "docs/inductor-model-preparation.sdoc": "211f821bfc89179aa789ac9b6c2b2cfd2d887235a138a3c483c9ff11e0cc662a",
+        "docs/initial-and-half-qualification.sdoc": "f578b4d12ed4d0a8ed9bd1478e3e16715aaaa138a6a3f956756f84ff6875d30a",
+        "docs/intel-capacitive-ac.sdoc": "33845e0ffb11ef6f4d79ad0771f0c70c4dedaea9faa9efa5e3c57dbf828b3c94",
+        "docs/intel-circuits.sdoc": "ec8b37529beecfd647dddd3f008665eabc0501bb1dc95df49442a1c39496e851",
+        "docs/intel-homogeneous-zero.sdoc": "7a8defe734ed22a27ea688056a241e927f52601912047d4036b13db97457f3eb",
+        "docs/intel-mutation-profiles.sdoc": "3956e3246e564cd957d05068d338a3afebccebc9061ec214ab6b1ccfe4492d30",
+        "docs/intel-short-restart.sdoc": "65c7e0347e1250f78dc73aab23c25a461c214aabc311335245c3f9e0de71b5d0",
+        "docs/large-result-transport.sdoc": "eb5e20ed96efab7654759d017b3beccfc8943f34a9d9e2b5140420e1321f970f",
+        "docs/legacy-bjt-junctions.sdoc": "3a55429bc0e885c449ef7ac78c7343507c255d9fb476894bff4160cf0e248960",
+        "docs/legacy-linear-annotations.sdoc": "6871fffc4bc28831fdf0bf3f32c89611dcaa859c392f451e0d1c5d1c59741639",
+        "docs/linear-rc-output-resolution.sdoc": "0ed34c619deac904dfc90f6262fd7b8838f4d258eefdd7f78943f982d8fac755",
+        "docs/linear-sensitivity-control.sdoc": "4b8019d0258961967531402e1fb0cf63284d63da5e20d8b6e6cec60ff5d8fb5a",
+        "docs/linear-sine-output-gaps.sdoc": "cde8c3a8a9b4ab2a48289c94f47e82ac0a3c6f3b3adc0770815cf416e7ce48c6",
+        "docs/linear-trapezoidal-startup.sdoc": "6dfa5c7aadec1b0ad0c180d581a69e6d0c200cb8c130b2d9ab58438c6766e849",
+        "docs/lookup-response-contracts.sdoc": "34698a0012ed1447da0f18194c2e88eb878d9cc4cd248c2aae1669822acf3d92",
+        "docs/ltra-runtime.sdoc": "a2228d718368687f1db378afc7526d39b300e8d11abefcb03efa078155678843",
+        "docs/lu-complex-residual-recovery.sdoc": "87042eab60f781f215a3d807617db2b3517c1ac1fc69ebc30ca5182e3df3ed24",
+        "docs/lu-refinement.sdoc": "f74ef458117ab6149aa98190916f5ffac75ce424df5802c98d13dffcde6b0d09",
+        "docs/lu-tiny-sensors.sdoc": "0358c2cf33c0079d1661afa66eb68c0b26a2ff4c0400de4cd82375a7fd9bf784",
+        "docs/memoryless-source-resolution.sdoc": "a63aad6b847321289bdb504e13084f15c6d35158bef312d52d29d7ff1fe02759",
+        "docs/meyer-companion-contracts.sdoc": "2193693c175e29cc84750234c2f7dce3208e91d3e73e753cc8271df4b9d605ec",
+        "docs/meyer-partition-contracts.sdoc": "d2d8701d5d7f3f89e1d1bb5da56dc3149d7c4fe2b47f772b69d2759e838a9401",
+        "docs/meyer-trapezoidal.sdoc": "038670cbe0434f81a3d98ba81000a4056f230530dce120cf275aae3b50a934c8",
+        "docs/model-charge-profile.sdoc": "b859f3f37d560c4f653579f1c58ca709c56dc8b80c7e54e2ddc91221eeab9d55",
+        "docs/modern-dsl-proposal.sdoc": "0b05b04e68f5cf5fd52cc71fe953949418a8695f72661fb97c4414de86cedfcf",
+        "docs/modulated-sources.sdoc": "095ee195b4f67848cb468402ffdb6f98aa8fa995a211051579cfb1429a5a4e58",
+        "docs/mos-memory-execution.sdoc": "b5bab0886ace25aac73713048bcc27ea04f01062d05fd08da3e40d99041a89b0",
+        "docs/mos1-forward-body.sdoc": "5ef8d7e2e408404f3231e8e1f1319655a1ac30e048b27ffce20f10d284cab477",
+        "docs/mos1-process.sdoc": "56e31e02e0c3d8d32a20ee62cefafd19f20601b10ea0ea29b6511d833c402f87",
+        "docs/mos1-profile.sdoc": "c2fad4b81a08d0b1f6b9a18d62ce36ccaddc58f353d3efa042906311b933d73e",
+        "docs/mutation-backlog.sdoc": "f2eb9c71cc460f6619243313a08ba931a125e0917bf760570b1d37c98fa3ec31",
+        "docs/mutation-resume-qualification.sdoc": "58449864a0d20e843658132e77e3e8cbe3876dde67366e46dd702e0cdf9eb1c1",
+        "docs/mutual-inductance.sdoc": "0df8cde3f4ac703a485266e6bef9b5f82f75f3cc4cb20d0dd0968b02fc16a348",
+        "docs/native-audit-contracts.sdoc": "01515dbcc71d2cecdfc34dc1323c03bac357e6d73313abff4ddb4476074deeb8",
+        "docs/native-input-grids.sdoc": "f2041bc07d28c3cdfa3caf65c875397ce3154f35bed75a225246572ef111413b",
+        "docs/native-model-qualification.sdoc": "d0610cac1e9e6e6c4a3255bd905b4282ef0d7be16ecaabe42efb52824dd079c2",
+        "docs/nearest-even-rounding.sdoc": "4660afd10bbbe84358d7b1f66b2cb05452ca1b9d97a2ac5de9fc7900d351d8e4",
+        "docs/negative-scalar-resistor.sdoc": "0724869bf71e00472a2387cf54537b400cc1127fb4f28f3bdf449b370598f01c",
+        "docs/netlist-conditionals.sdoc": "733a134d14bd47a9a6adf638ddb60bd10fad9b7067bc68258b80a19bb3dd10ce",
+        "docs/newton-dynamic-boundaries.sdoc": "5eade29698b2b09deed2585da171df5326ee99a2f9bd2e7979c5f91be658d00b",
+        "docs/newton-input-ownership.sdoc": "179b7d01ad503ea2c2b7089b345d243954e6b261823d20eb9463b178335187ad",
+        "docs/newton-limiting-ownership.sdoc": "7b2c730e6e1822630d142dba63661b14147d02467f362926472798a42cc2a901",
+        "docs/newton-merit-20261103.sdoc": "8772f8cbac23591f0803d79fa0f2c6e7ce5ca0e476476f0944dc5c23fdb51331",
+        "docs/newton-pn-critical-recovery.sdoc": "d6c73dfd8250482e6f96addd922bd4be1a2abaefce719adb9799b4b7f0db06d3",
+        "docs/newton-reverse-limiter.sdoc": "ee537cb97ba1f427e0a702d73f0e7974620c8878211719e1f789386a4c74a0fd",
+        "docs/newton-sparse-assembly.sdoc": "dee46673c295bf3beb8402440ab942c2125797647bef6ba80f22dba37040263d",
+        "docs/ngspice-compatibility.sdoc": "6f49ea821f5c79fdb64f885842a0a54c834fdc8fbe7dad0d35a9e02b5b8f2db0",
+        "docs/node-capacity.sdoc": "3ec8249fd94e64e75f3d72bede6715421465d003ee40a71ef2085133f444607f",
+        "docs/nonlin-tran-rhstol-plan.sdoc": "9660220b9dcf66db68efaa34571772fa0ad0c56931a71b32704a413d96d5f0d0",
+        "docs/nonlinear-audit-displacement.sdoc": "204148dbcac8dba64d0a79b03101860f70f1336f583ff570b58be7b13d3695a5",
+        "docs/nonlinear-audit-inductor-admission.sdoc": "5659c63e2fa5925ee908196a06af5e189dd973e38e61102a4e1d0b8d672342a3",
+        "docs/nonlinear-mutual-audit.sdoc": "f7573b2e001310e87945c4c7dcb167bfda0aa2fad02bbc04a9ec5f128040c7ef",
+        "docs/nonlinear-pz-gap.sdoc": "607c84780d2862e833d042adac70289fc931b1df6ed6ab85d369607eb7d7fb3e",
+        "docs/ordered-control-analyses.sdoc": "98713132adc5f573e5b7f4fb46e209d0f91606b5b89a27ef7c8ff7bb7acf0df6",
+        "docs/original-observables.sdoc": "1dbb028e7cb04c6067fdc316801eaff53659314e96be39ad74c3a452f84c3f33",
+        "docs/overnight-survivors-20261103.sdoc": "2c5fe89ecde0523d8bc62004c5084b49ff275a3c1c66357e7301fee0dc7458f9",
+        "docs/parameter-literal-performance.sdoc": "1a8e38a7219e9f858e9c62b73406bb26bf47297a758533b8e6a8013ff68dd20e",
+        "docs/parser-framework-trial.sdoc": "161ebe8e30f6774f296e4ccaec05d75f29f98d45b3a43396ec75bfa079d40846",
+        "docs/parser-only.sdoc": "7fb3866e38f38bb351007c2dfe720a455c1b3f769372fddec7c6253c5c75a6dc",
+        "docs/periodic-source-contracts.sdoc": "bf7e5948e2114986b73ef903ee529e8ee4ba992f9754be5f40a61181aebc0c5d",
+        "docs/pn-charge-adaptive.sdoc": "73388144d55218a9ae3ccd9577374ffe06b8c9cf710c0f129448e264231d1695",
+        "docs/pole-zero-ac-resistance.sdoc": "c3fc72fd843e82de3dd8dd018620cedcb67d23915a408c552d7496bebfe8515a",
+        "docs/polish-boundary-contracts.sdoc": "300ecffba5cc21fac8f0f17f0c94a2986ee37024707c2d59544864b86b174db4",
+        "docs/power-report-contracts.sdoc": "4590b02532753dc08e7a2aa006c21d82ca4a92e566a023b4b3e0d38e4d6e72a9",
+        "docs/preparation-recognition-reuse.sdoc": "5c525a6cf3efad070dee5a09278f15ff8d34903db3017e049b514958a36b4963",
+        "docs/prototype-contracts.sdoc": "7a911c93f6b0c635183e886249647c78db0b54059d33a5ecac2a41cc3d4bbc93",
+        "docs/rc-absolute-recovery.sdoc": "6e5ef635241a5ebdf8084b965ee7c4dfa63cfe1fa116ac5cc22df81be534d318",
+        "docs/rc-output-observations.sdoc": "8df496752f6e0688c16912252d8ced0e61de9dadfdc4e7b0b9dbbda279e85195",
+        "docs/real-vector-echo.sdoc": "6fabe93e7d7772b0370a8fc8cdfc47f8a65ad92c76474ff7277f3f7ba3b95464",
+        "docs/requested-analysis.sdoc": "623cec763c815131bcfebc9c21cca6e2bfc81b53fb613b1c7fb3eedf1bf8cce6",
+        "docs/requested-analytic-archive.sdoc": "414467464f82e14f6ce44a455602e956caad9f107e53cca038fdbf8453eb3ab3",
+        "docs/requested-control-profile.sdoc": "2a6c3e1c807f09b3a1fb55ee0f48718b765fa01b062c9f949189769016009d20",
+        "docs/requested-corpus-failure-progress.sdoc": "7c2572565f307b31f780b23d67f199646485d4224dd84ef779804f55ea1c19ec",
+        "docs/requested-corpus-qualification.sdoc": "dbbc8025a8704922b328972f6378902a4b8c791c463e67ec7bc9453ce485d484",
+        "docs/requested-dc-newton.sdoc": "9f361d0fd24382fbc8a55158c3b67d90d36b29f65adccee764eac60e13c0250d",
+        "docs/requested-deck-runner.sdoc": "f80c060bd973315cfcb73bf2fe1ca2a8172fb898c025c5c68e1b731c3ea34981",
+        "docs/requested-directive-profiles.sdoc": "989dbcd9085b8c0b29fb9477d61dde695aea6f492371a7e3cf8c9914cbcc2ad9",
+        "docs/requested-initial-conditions.sdoc": "69d095c719accde7483e70f495720d7a3e6089e4f89a8e7419586223036a70c5",
+        "docs/requested-timeint.sdoc": "a814e50a2050033611f50d196d764a01b6b01fd5f56ac70b43ce6d09aac5867b",
+        "docs/requested-transfer-functions.sdoc": "43f9766d8e7f81ba22e766b9d93de4e7aca1955840c5c73f52501a967d2e7e45",
+        "docs/resistor-current-probes.sdoc": "6a400366200d155c755387307f7102dd667df7c4932ddeb3bbb48cbb2a98a586",
+        "docs/resistor-model.sdoc": "7dbfbdf83b88d0f83b2d6ee069ddda5425e5cf1a4e9872d6dbba2a9d4bbdf624",
+        "docs/resistor-noise.sdoc": "6dbd2c7a057244917f3b7886d84b26ac5713eca8affc098762510235f49c6f70",
+        "docs/resistor-temperature.sdoc": "0f85ab51ea2ab9d512c46e041372e93d96fa6c9d4d07cd95cb73449b9a524778",
+        "docs/reuse-assessment.sdoc": "ccb94a43b0358aea3ff78455532c5ca48e11b2d4b252503a15895bf6424eb1b7",
+        "docs/sampling-interval.sdoc": "364a6386a766af3d54e6351d56ae9337607790621a84617d32b02e10c39077a4",
+        "docs/sampling-validation.sdoc": "88f373de15a52b31516c15d1e23f65f1aa13dc071c8ad5d85ec2db32c9f7b484",
+        "docs/scalar-functions.sdoc": "af25c1df6db2dacc96a21d2ba09899349f720c69adc98da493f5af18e214a640",
+        "docs/scalar-math-capacitor-models.sdoc": "bada621c2e344bd953264fd0a155bdcdd7a3d59ec354fc57036b18ec80e15e28",
+        "docs/second-slice-contracts.sdoc": "db30b5a26705f8a25ce753fe47242681d4cb6c37c625db7d501fe5301ad777d3",
+        "docs/second-slice.sdoc": "48666154d4833a5805c89e411c97da16e4f4bdb626a38453662a3adafdc90195",
+        "docs/semantic-elaboration.sdoc": "5db5fcf44df3888fe77a2da7ca92a7665785f3883da55e18f4da655589c3e385",
+        "docs/semiconductor-profile.sdoc": "6ea2eee00dac423e3a23eba13d73a429d8abda891f2533cebda444a3735975ff",
+        "docs/sforge-language.sdoc": "d0e0691ad306e40a7575b17811effd0c940e0164d098c66136a5e67aad416748",
+        "docs/simulation-bridge.sdoc": "59b7e80d2270c64608874060d93de29d357267f2a7f279cde7cf6f805a685a42",
+        "docs/sine-source-alias.sdoc": "a83b82a31d2a266ba4e20c10d4ccd2a9de516636898fddca5a1ddf256d2bba44",
+        "docs/source-corner-restart.sdoc": "662cd7ef3c46325f49dc76f9694a7042bf2885737181ad4c4150a858ea2ea67f",
+        "docs/source-dc-vector.sdoc": "a44bf59fbb98b0c7fd5e928309afade446c1bbb2d45758480c10217adaa4a0e2",
+        "docs/source-pulse-alter.sdoc": "f6f0d7ceb31d3ba6036515e8837674c46a1c806ef91da56e46e82db0f9ec2405",
+        "docs/source-waveform-dialect.sdoc": "e396d4f1388b4fee8d9b0dd228d5f3bf56efb10baddcf35931af374c432457d5",
+        "docs/sparse-qualification.sdoc": "ed3787d1d8162315836d1a05fc2a83fea0da73d4f848e179243ec4035050c7c9",
+        "docs/stop-grid-poc.sdoc": "fa8f62706029f2fad28fe6c854d0cc596217809597e2fa61d5e53f9bc263a766",
+        "docs/storage-temperature-pairs.sdoc": "de740ab77b25f4890a1569ec2ea8b4e7f04aeabf3b6f202db00308c69b816398",
+        "docs/subcircuit-multiplicity.sdoc": "291d68f95a3303908fad4302b9c21a48c1878aab1722ed5ffacb3fad67271d31",
+        "docs/sweep-report-contracts.sdoc": "4ff3a359fa2c461a19b2875d82ddd5d48e1d4bb293927c641d4beced142277e7",
+        "docs/switch-admission-contracts.sdoc": "e4e65be6a39fb572bcc7028e3197fb6c8a325732d6b16cef617f291e4d51209f",
+        "docs/switch-globalization-oracle.sdoc": "3090a1577342ed0ac3f40f34685536be421dfcebaf72033534aec2bb30cfad3c",
+        "docs/third-slice.sdoc": "4831631874a90d0e5a7e7849d7bc027e0e2ddf096b11f7fe48a829fe5c7bda3a",
+        "docs/three-way-original-evidence.sdoc": "bb533a7604b000df7bf3bf68deab55f6c0e6f585376695feb040da9dd2b569c4",
+        "docs/time-source-preparation.sdoc": "9a98ed5a24b3983ad6a53a26eb62179c49412e99330bc606fae6de28465485aa",
+        "docs/timeint-iteration.sdoc": "25e0a9521f17a31bbc1ae696e0b6f0dec0e740c205ea759cdaf3a2a504a0f3f3",
+        "docs/timeint-method.sdoc": "8fb5cffbfa31547746a36d70c877e9b0550d0bbe592ab37590f34ddae415ac2e",
+        "docs/transient-corrector.sdoc": "4bb13b10a9b31d02aac42ab5acac19aa1dcf1557cea9016ba44fa8272c95d249",
+        "docs/transient-initial-newton.sdoc": "5bf6b93eef1cd48c3c5b3248fe5763362799a957b3e4037ac1547619c167570e",
+        "docs/transient-reference-coordinates.sdoc": "d90cdf5fe4acaa8ac1f6c570ab79255397870ce160a454d783c1bbd393aa46fd",
+        "docs/transient-reference-grids.sdoc": "d2016aa2847efa6160caccdf25f4c598ec6d45e8aba1742d53e99479925261da",
+        "docs/transient-voltage-tolerance.sdoc": "0e48acf4367917c965ec0fd8801c19da27645dd557ca4114d72695e837fd62df",
+        "docs/transport-fixture-artifacts.sdoc": "ff87ca5ec5af9bc2e52d2e8e8ad24fd797b30619e37237dc24badd4f58f5004a",
+        "docs/transport-mutation.sdoc": "a0f223d409434013f3176629fe3d372ecfe7d800fb8436a30968bd77012141de",
+        "docs/txl-reuse.sdoc": "dca8cfc44b7c35e780d293031b9e22e26aa9fc992f4a7e9116b5b04dbdc87176",
+        "docs/vbic-dynamic-integration.sdoc": "7f38ee44ec48c311383d055df9a83008ae6b8f4bcd3308962cfc6a8acb592b0c",
+        "docs/vbic-model-storage-proof.sdoc": "aeef6d8230c9910b838f756a44ad322cef57157a12c055f0b3cae37fcbbc1216",
+        "docs/vbic-provider.sdoc": "8a8df2aa4d085e96d0c576a314d8b8a2eb8e8dd7d7f4247a6137a4187f803d84",
+        "docs/vbic-qc-provenance.sdoc": "d7359c19e49f0c64e2e6533dd0f9b66df3bc38acf25dec7321acabea2ab7a7c6",
+        "docs/voltage-scaled-cccs.sdoc": "7b962fa13eb3cbd0a59bc14e6d3e829fa60d3cb325e3009469072bd3160d361a",
+        "docs/xspice-summer.sdoc": "29496e092654aab88da12ad67f6059efa5e0cddc27c12fbc7450e8aa3a109ccc",
+        "native/ltra-host/requirements.sdoc": "a1936efb7a173f0a7a373595e72ad495ebf475616a3c8e729d83de63a78b75d0"
+      },
+      "helper_sha256": "91980a7ed9b9b566392d4b677c8cc0e7e52238887bf4a8876bfc30a784d4766c",
+      "limitations": [
+        "Grammar, unique IDs and resolved parents only; not requirement acceptance or behavioral closure.",
+        "Scope: docs/*.sdoc and owned native/**/*.sdoc; vendor artifacts outside the checkout are excluded.",
+        "Python is required by real StrictDoc; the orchestration helper executed managed, not NativeAOT."
+      ]
+    }
+  }
+}
