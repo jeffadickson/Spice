@@ -126,10 +126,10 @@ public sealed class BetterSpicePhase2Tests
     }
 
     [Fact]
-    public async Task CuratedCatalog120Circuits_VerifyAllPassWithLiveEquivalence()
+    public async Task CuratedCatalog1000PlusCircuits_VerifyAllPassWithLiveEquivalenceAndDatasetExport()
     {
-        Assert.Equal(120, CuratedExampleCatalog.All.Count);
-        Assert.Equal(10, CuratedExampleCatalog.Categories.Count);
+        Assert.True(CuratedExampleCatalog.All.Count >= 1000, $"Expected >=1000 curated examples, got {CuratedExampleCatalog.All.Count}");
+        Assert.True(CuratedExampleCatalog.Categories.Count >= 25, $"Expected >=25 categories, got {CuratedExampleCatalog.Categories.Count}");
 
         using var backend = new NativeCppBackend(enableAudits: false);
         var summary = await CircuitVerificationRunner.RunAsync(backend, category: null, checkLive: true, checkNgspice: false);
@@ -138,9 +138,30 @@ public sealed class BetterSpicePhase2Tests
             .Select(i => $"{i.Id} ({i.Category}): val={i.MeasuredValue} [{i.ExpectedMin},{i.ExpectedMax}] {i.Error}")
             .ToList();
         Assert.True(summary.FailedCircuits == 0, $"Catalog verification failures ({summary.FailedCircuits}):\n{string.Join('\n', failures)}");
-        Assert.Equal(120, summary.PassedCircuits);
-        Assert.True(summary.LiveChecksTotal >= 20);
+        Assert.Equal(CuratedExampleCatalog.All.Count, summary.PassedCircuits);
+        Assert.True(summary.LiveChecksTotal >= 100);
         Assert.Equal(summary.LiveChecksTotal, summary.LiveChecksPassed);
+
+        string html = CircuitVerificationRunner.GenerateHtmlReport(summary);
+        Assert.Contains("Spice V2 Native C++26 Verification Report", html, StringComparison.Ordinal);
+        Assert.Contains($"{summary.PassedCircuits} / {summary.TotalCircuits}", html, StringComparison.Ordinal);
+        string statusJson = JsonSerializer.Serialize(CircuitVerificationRunner.BuildStatusObject(summary));
+        Assert.Contains("spice-v2.verification.status.v1", statusJson, StringComparison.Ordinal);
+
+        string tmpDir = Path.Combine(Path.GetTempPath(), $"spice_v2_ds_{Guid.NewGuid():N}");
+        try
+        {
+            var exp = CuratedExampleCatalog.ExportDataset(tmpDir, category: "basics");
+            Assert.True(exp.TotalCircuits >= 50);
+            Assert.Equal(1, exp.CategoryCount);
+            Assert.True(File.Exists(exp.IndexJsonPath));
+            Assert.True(File.Exists(Path.Combine(tmpDir, "basics", "basics_div_half.cir")));
+            Assert.True(File.Exists(Path.Combine(tmpDir, "basics", "basics_div_half.verify.json")));
+        }
+        finally
+        {
+            if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, recursive: true);
+        }
     }
 
     [Fact]
@@ -154,10 +175,12 @@ public sealed class BetterSpicePhase2Tests
         Assert.Contains("simulate_mcu", listResp, StringComparison.Ordinal);
         Assert.Contains("verify_catalog", listResp, StringComparison.Ordinal);
 
+        int basicsCount = CuratedExampleCatalog.Query("basics").Count;
         string exList = (await mcp.HandleRequestJsonAsync("""
             {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_examples","arguments":{"category":"basics"}}}
             """))!;
-        Assert.Contains("\"totalCount\":15", exList, StringComparison.Ordinal);
+        Assert.Contains($"\"totalCount\":{basicsCount}", exList, StringComparison.Ordinal);
+        Assert.Contains($"\"catalogTotal\":{CuratedExampleCatalog.All.Count}", exList, StringComparison.Ordinal);
 
         string mcuResp = (await mcp.HandleRequestJsonAsync("""
             {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"simulate_mcu","arguments":{"vinVolts":12,"targetVoutVolts":5}}}
@@ -167,14 +190,15 @@ public sealed class BetterSpicePhase2Tests
         string verResp = (await mcp.HandleRequestJsonAsync("""
             {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"verify_catalog","arguments":{"category":"basics","checkLive":false}}}
             """))!;
-        Assert.Contains("\"passedCircuits\":15", verResp, StringComparison.Ordinal);
+        Assert.Contains($"\"passedCircuits\":{basicsCount}", verResp, StringComparison.Ordinal);
 
         await using var server = new WorkbenchServer(port: 0);
         server.Start();
         using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl) };
 
         var exHttp = await http.GetFromJsonAsync<JsonElement>("/api/examples");
-        Assert.Equal(120, exHttp.GetProperty("total").GetInt32());
+        Assert.Equal(CuratedExampleCatalog.All.Count, exHttp.GetProperty("total").GetInt32());
+        Assert.True(exHttp.GetProperty("categories").GetArrayLength() >= 25);
 
         var pwHttp = await http.PostAsJsonAsync("/api/library/part-wizard", new { deviceFamily = "diode", modelName = "D_HTTP" });
         pwHttp.EnsureSuccessStatusCode();

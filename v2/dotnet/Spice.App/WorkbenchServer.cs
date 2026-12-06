@@ -1859,13 +1859,17 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 await WriteJsonAsync(ctx.Response, 200, new
                 {
                     total = items.Count,
+                    catalog_total = CuratedExampleCatalog.All.Count,
                     categories = CuratedExampleCatalog.Categories,
+                    category_counts = CuratedExampleCatalog.CategoryCounts,
                     examples = items.Select(e => new
                     {
                         id = e.Id,
                         category = e.Category,
+                        family = string.IsNullOrWhiteSpace(e.Family) ? e.Category : e.Family,
                         name = e.Name,
                         description = e.Description,
+                        notes = e.Notes,
                         analysis = e.Analysis.ToString().ToLowerInvariant(),
                         netlist = e.Netlist,
                         step_s = e.StepS,

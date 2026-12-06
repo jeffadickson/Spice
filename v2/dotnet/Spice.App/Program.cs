@@ -43,6 +43,7 @@ public static class Program
                 "import" => RunExternalImport(args[1..]),
                 "report" => await RunReportAsync(args[1..]),
                 "verify" => await RunVerifyAsync(args[1..]),
+                "generate-examples" => RunGenerateExamples(args[1..]),
                 _ => UnknownCommand(args[0])
             };
         }
@@ -69,7 +70,8 @@ public static class Program
               spice-app bench-simd [--samples 65536] [--iters 200] [--json]
               spice-app serve [--port 5180]
               spice-app mcp
-              spice-app verify [--category all|basics|filters|...] [--ngspice] [--no-live] [--json out.json]
+              spice-app generate-examples --out <dir> [--category all|basics|filters|...]
+              spice-app verify [--category all|basics|filters|...] [--ngspice] [--no-live] [--json out.json] [--html report.html] [--status status.json]
               spice-app import <file(.asc|.kicad_sch|.esch)> [--out out.spice.json] [--spice out.cir]
               spice-app report <deck.cir|schematic.spice.json> [--out report.html]
               spice-app run <deck.cir> [--analysis op|dc|ac|tran|noise|hb|pss|sp]
@@ -93,24 +95,51 @@ public static class Program
             """);
     }
 
+    private static int RunGenerateExamples(string[] args)
+    {
+        string outDir = Path.Combine(Directory.GetCurrentDirectory(), "generated-examples");
+        string? category = null;
+        for (int i = 0; i < args.Length; ++i)
+        {
+            if (args[i] == "--out" && i + 1 < args.Length) outDir = args[++i];
+            else if (args[i] == "--category" && i + 1 < args.Length) category = args[++i];
+        }
+        var res = CuratedExampleCatalog.ExportDataset(outDir, category);
+        Console.WriteLine(
+            $"Spice V2 Example Dataset Generated: {res.TotalCircuits} circuits across {res.CategoryCount} categories -> {res.OutputDirectory} (index: {res.IndexJsonPath})");
+        return 0;
+    }
+
     private static async Task<int> RunVerifyAsync(string[] args)
     {
         string? category = null;
         bool checkLive = true;
         bool checkNgspice = false;
         string? outJson = null;
+        string? outHtml = null;
+        string? outStatus = null;
         for (int i = 0; i < args.Length; ++i)
         {
             if (args[i] == "--category" && i + 1 < args.Length) category = args[++i];
             else if (args[i] == "--ngspice") checkNgspice = true;
             else if (args[i] == "--no-live") checkLive = false;
             else if (args[i] == "--json" && i + 1 < args.Length) outJson = args[++i];
+            else if (args[i] == "--html" && i + 1 < args.Length) outHtml = args[++i];
+            else if (args[i] == "--status" && i + 1 < args.Length) outStatus = args[++i];
         }
         using var backend = new NativeCppBackend(enableAudits: false);
         var summary = await CircuitVerificationRunner.RunAsync(backend, category, checkLive, checkNgspice);
         if (!string.IsNullOrWhiteSpace(outJson))
         {
             File.WriteAllText(outJson, JsonSerializer.Serialize(summary, JsonOpts));
+        }
+        if (!string.IsNullOrWhiteSpace(outHtml))
+        {
+            File.WriteAllText(outHtml, CircuitVerificationRunner.GenerateHtmlReport(summary));
+        }
+        if (!string.IsNullOrWhiteSpace(outStatus))
+        {
+            File.WriteAllText(outStatus, JsonSerializer.Serialize(CircuitVerificationRunner.BuildStatusObject(summary), JsonOpts));
         }
         Console.WriteLine(
             $"Spice V2 Verify: {summary.PassedCircuits}/{summary.TotalCircuits} circuits passed " +

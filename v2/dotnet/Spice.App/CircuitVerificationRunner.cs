@@ -90,12 +90,18 @@ public static partial class CircuitVerificationRunner
             entries = entries.Take(maxCircuits).ToList();
 
         bool ngspiceReady = checkNgspice && IsNgspiceAvailable();
-        var results = new List<CircuitVerifyItemResult>(entries.Count);
+        var results = new CircuitVerifyItemResult[entries.Count];
         int passed = 0, livePassed = 0, liveTotal = 0, ngPassed = 0, ngTotal = 0;
 
-        foreach (var ex in entries)
+        var parallelOpts = new ParallelOptions
         {
-            ct.ThrowIfCancellationRequested();
+            MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 2, 8),
+            CancellationToken = ct
+        };
+
+        await Parallel.ForEachAsync(Enumerable.Range(0, entries.Count), parallelOpts, async (idx, token) =>
+        {
+            var ex = entries[idx];
             var sw = Stopwatch.StartNew();
             try
             {
@@ -120,7 +126,7 @@ public static partial class CircuitVerificationRunner
                     NoiseInputSourceId: ex.Analysis == AnalysisKind.Noise ? "V1" : null,
                     NumericOptions: numOpts);
 
-                var res = await backend.RunSpiceDeckAsync(ex.Id, ex.Netlist, ex.Analysis, deckOpts, ct);
+                var res = await backend.RunSpiceDeckAsync(ex.Id, ex.Netlist, ex.Analysis, deckOpts, token);
                 double measured = ExtractMetric(res, ex.PrimarySignal, ex.Analysis);
                 bool boundsOk = double.IsFinite(measured) && measured >= ex.ExpectedMin && measured <= ex.ExpectedMax;
 
@@ -129,7 +135,7 @@ public static partial class CircuitVerificationRunner
                 if (checkLive && ex.CheckLiveEquivalence && ex.Analysis == AnalysisKind.Transient &&
                     ex.StepS.HasValue && ex.StopS.HasValue && res.RealData is not null)
                 {
-                    liveTotal++;
+                    Interlocked.Increment(ref liveTotal);
                     int steps = Math.Clamp((int)Math.Round(ex.StopS.Value / ex.StepS.Value), 2, 2000);
                     int startup = ex.Netlist.Contains("IC=", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                     using var live = backend.CreateLiveSession(ex.Netlist, method: 0, startup: startup);
@@ -138,20 +144,20 @@ public static partial class CircuitVerificationRunner
                     double span = Math.Max(1.0, Math.Abs(ex.ExpectedMax - ex.ExpectedMin));
                     liveDiff = Math.Abs(liveVal - measured);
                     liveOk = double.IsFinite(liveVal) && liveDiff.Value <= Math.Max(0.05, 0.02 * span);
-                    if (liveOk.Value) livePassed++;
+                    if (liveOk.Value) Interlocked.Increment(ref livePassed);
                 }
 
                 bool? ngOk = null;
                 double? ngDiff = null;
                 if (ngspiceReady && ex.NgspiceComparable && ex.Analysis == AnalysisKind.OperatingPoint)
                 {
-                    ngTotal++;
+                    Interlocked.Increment(ref ngTotal);
                     var ngVal = TryRunNgspiceOp(ex.Netlist, ex.PrimarySignal);
                     if (ngVal.HasValue)
                     {
                         ngDiff = Math.Abs(ngVal.Value - measured);
                         ngOk = ngDiff.Value <= Math.Max(5e-3, 0.02 * Math.Abs(ngVal.Value));
-                        if (ngOk.Value) ngPassed++;
+                        if (ngOk.Value) Interlocked.Increment(ref ngPassed);
                     }
                     else
                     {
@@ -160,24 +166,104 @@ public static partial class CircuitVerificationRunner
                 }
 
                 bool allOk = boundsOk && (liveOk ?? true) && (ngOk ?? true);
-                if (allOk) passed++;
-                results.Add(new CircuitVerifyItemResult(
+                if (allOk) Interlocked.Increment(ref passed);
+                results[idx] = new CircuitVerifyItemResult(
                     ex.Id, ex.Category, ex.Analysis.ToString(), allOk, measured, ex.ExpectedMin, ex.ExpectedMax,
                     liveOk, liveDiff, ngOk, ngDiff, sw.Elapsed.TotalMilliseconds,
-                    allOk ? null : $"boundsOk={boundsOk}, liveOk={liveOk}, ngOk={ngOk}"));
+                    allOk ? null : $"boundsOk={boundsOk}, liveOk={liveOk}, ngOk={ngOk}");
             }
             catch (Exception exc)
             {
-                results.Add(new CircuitVerifyItemResult(
+                results[idx] = new CircuitVerifyItemResult(
                     ex.Id, ex.Category, ex.Analysis.ToString(), false, double.NaN, ex.ExpectedMin, ex.ExpectedMax,
-                    null, null, null, null, sw.Elapsed.TotalMilliseconds, exc.Message));
+                    null, null, null, null, sw.Elapsed.TotalMilliseconds, exc.Message);
             }
-        }
+        });
 
         return new CircuitVerifySummary(
             entries.Count, passed, entries.Count - passed,
             livePassed, liveTotal, ngPassed, ngTotal,
             swTotal.Elapsed.TotalMilliseconds, results);
+    }
+
+    public static object BuildStatusObject(CircuitVerifySummary summary)
+    {
+        var byCat = summary.Items
+            .GroupBy(i => i.Category, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new
+            {
+                Category = g.Key,
+                Total = g.Count(),
+                Passed = g.Count(x => x.Passed),
+                Failed = g.Count(x => !x.Passed),
+                LivePassed = g.Count(x => x.LiveEquivalencePassed == true),
+                LiveTotal = g.Count(x => x.LiveEquivalencePassed.HasValue),
+                WorstLiveDiff = g.Where(x => x.LiveMaxAbsDiff.HasValue).Select(x => x.LiveMaxAbsDiff!.Value).DefaultIfEmpty(0.0).Max(),
+                NgspicePassed = g.Count(x => x.NgspiceDiffPassed == true),
+                NgspiceTotal = g.Count(x => x.NgspiceDiffPassed.HasValue),
+                WorstNgspiceDiff = g.Where(x => x.NgspiceAbsDiff.HasValue).Select(x => x.NgspiceAbsDiff!.Value).DefaultIfEmpty(0.0).Max()
+            })
+            .ToList();
+
+        return new
+        {
+            Schema = "spice-v2.verification.status.v1",
+            GeneratedUtc = DateTimeOffset.UtcNow.ToString("O"),
+            summary.TotalCircuits,
+            summary.PassedCircuits,
+            summary.FailedCircuits,
+            summary.LiveChecksPassed,
+            summary.LiveChecksTotal,
+            summary.NgspiceChecksPassed,
+            summary.NgspiceChecksTotal,
+            summary.TotalElapsedMs,
+            Categories = byCat
+        };
+    }
+
+    public static string GenerateHtmlReport(CircuitVerifySummary summary)
+    {
+        var sb = new System.Text.StringBuilder(16384);
+        string statusColor = summary.FailedCircuits == 0 ? "#22c55e" : "#ef4444";
+        sb.Append(FormattableString.Invariant($$"""
+            <!doctype html>
+            <html lang="en"><head><meta charset="utf-8"><title>Spice V2 Verification Report</title>
+            <style>
+            body{font-family:system-ui,Segoe UI,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:24px}
+            h1,h2{margin:0 0 12px} .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0}
+            .card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:14px}
+            .card .v{font-size:24px;font-weight:700} .ok{color:#22c55e} .bad{color:#ef4444}
+            table{width:100%;border-collapse:collapse;margin-top:12px;background:#1e293b;border-radius:8px;overflow:hidden}
+            th,td{padding:8px 10px;border-bottom:1px solid #334155;text-align:left;font-size:13px}
+            th{background:#0b1220;color:#94a3b8}
+            </style></head><body>
+            <h1>Spice V2 Native C++26 Verification Report</h1>
+            <p style="color:#94a3b8">Generated {{DateTimeOffset.UtcNow:yyyy-MM-dd HH:mm:ss}} UTC · Elapsed {{summary.TotalElapsedMs:F0}} ms</p>
+            <div class="cards">
+              <div class="card"><div>Circuits Passed</div><div class="v" style="color:{{statusColor}}">{{summary.PassedCircuits}} / {{summary.TotalCircuits}}</div></div>
+              <div class="card"><div>Live == Batch Parity</div><div class="v ok">{{summary.LiveChecksPassed}} / {{summary.LiveChecksTotal}}</div></div>
+              <div class="card"><div>ngspice OP Differential</div><div class="v ok">{{summary.NgspiceChecksPassed}} / {{summary.NgspiceChecksTotal}}</div></div>
+              <div class="card"><div>Categories</div><div class="v">{{summary.Items.Select(i => i.Category).Distinct(StringComparer.OrdinalIgnoreCase).Count()}}</div></div>
+            </div>
+            <h2>Category Breakdown</h2>
+            <table><thead><tr><th>Category</th><th>Passed</th><th>Live==Batch</th><th>Worst Live Diff</th><th>ngspice OP</th><th>Worst ngspice Diff</th></tr></thead><tbody>
+            """));
+        foreach (var g in summary.Items.GroupBy(i => i.Category, StringComparer.OrdinalIgnoreCase).OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            int p = g.Count(x => x.Passed);
+            int lp = g.Count(x => x.LiveEquivalencePassed == true);
+            int lt = g.Count(x => x.LiveEquivalencePassed.HasValue);
+            double wl = g.Where(x => x.LiveMaxAbsDiff.HasValue).Select(x => x.LiveMaxAbsDiff!.Value).DefaultIfEmpty(0.0).Max();
+            int np = g.Count(x => x.NgspiceDiffPassed == true);
+            int nt = g.Count(x => x.NgspiceDiffPassed.HasValue);
+            double wn = g.Where(x => x.NgspiceAbsDiff.HasValue).Select(x => x.NgspiceAbsDiff!.Value).DefaultIfEmpty(0.0).Max();
+            string cls = p == g.Count() ? "ok" : "bad";
+            sb.Append(FormattableString.Invariant(
+                $"<tr><td>{System.Net.WebUtility.HtmlEncode(g.Key)}</td><td class=\"{cls}\">{p}/{g.Count()}</td><td>{lp}/{lt}</td><td>{(lt > 0 ? wl.ToString("G3", CultureInfo.InvariantCulture) : "-")}</td><td>{np}/{nt}</td><td>{(nt > 0 ? wn.ToString("G3", CultureInfo.InvariantCulture) : "-")}</td></tr>\n"));
+        }
+        sb.Append("</tbody></table></body></html>");
+        return sb.ToString();
     }
 
     private static double ExtractMetric(ResultManifestIr res, string signal, AnalysisKind kind)

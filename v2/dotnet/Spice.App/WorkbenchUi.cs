@@ -366,7 +366,7 @@ public static class WorkbenchUi
           <button id="btn-import-ext" class="icon-btn" title="Import LTspice (.asc), KiCad (.kicad_sch), or EasyEDA Pro (.esch) schematic">Import .asc/.kicad/.esch</button>
           <input id="file-import-ext" type="file" accept=".asc,.kicad_sch,.esch,.epro" style="display:none" />
           <button id="btn-import-spicenet" class="icon-btn primary" title="Import hierarchical .spicenet, polyglot .spice.svg, or VeloSim JSON (auto-layout)">Import .spicenet</button>
-          <button id="btn-examples-120" class="icon-btn" title="Browse 120 curated verified example circuits across 10 categories">Examples (120)</button>
+          <button id="btn-examples-120" class="icon-btn" title="Browse 1,005 curated verified example circuits across 26 categories">Examples (1,005)</button>
         </div>
 
         <div class="rib-group">
@@ -5546,33 +5546,41 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       return modal;
     }
 
-    // 1. Curated Examples Browser (120 circuits)
+    // 1. Curated Examples Browser (1,005 circuits across 26 categories)
     document.getElementById('btn-examples-120')?.addEventListener('click', async () => {
-      const modal = createToolModal('examples-120-modal', 'Spice V2 Curated Examples Library (120 Verified Circuits)', `
-        <div style="display:flex;gap:8px;margin-bottom:10px">
-          <select id="ex120-cat" style="padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"><option value="all">All Categories</option></select>
-          <input id="ex120-q" placeholder="Search 120 circuits (e.g. buck, zener, bsim4, opamp, noise)..." style="flex:1;padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px" />
+      const modal = createToolModal('examples-120-modal', 'Spice V2 Curated Examples Library (1,005 Verified Circuits · 26 Categories)', `
+        <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
+          <select id="ex120-cat" style="padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"><option value="all">All Categories (1,005)</option></select>
+          <input id="ex120-q" placeholder="Search 1,005 circuits (e.g. buck, riaa, xtal, pid, pdn, igbt, gyrator, i2c)..." style="flex:1;padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px" />
+          <span id="ex120-count" style="font-size:11px;color:#94a3b8;white-space:nowrap"></span>
         </div>
-        <div id="ex120-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:60vh;overflow:auto"></div>
+        <div id="ex120-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:62vh;overflow:auto"></div>
       `);
       const catSel = modal.querySelector('#ex120-cat');
       const qInp = modal.querySelector('#ex120-q');
+      const countEl = modal.querySelector('#ex120-count');
       const listEl = modal.querySelector('#ex120-list');
       async function refreshEx() {
         const url = `/api/examples?category=${encodeURIComponent(catSel.value)}&q=${encodeURIComponent(qInp.value)}`;
         const data = await (await fetch(url)).json();
         if (catSel.options.length <= 1 && Array.isArray(data.categories)) {
+          const counts = data.category_counts || {};
           data.categories.forEach((c) => {
             const o = document.createElement('option');
-            o.value = c; o.textContent = c;
+            o.value = c;
+            o.textContent = counts[c] ? `${c} (${counts[c]})` : c;
             catSel.appendChild(o);
           });
         }
+        const rows = data.examples || [];
+        const shown = rows.slice(0, 200);
+        if (countEl) countEl.textContent = rows.length > 200 ? `Showing 200 of ${rows.length}` : `${rows.length} circuits`;
         listEl.innerHTML = '';
-        (data.examples || []).forEach((ex) => {
+        shown.forEach((ex) => {
           const card = document.createElement('div');
           card.style.cssText = 'background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;cursor:pointer';
-          card.innerHTML = `<div style="font-weight:700;font-size:12.5px;color:#38bdf8">${ex.name}</div><div style="font-size:11px;color:#94a3b8;margin:3px 0">${ex.description}</div><div style="font-size:10px;color:#cbd5e1">${ex.category} · ${ex.analysis.toUpperCase()}</div>`;
+          const noteHtml = ex.notes ? `<div style="font-size:10.5px;color:#cbd5e1;margin-top:4px;opacity:0.85">${ex.notes}</div>` : '';
+          card.innerHTML = `<div style="font-weight:700;font-size:12.5px;color:#38bdf8">${ex.name}</div><div style="font-size:11px;color:#94a3b8;margin:3px 0">${ex.description}</div>${noteHtml}<div style="font-size:10px;color:#64748b;margin-top:4px">${ex.category} · ${ex.family || ex.category} · ${ex.analysis.toUpperCase()}</div>`;
           card.addEventListener('click', () => {
             modal.style.display = 'none';
             const ed = document.getElementById('deck-editor');

@@ -1,11 +1,13 @@
 using System.Globalization;
+using System.Text.Json;
 using Spice.Ir;
+using Spice.Schematic.Examples;
 
 namespace Spice.Schematic;
 
 /// <summary>
-/// Clean-room curated circuit example with SPICE deck, category metadata, analysis settings,
-/// expected physical sanity window, and optional ngspice differential comparability flag.
+/// Clean-room curated circuit example with SPICE deck, category/family metadata, educational notes,
+/// analysis settings, expected physical sanity window, and optional ngspice differential comparability flag.
 /// </summary>
 public sealed record CuratedExampleEntry(
     string Id,
@@ -22,21 +24,42 @@ public sealed record CuratedExampleEntry(
     double? StopS = null,
     double? FreqStartHz = null,
     double? FreqStopHz = null,
-    bool CheckLiveEquivalence = false);
+    bool CheckLiveEquivalence = false,
+    string Family = "",
+    string Notes = "");
 
 /// <summary>
-/// Programmatic generator of 120 deterministic, clean-room SPICE V2 example and verification circuits
-/// across 10 engineering categories (basics, filters, diodes, bjt, mosfet, opamp, power, oscillators,
-/// rf_tline, precision_noise).
+/// Result summary produced by <see cref="CuratedExampleCatalog.ExportDataset"/>.
+/// </summary>
+public sealed record ExampleDatasetExportResult(
+    string OutputDirectory,
+    int TotalCircuits,
+    int CategoryCount,
+    string IndexJsonPath);
+
+/// <summary>
+/// Programmatic generator of 1,000+ deterministic, clean-room SPICE V2 example and verification circuits
+/// across 25+ engineering categories.
 /// </summary>
 public static class CuratedExampleCatalog
 {
+    private static readonly JsonSerializerOptions DatasetJsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
     private static readonly Lazy<IReadOnlyList<CuratedExampleEntry>> Cached = new(BuildAll);
 
     public static IReadOnlyList<CuratedExampleEntry> All => Cached.Value;
 
     public static IReadOnlyList<string> Categories =>
         All.Select(e => e.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c).ToList();
+
+    public static IReadOnlyDictionary<string, int> CategoryCounts =>
+        All.GroupBy(e => e.Category, StringComparer.OrdinalIgnoreCase)
+           .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+           .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
 
     public static IReadOnlyList<CuratedExampleEntry> Query(string? category = null, string? search = null)
     {
@@ -49,7 +72,9 @@ public static class CuratedExampleCatalog
             q = q.Where(e =>
                 e.Id.Contains(s, StringComparison.OrdinalIgnoreCase) ||
                 e.Name.Contains(s, StringComparison.OrdinalIgnoreCase) ||
-                e.Description.Contains(s, StringComparison.OrdinalIgnoreCase));
+                e.Description.Contains(s, StringComparison.OrdinalIgnoreCase) ||
+                e.Family.Contains(s, StringComparison.OrdinalIgnoreCase) ||
+                e.Notes.Contains(s, StringComparison.OrdinalIgnoreCase));
         }
         return q.ToList();
     }
@@ -57,9 +82,93 @@ public static class CuratedExampleCatalog
     public static CuratedExampleEntry? FindById(string id) =>
         All.FirstOrDefault(e => e.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Materializes the entire programmatic example dataset on disk:
+    /// <c>index.json</c>, per-category <c>&lt;category&gt;/&lt;id&gt;.cir</c> SPICE decks with educational header notes,
+    /// and <c>&lt;category&gt;/&lt;id&gt;.verify.json</c> verification manifests.
+    /// </summary>
+    public static ExampleDatasetExportResult ExportDataset(string outputDirectory, string? category = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        Directory.CreateDirectory(outputDirectory);
+
+        var entries = Query(category);
+        var indexItems = new List<object>(entries.Count);
+        var catSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var ex in entries)
+        {
+            catSet.Add(ex.Category);
+            string catDir = Path.Combine(outputDirectory, ex.Category);
+            Directory.CreateDirectory(catDir);
+
+            string cirRel = $"{ex.Category}/{ex.Id}.cir";
+            string verifyRel = $"{ex.Category}/{ex.Id}.verify.json";
+            string cirPath = Path.Combine(outputDirectory, ex.Category, $"{ex.Id}.cir");
+            string verifyPath = Path.Combine(outputDirectory, ex.Category, $"{ex.Id}.verify.json");
+
+            string header =
+                $"* Spice V2 Curated Example: {ex.Name}\n" +
+                $"* ID: {ex.Id} | Category: {ex.Category} | Family: {(string.IsNullOrWhiteSpace(ex.Family) ? ex.Category : ex.Family)}\n" +
+                $"* Description: {ex.Description}\n" +
+                (string.IsNullOrWhiteSpace(ex.Notes) ? "" : $"* Notes: {ex.Notes}\n") +
+                $"* Analysis: {ex.Analysis} | Probe: {ex.PrimarySignal} | Bounds: [{ex.ExpectedMin:G6}, {ex.ExpectedMax:G6}]\n";
+            File.WriteAllText(cirPath, header + ex.Netlist.Trim() + "\n");
+
+            var verifyManifest = new
+            {
+                ex.Id,
+                ex.Category,
+                Family = string.IsNullOrWhiteSpace(ex.Family) ? ex.Category : ex.Family,
+                ex.Name,
+                ex.Description,
+                ex.Notes,
+                Analysis = ex.Analysis.ToString(),
+                ex.PrimarySignal,
+                ex.ExpectedMin,
+                ex.ExpectedMax,
+                ex.NgspiceComparable,
+                ex.CheckLiveEquivalence,
+                ex.StepS,
+                ex.StopS,
+                ex.FreqStartHz,
+                ex.FreqStopHz,
+                CircuitFile = cirRel
+            };
+            File.WriteAllText(verifyPath, JsonSerializer.Serialize(verifyManifest, DatasetJsonOptions));
+
+            indexItems.Add(new
+            {
+                ex.Id,
+                ex.Category,
+                Family = string.IsNullOrWhiteSpace(ex.Family) ? ex.Category : ex.Family,
+                ex.Name,
+                ex.Description,
+                ex.Notes,
+                Analysis = ex.Analysis.ToString(),
+                ex.PrimarySignal,
+                ex.NgspiceComparable,
+                ex.CheckLiveEquivalence,
+                CircuitFile = cirRel,
+                VerifyFile = verifyRel
+            });
+        }
+
+        string indexPath = Path.Combine(outputDirectory, "index.json");
+        var indexDoc = new
+        {
+            Schema = "spice-v2.examples.index.v1",
+            TotalCircuits = entries.Count,
+            Categories = catSet.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList(),
+            Examples = indexItems
+        };
+        File.WriteAllText(indexPath, JsonSerializer.Serialize(indexDoc, DatasetJsonOptions));
+        return new ExampleDatasetExportResult(outputDirectory, entries.Count, catSet.Count, indexPath);
+    }
+
     private static IReadOnlyList<CuratedExampleEntry> BuildAll()
     {
-        var list = new List<CuratedExampleEntry>(128);
+        var list = new List<CuratedExampleEntry>(1100);
 
         // 1. BASICS (15 parametric linear/bridge/ladder/controlled-source circuits)
         (double Vin, double R1, double R2, string Tag)[] dividers =
@@ -567,6 +676,21 @@ public static class CuratedExampleCatalog
             "Verifies NOISELESS suppresses Johnson-Nyquist thermal noise on R1.", AnalysisKind.Noise,
             "* Noiseless R\nV1 in 0 DC 0 AC 1\nR1 in mid 10k NOISELESS\nR2 mid out 1k\n.end",
             "onoise_v_per_sqrt_hz", 3.5e-9, 4.5e-9, FreqStartHz: 1e3, FreqStopHz: 100e3));
+
+        // Modular programmatic category generators (100% clean-room)
+        AnalogCoreGenerators.Populate(list);
+        OpAmpAndPowerGenerators.Populate(list);
+        RfMixedAndControlGenerators.Populate(list);
+        SpecialtyAndSystemGenerators.Populate(list);
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ex in list)
+        {
+            if (!seen.Add(ex.Id))
+            {
+                throw new InvalidOperationException($"Duplicate CuratedExampleCatalog circuit ID '{ex.Id}'.");
+            }
+        }
 
         return list;
     }

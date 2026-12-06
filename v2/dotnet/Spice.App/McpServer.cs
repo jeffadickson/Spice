@@ -620,8 +620,10 @@ public sealed class SpiceMcpServer : IDisposable
         return JsonSerializer.SerializeToNode(new
         {
             totalCount = items.Count,
+            catalogTotal = CuratedExampleCatalog.All.Count,
             categories = CuratedExampleCatalog.Categories,
-            examples = items.Select(e => new { e.Id, e.Category, e.Name, e.Description, analysis = e.Analysis.ToString() })
+            categoryCounts = CuratedExampleCatalog.CategoryCounts,
+            examples = items.Select(e => new { e.Id, e.Category, e.Family, e.Name, e.Description, e.Notes, analysis = e.Analysis.ToString() })
         }, JsonOpts)!;
     }
 
@@ -636,8 +638,10 @@ public sealed class SpiceMcpServer : IDisposable
             status = "ok",
             ex.Id,
             ex.Category,
+            ex.Family,
             ex.Name,
             ex.Description,
+            ex.Notes,
             analysis = ex.Analysis.ToString(),
             netlist = ex.Netlist
         }, JsonOpts)!;
