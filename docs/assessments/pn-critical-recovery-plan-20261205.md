@@ -47,3 +47,24 @@ VBIC audit recomputation is tested against deliberately corrupted solver memo
 current. Three mixed PN/excluded-family selector cases were added;139 selected
 frontend tests passed. These consistency checks reuse the same model physics;
 ngspice and RSpice remain separate reference evidence.
+
+Follow-up isolation: an idle identical-input line A/B completed in15.832s with
+prior solver-owned native audit caching and exceeded30s with stateless audit
+replay, even with the old transient stopping logic. A phase trace reached the
+47ns authored stop (6089 accepted records) before deadline; replaying every full
+prefix statelessly dominated the remaining work. The revised audit design uses
+an independently constructed native context that sees accepted prefixes only.
+It never reads solver memo entries. Cached native prefixes remain qualified
+against stateless replay in dedicated differential tests, every accepted point
+is audited, and both owner peaks are counted under the unchanged payload bound.
+This is state isolation, not an independent cache algorithm or physical model.
+
+The subsequent bounded checkpoint executes all four originals and all six
+requested operations under the unchanged30-second child deadline. Exact Faer
+structural reuse, indexed audits, explicitly accepted LTRA load reuse and buffered
+complete result transport clear the execution failures. None fully agrees with
+the stock-default oracle. Complete RSpice root maps also fail those strict stock
+bounds; VBIC AC agrees among all three after only oracle OP-tolerance refinement.
+See [the checkpoint assessment](../four-execution-checkpoint-20261205.md) and its
+bounded evidence for scope, failed experiments, mutation/coverage limits and
+the distinction between execution progress and numerical qualification.

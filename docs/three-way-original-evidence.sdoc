@@ -1,0 +1,28 @@
+[DOCUMENT]
+TITLE: Equal-map independent simulator evidence
+
+[REQUIREMENT]
+UID: ORACLE-THREEWAY-MAPS-001
+STATUS: Draft
+TITLE: Compare complete common observables and distinguish reference profiles
+STATEMENT: >>>
+Three-way evaluation shall retain original input hashes and exact external tool
+and core-library provenance. Compare every mapped root voltage and supported
+root branch current with the established SI bounds. Missing channels, incomplete
+or nonfinite trajectories, invalid axes and unbracketed coordinates shall remain
+explicit evidence gaps. Do not substitute zeros or extrapolate. Retain all
+requested analyses. Label output-only instrumentation, debug/release core scope,
+and numerical reference refinements separately. A refined reference agreement
+shall not count as stock-default original-deck agreement. Authored narrow print
+contracts shall not be presented as complete-root-map conformance.
+<<<
+COMMENT: >>>
+Implementation: evaluation/RSpiceResultProbe.rs uses the pinned public external
+Engine with output snapshots only; scripts/Build-RSpiceResultProbe.ps1 preserves
+cached-library identity; scripts/Compare-RSpiceResultExports.cs reuses AsciiRaw
+and established per-observable bounds. Its --self-test checks affine interpolation,
+identity, absent signals and malformed duplicate/grid/shape/nonfinite inputs.
+Raw exports and diagnostics remain on E:. Export/comparison glue coverage is
+unmeasured; it is not the product parser or model implementation. Four original
+decks and all six requested operations provide bounded integration evidence.
+<<<

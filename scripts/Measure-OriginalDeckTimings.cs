@@ -15,7 +15,7 @@ public static class OriginalDeckTimings
 {
     private sealed record Sample(bool Completed,double WallMs,int Exit,bool Timeout,string Error,JsonElement? Detail);
     /// <summary>One warmup and repeated cold child processes; validation remains outside measured execution.</summary>
-    public static void Run(string summary,string corpus,string engine,string ngspice,string rspice,string output,int repetitions,bool onlyAgreed=false)
+    public static void Run(string summary,string corpus,string engine,string ngspice,string rspice,string output,int repetitions,bool onlyAgreed=false,bool rspiceFullExport=false,string rspiceCoreProfile="unknown")
     {
         if(repetitions<1||repetitions>5)throw new ArgumentOutOfRangeException(nameof(repetitions));
         foreach(var file in new[]{summary,engine,ngspice,rspice})if(!File.Exists(file))throw new FileNotFoundException(file);
@@ -72,8 +72,13 @@ public static class OriginalDeckTimings
                     }
                     else
                     {
-                        sample=Execute(rspice,new[]{original},null,runDir,"rspice");using var doc=ReadOutput(runDir,"rspice");
-                        if(doc!=null)sample=sample with{Detail=doc.RootElement.Clone(),Completed=sample.Completed&&doc.RootElement.GetProperty("state").GetString()=="completed"&&doc.RootElement.GetProperty("operations").GetInt32()==row.GetProperty("operations").GetArrayLength()};
+                        sample=Execute(rspice,rspiceFullExport?new[]{original,runDir}:new[]{original},null,runDir,"rspice");using var doc=ReadOutput(runDir,"rspice");
+                        if(doc!=null)
+                        {
+                            var operations=doc.RootElement.GetProperty("operations");
+                            var count=operations.ValueKind==JsonValueKind.Array?operations.GetArrayLength():operations.GetInt32();
+                            sample=sample with{Detail=doc.RootElement.Clone(),Completed=sample.Completed&&doc.RootElement.GetProperty("state").GetString()=="completed"&&count==row.GetProperty("operations").GetArrayLength()};
+                        }
                         else sample=sample with{Completed=false};
                     }
                     if(repeat<0){warmup=sample;if(!sample.Completed)break;}
@@ -85,7 +90,7 @@ public static class OriginalDeckTimings
             results.Add(new{path=relative,input_sha256=hash,qualification_status=row.GetProperty("status").GetString(),request_processes=requests.Length,providers});
             Write();
         }
-        void Write()=>File.WriteAllText(Path.Combine(output,"summary.json"),JsonSerializer.Serialize(new{state=results.Count==selectedCount?"completed":"running",cohort_total=cases.Length,selected_count=selectedCount,only_agreed=onlyAgreed,qualification_sha256=Hash(summary),source_commit=root.GetProperty("source_commit").GetString(),repetitions,scope="Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser with cached debug core. No reference invocation inside RSpice timing probe; comparison outside time. No automatic speedup claim.",engine_sha256=Hash(engine),ngspice_sha256=Hash(ngspice),rspice_probe_sha256=Hash(rspice),tool_paths=new{engine=Path.GetFullPath(engine),ngspice=Path.GetFullPath(ngspice),rspice_probe=Path.GetFullPath(rspice)},rows=results},new JsonSerializerOptions{WriteIndented=true}));
+        void Write()=>File.WriteAllText(Path.Combine(output,"summary.json"),JsonSerializer.Serialize(new{state=results.Count==selectedCount?"completed":"running",cohort_total=cases.Length,selected_count=selectedCount,only_agreed=onlyAgreed,qualification_sha256=Hash(summary),source_commit=root.GetProperty("source_commit").GetString(),repetitions,rspice_core_profile=rspiceCoreProfile,rspice_output_retention=rspiceFullExport?"full_analog_snapshot_export":"authored_default",scope="Child process wall time. Ours excludes SPICE preparation; ngspice includes parser/RAW; RSpice includes parser. Core build, numerical settings and retained signal counts differ and remain explicit; this is not an accuracy-matched speed ranking. No reference invocation inside RSpice probe; comparison outside time.",engine_sha256=Hash(engine),ngspice_sha256=Hash(ngspice),rspice_probe_sha256=Hash(rspice),tool_paths=new{engine=Path.GetFullPath(engine),ngspice=Path.GetFullPath(ngspice),rspice_probe=Path.GetFullPath(rspice)},rows=results},new JsonSerializerOptions{WriteIndented=true}));
     }
     private static double Median(double[] sorted)=>0.5*sorted[(sorted.Length-1)/2]+0.5*sorted[sorted.Length/2];
     private static string Hash(string file)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();

@@ -26,7 +26,9 @@ if (args is not ["--python", var python, "--report", var output] || !File.Exists
     throw new ArgumentException("From checkout: --python <StrictDoc Python> --report <JSON path>.");
 var parent = Path.GetDirectoryName(Path.GetFullPath(output))!;
 if (!Directory.Exists(parent)) throw new DirectoryNotFoundException(parent);
-var files = Directory.GetFiles("docs", "*.sdoc").Order(StringComparer.Ordinal).ToArray();
+var files = Directory.GetFiles("docs", "*.sdoc")
+    .Concat(Directory.Exists("native") ? Directory.GetFiles("native", "*.sdoc", SearchOption.AllDirectories) : [])
+    .Order(StringComparer.Ordinal).ToArray();
 if (files.Length == 0) throw new InvalidDataException("No requirements.");
 foreach (var file in files) if (new FileInfo(file).Length > 1_048_576) throw new InvalidDataException("Oversized requirements document.");
 var hashes = files.ToDictionary(file => file.Replace('\\', '/'), Hash);
@@ -34,7 +36,8 @@ var counts = Identifiers(files.Select(file => (file, File.ReadAllText(file))));
 var start = new ProcessStartInfo(python) { UseShellExecute = false, RedirectStandardOutput = true,
     RedirectStandardError = true, CreateNoWindow = true };
 start.ArgumentList.Add("-c");
-start.ArgumentList.Add("from pathlib import Path; from strictdoc.backend.sdoc.reader import SDReader; from importlib.metadata import version; import json; files=sorted(Path('docs').glob('*.sdoc')); [SDReader.read(p.read_text(encoding='utf-8-sig'),str(p)) for p in files]; print(json.dumps({'strictdoc_version':version('strictdoc'),'documents':len(files)}))");
+start.ArgumentList.Add("from pathlib import Path; from strictdoc.backend.sdoc.reader import SDReader; from importlib.metadata import version; import json,sys; files=[Path(p) for p in json.loads(sys.argv[1])]; [SDReader.read(p.read_text(encoding='utf-8-sig'),str(p)) for p in files]; print(json.dumps({'strictdoc_version':version('strictdoc'),'documents':len(files)}))");
+start.ArgumentList.Add(JsonSerializer.Serialize(files));
 using var process = Process.Start(start) ?? throw new IOException("Could not start StrictDoc.");
 var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
 using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(120));
@@ -51,6 +54,7 @@ File.WriteAllText(output, JsonSerializer.Serialize(new { status = "passed", pars
     unique_ids = counts.Ids, parent_relations = counts.Parents, source_hashes = hashes,
     helper_sha256 = Hash("scripts/ValidateRequirements.cs"), limitations = new[] {
         "Grammar, unique IDs and resolved parents only; not requirement acceptance or behavioral closure.",
+        "Scope: docs/*.sdoc and owned native/**/*.sdoc; vendor artifacts outside the checkout are excluded.",
         "Python is required by real StrictDoc; the orchestration helper executed managed, not NativeAOT." }
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"StrictDoc: {files.Length} documents, {counts.Ids} unique IDs, {counts.Parents} resolved parents.");

@@ -1,0 +1,537 @@
+{
+  "schema_version": 1,
+  "scope": "Four original execution failures; Windows x64 Faer; not full SPICE/model/GPU qualification",
+  "recorded_utc": "2026-12-06T00:05:49.8242095+00:00",
+  "artifact_root": "E:/Artifacts/Spice-four-execution-20261205T174001Z",
+  "implementation_commits": [
+    "2ce640af12252f1bda6f57bc1de765a2900d53c5",
+    "1127acff297a30f27de94e73fac18a6f2727cb27",
+    "6ab79df292369d9cef6b4f1bc5b379a12277d48e",
+    "d1b04bf3406e7b76c0fbd9fdba26d5b348090190"
+  ],
+  "recorded_run": {
+    "new_original_default_agreements": 0,
+    "maximum_response_bytes": 134217728,
+    "operation_limit_seconds": 30,
+    "note": "Hash-frozen WIP run predates coherent commits and final exact-capacity-only refactor; committed retention is separate evidence",
+    "state": "completed_with_results",
+    "source_dirty": true,
+    "original_decks_executing": 4,
+    "requested_analyses_executing": 6,
+    "source_commit": "17aee6ada3c0997e04fbf3e5fac8ac462cb73cfb",
+    "provenance_valid": true,
+    "output_policy": "algebraic-output-v1"
+  },
+  "cases": [
+    {
+      "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+      "input_sha256": "ca230cce539d63fdcf9fb7019c533d9e0ea4797d5478acf6d7f44c09e90bd61e",
+      "requested_executed": true,
+      "native_agreed": false,
+      "operations": [
+        {
+          "kind": "tran",
+          "status": "numerical_disagreement",
+          "root_signals": 6,
+          "failed_values": 1001.0,
+          "gaps": []
+        }
+      ]
+    },
+    {
+      "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+      "input_sha256": "c14fec85a3c548eef5b93d3638d40aa9894b08722bc1f1ca4a6074c3c411a352",
+      "requested_executed": true,
+      "native_agreed": false,
+      "operations": [
+        {
+          "kind": "tran",
+          "status": "numerical_disagreement",
+          "root_signals": 8,
+          "failed_values": 1825.0,
+          "gaps": []
+        }
+      ]
+    },
+    {
+      "path": "tests/ngspice/vbic/diffamp.cir",
+      "input_sha256": "685c881e39c2238268dbf1686dd537c9fc269c550f8eaed937bdae1e6b2cbf16",
+      "requested_executed": true,
+      "native_agreed": false,
+      "operations": [
+        {
+          "kind": "op",
+          "status": "agreed",
+          "root_signals": 16,
+          "failed_values": 0.0,
+          "gaps": []
+        },
+        {
+          "kind": "tran",
+          "status": "numerical_disagreement",
+          "root_signals": 16,
+          "failed_values": 410.0,
+          "gaps": []
+        },
+        {
+          "kind": "ac",
+          "status": "numerical_disagreement",
+          "root_signals": 16,
+          "failed_values": 388.0,
+          "gaps": []
+        }
+      ]
+    },
+    {
+      "path": "tests/ngspice/transient/fourbitadder.cir",
+      "input_sha256": "914e1df75057878208b932f953640d165633bea64cd42cac3953ce4cb8e25b3f",
+      "requested_executed": true,
+      "native_agreed": false,
+      "operations": [
+        {
+          "kind": "tran",
+          "status": "numerical_disagreement",
+          "root_signals": 23,
+          "failed_values": 411.0,
+          "gaps": []
+        }
+      ]
+    }
+  ],
+  "three_way": {
+    "rows": [
+      {
+        "path": "tests/ngspice/transmission/ltra1_1_line.cir",
+        "kind": "tran",
+        "points": {
+          "ours": 6089,
+          "rspice": 518,
+          "ngspice": 497
+        },
+        "ours_ngspice_failed": 1001,
+        "rspice_ngspice_failed": 1054,
+        "ours_rspice_failed": 973,
+        "gaps": []
+      },
+      {
+        "path": "tests/ngspice/transmission/ltra2_2_line.cir",
+        "kind": "tran",
+        "points": {
+          "ours": 7395,
+          "rspice": 545,
+          "ngspice": 509
+        },
+        "ours_ngspice_failed": 1825,
+        "rspice_ngspice_failed": 1252,
+        "ours_rspice_failed": 1930,
+        "gaps": []
+      },
+      {
+        "path": "tests/ngspice/vbic/diffamp.cir",
+        "kind": "op",
+        "points": {
+          "ours": 1,
+          "rspice": 1,
+          "ngspice": 1
+        },
+        "ours_ngspice_failed": 0,
+        "rspice_ngspice_failed": 0,
+        "ours_rspice_failed": 0,
+        "gaps": []
+      },
+      {
+        "path": "tests/ngspice/vbic/diffamp.cir",
+        "kind": "tran",
+        "points": {
+          "ours": 8773,
+          "rspice": 111,
+          "ngspice": 111
+        },
+        "ours_ngspice_failed": 410,
+        "rspice_ngspice_failed": 23,
+        "ours_rspice_failed": 408,
+        "gaps": []
+      },
+      {
+        "path": "tests/ngspice/vbic/diffamp.cir",
+        "kind": "ac",
+        "points": {
+          "ours": 101,
+          "rspice": 101,
+          "ngspice": 101
+        },
+        "ours_ngspice_failed": 388,
+        "rspice_ngspice_failed": 388,
+        "ours_rspice_failed": 0,
+        "gaps": []
+      },
+      {
+        "path": "tests/ngspice/transient/fourbitadder.cir",
+        "kind": "tran",
+        "points": {
+          "ours": 955,
+          "rspice": 59,
+          "ngspice": 59
+        },
+        "ours_ngspice_failed": 411,
+        "rspice_ngspice_failed": 112,
+        "ours_rspice_failed": 410,
+        "gaps": []
+      }
+    ],
+    "diagnostic": "VBIC AC: all3 agree on16mapped signals after only ngspice OP tolerance refinement; unchanged comparison bounds; not original-default deck progress",
+    "rspice_pin": "29c28a022625fd7cc2c56ead1cce2d3066663074",
+    "rspice_profile": "cached debug core; explicit27C/ngspice dialect/TR/1ps minimum; full analog snapshots"
+  },
+  "internal_audits": {
+    "not_checked": 14,
+    "failed": 0,
+    "passed": 2048,
+    "scope": "Worst-over-accepted-point check identities, not decks; same native constitutive physics with isolated audit state; global accuracy unavailable"
+  },
+  "verification": {
+    "intel_probe_scenarios": 6,
+    "native_vbic_intel_passed": 11,
+    "native_lifecycle_checks": 2657,
+    "rust_lib_passed": 112,
+    "coverage_seed": "88320261103",
+    "native_ltra_intel_passed": 7,
+    "core_regressions_passed": 138,
+    "client_passed": 164,
+    "native_memo_passed": 2,
+    "frontend_selected_passed": 142,
+    "rust_lib_ignored": 5,
+    "native_cache_differential_and_allocation_checks": 17412,
+    "cli_tests_passed": 2,
+    "intel_routine_passed": 16,
+    "native_owner_passed": 5,
+    "epoch_note": "Separate scopes; core138/Intel routine16 predate final exact-capacity replay refactor; final library112/LTRA7 include it",
+    "property_seed": "88320261205"
+  },
+  "mutation": {
+    "manual_constructor_faults": "two valid ordinary source faults compiled and failed intended endpoint tests; baseline/restored8passed",
+    "limitations": "Do not pool runs/frameworks or count compile-invalid/filter candidates tested; mutation-only observation, no general memory caps",
+    "cargo_affected_retry": {
+      "attempted": 2,
+      "caught": 2
+    },
+    "manual_native_faults": "two caught; initial wrong-time fault survived before poisoned ownership witness",
+    "stryker_selected_overlap": {
+      "compile_error": 9,
+      "ignored_broad_blocks": 2,
+      "killed": 9
+    },
+    "cargo_initial": {
+      "caught": 14,
+      "attempted": 16,
+      "missed": 2
+    },
+    "stryker_raw": {
+      "generated": 781,
+      "ignored": 435,
+      "killed": 9,
+      "compile_error": 337
+    }
+  },
+  "coverage": {
+    "dotnet_client164": {
+      "branch_total": 1480,
+      "scope": "Includes generated wire code; per-method Client.cs metrics in raw Cobertura",
+      "branch_covered": 880,
+      "line_total": 20474,
+      "line_covered": 18603
+    },
+    "unmeasured": [
+      "Rust branches",
+      "native C/C++ coverage this checkpoint",
+      "main.rs line/branch coverage",
+      "export/comparison glue coverage",
+      "whole-project cumulative coverage",
+      "Linux native qualification"
+    ],
+    "rust_scopes": [
+      {
+        "scope": "checkpoint-corrector-coverage",
+        "seed": "88320261103",
+        "branches": null,
+        "files": [
+          {
+            "file": "src/audit.rs",
+            "sha256": "f53d0b98550e5ace17439d26139b95b37ea41e5cb317d4fe1d2938a41ac423dd",
+            "lines": {
+              "count": 719,
+              "covered": 0,
+              "percent": 0
+            }
+          },
+          {
+            "file": "src/audit_topology.rs",
+            "sha256": "384501aa359f488e031525f5f3f6a6d6047961654a5f5d05a080afda113a5152",
+            "lines": {
+              "count": 23,
+              "covered": 0,
+              "percent": 0
+            }
+          },
+          {
+            "file": "src/backend_faer.rs",
+            "sha256": "b1abd085ea5e1d151c00d4fb0cd73bd60280bd32ab2275e73ab1c613bb0afaac",
+            "lines": {
+              "count": 278,
+              "covered": 71,
+              "percent": 25.539568345323744
+            }
+          },
+          {
+            "file": "src/ltra_history.rs",
+            "sha256": "46d6e9b02d9c56683db90bdb1dd5974f428a32a154ea2332ff2846f4251a4cae",
+            "lines": {
+              "count": 567,
+              "covered": 0,
+              "percent": 0
+            }
+          },
+          {
+            "file": "src/newton.rs",
+            "sha256": "1cc735fc07867b68bf7b23d5cc4b90b0e5025866258ffd79cea9c88058a4a0bb",
+            "lines": {
+              "count": 1374,
+              "covered": 454,
+              "percent": 33.04221251819505
+            }
+          },
+          {
+            "file": "src/vbic.rs",
+            "sha256": "0a43e8fc81ffcecd13ca7c41368e787a3bac07d0e2aa73d2371c436e432a5493",
+            "lines": {
+              "count": 89,
+              "covered": 0,
+              "percent": 0
+            }
+          }
+        ]
+      },
+      {
+        "scope": "checkpoint-vbic-coverage",
+        "seed": "88320261103",
+        "branches": null,
+        "files": [
+          {
+            "file": "src/audit.rs",
+            "sha256": "f53d0b98550e5ace17439d26139b95b37ea41e5cb317d4fe1d2938a41ac423dd",
+            "lines": {
+              "count": 719,
+              "covered": 326,
+              "percent": 45.34075104311544
+            }
+          },
+          {
+            "file": "src/audit_topology.rs",
+            "sha256": "384501aa359f488e031525f5f3f6a6d6047961654a5f5d05a080afda113a5152",
+            "lines": {
+              "count": 23,
+              "covered": 20,
+              "percent": 86.95652173913044
+            }
+          },
+          {
+            "file": "src/backend_faer.rs",
+            "sha256": "b1abd085ea5e1d151c00d4fb0cd73bd60280bd32ab2275e73ab1c613bb0afaac",
+            "lines": {
+              "count": 278,
+              "covered": 131,
+              "percent": 47.122302158273385
+            }
+          },
+          {
+            "file": "src/ltra_history.rs",
+            "sha256": "46d6e9b02d9c56683db90bdb1dd5974f428a32a154ea2332ff2846f4251a4cae",
+            "lines": {
+              "count": 567,
+              "covered": 7,
+              "percent": 1.2345679012345678
+            }
+          },
+          {
+            "file": "src/newton.rs",
+            "sha256": "1cc735fc07867b68bf7b23d5cc4b90b0e5025866258ffd79cea9c88058a4a0bb",
+            "lines": {
+              "count": 1374,
+              "covered": 732,
+              "percent": 53.275109170305676
+            }
+          },
+          {
+            "file": "src/vbic.rs",
+            "sha256": "0a43e8fc81ffcecd13ca7c41368e787a3bac07d0e2aa73d2371c436e432a5493",
+            "lines": {
+              "count": 89,
+              "covered": 82,
+              "percent": 92.13483146067416
+            }
+          }
+        ]
+      },
+      {
+        "scope": "replay-capacity-ltra-coverage",
+        "seed": "88320261103",
+        "branches": null,
+        "files": [
+          {
+            "lines": {
+              "count": 719,
+              "covered": 257,
+              "percent": 35.744089012517385
+            },
+            "file": "src/audit.rs",
+            "sha256": "bbee006355e5b7dd5651f3672d3d02af9c57edb670b941523f2ad71c24646853"
+          },
+          {
+            "lines": {
+              "count": 23,
+              "covered": 20,
+              "percent": 86.95652173913044
+            },
+            "file": "src/audit_topology.rs",
+            "sha256": "384501aa359f488e031525f5f3f6a6d6047961654a5f5d05a080afda113a5152"
+          },
+          {
+            "lines": {
+              "count": 278,
+              "covered": 87,
+              "percent": 31.294964028776977
+            },
+            "file": "src/backend_faer.rs",
+            "sha256": "b1abd085ea5e1d151c00d4fb0cd73bd60280bd32ab2275e73ab1c613bb0afaac"
+          },
+          {
+            "lines": {
+              "count": 569,
+              "covered": 490,
+              "percent": 86.11599297012302
+            },
+            "file": "src/ltra_history.rs",
+            "sha256": "f14e5e90bae31bacd1e0afb4b7385c57441d6cfea625ad54e7350898c4555835"
+          },
+          {
+            "lines": {
+              "count": 1374,
+              "covered": 37,
+              "percent": 2.692867540029112
+            },
+            "file": "src/newton.rs",
+            "sha256": "1cc735fc07867b68bf7b23d5cc4b90b0e5025866258ffd79cea9c88058a4a0bb"
+          },
+          {
+            "lines": {
+              "count": 89,
+              "covered": 0,
+              "percent": 0
+            },
+            "file": "src/vbic.rs",
+            "sha256": "0a43e8fc81ffcecd13ca7c41368e787a3bac07d0e2aa73d2371c436e432a5493"
+          }
+        ]
+      }
+    ]
+  },
+  "raw_files": [
+    {
+      "path": "zero-candidate-four/results/summary.json",
+      "sha256": "c5e559fac7596ec0adf3627a972fd9d55dae1022641e646a6b160a696132f849"
+    },
+    {
+      "path": "zero-candidate-four/launch-manifest.json",
+      "sha256": "ee3f2690ce60dfe69657ee37bbae61c6a2dca1744f2eb427a2ccc5d70b749430"
+    },
+    {
+      "path": "three-way-full-maps.json",
+      "sha256": "5068e4f04d3ef40cbc91c62f435e67de18f268e977cde9cfd84c26687223f6b4"
+    },
+    {
+      "path": "three-way-refined-ac.json",
+      "sha256": "a84725fed05fa241af193b5c52ca47aab43b4a85fed527ff8a2153ad9c21aed9"
+    },
+    {
+      "path": "three-way-refined-tran.json",
+      "sha256": "c0f424845ad6fec05734d1e080c3ce255703e53611f4afa9f1c5804defe4c0ed"
+    },
+    {
+      "path": "original-four-internal-audits.json",
+      "sha256": "09467603d99c304d53a3052942ef92963ce28824c44fa41820b9eefbdece0561"
+    },
+    {
+      "path": "replay-capacity-lib-bin-green.log",
+      "sha256": "e9d215b390b43fae43dcf2687f215c6a1d161a556efa92fa2d192f8825a6b086"
+    },
+    {
+      "path": "checkpoint-final-core.log",
+      "sha256": "10290a1bf007f8a898c0c5d90bd907a36a46b4ea67037f78e4046df4d422bd22"
+    },
+    {
+      "path": "candidate-host-final.log",
+      "sha256": "56b86914b7193c422067c671add73ba8afe2f4f1dd422407efda690dd5d03f79"
+    },
+    {
+      "path": "pn-charge-green.log",
+      "sha256": "cc32abc7eead2003da30fa7c56b283e60ec71feb03e06d478984d4cec71a324f"
+    },
+    {
+      "path": "client-response-budget-final.log",
+      "sha256": "4e813cede215991dcfded5663d5c24d00a51da918e66181a2d1350bdeb842dcb"
+    },
+    {
+      "path": "audit-index-mutation/mutants.out/outcomes.json",
+      "sha256": "eb6fc884e82d63896783cbc68c664b9fe9269baf1fbb41df51407e88330d0f67"
+    },
+    {
+      "path": "audit-index-mutation-retry/mutants.out/outcomes.json",
+      "sha256": "8785881ac3f6756a9fad8c3fb412f83fed86267b158e0ead84ba12d7bb6ce0d4"
+    },
+    {
+      "path": "response-budget-stryker-retry/stryker/reports/mutation-report.json",
+      "sha256": "1b94dcfd6ff3be0fe0d7f5ac01ab3cd6a6385d5d593fe5d2bbb6a74d1d0b93e4"
+    },
+    {
+      "path": "response-budget-stryker-retry/selected-mutants.json",
+      "sha256": "150ea6f654464f3adf294711be1ff775b1d3e945f0f246a3d40174a78548f74d"
+    },
+    {
+      "path": "response-budget-boundary-faults/summary.json",
+      "sha256": "8df9421c548ad59114f529fd6153a8121b8e93416e837c62f99e7841e604adc4"
+    },
+    {
+      "path": "ltra-candidate-retry-fault-results.json",
+      "sha256": "0b60e8eb8f0b720cfed5479d16a974ab520000ac32fad8e5823701b705373fb7"
+    },
+    {
+      "path": "ltra-candidate-final/build-manifest.json",
+      "sha256": "9e9d1250a124cb1b1d5bf4138201396a8a7e21da2685a0dc672de67ba7340437"
+    },
+    {
+      "path": "replay-capacity-red.log",
+      "sha256": "ce15a671997855749281a353014acf959e987726b00ac14e7de64e11a865e11e"
+    },
+    {
+      "path": "comparison-null-red.log",
+      "sha256": "6be978da5df7b8c590ba31f51b434b677bf54cfcf0d76813a0c03353a50c8f51"
+    },
+    {
+      "path": "comparison-complex-red.log",
+      "sha256": "874ae91f30d4aa6935fb38f2e6aeecac175b54b393b21b84fe99c9ac450f1def"
+    },
+    {
+      "path": "requirements-checkpoint-all-owned.json",
+      "sha256": "5ef8e1385da8f7658a068c9ae9dad9b77cfb714ddae81b141afece5586bfb2ee"
+    },
+    {
+      "path": "checkpoint-intel-routine.log",
+      "sha256": "251847312d545d10cb6d4853cf4b1b2aa524846018a2a5c55c0a9fce356e1746"
+    },
+    {
+      "path": "checkpoint-intel-probe.log",
+      "sha256": "345707bf8133e4acee752ee0ba2432b60745dc7648334ba1b07a959f34441a65"
+    }
+  ],
+  "global_retention": "Historical fifty:24policy agreements/23ordinary/33executing; current fifty not yet rerun at this checkpoint; infer no global gain/retention"
+}

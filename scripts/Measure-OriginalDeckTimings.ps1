@@ -8,7 +8,9 @@ param(
  [Parameter(Mandatory)][string]$RspiceProbe,
  [Parameter(Mandatory)][string]$Output,
  [ValidateRange(1,5)][int]$Repetitions=3,
- [switch]$OnlyAgreed
+ [switch]$OnlyAgreed,
+ [switch]$RspiceFullExport,
+ [ValidateSet('debug','release','unknown')][string]$RspiceCoreProfile='unknown'
 )
 $ErrorActionPreference='Stop'
 foreach($dir in @($PSScriptRoot,$Corpus,(Split-Path $Output -Parent))){if(!(Test-Path -LiteralPath $dir -PathType Container)){throw "Missing directory: $dir"}}
@@ -21,5 +23,5 @@ $priorTemp=$env:TEMP;$priorTmp=$env:TMP
 try{
  $env:TEMP=Split-Path $Output -Parent;$env:TMP=$env:TEMP
  Add-Type -Path (Join-Path $PSScriptRoot 'Measure-OriginalDeckTimings.cs')
- [OriginalDeckTimings]::Run($Summary,$Corpus,$Engine,$Ngspice,$RspiceProbe,$Output,$Repetitions,$OnlyAgreed.IsPresent)
+ [OriginalDeckTimings]::Run($Summary,$Corpus,$Engine,$Ngspice,$RspiceProbe,$Output,$Repetitions,$OnlyAgreed.IsPresent,$RspiceFullExport.IsPresent,$RspiceCoreProfile)
 }finally{$env:TEMP=$priorTemp;$env:TMP=$priorTmp}
