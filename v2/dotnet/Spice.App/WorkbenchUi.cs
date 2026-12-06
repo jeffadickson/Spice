@@ -363,9 +363,10 @@ public static class WorkbenchUi
           <button id="btn-open-schem" class="icon-btn" title="Open saved .spice.json file">Open</button>
           <input id="file-open-schem" type="file" accept=".json,.spice.json" style="display:none" />
           <button id="btn-import-spice" class="icon-btn" title="Import legacy SPICE deck onto schematic">Import SPICE</button>
-          <button id="btn-import-ext" class="icon-btn" title="Import LTspice (.asc) or KiCad (.kicad_sch) schematic">Import .asc/.kicad</button>
-          <input id="file-import-ext" type="file" accept=".asc,.kicad_sch" style="display:none" />
+          <button id="btn-import-ext" class="icon-btn" title="Import LTspice (.asc), KiCad (.kicad_sch), or EasyEDA Pro (.esch) schematic">Import .asc/.kicad/.esch</button>
+          <input id="file-import-ext" type="file" accept=".asc,.kicad_sch,.esch,.epro" style="display:none" />
           <button id="btn-import-spicenet" class="icon-btn primary" title="Import hierarchical .spicenet, polyglot .spice.svg, or VeloSim JSON (auto-layout)">Import .spicenet</button>
+          <button id="btn-examples-120" class="icon-btn" title="Browse 120 curated verified example circuits across 10 categories">Examples (120)</button>
         </div>
 
         <div class="rib-group">
@@ -411,9 +412,13 @@ public static class WorkbenchUi
             <option value="op">DC Operating Point</option>
           </select>
           <button id="schem-run" class="icon-btn sim-btn" title="Run native C++26 simulation (F5)">&#9654; Simulate</button>
-          <button id="btn-live-run" class="icon-btn primary" title="Start/Pause state-preserving C++26 Live Simulation (hot-swaps edits without resetting C/L)">&#9889; Live Run</button>
+          <button id="btn-live-run" class="icon-btn primary" title="Start/Pause state-preserving C++26 Live Simulation (streams live scope + hot-swaps edits)">&#9889; Live Run</button>
+          <button id="btn-tol-band" class="icon-btn" title="Compute shaded min/max Live Tolerance Band (±5% component corners)">Tol Band</button>
           <button id="btn-power-flow" class="icon-btn" title="Toggle Energy / Power Flow &amp; SOA Overstress Ledger (Alt+E)">Power Flow</button>
           <button id="btn-auto-step" class="icon-btn" title="Auto-select transient timestep from source edges and RC/LC time constants">Auto Step</button>
+          <button id="btn-part-wizard" class="icon-btn" title="Synthesize SPICE .MODEL/.SUBCKT from datasheet numbers">Part Wizard</button>
+          <button id="btn-model-compare" class="icon-btn" title="Compare 2-3 SPICE models side-by-side on native C++26 benches">Compare Models</button>
+          <button id="btn-mcu-buck" class="icon-btn" title="Interactive Digital Buck Converter with Programmable PI-PWM MCU in the Loop">MCU Buck</button>
           <button id="btn-html-report" class="icon-btn" title="Generate one-click standalone HTML Engineering Report">HTML Report</button>
           <button id="btn-calculators" class="icon-btn" title="Open 17 Interactive Engineering Calculators">Calculators</button>
         </div>
@@ -2155,8 +2160,10 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     // ---- SPICE-NATIVE MULTI-PANE WAVEFORM VIEWER (SIMD-BACKED) ----
     function fmtSiAxis(v, unit = '') {
       if (!Number.isFinite(v)) return '—';
-      if (unit === 'dB') return `${v.toFixed(1)} dB`;
-      if (unit === '°' || unit === 'deg') return `${v.toFixed(1)}°`;
+      const userDig = Number(window.__spiceWaveDigits);
+      const hasCustomDig = Number.isInteger(userDig) && userDig >= 3 && userDig <= 9;
+      if (unit === 'dB') return `${v.toFixed(hasCustomDig ? Math.max(1, userDig - 2) : 1)} dB`;
+      if (unit === '°' || unit === 'deg') return `${v.toFixed(hasCustomDig ? Math.max(1, userDig - 2) : 1)}°`;
       if (Math.abs(v) < 1e-18) return `0${unit ? ' ' + unit : ''}`;
       const abs = Math.abs(v);
       const prefixes = [
@@ -2166,11 +2173,13 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       for (const [scale, p] of prefixes) {
         if (abs >= scale * 0.999) {
           const s = (v / scale);
-          const txt = Math.abs(s) >= 100 ? s.toFixed(1) : (Math.abs(s) >= 10 ? s.toFixed(2) : s.toFixed(3));
-          return `${txt.replace(/\.?0+$/, '')}${p}${unit}`;
+          const txt = hasCustomDig
+            ? s.toPrecision(userDig)
+            : (Math.abs(s) >= 100 ? s.toFixed(1) : (Math.abs(s) >= 10 ? s.toFixed(2) : s.toFixed(3)));
+          return `${txt.includes('e') ? txt : txt.replace(/\.?0+$/, '')}${p}${unit}`;
         }
       }
-      return v.toExponential(2) + (unit ? ' ' + unit : '');
+      return v.toExponential(hasCustomDig ? Math.max(1, userDig - 1) : 2) + (unit ? ' ' + unit : '');
     }
 
     function inferSignalUnit(sig, dbMode, mode) {
@@ -3465,15 +3474,29 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         const toX = x => pad.l + ((x - minX) / (maxX - minX)) * pw;
         const toY = y => pad.t + ph - ((y - minY) / (maxY - minY)) * ph;
 
-        // Horizontal Y gridlines + SI engineering ticks
+        // Horizontal Y gridlines + SI engineering ticks (with smart Base+Offset on zoomed ripple)
         const yUnit = inferSignalUnit(keys[0], opts.dbMode, opts.mode);
+        const ySpan = maxY - minY;
+        const yMid = 0.5 * (maxY + minY);
+        const useBaseOffset = !opts.dbMode && opts.mode !== 'phase' && Math.abs(yMid) > 1e-6 && (ySpan / Math.abs(yMid)) < 0.02;
+        if (useBaseOffset) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 9.5px monospace';
+          ctx.fillText(`Base ${yMid.toPrecision(6)}${yUnit}`, pad.l + 4, Math.max(10, pad.t - 3));
+        }
         ctx.strokeStyle = '#172235'; ctx.lineWidth = 1;
         for (let g = 0; g <= 4; ++g) {
           const y = pad.t + (ph * g) / 4;
           ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
           const val = maxY - ((maxY - minY) * g) / 4;
           ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
-          ctx.fillText(fmtSiAxis(val, yUnit), 4, y + 3.5);
+          if (useBaseOffset) {
+            const dv = val - yMid;
+            const sign = dv > 1e-18 ? '+' : '';
+            ctx.fillText(Math.abs(dv) < 1e-18 ? '0' : `${sign}${fmtSiAxis(dv, yUnit)}`, 4, y + 3.5);
+          } else {
+            ctx.fillText(fmtSiAxis(val, yUnit), 4, y + 3.5);
+          }
         }
 
         // Vertical X gridlines (decade grid for logX, linear grid otherwise)
@@ -5168,6 +5191,8 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
         liveCtrl.sessionId = data.session_id;
         liveCtrl.dtS = data.recommended_step_s || 1e-5;
         liveCtrl.running = true;
+        liveCtrl.rollAxis = [];
+        liveCtrl.rollSeries = {};
         if (btn) btn.textContent = '\u23F8 Pause Live';
         if (data.reason) updateNotesChip([data.reason]);
         if (data.power_soa) renderPowerFlowBanner(data.power_soa);
@@ -5177,15 +5202,30 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
             const sr = await fetch('/api/live/step', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ sessionId: liveCtrl.sessionId, dtS: liveCtrl.dtS, steps: 12, document: currentSchem })
+              body: JSON.stringify({ sessionId: liveCtrl.sessionId, dtS: liveCtrl.dtS, steps: 8, document: currentSchem })
             });
             const stepData = await sr.json();
             if (sr.ok) {
               applyLiveLookOverlay(stepData.latest_signals, stepData.power_soa);
               if (stepData.power_soa) renderPowerFlowBanner(stepData.power_soa);
+              if (Array.isArray(stepData.axis) && stepData.series) {
+                liveCtrl.rollAxis.push(...stepData.axis);
+                const trim = Math.max(0, liveCtrl.rollAxis.length - 240);
+                if (trim > 0) liveCtrl.rollAxis.splice(0, trim);
+                const sigKeys = Object.keys(stepData.series).filter((k) => k.toLowerCase().startsWith('v(')).slice(0, 4);
+                sigKeys.forEach((k) => {
+                  if (!liveCtrl.rollSeries[k]) liveCtrl.rollSeries[k] = [];
+                  liveCtrl.rollSeries[k].push(...stepData.series[k]);
+                  if (liveCtrl.rollSeries[k].length > 240) liveCtrl.rollSeries[k].splice(0, liveCtrl.rollSeries[k].length - 240);
+                });
+                const canvas = document.getElementById('schem-canvas');
+                if (canvas && typeof drawPlot === 'function' && sigKeys.length > 0 && liveCtrl.rollAxis.length > 2) {
+                  drawPlot(canvas, liveCtrl.rollAxis, liveCtrl.rollSeries, sigKeys, false, false, false, null);
+                }
+              }
             }
           } catch {}
-        }, 160);
+        }, 65);
       } catch (err) {
         alert('Live Simulation error: ' + err.message);
       }
@@ -5398,6 +5438,336 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       } else if (e.altKey && e.key.toLowerCase() === 'e') {
         e.preventDefault();
         document.getElementById('btn-power-flow')?.click();
+      }
+    });
+
+    // ---- PHASE 2: DIGITS, LIVE TOLERANCE BAND, MINIMAP, PIN TOOLTIP, EXAMPLES(120), PART WIZARD, MODEL COMPARE & MCU BUCK ----
+    document.getElementById('sel-wave-digits')?.addEventListener('change', (e) => {
+      window.__spiceWaveDigits = e.target.value;
+      if (typeof schemWaveViewer !== 'undefined' && schemWaveViewer?.render) schemWaveViewer.render();
+    });
+
+    document.getElementById('btn-tol-band')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-tol-band');
+      if (btn) btn.textContent = 'Tol...';
+      try {
+        const resp = await fetch('/api/schematic/tolerance-band', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ document: currentSchem, toleranceFraction: 0.05, corners: 9 })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || resp.status);
+        const canvas = document.getElementById('schem-canvas');
+        if (canvas && typeof drawPlot === 'function') {
+          drawPlot(canvas, data.axis, { [data.signal]: data.mean }, [data.signal], false, false, false, {
+            min: data.min, max: data.max, mean: data.mean, plus3_sigma: data.plus3_sigma, minus3_sigma: data.minus3_sigma
+          });
+        }
+        updateNotesChip([`Live Tolerance Band (±${data.tolerance_pct.toFixed(1)}%, ${data.run_count} corners) on ${data.signal}`]);
+      } catch (err) {
+        alert('Tolerance Band error: ' + err.message);
+      } finally {
+        if (btn) btn.textContent = 'Tol Band';
+      }
+    });
+
+    // Pin / Wire hover live V/I/W tooltip + floating Schematic Minimap
+    (function setupStageTooltipAndMinimap() {
+      const stage = document.getElementById('schem-stage');
+      if (!stage) return;
+      const tip = document.createElement('div');
+      tip.id = 'schem-hover-tip';
+      tip.style.cssText = 'position:fixed;pointer-events:none;z-index:9000;display:none;background:rgba(15,23,42,0.95);border:1px solid #38bdf8;border-radius:6px;padding:4px 8px;font-size:11px;color:#f1f5f9;font-family:monospace';
+      document.body.appendChild(tip);
+
+      stage.addEventListener('mousemove', (e) => {
+        const netEl = e.target.closest?.('[data-net]');
+        const instEl = e.target.closest?.('[data-instance]');
+        const ps = liveCtrl.lastPowerSoa;
+        if (instEl && ps && Array.isArray(ps.components)) {
+          const id = instEl.getAttribute('data-instance') || '';
+          const rec = ps.components.find((c) => c.id.toLowerCase() === id.toLowerCase());
+          if (rec) {
+            tip.style.display = 'block';
+            tip.style.left = (e.clientX + 14) + 'px';
+            tip.style.top = (e.clientY + 14) + 'px';
+            tip.textContent = `${rec.id}: V=${fmtSiAxis(rec.voltageV, 'V')} · I=${fmtSiAxis(rec.currentA, 'A')} · P=${fmtSiAxis(rec.powerW, 'W')}${rec.overstressed ? ' [SOA!]' : ''}`;
+            return;
+          }
+        }
+        if (netEl) {
+          const net = netEl.getAttribute('data-net') || '';
+          tip.style.display = 'block';
+          tip.style.left = (e.clientX + 14) + 'px';
+          tip.style.top = (e.clientY + 14) + 'px';
+          tip.textContent = `Net: ${net}`;
+          return;
+        }
+        tip.style.display = 'none';
+      });
+      stage.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+      const mini = document.createElement('div');
+      mini.id = 'schem-minimap';
+      mini.style.cssText = 'position:absolute;right:10px;bottom:10px;width:150px;height:95px;background:rgba(15,23,42,0.86);border:1px solid #334155;border-radius:6px;overflow:hidden;pointer-events:none;padding:3px;z-index:20';
+      if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
+      stage.appendChild(mini);
+      const syncMinimap = () => {
+        const svg = stage.querySelector(':scope > svg');
+        if (!svg) return;
+        const clone = svg.cloneNode(true);
+        clone.setAttribute('width', '144');
+        clone.setAttribute('height', '89');
+        mini.innerHTML = '';
+        mini.appendChild(clone);
+      };
+      new MutationObserver(syncMinimap).observe(stage, { childList: true });
+    })();
+
+    // Helper for Phase 2 modals
+    function createToolModal(id, title, bodyHtml) {
+      let modal = document.getElementById(id);
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = id;
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;z-index:9999';
+        modal.innerHTML = `<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;width:760px;max-width:95vw;max-height:88vh;overflow:auto;padding:18px;color:#f1f5f9">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h3 style="margin:0;font-size:15px">${title}</h3>
+            <button data-close="1" class="icon-btn">Close</button>
+          </div>
+          ${bodyHtml}
+        </div>`;
+        modal.querySelector('[data-close="1"]').addEventListener('click', () => { modal.style.display = 'none'; });
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+      return modal;
+    }
+
+    // 1. Curated Examples Browser (120 circuits)
+    document.getElementById('btn-examples-120')?.addEventListener('click', async () => {
+      const modal = createToolModal('examples-120-modal', 'Spice V2 Curated Examples Library (120 Verified Circuits)', `
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <select id="ex120-cat" style="padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"><option value="all">All Categories</option></select>
+          <input id="ex120-q" placeholder="Search 120 circuits (e.g. buck, zener, bsim4, opamp, noise)..." style="flex:1;padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px" />
+        </div>
+        <div id="ex120-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:60vh;overflow:auto"></div>
+      `);
+      const catSel = modal.querySelector('#ex120-cat');
+      const qInp = modal.querySelector('#ex120-q');
+      const listEl = modal.querySelector('#ex120-list');
+      async function refreshEx() {
+        const url = `/api/examples?category=${encodeURIComponent(catSel.value)}&q=${encodeURIComponent(qInp.value)}`;
+        const data = await (await fetch(url)).json();
+        if (catSel.options.length <= 1 && Array.isArray(data.categories)) {
+          data.categories.forEach((c) => {
+            const o = document.createElement('option');
+            o.value = c; o.textContent = c;
+            catSel.appendChild(o);
+          });
+        }
+        listEl.innerHTML = '';
+        (data.examples || []).forEach((ex) => {
+          const card = document.createElement('div');
+          card.style.cssText = 'background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;cursor:pointer';
+          card.innerHTML = `<div style="font-weight:700;font-size:12.5px;color:#38bdf8">${ex.name}</div><div style="font-size:11px;color:#94a3b8;margin:3px 0">${ex.description}</div><div style="font-size:10px;color:#cbd5e1">${ex.category} · ${ex.analysis.toUpperCase()}</div>`;
+          card.addEventListener('click', () => {
+            modal.style.display = 'none';
+            const ed = document.getElementById('deck-editor');
+            if (ed) ed.value = ex.netlist;
+            document.querySelector('.tab-btn[data-tab="deck"]')?.click();
+            if (typeof runDeckSim === 'function') runDeckSim();
+          });
+          listEl.appendChild(card);
+        });
+      }
+      if (!modal.dataset.wired) {
+        modal.dataset.wired = '1';
+        catSel.addEventListener('change', refreshEx);
+        qInp.addEventListener('input', refreshEx);
+      }
+      refreshEx();
+    });
+
+    // 2. Part Wizard Modal (Datasheet -> Calibrated SPICE .MODEL / .SUBCKT)
+    document.getElementById('btn-part-wizard')?.addEventListener('click', () => {
+      const modal = createToolModal('part-wizard-modal', 'Spice V2 Part Wizard (Datasheet → Calibrated SPICE Model)', `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <label style="font-size:11.5px">Device Family
+            <select id="pw-fam" style="width:100%;padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px">
+              <option value="diode">Diode (Si / Fast)</option>
+              <option value="led">LED</option>
+              <option value="zener">Zener Diode</option>
+              <option value="schottky">Schottky Diode</option>
+              <option value="npn">BJT NPN</option>
+              <option value="pnp">BJT PNP</option>
+              <option value="nmos">Power MOSFET NMOS</option>
+              <option value="pmos">Power MOSFET PMOS</option>
+              <option value="opamp">Op-Amp Macromodel</option>
+              <option value="ldo">LDO Regulator</option>
+              <option value="njf">JFET NJF</option>
+            </select>
+          </label>
+          <label style="font-size:11.5px">Model Name
+            <input id="pw-name" value="WIZ_1N4148" style="width:100%;padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px" />
+          </label>
+        </div>
+        <div id="pw-params" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px"></div>
+        <button id="pw-run" class="icon-btn sim-btn" style="margin-bottom:10px">Synthesize SPICE Model</button>
+        <div id="pw-summary" style="font-size:12px;color:#4ade80;margin-bottom:6px"></div>
+        <pre id="pw-card" style="background:#020617;border:1px solid #334155;border-radius:8px;padding:10px;font-size:11.5px;overflow:auto"></pre>
+      `);
+      const presets = {
+        diode: [['vf_v', 0.72], ['if_a', 0.01], ['rs_ohm', 0.5], ['bv_v', 100]],
+        led: [['vf_v', 2.1], ['if_a', 0.02], ['rs_ohm', 5.0]],
+        zener: [['vf_v', 0.75], ['bv_v', 5.1], ['ibv_a', 0.005]],
+        schottky: [['vf_v', 0.35], ['if_a', 0.1], ['rs_ohm', 0.2]],
+        npn: [['hfe', 180], ['vaf_v', 100], ['ft_mhz', 300]],
+        pnp: [['hfe', 140], ['vaf_v', 80], ['ft_mhz', 200]],
+        nmos: [['vth_v', 1.8], ['rds_on_ohm', 0.04], ['vgs_test_v', 10]],
+        pmos: [['vth_v', 2.0], ['rds_on_ohm', 0.08], ['vgs_test_v', 10]],
+        opamp: [['aol_db', 100], ['gbw_hz', 5e6], ['rout_ohm', 50]],
+        ldo: [['vout_v', 3.3], ['dropout_v', 0.3], ['iq_ma', 1.0]],
+        njf: [['vp_v', 2.5], ['idss_ma', 10.0], ['lambda', 0.01]]
+      };
+      const famSel = modal.querySelector('#pw-fam');
+      const box = modal.querySelector('#pw-params');
+      function drawFields() {
+        box.innerHTML = '';
+        (presets[famSel.value] || []).forEach(([k, v]) => {
+          const l = document.createElement('label');
+          l.style.cssText = 'font-size:11px;display:flex;flex-direction:column;gap:3px';
+          l.innerHTML = `<span>${k}</span><input data-k="${k}" type="number" step="any" value="${v}" style="padding:5px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px" />`;
+          box.appendChild(l);
+        });
+      }
+      if (!modal.dataset.wired) {
+        modal.dataset.wired = '1';
+        famSel.addEventListener('change', drawFields);
+        modal.querySelector('#pw-run').addEventListener('click', async () => {
+          const prms = {};
+          box.querySelectorAll('input[data-k]').forEach((i) => { prms[i.dataset.k] = Number(i.value); });
+          const resp = await fetch('/api/library/part-wizard', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ deviceFamily: famSel.value, modelName: modal.querySelector('#pw-name').value, datasheetParams: prms })
+          });
+          const data = await resp.json();
+          modal.querySelector('#pw-summary').textContent = data.summary || data.error || '';
+          modal.querySelector('#pw-card').textContent = data.spiceCard || '';
+        });
+        drawFields();
+      }
+    });
+
+    // 3. Model Compare Modal (C++26 Side-by-Side Device Curve Overlay)
+    document.getElementById('btn-model-compare')?.addEventListener('click', () => {
+      const modal = createToolModal('model-compare-modal', 'Spice V2 Model Compare (Native C++26 Characterization Bench)', `
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <select id="mc-fam" style="padding:6px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px">
+            <option value="diode">Diodes (Si vs Schottky vs LED)</option>
+            <option value="nmos">MOSFETs (Logic-Level vs Power)</option>
+            <option value="opamp">Op-Amps (1 MHz vs 10 MHz GBW)</option>
+          </select>
+          <button id="mc-run" class="icon-btn sim-btn">Run C++26 Comparison Bench</button>
+        </div>
+        <div id="mc-svg-wrap" style="background:#020617;border:1px solid #334155;border-radius:8px;padding:8px;margin-bottom:10px"></div>
+        <div id="mc-table" style="font-size:12px"></div>
+      `);
+      if (!modal.dataset.wired) {
+        modal.dataset.wired = '1';
+        modal.querySelector('#mc-run').addEventListener('click', async () => {
+          const fam = modal.querySelector('#mc-fam').value;
+          const samples = fam === 'diode'
+            ? [
+                { modelName: 'D_SCHOTTKY', spiceCard: '.MODEL D_SCHOTTKY D(IS=1e-7 N=1.05 RS=0.2)' },
+                { modelName: 'D_1N4148', spiceCard: '.MODEL D_1N4148 D(IS=2.52e-9 N=1.75 RS=0.57)' },
+                { modelName: 'D_RED_LED', spiceCard: '.MODEL D_RED_LED D(IS=1e-18 N=2.0 RS=4.0)' }
+              ]
+            : fam === 'nmos'
+            ? [
+                { modelName: 'M_LOGIC', spiceCard: '.MODEL M_LOGIC NMOS(LEVEL=1 VTO=1.0 KP=10 LAMBDA=0.01)' },
+                { modelName: 'M_POWER', spiceCard: '.MODEL M_POWER NMOS(LEVEL=1 VTO=2.5 KP=25 LAMBDA=0.01)' }
+              ]
+            : [
+                { modelName: 'OP_1MHZ', spiceCard: '.SUBCKT OP_1MHZ inp inn out\nRin inp inn 1e7\nG1 0 m inp inn 100\nRp m 0 1k\nCp m 0 15.9u\nE1 o 0 m 0 1\nRout o out 50\n.ENDS' },
+                { modelName: 'OP_10MHZ', spiceCard: '.SUBCKT OP_10MHZ inp inn out\nRin inp inn 1e7\nG1 0 m inp inn 100\nRp m 0 1k\nCp m 0 1.59u\nE1 o 0 m 0 1\nRout o out 50\n.ENDS' }
+              ];
+          const resp = await fetch('/api/library/model-compare', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ deviceFamily: fam, models: samples })
+          });
+          const data = await resp.json();
+          const colors = ['#38bdf8', '#4ade80', '#f472b6'];
+          const profs = data.profiles || [];
+          let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+          profs.forEach((p) => {
+            p.axis.forEach((x) => { if (Number.isFinite(x)) { xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); } });
+            p.values.forEach((y) => { if (Number.isFinite(y)) { yMin = Math.min(yMin, y); yMax = Math.max(yMax, y); } });
+          });
+          if (xMax === xMin) xMax += 1; if (yMax === yMin) yMax += 1;
+          const W = 680, H = 200, pad = 34;
+          const paths = profs.map((p, idx) => {
+            const pts = p.axis.map((x, i) => {
+              const px = pad + ((x - xMin) / (xMax - xMin)) * (W - 2 * pad);
+              const py = H - pad - ((p.values[i] - yMin) / (yMax - yMin)) * (H - 2 * pad);
+              return `${px.toFixed(1)},${py.toFixed(1)}`;
+            }).join(' ');
+            return `<polyline fill="none" stroke="${colors[idx % 3]}" stroke-width="2" points="${pts}" />`;
+          }).join('');
+          modal.querySelector('#mc-svg-wrap').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%">${paths}</svg>`;
+          modal.querySelector('#mc-table').innerHTML = profs.map((p, idx) =>
+            `<div style="margin:4px 0"><span style="color:${colors[idx % 3]};font-weight:700">${p.modelName}</span>: ` +
+            Object.entries(p.keyFigures || {}).map(([k, v]) => `${k}=${Number(v).toPrecision(4)}`).join(' · ') + '</div>'
+          ).join('');
+        });
+      }
+    });
+
+    // 4. Programmable Digital Buck MCU-in-the-Loop Modal
+    document.getElementById('btn-mcu-buck')?.addEventListener('click', () => {
+      const modal = createToolModal('mcu-buck-modal', 'Digital Buck Converter — Programmable PI-PWM MCU in the Loop (C++26 LiveSession)', `
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;font-size:11.5px">
+          <label>Vin (V)<input id="mcu-vin" type="number" step="0.5" value="12" style="width:100%;padding:5px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"/></label>
+          <label>Target Vout (V)<input id="mcu-vref" type="number" step="0.1" value="5.0" style="width:100%;padding:5px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"/></label>
+          <label>PI Kp<input id="mcu-kp" type="number" step="0.01" value="0.06" style="width:100%;padding:5px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"/></label>
+          <label>PI Ki<input id="mcu-ki" type="number" step="10" value="140" style="width:100%;padding:5px;background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px"/></label>
+        </div>
+        <button id="mcu-run" class="icon-btn sim-btn" style="margin-bottom:10px">&#9654; Run Closed-Loop MCU Co-Simulation</button>
+        <div id="mcu-summary" style="font-size:12px;color:#4ade80;margin-bottom:8px"></div>
+        <div id="mcu-plot" style="background:#020617;border:1px solid #334155;border-radius:8px;padding:8px"></div>
+      `);
+      if (!modal.dataset.wired) {
+        modal.dataset.wired = '1';
+        modal.querySelector('#mcu-run').addEventListener('click', async () => {
+          const resp = await fetch('/api/schematic/simulate-mcu', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              vinVolts: Number(modal.querySelector('#mcu-vin').value),
+              targetVoutVolts: Number(modal.querySelector('#mcu-vref').value),
+              kp: Number(modal.querySelector('#mcu-kp').value),
+              ki: Number(modal.querySelector('#mcu-ki').value),
+              loadStepTimeS: 2.5e-3,
+              loadStepResistanceOhms: 5.0
+            })
+          });
+          const d = await resp.json();
+          modal.querySelector('#mcu-summary').textContent = d.summary || d.error || '';
+          if (Array.isArray(d.time_s) && d.time_s.length > 1) {
+            const W = 680, H = 200, pad = 28;
+            const tMax = d.time_s[d.time_s.length - 1] || 1;
+            const vMax = Math.max(6, ...d.vout_v) * 1.1;
+            const vPts = d.time_s.map((t, i) => `${(pad + (t / tMax) * (W - 2 * pad)).toFixed(1)},${(H - pad - (d.vout_v[i] / vMax) * (H - 2 * pad)).toFixed(1)}`).join(' ');
+            const dPts = d.time_s.map((t, i) => `${(pad + (t / tMax) * (W - 2 * pad)).toFixed(1)},${(H - pad - (d.duty_pct[i] / 100) * (H - 2 * pad)).toFixed(1)}`).join(' ');
+            modal.querySelector('#mcu-plot').innerHTML =
+              `<svg viewBox="0 0 ${W} ${H}" width="100%">` +
+              `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${vPts}" />` +
+              `<polyline fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 3" points="${dPts}" />` +
+              `<text x="34" y="18" fill="#38bdf8" font-size="11">V(out) final=${d.final_vout_v.toFixed(3)}V</text>` +
+              `<text x="220" y="18" fill="#fbbf24" font-size="11">MCU PWM Duty=${d.final_duty_pct.toFixed(1)}%</text></svg>`;
+          }
+        });
       }
     });
 

@@ -42,6 +42,7 @@ public static class Program
                 "mcp" => await RunMcpAsync(),
                 "import" => RunExternalImport(args[1..]),
                 "report" => await RunReportAsync(args[1..]),
+                "verify" => await RunVerifyAsync(args[1..]),
                 _ => UnknownCommand(args[0])
             };
         }
@@ -68,7 +69,8 @@ public static class Program
               spice-app bench-simd [--samples 65536] [--iters 200] [--json]
               spice-app serve [--port 5180]
               spice-app mcp
-              spice-app import <file(.asc|.kicad_sch)> [--out out.spice.json] [--spice out.cir]
+              spice-app verify [--category all|basics|filters|...] [--ngspice] [--no-live] [--json out.json]
+              spice-app import <file(.asc|.kicad_sch|.esch)> [--out out.spice.json] [--spice out.cir]
               spice-app report <deck.cir|schematic.spice.json> [--out report.html]
               spice-app run <deck.cir> [--analysis op|dc|ac|tran|noise|hb|pss|sp]
                                        [--source V1] [--start 0] [--stop 1.2] [--step 0.1]
@@ -89,6 +91,37 @@ public static class Program
               spice-app library [list]
               spice-app campaign [--preset rc-sweep]
             """);
+    }
+
+    private static async Task<int> RunVerifyAsync(string[] args)
+    {
+        string? category = null;
+        bool checkLive = true;
+        bool checkNgspice = false;
+        string? outJson = null;
+        for (int i = 0; i < args.Length; ++i)
+        {
+            if (args[i] == "--category" && i + 1 < args.Length) category = args[++i];
+            else if (args[i] == "--ngspice") checkNgspice = true;
+            else if (args[i] == "--no-live") checkLive = false;
+            else if (args[i] == "--json" && i + 1 < args.Length) outJson = args[++i];
+        }
+        using var backend = new NativeCppBackend(enableAudits: false);
+        var summary = await CircuitVerificationRunner.RunAsync(backend, category, checkLive, checkNgspice);
+        if (!string.IsNullOrWhiteSpace(outJson))
+        {
+            File.WriteAllText(outJson, JsonSerializer.Serialize(summary, JsonOpts));
+        }
+        Console.WriteLine(
+            $"Spice V2 Verify: {summary.PassedCircuits}/{summary.TotalCircuits} circuits passed " +
+            $"| Live==Batch: {summary.LiveChecksPassed}/{summary.LiveChecksTotal} " +
+            $"| ngspice diff: {summary.NgspiceChecksPassed}/{summary.NgspiceChecksTotal} " +
+            $"({summary.TotalElapsedMs:F0} ms)");
+        foreach (var fail in summary.Items.Where(i => !i.Passed))
+        {
+            Console.Error.WriteLine($"  FAIL {fail.Id} ({fail.Category}): val={fail.MeasuredValue} [{fail.ExpectedMin}, {fail.ExpectedMax}] {fail.Error}");
+        }
+        return summary.FailedCircuits == 0 ? 0 : 1;
     }
 
     private static async Task<int> RunMcpAsync()

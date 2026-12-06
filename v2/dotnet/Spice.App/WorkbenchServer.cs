@@ -1851,6 +1851,188 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 return;
             }
 
+            if (method == "GET" && path == "/api/examples")
+            {
+                string? cat = ctx.Request.QueryString["category"];
+                string? q = ctx.Request.QueryString["q"];
+                var items = CuratedExampleCatalog.Query(cat, q);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    total = items.Count,
+                    categories = CuratedExampleCatalog.Categories,
+                    examples = items.Select(e => new
+                    {
+                        id = e.Id,
+                        category = e.Category,
+                        name = e.Name,
+                        description = e.Description,
+                        analysis = e.Analysis.ToString().ToLowerInvariant(),
+                        netlist = e.Netlist,
+                        step_s = e.StepS,
+                        stop_s = e.StopS,
+                        primary_signal = e.PrimarySignal
+                    }).ToArray()
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/library/part-wizard")
+            {
+                var req = await ReadJsonAsync<PartWizardHttpRequest>(ctx.Request);
+                var result = PartWizard.Synthesize(new PartWizardRequest(
+                    req?.DeviceFamily ?? "diode",
+                    req?.ModelName ?? "WIZ_PART",
+                    req?.DatasheetParams ?? new Dictionary<string, double>()));
+                await WriteJsonAsync(ctx.Response, 200, result);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/library/model-compare")
+            {
+                var req = await ReadJsonAsync<ModelCompareHttpRequest>(ctx.Request);
+                var models = (req?.Models ?? []).Select(m => (m.ModelName ?? "M", m.SpiceCard ?? "")).ToList();
+                var result = await ModelCompareEngine.CompareAsync(_backend, req?.DeviceFamily ?? "diode", models, ct);
+                await WriteJsonAsync(ctx.Response, 200, result);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/simulate-mcu")
+            {
+                var req = await ReadJsonAsync<McuBuckHttpRequest>(ctx.Request);
+                var cfg = new LiveMcuBuckConfig(
+                    VinVolts: req?.VinVolts ?? 12.0,
+                    TargetVoutVolts: req?.TargetVoutVolts ?? 5.0,
+                    InductanceH: req?.InductanceH ?? 100e-6,
+                    CapacitanceF: req?.CapacitanceF ?? 47e-6,
+                    LoadResistanceOhms: req?.LoadResistanceOhms ?? 10.0,
+                    SampleRateHz: req?.SampleRateHz ?? 20_000.0,
+                    Kp: req?.Kp ?? 0.06,
+                    Ki: req?.Ki ?? 160.0,
+                    Kd: req?.Kd ?? 2.0e-5,
+                    DurationS: req?.DurationS ?? 8.0e-3,
+                    LoadStepTimeS: req?.LoadStepTimeS,
+                    LoadStepResistanceOhms: req?.LoadStepResistanceOhms);
+                var mcu = LiveMcuCosimEngine.RunDigitalBuck(_backend, cfg);
+                var manifest = new ResultManifestIr(
+                    "mcu_buck", _backend.BackendId, RunTerminalStatus.Succeeded, Complete: true,
+                    Signals:
+                    [
+                        new SignalDescriptor("V(out)", "voltage", "V", false),
+                        new SignalDescriptor("I(L1)", "current", "A", false),
+                        new SignalDescriptor("MCU_Duty(%)", "duty", "%", false)
+                    ],
+                    RealData: new RealSeriesIr("time", "s", mcu.TimeS,
+                        new Dictionary<string, IReadOnlyList<double>>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["V(out)"] = mcu.VoutVolts,
+                            ["I(L1)"] = mcu.InductorCurrentA,
+                            ["MCU_Duty(%)"] = mcu.DutyPercent
+                        }));
+                var ds = _waveforms.Store(manifest);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    dataset_id = ds.DatasetId,
+                    time_s = mcu.TimeS,
+                    vout_v = mcu.VoutVolts,
+                    il_a = mcu.InductorCurrentA,
+                    duty_pct = mcu.DutyPercent,
+                    final_vout_v = mcu.FinalVoutVolts,
+                    final_duty_pct = mcu.FinalDutyPercent,
+                    steady_state_error_mv = mcu.SteadyStateErrorMv,
+                    overshoot_pct = mcu.OvershootPercent,
+                    settling_time_ms = mcu.SettlingTimeMs,
+                    summary = mcu.ControllerSummary
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/tolerance-band")
+            {
+                var req = await ReadJsonAsync<ToleranceBandHttpRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing document" });
+                    return;
+                }
+                double tol = Math.Clamp(req.ToleranceFraction ?? 0.05, 0.001, 0.30);
+                int corners = Math.Clamp(req.Corners ?? 9, 3, 25);
+                var rng = new Random(req.Seed ?? 2026);
+                string baseNet = SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.Transient, library: _library);
+                var auto = _backend.RecommendAutoTimestep(baseNet);
+                double stepS = req.StepS is > 0 ? req.StepS.Value : auto.StepS;
+                double stopS = req.StopS is > 0 ? req.StopS.Value : auto.StopS;
+
+                var cornerDocs = new SchematicDocument[corners];
+                cornerDocs[0] = req.Document; // nominal corner
+                for (int c = 1; c < corners; ++c)
+                {
+                    var mutated = req.Document.RootSheet.Components.Select(comp =>
+                    {
+                        if (comp.DeviceKindId is not ("spice.resistor" or "spice.capacitor" or "spice.inductor"))
+                            return comp;
+                        var prms = new Dictionary<string, double>(comp.Parameters, StringComparer.OrdinalIgnoreCase);
+                        foreach (var k in prms.Keys.ToArray())
+                        {
+                            if (k is "ohms" or "farads" or "henries")
+                            {
+                                double factor = (c == 1) ? (1.0 - tol) : (c == 2 ? (1.0 + tol) : (1.0 + tol * (2.0 * rng.NextDouble() - 1.0)));
+                                prms[k] = Math.Max(1e-15, prms[k] * factor);
+                            }
+                        }
+                        return comp with { Parameters = prms };
+                    }).ToList();
+                    cornerDocs[c] = req.Document with { RootSheet = req.Document.RootSheet with { Components = mutated } };
+                }
+
+                var numOpts = new Dictionary<string, double> { ["step_s"] = stepS, ["stop_s"] = stopS, ["method"] = 2.0 };
+                var runs = new List<WaveformDataset>(corners);
+                foreach (var (cdoc, idx) in cornerDocs.Select((d, i) => (d, i)))
+                {
+                    string net = SchematicCompiler.ExportSpiceNetlist(cdoc, AnalysisKind.Transient, library: _library);
+                    var r = await _backend.RunSpiceDeckAsync($"tol_{idx}", net, AnalysisKind.Transient,
+                        new SpiceDeckExecutionOptions(NumericOptions: numOpts), ct);
+                    runs.Add(_waveforms.Store(r));
+                }
+
+                string sig = !string.IsNullOrWhiteSpace(req.Signal)
+                    ? req.Signal
+                    : (runs[0].Series.Keys.FirstOrDefault(k => k.StartsWith("V(", StringComparison.OrdinalIgnoreCase)) ?? runs[0].Series.Keys.First());
+                var env = WaveformSessionEngine.ComputeFamilyEnvelope(runs, sig, gridPoints: 200);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    signal = env.Expression,
+                    tolerance_pct = tol * 100.0,
+                    run_count = env.RunCount,
+                    axis = env.Axis,
+                    min = env.Min,
+                    max = env.Max,
+                    mean = env.Mean,
+                    plus3_sigma = env.Plus3Sigma,
+                    minus3_sigma = env.Minus3Sigma
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/preflight")
+            {
+                var req = await ReadJsonAsync<PreflightHttpRequest>(ctx.Request);
+                int nodes = req?.NodeCount ?? req?.Document?.RootSheet.Nets.Count ?? 4;
+                int elems = req?.ElementCount ?? req?.Document?.RootSheet.Components.Count ?? 4;
+                var est = CircuitVerificationRunner.EstimateTransientPreflight(
+                    nodes, elems, req?.StepS ?? 1e-5, req?.StopS ?? 1e-3);
+                await WriteJsonAsync(ctx.Response, 200, est);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/verify/catalog")
+            {
+                var req = await ReadJsonAsync<VerifyCatalogHttpRequest>(ctx.Request);
+                var summary = await CircuitVerificationRunner.RunAsync(
+                    _backend, req?.Category, req?.CheckLive ?? true, req?.CheckNgspice ?? false, req?.MaxCircuits ?? 0, ct);
+                await WriteJsonAsync(ctx.Response, 200, summary);
+                return;
+            }
+
             await WriteJsonAsync(ctx.Response, 404, new { error = $"unknown route {method} {path}" });
         }
         catch (Exception ex)
@@ -2301,4 +2483,51 @@ public sealed class WorkbenchServer : IAsyncDisposable
 
         return EngineeringAnalytics.EvaluateSoa(sourced, diss, react, bal, eff, items);
     }
+
+    private sealed record PartWizardHttpRequest(
+        string? DeviceFamily = null,
+        string? ModelName = null,
+        Dictionary<string, double>? DatasheetParams = null);
+
+    private sealed record ModelCompareItemDto(string? ModelName = null, string? SpiceCard = null);
+
+    private sealed record ModelCompareHttpRequest(
+        string? DeviceFamily = null,
+        List<ModelCompareItemDto>? Models = null);
+
+    private sealed record McuBuckHttpRequest(
+        double? VinVolts = null,
+        double? TargetVoutVolts = null,
+        double? InductanceH = null,
+        double? CapacitanceF = null,
+        double? LoadResistanceOhms = null,
+        double? SampleRateHz = null,
+        double? Kp = null,
+        double? Ki = null,
+        double? Kd = null,
+        double? DurationS = null,
+        double? LoadStepTimeS = null,
+        double? LoadStepResistanceOhms = null);
+
+    private sealed record ToleranceBandHttpRequest(
+        SchematicDocument? Document = null,
+        string? Signal = null,
+        double? ToleranceFraction = null,
+        int? Corners = null,
+        int? Seed = null,
+        double? StepS = null,
+        double? StopS = null);
+
+    private sealed record PreflightHttpRequest(
+        SchematicDocument? Document = null,
+        int? NodeCount = null,
+        int? ElementCount = null,
+        double? StepS = null,
+        double? StopS = null);
+
+    private sealed record VerifyCatalogHttpRequest(
+        string? Category = null,
+        bool? CheckLive = null,
+        bool? CheckNgspice = null,
+        int? MaxCircuits = null);
 }

@@ -38,8 +38,269 @@ public static partial class ExternalSchematicImporters
         {
             return ImportKicadSch(content, Path.GetFileNameWithoutExtension(fileName ?? "kicad_import"));
         }
+        if (ext is ".esch" or ".epro" ||
+            trimmed.StartsWith("[\"DOCTYPE\",\"SCH\"", StringComparison.OrdinalIgnoreCase) ||
+            (trimmed.StartsWith('[') && content.Contains("\"COMPONENT\"", StringComparison.Ordinal)))
+        {
+            return ImportEasyEdaPro(content, Path.GetFileNameWithoutExtension(fileName ?? "easyeda_import"));
+        }
         throw new NotSupportedException(
-            $"Unsupported schematic format '{ext}'. Supported external schematic formats: .asc (LTspice), .kicad_sch (KiCad).");
+            $"Unsupported schematic format '{ext}'. Supported external schematic formats: .asc (LTspice), .kicad_sch (KiCad), .esch (EasyEDA Pro).");
+    }
+
+    /// <summary>
+    /// Clean-room parser for EasyEDA Pro line-delimited JSON schematic (.esch) documents.
+    /// Reads WIRE, NETFLAG/NETLABEL, COMPONENT, ATTR (Designator/Value/Name), and PIN records.
+    /// </summary>
+    public static ExternalSchematicImportResult ImportEasyEdaPro(string eschText, string schematicName = "EasyEDA Pro Import")
+    {
+        ArgumentNullException.ThrowIfNull(eschText);
+
+        var wires = new List<(int X1, int Y1, int X2, int Y2)>();
+        var labels = new List<(int X, int Y, string Name)>();
+        var compPos = new Dictionary<string, (double X, double Y, int Rot, string LibName)>(StringComparer.Ordinal);
+        var compAttrs = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        var compPins = new Dictionary<string, List<(string PinName, int X, int Y)>>(StringComparer.Ordinal);
+        var annotations = new List<SheetAnnotation>();
+        var warnings = new List<string>();
+        var unmapped = new List<string>();
+        int annIdx = 1;
+
+        static int G(double v) => (int)Math.Round(v);
+
+        foreach (var rawLine in eschText.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            string line = rawLine.Trim();
+            if (!line.StartsWith('[')) continue;
+            try
+            {
+                using var jdoc = System.Text.Json.JsonDocument.Parse(line);
+                var arr = jdoc.RootElement;
+                if (arr.ValueKind != System.Text.Json.JsonValueKind.Array || arr.GetArrayLength() < 2) continue;
+                string recType = arr[0].GetString() ?? "";
+
+                if (recType == "WIRE" && arr.GetArrayLength() >= 3)
+                {
+                    // ["WIRE", "e1", [[x1,y1,x2,y2], ...]] or ["WIRE", "e1", [x1,y1,x2,y2]]
+                    var pts = arr[2];
+                    if (pts.ValueKind == System.Text.Json.JsonValueKind.Array && pts.GetArrayLength() > 0)
+                    {
+                        if (pts[0].ValueKind == System.Text.Json.JsonValueKind.Array)
+                        {
+                            foreach (var seg in pts.EnumerateArray())
+                            {
+                                if (seg.GetArrayLength() >= 4)
+                                    wires.Add((G(seg[0].GetDouble()), G(seg[1].GetDouble()), G(seg[2].GetDouble()), G(seg[3].GetDouble())));
+                            }
+                        }
+                        else if (pts.GetArrayLength() >= 4)
+                        {
+                            for (int i = 0; i + 3 < pts.GetArrayLength(); i += 2)
+                                wires.Add((G(pts[i].GetDouble()), G(pts[i + 1].GetDouble()), G(pts[i + 2].GetDouble()), G(pts[i + 3].GetDouble())));
+                        }
+                    }
+                }
+                else if (recType is "COMPONENT" or "PART" && arr.GetArrayLength() >= 5)
+                {
+                    string eid = arr[1].GetString() ?? "";
+                    string lib = arr[2].GetString() ?? "";
+                    double cx = arr[3].GetDouble();
+                    double cy = arr[4].GetDouble();
+                    int rot = arr.GetArrayLength() >= 6 && arr[5].ValueKind == System.Text.Json.JsonValueKind.Number
+                        ? (int)Math.Round(arr[5].GetDouble())
+                        : 0;
+                    compPos[eid] = (cx, cy, rot, lib);
+                    compAttrs.TryAdd(eid, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+                    compPins.TryAdd(eid, []);
+                }
+                else if (recType == "ATTR" && arr.GetArrayLength() >= 5)
+                {
+                    string parentId = arr[2].GetString() ?? "";
+                    string key = arr[3].GetString() ?? "";
+                    string val = arr[4].ValueKind == System.Text.Json.JsonValueKind.String
+                        ? (arr[4].GetString() ?? "")
+                        : arr[4].ToString();
+                    if (!string.IsNullOrWhiteSpace(parentId))
+                    {
+                        if (!compAttrs.TryGetValue(parentId, out var dict))
+                        {
+                            dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                            compAttrs[parentId] = dict;
+                        }
+                        dict[key] = val;
+                    }
+                }
+                else if (recType == "PIN" && arr.GetArrayLength() >= 6)
+                {
+                    string parentId = arr[2].GetString() ?? "";
+                    string pinName = arr[3].GetString() ?? "1";
+                    int px = G(arr[4].GetDouble());
+                    int py = G(arr[5].GetDouble());
+                    if (!compPins.TryGetValue(parentId, out var list))
+                    {
+                        list = [];
+                        compPins[parentId] = list;
+                    }
+                    list.Add((pinName, px, py));
+                }
+                else if (recType is "NETFLAG" or "NETLABEL" && arr.GetArrayLength() >= 5)
+                {
+                    string netName = arr[2].GetString() ?? "0";
+                    int nx = G(arr[3].GetDouble());
+                    int ny = G(arr[4].GetDouble());
+                    if (netName.Equals("GND", StringComparison.OrdinalIgnoreCase) || netName.Equals("AGND", StringComparison.OrdinalIgnoreCase))
+                        netName = "0";
+                    labels.Add((nx, ny, netName));
+                }
+                else if (recType == "TEXT" && arr.GetArrayLength() >= 5)
+                {
+                    string txt = arr[2].GetString() ?? "";
+                    double tx = arr[3].GetDouble();
+                    double ty = arr[4].GetDouble();
+                    if (!string.IsNullOrWhiteSpace(txt))
+                    {
+                        annotations.Add(new SheetAnnotation($"ann_{annIdx++}", tx, ty, txt, IsSpiceDirective: txt.TrimStart().StartsWith('.')));
+                    }
+                }
+            }
+            catch
+            {
+                warnings.Add($"Skipped malformed EasyEDA Pro record: {line[..Math.Min(60, line.Length)]}");
+            }
+        }
+
+        var uf = new PointUnionFind();
+        foreach (var w in wires) uf.Union((w.X1, w.Y1), (w.X2, w.Y2));
+        foreach (var w1 in wires)
+        {
+            foreach (var w2 in wires)
+            {
+                if (PointOnOrthoSegment(w1.X1, w1.Y1, w2.X1, w2.Y1, w2.X2, w2.Y2, tol: 2))
+                    uf.Union((w1.X1, w1.Y1), (w2.X1, w2.Y1));
+                if (PointOnOrthoSegment(w1.X2, w1.Y2, w2.X1, w2.Y1, w2.X2, w2.Y2, tol: 2))
+                    uf.Union((w1.X2, w1.Y2), (w2.X1, w2.Y1));
+            }
+        }
+        foreach (var (lx, ly, _) in labels)
+        {
+            foreach (var w in wires)
+            {
+                if (PointOnOrthoSegment(lx, ly, w.X1, w.Y1, w.X2, w.Y2, tol: 3))
+                    uf.Union((lx, ly), (w.X1, w.Y1));
+            }
+        }
+
+        var components = new List<PlacedComponent>();
+        var pinLocations = new List<(PinRef Pin, (int X, int Y) Pt)>();
+        int autoIdx = 1;
+
+        foreach (var (eid, pos) in compPos)
+        {
+            compAttrs.TryGetValue(eid, out var attrs);
+            attrs ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string des = attrs.TryGetValue("Designator", out var d1) && !string.IsNullOrWhiteSpace(d1)
+                ? d1
+                : (attrs.TryGetValue("Name", out var d2) && !string.IsNullOrWhiteSpace(d2) ? d2 : $"U{autoIdx++}");
+            string val = attrs.TryGetValue("Value", out var v1) ? v1 : (attrs.TryGetValue("SpiceValue", out var v2) ? v2 : "");
+            string upper = $"{pos.LibName} {des}".ToUpperInvariant();
+
+            if (upper.Contains("GND") || upper.Contains("POWER:GND"))
+            {
+                labels.Add((G(pos.X), G(pos.Y), "0"));
+                continue;
+            }
+
+            PlacedComponent? comp = null;
+            string[] pinRoles = ["p", "n"];
+            if (des.StartsWith('R') || upper.Contains("RES"))
+            {
+                double ohms = TryParseSpiceNumber(val, out var r) && r > 0 ? r : 1000.0;
+                comp = new PlacedComponent(des, "spice.resistor", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["ohms"] = ohms }, DisplayValue: val);
+            }
+            else if (des.StartsWith('C') || upper.Contains("CAP"))
+            {
+                double farads = TryParseSpiceNumber(val, out var c) && c > 0 ? c : 1e-6;
+                comp = new PlacedComponent(des, "spice.capacitor", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["farads"] = farads }, DisplayValue: val);
+            }
+            else if (des.StartsWith('L') || upper.Contains("IND"))
+            {
+                double h = TryParseSpiceNumber(val, out var l) && l > 0 ? l : 1e-3;
+                comp = new PlacedComponent(des, "spice.inductor", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["henries"] = h }, DisplayValue: val);
+            }
+            else if (des.StartsWith('V') || upper.Contains("VSRC") || upper.Contains("VOLTAGE"))
+            {
+                double dc = TryParseSpiceNumber(val, out var vdc) ? vdc : 5.0;
+                comp = new PlacedComponent(des, "spice.vsrc", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["dc_volts"] = dc }, DisplayValue: val);
+            }
+            else if (des.StartsWith('I') || upper.Contains("ISRC"))
+            {
+                double dc = TryParseSpiceNumber(val, out var idc) ? idc : 1e-3;
+                comp = new PlacedComponent(des, "spice.isrc", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["dc_amps"] = dc }, DisplayValue: val);
+            }
+            else if (des.StartsWith('D') || upper.Contains("DIODE") || upper.Contains("LED"))
+            {
+                comp = new PlacedComponent(des, "spice.diode", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["is_amps"] = 1e-14, ["n_emission"] = 1.0 }, ModelName: string.IsNullOrWhiteSpace(val) ? null : val, DisplayValue: val);
+            }
+            else if (des.StartsWith('Q') || upper.Contains("NPN") || upper.Contains("PNP"))
+            {
+                bool isPnp = upper.Contains("PNP");
+                pinRoles = ["c", "b", "e"];
+                comp = new PlacedComponent(des, isPnp ? "spice.pnp" : "spice.npn", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["bf"] = 100.0, ["is_amps"] = 1e-16 }, ModelName: string.IsNullOrWhiteSpace(val) ? null : val, DisplayValue: val);
+            }
+            else if (des.StartsWith('M') || upper.Contains("NMOS") || upper.Contains("PMOS"))
+            {
+                bool isPmos = upper.Contains("PMOS");
+                pinRoles = ["d", "g", "s", "b"];
+                comp = new PlacedComponent(des, isPmos ? "spice.pmos" : "spice.nmos", pos.X, pos.Y, pos.Rot, new Dictionary<string, double> { ["vth0_volts"] = 0.7, ["kp_a_per_v2"] = 1e-3, ["w_m"] = 10e-6, ["l_m"] = 1e-6 }, ModelName: string.IsNullOrWhiteSpace(val) ? null : val, DisplayValue: val);
+            }
+            else
+            {
+                unmapped.Add(pos.LibName);
+                warnings.Add($"EasyEDA Pro symbol '{pos.LibName}' ({des}) was not mapped to a built-in primitive.");
+                continue;
+            }
+
+            components.Add(comp);
+            var explicitPins = compPins.TryGetValue(eid, out var pl) && pl.Count > 0
+                ? pl
+                : [
+                    (pinRoles[0], G(pos.X), G(pos.Y - 20)),
+                    (pinRoles.Length > 1 ? pinRoles[1] : "n", G(pos.X), G(pos.Y + 20))
+                  ];
+            for (int pi = 0; pi < explicitPins.Count; ++pi)
+            {
+                string role = pi < pinRoles.Length ? pinRoles[pi] : explicitPins[pi].PinName;
+                var pt = (explicitPins[pi].X, explicitPins[pi].Y);
+                foreach (var w in wires)
+                {
+                    if (PointOnOrthoSegment(pt.Item1, pt.Item2, w.X1, w.Y1, w.X2, w.Y2, tol: 3))
+                        uf.Union(pt, (w.X1, w.Y1));
+                }
+                foreach (var l in labels)
+                {
+                    if (Math.Abs(l.X - pt.Item1) <= 3 && Math.Abs(l.Y - pt.Item2) <= 3)
+                        uf.Union(pt, (l.X, l.Y));
+                }
+                pinLocations.Add((new PinRef(comp.InstanceId, role), pt));
+            }
+        }
+
+        var nets = BuildWireNets(uf, labels, pinLocations, wires, scale: 1.0);
+        var sheet = new SchematicSheet("root", schematicName, components, nets, annotations);
+        var doc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: schematicName,
+            RootSheet: sheet,
+            Metadata: new SchematicMetadata(Description: "Imported from EasyEDA Pro .esch"));
+
+        return new ExternalSchematicImportResult(
+            SourceFormat: "easyeda.pro",
+            Document: doc,
+            MappedComponentCount: components.Count,
+            NetCount: nets.Count,
+            DirectiveCount: annotations.Count(a => a.IsSpiceDirective),
+            UnmappedSymbols: unmapped,
+            Warnings: warnings);
     }
 
     /// <summary>

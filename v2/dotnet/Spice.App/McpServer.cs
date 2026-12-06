@@ -169,6 +169,18 @@ public sealed class SpiceMcpServer : IDisposable
                 return HandleGetPowerAndSoa();
             case "generate_report":
                 return HandleGenerateReport(args);
+            case "list_examples":
+                return HandleListExamples(args);
+            case "open_example":
+                return HandleOpenExample(args);
+            case "part_wizard":
+                return HandlePartWizard(args);
+            case "model_compare":
+                return await HandleModelCompareAsync(args);
+            case "simulate_mcu":
+                return HandleSimulateMcu(args);
+            case "verify_catalog":
+                return await HandleVerifyCatalogAsync(args);
             default:
                 throw new InvalidOperationException($"Unknown Spice V2 MCP tool '{toolName}'.");
         }
@@ -600,6 +612,118 @@ public sealed class SpiceMcpServer : IDisposable
         return JsonSerializer.SerializeToNode(new { status = "ok", htmlBytes = html.Length, html }, JsonOpts)!;
     }
 
+    private JsonNode HandleListExamples(JsonObject args)
+    {
+        string? category = args["category"]?.GetValue<string>();
+        string? search = args["search"]?.GetValue<string>();
+        var items = CuratedExampleCatalog.Query(category, search);
+        return JsonSerializer.SerializeToNode(new
+        {
+            totalCount = items.Count,
+            categories = CuratedExampleCatalog.Categories,
+            examples = items.Select(e => new { e.Id, e.Category, e.Name, e.Description, analysis = e.Analysis.ToString() })
+        }, JsonOpts)!;
+    }
+
+    private JsonNode HandleOpenExample(JsonObject args)
+    {
+        string id = args["id"]?.GetValue<string>() ?? throw new ArgumentException("'id' is required.");
+        var ex = CuratedExampleCatalog.FindById(id) ?? throw new KeyNotFoundException($"Example '{id}' not found.");
+        _activeDoc = null;
+        _activeNetlist = ex.Netlist;
+        return JsonSerializer.SerializeToNode(new
+        {
+            status = "ok",
+            ex.Id,
+            ex.Category,
+            ex.Name,
+            ex.Description,
+            analysis = ex.Analysis.ToString(),
+            netlist = ex.Netlist
+        }, JsonOpts)!;
+    }
+
+    private static JsonNode HandlePartWizard(JsonObject args)
+    {
+        string family = args["family"]?.GetValue<string>() ?? "diode";
+        string modelName = args["modelName"]?.GetValue<string>() ?? $"WIZ_{family.ToUpperInvariant()}";
+        var prms = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (args["params"] is JsonObject pObj)
+        {
+            foreach (var kv in pObj)
+            {
+                if (kv.Value is not null) prms[kv.Key] = kv.Value.GetValue<double>();
+            }
+        }
+        var res = PartWizard.Synthesize(new PartWizardRequest(family, modelName, prms));
+        return JsonSerializer.SerializeToNode(res, JsonOpts)!;
+    }
+
+    private async Task<JsonNode> HandleModelCompareAsync(JsonObject args)
+    {
+        string family = args["family"]?.GetValue<string>() ?? "diode";
+        var list = new List<(string ModelName, string SpiceCard)>();
+        if (args["models"] is JsonArray arr)
+        {
+            foreach (var item in arr)
+            {
+                if (item is JsonObject mo)
+                {
+                    list.Add((mo["modelName"]?.GetValue<string>() ?? "M", mo["spiceCard"]?.GetValue<string>() ?? ""));
+                }
+            }
+        }
+        var res = await ModelCompareEngine.CompareAsync(_backend, family, list);
+        return JsonSerializer.SerializeToNode(res, JsonOpts)!;
+    }
+
+    private JsonNode HandleSimulateMcu(JsonObject args)
+    {
+        var cfg = new LiveMcuBuckConfig(
+            VinVolts: args["vinVolts"]?.GetValue<double>() ?? 12.0,
+            TargetVoutVolts: args["targetVoutVolts"]?.GetValue<double>() ?? 5.0,
+            InductanceH: args["inductanceH"]?.GetValue<double>() ?? 100e-6,
+            CapacitanceF: args["capacitanceF"]?.GetValue<double>() ?? 47e-6,
+            LoadResistanceOhms: args["loadResistanceOhms"]?.GetValue<double>() ?? 10.0,
+            SampleRateHz: args["sampleRateHz"]?.GetValue<double>() ?? 20_000.0,
+            Kp: args["kp"]?.GetValue<double>() ?? 0.06,
+            Ki: args["ki"]?.GetValue<double>() ?? 140.0,
+            Kd: args["kd"]?.GetValue<double>() ?? 3.0e-5,
+            DurationS: args["durationS"]?.GetValue<double>() ?? 6e-3);
+        var res = LiveMcuCosimEngine.RunDigitalBuck(_backend, cfg);
+        return JsonSerializer.SerializeToNode(new
+        {
+            res.FinalVoutVolts,
+            res.FinalDutyPercent,
+            res.SteadyStateErrorMv,
+            res.OvershootPercent,
+            res.SettlingTimeMs,
+            res.ControllerSummary,
+            sampleCount = res.TimeS.Length
+        }, JsonOpts)!;
+    }
+
+    private async Task<JsonNode> HandleVerifyCatalogAsync(JsonObject args)
+    {
+        string? category = args["category"]?.GetValue<string>();
+        bool checkLive = args["checkLive"]?.GetValue<bool>() ?? true;
+        bool checkNgspice = args["checkNgspice"]?.GetValue<bool>() ?? false;
+        int maxCircuits = args["maxCircuits"]?.GetValue<int>() ?? 0;
+        var summary = await CircuitVerificationRunner.RunAsync(_backend, category, checkLive, checkNgspice, maxCircuits);
+        return JsonSerializer.SerializeToNode(new
+        {
+            summary.TotalCircuits,
+            summary.PassedCircuits,
+            summary.FailedCircuits,
+            summary.LiveChecksPassed,
+            summary.LiveChecksTotal,
+            summary.NgspiceChecksPassed,
+            summary.NgspiceChecksTotal,
+            summary.TotalElapsedMs,
+            failures = summary.Items.Where(i => !i.Passed).ToArray()
+        }, JsonOpts)!;
+    }
+
     private PowerAndSoaReport ParseAndAuditLedger(string ledgerJson)
     {
         using var doc = JsonDocument.Parse(ledgerJson);
@@ -665,9 +789,9 @@ public sealed class SpiceMcpServer : IDisposable
 
         return new JsonArray
         {
-            Tool("open_circuit", "Load a SPICE netlist, .spice.json, .asc, or .kicad_sch file into the active MCP session.",
+            Tool("open_circuit", "Load a SPICE netlist, .spice.json, .asc, .kicad_sch, or .esch file into the active MCP session.",
                 new JsonObject { ["netlist"] = new JsonObject { ["type"] = "string" }, ["path"] = new JsonObject { ["type"] = "string" }, ["schematicJson"] = new JsonObject { ["type"] = "string" } }),
-            Tool("import_schematic", "Import an LTspice (.asc) or KiCad (.kicad_sch) schematic into a native Spice V2 document with import diagnostics.",
+            Tool("import_schematic", "Import an LTspice (.asc), KiCad (.kicad_sch), or EasyEDA Pro (.esch) schematic into a native Spice V2 document.",
                 new JsonObject { ["fileName"] = new JsonObject { ["type"] = "string" }, ["content"] = new JsonObject { ["type"] = "string" }, ["path"] = new JsonObject { ["type"] = "string" } }),
             Tool("get_circuit", "Inspect the active circuit's components, nets, bypass modes, ratings, and compiled SPICE netlist.", new JsonObject()),
             Tool("set_param", "Set a numeric SI parameter on a schematic component (hot-swaps live session if running).",
@@ -690,7 +814,19 @@ public sealed class SpiceMcpServer : IDisposable
                 new JsonObject { ["signal"] = new JsonObject { ["type"] = "string" }, ["window"] = new JsonObject { ["type"] = "string" } }),
             Tool("get_power_and_soa", "Compute balanced circuit power/energy flow ledger and SOA overstress warnings.", new JsonObject()),
             Tool("generate_report", "Generate a standalone printable HTML Engineering Report with OP, power ledger, SOA, measurements, and notes.",
-                new JsonObject { ["title"] = new JsonObject { ["type"] = "string" }, ["outputPath"] = new JsonObject { ["type"] = "string" } })
+                new JsonObject { ["title"] = new JsonObject { ["type"] = "string" }, ["outputPath"] = new JsonObject { ["type"] = "string" } }),
+            Tool("list_examples", "Browse the 120 curated Spice V2 example circuits filtered by category or search query.",
+                new JsonObject { ["category"] = new JsonObject { ["type"] = "string" }, ["search"] = new JsonObject { ["type"] = "string" } }),
+            Tool("open_example", "Load a curated example circuit by ID into the active MCP session.",
+                new JsonObject { ["id"] = new JsonObject { ["type"] = "string" } }, "id"),
+            Tool("part_wizard", "Synthesize a calibrated SPICE .MODEL or .SUBCKT from datasheet numbers (diode, led, zener, schottky, npn, pnp, nmos, pmos, opamp, ldo, njf, pjf).",
+                new JsonObject { ["family"] = new JsonObject { ["type"] = "string" }, ["modelName"] = new JsonObject { ["type"] = "string" }, ["params"] = new JsonObject { ["type"] = "object" } }, "family"),
+            Tool("model_compare", "Run native C++26 I-V / transfer / AC Bode comparison benches across 2-3 SPICE models side-by-side.",
+                new JsonObject { ["family"] = new JsonObject { ["type"] = "string" }, ["models"] = new JsonObject { ["type"] = "array" } }, "family", "models"),
+            Tool("simulate_mcu", "Run closed-loop programmable MCU PI/PID digital buck converter co-simulation coupled to C++26 LiveSession.",
+                new JsonObject { ["vinVolts"] = new JsonObject { ["type"] = "number" }, ["targetVoutVolts"] = new JsonObject { ["type"] = "number" }, ["kp"] = new JsonObject { ["type"] = "number" }, ["ki"] = new JsonObject { ["type"] = "number" } }),
+            Tool("verify_catalog", "Execute automated verification over the curated catalog (bounds + live-vs-batch + optional ngspice differential checks).",
+                new JsonObject { ["category"] = new JsonObject { ["type"] = "string" }, ["checkLive"] = new JsonObject { ["type"] = "boolean" }, ["checkNgspice"] = new JsonObject { ["type"] = "boolean" }, ["maxCircuits"] = new JsonObject { ["type"] = "integer" } })
         };
     }
 
