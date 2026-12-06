@@ -1,0 +1,48 @@
+[DOCUMENT]
+TITLE: Exact Faer structural analysis reuse
+
+[REQUIREMENT]
+UID: FAER-SYMBOLIC-REUSE-001
+STATUS: Draft
+TITLE: Reuse only immutable exact-pattern analysis
+STATEMENT: >>>
+The Faer real sparse provider may retain one immutable symbolic analysis per
+calling thread, keyed by complete canonical matrix dimension, column pointers
+and row indices. Numeric factors shall be recomputed for every solve using
+current coefficients and the same Faer numerical pivoting policy. Changed
+patterns shall replace the entry. Failed symbolic construction shall not publish
+partial state. Singular and invalid numerical systems shall preserve explicit
+failure behavior and shall not cause provider fallback or tolerance changes.
+<<<
+COMMENT: >>>
+Inferred from repeated Newton analysis in the original VBIC transient. Reuse
+uses pinned faer0.24.4 SymbolicLu::try_new and Lu::try_new_with_symbolic, the same
+operations called by its sp_lu convenience method; no new dependency or copied
+implementation. Verification: backend_faer symbolic_reuse_contracts exact-pattern
+factory counts, changed coefficient analytical roots, equal-length permuted
+patterns, injected analysis failure and numeric singularity recovery. Original
+deck speed and agreement require separate execution evidence.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-SPARSE-PROVIDER-001
+
+[REQUIREMENT]
+UID: FAER-BORROWED-REAL-001
+STATUS: Draft
+TITLE: Borrow validated canonical real CSC arrays
+STATEMENT: >>>
+The real Faer solve adapter shall borrow validated immutable canonical CSC
+column pointers, row indices and coefficients without a triplet conversion.
+Numeric factorization shall remain fresh for every solve. Shape, finite input,
+singularity and final residual checks shall retain their established behavior.
+Complex and preparation paths shall not be described as covered by this change.
+<<<
+COMMENT: >>>
+Verification: backend_faer symbolic_reuse_contracts checks pointer aliasing,
+signed zero, changed numerical roots and failed-numeric recovery. Faer0.24.4
+checked borrowed view constructors and existing symbolic/numeric APIs are reused.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-SPARSE-PROVIDER-001

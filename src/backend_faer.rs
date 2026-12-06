@@ -14,6 +14,161 @@ use faer::{
 #[derive(Debug, Default)]
 pub struct FaerSparseLu;
 
+/// Borrow already validated canonical storage. Both callers own immutable
+/// checked matrix types; no triplet sorting, deduplication or value copying is
+/// needed at this adapter boundary. Faer's checked view adds its own assertions.
+fn borrowed_real_view<'a>(pattern:&'a crate::sparse::CscPattern,values:&'a [f64])
+    ->faer::sparse::SparseColMatRef<'a,usize,f64> {
+    let symbolic=faer::sparse::SymbolicSparseColMatRef::new_checked(
+        pattern.dimension(),pattern.dimension(),pattern.col_ptr(),None,pattern.rows());
+    faer::sparse::SparseColMatRef::new(symbolic,values)
+}
+
+fn solve_real_canonical(pattern:&crate::sparse::CscPattern,coefficients:&[f64],rhs:&[f64])->SimResult<Vec<f64>> {
+    let started=tracing::enabled!(target:"circuit_simulator::profile",tracing::Level::DEBUG)
+        .then(std::time::Instant::now);
+    if rhs.len()!=pattern.dimension() || rhs.iter().any(|value|!value.is_finite()) {
+        return Err(SimError::invalid("invalid sparse real right-hand side"));
+    }
+    require_numeric_support(pattern.dimension(),pattern.slots().zip(coefficients)
+        .map(|((row,column),value)|(row,column,*value!=0.)))?;
+    let n=pattern.dimension();
+    let sparse=borrowed_real_view(pattern,coefficients);
+    let created=std::cell::Cell::new(false);
+    let symbolic=REAL_SYMBOLIC.with(|memo|memo.borrow_mut().get_or_create(pattern,||{
+        created.set(true);
+        faer::sparse::linalg::solvers::SymbolicLu::try_new(sparse.symbolic())
+            .map_err(|error|SimError::new(ErrorCode::SingularMatrix,format!("sparse symbolic LU: {error:?}")))
+    }))?;
+    // Emit outside the cache borrow: user-supplied tracing callbacks must not
+    // execute while its RefCell is exclusively borrowed.
+    tracing::debug!(target:"circuit_simulator::profile",stage=if created.get(){"faer_symbolic_miss"}else{"faer_symbolic_hit"},unknowns=n);
+    let lu=faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(symbolic,sparse)
+        .map_err(|error|SimError::new(ErrorCode::SingularMatrix,format!("sparse LU: {error:?}")))?;
+    let solution=lu.solve(faer::Mat::from_fn(n,1,|row,_|rhs[row]));
+    let values:Vec<_>=(0..n).map(|row|solution[(row,0)]).collect();
+    if values.iter().any(|value|!value.is_finite()) {
+        return Err(SimError::new(ErrorCode::NumericalFailure,"nonfinite sparse solution"));
+    }
+    if let Some(started)=started {
+        tracing::debug!(target:"circuit_simulator::profile",stage="faer_real_solve",unknowns=n,
+            elapsed_us=started.elapsed().as_secs_f64()*1e6);
+    }
+    Ok(values)
+}
+
+/// One immutable structural analysis per calling thread. Numerical factors and
+/// RHS solutions are never cached: every changed matrix is refactorized using
+/// Faer's normal numerical pivoting. Exact canonical patterns avoid hash/key
+/// collisions; thread-local ownership preserves the existing unit provider API.
+#[derive(Default)]
+struct RealSymbolicMemo {
+    entry:Option<(crate::sparse::CscPattern,faer::sparse::linalg::solvers::SymbolicLu<usize>)>,
+}
+impl RealSymbolicMemo {
+    fn get_or_create(&mut self,pattern:&crate::sparse::CscPattern,
+        create:impl FnOnce()->SimResult<faer::sparse::linalg::solvers::SymbolicLu<usize>>)
+        ->SimResult<faer::sparse::linalg::solvers::SymbolicLu<usize>> {
+        if let Some((key,symbolic))=&self.entry {
+            if key==pattern{
+                return Ok(symbolic.clone());
+            }
+        }
+        match create() {
+            Ok(symbolic)=>{self.entry=Some((pattern.clone(),symbolic.clone()));Ok(symbolic)}
+            Err(error)=>{self.entry=None;Err(error)}
+        }
+    }
+}
+thread_local! {
+    // A single entry bounds retention and prevents cross-thread mutable state.
+    // Faer symbolic construction does not call back into this provider.
+    static REAL_SYMBOLIC:std::cell::RefCell<RealSymbolicMemo>=std::cell::RefCell::new(RealSymbolicMemo::default());
+}
+
+#[cfg(test)]
+mod symbolic_reuse_contracts {
+    use super::*;
+    use std::cell::Cell;
+    #[test]
+    fn real_csc_view_borrows_every_canonical_array_without_reordering_or_zero_replacement() {
+        let matrix=CscMatrix::new(2,vec![0,2,4],vec![0,1,0,1],vec![2.,1.,-0.,3.]).unwrap();
+        let view=borrowed_real_view(matrix.pattern(),matrix.values());
+        assert_eq!(view.symbolic().col_ptr().as_ptr(),matrix.pattern().col_ptr().as_ptr());
+        assert_eq!(view.symbolic().row_idx().as_ptr(),matrix.pattern().rows().as_ptr());
+        assert_eq!(view.val().as_ptr(),matrix.values().as_ptr());
+        assert_eq!(view.val()[2].to_bits(),(-0_f64).to_bits());
+        let actual=FaerSparseLu.solve_csc(&matrix,&[2.,7.]).unwrap();
+        assert!((actual[0]-1.).abs()<1e-14 && (actual[1]-2.).abs()<1e-14);
+    }
+    #[test]
+    fn exact_patterns_reuse_symbolic_analysis_and_changed_patterns_replace_it() {
+        let mut memo=RealSymbolicMemo::default();
+        let calls=Cell::new(0);
+        for (index,full) in [true,true,false,false,true].into_iter().enumerate() {
+            let scale=(index+1) as f64;
+            let entries=if full {vec![Triplet::new(0,0,2.),Triplet::new(1,0,1.),Triplet::new(0,1,1.),Triplet::new(1,1,3.)]}
+                else {vec![Triplet::new(0,0,2.),Triplet::new(1,1,3.)]};
+            let entries:Vec<_>=entries.into_iter().map(|e|Triplet::new(e.row,e.col,e.val*scale)).collect();
+            let sparse=SparseColMat::<usize,f64>::try_new_from_triplets(2,2,&entries).unwrap();
+            let pattern=if full {crate::sparse::CscPattern::new(2,vec![0,2,4],vec![0,1,0,1]).unwrap()}
+                else {crate::sparse::CscPattern::new(2,vec![0,1,2],vec![0,1]).unwrap()};
+            let symbolic=memo.get_or_create(&pattern,||{
+                calls.set(calls.get()+1);
+                faer::sparse::linalg::solvers::SymbolicLu::try_new(sparse.symbolic())
+                    .map_err(|e|SimError::invalid(format!("{e:?}")))
+            }).unwrap();
+            // Numeric coefficients and RHS change despite the reused pattern.
+            let numeric=faer::sparse::linalg::solvers::Lu::try_new_with_symbolic(symbolic,sparse.as_ref()).unwrap();
+            let rhs=if full {[4.,7.]}else{[2.,6.]};
+            let solution=numeric.solve(faer::Mat::from_fn(2,1,|r,_|rhs[r]*scale));
+            assert!((solution[(0,0)]-1.).abs()<1e-14);
+            assert!((solution[(1,0)]-2.).abs()<1e-14);
+        }
+        assert_eq!(calls.get(),3,"only consecutive identical complete patterns may hit");
+    }
+    #[test]
+    fn failed_structural_analysis_clears_the_prior_entry_without_publishing_failure() {
+        let sparse=SparseColMat::<usize,f64>::try_new_from_triplets(1,1,&[Triplet::new(0,0,1.)]).unwrap();
+        let key=crate::sparse::CscPattern::new(1,vec![0,1],vec![0]).unwrap();
+        let other=crate::sparse::CscPattern::new(2,vec![0,1,2],vec![0,1]).unwrap();
+        let mut memo=RealSymbolicMemo::default();
+        memo.get_or_create(&key,||Ok(faer::sparse::linalg::solvers::SymbolicLu::try_new(sparse.symbolic()).unwrap())).unwrap();
+        assert!(memo.get_or_create(&other,||Err(SimError::invalid("injected symbolic failure"))).is_err());
+        assert!(memo.entry.is_none());
+        let called=Cell::new(false);
+        memo.get_or_create(&key,||{called.set(true);Ok(faer::sparse::linalg::solvers::SymbolicLu::try_new(sparse.symbolic()).unwrap())}).unwrap();
+        assert!(called.get());
+    }
+    #[test]
+    fn provider_distinguishes_equal_length_patterns_and_recovers_from_numeric_singularity() {
+        for n in 2..9 {
+            for shift in [0,1,1,0] {
+                let rows:Vec<_>=(0..n).map(|c|(c+shift)%n).collect();
+                let values:Vec<_>=(0..n).map(|c|(c+1) as f64).collect();
+                let mut rhs=vec![0.;n];
+                for c in 0..n {rhs[rows[c]]=values[c]*(c+2) as f64;}
+                let matrix=CscMatrix::new(n,(0..=n).collect(),rows,values).unwrap();
+                let actual=FaerSparseLu.solve_csc(&matrix,&rhs).unwrap();
+                for (c,value) in actual.iter().enumerate(){assert!((*value-(c+2) as f64).abs()<1e-12);}
+                let singular=CscMatrix::new(n,(0..=n).collect(),(0..n).collect(),vec![0.;n]).unwrap();
+                assert_eq!(FaerSparseLu.solve_csc(&singular,&rhs).unwrap_err().code,ErrorCode::SingularMatrix);
+                assert!(FaerSparseLu.solve_csc(&matrix,&rhs).is_ok());
+            }
+        }
+        // Every row/column is supported, so this reaches numerical LU rather
+        // than being rejected by the empty-row precheck above.
+        let rank_deficient=CscMatrix::new(2,vec![0,2,4],vec![0,1,0,1],vec![1.,2.,2.,4.]).unwrap();
+        let error=FaerSparseLu.solve_csc(&rank_deficient,&[3.,6.]).unwrap_err();
+        assert_eq!(error.code,ErrorCode::NumericalFailure);
+        assert_eq!(error.message,"nonfinite sparse solution",
+            "the witness must reach numeric factorization/solve, not a structural precheck");
+        let recovered=CscMatrix::new(2,vec![0,2,4],vec![0,1,0,1],vec![2.,1.,1.,3.]).unwrap();
+        let actual=FaerSparseLu.solve_csc(&recovered,&[4.,7.]).unwrap();
+        assert!((actual[0]-1.).abs()<1e-14 && (actual[1]-2.).abs()<1e-14);
+    }
+}
+
 /// Numerically empty rows/columns prove singularity despite retained symbolic
 /// slots. This necessary support check does not establish general numerical rank.
 fn require_numeric_support(
@@ -41,8 +196,7 @@ impl FaerSparseLu {
     /// Solves a compiler-produced canonical CSC plan without a dense conversion.
     /// Analysis drivers adopt this path only after their generic solver contract is widened.
     pub fn solve_compiled_csc(&self, matrix: &CscMatrix, rhs: &[f64]) -> SimResult<Vec<f64>> {
-        let system = SparseRealSystem::new(matrix.pattern().clone(), matrix.values().to_vec())?;
-        self.solve_sparse_real(&system, rhs)
+        solve_real_canonical(matrix.pattern(),matrix.values(),rhs)
     }
 }
 
@@ -51,36 +205,7 @@ impl SparseLinearBackend for FaerSparseLu {
         self.capabilities()
     }
     fn solve_sparse_real(&self, system: &SparseRealSystem, rhs: &[f64]) -> SimResult<Vec<f64>> {
-        system.validate_rhs(rhs)?;
-        require_numeric_support(
-            system.pattern().dimension(),
-            system
-                .pattern()
-                .slots()
-                .zip(system.values())
-                .map(|((row, column), value)| (row, column, *value != 0.)),
-        )?;
-        let entries: Vec<_> = system
-            .pattern()
-            .slots()
-            .zip(system.values())
-            .map(|((row, column), value)| Triplet::new(row, column, *value))
-            .collect();
-        let n = system.pattern().dimension();
-        let sparse = SparseColMat::<usize, f64>::try_new_from_triplets(n, n, &entries)
-            .map_err(|error| SimError::invalid(format!("sparse creation: {error:?}")))?;
-        let lu = sparse.sp_lu().map_err(|error| {
-            SimError::new(ErrorCode::SingularMatrix, format!("sparse LU: {error:?}"))
-        })?;
-        let solution = lu.solve(faer::Mat::from_fn(n, 1, |row, _| rhs[row]));
-        let values: Vec<_> = (0..n).map(|row| solution[(row, 0)]).collect();
-        if values.iter().any(|value| !value.is_finite()) {
-            return Err(SimError::new(
-                ErrorCode::NumericalFailure,
-                "nonfinite sparse solution",
-            ));
-        }
-        Ok(values)
+        solve_real_canonical(system.pattern(),system.values(),rhs)
     }
     fn solve_sparse_complex(
         &self,

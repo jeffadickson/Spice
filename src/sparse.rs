@@ -5,6 +5,26 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+mod accumulator_contracts {
+    use super::*;
+    #[test]
+    fn known_zero_stamps_do_not_allocate_tree_slots_or_change_reductions() {
+        let mut accumulator=SparseAccumulator::new(3).unwrap();
+        for _ in 0..1000 {accumulator.add(1,2,0.);accumulator.add(2,1,-0.);}
+        assert!(accumulator.entries.is_empty(),"known zeros need no structural slot; to_csc already drops them");
+        let mut reference=Matrix::zeros(3).unwrap();
+        for (r,c,v) in [(0,0,1e16),(0,0,1.),(0,0,-1e16),(0,0,-0.),
+            (1,2,f64::from_bits(1)),(1,2,0.),(2,2,1.)] {
+            accumulator.add(r,c,v);reference.add(r,c,v);
+        }
+        let actual=accumulator.to_csc().unwrap();let expected=CscMatrix::from_dense(&reference).unwrap();
+        assert_eq!(actual.pattern(),expected.pattern());
+        assert_eq!(actual.values().iter().map(|v|v.to_bits()).collect::<Vec<_>>(),expected.values().iter().map(|v|v.to_bits()).collect::<Vec<_>>());
+        accumulator.add(1,1,f64::NAN);assert!(accumulator.to_csc().is_err());
+    }
+}
+
 /// Compiler-owned deterministic sparse stamp accumulator.
 /// Duplicate device stamps are summed before a canonical CSC plan is published.
 #[derive(Debug)]
@@ -24,6 +44,10 @@ impl SparseAccumulator {
         })
     }
     pub(crate) fn add(&mut self, row: usize, column: usize, value: f64) {
+        // Canonical publication already drops exact zero entries. Avoid tree
+        // lookups for dense local model Jacobians' known zeros, without a
+        // magnitude threshold or reordering any nonzero duplicate additions.
+        if value == 0. { return; }
         *self.entries.entry((row, column)).or_insert(0.) += value;
     }
     pub(crate) fn to_csc(&self) -> SimResult<CscMatrix> {
