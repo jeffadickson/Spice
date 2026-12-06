@@ -89,6 +89,7 @@ public sealed class SimulationClient
 {
     private readonly string executable;
     private readonly Func<ProcessStartInfo,Process?> startProcess;
+    private readonly int maximumResponseBytes;
     // Reuse main's strict decoder configuration. Emitting a UTF-8 preamble is
     // an encoder setting and must not produce an equivalent decoder mutant.
     private static readonly System.Text.Encoding StrictUtf8=System.Text.Encoding.GetEncoding(
@@ -96,10 +97,17 @@ public sealed class SimulationClient
         System.Text.DecoderFallback.ExceptionFallback);
     /// <summary>Creates the one-shot transport using the operating-system process launcher.</summary>
     public SimulationClient(string executable):this(executable,Process.Start) { }
+    /// <summary>Creates a transport with an explicit stdout byte allowance (1..256 MiB).
+    /// Diagnostics retain their independent 32 MiB bound. This changes no solver
+    /// settings, numerical acceptance criteria or cancellation deadlines.</summary>
+    public SimulationClient(string executable,int maximumResponseBytes):this(executable,Process.Start,maximumResponseBytes) { }
     // Test the nullable launcher contract without requiring a platform-specific
     // shell association or replacing process ownership/cleanup in production.
-    internal SimulationClient(string executable,Func<ProcessStartInfo,Process?> startProcess)
-    { this.executable=executable;this.startProcess=startProcess; }
+    internal SimulationClient(string executable,Func<ProcessStartInfo,Process?> startProcess,int maximumResponseBytes=32*1024*1024)
+    {
+        if(maximumResponseBytes is <1 or >256*1024*1024)throw new ArgumentOutOfRangeException(nameof(maximumResponseBytes));
+        this.executable=executable;this.startProcess=startProcess;this.maximumResponseBytes=maximumResponseBytes;
+    }
     /// <summary>Typed authoring path shared by C# and F#; Rust still validates semantics.</summary>
     public Task<SimulationResponse> RunAsync(SimulationRequest request, CancellationToken cancellation = default) =>
         RunJsonAsync(JsonSerializer.Serialize(request, WireContext.Default.SimulationRequest), cancellation);
@@ -112,7 +120,7 @@ public sealed class SimulationClient
         using var process = startProcess(CreateStartInfo(executable)) ?? throw new IOException("Could not start simulator.");
         try
         {
-            var output = ReadBoundedAsync(process.StandardOutput.BaseStream, cancellation);
+            var output = ReadBoundedAsync(process.StandardOutput.BaseStream, cancellation,maximumResponseBytes);
             var errors = ReadBoundedAsync(process.StandardError.BaseStream, cancellation);
             await process.StandardInput.WriteAsync(requestJson.AsMemory(), cancellation);
             process.StandardInput.Close();
@@ -186,18 +194,18 @@ public sealed class SimulationClient
         }
     }
 
-    internal static async Task<string> ReadBoundedAsync(Stream stream, CancellationToken cancellation)
+    internal static async Task<string> ReadBoundedAsync(Stream stream, CancellationToken cancellation,int maximumBytes=32*1024*1024)
     {
         // Count wire bytes, not UTF-16 characters: multibyte text must obey
-        // the same 32 MiB bound. Decode only after the bounded stream ends.
+        // the selected bound. Decode only after the bounded stream ends.
         using var bytes = new MemoryStream();
         var buffer = new byte[8192];
         int read;
         while ((read = await stream.ReadAsync(buffer.AsMemory(), cancellation)) != 0)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (bytes.Length + read > 32 * 1024 * 1024)
-                throw new InvalidDataException("Native output exceeded 32 MiB.");
+            if (bytes.Length + read > maximumBytes)
+                throw new InvalidDataException($"Native output exceeded {maximumBytes/(1024*1024)} MiB ({maximumBytes} bytes).");
             bytes.Write(buffer, 0, read);
         }
         try { return StrictUtf8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length); }

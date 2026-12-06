@@ -54,7 +54,11 @@ public static class RequestedCorpus
   report.SourceCommit=(await Child("git",["-c","safe.directory="+root,"-C",root,"rev-parse","HEAD"],output,null,"source-git")).Output.Trim();
   report.CorpusCommit=(await Child("git",["-c","safe.directory="+corpus,"-C",corpus,"rev-parse","HEAD"],output,null,"corpus-git")).Output.Trim();
   var version=await Child(ngspice,["-n","--version"],output,null,"native-version");report.NativeVersion=version.Output+version.Error;
-  var exclusions=Exclusions(root);var watch=Stopwatch.StartNew();report.ProgressClock=watch;var client=new SimulationClient(engine);var limits=new ParserLimits(4_194_304,2_000_000);WriteProgress(report,output);
+  // Full internal-state evidence on the 982-unknown adder exceeds the normal
+  // client's 32 MiB response allowance. Preserve every signal and comparison;
+  // this qualification-only policy is recorded separately from numerical limits.
+  report.MaximumResponseBytes=128*1024*1024;
+  var exclusions=Exclusions(root);var watch=Stopwatch.StartNew();report.ProgressClock=watch;var client=new SimulationClient(engine,report.MaximumResponseBytes);var limits=new ParserLimits(4_194_304,2_000_000);WriteProgress(report,output);
   for(var index=0;index<rows.Count;index++){
    var row=rows[index];if(watch.Elapsed.TotalSeconds>=seconds){row.Status="unattempted_budget";continue;}
    var folder=Path.Combine(output,"cases",index.ToString("D4",CultureInfo.InvariantCulture));Directory.CreateDirectory(folder);
@@ -372,6 +376,7 @@ public static class RequestedCorpus
   public string? SourceInventoryError{get;set;}
   public int MaxPoints{get;set;}=10000;
   public string OutputPolicy{get;set;}="ordinary";
+  public int MaximumResponseBytes{get;set;}
   public string Backend{get;set;}="lu";public string State{get;set;}="";public DateTimeOffset StartedUtc{get;set;}public DateTimeOffset UpdatedUtc{get;set;}public string SourceCommit{get;set;}="";public string CorpusCommit{get;set;}="";public string InventorySha256{get;set;}="";public string NativeVersion{get;set;}="";public Dictionary<string,string> SourceHashes{get;set;}=[];public bool? ProvenanceValid{get;set;}public string[] ChangedPaths{get;set;}=[];public double ElapsedSeconds{get;set;}public int AdmissionSeconds{get;set;}public StageCount[] Stages{get;set;}=[];public List<CorpusRow> Rows{get;set;}=[];public string Scope{get;set;}="Individual ordinary requested analyses; not input-control-program parity. No hardcoded selected OP counts as requested execution. Full mapped root voltage and supported branch-current grids; transient native accepted coordinates with bracketed engine interpolation (v2), retained raw trajectories and no extrapolation; finite-coordinate conformance only.";
  }
 }

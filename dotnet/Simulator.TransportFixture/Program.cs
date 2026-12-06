@@ -28,6 +28,15 @@ if (root.TryGetProperty("inspect_console", out _) && OperatingSystem.IsWindows()
     }));
     return 0;
 }
+if (root.TryGetProperty("padding_blocks", out var padding))
+{
+    // Valid JSON whitespace challenges response budgets without an unrelated
+    // malformed-envelope failure masking successful large-stream admission.
+    var count=padding.GetInt32();
+    if(count is <0 or >4097)throw new InvalidDataException("fixture padding bound");
+    var block=new string(' ',8192);
+    for(var i=0;i<count;i++)await Console.Out.WriteAsync(block);
+}
 if (root.TryGetProperty("flood", out var flood))
 {
     var stream = flood.GetString()!;

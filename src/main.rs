@@ -4,11 +4,40 @@ use circuit_simulator::{
 };
 use std::io::{self, Read, Write};
 fn write_json(value: &impl serde::Serialize) -> Result<(), SimError> {
-    let mut out = io::stdout().lock();
+    write_json_to(value, io::stdout().lock())
+}
+fn write_json_to(value: &impl serde::Serialize, out:impl Write) -> Result<(), SimError> {
+    // serde emits small tokens. Coalesce pipe writes with fixed scratch rather
+    // than materializing a second complete (potentially large) result string.
+    let mut out=io::BufWriter::with_capacity(64*1024,out);
     serde_json::to_writer(&mut out, value)
         .map_err(|e| SimError::new(ErrorCode::IoError, e.to_string()))?;
-    out.write_all(b"\n")
+    out.write_all(b"\n").and_then(|_|out.flush())
         .map_err(|e| SimError::new(ErrorCode::IoError, e.to_string()))
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+    #[derive(Default)]
+    struct Sink { bytes:Vec<u8>, writes:usize, fail_flush:bool }
+    impl Write for Sink {
+        fn write(&mut self, bytes:&[u8])->io::Result<usize>{self.writes+=1;self.bytes.extend_from_slice(bytes);Ok(bytes.len())}
+        fn flush(&mut self)->io::Result<()>{if self.fail_flush{Err(io::Error::other("flush witness"))}else{Ok(())}}
+    }
+    #[test]
+    fn protocol_bytes_are_identical_and_large_results_use_bounded_buffering() {
+        let value=serde_json::json!({"values":vec![0.125;100_000]});
+        let mut sink=Sink::default();write_json_to(&value,&mut sink).unwrap();
+        let mut expected=serde_json::to_vec(&value).unwrap();expected.push(b'\n');
+        assert_eq!(sink.bytes,expected);
+        assert!(sink.writes<64,"avoid one OS pipe write per JSON token: {}",sink.writes);
+    }
+    #[test]
+    fn protocol_flush_failure_is_an_explicit_io_error() {
+        let mut sink=Sink{fail_flush:true,..Default::default()};
+        assert!(write_json_to(&serde_json::json!({"complete":true}),&mut sink).is_err());
+    }
 }
 fn execute() -> Result<(), SimError> {
     let args: Vec<_> = std::env::args().skip(1).collect();

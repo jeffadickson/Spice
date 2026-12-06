@@ -1,0 +1,39 @@
+[DOCUMENT]
+TITLE: Bounded complete large-result transport
+
+[REQUIREMENT]
+UID: TRANSPORT-BUFFERED-JSON-001
+STATUS: Draft
+TITLE: Fixed-scratch protocol output preserves bytes and errors
+STATEMENT: >>>
+The one-shot CLI shall coalesce serialized JSON writes using bounded fixed
+scratch rather than building a second complete result string. Serialized bytes
+and the terminal newline shall be unchanged. Explicit flush failures shall be
+reported as I/O failures rather than a successful transport completion.
+<<<
+COMMENT: >>>
+Verification: main.rs wire_tests compares600kB-class serialization byte for byte,
+limits underlying write calls, and injects a flush failure. This is transport
+behavior, not numerical correctness or an atomic-pipe guarantee.
+<<<
+
+[REQUIREMENT]
+UID: TRANSPORT-RESPONSE-BUDGET-001
+STATUS: Draft
+TITLE: Explicit response allowance separate from numerical acceptance
+STATEMENT: >>>
+The .NET one-shot client shall retain its32MiB default stdout and diagnostic
+allowances. A caller may explicitly choose a stdout byte allowance from1byte
+through256MiB. Validate that allowance before process launch. Count wire bytes,
+retain strict UTF-8 decoding, cancellation and full-tree cleanup, and preserve
+the independent diagnostic bound. The requested-corpus coordinator shall record
+its128MiB qualification-only response allowance without changing numerical
+tolerances, operation deadlines, signal maps or requested analyses.
+<<<
+COMMENT: >>>
+Inferred from the original982-unknown adder's full-state response exceeding32MiB.
+Verification: ResponseBudgetTests boundary and multibyte exact/next-byte cases;
+existing TransportContracts malformed envelopes, byte floods, cancellation and
+descendant cleanup; original-deck replay independently qualifies execution and
+agreement. A transport failure is unavailable evidence, never numerical success.
+<<<
