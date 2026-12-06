@@ -1,0 +1,43 @@
+[DOCUMENT]
+TITLE: Indexed independent reconstruction
+
+[REQUIREMENT]
+UID: AUDIT-INDEXED-001
+STATUS: Draft
+TITLE: Indexed reduction preserves all worst-case evidence
+STATEMENT: >>>
+Transient and AC audit reduction may index check identifiers, but shall retain
+first-seen order, failed-over-unavailable-over-passed precedence, the strongest
+normalized failed discrepancy and the first witness on equal severity. Missing
+metrics on failed checks shall not become passing evidence. Index ownership
+shall prevent mutation of the underlying check sequence while offsets are live.
+<<<
+COMMENT: >>>
+Inferred performance requirement. Verification: audit::indexed_report_contracts
+compares explicit status/nonfinite cases and64 seeded randomized batches against
+the retained public merge_worst reference. tests/audit_refinement_contracts.rs
+separately checks independent rational evidence semantics. Merge microbenchmarks
+are not whole-deck performance qualification.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: AUDIT-WORST-EVIDENCE-001
+
+[REQUIREMENT]
+UID: AUDIT-BRANCH-LOOKUP-001
+STATUS: Draft
+TITLE: Reconstruct currents with request-local branch offsets
+STATEMENT: >>>
+Independent electrical current reconstruction may build one borrowed branch
+lookup per invocation. Offsets shall follow declared MNA branch order, preserve
+controlled-source polarity and gain, and reject missing branches or incomplete
+or nonfinite states explicitly. No lookup shall outlive its circuit and state.
+<<<
+COMMENT: >>>
+Verification: audit_topology.rs declaration-order and F/H/E/L reconstruction
+fixture, absent-branch, truncated-state and NaN negatives; public audit and
+original-deck comparisons remain separate qualification gates.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: AUDIT-CONFIGURED-INTERVAL-001

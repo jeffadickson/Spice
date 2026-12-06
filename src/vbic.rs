@@ -96,6 +96,18 @@ mod dynamic_memo_contracts {
             .chain(&trial.charges).chain(&trial.capacitance).map(|v|v.to_bits()).collect::<Vec<_>>();
         let first=model.evaluate_dynamic(&nodes,&bias).unwrap();
         assert_eq!(bits(&first),bits(&reference.evaluate_dynamic(&bias).unwrap()));
+        let circuit=crate::circuit::Circuit {
+            nodes:(0..=nodes.len()).map(|i|if i==0{"0".into()}else{format!("v{i}")}).collect(),
+            elements:vec![crate::circuit::Element::Vbic{id:"q".into(),p:nodes[0],base:nodes[1],n:nodes[2],
+                substrate:nodes[3],internal_nodes:nodes[4..].to_vec(),model:model.clone()}],
+        };
+        let audit_options=crate::audit::AuditOptions::default();
+        // Arbitrary finite states may fail KCL; the invariant is that corrupting
+        // solver memo data cannot change any independently recomputed audit.
+        let before_be=crate::audit::backward_euler_step(&circuit,&bias,&bias,1e-9,audit_options).unwrap();
+        let ac=crate::ac::AcSample{frequency_hz:1e6,values:(0..nodes.len()).map(|i|
+            crate::ac::ComplexValue{real:(i+1) as f64/100.,imag:-((i+1) as f64)/200.}).collect()};
+        let before_ac=crate::audit::ac_at_bias(&circuit,&ac,&[],audit_options,Some(&bias)).unwrap();
         // Deliberately corrupt only the optimization entry. The audit path must
         // recompute the native law rather than agreeing with this cached fault.
         {
@@ -103,10 +115,16 @@ mod dynamic_memo_contracts {
             let mut slots=prepared.dynamic.slots.lock().unwrap();
             let mut poisoned=(*first).clone();
             poisoned.currents[0]+=1.;
+            poisoned.jacobian[0]+=1.;
+            poisoned.capacitance[0]+=1.;
             slots[0].as_mut().unwrap().value=Arc::new(poisoned);
         }
         assert_ne!(bits(&model.evaluate_dynamic(&nodes,&bias).unwrap()),bits(&first));
         assert_eq!(bits(&model.evaluate_dynamic_reference(&nodes,&bias).unwrap()),bits(&first));
+        let after_be=crate::audit::backward_euler_step(&circuit,&bias,&bias,1e-9,audit_options).unwrap();
+        let after_ac=crate::audit::ac_at_bias(&circuit,&ac,&[],audit_options,Some(&bias)).unwrap();
+        assert_eq!(serde_json::to_value(before_be).unwrap(),serde_json::to_value(after_be).unwrap());
+        assert_eq!(serde_json::to_value(before_ac).unwrap(),serde_json::to_value(after_ac).unwrap());
         model.prepared().unwrap().dynamic.clear();
         let first=model.evaluate_dynamic(&nodes,&bias).unwrap();
         assert!(Arc::ptr_eq(&first,&model.clone().evaluate_dynamic(&nodes,&bias).unwrap()));
@@ -173,7 +191,16 @@ impl Model {
         self.require_charge()?;
         let bias:Vec<_>=nodes.iter().map(|node|node.unknown().map_or(0.,|i|state[i])).collect();
         let prepared=self.prepared()?;
-        prepared.dynamic.evaluate(&bias,||prepared.model.evaluate_dynamic(&bias).map_err(error))
+        prepared.dynamic.evaluate(&bias,||{
+            let started=tracing::enabled!(target:"circuit_simulator::profile",tracing::Level::DEBUG)
+                .then(std::time::Instant::now);
+            let result=prepared.model.evaluate_dynamic(&bias).map_err(error);
+            if let Some(started)=started {
+                tracing::debug!(target:"circuit_simulator::profile",stage="vbic_native_fixed_bias",
+                    elapsed_us=started.elapsed().as_secs_f64()*1e6,success=result.is_ok());
+            }
+            result
+        })
     }
     /// Recompute the model law without consulting or populating the optimization
     /// memo. Audits must not echo a corrupted cached solver result.

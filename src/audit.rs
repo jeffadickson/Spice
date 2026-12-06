@@ -9,6 +9,8 @@ mod ac_checks;
 mod configured_checks;
 #[path = "audit_precision.rs"]
 mod precision;
+#[path = "audit_topology.rs"]
+mod topology;
 pub use ac_checks::ac;
 pub(crate) use ac_checks::ac_at_bias;
 pub use configured_checks::configured_step;
@@ -112,6 +114,38 @@ impl AuditOptions {
 pub struct AuditReport {
     pub checks: Vec<Check>,
 }
+/// Bulk audit reduction with first-seen wire order and a private ID index.
+/// The vector cannot be edited while its index is live. No history point or
+/// check is skipped; availability, failure severity and tie rules are retained.
+pub(crate) struct AuditAccumulator {
+    checks:Vec<Check>,
+    positions:std::collections::HashMap<String,usize>,
+}
+impl AuditAccumulator {
+    pub(crate) fn new()->Self{Self{checks:Vec::new(),positions:std::collections::HashMap::new()}}
+    pub(crate) fn merge_worst(&mut self,other:AuditReport) {
+        fn priority(status:CheckStatus)->u8 {
+            match status{CheckStatus::Passed=>0,CheckStatus::NotChecked=>1,CheckStatus::Failed=>2}
+        }
+        fn severity(check:&Check)->f64 {
+            if check.status==CheckStatus::Failed && (check.discrepancy.is_none()||check.tolerance.is_none()){return f64::INFINITY;}
+            match (check.discrepancy,check.tolerance){(Some(d),Some(t))=>d.abs()/t.max(f64::MIN_POSITIVE),_=>-1.}
+        }
+        for check in other.checks {
+            if let Some(&index)=self.positions.get(&check.id) {
+                let existing=&mut self.checks[index];
+                if priority(check.status)>priority(existing.status)
+                    || (priority(check.status)==priority(existing.status)&&severity(&check)>severity(existing)) {
+                    *existing=check;
+                }
+            }else{
+                self.positions.insert(check.id.clone(),self.checks.len());
+                self.checks.push(check);
+            }
+        }
+    }
+    pub(crate) fn finish(self)->AuditReport{AuditReport{checks:self.checks}}
+}
 impl AuditReport {
     /// Unavailable checks do not constitute a failure or establish a pass.
     pub fn has_failures(&self) -> bool {
@@ -160,6 +194,7 @@ fn branch_current(circuit: &Circuit, state: &[f64], id: &str) -> SimResult<f64> 
 }
 /// Element equations reconstructed directly, including p-to-n source polarity.
 fn dc_currents(circuit: &Circuit, state: &[f64]) -> SimResult<Vec<f64>> {
+    let branches = topology::BranchLookup::new(circuit, state)?;
     circuit
         .elements
         .iter()
@@ -237,13 +272,13 @@ fn dc_currents(circuit: &Circuit, state: &[f64]) -> SimResult<Vec<f64>> {
                 } => siemens * (voltage(state, *cp) - voltage(state, *cn)),
                 Element::Cccs {
                     control_id, gain, ..
-                } => gain * branch_current(circuit, state, control_id)?,
+                } => gain * branches.get(control_id)?,
                 // Independent physical reconstruction, not the production
                 // contribution evaluator or its compiled derivative columns.
                 Element::VoltageScaledCccs {cp,cn,control_id,gain,voltage_coefficient,factor_offset,..} =>
-                    gain*branch_current(circuit,state,control_id)?*
+                    gain*branches.get(control_id)?*
                         (factor_offset+voltage_coefficient*(voltage(state,*cp)-voltage(state,*cn))),
-                _ => branch_current(circuit, state, e.id())?,
+                _ => branches.get(e.id())?,
             };
             if !current.is_finite() {
                 return Err(SimError::new(
@@ -288,6 +323,12 @@ fn kcl_checks_with_native_rule(
     gmin: Option<f64>, charge_history: Option<(&[f64],f64)>,
     line_currents: Option<&[(String,[f64;2])]>, native_rule: NativeChargeRule,
 ) -> SimResult<Vec<Check>> {
+    // Topology is constant across these node checks. Reconstruct role membership
+    // once, rather than scanning/allocating every native device for every node.
+    // This is derived from element metadata, not assembled solver matrices.
+    let auxiliary:std::collections::BTreeSet<_>=circuit.elements.iter()
+        .filter_map(Element::native_vbic)
+        .flat_map(|(nodes,model)|model.auxiliary_nodes(&nodes)).collect();
     let mut sums = vec![0.; circuit.nodes.len()];
     let mut scales = sums.clone();
     for (element, current) in circuit.elements.iter().zip(currents) {
@@ -386,7 +427,7 @@ fn kcl_checks_with_native_rule(
     }
     // Include the reference node: its balance is useful even though MNA omits its row.
     for node in 1..circuit.nodes.len() {
-        if circuit.is_auxiliary(crate::ids::NodeId(node)){continue;}
+        if auxiliary.contains(&crate::ids::NodeId(node)){continue;}
         let shunt = gmin.unwrap_or(0.) * state[node - 1];
         sums[node] += shunt;
         sums[0] -= shunt;
@@ -398,10 +439,10 @@ fn kcl_checks_with_native_rule(
         .enumerate()
         .map(|(i, value)| {
             Check::measured(
-                if circuit.is_auxiliary(crate::ids::NodeId(i)){format!("device_state:{}",circuit.nodes[i])}else{format!("kcl:{}", circuit.nodes[i])},
+                if auxiliary.contains(&crate::ids::NodeId(i)){format!("device_state:{}",circuit.nodes[i])}else{format!("kcl:{}", circuit.nodes[i])},
                 *value,
                 options.current_absolute_a + options.relative * scales[i],
-                if circuit.is_auxiliary(crate::ids::NodeId(i)){"1"}else{"A"},
+                if auxiliary.contains(&crate::ids::NodeId(i)){"1"}else{"A"},
             )
         })
         .collect())
@@ -748,6 +789,78 @@ impl AuditReport {
             } else {
                 self.checks.push(check);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod indexed_report_contracts {
+    use super::*;
+    fn report(checks:Vec<Check>)->AuditReport{AuditReport{checks}}
+    #[test]
+    fn indexed_merging_retains_first_order_unavailable_claims_and_strongest_failure() {
+        let mut accumulator=AuditAccumulator::new();
+        accumulator.merge_worst(report(vec![Check::measured("a",0.1,1.,"A"),Check::not_checked("b","V","first unavailable")]));
+        accumulator.merge_worst(report(vec![Check::not_checked("a","A","unavailable beats passing"),Check::measured("b",2.,1.,"V"),Check::measured("c",0.,1.,"A")]));
+        accumulator.merge_worst(report(vec![Check::measured("a",0.,1.,"A"),Check::measured("b",f64::NAN,1.,"V")]));
+        let result=accumulator.finish();
+        assert_eq!(result.checks.iter().map(|c|c.id.as_str()).collect::<Vec<_>>(),["a","b","c"]);
+        assert_eq!(result.checks[0].status,CheckStatus::NotChecked);
+        assert_eq!(result.checks[0].reason.as_deref(),Some("unavailable beats passing"));
+        assert_eq!(result.checks[1].status,CheckStatus::Failed);
+        assert_eq!(result.checks[1].discrepancy,None);
+        assert_eq!(result.checks[2].status,CheckStatus::Passed);
+    }
+    #[test]
+    fn severity_uses_error_divided_by_tolerance_and_preserves_partial_unavailable_metrics() {
+        let mut indexed=AuditAccumulator::new();
+        indexed.merge_worst(report(vec![Check::measured("scaled",100.,10.,"A")]));
+        // Forty tolerances is worse than ten, despite a smaller raw error.
+        indexed.merge_worst(report(vec![Check::measured("scaled",-4.,0.1,"A")]));
+        indexed.merge_worst(report(vec![Check::not_checked("partial","A","no metrics")]));
+        let mut partial=Check::not_checked("partial","A","known partial metric; required scope unavailable");
+        partial.discrepancy=Some(0.);partial.tolerance=Some(1.);
+        indexed.merge_worst(report(vec![partial]));
+        let result=indexed.finish();
+        assert_eq!(result.checks[0].discrepancy,Some(-4.));
+        assert_eq!(result.checks[1].discrepancy,Some(0.));
+        assert_eq!(result.checks[1].status,CheckStatus::NotChecked);
+    }
+    proptest::proptest! {
+        #![proptest_config(proptest::test_runner::Config {cases:64,failure_persistence:None,..Default::default()})]
+        #[test]
+        fn arbitrary_batches_and_duplicate_ids_match_the_retained_reference(
+            events in proptest::collection::vec((0_u8..32,0_u8..3,0_u16..100,1_u16..100,proptest::bool::ANY),0..200)
+        ) {
+            let mut reference=report(Vec::new());let mut indexed=AuditAccumulator::new();
+            for (batch,chunk) in events.chunks(17).enumerate() {
+                let checks:Vec<_>=chunk.iter().map(|(id,kind,magnitude,scale,negative)|{
+                    let id=format!("check/{id}");
+                    let tolerance=*scale as f64/10.;let sign=if *negative{-1.}else{1.};
+                    let mut check=match kind {
+                        0=>Check::measured(id,sign*tolerance*(*magnitude as f64)/100.,tolerance,"A"),
+                        1=>Check::not_checked(id,"A","unavailable"),
+                        _=>Check::measured(id,sign*tolerance*(2.+(*magnitude as f64)),tolerance,"A")
+                    };
+                    check.reason=Some(format!("first equal severity must retain batch{batch}"));check
+                }).collect();
+                reference.merge_worst(report(checks.clone()));indexed.merge_worst(report(checks));
+            }
+            proptest::prop_assert_eq!(serde_json::to_value(reference).unwrap(),serde_json::to_value(indexed.finish()).unwrap());
+        }
+    }
+    #[test]
+    #[ignore="manual merge-only benchmark; normal-entry timings qualify practical benefit"]
+    fn representative_large_report_merge_timings() {
+        let inputs:Vec<_>=(0..8).map(|step|report((0..2048).map(|i|Check::measured(format!("check/{i:08}"),2.+step as f64,1.,"A")).collect())).collect();
+        for repeat in 0..3 {
+            let old_inputs=inputs.clone();let new_inputs=inputs.clone();
+            let mut old=report(Vec::new());let clock=std::time::Instant::now();
+            for input in old_inputs{old.merge_worst(input);}let old_ms=clock.elapsed().as_secs_f64()*1000.;
+            let mut indexed=AuditAccumulator::new();let clock=std::time::Instant::now();
+            for input in new_inputs{indexed.merge_worst(input);}let new_ms=clock.elapsed().as_secs_f64()*1000.;
+            assert_eq!(serde_json::to_value(old).unwrap(),serde_json::to_value(indexed.finish()).unwrap());
+            eprintln!("AUDIT_INDEX_BENCH repeat={repeat} ids=2048 batches=8 reference_ms={old_ms} indexed_ms={new_ms}");
         }
     }
 }

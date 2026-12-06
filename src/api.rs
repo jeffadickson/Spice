@@ -177,6 +177,8 @@ pub fn run_with_registry(
     let mut line_history=None; let mut midpoint_history = Vec::new();
     let mut newton = None;
     let mut noise = None;
+    let execution_started=tracing::enabled!(target:"circuit_simulator::profile::api",tracing::Level::DEBUG)
+        .then(std::time::Instant::now);
     let mut samples = match &request.analysis {
         Analysis::OperatingPoint => {
             let (values, report) = operating_point_detailed(&plan, solver)?;
@@ -234,6 +236,15 @@ pub fn run_with_registry(
         }
         _ => (Vec::new(), None),
     };
+    if let Some(started)=execution_started {
+        tracing::debug!(target:"circuit_simulator::profile::api",stage="simulation_complete",
+            elapsed_seconds=started.elapsed().as_secs_f64(),samples=samples.len(),ac_samples=ac_samples.len());
+    }
+    let audit_started=execution_started.map(|_|std::time::Instant::now());
+    // These retained electrical states coexist with both independent native
+    // history owners throughout auditing. Charge their payload on every growth.
+    let retained_audit_scalars=samples.len().saturating_add(midpoint_history.iter().flatten().count())
+        .saturating_mul(plan.unknown_count());
     // Audit raw MNA states before adding derived public signals. This layer uses
     // element equations, not the matrices whose assembly it is checking.
     let options = crate::audit::AuditOptions::default();
@@ -245,7 +256,7 @@ pub fn run_with_registry(
             newton.as_ref().and_then(|r| r.gmin_siemens),
         )?,
         Analysis::Transient { .. } => {
-            let mut report = crate::audit::AuditReport { checks: Vec::new() };
+            let mut report = crate::audit::AuditAccumulator::new();
             let mut previous = vec![0.; plan.unknown_count()];
             let mut time = 0.;
             for sample in &samples {
@@ -267,10 +278,10 @@ pub fn run_with_registry(
                 previous.clone_from(&sample.values);
                 time = sample.time_s;
             }
-            report
+            report.finish()
         }
         Analysis::Ac { source_phasors, .. } => {
-            let mut report = crate::audit::AuditReport { checks: Vec::new() };
+            let mut report = crate::audit::AuditAccumulator::new();
             for sample in &ac_samples {
                 let mut point =
                     crate::audit::ac_at_bias(&request.circuit, sample, source_phasors, options,ac_bias.as_deref())?;
@@ -283,10 +294,10 @@ pub fn run_with_registry(
                 }
                 report.merge_worst(point);
             }
-            report
+            report.finish()
         }
         Analysis::TransientConfigured { options: config } => {
-            let mut report = crate::audit::AuditReport { checks: Vec::new() };
+            let mut report = crate::audit::AuditAccumulator::new();
             for (index,pair) in samples.windows(2).enumerate() {
                 let midpoint = midpoint_history.get(index).and_then(Option::as_ref);
                 let intervals: Vec<_> = if let Some(mid) = midpoint {
@@ -299,7 +310,7 @@ pub fn run_with_registry(
                     r.backward_euler_restarts.binary_search_by(|t|t.total_cmp(&after.time_s)).is_ok()) {
                     actual_config.method = crate::configured::Method::BackwardEuler;
                 }
-                let mut step=if let Some(history)=&line_history {let currents=history.kcl_currents(before.time_s,after.time_s,actual_config.method)?;let mut checks=crate::audit::configured_step_with_lines(&request.circuit,before,after,&actual_config,options,Some(&currents))?;checks.checks.extend(history.audit(after.time_s,options)?);checks} else {crate::audit::configured_step(&request.circuit,before,after,&actual_config,options)?};
+                let mut step=if let Some(history)=&line_history {let currents=history.kcl_currents(before.time_s,after.time_s,actual_config.method)?;let mut checks=crate::audit::configured_step_with_lines(&request.circuit,before,after,&actual_config,options,Some(&currents))?;checks.checks.extend(history.audit(after.time_s,options)?);history.ensure_budget(retained_audit_scalars)?;checks} else {crate::audit::configured_step(&request.circuit,before,after,&actual_config,options)?};
                 for check in &mut step.checks {
                     check.reason = Some(format!(
                         "{}; accepted time_s={}",
@@ -313,9 +324,16 @@ pub fn run_with_registry(
                 report.merge_worst(step);
                 }
             }
-            report
+            report.finish()
         }
     };
+    if let Some(history)=&line_history {
+        history.ensure_budget(retained_audit_scalars)?;
+    }
+    if let Some(started)=audit_started {
+        tracing::debug!(target:"circuit_simulator::profile::api",stage="audit_complete",
+            elapsed_seconds=started.elapsed().as_secs_f64());
+    }
     consistency.checks.push(crate::audit::Check::not_checked("global_accuracy", "", "physical consistency does not bound global error; refinement and independent reference evidence are required"));
     if let Some(check) = consistency
         .checks

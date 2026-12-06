@@ -23,16 +23,76 @@ model-law proof. Implementation: src/ltra_history.rs and src/vbic.rs.
 [REQUIREMENT]
 UID: MODEL-MEMO-AUDIT-001
 STATUS: Draft
-TITLE: Recompute audit model laws without optimization memo reuse
+TITLE: Isolate audit model-law evaluation from solver memo state
 STATEMENT: >>>
-Model-law consistency audits shall bypass solver evaluation memos. A deliberately
+Model-law consistency audits shall bypass solver evaluation memos. LTRA may use
+exact native prefix reuse only in a separately constructed audit context that
+never observes rejected solver prefixes or solver candidate memo entries. Both
+owners shall remain inside the unchanged history payload budget. VBIC shall
+recompute fixed-bias reference results without its solver function-result memo.
+A deliberately
 corrupted cached result shall not be returned by the reference evaluation path.
 This separation shall not be described as an independent physical model: the
 reference path still uses the same native constitutive implementation.
 <<<
 COMMENT: >>>
 Verification: native VBIC cached-current corruption and uncached reference test;
-LTRA direct-reference comparisons and dynamic/AC wrong-sign audit regressions.
+LTRA separate-owner routing/allocation tests, native cached-versus-stateless
+bit comparisons and dynamic/AC wrong-sign audit regressions. Runtime prefix
+reuse shares the qualified constitutive/cache algorithm, not solver-owned state;
+it is not an independent physical implementation.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: MODEL-EXACT-MEMO-001
+
+[REQUIREMENT]
+UID: MODEL-LINE-RECORDS-001
+STATUS: Draft
+TITLE: Exact accepted native records with atomic publication
+STATEMENT: >>>
+Line owners may retain native-layout accepted samples to avoid reconstructing
+every prefix. Samples shall exactly match accepted frame times and all six
+terminal quantities. Validate the complete midpoint and endpoint before either
+representation changes. Private prefixes shall remain private. Independent
+audits shall use only the proper accepted prefix in their separate native owner.
+Account actual retained sample capacities and simultaneous scratch, both native
+owners, electrical samples and private midpoints inside the unchanged history
+payload bound. Enforce the combined bound after each audit growth operation.
+<<<
+COMMENT: >>>
+Verification: native_memo_revision_and_private_prefixes_match_stateless_full_history
+checks bitwise companions, invalid-endpoint atomicity, midpoint publication and
+both accepted representations. No history pruning or process memory cap is
+introduced; this is the existing model payload contract.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: MODEL-MEMO-AUDIT-001
+
+[REQUIREMENT]
+UID: MODEL-LINE-ACCEPTED-LOAD-001
+STATUS: Draft
+TITLE: Reuse a trial load only after exact explicit acceptance
+STATEMENT: >>>
+An LTRA context may retain one successful unaccepted loaded trial. It shall not
+publish that trial as accepted history. A later explicitly supplied prefix may
+promote it only when every parent record and the next endpoint time match
+bitwise. Different candidates and unrelated branches shall discard it before
+allocating construction scratch. Accepted-prefix slots remain independently
+owned; no more than three complete native States may coexist. Byte accounting
+shall include the retained candidate, while retained_samples keeps its ABI3
+meaning of records in the two accepted slots. Physical stamps, acceptance
+operations, time-step controls and full-history coefficients shall be unchanged.
+<<<
+COMMENT: >>>
+Inferred optimization of a duplicated LTRAload before LTRAaccept. Pinned upstream
+ltraload.c reads CKTrhsOld only during MODEINITTRAN, when both conventions use
+the same initial vector; later loads use the exact accepted history. Verification:
+cache-proof.c bitwise comparison of all45 output doubles and status against
+stateless replay, explicit promotion witness, rejected/private/changed prefixes,
+physical matched-line sequences and independent allocation identities. Finite
+differential checks are not a formal proof or a ngspice compatibility claim.
 <<<
 RELATIONS:
 - TYPE: Parent

@@ -8,7 +8,7 @@ typedef struct State {
  double old[6],breaks[2],*events; int nevents,ecap,n,capacity;
  double *times; Sample *samples;
 } State;
-typedef struct { Parameters p; Limits limits; State *slot[2]; uint64_t peak_bytes; } Context;
+typedef struct { Parameters p; Limits limits; State *slot[2],*candidate; uint64_t peak_bytes; } Context;
 int CKTsetBreak(CKTcircuit *c,double t){
  if(c->CKTbreakSize==-713){State *s=(State*)c;
   if(s->nevents==s->ecap){if(s->ecap>INT_MAX/2)abort();s->ecap=s->ecap?2*s->ecap:32;s->events=trealloc(s->events,(size_t)s->ecap*sizeof(double));}
@@ -38,7 +38,7 @@ static uint64_t state_bytes(const State *s){if(!s)return 0;
  if(s->events)bytes+=(uint64_t)s->ecap*sizeof(double);
  return bytes;
 }
-static uint64_t retained_bytes(const Context *q){return sizeof(*q)+state_bytes(q->slot[0])+state_bytes(q->slot[1]);}
+static uint64_t retained_bytes(const Context *q){return sizeof(*q)+state_bytes(q->slot[0])+state_bytes(q->slot[1])+state_bytes(q->candidate);}
 /* Extra is an owned temporary not yet stored in either prefix slot. At most
  * three full States are live: two retained plus construction OR candidate. */
 static void observe_peak(Context *q,const State *extra){uint64_t b=retained_bytes(q)+state_bytes(extra);if(b>q->peak_bytes)q->peak_bytes=b;}
@@ -61,28 +61,38 @@ static State *initial(const Parameters *p){State *s=tmalloc(sizeof(*s));
 }
 /* Prefix identity compares all seven binary64 fields. No approximate matching. */
 static int matches(State *s,const Sample *h,int n){return s&&s->n<=n&&!memcmp(s->samples,h,s->n*sizeof(Sample));}
-static int append(State *s,const Sample *h,int n){
+static int append(State *s,const Sample *h,int n,int loaded_first){
  if(n>s->capacity){s->capacity=n+100;s->times=trealloc(s->times,s->capacity*sizeof(double));s->samples=trealloc(s->samples,s->capacity*sizeof(Sample));repoint(s);}
  s->c.CKTtimeListSize=n;
  for(int k=s->n;k<n;k++){
   s->c.CKTtime=h[k].t;s->times[k]=h[k].t;s->c.CKTtimeIndex=k;s->c.CKTmode=k?MODEINITPRED:MODEINITTRAN;memcpy(s->old,h[k].v,sizeof(s->old));
-  if(k){s->c.CKTtimeIndex=k-1;s->c.CKTmode=k==1?MODEINITTRAN:MODEINITPRED;memcpy(s->old,h[0].v,sizeof(s->old));memset(&s->stamp,0,sizeof(s->stamp));int rc=LTRAload((GENmodel*)&s->m,&s->c);if(rc)return rc;s->c.CKTtimeIndex=k;s->c.CKTmode=MODEINITPRED;memcpy(s->old,h[k].v,sizeof(s->old));}
+  if(k){if(!loaded_first){s->c.CKTtimeIndex=k-1;s->c.CKTmode=k==1?MODEINITTRAN:MODEINITPRED;memcpy(s->old,h[0].v,sizeof(s->old));memset(&s->stamp,0,sizeof(s->stamp));int rc=LTRAload((GENmodel*)&s->m,&s->c);if(rc)return rc;}s->c.CKTtimeIndex=k;s->c.CKTmode=MODEINITPRED;memcpy(s->old,h[k].v,sizeof(s->old));}
   int rc=LTRAaccept(&s->c,(GENmodel*)&s->m);if(rc)return rc;s->samples[k]=h[k];s->n=k+1;
+  loaded_first=0;
  }
  return 0;
 }
 __declspec(dllexport) void *spice_ltra_context_create(const Parameters *p){Limits l;if(spice_ltra_limits(p,&l))return NULL;Context *q=tmalloc(sizeof(*q));q->p=*p;q->limits=l;State *s=initial(p);if(!isfinite(s->m.LTRAadmit)||!isfinite(s->m.LTRAattenuation)){destroy(s);free(q);return NULL;}observe_peak(q,s);destroy(s);return q;}
-__declspec(dllexport) void spice_ltra_context_free(void *handle){Context *q=handle;if(!q)return;destroy(q->slot[0]);destroy(q->slot[1]);free(q);}
+__declspec(dllexport) void spice_ltra_context_free(void *handle){Context *q=handle;if(!q)return;destroy(q->slot[0]);destroy(q->slot[1]);destroy(q->candidate);free(q);}
 __declspec(dllexport) int spice_ltra_context_evaluate(void *handle,const Sample *h,int n,double t,Stamp *out){
  Context *q=handle;if(!q||!out||!h||n<1||n>INT_MAX-100||h[0].t!=0||!isfinite(t)||t<=h[n-1].t)return -1;
  for(int k=0;k<n;k++){if(!isfinite(h[k].t)||(k&&h[k].t<=h[k-1].t))return -1;for(int j=0;j<6;j++)if(!isfinite(h[k].v[j]))return -1;}
  if(t-h[n-1].t>q->limits.maximum_step)return -2;for(int k=1;k<n;k++)if(h[k].t-h[k-1].t>q->limits.maximum_step)return -2;
  int best=-1;for(int k=0;k<2;k++)if(matches(q->slot[k],h,n)&&(best<0||q->slot[k]->n>q->slot[best]->n))best=k;
+ /* A successful unaccepted load is never solver history. Promote it only
+  * after the caller supplies precisely its next time and complete parent.
+  * LTRAload reads CKTrhsOld only in MODEINITTRAN; both first loads use h[0].
+  * Later loads depend on accepted history, not the not-yet-solved endpoint.
+  * Remove any unrelated candidate before allocating construction scratch,
+  * retaining the existing maximum of three simultaneous full States. */
+ State *loaded=q->candidate;q->candidate=NULL;
+ int reuse=loaded&&best>=0&&q->slot[best]->n<n&&loaded->n==n-1&&matches(loaded,h,n)&&!memcmp(&loaded->c.CKTtime,&h[n-1].t,sizeof(double));
+ if(!reuse){destroy(loaded);loaded=NULL;}
  State *s;int dest;
  if(best>=0&&q->slot[best]->n==n){s=q->slot[best];}
  else {
-  s=best<0?initial(&q->p):clone(q->slot[best]);dest=best<0?0:1-best;
-  int rc=append(s,h,n);observe_peak(q,s);if(rc){destroy(s);return rc;}destroy(q->slot[dest]);q->slot[dest]=s;
+  s=reuse?loaded:best<0?initial(&q->p):clone(q->slot[best]);dest=best<0?0:1-best;
+  int rc=append(s,h,n,reuse);observe_peak(q,s);if(rc){destroy(s);return rc;}destroy(q->slot[dest]);q->slot[dest]=s;
  }
  State *trial=clone(s);memset(&trial->stamp,0,sizeof(trial->stamp));trial->c.CKTtime=t;trial->c.CKTtimeIndex=n-1;trial->c.CKTmode=n==1?MODEINITTRAN:MODEINITPRED;
  /* Reference always supplies the DC vector to replay loads; its final candidate
@@ -90,12 +100,13 @@ __declspec(dllexport) int spice_ltra_context_evaluate(void *handle,const Sample 
  memcpy(trial->old,h[n-1].v,sizeof(trial->old));int rc=LTRAload((GENmodel*)&trial->m,&trial->c);
  trial->stamp.delay=q->limits.delay;trial->stamp.maximum_step=q->limits.maximum_step;trial->stamp.breakpoint=HUGE_VAL;
  for(int k=0;k<trial->nevents;k++)if(trial->events[k]>h[n-1].t&&trial->events[k]<trial->stamp.breakpoint)trial->stamp.breakpoint=trial->events[k];
- *out=trial->stamp;observe_peak(q,trial);destroy(trial);return rc;
+ *out=trial->stamp;observe_peak(q,trial);if(rc)destroy(trial);else q->candidate=trial;return rc;
 }
 
 
 /* No caller ownership transfer; query is side-effect free and must be serialized
- * with evaluation/free on the same handle. Samples counts both retained slots. */
+ * with evaluation/free on the same handle. Bytes include the unaccepted candidate;
+ * retained_samples keeps the ABI3 meaning: records in the two accepted slots. */
 __declspec(dllexport) int spice_ltra_context_allocation(void *handle,Allocation *out){
  Context *q=handle;if(!q||!out)return -1;
  out->retained_bytes=retained_bytes(q);out->peak_bytes=q->peak_bytes;

@@ -72,10 +72,45 @@ fn delayed_source_event(
     }
     Ok(earliest)
 }
+/// One private replay copy; accepted trials borrow their immutable samples.
+fn replay_prefix(samples:&[Sample],extra:Option<Sample>)->Vec<Sample> {
+    // Reserve the charged final size before copying. Clone followed by push
+    // can grow to at least four (or twice n) despite the n+1 scratch charge.
+    let mut records=Vec::with_capacity(samples.len()+usize::from(extra.is_some()));
+    records.extend_from_slice(samples);
+    if let Some(sample)=extra{records.push(sample);}
+    records
+}
+#[cfg(test)]
+mod replay_buffer_contracts {
+    use super::*;
+    #[test]
+    fn private_replay_capacity_stays_within_the_charged_one_extra_sample() {
+        for count in [1,2,3,32,1000] {
+            let samples:Vec<_>=(0..count).map(|i|Sample{time:i as f64,values:[-0.;6]}).collect();
+            let extra=Sample{time:count as f64+0.5,values:[1_f64.next_up();6]};
+            let replay=replay_prefix(&samples,Some(extra));
+            assert_eq!(replay.len(),count+1);
+            assert!(replay.capacity()<=count+1,"allocated{} samples, charged{}",replay.capacity(),count+1);
+            for (original,copied) in samples.iter().chain(std::iter::once(&extra)).zip(&replay) {
+                assert_eq!(original.time.to_bits(),copied.time.to_bits());
+                assert_eq!(original.values.map(f64::to_bits),copied.values.map(f64::to_bits));
+            }
+            let accepted=replay_prefix(&samples,None);
+            assert_eq!(accepted.len(),count);assert!(accepted.capacity()<=count+1);
+        }
+    }
+}
 struct Device {
     id: String,
     nodes: [NodeId; 4],
     model: Model,
+    // Never share solver prefix slots or exact candidate memo entries with
+    // audits. This independently created context sees accepted prefixes only.
+    audit_model:Model,
+    // Native ABI layout, published together with frames. Borrowing avoids an
+    // O(prefix length) allocation/copy on every trial and independent audit.
+    accepted_samples:Vec<Sample>,
     memo:AcceptedTrialMemo,
 }
 
@@ -147,8 +182,8 @@ mod exact_trial_memo_contracts {
         let plan=crate::compile::compile(&circuit).unwrap();
         let mut owner=History::new(&plan,&vec![0.;plan.unknown_count()]).unwrap();
         // Audit a committed zero solution before any solver trial has populated
-        // either native prefix slot. A cached audit would retain that prefix;
-        // the stateless audit must leave the native cache empty.
+        // either solver native prefix slot. Audit reuse must populate only its
+        // independently constructed context and leave solver slots empty.
         let mut audit_owner=History::new(&plan,&vec![0.;plan.unknown_count()]).unwrap();
         let audit_time=0.2*audit_owner.maximum_step();
         audit_owner.commit(None,Frame{time:audit_time,records:vec![[0.;6]]}).unwrap();
@@ -157,7 +192,9 @@ mod exact_trial_memo_contracts {
         assert_eq!(checks.len(),2);
         assert!(checks.iter().all(|check|check.status==crate::audit::CheckStatus::Passed));
         assert_eq!(audit_owner.devices[0].model.allocation().unwrap().retained_samples,0,
-            "audits must not consult or populate native prefix caches");
+            "audits must not consult or populate solver native prefix caches");
+        assert!(audit_owner.devices[0].audit_model.allocation().unwrap().retained_samples>0,
+            "audit prefix reuse must belong to an independently created context");
         let candidate=0.8*owner.maximum_step();let earlier=0.4*owner.maximum_step();
         let initial=owner.trial(0,None,candidate).unwrap();
         assert!(owner.commit(None,Frame{time:0.,records:vec![[0.;6]]}).is_err());
@@ -177,6 +214,15 @@ mod exact_trial_memo_contracts {
         let invalid=Frame{time:private.time,records:vec![[f64::NAN;6]]};
         assert!(owner.trial(0,Some(&invalid),candidate).is_err());
         assert_eq!(bits(owner.trial(0,None,candidate).unwrap()),bits(accepted));
+        let count=owner.devices[0].accepted_samples.len();
+        assert!(owner.commit(Some(private.clone()),Frame{time:candidate,records:vec![[f64::NAN;6]]}).is_err());
+        assert_eq!(owner.devices[0].accepted_samples.len(),count,"invalid endpoint must not publish a valid midpoint");
+        owner.commit(Some(private),Frame{time:candidate,records:vec![[0.;6]]}).unwrap();
+        for (sample,frame) in owner.devices[0].accepted_samples.iter().zip(&owner.frames) {
+            assert_eq!(sample.time.to_bits(),frame.time.to_bits());
+            assert_eq!(sample.values.map(f64::to_bits),frame.records[0].map(f64::to_bits));
+        }
+        assert_eq!(owner.devices[0].accepted_samples.len(),owner.frames.len());
     }
 }
 /// Physical records of one accepted time, including both entering port currents.
@@ -374,9 +420,7 @@ impl History {
                         "unqualified LTRA transient control profile",
                     ));
                 }
-                let native = Model::new(
-                    std::path::Path::new(&path),
-                    Parameters {
+                let parameters=Parameters {
                         resistance: model.resistance,
                         inductance: model.inductance,
                         capacitance: model.capacitance,
@@ -388,9 +432,9 @@ impl History {
                         compact_absolute_tolerance: c.compact_absolute_tolerance,
                         step_limit: u32::from(c.step_limit),
                         trunc_dont_cut: u32::from(c.trunc_dont_cut),
-                    },
-                )
-                .map_err(native_error)?;
+                    };
+                let native=Model::new(std::path::Path::new(&path),parameters).map_err(native_error)?;
+                let audit_model=Model::new(std::path::Path::new(&path),parameters).map_err(native_error)?;
                 let limits = native.limits().map_err(native_error)?;
                 maximum_step = maximum_step.min(limits.maximum_step);
                 initial_events.push(limits.delay);
@@ -402,6 +446,8 @@ impl History {
                     id: id.clone(),
                     nodes,
                     model: native,
+                    audit_model,
+                    accepted_samples:vec![Sample{time:0.,values:[v[0],v[1],v[2],v[3],i,-i]}],
                     memo:AcceptedTrialMemo::default(),
                 });
             }
@@ -446,7 +492,8 @@ impl History {
     pub fn peak_scalars(&self) -> SimResult<usize> {
         let native_bytes = self.devices.iter().try_fold(0u64, |sum, d| {
             let allocation = d.model.allocation().map_err(native_error)?;
-            sum.checked_add(allocation.peak_bytes).ok_or_else(|| {
+            let audit=d.audit_model.allocation().map_err(native_error)?;
+            sum.checked_add(allocation.peak_bytes).and_then(|sum|sum.checked_add(audit.peak_bytes)).ok_or_else(|| {
                 SimError::new(
                     ErrorCode::ResourceExhausted,
                     "native line allocation overflow",
@@ -467,10 +514,12 @@ impl History {
             .len()
             .saturating_mul(self.devices.len())
             .saturating_mul(7)
-            // Include the actual fixed memo-cell footprint of the allocated
-            // device capacity, including unused cells and synchronization.
+            .saturating_add(self.devices.iter().fold(0usize,|sum,d|
+                sum.saturating_add(d.accepted_samples.capacity().saturating_mul(7))))
+            // Include fixed owner/memo cells of allocated device capacity,
+            // including unused cells and both native wrapper objects.
             // This remains payload accounting, not total process memory.
-            .saturating_add(self.devices.capacity().saturating_mul(std::mem::size_of::<AcceptedTrialMemo>()).div_ceil(8))
+            .saturating_add(self.devices.capacity().saturating_mul(std::mem::size_of::<Device>()).div_ceil(8))
             .saturating_add(native_scalars)
             .saturating_add(self.frames.len().saturating_add(1).saturating_mul(7)))
     }
@@ -484,27 +533,19 @@ impl History {
         Ok(())
     }
     fn native_records(&self, index: usize, prefix: Option<&Frame>) -> Vec<Sample> {
-        let mut records: Vec<_> = self
-            .frames
-            .iter()
-            .map(|f| Sample {
+        replay_prefix(&self.devices[index].accepted_samples,prefix.map(|f|Sample {
                 time: f.time,
                 values: f.records[index],
-            })
-            .collect();
-        if let Some(f) = prefix {
-            records.push(Sample {
-                time: f.time,
-                values: f.records[index],
-            });
-        }
-        records
+            }))
     }
     fn trial(&self,index:usize,prefix:Option<&Frame>,time:f64)->SimResult<Trial> {
         let device=&self.devices[index];
         let _span=tracing::trace_span!("line_trial",device=%device.id,time_s=time,private_prefix=prefix.is_some()).entered();
         let kind=if prefix.is_some(){TrialPrefix::Private}else{TrialPrefix::Accepted};
-        device.memo.evaluate(time,kind,||device.model.evaluate(&self.native_records(index,prefix),time).map_err(native_error))
+        device.memo.evaluate(time,kind,||{
+            if prefix.is_some(){device.model.evaluate(&self.native_records(index,prefix),time)}
+            else {device.model.evaluate(&device.accepted_samples,time)}.map_err(native_error)
+        })
     }
     /// Read delayed event hints before solving. An internal event clips the trial.
     pub fn event(&self, candidate: f64) -> SimResult<Option<f64>> {
@@ -628,6 +669,13 @@ impl History {
             }
             previous = f.time;
         }
+        // Validation above completes before either representation is published.
+        // The ABI records are exact copies, never interpolated or pruned.
+        for (index,device) in self.devices.iter_mut().enumerate() {
+            for frame in mid.iter().chain(std::iter::once(&end)) {
+                device.accepted_samples.push(Sample{time:frame.time,values:frame.records[index]});
+            }
+        }
         if let Some(mid) = mid {
             self.frames.push(mid);
         }
@@ -679,14 +727,11 @@ impl History {
         }
         let mut checks = Vec::new();
         for (i, d) in self.devices.iter().enumerate() {
-            let records: Vec<_> = self.frames[..index]
-                .iter()
-                .map(|f| Sample {
-                    time: f.time,
-                    values: f.records[i],
-                })
-                .collect();
-            let raw = d.model.evaluate_reference(&records, time).map_err(|error|{d.memo.clear();native_error(error)})?;
+            let records = &d.accepted_samples[..index];
+            // The audit has a distinct native context, so solver candidate or
+            // private-midpoint cache state cannot echo into this check. Prefix
+            // reuse is exact and qualified against stateless native replay.
+            let raw = d.audit_model.evaluate(records, time).map_err(|error|{d.memo.clear();native_error(error)})?;
             let state = self.frames[index].records[i];
             for row in 4..6 {
                 let terms = (0..6).map(|j| raw.matrix[row][j] * state[j]);
@@ -700,6 +745,7 @@ impl History {
                 ));
             }
         }
+        self.ensure_budget(0)?;
         Ok(checks)
     }
     pub fn current_error(

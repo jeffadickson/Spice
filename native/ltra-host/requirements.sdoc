@@ -86,6 +86,11 @@ STATEMENT: >>>
 The ABI3 owner shall require its exact major version and context exports, retain
 at most two exact accepted-prefix caches and evaluate each candidate on an
 independent deep clone. Rejected candidates shall not publish accepted state.
+One successful loaded clone may remain unaccepted until a later caller supplies
+its exact complete parent prefix and matching next endpoint time. Discard any
+unrelated candidate before allocating new construction scratch. Include the
+candidate in retained bytes and retain the existing three-State live maximum;
+retained_samples continues to count only the two accepted slots.
 Changed or shorter history shall be compared by every sample's binary64 bits.
 Same-handle native calls shall be serialized; context destruction shall precede
 DLL unload. The allocation API shall report actual requested retained capacities,
@@ -100,6 +105,10 @@ shared abi.h/ltra_abi.h; Rust runtime budget consumption in src/ltra_history.rs.
 Verification: cache-proof.c17408 bitwise/status and17408 allocation checks,
 five qualified Rust owner tests and verification-abi3.md. Scalar-budget and
 native delayed-knot limitations remain explicit; no original gain follows.
+The2026-12-05 accepted-load update separately adds positive promotion and poisoned
+wrong-time ownership witnesses:17412 bitwise/status and allocation checks, with
+explicit wrong-time and omitted-candidate-byte faults. Earlier counts above
+remain historical; original-deck execution/agreement is recorded separately.
 <<<
 
 [REQUIREMENT]

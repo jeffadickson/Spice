@@ -123,10 +123,15 @@ free are unsupported. Upstream allocation failure aborts; this is not recoverabl
 OOM handling or process isolation. Null free is harmless.
 
 `Allocation` is three u64 fields (24 bytes): `retained_bytes`, `peak_bytes`,
-`retained_samples`. Counts cover Context plus both cached State structures and all
+`retained_samples`. Byte counts cover Context, both cached State structures, one
+successful unaccepted candidate (if present), and all
 actual allocated capacities: three coefficient buffers, four instance histories,
 timepoints, owned Sample records, and the entire emitted-event queue. Peak includes
-temporary prefix construction before eviction and candidate clones before release.
+temporary prefix construction before eviction and candidate clones. A loaded
+candidate may be promoted only after an explicit next call supplies its exact
+complete parent prefix and matching endpoint time; otherwise it is discarded
+before new construction. This avoids repeating the same constitutive load before
+acceptance, without publishing rejected candidates or pruning history.
 At most three full States are live at wrapper level. Allocator metadata and internal
 realloc transient storage, other process memory and RSS are excluded. Samples sums
 logical record counts in both slots, including duplicated parent prefixes. No RAM

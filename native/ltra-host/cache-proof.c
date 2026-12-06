@@ -27,19 +27,20 @@ static uint64_t expected_state_bytes(const State *s){if(!s)return 0;uint64_t b=s
  if(s->times)b+=8ull*s->capacity;if(s->samples)b+=56ull*s->capacity;if(s->events)b+=8ull*s->ecap;return b;
 }
 static void allocation_check(Context *c){Allocation a;assert(!spice_ltra_context_allocation(c,&a));
- assert(a.retained_bytes==sizeof(Context)+expected_state_bytes(c->slot[0])+expected_state_bytes(c->slot[1]));
+ assert(a.retained_bytes==sizeof(Context)+expected_state_bytes(c->slot[0])+expected_state_bytes(c->slot[1])+expected_state_bytes(c->candidate));
  assert(a.retained_samples==(uint64_t)(c->slot[0]?c->slot[0]->n:0)+(uint64_t)(c->slot[1]?c->slot[1]->n:0));
  assert(a.peak_bytes>=a.retained_bytes);allocation_checks++;
 }
 static void compare(Context *c,const Sample *h,int n,double t){Stamp a,b;Allocation before,after;assert(!spice_ltra_context_allocation(c,&before));
+ uint64_t candidate_before=expected_state_bytes(c->candidate);
  int exact_before=0;for(int k=0;k<2;k++)if(c->slot[k]&&c->slot[k]->n==n&&!memcmp(c->slot[k]->samples,h,n*sizeof(Sample)))exact_before=1;
  int x=reference(&c->p,h,n,t,&a),y=spice_ltra_context_evaluate(c,h,n,t,&b);
  if(x!=y||(x==0&&memcmp(&a,&b,sizeof(a)))){fprintf(stderr,"DIFFER n=%d t=%.17g rc=%d/%d R=%g controls=%g/%g\n",n,t,x,y,c->p.resistance,c->p.breakpoint_relative_tolerance,c->p.breakpoint_absolute_tolerance);for(int k=0;k<45;k++)if(((double*)&a)[k]!=((double*)&b)[k])fprintf(stderr," field%d %.17g %.17g\n",k,((double*)&a)[k],((double*)&b)[k]);exit(2);}checks++;allocation_check(c);
  assert(!spice_ltra_context_allocation(c,&after));
  if(!y){const State *selected=NULL;for(int k=0;k<2;k++)if(c->slot[k]&&c->slot[k]->n==n&&!memcmp(c->slot[k]->samples,h,n*sizeof(Sample)))selected=c->slot[k];assert(selected);
   uint64_t owned=expected_state_bytes(selected),expected=before.peak_bytes;
-  if(!exact_before&&before.retained_bytes+owned>expected)expected=before.retained_bytes+owned;
-  if(after.retained_bytes+owned>expected)expected=after.retained_bytes+owned;
+  if(!exact_before&&before.retained_bytes-candidate_before+owned>expected)expected=before.retained_bytes-candidate_before+owned;
+  if(after.retained_bytes>expected)expected=after.retained_bytes;
   assert(after.peak_bytes==expected);
  }else assert(!memcmp(&before,&after,sizeof(before)));
 }
@@ -54,6 +55,23 @@ int main(void){HMODULE dll=LoadLibraryA("./spice_ltra_history.dll");assert(dll);
  assert(((unsigned(*)(void))GetProcAddress(dll,"spice_ltra_abi_version"))()==0x00030000u);
  reference=(Reference)GetProcAddress(dll,"spice_ltra_evaluate");assert(reference);
  Sample h[1000],fine[1001];
+ /* A successfully evaluated endpoint may become accepted only when the caller
+  * explicitly supplies that exact complete prefix and time on a later call. */
+ { Parameters p={10,2.5e-7,1e-10,0,1,1,0,1e-3,1e-12,1,0};
+   Context *c=spice_ltra_context_create(&p);double dt=fmin(c->limits.maximum_step*.125,2.5e-10);
+   samples(h,3,dt);compare(c,h,1,dt);State *loaded=c->candidate;assert(loaded);
+   compare(c,h,2,2*dt);assert(c->slot[0]==loaded||c->slot[1]==loaded);
+   spice_ltra_context_free(c);
+ }
+ /* Wrong-time candidate must not become an accepted owner. Poison a cached
+  * local constant so an illegal promotion has observable constitutive effects;
+  * allocation-address reuse cannot mask this negative ownership witness. */
+ { Parameters p={10,2.5e-7,1e-10,0,1,1,0,1e-3,1e-12,1,0};
+   Context *c=spice_ltra_context_create(&p);double dt=fmin(c->limits.maximum_step*.125,2.5e-10);
+   samples(h,3,dt);compare(c,h,1,1.5*dt);assert(c->candidate);
+   c->candidate->m.LTRAadmit*=2;
+   compare(c,h,2,2*dt);spice_ltra_context_free(c);
+ }
  for(int loss=0;loss<2;loss++)for(int control=0;control<4;control++){
  Parameters p={loss?10:0,2.5e-7,1e-10,0,1,control&1?.1:1,control&1?0:1,1e-3,control&2?1e-14:1e-12,control&2?0:1,control&2?1:0};Context *c=spice_ltra_context_create(&p);assert(c);double dt=fmin(c->limits.maximum_step*.125,2.5e-10);samples(h,801,dt);
  for(int n=1;n<=400;n++){
