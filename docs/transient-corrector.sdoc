@@ -1,0 +1,26 @@
+[DOCUMENT]
+TITLE: Dimensional implicit transient convergence
+
+[REQUIREMENT]
+UID: TRANSIENT-CORRECTOR-001
+STATUS: Draft
+TITLE: A nonzero initial residual requires a dimensional correction estimate
+STATEMENT: >>>
+An implicit nonlinear transient solve shall not infer a small voltage correction
+solely from a current residual below its absolute tolerance. At iteration zero,
+only an exactly zero physical residual may establish equilibrium without a linear
+solve. Otherwise the existing dimensional residual and update tests shall both
+be met. BE/TR equations, selected provider, iteration budgets, history ownership
+and waveform comparison bounds shall remain unchanged. Exhausted work shall
+return explicit failure rather than an unresolved accepted state.
+<<<
+COMMENT: >>>
+Inferred from a prescribed high-impedance RC root whose1e-13A drive was accepted
+at0V instead of0.1V. Verification: tests/transient_corrector.rs independent BE/TR
+roots on DenseLu/Faer,32 seeded draws, zero-equilibrium fast path and bounded-work
+negative case; existing continuation/dynamic regressions and original replays.
+This is a local correction criterion, not a global accuracy or convergence proof.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-MERIT-002

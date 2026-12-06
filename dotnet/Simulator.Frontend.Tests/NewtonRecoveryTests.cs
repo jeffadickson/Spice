@@ -24,6 +24,20 @@ public sealed class NewtonRecoveryTests
         Assert.Equal("pn_critical_tolerance_band",json.RootElement.GetProperty("options")
             .GetProperty("initial_newton").GetProperty("recovery_profile").GetString());
     }
+    [Theory]
+    [InlineData("bf=75 rb=100 cje=1p cjc=3p",true)]
+    [InlineData("bf=75 tf=1n",true)]
+    [InlineData("bf=75",false)]
+    public void Requested_pn_charge_requires_bounded_local_error_control(string model,bool charge)
+    {
+        var result=Prepare("V1 c 0 3\nV2 b 0 .6\nQ1 c b 0 mm\n.model mm npn("+model+")");
+        Assert.Equal(charge,result.Options.Adaptive is not null);
+        if(charge){
+            Assert.Equal(1e-7,result.Options.Adaptive!.Relative);
+            Assert.Equal(4*result.Options.MaxSteps,result.Options.Adaptive.MaxAttempts);
+            Assert.InRange(result.Options.Adaptive.MinStepS,double.Epsilon,result.Options.MaxStepS);
+        }
+    }
     [Fact]
     public void Mos_bias_retains_its_existing_gmin_and_recovery_policy()
     {

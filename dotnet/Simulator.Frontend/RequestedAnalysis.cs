@@ -410,6 +410,19 @@ public static partial class RequestedAnalysis
        options=options with{Adaptive=options.Adaptive??new AdaptiveOptions(1e-7,1e-9,1e-9,
            Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps,CurrentRelative:1e-4)};
       }
+      // Composed BJT/depletion/diffusion storage needs the same bounded LTE
+      // control as other nonlinear charge families. A small fixed output step
+      // is not evidence that displacement currents are resolved. Exclude the
+      // separately qualified MOS/native/line paths via the named PN policy.
+      if(!usesUic && options.InitialNewton?.RecoveryProfile==NewtonRecoveryProfile.PnCriticalToleranceBand
+          && transientRequest.Circuit.Elements.Any(e=>e switch {
+              DiodeWithCapacitance=>true,
+              SpiceDiode d=>d.Model.JunctionFarads>0||d.Model.TransitSeconds>0,
+              JunctionStorage q=>q.Model.JunctionFarads>0||q.Model.TransitSeconds>0,
+              _=>false
+          }))
+       options=options with{Adaptive=options.Adaptive??new AdaptiveOptions(1e-7,1e-9,1e-9,
+           Math.Max(double.Epsilon,options.MaxStepS/1e6),4*options.MaxSteps,CurrentRelative:1e-4)};
       // Native MOS decks default to trapezoidal. The runtime records source-
       // corner BE restarts and reconstructs junction current with that method.
       if(!usesUic && requestedMethod is null && transientRequest.Circuit.Elements.Any(e=>e is Mos1Channel) &&

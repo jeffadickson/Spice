@@ -1,0 +1,25 @@
+[DOCUMENT]
+TITLE: Bounded PN charge error control
+
+[REQUIREMENT]
+UID: PN-CHARGE-LTE-001
+STATUS: Draft
+TITLE: Bounded requested PN charge error control
+STATEMENT: >>>
+Requested OP-initialized PN composition transients with depletion, diffusion or
+constant junction storage shall select bounded local truncation error control
+under the explicitly qualified PN recovery profile. Authored maximum step,
+method, final physical stopping tests and work ceilings shall be preserved.
+Memoryless PN circuits and separately qualified mixed MOS/native/line families
+shall retain their existing selection policies. Explicit fixed time integration
+shall retain its documented override. Numerical agreement shall be checked on
+original decks independently of syntax acceptance and successful execution.
+<<<
+COMMENT: >>>
+Verification: NewtonRecoveryTests charged/depletion/transport versus memoryless
+selection, family exclusion boundaries, explicit method regression and original
+four-bit-adder comparisons. No global accuracy bound is claimed.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: NEWTON-RECOVERY-PROFILE-001

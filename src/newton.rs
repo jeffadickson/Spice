@@ -211,7 +211,8 @@ fn charge_at_bias_csc_selected(plan:&CompiledCircuit,values:&[f64],include_vbic:
 
 /// Paired fixed-bias incremental matrices. Each VBIC contributes one coherent
 /// F/G/Q/C trial at the caller's converged immutable bias, including all private
-/// electrical and normalized auxiliary coordinates. OP Newton remains dense.
+/// electrical and normalized auxiliary coordinates. Public dense references
+/// remain available; internal Newton corrections use the selected CSC provider.
 pub(crate) fn bias_matrices_csc(plan:&CompiledCircuit,values:&[f64])->SimResult<(crate::sparse::CscMatrix,crate::sparse::CscMatrix)>{
     plan.require_ac_native_models()?;
     if plan.vbic.is_empty(){return Ok((conductance_at_bias_csc(plan,values)?,charge_at_bias_csc(plan,values)?));}
@@ -1829,7 +1830,12 @@ fn solve_dynamic_step(
         let residual = norm_inf(&system.residual)?;
         tracing::trace!(iteration, residual_inf = residual, "newton_iteration");
         let scaled_residual = scaled_residual_norm(plan, &system.residual, rhs, options)?;
-        if scaled_residual <= 1. && raw_residual_met(&system.residual,raw_bound)? && (iteration == 0 || last_update <= 1.) {
+        // A small current residual does not bound voltage error on a weak row.
+        // At entry there is no correction estimate yet: only an exactly zero
+        // residual can establish equilibrium without a solve. Otherwise require
+        // the existing dimensional update test as well as the residual test.
+        let update_met=if iteration==0 {residual==0.}else{last_update<=1.};
+        if scaled_residual <= 1. && raw_residual_met(&system.residual,raw_bound)? && update_met {
             return Ok((
                 values,
                 NewtonReport {
