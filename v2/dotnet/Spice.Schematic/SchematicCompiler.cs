@@ -27,15 +27,18 @@ public sealed record SchematicCompileResult(
     IReadOnlyList<ErcDiagnostic> Diagnostics);
 
 /// <summary>
-/// Optional DC operating-point overlay and snap-grid settings rendered directly
-/// onto exported schematic SVGs (DC node voltages, branch current arrows, and grid).
+/// Optional DC operating-point overlay, live voltage wire coloring, power dissipation,
+/// SOA overstress state, and snap-grid settings rendered directly onto exported schematic SVGs.
 /// </summary>
 public sealed record OperatingPointOverlay(
     IReadOnlyDictionary<string, double> NodeVoltages,
     IReadOnlyDictionary<string, double> BranchCurrents,
     double GridSize = 20.0,
     bool ShowGrid = true,
-    bool ShowOperatingPoint = true);
+    bool ShowOperatingPoint = true,
+    bool ColorWiresByVoltage = true,
+    IReadOnlyDictionary<string, double>? ComponentPowersW = null,
+    IReadOnlySet<string>? OverstressedComponents = null);
 
 /// <summary>
 /// Electrical Rules Check (ERC), deterministic Canonical IR emission, versioned JSON
@@ -47,6 +50,66 @@ public static class SchematicCompiler
 {
     public const string CurrentFormatId = "spice.schematic.v2";
     public const string CurrentSchemaVersion = "2.1";
+
+    /// <summary>
+    /// Maps a node voltage to a perceptually smooth, polarity-aware hex color string
+    /// (cool slate near 0V, gold->emerald->cyan->azure for positive, orange->crimson->violet for negative).
+    /// </summary>
+    public static string VoltageToColorHex(double voltage, double? maxAbsV = null, bool logScale = true)
+    {
+        if (!double.IsFinite(voltage) || Math.Abs(voltage) < 1e-3)
+        {
+            return "#64748b";
+        }
+
+        double av = Math.Abs(voltage);
+        double t = logScale
+            ? Math.Clamp((Math.Log10(av) + 3.0) / 6.0, 0.0, 1.0) // 1 mV .. 1 kV
+            : Math.Clamp(av / Math.Max(1e-3, maxAbsV ?? 12.0), 0.0, 1.0);
+
+        (int R, int G, int B) rgb;
+        if (voltage > 0.0)
+        {
+            // Positive ramp: #facc15 (gold) -> #22c55e (emerald) -> #06b6d4 (cyan) -> #3b82f6 (azure)
+            rgb = t < 0.35
+                ? LerpRgb((250, 204, 21), (34, 197, 94), t / 0.35)
+                : (t < 0.72
+                    ? LerpRgb((34, 197, 94), (6, 182, 212), (t - 0.35) / 0.37)
+                    : LerpRgb((6, 182, 212), (59, 130, 246), (t - 0.72) / 0.28));
+        }
+        else
+        {
+            // Negative ramp: #fb923c (coral) -> #ef4444 (crimson) -> #c084fc (violet)
+            rgb = t < 0.5
+                ? LerpRgb((251, 146, 60), (239, 68, 68), t / 0.5)
+                : LerpRgb((239, 68, 68), (192, 132, 252), (t - 0.5) / 0.5);
+        }
+
+        return $"#{rgb.R:x2}{rgb.G:x2}{rgb.B:x2}";
+    }
+
+    /// <summary>
+    /// Returns matching (fill, stroke, text) hex colors for a schematic voltage pill badge.
+    /// </summary>
+    public static (string Fill, string Stroke, string Text) VoltageToPillStyle(double voltage)
+    {
+        if (!double.IsFinite(voltage) || Math.Abs(voltage) < 1e-3)
+        {
+            return ("#1e293b", "#64748b", "#cbd5e1");
+        }
+        return voltage > 0.0
+            ? ("#064e3b", VoltageToColorHex(voltage), "#dcfce7")
+            : ("#450a0a", VoltageToColorHex(voltage), "#fecaca");
+    }
+
+    private static (int R, int G, int B) LerpRgb((int R, int G, int B) a, (int R, int G, int B) b, double u)
+    {
+        double f = Math.Clamp(u, 0.0, 1.0);
+        return (
+            (int)Math.Round(a.R + (b.R - a.R) * f),
+            (int)Math.Round(a.G + (b.G - a.G) * f),
+            (int)Math.Round(a.B + (b.B - a.B) * f));
+    }
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -594,6 +657,19 @@ public static class SchematicCompiler
         var routingPlan = SchematicWiringEngine.RouteAndGlossSheet(document, sheet, library);
         var routedByNet = routingPlan.Nets.ToDictionary(n => n.NetName, StringComparer.OrdinalIgnoreCase);
 
+        // Build pin -> (displayNetName, effectiveNetLower) lookup so pins receive live voltage & hover metadata
+        var pinNetMap = new Dictionary<(string Inst, string Pin), (string DisplayNet, string EffectiveNet, bool IsGnd)>();
+        foreach (var net in sheet.Nets)
+        {
+            var eff = ResolveNetName(document, sheet, net).ToLowerInvariant();
+            foreach (var pr in net.ConnectedPins)
+            {
+                pinNetMap[(pr.InstanceId, pr.PinName)] = (net.NetName, eff, net.IsGlobalGround);
+            }
+        }
+
+        bool colorByV = showOp && opOverlay!.ColorWiresByVoltage;
+
         // Draw nets using obstacle-aware MST+A* orthogonal routing + multi-pass gloss + crossing bridge hops
         foreach (var net in sheet.Nets)
         {
@@ -609,9 +685,15 @@ public static class SchematicCompiler
 
             var effectiveNet = ResolveNetName(document, sheet, net).ToLowerInvariant();
             var signalAttr = effectiveNet == "0" ? "" : $"v({effectiveNet})";
-            var stroke = net.IsGlobalGround ? gndCol : wireCol;
+            double vdcVal = 0.0;
+            bool hasVdc = showOp && opOverlay!.NodeVoltages.TryGetValue(effectiveNet, out vdcVal);
+            double vdc = hasVdc ? vdcVal : (net.IsGlobalGround ? 0.0 : double.NaN);
+            var stroke = net.IsGlobalGround
+                ? gndCol
+                : (colorByV && hasVdc ? VoltageToColorHex(vdc) : wireCol);
+            var vAttr = double.IsFinite(vdc) ? FormattableString.Invariant($" data-voltage=\"{vdc:G9}\"") : "";
 
-            sb.AppendLine($"  <g class=\"spice-net\" data-net=\"{EscapeXml(net.NetName)}\" data-signal=\"{EscapeXml(signalAttr)}\">");
+            sb.AppendLine($"  <g class=\"spice-net\" data-net=\"{EscapeXml(net.NetName)}\" data-effective-net=\"{EscapeXml(effectiveNet)}\" data-signal=\"{EscapeXml(signalAttr)}\"{vAttr}>");
             if (routedByNet.TryGetValue(net.NetName, out var routed) && routed.Segments.Count > 0)
             {
                 foreach (var seg in routed.Segments)
@@ -650,20 +732,22 @@ public static class SchematicCompiler
                         pathSb.Append(FormattableString.Invariant($" L {xEnd:F1},{y:F1}"));
                         var pathD = pathSb.ToString();
                         sb.AppendLine($"    <path d=\"{pathD}\" fill=\"none\" stroke=\"transparent\" stroke-width=\"12\" />");
-                        sb.AppendLine($"    <path class=\"spice-wire-path spice-wire-hop\" d=\"{pathD}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />");
+                        sb.AppendLine($"    <path class=\"spice-wire-path spice-wire-hop\" d=\"{pathD}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />");
+                        sb.AppendLine($"    <path class=\"spice-wire-flow\" d=\"{pathD}\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.2\" stroke-dasharray=\"2.5 13.5\" stroke-linecap=\"round\" opacity=\"0\" pointer-events=\"none\" />");
                     }
                     else
                     {
                         var ptsStr = FormattableString.Invariant($"{seg.X1:F1},{seg.Y1:F1} {seg.X2:F1},{seg.Y2:F1}");
                         sb.AppendLine($"    <polyline points=\"{ptsStr}\" fill=\"none\" stroke=\"transparent\" stroke-width=\"12\" />");
-                        sb.AppendLine($"    <polyline class=\"spice-wire-path\" points=\"{ptsStr}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2.2\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />");
+                        sb.AppendLine($"    <polyline class=\"spice-wire-path\" points=\"{ptsStr}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2.4\" stroke-linejoin=\"round\" stroke-linecap=\"round\" />");
+                        sb.AppendLine($"    <polyline class=\"spice-wire-flow\" points=\"{ptsStr}\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2.2\" stroke-dasharray=\"2.5 13.5\" stroke-linecap=\"round\" opacity=\"0\" pointer-events=\"none\" />");
                     }
                 }
 
                 foreach (var (jx, jy) in routed.Junctions)
                 {
                     sb.AppendLine(FormattableString.Invariant(
-                        $"    <circle class=\"spice-junction\" cx=\"{jx:F1}\" cy=\"{jy:F1}\" r=\"3.6\" fill=\"{stroke}\" />"));
+                        $"    <circle class=\"spice-junction\" cx=\"{jx:F1}\" cy=\"{jy:F1}\" r=\"3.8\" fill=\"{stroke}\" />"));
                 }
             }
 
@@ -689,15 +773,16 @@ public static class SchematicCompiler
                 {
                     sb.AppendLine(FormattableString.Invariant(
                         $"    <text x=\"{lx:F1}\" y=\"{ly:F1}\" text-anchor=\"middle\" fill=\"{netText}\" font-family=\"monospace\" font-size=\"10\" font-weight=\"bold\">{EscapeXml(net.NetName)}</text>"));
-                    if (showOp && opOverlay!.NodeVoltages.TryGetValue(effectiveNet, out var vdc))
+                    if (hasVdc)
                     {
                         var vLabel = FormatEngineering(vdc, "V");
-                        var pillW = Math.Max(48.0, vLabel.Length * 6.4 + 10.0);
-                        sb.AppendLine($"    <g class=\"spice-op-v\" data-op-signal=\"{EscapeXml(signalAttr)}\">");
+                        var pillW = Math.Max(52.0, vLabel.Length * 6.4 + 12.0);
+                        var (pFill, pStroke, pText) = VoltageToPillStyle(vdc);
+                        sb.AppendLine($"    <g class=\"spice-op-v\" data-net=\"{EscapeXml(net.NetName)}\" data-effective-net=\"{EscapeXml(effectiveNet)}\" data-op-signal=\"{EscapeXml(signalAttr)}\">");
                         sb.AppendLine(FormattableString.Invariant(
-                            $"      <rect x=\"{lx - pillW * 0.5:F1}\" y=\"{ly - 25.0:F1}\" width=\"{pillW:F1}\" height=\"15\" rx=\"4\" fill=\"#064e3b\" stroke=\"#34d399\" stroke-width=\"1\" />"));
+                            $"      <rect x=\"{lx - pillW * 0.5:F1}\" y=\"{ly - 25.5:F1}\" width=\"{pillW:F1}\" height=\"15.5\" rx=\"4\" fill=\"{pFill}\" stroke=\"{pStroke}\" stroke-width=\"1.2\" />"));
                         sb.AppendLine(FormattableString.Invariant(
-                            $"      <text x=\"{lx:F1}\" y=\"{ly - 14.5:F1}\" text-anchor=\"middle\" fill=\"#a7f3d0\" font-family=\"monospace\" font-size=\"9.5\" font-weight=\"bold\">{EscapeXml(vLabel)}</text>"));
+                            $"      <text x=\"{lx:F1}\" y=\"{ly - 14.5:F1}\" text-anchor=\"middle\" fill=\"{pText}\" font-family=\"monospace\" font-size=\"9.5\" font-weight=\"bold\">{EscapeXml(vLabel)}</text>"));
                         sb.AppendLine("    </g>");
                     }
                 }
@@ -736,7 +821,7 @@ public static class SchematicCompiler
             }
         }
 
-        // Draw placed components with IEEE/custom symbols, interactive pins, and DC branch current overlays
+        // Draw placed components with IEEE/custom symbols, interactive pins, thermal halos, bypass overlays, and DC branch current overlays
         foreach (var comp in sheet.Components)
         {
             var customPart = ResolveCustomPart(document, comp, library);
@@ -750,16 +835,63 @@ public static class SchematicCompiler
                 ? FormattableString.Invariant($"scale({sx},{sy}) rotate({comp.RotationDegrees})")
                 : FormattableString.Invariant($"rotate({comp.RotationDegrees})");
 
-            sb.AppendLine(FormattableString.Invariant(
-                $"  <g class=\"spice-component\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-kind=\"{EscapeXml(comp.DeviceKindId)}\" data-model=\"{EscapeXml(comp.ModelName ?? "")}\" data-signal=\"{EscapeXml(currentSig)}\" data-x=\"{comp.X:F1}\" data-y=\"{comp.Y:F1}\" data-rot=\"{comp.RotationDegrees}\" transform=\"translate({comp.X:F1},{comp.Y:F1})\">"));
+            double idcVal = 0.0;
+            bool hasIdc = showOp && opOverlay!.BranchCurrents.TryGetValue(comp.InstanceId, out idcVal);
+            double powerVal = 0.0;
+            bool hasPower = showOp && opOverlay!.ComponentPowersW is not null &&
+                            opOverlay.ComponentPowersW.TryGetValue(comp.InstanceId, out powerVal);
+            bool isOverstressed = showOp && opOverlay!.OverstressedComponents is not null &&
+                                  opOverlay.OverstressedComponents.Contains(comp.InstanceId);
+            string bypassMode = (comp.BypassMode ?? "").Trim().ToLowerInvariant();
 
-            sb.AppendLine($"    <g transform=\"{symTransform}\">");
+            var extraAttrs = new StringBuilder();
+            if (hasIdc) extraAttrs.Append(FormattableString.Invariant($" data-current=\"{idcVal:G9}\""));
+            if (hasPower) extraAttrs.Append(FormattableString.Invariant($" data-power=\"{powerVal:G9}\""));
+            if (!string.IsNullOrEmpty(bypassMode)) extraAttrs.Append($" data-bypass=\"{EscapeXml(bypassMode)}\"");
+            if (isOverstressed) extraAttrs.Append(" data-overstressed=\"true\"");
+
+            sb.AppendLine(FormattableString.Invariant(
+                $"  <g class=\"spice-component\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-kind=\"{EscapeXml(comp.DeviceKindId)}\" data-model=\"{EscapeXml(comp.ModelName ?? "")}\" data-signal=\"{EscapeXml(currentSig)}\" data-x=\"{comp.X:F1}\" data-y=\"{comp.Y:F1}\" data-rot=\"{comp.RotationDegrees}\"{extraAttrs} transform=\"translate({comp.X:F1},{comp.Y:F1})\">"));
+
+            // Thermal dissipation / SOA overstress halo behind component symbol
+            double absP = hasPower && double.IsFinite(powerVal) ? Math.Abs(powerVal) : 0.0;
+            if (isOverstressed || absP > 1e-3)
+            {
+                double heat = isOverstressed ? 1.0 : Math.Clamp((Math.Log10(Math.Max(1e-4, absP)) + 3.0) / 4.0, 0.15, 0.95);
+                string haloStroke = isOverstressed ? "#ef4444" : (heat > 0.65 ? "#f97316" : "#f59e0b");
+                string haloFill = isOverstressed ? "rgba(239,68,68,0.20)" : FormattableString.Invariant($"rgba(249,115,22,{0.06 + heat * 0.18:F2})");
+                string dash = isOverstressed ? " stroke-dasharray=\"4 3\"" : "";
+                sb.AppendLine(FormattableString.Invariant(
+                    $"    <circle class=\"spice-thermal-halo\" cx=\"0\" cy=\"0\" r=\"{22.0 + heat * 9.0:F1}\" fill=\"{haloFill}\" stroke=\"{haloStroke}\" stroke-width=\"{(isOverstressed ? 2.0 : 1.2):F1}\"{dash} pointer-events=\"none\" />"));
+            }
+
+            string symOpacity = bypassMode == "open" ? " opacity=\"0.38\"" : "";
+            sb.AppendLine($"    <g transform=\"{symTransform}\"{symOpacity}>");
             AppendComponentSymbol(sb, comp, customPart, localPins, symStroke, symFill, symBorder, textMuted);
+            if (bypassMode == "short" && localPins.Count >= 2)
+            {
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <line class=\"spice-bypass-jumper\" x1=\"{localPins[0].X:F1}\" y1=\"{localPins[0].Y:F1}\" x2=\"{localPins[1].X:F1}\" y2=\"{localPins[1].Y:F1}\" stroke=\"#fbbf24\" stroke-width=\"3.2\" stroke-dasharray=\"5 3\" />"));
+            }
             foreach (var (pinName, px, py) in localPins)
             {
                 var (wx, wy) = GetPinWorldPosition(comp, pinName, customPart);
+                string pinStroke = symStroke;
+                string pinNetAttrs = "";
+                if (pinNetMap.TryGetValue((comp.InstanceId, pinName), out var pn))
+                {
+                    double pv = 0.0;
+                    bool pinHasV = showOp && opOverlay!.NodeVoltages.TryGetValue(pn.EffectiveNet, out pv);
+                    double pVolt = pinHasV ? pv : (pn.IsGnd ? 0.0 : double.NaN);
+                    if (colorByV && double.IsFinite(pVolt))
+                    {
+                        pinStroke = pn.IsGnd ? gndCol : VoltageToColorHex(pVolt);
+                    }
+                    pinNetAttrs = $" data-net=\"{EscapeXml(pn.DisplayNet)}\" data-effective-net=\"{EscapeXml(pn.EffectiveNet)}\"" +
+                                  (double.IsFinite(pVolt) ? FormattableString.Invariant($" data-voltage=\"{pVolt:G9}\"") : "");
+                }
                 sb.AppendLine(FormattableString.Invariant(
-                    $"      <circle class=\"spice-pin\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-pin=\"{EscapeXml(pinName)}\" data-wx=\"{wx:F1}\" data-wy=\"{wy:F1}\" cx=\"{px:F1}\" cy=\"{py:F1}\" r=\"4.2\" fill=\"{pinFill}\" stroke=\"{symStroke}\" stroke-width=\"1.5\"><title>{EscapeXml(comp.InstanceId)}.{EscapeXml(pinName)}</title></circle>"));
+                    $"      <circle class=\"spice-pin\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-pin=\"{EscapeXml(pinName)}\" data-wx=\"{wx:F1}\" data-wy=\"{wy:F1}\"{pinNetAttrs} cx=\"{px:F1}\" cy=\"{py:F1}\" r=\"4.2\" fill=\"{pinFill}\" stroke=\"{pinStroke}\" stroke-width=\"1.8\"><title>{EscapeXml(comp.InstanceId)}.{EscapeXml(pinName)}</title></circle>"));
             }
             sb.AppendLine("    </g>");
 
@@ -773,13 +905,25 @@ public static class SchematicCompiler
                 sb.AppendLine($"    <text x=\"0\" y=\"33\" text-anchor=\"middle\" fill=\"{textMuted}\" font-family=\"monospace\" font-size=\"9.5\">{EscapeXml(valText)}</text>");
             }
 
-            // DC branch current badge + directional flow arrow
-            if (showOp && opOverlay!.BranchCurrents.TryGetValue(comp.InstanceId, out var idc))
+            // Visual Bypass pill badge (OPEN / SHORT)
+            if (bypassMode is "open" or "short")
             {
-                var arrow = Math.Abs(idc) < 1e-12 ? "•" : (idc >= 0.0 ? "→" : "←");
-                var iLabel = $"{arrow} {FormatEngineering(Math.Abs(idc), "A")}";
+                string bFill = bypassMode == "open" ? "#7f1d1d" : "#78350f";
+                string bStroke = bypassMode == "open" ? "#f87171" : "#fbbf24";
+                string bTxt = bypassMode == "open" ? "OPEN" : "SHORT";
+                sb.AppendLine($"    <g class=\"spice-bypass-badge\" pointer-events=\"none\">");
+                sb.AppendLine($"      <rect x=\"-22\" y=\"-9\" width=\"44\" height=\"15\" rx=\"4\" fill=\"{bFill}\" stroke=\"{bStroke}\" stroke-width=\"1.2\" />");
+                sb.AppendLine($"      <text x=\"0\" y=\"1.5\" text-anchor=\"middle\" fill=\"#fef3c7\" font-family=\"monospace\" font-size=\"9\" font-weight=\"bold\">{bTxt}</text>");
+                sb.AppendLine("    </g>");
+            }
+
+            // DC branch current badge + directional flow arrow
+            if (hasIdc)
+            {
+                var arrow = Math.Abs(idcVal) < 1e-12 ? "•" : (idcVal >= 0.0 ? "→" : "←");
+                var iLabel = $"{arrow} {FormatEngineering(Math.Abs(idcVal), "A")}";
                 var pillW = Math.Max(56.0, iLabel.Length * 6.2 + 10.0);
-                sb.AppendLine($"    <g class=\"spice-op-i\" data-op-signal=\"i({EscapeXml(comp.InstanceId)})\">");
+                sb.AppendLine($"    <g class=\"spice-op-i\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-op-signal=\"i({EscapeXml(comp.InstanceId)})\">");
                 sb.AppendLine(FormattableString.Invariant(
                     $"      <rect x=\"{-pillW * 0.5:F1}\" y=\"38\" width=\"{pillW:F1}\" height=\"15\" rx=\"4\" fill=\"#451a03\" stroke=\"#f59e0b\" stroke-width=\"1\" />"));
                 sb.AppendLine($"      <text x=\"0\" y=\"48.5\" text-anchor=\"middle\" fill=\"#fde68a\" font-family=\"monospace\" font-size=\"9.5\" font-weight=\"bold\">{EscapeXml(iLabel)}</text>");

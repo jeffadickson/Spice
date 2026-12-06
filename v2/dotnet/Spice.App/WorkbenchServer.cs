@@ -744,14 +744,43 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     ? sim
                     : await SolveSchematicAsync(doc, compiled.Circuit, AnalysisKind.OperatingPoint, new Dictionary<string, double>(), null, ct);
 
+                PowerAndSoaReport? powerSoa = null;
+                try
+                {
+                    var opDeck = SchematicCompiler.ExportSpiceNetlist(doc, AnalysisKind.OperatingPoint, library: _library);
+                    using var psSession = _backend.CreateLiveSession(opDeck);
+                    powerSoa = ParsePowerAndSoa(psSession.GetPowerLedgerJson(), doc);
+                }
+                catch { }
+
+                Dictionary<string, double>? compPowers = null;
+                HashSet<string>? overstressed = null;
+                if (powerSoa is not null)
+                {
+                    compPowers = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                    overstressed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var c in powerSoa.Components)
+                    {
+                        compPowers[c.Id] = c.PowerW;
+                        if (c.Overstressed) overstressed.Add(c.Id);
+                    }
+                }
+
                 OperatingPointOverlay overlay = opSim.Status == RunTerminalStatus.Succeeded
-                    ? SchematicCompiler.BuildOperatingPointOverlay(doc, opSim, gridSize, showGrid, showOp, activeSheetId: req.ActiveSheetId)
+                    ? SchematicCompiler.BuildOperatingPointOverlay(doc, opSim, gridSize, showGrid, showOp, activeSheetId: req.ActiveSheetId) with
+                    {
+                        ColorWiresByVoltage = req.ColorWiresByVoltage ?? true,
+                        ComponentPowersW = compPowers,
+                        OverstressedComponents = overstressed
+                    }
                     : new OperatingPointOverlay(
                         new Dictionary<string, double>(),
                         new Dictionary<string, double>(),
                         gridSize,
                         showGrid,
                         ShowOperatingPoint: false);
+
+                var netCurrents = ComputeNetCurrents(doc, powerSoa, overlay.BranchCurrents, req.ActiveSheetId);
 
                 var svg = SchematicCompiler.ExportSvg(
                     doc,
@@ -777,6 +806,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     error_message = sim.ErrorMessage,
                     op_voltages = overlay.NodeVoltages,
                     op_currents = overlay.BranchCurrents,
+                    net_currents = netCurrents,
+                    power_soa = powerSoa,
                     dataset_id = ds.DatasetId,
                     axis_name = view.AxisName,
                     axis_unit = view.AxisUnit,
@@ -1738,6 +1769,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 {
                     if (kv.Value.Length > 0) latest[kv.Key] = kv.Value[^1];
                 }
+                var netCurrents = ComputeNetCurrents(req.Document, powerSoa, null, null);
                 await WriteJsonAsync(ctx.Response, 200, new
                 {
                     session_id = req.SessionId,
@@ -1745,6 +1777,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     axis = ds.Axis,
                     series = ds.Series,
                     latest_signals = latest,
+                    net_currents = netCurrents,
                     current_time_s = ds.Axis.Length > 0 ? ds.Axis[^1] : 0.0,
                     power_soa = powerSoa
                 });
@@ -2204,7 +2237,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
         bool? ShowOp = null,
         string? GridStyle = null,
         bool? LightTheme = null,
-        string? ActiveSheetId = null);
+        string? ActiveSheetId = null,
+        bool? ColorWiresByVoltage = null);
 
     private sealed record SchematicExportRequest(
         SchematicDocument? Document,
@@ -2486,6 +2520,57 @@ public sealed class WorkbenchServer : IAsyncDisposable
         }
 
         return EngineeringAnalytics.EvaluateSoa(sourced, diss, react, bal, eff, items);
+    }
+
+    private static Dictionary<string, double> ComputeNetCurrents(
+        SchematicDocument? doc,
+        PowerAndSoaReport? powerSoa,
+        IReadOnlyDictionary<string, double>? branchCurrents,
+        string? activeSheetId)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (doc is null) return result;
+
+        var compI = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (branchCurrents is not null)
+        {
+            foreach (var kv in branchCurrents) compI[kv.Key] = kv.Value;
+        }
+        if (powerSoa is not null)
+        {
+            foreach (var c in powerSoa.Components)
+            {
+                if (double.IsFinite(c.CurrentA)) compI[c.Id] = c.CurrentA;
+            }
+        }
+        if (compI.Count == 0) return result;
+
+        SchematicSheet sheet = doc.RootSheet;
+        if (!string.IsNullOrWhiteSpace(activeSheetId) && doc.SubSheets is not null)
+        {
+            var found = doc.SubSheets.FirstOrDefault(s => string.Equals(s.SheetId, activeSheetId, StringComparison.OrdinalIgnoreCase));
+            if (found is not null) sheet = found;
+        }
+
+        foreach (var net in sheet.Nets)
+        {
+            double dominant = 0.0;
+            foreach (var pin in net.ConnectedPins)
+            {
+                if (compI.TryGetValue(pin.InstanceId, out var cur) && Math.Abs(cur) > Math.Abs(dominant))
+                {
+                    // Pin 1 / p / a / d / c carries +I into component; pin 2 / n / k / s / e carries -I
+                    string pn = (pin.PinName ?? "").Trim().ToLowerInvariant();
+                    double sign = pn is "n" or "2" or "k" or "s" or "e" or "out" ? -1.0 : 1.0;
+                    dominant = cur * sign;
+                }
+            }
+            if (Math.Abs(dominant) > 1e-12)
+            {
+                result[net.NetName] = dominant;
+            }
+        }
+        return result;
     }
 
     private sealed record PartWizardHttpRequest(

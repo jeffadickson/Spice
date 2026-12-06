@@ -177,13 +177,40 @@ public static class WorkbenchUi
     #svg-host svg { width: 100%; height: 100%; touch-action: none; }
     #svg-host .spice-net { cursor: pointer; }
     #svg-host .spice-net:hover .spice-wire-path { stroke: #f59e0b; stroke-width: 3.6; }
-    #svg-host .spice-net.probed .spice-wire-path { stroke: #f43f5e; stroke-width: 3.6; }
+    #svg-host .spice-net.probed .spice-wire-path { stroke-width: 3.6; filter: drop-shadow(0 0 5px rgba(244,63,94,0.75)); }
+    #svg-host .spice-net.live-hover .spice-wire-path { stroke-width: 3.8; filter: drop-shadow(0 0 7px rgba(56,189,248,0.85)); }
+    #svg-host .spice-wire-path { transition: stroke 0.12s linear, stroke-width 0.1s ease; }
+    #svg-host .spice-junction { transition: fill 0.12s linear; }
+    @keyframes spiceSoaPulse { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.32; } }
+    #svg-host .spice-component[data-overstressed="true"] .spice-thermal-halo { animation: spiceSoaPulse 1.1s ease-in-out infinite; }
     #svg-host .spice-component { cursor: grab; }
     #svg-host .spice-component.dragging { cursor: grabbing; opacity: 0.9; }
     #svg-host .spice-component.selected rect:first-of-type { stroke: #38bdf8; stroke-width: 2.2; filter: drop-shadow(0 0 6px rgba(56,189,248,0.45)); }
     #svg-host .spice-pin { cursor: crosshair; transition: r 0.1s; }
     #svg-host .spice-pin:hover { fill: #f59e0b; stroke: #fef3c7; r: 6; }
     #svg-host .spice-pin.wire-start { fill: #10b981; stroke: #a7f3d0; r: 6.5; }
+    .live-hud {
+      position: absolute; left: 12px; bottom: 38px; z-index: 25;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: rgba(10, 16, 30, 0.92); border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px 9px; backdrop-filter: blur(8px); font-family: var(--mono); font-size: 10.5px; color: var(--text);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .live-grad-wrap { display: flex; align-items: center; gap: 5px; }
+    .live-grad-bar {
+      width: 112px; height: 8px; border-radius: 99px; border: 1px solid rgba(148,163,184,0.35);
+      background: linear-gradient(90deg, #c084fc 0%, #ef4444 20%, #fb923c 38%, #64748b 50%, #facc15 62%, #22c55e 76%, #06b6d4 90%, #3b82f6 100%);
+    }
+    .live-hud .hud-pill {
+      background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+      padding: 2px 6px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 10px;
+    }
+    .live-hud .hud-pill.active { background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #e0f2fe; }
+    .live-hud .hud-time {
+      padding: 2px 7px; border-radius: 5px; font-weight: 700;
+      background: rgba(16,185,129,0.16); border: 1px solid #10b981; color: #a7f3d0;
+    }
+    .live-hud .hud-time.scrub { background: rgba(245,158,11,0.18); border-color: #f59e0b; color: #fde68a; cursor: pointer; }
     .zoom-hud {
       position: absolute; right: 12px; bottom: 38px;
       display: flex; align-items: center; gap: 3px;
@@ -464,7 +491,7 @@ public static class WorkbenchUi
         </aside>
 
         <!-- CENTER STAGE: MULTI-SHEET TAB BAR + INTERACTIVE PAN/ZOOM SCHEMATIC CANVAS -->
-        <section class="canvas-stage">
+        <section id="schem-stage" class="canvas-stage">
           <div id="sheet-bar" class="sheet-bar">
             <div id="sheet-tabs" class="sheet-tabs"></div>
             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
@@ -475,6 +502,17 @@ public static class WorkbenchUi
             </div>
           </div>
           <div id="svg-host"></div>
+          <div id="live-hud" class="live-hud" title="Live Voltage Wire Coloring, Current Flow Particles &amp; Thermal Glow">
+            <div class="live-grad-wrap">
+              <span id="hud-vmin" style="color:#fca5a5">-12V</span>
+              <div class="live-grad-bar" title="Negative (coral/red/violet) · 0V (slate) · Positive (gold/emerald/cyan/azure)"></div>
+              <span id="hud-vmax" style="color:#86efac">+12V</span>
+            </div>
+            <button id="hud-scale-mode" class="hud-pill active" title="Toggle between Logarithmic (1mV..1kV) and Auto-Linear (±Vmax) voltage wire color scale">Log</button>
+            <button id="hud-toggle-flow" class="hud-pill active" title="Toggle animated 60 fps current-flow particles on wires">Flow</button>
+            <button id="hud-toggle-heat" class="hud-pill active" title="Toggle component power dissipation &amp; SOA thermal halos">Heat</button>
+            <span id="hud-time-badge" class="hud-time" title="Click while scrubbed to return to DC OP">DC OP</span>
+          </div>
           <div class="zoom-hud">
             <button id="zoom-out" title="Zoom out (-)">−</button>
             <button id="zoom-reset" title="Reset 100%">100%</button>
@@ -3099,6 +3137,9 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           const mx = this.clientToMappedX(canvas, e.clientX, meta);
           this.hoverX = mx;
           this.renderAll();
+          if (this.primaryCanvasId === 'schem-canvas' && typeof window.__scrubSchematicToWaveform === 'function') {
+            window.__scrubSchematicToWaveform(this, this.unmapX(mx), false);
+          }
         });
         canvas.addEventListener('pointerup', (e) => {
           if (!this.dragState) return;
@@ -3112,6 +3153,9 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
               if (e.altKey) this.cursorBX = mx; else this.cursorAX = mx;
               this.renderAll();
               this.requestMeasurements();
+              if (!e.altKey && this.primaryCanvasId === 'schem-canvas' && typeof window.__scrubSchematicToWaveform === 'function') {
+                window.__scrubSchematicToWaveform(this, this.unmapX(mx), true);
+              }
             }
           } else if (!st.panning) {
             const p0 = Math.min(st.startPx, st.curPx);
@@ -3135,6 +3179,10 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           if (!this.dragState) {
             this.hoverX = null;
             this.renderAll();
+            if (this.primaryCanvasId === 'schem-canvas' && typeof window.__scrubSchematicToWaveform === 'function') {
+              if (this.cursorAX !== null) window.__scrubSchematicToWaveform(this, this.unmapX(this.cursorAX), true);
+              else window.__scrubSchematicToWaveform(this, null, false);
+            }
           }
         });
         canvas.addEventListener('dblclick', () => this.fitZoom());
@@ -4147,6 +4195,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           showGrid: gridStyle() !== 'off',
           gridStyle: gridStyle(),
           showOp: document.getElementById('chk-op').checked,
+          colorWiresByVoltage: document.getElementById('chk-live-look')?.checked ?? true,
           activeSheetId: curSheet.sheetId
         })
       });
@@ -4164,9 +4213,10 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       ercEl.className = data.status === 'Succeeded' ? 'ok' : 'err';
       const sheetCount = allSheets().length;
       const sheetNote = sheetCount > 1 ? ` | Sheet '${curSheet.title || curSheet.sheetId}' (${sheetCount} sheets)` : '';
-      ercEl.textContent = `ERC PASS | ${data.status} (${analysis.toUpperCase()}) | Samples=${(data.axis || []).length}${sheetNote} | Live DC V/I overlaid`;
+      ercEl.textContent = `ERC PASS | ${data.status} (${analysis.toUpperCase()}) | Samples=${(data.axis || []).length}${sheetNote} | Live V/I & Wire Color active`;
       lastSchemResult = data;
       bindSvgInteractions();
+      if (typeof applySchematicStaticOverlay === 'function') applySchematicStaticOverlay(data);
       renderOpTables(data);
       renderSchemPlot();
       refreshExportPreview();
@@ -5079,59 +5129,366 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       await runCampaign();
     }
 
-    // ---- INTERACTIVE LIVE SIMULATION, LIVE LOOK, POWER FLOW, BYPASS, IMPORTER, REPORT & 17 CALCULATORS ----
+    // ---- INTERACTIVE LIVE SIMULATION, LIVE WIRE COLORING, CURRENT FLOW, THERMAL HALOS & TIME SCRUB ----
     const liveCtrl = {
       sessionId: null,
       running: false,
       timer: null,
       dtS: 1e-5,
-      dashOffset: 0,
+      scaleMode: 'log', // 'log' (1mV..1kV) | 'linear' (auto ±Vmax)
+      showFlow: true,
+      showHeat: true,
+      maxAbsV: 12.0,
+      lastSignals: {},
+      lastNetCurrents: {},
       lastPowerSoa: null,
+      staticSignals: {},
+      staticNetCurrents: {},
+      staticPowerSoa: null,
+      scrubbedTimeS: null,
+      flowEntries: [],
+      flowRaf: null,
+      flowLastTs: 0,
       notes: []
     };
 
-    function voltageToLiveColor(v) {
-      if (!Number.isFinite(v)) return '#94a3b8';
-      const av = Math.abs(v);
-      if (av < 1e-3) return '#94a3b8';
-      const t = Math.max(0, Math.min(1, (Math.log10(av) + 3) / 6)); // 1mV..1kV log scale
-      if (v > 0) {
-        if (t < 0.35) return '#fde047';      // pale yellow (mV)
-        if (t < 0.72) return '#4ade80';      // lime -> green (1V..48V)
-        return '#38bdf8';                    // teal -> blue (50V..1kV)
-      }
-      return t < 0.5 ? '#f87171' : '#c084fc'; // red -> purple (negative)
+    function lerpRgbHex(a, b, u) {
+      const f = Math.max(0, Math.min(1, u));
+      const r = Math.round(a[0] + (b[0] - a[0]) * f);
+      const g = Math.round(a[1] + (b[1] - a[1]) * f);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * f);
+      return '#' + [r, g, bl].map((c) => c.toString(16).padStart(2, '0')).join('');
     }
 
-    function applyLiveLookOverlay(latestSignals, powerSoa) {
-      const liveLook = document.getElementById('chk-live-look')?.checked;
-      const svg = document.querySelector('#schem-stage svg');
-      if (!svg || !liveLook) return;
-      liveCtrl.dashOffset = (liveCtrl.dashOffset + 4) % 40;
-      svg.querySelectorAll('[data-net]').forEach((el) => {
-        const net = el.getAttribute('data-net');
-        if (!net) return;
-        const key = Object.keys(latestSignals || {}).find((k) => k.toLowerCase() === `v(${net.toLowerCase()})`);
-        if (key != null) {
-          const v = latestSignals[key];
-          const col = voltageToLiveColor(v);
-          el.style.stroke = col;
-          if (Math.abs(v) > 1e-3 && liveCtrl.running) {
-            el.style.strokeDasharray = '6 6';
-            el.style.strokeDashoffset = `${-liveCtrl.dashOffset}`;
-          } else {
-            el.style.strokeDasharray = '';
-          }
-        }
-      });
-      if (powerSoa && Array.isArray(powerSoa.components)) {
-        const overIds = new Set(powerSoa.components.filter((c) => c.overstressed).map((c) => c.id.toLowerCase()));
-        svg.querySelectorAll('[data-instance]').forEach((g) => {
-          const inst = (g.getAttribute('data-instance') || '').toLowerCase();
-          g.style.filter = overIds.has(inst) ? 'drop-shadow(0 0 6px #ef4444)' : '';
-        });
+    function voltageToLiveColor(v, maxAbsV) {
+      if (!Number.isFinite(v)) return '#64748b';
+      const av = Math.abs(v);
+      if (av < 1e-3) return '#64748b';
+      const vmax = Math.max(1e-3, maxAbsV || liveCtrl.maxAbsV || 12.0);
+      const t = liveCtrl.scaleMode === 'linear'
+        ? Math.max(0, Math.min(1, av / vmax))
+        : Math.max(0, Math.min(1, (Math.log10(av) + 3) / 6)); // 1mV..1kV log scale
+      if (v > 0) {
+        if (t < 0.35) return lerpRgbHex([250, 204, 21], [34, 197, 94], t / 0.35);   // gold -> emerald
+        if (t < 0.72) return lerpRgbHex([34, 197, 94], [6, 182, 212], (t - 0.35) / 0.37); // emerald -> cyan
+        return lerpRgbHex([6, 182, 212], [59, 130, 246], (t - 0.72) / 0.28);        // cyan -> azure
+      }
+      if (t < 0.5) return lerpRgbHex([251, 146, 60], [239, 68, 68], t / 0.5);       // coral -> crimson
+      return lerpRgbHex([239, 68, 68], [192, 132, 252], (t - 0.5) / 0.5);           // crimson -> violet
+    }
+
+    function voltageToPillStyle(v, col) {
+      if (!Number.isFinite(v) || Math.abs(v) < 1e-3) return { fill: '#1e293b', stroke: '#64748b', text: '#cbd5e1' };
+      return v > 0
+        ? { fill: '#064e3b', stroke: col, text: '#dcfce7' }
+        : { fill: '#450a0a', stroke: col, text: '#fecaca' };
+    }
+
+    function getSchematicSvg() {
+      return document.querySelector('#svg-host svg') || document.querySelector('#schem-stage svg');
+    }
+
+    function updateLiveHud(timeText, isScrub) {
+      const vminEl = document.getElementById('hud-vmin');
+      const vmaxEl = document.getElementById('hud-vmax');
+      const vm = Math.max(1e-3, liveCtrl.maxAbsV || 12.0);
+      if (vminEl) vminEl.textContent = liveCtrl.scaleMode === 'log' ? '-1kV' : `-${fmtSiAxis(vm, 'V')}`;
+      if (vmaxEl) vmaxEl.textContent = liveCtrl.scaleMode === 'log' ? '+1kV' : `+${fmtSiAxis(vm, 'V')}`;
+      const badge = document.getElementById('hud-time-badge');
+      if (badge && timeText != null) {
+        badge.textContent = timeText;
+        badge.classList.toggle('scrub', !!isScrub);
       }
     }
+
+    function ensureFlowAnimator() {
+      if (liveCtrl.flowRaf) return;
+      const tick = (ts) => {
+        const liveLook = document.getElementById('chk-live-look')?.checked;
+        if (!liveLook || !liveCtrl.showFlow || liveCtrl.flowEntries.length === 0) {
+          liveCtrl.flowRaf = null;
+          liveCtrl.flowLastTs = 0;
+          return;
+        }
+        const dt = liveCtrl.flowLastTs ? Math.min(0.05, (ts - liveCtrl.flowLastTs) / 1000) : 0.016;
+        liveCtrl.flowLastTs = ts;
+        for (let i = 0; i < liveCtrl.flowEntries.length; i++) {
+          const item = liveCtrl.flowEntries[i];
+          item.offset = (item.offset - item.velPxPerSec * dt) % 16;
+          item.el.setAttribute('stroke-dashoffset', item.offset.toFixed(2));
+        }
+        liveCtrl.flowRaf = requestAnimationFrame(tick);
+      };
+      liveCtrl.flowRaf = requestAnimationFrame(tick);
+    }
+
+    function syncSchematicMinimapNow() {
+      if (typeof window.__syncSchemMinimap === 'function') window.__syncSchemMinimap();
+    }
+
+    function lookupNetVoltage(signals, displayNet, effNet) {
+      if (!signals) return undefined;
+      const dLow = (displayNet || '').toLowerCase();
+      const eLow = (effNet || dLow).toLowerCase();
+      if (eLow === '0' || dLow === '0' || dLow === 'gnd') return 0.0;
+      const candidates = [`v(${eLow})`, `v(${dLow})`, eLow, dLow];
+      for (const k of Object.keys(signals)) {
+        const kl = k.toLowerCase();
+        if (candidates.includes(kl)) return signals[k];
+      }
+      return undefined;
+    }
+
+    function lookupNetCurrent(netCurrents, displayNet, effNet) {
+      if (!netCurrents) return 0;
+      const dLow = (displayNet || '').toLowerCase();
+      const eLow = (effNet || dLow).toLowerCase();
+      for (const k of Object.keys(netCurrents)) {
+        const kl = k.toLowerCase();
+        if (kl === dLow || kl === eLow) return netCurrents[k];
+      }
+      return 0;
+    }
+
+    function applyLiveLookOverlay(latestSignals, powerSoa, netCurrents, timeLabel, isScrub) {
+      const svg = getSchematicSvg();
+      const liveLook = document.getElementById('chk-live-look')?.checked ?? true;
+      if (latestSignals) liveCtrl.lastSignals = latestSignals;
+      if (powerSoa !== undefined) liveCtrl.lastPowerSoa = powerSoa;
+      if (netCurrents !== undefined) liveCtrl.lastNetCurrents = netCurrents;
+      if (!svg) return;
+
+      const sigs = liveCtrl.lastSignals || {};
+      const ps = liveCtrl.lastPowerSoa;
+      const nCur = liveCtrl.lastNetCurrents || {};
+
+      // Auto-detect peak voltage rail for linear color ramp & HUD legend
+      let peakV = 0;
+      Object.entries(sigs).forEach(([k, val]) => {
+        if ((k.toLowerCase().startsWith('v(') || !k.includes('(')) && Number.isFinite(val)) {
+          peakV = Math.max(peakV, Math.abs(val));
+        }
+      });
+      if (peakV > 1e-4) liveCtrl.maxAbsV = peakV;
+      updateLiveHud(timeLabel || (liveCtrl.running ? 'LIVE' : 'DC OP'), isScrub);
+
+      const activeFlow = [];
+
+      // 1. Color every net's wire segments, junctions, flow particles, and live voltage pill
+      svg.querySelectorAll('g.spice-net').forEach((netG) => {
+        const dispNet = netG.getAttribute('data-net') || '';
+        const effNet = netG.getAttribute('data-effective-net') || dispNet;
+        const isGnd = effNet === '0' || dispNet.toLowerCase() === 'gnd' || dispNet === '0';
+        const v = lookupNetVoltage(sigs, dispNet, effNet);
+        const hasV = Number.isFinite(v);
+        if (hasV) netG.setAttribute('data-voltage', String(v));
+
+        const wireColor = !liveLook
+          ? (isGnd ? '#64748b' : '#38bdf8')
+          : (isGnd ? '#64748b' : (hasV ? voltageToLiveColor(v, liveCtrl.maxAbsV) : '#38bdf8'));
+
+        netG.querySelectorAll('.spice-wire-path').forEach((wp) => {
+          wp.setAttribute('stroke', wireColor);
+          wp.style.stroke = wireColor;
+        });
+        netG.querySelectorAll('.spice-junction').forEach((jc) => {
+          jc.setAttribute('fill', wireColor);
+          jc.style.fill = wireColor;
+        });
+
+        // Update live voltage pill badge in-place (zero DOM rebuild)
+        const pill = netG.querySelector('g.spice-op-v');
+        if (pill && hasV) {
+          const vTxt = fmtSiAxis(v, 'V');
+          const txtEl = pill.querySelector('text');
+          const rectEl = pill.querySelector('rect');
+          if (txtEl) txtEl.textContent = vTxt;
+          if (rectEl) {
+            const st = liveLook ? voltageToPillStyle(v, wireColor) : { fill: '#064e3b', stroke: '#34d399', text: '#a7f3d0' };
+            rectEl.setAttribute('fill', st.fill);
+            rectEl.setAttribute('stroke', st.stroke);
+            if (txtEl) txtEl.setAttribute('fill', st.text);
+          }
+        }
+
+        // Current-flow particle overlay (.spice-wire-flow)
+        const iNet = lookupNetCurrent(nCur, dispNet, effNet);
+        const absI = Math.abs(iNet);
+        const flowOn = liveLook && liveCtrl.showFlow && (absI > 1e-9 || (liveCtrl.running && hasV && Math.abs(v) > 1e-3 && !isGnd));
+        netG.querySelectorAll('.spice-wire-flow').forEach((fl) => {
+          if (!flowOn) {
+            fl.setAttribute('opacity', '0');
+            return;
+          }
+          // Logarithmic speed mapping (1 uA .. 10 A -> 14 .. 96 px/s) so gentle mA and heavy A both look crisp
+          const mag = absI > 1e-9 ? Math.max(0, Math.min(1, (Math.log10(absI) + 6) / 7)) : 0.25;
+          const speed = 14 + mag * 82;
+          const dir = absI > 1e-9 ? (iNet >= 0 ? 1 : -1) : (v >= 0 ? 1 : -1);
+          fl.setAttribute('stroke', v < -1e-3 ? '#fef08a' : '#ffffff');
+          fl.setAttribute('opacity', (0.42 + mag * 0.45).toFixed(2));
+          activeFlow.push({ el: fl, velPxPerSec: speed * dir, offset: 0 });
+        });
+      });
+
+      // 2. Color pins by their connected net's instantaneous voltage
+      svg.querySelectorAll('circle.spice-pin[data-net]').forEach((pinEl) => {
+        const dispNet = pinEl.getAttribute('data-net') || '';
+        const effNet = pinEl.getAttribute('data-effective-net') || dispNet;
+        const isGnd = effNet === '0' || dispNet.toLowerCase() === 'gnd';
+        const v = lookupNetVoltage(sigs, dispNet, effNet);
+        if (Number.isFinite(v)) {
+          pinEl.setAttribute('data-voltage', String(v));
+          const col = !liveLook ? '#e2e8f0' : (isGnd ? '#64748b' : voltageToLiveColor(v, liveCtrl.maxAbsV));
+          pinEl.setAttribute('stroke', col);
+        }
+      });
+
+      // 3. Update component branch current pills, thermal halos & SOA overstress pulse
+      const compMap = new Map();
+      if (ps && Array.isArray(ps.components)) {
+        ps.components.forEach((c) => compMap.set((c.id || '').toLowerCase(), c));
+      }
+      svg.querySelectorAll('g.spice-component').forEach((g) => {
+        const inst = g.getAttribute('data-instance') || '';
+        const key = inst.toLowerCase();
+        const rec = compMap.get(key);
+        let curA = rec?.currentA;
+        if (!Number.isFinite(curA)) {
+          const ik = Object.keys(sigs).find((k) => k.toLowerCase() === `i(${key})`);
+          if (ik != null) curA = sigs[ik];
+        }
+        if (Number.isFinite(curA)) {
+          g.setAttribute('data-current', String(curA));
+          const iPill = g.querySelector('g.spice-op-i text');
+          if (iPill) {
+            const arrow = Math.abs(curA) < 1e-12 ? '\u2022' : (curA >= 0 ? '\u2192' : '\u2190');
+            iPill.textContent = `${arrow} ${fmtSiAxis(Math.abs(curA), 'A')}`;
+          }
+        }
+        const pW = rec?.powerW;
+        if (Number.isFinite(pW)) g.setAttribute('data-power', String(pW));
+        const over = !!(rec && rec.overstressed);
+        if (over) g.setAttribute('data-overstressed', 'true'); else g.removeAttribute('data-overstressed');
+
+        const halo = g.querySelector('.spice-thermal-halo');
+        if (halo) halo.style.display = (liveLook && liveCtrl.showHeat) ? '' : 'none';
+        if (liveLook && liveCtrl.showHeat && (over || (Number.isFinite(pW) && Math.abs(pW) > 1e-2))) {
+          const glowCol = over ? '#ef4444' : (Math.abs(pW) > 0.25 ? '#f97316' : '#f59e0b');
+          const blurPx = over ? 9 : Math.min(8, 3 + Math.log10(Math.max(1e-2, Math.abs(pW)) * 100));
+          g.style.filter = `drop-shadow(0 0 ${blurPx.toFixed(1)}px ${glowCol})`;
+        } else {
+          g.style.filter = '';
+        }
+      });
+
+      liveCtrl.flowEntries = activeFlow;
+      if (activeFlow.length > 0 && liveLook && liveCtrl.showFlow) {
+        ensureFlowAnimator();
+      }
+      syncSchematicMinimapNow();
+    }
+
+    function applySchematicStaticOverlay(data) {
+      if (!data) return;
+      const sigs = {};
+      if (data.op_voltages) {
+        Object.entries(data.op_voltages).forEach(([k, v]) => {
+          sigs[k.toLowerCase().startsWith('v(') ? k : `v(${k})`] = v;
+        });
+      }
+      if (data.op_currents) {
+        Object.entries(data.op_currents).forEach(([k, v]) => {
+          sigs[k.toLowerCase().startsWith('i(') ? k : `i(${k})`] = v;
+        });
+      }
+      liveCtrl.staticSignals = sigs;
+      liveCtrl.staticNetCurrents = data.net_currents || {};
+      liveCtrl.staticPowerSoa = data.power_soa || null;
+      liveCtrl.scrubbedTimeS = null;
+      if (data.power_soa) {
+        liveCtrl.lastPowerSoa = data.power_soa;
+        const bar = document.getElementById('power-flow-banner');
+        if (bar && bar.style.display === 'flex') renderPowerFlowBanner(data.power_soa);
+      }
+      applyLiveLookOverlay(sigs, data.power_soa || null, data.net_currents || {}, 'DC OP', false);
+    }
+
+    // Waveform Cursor A / Hover -> Real-time Schematic Time-Scrubbing
+    window.__scrubSchematicToWaveform = function scrubSchematicToWaveform(viewer, xVal, isLocked) {
+      if (liveCtrl.running) return;
+      if (xVal == null || !Number.isFinite(xVal)) {
+        if (liveCtrl.scrubbedTimeS !== null) {
+          liveCtrl.scrubbedTimeS = null;
+          applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
+        }
+        return;
+      }
+      const ds = viewer?.dataset;
+      if (!ds || ds.is_complex || !Array.isArray(ds.axis) || ds.axis.length < 2 || !ds.series) return;
+      // Binary search for nearest sample index in transient / DC sweep axis
+      const ax = ds.axis;
+      let lo = 0, hi = ax.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (ax[mid] < xVal) lo = mid + 1; else hi = mid;
+      }
+      const idx = Math.max(0, Math.min(ax.length - 1, lo));
+      const snapSigs = { ...liveCtrl.staticSignals };
+      const branchI = {};
+      Object.entries(ds.series).forEach(([k, arr]) => {
+        if (Array.isArray(arr) && idx < arr.length && Number.isFinite(arr[idx])) {
+          snapSigs[k] = arr[idx];
+          const m = k.match(/^i\(([^)]+)\)$/i);
+          if (m) branchI[m[1].toLowerCase()] = arr[idx];
+        }
+      });
+      // Re-estimate per-net flow direction from transient voltage drops across resistors/branches
+      const snapNetCur = { ...liveCtrl.staticNetCurrents };
+      if (Object.keys(branchI).length > 0 && currentSchem?.rootSheet?.nets) {
+        const sheet = activeSheet();
+        (sheet?.nets || []).forEach((net) => {
+          for (const pr of (net.connectedPins || [])) {
+            const ci = branchI[(pr.instanceId || '').toLowerCase()];
+            if (Number.isFinite(ci)) {
+              const pn = (pr.pinName || '').toLowerCase();
+              const sign = (pn === 'n' || pn === '2' || pn === 'k' || pn === 's' || pn === 'e') ? -1 : 1;
+              snapNetCur[net.netName] = ci * sign;
+              break;
+            }
+          }
+        });
+      }
+      liveCtrl.scrubbedTimeS = ax[idx];
+      const unit = ds.axis_unit || 's';
+      const prefix = isLocked ? 'CURSOR' : 'SCRUB';
+      applyLiveLookOverlay(snapSigs, liveCtrl.staticPowerSoa, snapNetCur, `${prefix} ${fmtSiAxis(ax[idx], unit)}`, true);
+    };
+
+    // Wire Live HUD interactive controls
+    document.getElementById('chk-live-look')?.addEventListener('change', () => {
+      applyLiveLookOverlay(liveCtrl.lastSignals, liveCtrl.lastPowerSoa, liveCtrl.lastNetCurrents);
+    });
+    document.getElementById('hud-scale-mode')?.addEventListener('click', (e) => {
+      liveCtrl.scaleMode = liveCtrl.scaleMode === 'log' ? 'linear' : 'log';
+      e.currentTarget.textContent = liveCtrl.scaleMode === 'log' ? 'Log' : 'Lin';
+      applyLiveLookOverlay(liveCtrl.lastSignals, liveCtrl.lastPowerSoa, liveCtrl.lastNetCurrents);
+    });
+    document.getElementById('hud-toggle-flow')?.addEventListener('click', (e) => {
+      liveCtrl.showFlow = !liveCtrl.showFlow;
+      e.currentTarget.classList.toggle('active', liveCtrl.showFlow);
+      applyLiveLookOverlay(liveCtrl.lastSignals, liveCtrl.lastPowerSoa, liveCtrl.lastNetCurrents);
+    });
+    document.getElementById('hud-toggle-heat')?.addEventListener('click', (e) => {
+      liveCtrl.showHeat = !liveCtrl.showHeat;
+      e.currentTarget.classList.toggle('active', liveCtrl.showHeat);
+      applyLiveLookOverlay(liveCtrl.lastSignals, liveCtrl.lastPowerSoa, liveCtrl.lastNetCurrents);
+    });
+    document.getElementById('hud-time-badge')?.addEventListener('click', () => {
+      if (liveCtrl.scrubbedTimeS !== null && !liveCtrl.running) {
+        liveCtrl.scrubbedTimeS = null;
+        applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
+      }
+    });
 
     function updateNotesChip(notes) {
       liveCtrl.notes = (notes || []).filter(Boolean);
@@ -5178,6 +5535,7 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
           liveCtrl.sessionId = null;
         }
         if (btn) btn.textContent = '\u26A1 Live Run';
+        applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
         return;
       }
       try {
@@ -5206,7 +5564,8 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
             });
             const stepData = await sr.json();
             if (sr.ok) {
-              applyLiveLookOverlay(stepData.latest_signals, stepData.power_soa);
+              const tLbl = Number.isFinite(stepData.current_time_s) ? `LIVE ${fmtSiAxis(stepData.current_time_s, 's')}` : 'LIVE';
+              applyLiveLookOverlay(stepData.latest_signals, stepData.power_soa, stepData.net_currents, tLbl, false);
               if (stepData.power_soa) renderPowerFlowBanner(stepData.power_soa);
               if (Array.isArray(stepData.axis) && stepData.series) {
                 liveCtrl.rollAxis.push(...stepData.axis);
@@ -5347,14 +5706,20 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
 
     document.getElementById('schem-signals')?.addEventListener('mouseover', (e) => {
       const chip = e.target.closest('.chip');
-      if (!chip) return;
-      const m = chip.textContent.match(/v\(([^)]+)\)/i);
-      const svg = document.querySelector('#schem-stage svg');
+      const svg = getSchematicSvg();
       if (!svg) return;
-      svg.querySelectorAll('[data-net]').forEach((el) => {
-        const hit = m && el.getAttribute('data-net')?.toLowerCase() === m[1].toLowerCase();
-        el.style.strokeWidth = hit ? '4px' : '';
+      const m = chip ? chip.textContent.match(/v\(([^)]+)\)/i) : null;
+      svg.querySelectorAll('g.spice-net').forEach((netG) => {
+        const dn = (netG.getAttribute('data-net') || '').toLowerCase();
+        const en = (netG.getAttribute('data-effective-net') || dn).toLowerCase();
+        const hit = !!(m && (dn === m[1].toLowerCase() || en === m[1].toLowerCase()));
+        netG.classList.toggle('live-hover', hit);
       });
+    });
+    document.getElementById('schem-signals')?.addEventListener('mouseleave', () => {
+      const svg = getSchematicSvg();
+      if (!svg) return;
+      svg.querySelectorAll('g.spice-net.live-hover').forEach((el) => el.classList.remove('live-hover'));
     });
 
     document.getElementById('schem-notes-chip')?.addEventListener('click', () => {
@@ -5441,10 +5806,11 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       }
     });
 
-    // ---- PHASE 2: DIGITS, LIVE TOLERANCE BAND, MINIMAP, PIN TOOLTIP, EXAMPLES(120), PART WIZARD, MODEL COMPARE & MCU BUCK ----
+    // ---- PHASE 2: DIGITS, LIVE TOLERANCE BAND, MINIMAP, PIN/WIRE TOOLTIP, EXAMPLES(1005), PART WIZARD, MODEL COMPARE & MCU BUCK ----
     document.getElementById('sel-wave-digits')?.addEventListener('change', (e) => {
       window.__spiceWaveDigits = e.target.value;
       if (typeof schemWaveViewer !== 'undefined' && schemWaveViewer?.render) schemWaveViewer.render();
+      applyLiveLookOverlay(liveCtrl.lastSignals, liveCtrl.lastPowerSoa, liveCtrl.lastNetCurrents);
     });
 
     document.getElementById('btn-tol-band')?.addEventListener('click', async () => {
@@ -5472,57 +5838,141 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       }
     });
 
-    // Pin / Wire hover live V/I/W tooltip + floating Schematic Minimap
+    // Rich Pin / Wire / Component hover live V/I/W/Pk-Pk tooltip + live-colored Schematic Minimap
     (function setupStageTooltipAndMinimap() {
       const stage = document.getElementById('schem-stage');
-      if (!stage) return;
+      const svgHost = document.getElementById('svg-host');
+      if (!stage || !svgHost) return;
       const tip = document.createElement('div');
       tip.id = 'schem-hover-tip';
-      tip.style.cssText = 'position:fixed;pointer-events:none;z-index:9000;display:none;background:rgba(15,23,42,0.95);border:1px solid #38bdf8;border-radius:6px;padding:4px 8px;font-size:11px;color:#f1f5f9;font-family:monospace';
+      tip.style.cssText = 'position:fixed;pointer-events:none;z-index:9000;display:none;background:rgba(10,16,30,0.96);border:1px solid #38bdf8;border-radius:8px;padding:6px 10px;font-size:11px;line-height:1.45;color:#f1f5f9;font-family:monospace;box-shadow:0 6px 20px rgba(0,0,0,0.45);max-width:340px';
       document.body.appendChild(tip);
 
-      stage.addEventListener('mousemove', (e) => {
-        const netEl = e.target.closest?.('[data-net]');
-        const instEl = e.target.closest?.('[data-instance]');
-        const ps = liveCtrl.lastPowerSoa;
-        if (instEl && ps && Array.isArray(ps.components)) {
-          const id = instEl.getAttribute('data-instance') || '';
-          const rec = ps.components.find((c) => c.id.toLowerCase() === id.toLowerCase());
-          if (rec) {
-            tip.style.display = 'block';
-            tip.style.left = (e.clientX + 14) + 'px';
-            tip.style.top = (e.clientY + 14) + 'px';
-            tip.textContent = `${rec.id}: V=${fmtSiAxis(rec.voltageV, 'V')} · I=${fmtSiAxis(rec.currentA, 'A')} · P=${fmtSiAxis(rec.powerW, 'W')}${rec.overstressed ? ' [SOA!]' : ''}`;
-            return;
+      function getTransientStatsForNet(dispNet, effNet) {
+        const sr = typeof lastSchemResult !== 'undefined' ? lastSchemResult : null;
+        if (!sr || sr.is_complex || !sr.series) return null;
+        const cands = [`v(${(effNet || dispNet).toLowerCase()})`, `v(${(dispNet || '').toLowerCase()})`];
+        for (const [k, arr] of Object.entries(sr.series)) {
+          if (cands.includes(k.toLowerCase()) && Array.isArray(arr) && arr.length > 2) {
+            let mn = Infinity, mx = -Infinity;
+            for (let i = 0; i < arr.length; i++) {
+              if (arr[i] < mn) mn = arr[i];
+              if (arr[i] > mx) mx = arr[i];
+            }
+            if (Number.isFinite(mn) && Number.isFinite(mx)) return { min: mn, max: mx, pp: mx - mn };
           }
         }
+        return null;
+      }
+
+      let lastHoveredNet = null;
+      stage.addEventListener('mousemove', (e) => {
+        const pinEl = e.target.closest?.('circle.spice-pin');
+        const netEl = e.target.closest?.('g.spice-net');
+        const instEl = e.target.closest?.('g.spice-component');
+        const ps = liveCtrl.lastPowerSoa;
+        const sigs = liveCtrl.lastSignals || {};
+
+        if (lastHoveredNet && lastHoveredNet !== netEl) {
+          lastHoveredNet.classList.remove('live-hover');
+          lastHoveredNet = null;
+        }
         if (netEl) {
-          const net = netEl.getAttribute('data-net') || '';
+          netEl.classList.add('live-hover');
+          lastHoveredNet = netEl;
+        }
+
+        const placeTip = () => {
           tip.style.display = 'block';
-          tip.style.left = (e.clientX + 14) + 'px';
-          tip.style.top = (e.clientY + 14) + 'px';
-          tip.textContent = `Net: ${net}`;
+          tip.style.left = Math.min(window.innerWidth - 350, e.clientX + 16) + 'px';
+          tip.style.top = Math.min(window.innerHeight - 90, e.clientY + 16) + 'px';
+        };
+
+        if (pinEl) {
+          const inst = pinEl.getAttribute('data-instance') || '';
+          const pin = pinEl.getAttribute('data-pin') || '';
+          const dispNet = pinEl.getAttribute('data-net') || '';
+          const effNet = pinEl.getAttribute('data-effective-net') || dispNet;
+          const v = lookupNetVoltage(sigs, dispNet, effNet) ?? Number(pinEl.getAttribute('data-voltage'));
+          const col = Number.isFinite(v) ? voltageToLiveColor(v, liveCtrl.maxAbsV) : '#64748b';
+          const rec = (ps && Array.isArray(ps.components))
+            ? ps.components.find((c) => (c.id || '').toLowerCase() === inst.toLowerCase())
+            : null;
+          const sw = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${col};margin-right:5px;vertical-align:middle"></span>`;
+          let html = `<div>${sw}<b>${inst}.${pin}</b> · Net <b>${dispNet || 'unconnected'}</b></div>`;
+          if (Number.isFinite(v)) html += `<div>V = <b style="color:${col}">${fmtSiAxis(v, 'V')}</b></div>`;
+          if (rec) html += `<div>I(${rec.id}) = <b>${fmtSiAxis(rec.currentA, 'A')}</b> · P = <b>${fmtSiAxis(rec.powerW, 'W')}</b>${rec.overstressed ? ' <span style="color:#f87171">[SOA!]</span>' : ''}</div>`;
+          tip.innerHTML = html;
+          placeTip();
+          return;
+        }
+
+        if (instEl) {
+          const id = instEl.getAttribute('data-instance') || '';
+          const kind = instEl.getAttribute('data-kind') || '';
+          const bypass = instEl.getAttribute('data-bypass') || '';
+          const rec = (ps && Array.isArray(ps.components))
+            ? ps.components.find((c) => (c.id || '').toLowerCase() === id.toLowerCase())
+            : null;
+          const curAttr = Number(instEl.getAttribute('data-current'));
+          const pwrAttr = Number(instEl.getAttribute('data-power'));
+          const iVal = rec ? rec.currentA : (Number.isFinite(curAttr) ? curAttr : NaN);
+          const pVal = rec ? rec.powerW : (Number.isFinite(pwrAttr) ? pwrAttr : NaN);
+          let html = `<div><b>${id}</b> <span style="color:#94a3b8">(${kind.replace('spice.', '')})</span>${bypass ? ` <span style="color:#fbbf24">[${bypass.toUpperCase()}]</span>` : ''}</div>`;
+          if (rec && Number.isFinite(rec.voltageV)) html += `<div>ΔV = <b>${fmtSiAxis(rec.voltageV, 'V')}</b> · I = <b>${fmtSiAxis(iVal, 'A')}</b></div>`;
+          else if (Number.isFinite(iVal)) html += `<div>I = <b>${fmtSiAxis(iVal, 'A')}</b></div>`;
+          if (Number.isFinite(pVal)) {
+            const soaTag = rec?.overstressed ? ' <span style="color:#f87171;font-weight:700">[SOA OVERSTRESS]</span>' : ' <span style="color:#4ade80">[SOA OK]</span>';
+            html += `<div>P = <b>${fmtSiAxis(pVal, 'W')}</b>${soaTag}</div>`;
+          }
+          tip.innerHTML = html;
+          placeTip();
+          return;
+        }
+
+        if (netEl) {
+          const dispNet = netEl.getAttribute('data-net') || '';
+          const effNet = netEl.getAttribute('data-effective-net') || dispNet;
+          const v = lookupNetVoltage(sigs, dispNet, effNet) ?? Number(netEl.getAttribute('data-voltage'));
+          const iNet = lookupNetCurrent(liveCtrl.lastNetCurrents, dispNet, effNet);
+          const col = Number.isFinite(v) ? voltageToLiveColor(v, liveCtrl.maxAbsV) : '#64748b';
+          const sw = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${col};margin-right:5px;vertical-align:middle"></span>`;
+          let html = `<div>${sw}<b>Net: ${dispNet}</b></div>`;
+          if (Number.isFinite(v)) html += `<div>V = <b style="color:${col}">${fmtSiAxis(v, 'V')}</b>${Math.abs(iNet) > 1e-9 ? ` · I ≈ <b>${fmtSiAxis(Math.abs(iNet), 'A')}</b>` : ''}</div>`;
+          const stats = getTransientStatsForNet(dispNet, effNet);
+          if (stats && stats.pp > 1e-6) {
+            html += `<div style="color:#94a3b8">Min ${fmtSiAxis(stats.min, 'V')} · Max ${fmtSiAxis(stats.max, 'V')} · Pk-Pk ${fmtSiAxis(stats.pp, 'V')}</div>`;
+          }
+          tip.innerHTML = html;
+          placeTip();
           return;
         }
         tip.style.display = 'none';
       });
-      stage.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+      stage.addEventListener('mouseleave', () => {
+        tip.style.display = 'none';
+        if (lastHoveredNet) { lastHoveredNet.classList.remove('live-hover'); lastHoveredNet = null; }
+      });
 
       const mini = document.createElement('div');
       mini.id = 'schem-minimap';
-      mini.style.cssText = 'position:absolute;right:10px;bottom:10px;width:150px;height:95px;background:rgba(15,23,42,0.86);border:1px solid #334155;border-radius:6px;overflow:hidden;pointer-events:none;padding:3px;z-index:20';
+      mini.title = 'Live Schematic Overview';
+      mini.style.cssText = 'position:absolute;right:12px;bottom:76px;width:154px;height:96px;background:rgba(10,16,30,0.90);border:1px solid #334155;border-radius:8px;overflow:hidden;pointer-events:none;padding:3px;z-index:20;box-shadow:0 4px 14px rgba(0,0,0,0.35)';
       if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
       stage.appendChild(mini);
       const syncMinimap = () => {
-        const svg = stage.querySelector(':scope > svg');
+        const svg = getSchematicSvg();
         if (!svg) return;
         const clone = svg.cloneNode(true);
-        clone.setAttribute('width', '144');
-        clone.setAttribute('height', '89');
+        clone.setAttribute('width', '148');
+        clone.setAttribute('height', '90');
+        clone.querySelectorAll('.spice-wire-flow').forEach((n) => n.remove());
         mini.innerHTML = '';
         mini.appendChild(clone);
       };
-      new MutationObserver(syncMinimap).observe(stage, { childList: true });
+      window.__syncSchemMinimap = syncMinimap;
+      new MutationObserver(syncMinimap).observe(svgHost, { childList: true });
+      syncMinimap();
     })();
 
     // Helper for Phase 2 modals
