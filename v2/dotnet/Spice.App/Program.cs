@@ -653,6 +653,9 @@ public static class Program
         string? sweepSrc = null;
         string? outP = null;
         var numeric = new Dictionary<string, double>();
+        string? outHdf5 = null;
+        string? outArrow = null;
+        string? outCsv = null;
 
         for (int i = 1; i < args.Length; ++i)
         {
@@ -688,6 +691,15 @@ public static class Program
                 case "--step-s" when i + 1 < args.Length:
                     numeric["step_s"] = ParseDouble(args[++i]);
                     break;
+                case "--hdf5" when i + 1 < args.Length:
+                    outHdf5 = args[++i];
+                    break;
+                case "--arrow" when i + 1 < args.Length:
+                    outArrow = args[++i];
+                    break;
+                case "--csv" when i + 1 < args.Length:
+                    outCsv = args[++i];
+                    break;
             }
         }
 
@@ -704,6 +716,24 @@ public static class Program
                 NoiseOutPositive: outP,
                 NoiseInputSourceId: sweepSrc,
                 NumericOptions: numeric));
+
+        if (res.Status == RunTerminalStatus.Succeeded &&
+            (!string.IsNullOrWhiteSpace(outHdf5) || !string.IsNullOrWhiteSpace(outArrow) || !string.IsNullOrWhiteSpace(outCsv)))
+        {
+            var ds = WaveformDataset.FromManifest(res);
+            if (!string.IsNullOrWhiteSpace(outHdf5))
+            {
+                ScientificWaveformFormats.WriteHdf5File(ds, outHdf5);
+            }
+            if (!string.IsNullOrWhiteSpace(outArrow))
+            {
+                ScientificWaveformFormats.WriteArrowIpcFile(ds, outArrow);
+            }
+            if (!string.IsNullOrWhiteSpace(outCsv))
+            {
+                File.WriteAllText(outCsv, WaveformSessionEngine.ExportCsv(ds));
+            }
+        }
 
         PrintManifestSummary(res);
         return res.Status == RunTerminalStatus.Succeeded ? 0 : 4;

@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Spice.Schematic;
 
 /// <summary>
-/// Structured result returned by external schematic importers (LTspice .asc, KiCad .kicad_sch).
+/// Structured result returned by external schematic importers (LTspice .asc, KiCad .kicad_sch,
+/// EasyEDA Pro .esch, Altium Designer ASCII .SchDoc, and NI Multisim XML .ms14/.xml).
 /// </summary>
 public sealed record ExternalSchematicImportResult(
     string SourceFormat,
@@ -17,7 +19,8 @@ public sealed record ExternalSchematicImportResult(
     IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Clean-room importers converting LTspice (.asc) and KiCad (.kicad_sch) schematic files
+/// Clean-room importers converting LTspice (.asc), KiCad (.kicad_sch), EasyEDA Pro (.esch),
+/// Altium Designer ASCII (.SchDoc), and NI Multisim XML (.ms14/.xml) schematic files
 /// into native versioned <see cref="SchematicDocument"/> instances with connected nets,
 /// directives, and structured import reports.
 /// </summary>
@@ -44,8 +47,18 @@ public static partial class ExternalSchematicImporters
         {
             return ImportEasyEdaPro(content, Path.GetFileNameWithoutExtension(fileName ?? "easyeda_import"));
         }
+        if (ext == ".schdoc" ||
+            trimmed.Contains("|RECORD=", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.Contains("HEADER=Protel for Windows", StringComparison.OrdinalIgnoreCase))
+        {
+            return ImportAltiumSchDoc(content, Path.GetFileNameWithoutExtension(fileName ?? "altium_import"));
+        }
+        if (ext is ".ms14" or ".ms13" or ".ms12" or ".xml" || trimmed.StartsWith('<'))
+        {
+            return ImportMultisimXml(content, Path.GetFileNameWithoutExtension(fileName ?? "multisim_import"));
+        }
         throw new NotSupportedException(
-            $"Unsupported schematic format '{ext}'. Supported external schematic formats: .asc (LTspice), .kicad_sch (KiCad), .esch (EasyEDA Pro).");
+            $"Unsupported schematic format '{ext}'. Supported external schematic formats: .asc (LTspice), .kicad_sch (KiCad), .esch (EasyEDA Pro), .SchDoc (Altium ASCII), .ms14/.xml (NI Multisim).");
     }
 
     /// <summary>
@@ -1056,5 +1069,658 @@ public static partial class ExternalSchematicImporters
         }
 
         return ParseNode();
+    }
+
+    /// <summary>
+    /// Clean-room parser for Altium Designer ASCII schematic (<c>.SchDoc</c>) files.
+    /// Reads pipe-delimited <c>|RECORD=...|</c> records:
+    /// <list type="bullet">
+    ///   <item><description><c>RECORD=1</c>: Component instances with <c>LIBREFERENCE</c>, <c>LOCATION.X/Y</c>, <c>ORIENTATION</c>.</description></item>
+    ///   <item><description><c>RECORD=2</c>: Component pins with <c>OWNERINDEX</c>, <c>DESIGNATOR</c>, <c>PINLENGTH</c>, and <c>PINCONGLOMERATE</c> tip calculation.</description></item>
+    ///   <item><description><c>RECORD=4</c>: Text / SPICE directives.</description></item>
+    ///   <item><description><c>RECORD=17</c>: Power / GND symbols.</description></item>
+    ///   <item><description><c>RECORD=25</c>: Net labels.</description></item>
+    ///   <item><description><c>RECORD=27</c>: Orthogonal wires (<c>X1,Y1..Xn,Yn</c>).</description></item>
+    ///   <item><description><c>RECORD=34</c> &amp; <c>RECORD=41</c>: Component designators and value parameters.</description></item>
+    /// </list>
+    /// </summary>
+    public static ExternalSchematicImportResult ImportAltiumSchDoc(
+        string schDocText,
+        string schematicName = "Altium Import")
+    {
+        ArgumentNullException.ThrowIfNull(schDocText);
+
+        var records = new List<Dictionary<string, string>>();
+        foreach (var rawLine in schDocText.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            string line = rawLine.Trim();
+            if (string.IsNullOrEmpty(line) || !line.Contains("RECORD=", StringComparison.OrdinalIgnoreCase)) continue;
+            var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var part in line.Split('|', StringSplitOptions.RemoveEmptyEntries))
+            {
+                int eq = part.IndexOf('=');
+                if (eq <= 0) continue;
+                dict[part[..eq].Trim()] = part[(eq + 1)..].Trim();
+            }
+            if (dict.ContainsKey("RECORD"))
+            {
+                records.Add(dict);
+            }
+        }
+
+        if (records.Count == 0)
+        {
+            throw new InvalidDataException("Input does not contain any Altium Designer ASCII |RECORD=...| lines.");
+        }
+
+        // First pass: map record index -> component metadata, pins, designator, parameters
+        var compIndices = new List<int>();
+        var compDesignator = new Dictionary<int, string>();
+        var compValue = new Dictionary<int, string>();
+        var compPins = new Dictionary<int, List<(string PinName, int X, int Y)>>();
+        var wires = new List<(int X1, int Y1, int X2, int Y2)>();
+        var labels = new List<(int X, int Y, string Name)>();
+        var annotations = new List<SheetAnnotation>();
+        var warnings = new List<string>();
+        var unmapped = new List<string>();
+        int annIdx = 1;
+
+        static int GetInt(Dictionary<string, string> r, string key, int fallback = 0) =>
+            r.TryGetValue(key, out var s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)
+                ? v
+                : fallback;
+
+        // Altium uses Y-up coordinates; negate Y so screen Y grows downward consistently.
+        static int FlipY(int y) => -y;
+
+        for (int idx = 0; idx < records.Count; idx++)
+        {
+            var r = records[idx];
+            int recType = GetInt(r, "RECORD", -1);
+            int owner = GetInt(r, "OWNERINDEX", -1);
+
+            switch (recType)
+            {
+                case 1: // Component
+                    compIndices.Add(idx);
+                    if (r.TryGetValue("DESIGNATOR", out var inlineDes) && !string.IsNullOrWhiteSpace(inlineDes))
+                        compDesignator[idx] = inlineDes;
+                    if (r.TryGetValue("VALUE", out var inlineVal) && !string.IsNullOrWhiteSpace(inlineVal))
+                        compValue[idx] = inlineVal;
+                    break;
+
+                case 2: // Pin
+                {
+                    int px = GetInt(r, "LOCATION.X");
+                    int py = GetInt(r, "LOCATION.Y");
+                    int pinLen = GetInt(r, "PINLENGTH", 0);
+                    int cong = GetInt(r, "PINCONGLOMERATE", 0);
+                    int orient = cong & 0x3;
+                    int tipX = px + orient switch { 0 => pinLen, 2 => -pinLen, _ => 0 };
+                    int tipY = py + orient switch { 1 => pinLen, 3 => -pinLen, _ => 0 };
+                    string pinName = r.TryGetValue("DESIGNATOR", out var pd) && !string.IsNullOrWhiteSpace(pd)
+                        ? pd
+                        : (r.TryGetValue("NAME", out var pn) ? pn : "1");
+                    if (!compPins.TryGetValue(owner, out var list)) compPins[owner] = list = [];
+                    list.Add((pinName, tipX, FlipY(tipY)));
+                    break;
+                }
+
+                case 4: // Text / SPICE directive
+                {
+                    string text = r.GetValueOrDefault("TEXT", string.Empty).Trim();
+                    if (!string.IsNullOrEmpty(text))
+                    {
+                        bool isDir = text.StartsWith('.');
+                        annotations.Add(new SheetAnnotation(
+                            $"alt_ann_{annIdx++}",
+                            GetInt(r, "LOCATION.X") * 2.0,
+                            FlipY(GetInt(r, "LOCATION.Y")) * 2.0,
+                            text,
+                            isDir));
+                    }
+                    break;
+                }
+
+                case 17: // Power / Ground symbol
+                {
+                    string pwr = r.GetValueOrDefault("TEXT", "GND").Trim();
+                    string netName = pwr.Equals("GND", StringComparison.OrdinalIgnoreCase) ||
+                                     pwr.Equals("AGND", StringComparison.OrdinalIgnoreCase) ||
+                                     pwr.Equals("DGND", StringComparison.OrdinalIgnoreCase)
+                        ? "0"
+                        : pwr;
+                    labels.Add((GetInt(r, "LOCATION.X"), FlipY(GetInt(r, "LOCATION.Y")), netName));
+                    break;
+                }
+
+                case 25: // Net label
+                {
+                    string lbl = r.GetValueOrDefault("TEXT", string.Empty).Trim();
+                    if (!string.IsNullOrEmpty(lbl))
+                    {
+                        labels.Add((GetInt(r, "LOCATION.X"), FlipY(GetInt(r, "LOCATION.Y")), lbl));
+                    }
+                    break;
+                }
+
+                case 27: // Wire polyline
+                {
+                    int count = GetInt(r, "LOCATIONCOUNT", 2);
+                    for (int k = 1; k < count; k++)
+                    {
+                        int x1 = GetInt(r, $"X{k}");
+                        int y1 = FlipY(GetInt(r, $"Y{k}"));
+                        int x2 = GetInt(r, $"X{k + 1}");
+                        int y2 = FlipY(GetInt(r, $"Y{k + 1}"));
+                        wires.Add((x1, y1, x2, y2));
+                    }
+                    break;
+                }
+
+                case 34: // Designator child
+                    if (owner >= 0 && r.TryGetValue("TEXT", out var desText) && !string.IsNullOrWhiteSpace(desText))
+                        compDesignator[owner] = desText.Trim();
+                    break;
+
+                case 41: // Parameter child (Value / Comment / Resistance / Capacitance / Inductance / Voltage)
+                    if (owner >= 0 && r.TryGetValue("TEXT", out var pText) && !string.IsNullOrWhiteSpace(pText))
+                    {
+                        string pName = r.GetValueOrDefault("NAME", string.Empty);
+                        if (pName.Equals("Value", StringComparison.OrdinalIgnoreCase) ||
+                            pName.Equals("Comment", StringComparison.OrdinalIgnoreCase) ||
+                            pName.Equals("Resistance", StringComparison.OrdinalIgnoreCase) ||
+                            pName.Equals("Capacitance", StringComparison.OrdinalIgnoreCase) ||
+                            pName.Equals("Inductance", StringComparison.OrdinalIgnoreCase) ||
+                            pName.Equals("Voltage", StringComparison.OrdinalIgnoreCase) ||
+                            !compValue.ContainsKey(owner))
+                        {
+                            compValue[owner] = pText.Trim();
+                        }
+                    }
+                    break;
+            }
+        }
+
+        var uf = new PointUnionFind();
+        for (int i = 0; i < wires.Count; ++i)
+        {
+            var w = wires[i];
+            uf.Union((w.X1, w.Y1), (w.X2, w.Y2));
+            for (int j = i + 1; j < wires.Count; ++j)
+            {
+                var o = wires[j];
+                if (PointOnOrthoSegment(w.X1, w.Y1, o.X1, o.Y1, o.X2, o.Y2, tol: 2) ||
+                    PointOnOrthoSegment(w.X2, w.Y2, o.X1, o.Y1, o.X2, o.Y2, tol: 2) ||
+                    PointOnOrthoSegment(o.X1, o.Y1, w.X1, w.Y1, w.X2, w.Y2, tol: 2) ||
+                    PointOnOrthoSegment(o.X2, o.Y2, w.X1, w.Y1, w.X2, w.Y2, tol: 2))
+                {
+                    uf.Union((w.X1, w.Y1), (o.X1, o.Y1));
+                }
+            }
+        }
+        foreach (var l in labels)
+        {
+            foreach (var w in wires)
+            {
+                if (PointOnOrthoSegment(l.X, l.Y, w.X1, w.Y1, w.X2, w.Y2, tol: 3))
+                    uf.Union((l.X, l.Y), (w.X1, w.Y1));
+            }
+        }
+
+        var components = new List<PlacedComponent>();
+        var pinLocations = new List<(PinRef Pin, (int X, int Y) Pt)>();
+        int autoIdx = 1;
+
+        foreach (int idx in compIndices)
+        {
+            var r = records[idx];
+            string libRef = r.GetValueOrDefault("LIBREFERENCE", string.Empty).Trim();
+            string des = compDesignator.TryGetValue(idx, out var d) && !string.IsNullOrWhiteSpace(d)
+                ? d
+                : $"U{autoIdx++}";
+            string val = compValue.GetValueOrDefault(idx, string.Empty).Trim();
+            double x = GetInt(r, "LOCATION.X") * 2.0;
+            double y = FlipY(GetInt(r, "LOCATION.Y")) * 2.0;
+            int rot = (GetInt(r, "ORIENTATION", 0) & 0x3) * 90;
+
+            var mapped = MapGenericExternalComponent(des, libRef, val, x, y, rot);
+            if (mapped is null)
+            {
+                unmapped.Add(string.IsNullOrEmpty(libRef) ? des : libRef);
+                warnings.Add($"Altium component '{libRef}' ({des}) was not mapped to a built-in primitive.");
+                continue;
+            }
+
+            components.Add(mapped.Value.Component);
+            var rawPins = compPins.TryGetValue(idx, out var pl) && pl.Count > 0
+                ? pl
+                : [
+                    (mapped.Value.PinRoles[0], GetInt(r, "LOCATION.X"), FlipY(GetInt(r, "LOCATION.Y") + 10)),
+                    (mapped.Value.PinRoles.Length > 1 ? mapped.Value.PinRoles[1] : "n", GetInt(r, "LOCATION.X"), FlipY(GetInt(r, "LOCATION.Y") - 10))
+                  ];
+
+            for (int pi = 0; pi < rawPins.Count; pi++)
+            {
+                string role = MapPinRole(rawPins[pi].PinName, pi, mapped.Value.PinRoles);
+                var pt = (rawPins[pi].X, rawPins[pi].Y);
+                foreach (var w in wires)
+                {
+                    if (PointOnOrthoSegment(pt.Item1, pt.Item2, w.X1, w.Y1, w.X2, w.Y2, tol: 3))
+                        uf.Union(pt, (w.X1, w.Y1));
+                }
+                foreach (var l in labels)
+                {
+                    if (Math.Abs(l.X - pt.Item1) <= 3 && Math.Abs(l.Y - pt.Item2) <= 3)
+                        uf.Union(pt, (l.X, l.Y));
+                }
+                pinLocations.Add((new PinRef(mapped.Value.Component.InstanceId, role), pt));
+            }
+        }
+
+        var nets = BuildWireNets(uf, labels, pinLocations, wires, scale: 2.0);
+        var sheet = new SchematicSheet("root", schematicName, components, nets, annotations);
+        var doc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: schematicName,
+            RootSheet: sheet,
+            Metadata: new SchematicMetadata(Description: "Imported from Altium Designer ASCII .SchDoc"));
+
+        return new ExternalSchematicImportResult(
+            SourceFormat: "altium.schdoc",
+            Document: doc,
+            MappedComponentCount: components.Count,
+            NetCount: nets.Count,
+            DirectiveCount: annotations.Count(a => a.IsSpiceDirective),
+            UnmappedSymbols: unmapped,
+            Warnings: warnings);
+    }
+
+    /// <summary>
+    /// Clean-room parser for NI Multisim XML (<c>.ms14</c> / <c>.ms13</c> / <c>.xml</c>) schematic exports.
+    /// Supports both geometric wire/label connectivity and explicit pin-to-net bindings
+    /// (<c>&lt;Pin Net="..."/&gt;</c> or <c>&lt;Net Name="..."&gt;&lt;PinRef ... /&gt;&lt;/Net&gt;</c>).
+    /// </summary>
+    public static ExternalSchematicImportResult ImportMultisimXml(
+        string xmlText,
+        string schematicName = "Multisim Import")
+    {
+        ArgumentNullException.ThrowIfNull(xmlText);
+        XDocument xdoc;
+        try
+        {
+            xdoc = XDocument.Parse(xmlText);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidDataException($"Invalid NI Multisim XML schematic: {ex.Message}", ex);
+        }
+
+        var root = xdoc.Root ?? throw new InvalidDataException("Multisim XML document has no root element.");
+        var components = new List<PlacedComponent>();
+        var annotations = new List<SheetAnnotation>();
+        var warnings = new List<string>();
+        var unmapped = new List<string>();
+        var explicitNetPins = new Dictionary<string, List<PinRef>>(StringComparer.OrdinalIgnoreCase);
+        var wires = new List<(int X1, int Y1, int X2, int Y2)>();
+        var labels = new List<(int X, int Y, string Name)>();
+        var pinLocations = new List<(PinRef Pin, (int X, int Y) Pt)>();
+        int autoIdx = 1;
+        int annIdx = 1;
+
+        static string AttrOrElem(XElement el, params string[] names)
+        {
+            foreach (var n in names)
+            {
+                var a = el.Attributes().FirstOrDefault(x => x.Name.LocalName.Equals(n, StringComparison.OrdinalIgnoreCase));
+                if (a is not null && !string.IsNullOrWhiteSpace(a.Value)) return a.Value.Trim();
+                var child = el.Elements().FirstOrDefault(x => x.Name.LocalName.Equals(n, StringComparison.OrdinalIgnoreCase));
+                if (child is not null && !string.IsNullOrWhiteSpace(child.Value)) return child.Value.Trim();
+            }
+            return string.Empty;
+        }
+
+        static double AttrDouble(XElement el, string name, double fallback = 0.0)
+        {
+            string s = AttrOrElem(el, name);
+            return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : fallback;
+        }
+
+        static string NormalizeNet(string raw)
+        {
+            string t = raw.Trim();
+            return t.Equals("GND", StringComparison.OrdinalIgnoreCase) ||
+                   t.Equals("GROUND", StringComparison.OrdinalIgnoreCase) ||
+                   t.Equals("0", StringComparison.Ordinal)
+                ? "0"
+                : t;
+        }
+
+        static void AddExplicitNetPin(Dictionary<string, List<PinRef>> map, string netName, PinRef pin)
+        {
+            string norm = NormalizeNet(netName);
+            if (string.IsNullOrEmpty(norm)) return;
+            if (!map.TryGetValue(norm, out var list)) map[norm] = list = [];
+            if (!list.Contains(pin)) list.Add(pin);
+        }
+
+        // 1. Parse Wires
+        foreach (var wireEl in root.Descendants().Where(e =>
+                     e.Name.LocalName.Equals("Wire", StringComparison.OrdinalIgnoreCase) ||
+                     e.Name.LocalName.Equals("Segment", StringComparison.OrdinalIgnoreCase)))
+        {
+            var pts = wireEl.Elements().Where(e => e.Name.LocalName.Equals("Point", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (pts.Count >= 2)
+            {
+                for (int i = 1; i < pts.Count; i++)
+                {
+                    wires.Add((
+                        (int)Math.Round(AttrDouble(pts[i - 1], "X")),
+                        (int)Math.Round(AttrDouble(pts[i - 1], "Y")),
+                        (int)Math.Round(AttrDouble(pts[i], "X")),
+                        (int)Math.Round(AttrDouble(pts[i], "Y"))));
+                }
+            }
+            else if (wireEl.Attribute("X1") is not null || wireEl.Attribute("x1") is not null)
+            {
+                wires.Add((
+                    (int)Math.Round(AttrDouble(wireEl, "X1")),
+                    (int)Math.Round(AttrDouble(wireEl, "Y1")),
+                    (int)Math.Round(AttrDouble(wireEl, "X2")),
+                    (int)Math.Round(AttrDouble(wireEl, "Y2"))));
+            }
+            string wNet = AttrOrElem(wireEl, "Net", "NetName");
+            if (!string.IsNullOrEmpty(wNet) && wires.Count > 0)
+            {
+                var last = wires[^1];
+                labels.Add((last.X1, last.Y1, NormalizeNet(wNet)));
+            }
+        }
+
+        // 2. Parse NetLabels & Directives
+        foreach (var lblEl in root.Descendants().Where(e =>
+                     e.Name.LocalName.Equals("NetLabel", StringComparison.OrdinalIgnoreCase) ||
+                     e.Name.LocalName.Equals("Label", StringComparison.OrdinalIgnoreCase)))
+        {
+            string name = AttrOrElem(lblEl, "Name", "Text", "Net");
+            if (!string.IsNullOrEmpty(name))
+            {
+                labels.Add(((int)Math.Round(AttrDouble(lblEl, "X")), (int)Math.Round(AttrDouble(lblEl, "Y")), NormalizeNet(name)));
+            }
+        }
+
+        foreach (var dirEl in root.Descendants().Where(e =>
+                     e.Name.LocalName.Equals("Directive", StringComparison.OrdinalIgnoreCase) ||
+                     e.Name.LocalName.Equals("SpiceDirective", StringComparison.OrdinalIgnoreCase) ||
+                     e.Name.LocalName.Equals("Annotation", StringComparison.OrdinalIgnoreCase)))
+        {
+            string text = !string.IsNullOrWhiteSpace(dirEl.Attribute("Text")?.Value)
+                ? dirEl.Attribute("Text")!.Value.Trim()
+                : dirEl.Value.Trim();
+            if (!string.IsNullOrEmpty(text))
+            {
+                annotations.Add(new SheetAnnotation(
+                    $"ms_ann_{annIdx++}",
+                    AttrDouble(dirEl, "X", 40.0),
+                    AttrDouble(dirEl, "Y", 40.0),
+                    text,
+                    text.StartsWith('.')));
+            }
+        }
+
+        // 3. Parse Components
+        var compPinRolesById = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var compEl in root.Descendants().Where(e =>
+                     e.Name.LocalName.Equals("Component", StringComparison.OrdinalIgnoreCase) ||
+                     e.Name.LocalName.Equals("Part", StringComparison.OrdinalIgnoreCase)))
+        {
+            string des = AttrOrElem(compEl, "RefDes", "Designator", "Id", "Name");
+            if (string.IsNullOrEmpty(des)) des = $"U{autoIdx++}";
+            string typeHint = AttrOrElem(compEl, "Type", "ComponentType", "Model", "Symbol", "Category");
+            string val = AttrOrElem(compEl, "Value", "Resistance", "Capacitance", "Inductance", "Voltage", "Current");
+            double x = AttrDouble(compEl, "X", 120.0 + components.Count * 120.0);
+            double y = AttrDouble(compEl, "Y", 160.0);
+            int rot = (int)Math.Round(AttrDouble(compEl, "Rotation", 0.0));
+
+            // Skip virtual ground components; attach their pin/location as net "0"
+            if (typeHint.Contains("GROUND", StringComparison.OrdinalIgnoreCase) ||
+                typeHint.Equals("GND", StringComparison.OrdinalIgnoreCase) ||
+                des.Equals("GND", StringComparison.OrdinalIgnoreCase))
+            {
+                labels.Add(((int)Math.Round(x), (int)Math.Round(y), "0"));
+                continue;
+            }
+
+            var mapped = MapGenericExternalComponent(des, typeHint, val, x, y, rot);
+            if (mapped is null)
+            {
+                unmapped.Add(string.IsNullOrEmpty(typeHint) ? des : typeHint);
+                warnings.Add($"Multisim component '{typeHint}' ({des}) was not mapped to a built-in primitive.");
+                continue;
+            }
+
+            components.Add(mapped.Value.Component);
+            compPinRolesById[mapped.Value.Component.InstanceId] = mapped.Value.PinRoles;
+
+            var pinEls = compEl.Elements().Where(e =>
+                e.Name.LocalName.Equals("Pin", StringComparison.OrdinalIgnoreCase) ||
+                e.Name.LocalName.Equals("Terminal", StringComparison.OrdinalIgnoreCase)).ToList();
+
+            for (int pi = 0; pi < pinEls.Count; pi++)
+            {
+                var pEl = pinEls[pi];
+                string rawPin = AttrOrElem(pEl, "Name", "Number", "Id", "Index");
+                string role = MapPinRole(rawPin, pi, mapped.Value.PinRoles);
+                var pinRef = new PinRef(mapped.Value.Component.InstanceId, role);
+
+                string netAttr = AttrOrElem(pEl, "Net", "NetName", "Node");
+                if (!string.IsNullOrEmpty(netAttr))
+                {
+                    AddExplicitNetPin(explicitNetPins, netAttr, pinRef);
+                }
+                if (pEl.Attribute("X") is not null || pEl.Attribute("x") is not null)
+                {
+                    pinLocations.Add((pinRef, ((int)Math.Round(AttrDouble(pEl, "X")), (int)Math.Round(AttrDouble(pEl, "Y")))));
+                }
+            }
+        }
+
+        // 4. Parse explicit <Net Name="..."><PinRef Component="..." Pin="..."/></Net> elements
+        foreach (var netEl in root.Descendants().Where(e => e.Name.LocalName.Equals("Net", StringComparison.OrdinalIgnoreCase)))
+        {
+            string netName = AttrOrElem(netEl, "Name", "Id");
+            if (string.IsNullOrEmpty(netName)) continue;
+            foreach (var prefEl in netEl.Elements().Where(e =>
+                         e.Name.LocalName.Equals("PinRef", StringComparison.OrdinalIgnoreCase) ||
+                         e.Name.LocalName.Equals("Connection", StringComparison.OrdinalIgnoreCase)))
+            {
+                string cid = AttrOrElem(prefEl, "Component", "RefDes", "InstanceId");
+                string pid = AttrOrElem(prefEl, "Pin", "Terminal", "PinName");
+                if (string.IsNullOrEmpty(cid)) continue;
+                string role = compPinRolesById.TryGetValue(cid, out var roles)
+                    ? MapPinRole(pid, 0, roles)
+                    : pid;
+                AddExplicitNetPin(explicitNetPins, netName, new PinRef(cid, role));
+            }
+        }
+
+        List<WireNet> nets;
+        if (explicitNetPins.Count > 0 && wires.Count == 0)
+        {
+            nets = explicitNetPins
+                .OrderBy(kv => kv.Key == "0" ? "" : kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(kv => new WireNet(kv.Key, kv.Value, kv.Key == "0"))
+                .ToList();
+        }
+        else
+        {
+            var uf = new PointUnionFind();
+            for (int i = 0; i < wires.Count; ++i)
+            {
+                var w = wires[i];
+                uf.Union((w.X1, w.Y1), (w.X2, w.Y2));
+                for (int j = i + 1; j < wires.Count; ++j)
+                {
+                    var o = wires[j];
+                    if (PointOnOrthoSegment(w.X1, w.Y1, o.X1, o.Y1, o.X2, o.Y2, tol: 3) ||
+                        PointOnOrthoSegment(w.X2, w.Y2, o.X1, o.Y1, o.X2, o.Y2, tol: 3) ||
+                        PointOnOrthoSegment(o.X1, o.Y1, w.X1, w.Y1, w.X2, w.Y2, tol: 3) ||
+                        PointOnOrthoSegment(o.X2, o.Y2, w.X1, w.Y1, w.X2, w.Y2, tol: 3))
+                    {
+                        uf.Union((w.X1, w.Y1), (o.X1, o.Y1));
+                    }
+                }
+            }
+            foreach (var l in labels)
+            {
+                foreach (var w in wires)
+                {
+                    if (PointOnOrthoSegment(l.X, l.Y, w.X1, w.Y1, w.X2, w.Y2, tol: 4))
+                        uf.Union((l.X, l.Y), (w.X1, w.Y1));
+                }
+            }
+            foreach (var (_, pt) in pinLocations)
+            {
+                foreach (var w in wires)
+                {
+                    if (PointOnOrthoSegment(pt.Item1, pt.Item2, w.X1, w.Y1, w.X2, w.Y2, tol: 4))
+                        uf.Union(pt, (w.X1, w.Y1));
+                }
+                foreach (var l in labels)
+                {
+                    if (Math.Abs(l.X - pt.Item1) <= 4 && Math.Abs(l.Y - pt.Item2) <= 4)
+                        uf.Union(pt, (l.X, l.Y));
+                }
+            }
+
+            nets = BuildWireNets(uf, labels, pinLocations, wires, scale: 1.0);
+            // Merge any explicit Pin.Net bindings that weren't geometrically wired
+            var byName = nets.ToDictionary(n => n.NetName, n => n, StringComparer.OrdinalIgnoreCase);
+            foreach (var (netName, pins) in explicitNetPins)
+            {
+                if (byName.TryGetValue(netName, out var existing))
+                {
+                    var merged = existing.ConnectedPins.Concat(pins).Distinct().ToList();
+                    int idx = nets.IndexOf(existing);
+                    nets[idx] = existing with { ConnectedPins = merged };
+                }
+                else
+                {
+                    nets.Add(new WireNet(netName, pins, netName == "0"));
+                }
+            }
+        }
+
+        var sheet = new SchematicSheet("root", schematicName, components, nets, annotations);
+        var doc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: schematicName,
+            RootSheet: sheet,
+            Metadata: new SchematicMetadata(Description: "Imported from NI Multisim XML"));
+
+        return new ExternalSchematicImportResult(
+            SourceFormat: "multisim.xml",
+            Document: doc,
+            MappedComponentCount: components.Count,
+            NetCount: nets.Count,
+            DirectiveCount: annotations.Count(a => a.IsSpiceDirective),
+            UnmappedSymbols: unmapped,
+            Warnings: warnings);
+    }
+
+    private static (PlacedComponent Component, string[] PinRoles)? MapGenericExternalComponent(
+        string designator,
+        string typeHint,
+        string valueText,
+        double x,
+        double y,
+        int rot)
+    {
+        string des = designator.Trim();
+        string upper = (typeHint + " " + des).ToUpperInvariant();
+        char prefix = des.Length > 0 ? char.ToUpperInvariant(des[0]) : 'U';
+
+        if (prefix == 'R' || upper.Contains("RES"))
+        {
+            double ohms = TryParseSpiceNumber(valueText, out double r) && r > 0 ? r : 1e3;
+            return (new PlacedComponent(des, "spice.resistor", x, y, rot,
+                new Dictionary<string, double> { ["ohms"] = ohms },
+                DisplayValue: string.IsNullOrWhiteSpace(valueText) ? "1k" : valueText), ["p", "n"]);
+        }
+        if (prefix == 'C' || upper.Contains("CAP"))
+        {
+            double farads = TryParseSpiceNumber(valueText, out double c) && c > 0 ? c : 1e-6;
+            return (new PlacedComponent(des, "spice.capacitor", x, y, rot,
+                new Dictionary<string, double> { ["farads"] = farads },
+                DisplayValue: string.IsNullOrWhiteSpace(valueText) ? "1u" : valueText), ["p", "n"]);
+        }
+        if (prefix == 'L' || upper.Contains("IND"))
+        {
+            double henries = TryParseSpiceNumber(valueText, out double l) && l > 0 ? l : 1e-3;
+            return (new PlacedComponent(des, "spice.inductor", x, y, rot,
+                new Dictionary<string, double> { ["henries"] = henries },
+                DisplayValue: string.IsNullOrWhiteSpace(valueText) ? "1m" : valueText), ["p", "n"]);
+        }
+        if (prefix == 'V' || upper.Contains("VSOURCE") || upper.Contains("VSRC") || upper.Contains("DC_POWER") || upper.Contains("VOLTAGE"))
+        {
+            double volts = TryParseSpiceNumber(valueText, out double v) ? v : 5.0;
+            return (new PlacedComponent(des, "spice.vsrc", x, y, rot,
+                new Dictionary<string, double> { ["dc_volts"] = volts, ["ac_mag"] = 1.0 },
+                DisplayValue: string.IsNullOrWhiteSpace(valueText) ? "5V" : valueText), ["p", "n"]);
+        }
+        if (prefix == 'I' || upper.Contains("ISOURCE") || upper.Contains("ISRC") || upper.Contains("CURRENT"))
+        {
+            double amps = TryParseSpiceNumber(valueText, out double i) ? i : 1e-3;
+            return (new PlacedComponent(des, "spice.isrc", x, y, rot,
+                new Dictionary<string, double> { ["dc_amps"] = amps },
+                DisplayValue: string.IsNullOrWhiteSpace(valueText) ? "1mA" : valueText), ["p", "n"]);
+        }
+        if (prefix == 'D' || upper.Contains("DIODE") || upper.Contains("LED") || upper.Contains("ZENER"))
+        {
+            return (new PlacedComponent(des, "spice.diode", x, y, rot,
+                new Dictionary<string, double> { ["is_amps"] = 1e-14, ["n_emission"] = 1.0 },
+                ModelName: string.IsNullOrWhiteSpace(valueText) ? null : valueText,
+                DisplayValue: string.IsNullOrWhiteSpace(valueText) ? "1N4148" : valueText), ["a", "k"]);
+        }
+        if (prefix == 'Q' || upper.Contains("NPN") || upper.Contains("PNP") || upper.Contains("BJT"))
+        {
+            bool isPnp = upper.Contains("PNP");
+            return (new PlacedComponent(des, isPnp ? "spice.pnp" : "spice.npn", x, y, rot,
+                new Dictionary<string, double> { ["bf"] = 100.0, ["is_amps"] = 1e-16 },
+                ModelName: string.IsNullOrWhiteSpace(valueText) ? null : valueText,
+                DisplayValue: valueText), ["c", "b", "e"]);
+        }
+        if (prefix == 'M' || upper.Contains("NMOS") || upper.Contains("PMOS") || upper.Contains("MOSFET"))
+        {
+            bool isPmos = upper.Contains("PMOS");
+            return (new PlacedComponent(des, isPmos ? "spice.pmos" : "spice.nmos", x, y, rot,
+                new Dictionary<string, double> { ["vth0_volts"] = 0.7, ["kp_a_per_v2"] = 1e-3, ["w_m"] = 10e-6, ["l_m"] = 1e-6 },
+                ModelName: string.IsNullOrWhiteSpace(valueText) ? null : valueText,
+                DisplayValue: valueText), ["d", "g", "s", "b"]);
+        }
+        if (upper.Contains("OPAMP") || upper.Contains("OP_AMP") || upper.Contains("LM741") || upper.Contains("TL072"))
+        {
+            return (new PlacedComponent(des, "spice.vcvs", x, y, rot,
+                new Dictionary<string, double> { ["gain"] = 1e5 },
+                DisplayValue: string.IsNullOrWhiteSpace(valueText) ? "OPAMP" : valueText), ["out_p", "out_n", "ctrl_p", "ctrl_n"]);
+        }
+        return null;
+    }
+
+    private static string MapPinRole(string rawPin, int index, string[] pinRoles)
+    {
+        if (!string.IsNullOrWhiteSpace(rawPin))
+        {
+            string norm = rawPin.Trim().ToLowerInvariant();
+            if (pinRoles.Contains(norm, StringComparer.OrdinalIgnoreCase)) return norm;
+            if (norm is "+" or "pos" or "anode" or "1") return pinRoles[0];
+            if (norm is "-" or "neg" or "cathode" or "2") return pinRoles.Length > 1 ? pinRoles[1] : pinRoles[0];
+            if (norm is "3") return pinRoles.Length > 2 ? pinRoles[2] : pinRoles[^1];
+            if (norm is "4") return pinRoles.Length > 3 ? pinRoles[3] : pinRoles[^1];
+            if (norm is "in+" or "inp") return pinRoles.Contains("in_p") ? "in_p" : pinRoles[0];
+            if (norm is "in-" or "inn") return pinRoles.Contains("in_n") ? "in_n" : (pinRoles.Length > 1 ? pinRoles[1] : pinRoles[0]);
+            if (norm is "out" or "o") return pinRoles.Contains("out") ? "out" : pinRoles[^1];
+        }
+        return index < pinRoles.Length ? pinRoles[index] : pinRoles[^1];
     }
 }

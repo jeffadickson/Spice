@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Spice.Ir/Spice.Ir.csproj" />
+    <PackageReference Include="PureHDF" Version="2.2.0" />
   </ItemGroup>
 </Project>

@@ -399,4 +399,321 @@ public static class EngineeringAnalytics
         if (a >= 1e-9) return FormattableString.Invariant($"{v * 1e9:F3} n{unit}");
         return FormattableString.Invariant($"{v * 1e12:F3} p{unit}");
     }
+
+    /// <summary>
+    /// Generates a 100% self-contained, zero-dependency, offline-openable Shareable Interactive HTML
+    /// bundle containing the live voltage-colored SVG schematic, an interactive Canvas 2D waveform
+    /// viewer with hover cursor &amp; schematic time-scrubbing, DC operating point table, power/SOA
+    /// diagnostics, and copyable SPICE netlist.
+    /// </summary>
+    public static string GenerateInteractiveShareHtml(InteractiveShareHtmlRequest req)
+    {
+        ArgumentNullException.ThrowIfNull(req);
+
+        string safeWaveJson = "{}";
+        if (req.Waveform is not null)
+        {
+            var payload = new
+            {
+                axisName = req.Waveform.AxisName,
+                axisUnit = req.Waveform.AxisUnit,
+                isComplex = req.Waveform.IsComplex,
+                axis = req.Waveform.Axis,
+                series = req.Waveform.Series
+            };
+            safeWaveJson = System.Text.Json.JsonSerializer.Serialize(payload)
+                .Replace("</", "<\\/", StringComparison.Ordinal);
+        }
+
+        string safeOpJson = System.Text.Json.JsonSerializer.Serialize(
+            req.OperatingPointVoltages ?? new Dictionary<string, double>())
+            .Replace("</", "<\\/", StringComparison.Ordinal);
+
+        var sb = new StringBuilder(16384);
+        sb.AppendLine("<!DOCTYPE html>");
+        sb.AppendLine("<html lang=\"en\"><head><meta charset=\"utf-8\"/>");
+        sb.AppendLine("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"/>");
+        sb.AppendLine($"<title>{Html(req.CircuitName)} — Spice V2 Interactive Share</title>");
+        sb.AppendLine("<style>");
+        sb.AppendLine(":root{--bg:#0b1020;--panel:#11182c;--border:#24324f;--fg:#e5edf7;--muted:#93a4be;--accent:#38bdf8;}");
+        sb.AppendLine("*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13.5px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}");
+        sb.AppendLine(".hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--panel);gap:12px;flex-wrap:wrap;}");
+        sb.AppendLine(".hdr h1{margin:0;font-size:17px;letter-spacing:.2px}.badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#1d4ed8;color:#fff;font-size:11px;font-weight:600;margin-left:8px;}");
+        sb.AppendLine(".main{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;padding:14px;max-width:1600px;margin:0 auto;}");
+        sb.AppendLine("@media(max-width:1024px){.main{grid-template-columns:1fr;}}");
+        sb.AppendLine(".card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0;}");
+        sb.AppendLine(".card h2{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px;}");
+        sb.AppendLine("#schem-host{background:#090f1d;border:1px solid var(--border);border-radius:8px;padding:8px;min-height:340px;overflow:auto;position:relative;}");
+        sb.AppendLine("#schem-host svg{width:100%;height:auto;display:block;}");
+        sb.AppendLine("canvas#wave-cv{width:100%;height:320px;background:#090f1d;border:1px solid var(--border);border-radius:8px;display:block;cursor:crosshair;}");
+        sb.AppendLine(".controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);}");
+        sb.AppendLine("button{background:#1b2742;color:var(--fg);border:1px solid #30446c;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;}button:hover{border-color:var(--accent);}");
+        sb.AppendLine(".chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);cursor:pointer;font-size:11.5px;user-select:none;}");
+        sb.AppendLine(".chip.off{opacity:.4}.dot{width:8px;height:8px;border-radius:50%;display:inline-block;}");
+        sb.AppendLine(".readout{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:#bae6fd;min-height:18px;}");
+        sb.AppendLine("table{width:100%;border-collapse:collapse;font-size:12px;}th,td{padding:5px 8px;border-bottom:1px solid var(--border);text-align:left;font-family:ui-monospace,Consolas,monospace;}th{color:var(--muted);font-family:inherit;}");
+        sb.AppendLine("pre{margin:0;background:#090f1d;border:1px solid var(--border);border-radius:8px;padding:10px;overflow:auto;max-height:220px;font:12px/1.45 ui-monospace,Consolas,monospace;color:#cbd5e1;}");
+        sb.AppendLine(".tip{position:fixed;pointer-events:none;z-index:99;background:#0f172aee;border:1px solid var(--accent);color:var(--fg);padding:5px 8px;border-radius:6px;font:11.5px/1.35 ui-monospace,Consolas,monospace;display:none;box-shadow:0 6px 20px #0008;}");
+        sb.AppendLine("</style></head><body>");
+
+        sb.AppendLine("<div class=\"hdr\"><div>");
+        sb.AppendLine($"<h1>{Html(req.CircuitName)}<span class=\"badge\">{Html(req.AnalysisKind.ToUpperInvariant())}</span></h1>");
+        if (!string.IsNullOrWhiteSpace(req.Summary))
+        {
+            sb.AppendLine($"<div style=\"color:var(--muted);font-size:12px\">{Html(req.Summary)}</div>");
+        }
+        sb.AppendLine("</div><div style=\"color:var(--muted);font-size:12px\">Spice V2 Standalone Interactive Share &middot; 100% Offline</div></div>");
+
+        sb.AppendLine("<div class=\"main\">");
+
+        // Left: Interactive Live Schematic
+        sb.AppendLine("<div class=\"card\"><h2><span>Interactive Schematic</span>");
+        sb.AppendLine("<span class=\"controls\"><label>Scrub: <input id=\"scrub\" type=\"range\" min=\"0\" max=\"0\" value=\"0\" style=\"vertical-align:middle;width:130px\"/></label><span id=\"scrub-lbl\">OP</span></span></h2>");
+        sb.AppendLine($"<div id=\"schem-host\">{req.SchematicSvg}</div>");
+        sb.AppendLine("<div id=\"schem-status\" class=\"readout\">Hover any net or component on the schematic to inspect voltages and ratings.</div>");
+        sb.AppendLine("</div>");
+
+        // Right: Interactive Canvas 2D Waveform Viewer
+        sb.AppendLine("<div class=\"card\"><h2><span>Interactive Waveforms</span>");
+        sb.AppendLine("<span class=\"controls\"><button id=\"btn-reset-zoom\">Reset View</button></span></h2>");
+        sb.AppendLine("<div id=\"trace-chips\" class=\"controls\"></div>");
+        sb.AppendLine("<canvas id=\"wave-cv\" width=\"720\" height=\"320\"></canvas>");
+        sb.AppendLine("<div id=\"wave-readout\" class=\"readout\">Move cursor over plot to measure &amp; scrub schematic voltages.</div>");
+        sb.AppendLine("</div>");
+
+        // Bottom Left: Operating Point & Power/SOA Table
+        sb.AppendLine("<div class=\"card\"><h2>DC Operating Point &amp; Node Voltages</h2>");
+        if (req.OperatingPointVoltages is { Count: > 0 })
+        {
+            sb.AppendLine("<div style=\"max-height:220px;overflow:auto\"><table><thead><tr><th>Signal</th><th>Value</th></tr></thead><tbody>");
+            foreach (var kv in req.OperatingPointVoltages.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                string unit = kv.Key.StartsWith("I(", StringComparison.OrdinalIgnoreCase) ? "A" : "V";
+                sb.AppendLine($"<tr><td>{Html(kv.Key)}</td><td>{FmtSi(kv.Value, unit)}</td></tr>");
+            }
+            sb.AppendLine("</tbody></table></div>");
+        }
+        else
+        {
+            sb.AppendLine("<div style=\"color:var(--muted)\">No DC operating point snapshot attached.</div>");
+        }
+        sb.AppendLine("</div>");
+
+        // Bottom Right: SPICE Netlist
+        sb.AppendLine("<div class=\"card\"><h2><span>SPICE Netlist</span><button id=\"btn-copy-spice\">Copy Netlist</button></h2>");
+        sb.AppendLine($"<pre id=\"spice-pre\">{Html(req.SpiceNetlist ?? string.Empty)}</pre>");
+        sb.AppendLine("</div>");
+
+        sb.AppendLine("</div><div id=\"tip\" class=\"tip\"></div>");
+        sb.AppendLine("<script>");
+        sb.AppendLine($"const WAVE = {safeWaveJson};");
+        sb.AppendLine($"const OP = {safeOpJson};");
+        sb.AppendLine("""
+(function(){
+  const PALETTE = ['#38bdf8','#f472b6','#34d399','#fbbf24','#a78bfa','#fb7185','#2dd4bf','#f97316'];
+  const tip = document.getElementById('tip');
+  const scrub = document.getElementById('scrub');
+  const scrubLbl = document.getElementById('scrub-lbl');
+  const cv = document.getElementById('wave-cv');
+  const ctx = cv.getContext('2d');
+  const readout = document.getElementById('wave-readout');
+  const chipsEl = document.getElementById('trace-chips');
+  const copyBtn = document.getElementById('btn-copy-spice');
+  if (copyBtn) copyBtn.addEventListener('click', () => {
+    navigator.clipboard?.writeText(document.getElementById('spice-pre').textContent || '');
+    copyBtn.textContent = 'Copied!';
+    setTimeout(() => copyBtn.textContent = 'Copy Netlist', 1200);
+  });
+
+  function fmtSi(v, u) {
+    if (!Number.isFinite(v)) return 'NaN ' + u;
+    const a = Math.abs(v);
+    if (a < 1e-15) return '0 ' + u;
+    if (a >= 1e9) return (v/1e9).toFixed(3)+' G'+u;
+    if (a >= 1e6) return (v/1e6).toFixed(3)+' M'+u;
+    if (a >= 1e3) return (v/1e3).toFixed(3)+' k'+u;
+    if (a >= 1) return v.toFixed(4)+' '+u;
+    if (a >= 1e-3) return (v*1e3).toFixed(3)+' m'+u;
+    if (a >= 1e-6) return (v*1e6).toFixed(3)+' u'+u;
+    if (a >= 1e-9) return (v*1e9).toFixed(3)+' n'+u;
+    return (v*1e12).toFixed(3)+' p'+u;
+  }
+
+  function voltageColor(v) {
+    const t = Math.max(-1, Math.min(1, Math.sign(v) * Math.log10(1 + Math.abs(v) * 4) / 2.2));
+    if (t >= 0) {
+      const r = Math.round(56 + t * 192), g = Math.round(189 - t * 105), b = Math.round(248 - t * 195);
+      return `rgb(${r},${g},${b})`;
+    }
+    const u = -t;
+    const r = Math.round(56 - u * 20), g = Math.round(189 - u * 45), b = Math.round(248);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function colorSchematicAt(sampleIdx) {
+    const host = document.getElementById('schem-host');
+    if (!host) return;
+    const map = {};
+    if (sampleIdx !== null && WAVE && WAVE.series) {
+      for (const [k, arr] of Object.entries(WAVE.series)) {
+        if (arr && sampleIdx < arr.length) map[k.toLowerCase()] = arr[sampleIdx];
+      }
+    } else {
+      for (const [k, v] of Object.entries(OP || {})) map[k.toLowerCase()] = v;
+    }
+    host.querySelectorAll('[data-net]').forEach(el => {
+      const net = (el.getAttribute('data-net') || '').toLowerCase();
+      const v = map['v(' + net + ')'] ?? map[net];
+      if (Number.isFinite(v)) {
+        const col = voltageColor(v);
+        el.style.stroke = col;
+        el.querySelectorAll('line,polyline,path,circle').forEach(c => { c.style.stroke = col; });
+      }
+    });
+  }
+
+  const host = document.getElementById('schem-host');
+  if (host) {
+    host.addEventListener('mousemove', (e) => {
+      const target = e.target.closest('[data-net],[data-comp]');
+      if (!target) { tip.style.display = 'none'; return; }
+      const net = target.getAttribute('data-net');
+      const comp = target.getAttribute('data-comp');
+      let text = '';
+      if (net) {
+        const key = Object.keys(OP || {}).find(k => k.toLowerCase() === 'v(' + net.toLowerCase() + ')');
+        text = `Net ${net}` + (key ? `: ${fmtSi(OP[key], 'V')}` : '');
+      } else if (comp) {
+        text = `Component ${comp}`;
+      }
+      if (text) {
+        tip.textContent = text;
+        tip.style.left = (e.clientX + 12) + 'px';
+        tip.style.top = (e.clientY + 12) + 'px';
+        tip.style.display = 'block';
+      }
+    });
+    host.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  }
+
+  const axis = (WAVE && Array.isArray(WAVE.axis)) ? WAVE.axis : [];
+  const names = (WAVE && WAVE.series) ? Object.keys(WAVE.series) : [];
+  const enabled = new Set(names.slice(0, 6));
+  let hoverIdx = null;
+
+  if (scrub && axis.length > 1) {
+    scrub.max = String(axis.length - 1);
+    scrub.addEventListener('input', () => {
+      const idx = Number(scrub.value);
+      hoverIdx = idx;
+      scrubLbl.textContent = fmtSi(axis[idx], WAVE.axisUnit || '');
+      colorSchematicAt(idx);
+      drawWave();
+    });
+  }
+
+  names.forEach((name, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'chip' + (enabled.has(name) ? '' : ' off');
+    chip.innerHTML = `<span class="dot" style="background:${PALETTE[i % PALETTE.length]}"></span>${name}`;
+    chip.addEventListener('click', () => {
+      if (enabled.has(name)) enabled.delete(name); else enabled.add(name);
+      chip.className = 'chip' + (enabled.has(name) ? '' : ' off');
+      drawWave();
+    });
+    chipsEl.appendChild(chip);
+  });
+
+  function drawWave() {
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#090f1d';
+    ctx.fillRect(0, 0, w, h);
+    if (axis.length < 2 || enabled.size === 0) {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '13px sans-serif';
+      ctx.fillText('No transient/sweep waveform traces attached (DC OP snapshot).', 20, h / 2);
+      return;
+    }
+    const pad = { l: 58, r: 16, t: 16, b: 28 };
+    const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+    const xMin = axis[0], xMax = axis[axis.length - 1];
+    let yMin = Infinity, yMax = -Infinity;
+    for (const n of enabled) {
+      for (const y of WAVE.series[n]) { if (Number.isFinite(y)) { if (y < yMin) yMin = y; if (y > yMax) yMax = y; } }
+    }
+    if (!Number.isFinite(yMin) || yMin === yMax) { yMin -= 1; yMax += 1; }
+    const ySpan = yMax - yMin; yMin -= ySpan * 0.06; yMax += ySpan * 0.06;
+
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+    for (let g = 0; g <= 4; g++) {
+      const gy = pad.t + ph * (g / 4);
+      ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(w - pad.r, gy); ctx.stroke();
+      const val = yMax - (yMax - yMin) * (g / 4);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '11px monospace';
+      ctx.fillText(fmtSi(val, ''), 4, gy + 4);
+    }
+
+    const xToPx = x => pad.l + ((x - xMin) / ((xMax - xMin) || 1)) * pw;
+    const yToPx = y => pad.t + (1 - (y - yMin) / ((yMax - yMin) || 1)) * ph;
+
+    names.forEach((n, idx) => {
+      if (!enabled.has(n)) return;
+      const arr = WAVE.series[n];
+      ctx.strokeStyle = PALETTE[idx % PALETTE.length]; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < axis.length && i < arr.length; i++) {
+        const px = xToPx(axis[i]), py = yToPx(arr[i]);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    });
+
+    if (hoverIdx !== null && hoverIdx < axis.length) {
+      const hx = xToPx(axis[hoverIdx]);
+      ctx.strokeStyle = '#38bdf888'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+      const parts = [`${WAVE.axisName || 'x'}=${fmtSi(axis[hoverIdx], WAVE.axisUnit || '')}`];
+      for (const n of enabled) parts.push(`${n}=${fmtSi(WAVE.series[n][hoverIdx], '')}`);
+      readout.textContent = parts.join('  |  ');
+    }
+  }
+
+  cv.addEventListener('mousemove', (e) => {
+    if (axis.length < 2) return;
+    const rect = cv.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, ((e.clientX - rect.left) / rect.width - 58 / cv.width) / (1 - 74 / cv.width)));
+    hoverIdx = Math.round(frac * (axis.length - 1));
+    if (scrub) { scrub.value = String(hoverIdx); scrubLbl.textContent = fmtSi(axis[hoverIdx], WAVE.axisUnit || ''); }
+    colorSchematicAt(hoverIdx);
+    drawWave();
+  });
+  document.getElementById('btn-reset-zoom')?.addEventListener('click', () => {
+    hoverIdx = null;
+    if (scrub) { scrub.value = '0'; scrubLbl.textContent = 'OP'; }
+    colorSchematicAt(null);
+    drawWave();
+  });
+
+  colorSchematicAt(null);
+  drawWave();
+})();
+""");
+        sb.AppendLine("</script></body></html>");
+        return sb.ToString();
+    }
 }
+
+/// <summary>
+/// Input payload for generating a 100% offline, shareable standalone interactive HTML bundle
+/// combining a live voltage-colored SVG schematic, interactive Canvas 2D waveform oscilloscope,
+/// DC operating point table, and copyable SPICE netlist.
+/// </summary>
+public sealed record InteractiveShareHtmlRequest(
+    string CircuitName,
+    string AnalysisKind,
+    string SchematicSvg,
+    string? SpiceNetlist = null,
+    string? Summary = null,
+    IReadOnlyDictionary<string, double>? OperatingPointVoltages = null,
+    WaveformDataset? Waveform = null);

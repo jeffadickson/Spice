@@ -227,10 +227,97 @@ C1 out 0 1n
 
 }  // namespace
 
+void test_live_checkpoint_and_resume_bit_parity() {
+    std::cout << "[M2i.4] LiveSession & C-API checkpoint/resume exact parity + fail-closed validation...\n";
+    const char* deck_text =
+        "* RLC step for checkpoint/resume parity\n"
+        "V1 in 0 PULSE(0 5 0 10u 10u 5m 10m)\n"
+        "R1 in mid 50\n"
+        "L1 mid out 2m\n"
+        "C1 out 0 1u\n"
+        ".end\n";
+
+    spice::parser::ParsedDeck parsed{};
+    auto pd = spice::parser::parse_spice_deck(deck_text, parsed);
+    expect_true(pd.ok(), "parse RLC checkpoint deck");
+
+    const double dt = 20e-6;
+    spice::analysis::LiveSessionOptions opts{};
+    opts.method = spice::analysis::IntegrationMethod::Trapezoidal;
+    opts.startup = spice::analysis::StartupMode::OperatingPoint;
+
+    // 1. Uninterrupted 0 -> 2 ms (100 steps)
+    spice::analysis::LiveSession full_sess;
+    expect_true(full_sess.initialize(parsed.circuit, opts).ok(), "init full_sess");
+    spice::analysis::LiveChunkResult full_res{};
+    expect_true(full_sess.step_chunk(dt, 100u, full_res).ok(), "step full_sess 100 steps");
+
+    // 2. Split run: 0 -> 1 ms (50 steps) -> save checkpoint -> fresh session -> load -> 1 -> 2 ms (50 steps)
+    spice::analysis::LiveSession part1;
+    expect_true(part1.initialize(parsed.circuit, opts).ok(), "init part1");
+    spice::analysis::LiveChunkResult chunk1{};
+    expect_true(part1.step_chunk(dt, 50u, chunk1).ok(), "step part1 50 steps");
+
+    std::string ckpt_json;
+    expect_true(part1.save_checkpoint_json(ckpt_json).ok(), "save checkpoint json");
+    expect_true(ckpt_json.find("spice-v2.checkpoint.v1") != std::string::npos, "checkpoint schema tag");
+
+    spice::analysis::LiveSession part2;
+    expect_true(part2.initialize(parsed.circuit, opts).ok(), "init part2");
+    expect_true(part2.load_checkpoint_json(ckpt_json).ok(), "load checkpoint json");
+    expect_true(std::abs(part2.current_time_s() - 1.0e-3) < 1e-12, "restored time == 1.0 ms");
+    expect_true(part2.total_steps() == part1.total_steps() && part2.total_steps() >= 50u, "restored exact total_steps");
+
+    spice::analysis::LiveChunkResult chunk2{};
+    expect_true(part2.step_chunk(dt, 50u, chunk2).ok(), "step part2 50 steps");
+    expect_true(std::abs(part2.current_time_s() - 2.0e-3) < 1e-12, "resumed end time == 2.0 ms");
+
+    const auto& x_full = full_res.samples.back().values;
+    const auto& x_resumed = chunk2.samples.back().values;
+    expect_true(x_full.size() == x_resumed.size(), "same state dimension");
+    double max_diff = 0.0;
+    for (std::size_t i = 0; i < x_full.size(); ++i) {
+        max_diff = std::max(max_diff, std::abs(x_full[i] - x_resumed[i]));
+    }
+    expect_true(max_diff < 1e-11, "resumed transient matches uninterrupted run to <1e-11");
+
+    // 3. Fail-closed validation on malformed checkpoint
+    expect_true(!part2.load_checkpoint_json("{\"schema\":\"wrong\"}").ok(), "reject bad schema");
+
+    // 4. C-API checkpoint save/load round-trip
+    spice_engine_options_t cfg{};
+    cfg.struct_size = sizeof(spice_engine_options_t);
+    cfg.abi_major = SPICE_CAPI_ABI_MAJOR;
+    cfg.abi_minor = SPICE_CAPI_ABI_MINOR;
+    cfg.enable_audits = 0;
+    spice_engine_t* eng = nullptr;
+    spice_circuit_t* cir = nullptr;
+    spice_live_session_t* s1 = nullptr;
+    spice_live_session_t* s2 = nullptr;
+    spice_result_t* r1 = nullptr;
+    spice_result_t* r2 = nullptr;
+    expect_true(spice_engine_create(&cfg, &eng) == SPICE_STATUS_OK, "capi engine create");
+    expect_true(spice_circuit_parse_spice(eng, deck_text, nullptr, &cir) == SPICE_STATUS_OK, "capi parse");
+    expect_true(spice_live_create(eng, cir, SPICE_BACKEND_AUTO, SPICE_METHOD_TRAPEZOIDAL, SPICE_STARTUP_OP, &s1) == SPICE_STATUS_OK, "capi s1");
+    expect_true(spice_live_step(eng, s1, dt, 25u, &r1) == SPICE_STATUS_OK, "capi s1 step");
+    std::string buf(65536, '\0');
+    expect_true(spice_live_save_checkpoint_json(s1, buf.data(), buf.size()) == SPICE_STATUS_OK, "capi save ckpt");
+    expect_true(spice_live_create(eng, cir, SPICE_BACKEND_AUTO, SPICE_METHOD_TRAPEZOIDAL, SPICE_STARTUP_OP, &s2) == SPICE_STATUS_OK, "capi s2");
+    expect_true(spice_live_load_checkpoint_json(eng, s2, buf.c_str()) == SPICE_STATUS_OK, "capi load ckpt");
+    expect_true(spice_live_step(eng, s2, dt, 25u, &r2) == SPICE_STATUS_OK, "capi s2 step");
+    spice_result_destroy(r1);
+    spice_result_destroy(r2);
+    spice_live_destroy(s1);
+    spice_live_destroy(s2);
+    spice_circuit_destroy(cir);
+    spice_engine_destroy(eng);
+}
+
 int main() {
     test_live_matches_batch_transient();
     test_live_hot_swap_preserves_capacitor_voltage_and_inductor_current();
     test_power_ledger_and_auto_timestep_and_capi();
+    test_live_checkpoint_and_resume_bit_parity();
     if (failures == 0) {
         std::cout << "ALL M2i LIVE ENGINE TESTS PASSED\n";
         return 0;

@@ -145,9 +145,13 @@ public sealed class SpiceCoreAndCliRigorousTests
         Assert.Contains(" UIC", tranDeck, StringComparison.Ordinal);
         Assert.Contains(".PRINT TRAN FORMAT=CSV", tranDeck, StringComparison.Ordinal);
 
+        // .NOISE emission supported natively
+        var noiseDeck = SpiceNetlistEmitter.EmitNetlist(new SimulationRequestIr("noise", circuit, AnalysisKind.Noise));
+        Assert.Contains(".NOISE ", noiseDeck, StringComparison.Ordinal);
+
         // Unsupported analysis throws cleanly
         Assert.Throws<NotSupportedException>(() =>
-            SpiceNetlistEmitter.EmitNetlist(new SimulationRequestIr("noise", circuit, AnalysisKind.Noise)));
+            SpiceNetlistEmitter.EmitNetlist(new SimulationRequestIr("hb", circuit, AnalysisKind.HarmonicBalance)));
 
         // Invalid circuit throws InvalidOperationException
         var badCircuit = new CircuitIr("bad", ["in"], []);

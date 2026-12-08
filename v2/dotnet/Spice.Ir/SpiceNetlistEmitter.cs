@@ -338,6 +338,17 @@ public static class SpiceNetlistEmitter
                 }
                 break;
             }
+            case AnalysisKind.Noise:
+            {
+                var pts = (int)Math.Round(opts.GetValueOrDefault("points_per_decade", 10.0));
+                var fStart = opts.GetValueOrDefault("f_start_hz", 10.0);
+                var fStop = opts.GetValueOrDefault("f_stop_hz", 1.0e7);
+                var outNode = probeNodes.FirstOrDefault(n => n.Equals("out", StringComparison.OrdinalIgnoreCase))
+                    ?? probeNodes.FirstOrDefault() ?? "out";
+                var src = request.SweepSourceId ?? request.Circuit.Devices.FirstOrDefault(d => d.KindId == "spice.vsrc")?.Id ?? "V1";
+                sb.AppendLine($".NOISE V({outNode}) {EnsurePrefix(src, 'V')} DEC {pts} {Fmt(fStart)} {Fmt(fStop)}");
+                break;
+            }
             default:
                 throw new NotSupportedException($"Netlist emission does not yet support analysis '{request.Analysis}'.");
         }

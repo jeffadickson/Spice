@@ -217,6 +217,28 @@ internal static partial class NativeCapi
         nint session,
         byte* outJsonUtf8,
         nuint outJsonCapacity);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_save_checkpoint_json")]
+    internal static unsafe partial int LiveSaveCheckpointJson(
+        nint session,
+        byte* outJsonUtf8,
+        nuint outJsonCapacity);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_live_load_checkpoint_json")]
+    internal static unsafe partial int LiveLoadCheckpointJson(
+        nint engine,
+        nint session,
+        byte* jsonUtf8);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_run_pz_json", StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial int RunPzJson(
+        nint engine,
+        nint circuit,
+        string? outPosNode,
+        string? outNegNode,
+        string? inputSourceId,
+        byte* outJsonUtf8,
+        nuint outJsonCapacity);
 }
 
 internal sealed class NativeEngineHandle : SafeHandle
@@ -771,6 +793,65 @@ public sealed class NativeCppBackend : ISimulationBackend
     internal ResultManifestIr ReadResultHandleForLive(string caseId, nint resultHandle) =>
         ReadResultManifest(caseId, AnalysisKind.Transient, resultHandle);
 
+    /// <summary>
+    /// Runs native C++26 Shift-Invert + Francis Double-Shift QR Pole-Zero (<c>.PZ</c>) analysis
+    /// in-process and returns JSON with <c>poles</c>, <c>zeros</c>, <c>out_node</c>, and <c>stable</c>.
+    /// </summary>
+    public string RunPoleZeroJson(
+        string spiceNetlist,
+        string? outPosNode = null,
+        string? outNegNode = "0",
+        string? inputSourceId = null,
+        string? baseDir = null)
+    {
+        if (string.IsNullOrWhiteSpace(spiceNetlist))
+            throw new ArgumentException("Netlist must not be empty.", nameof(spiceNetlist));
+
+        int pStatus = NativeCapi.CircuitParseSpice(_engine.DangerousGetHandle(), spiceNetlist, baseDir, out var ckt);
+        if (pStatus != 0 || ckt == nint.Zero)
+        {
+            throw new InvalidOperationException($"spice_circuit_parse_spice failed ({pStatus}): {QueryLastError()}");
+        }
+        try
+        {
+            int cap = 16384;
+            for (int attempt = 0; attempt < 4; ++attempt)
+            {
+                var buf = new byte[cap];
+                unsafe
+                {
+                    fixed (byte* ptr = buf)
+                    {
+                        int st = NativeCapi.RunPzJson(
+                            _engine.DangerousGetHandle(),
+                            ckt,
+                            outPosNode,
+                            outNegNode,
+                            inputSourceId,
+                            ptr,
+                            (nuint)buf.Length);
+                        if (st == 0)
+                        {
+                            int len = Array.IndexOf(buf, (byte)0);
+                            return Encoding.UTF8.GetString(buf, 0, len < 0 ? buf.Length : len);
+                        }
+                        if (st == 3)
+                        {
+                            cap *= 4;
+                            continue;
+                        }
+                        throw new InvalidOperationException($"spice_run_pz_json failed ({st}): {QueryLastError()}");
+                    }
+                }
+            }
+            throw new InvalidOperationException("Pole-Zero JSON exceeded maximum buffer size.");
+        }
+        finally
+        {
+            NativeCapi.CircuitDestroy(ckt);
+        }
+    }
+
     public void Dispose() => _engine.Dispose();
 }
 
@@ -887,6 +968,66 @@ public sealed class NativeLiveSession : IDisposable
             }
         }
         throw new InvalidOperationException("Power ledger JSON exceeded maximum buffer size.");
+    }
+
+    /// <summary>
+    /// Serializes the exact solver state (time, history vectors x_prev/x_prev2/f_prev/q_prev/q_prev2,
+    /// step counters, and signal mapping) to a deterministic <c>spice-v2.checkpoint.v1</c> JSON document.
+    /// </summary>
+    public string SaveCheckpointJson()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        int cap = 32768;
+        for (int attempt = 0; attempt < 6; ++attempt)
+        {
+            var buf = new byte[cap];
+            unsafe
+            {
+                fixed (byte* ptr = buf)
+                {
+                    int st = NativeCapi.LiveSaveCheckpointJson(
+                        _session,
+                        ptr,
+                        (nuint)buf.Length);
+                    if (st == 0)
+                    {
+                        int len = Array.IndexOf(buf, (byte)0);
+                        return Encoding.UTF8.GetString(buf, 0, len < 0 ? buf.Length : len);
+                    }
+                    if (st == 3)
+                    {
+                        cap *= 4;
+                        continue;
+                    }
+                    throw new InvalidOperationException(
+                        $"spice_live_save_checkpoint_json failed ({st}): {_owner.QueryLastError()}");
+                }
+            }
+        }
+        throw new InvalidOperationException("Checkpoint JSON exceeded maximum buffer size.");
+    }
+
+    /// <summary>
+    /// Restores solver state from a <c>spice-v2.checkpoint.v1</c> JSON checkpoint produced by
+    /// <see cref="SaveCheckpointJson"/> or <c>spice_v2_cli run --checkpoint</c>.
+    /// </summary>
+    public void LoadCheckpointJson(string checkpointJson)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(checkpointJson);
+        byte[] utf8 = Encoding.UTF8.GetBytes(checkpointJson + "\0");
+        unsafe
+        {
+            fixed (byte* ptr = utf8)
+            {
+                int st = NativeCapi.LiveLoadCheckpointJson(_engine.DangerousGetHandle(), _session, ptr);
+                if (st != 0)
+                {
+                    throw new InvalidOperationException(
+                        $"spice_live_load_checkpoint_json failed ({st}): {_owner.QueryLastError()}");
+                }
+            }
+        }
     }
 
     public void Dispose()

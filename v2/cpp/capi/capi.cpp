@@ -1297,4 +1297,146 @@ spice_status_t spice_live_power_ledger_json(
     }
 }
 
+spice_status_t spice_live_save_checkpoint_json(
+    const spice_live_session_t* session,
+    char* out_json_utf8,
+    size_t out_json_capacity) {
+    if (session == nullptr || !session->valid()) return SPICE_STATUS_INVALID_HANDLE;
+    if (out_json_utf8 == nullptr || out_json_capacity == 0u) return SPICE_STATUS_INVALID_ARGUMENT;
+    try {
+        std::string json;
+        if (auto d = session->session.save_checkpoint_json(json); !d.ok()) {
+            return map_status(d.code);
+        }
+        const std::size_t n = std::min(json.size(), out_json_capacity - 1u);
+        std::memcpy(out_json_utf8, json.data(), n);
+        out_json_utf8[n] = '\0';
+        return (json.size() < out_json_capacity) ? SPICE_STATUS_OK : SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_live_load_checkpoint_json(
+    const spice_engine_t* engine,
+    spice_live_session_t* session,
+    const char* checkpoint_json) {
+    if (engine == nullptr || !engine->valid() || session == nullptr || !session->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    if (checkpoint_json == nullptr) return SPICE_STATUS_INVALID_ARGUMENT;
+    try {
+        if (auto d = session->session.load_checkpoint_json(checkpoint_json); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        return SPICE_STATUS_OK;
+    } catch (const std::exception& ex) {
+        engine->last_error = ex.what();
+        return SPICE_STATUS_INTERNAL_ERROR;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_run_pz_json(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    const char* out_pos_node,
+    const char* out_neg_node,
+    const char* input_source_id,
+    char* out_json_utf8,
+    size_t out_json_capacity) {
+    if (engine == nullptr || !engine->valid() || circuit == nullptr || !circuit->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    if (out_json_utf8 == nullptr || out_json_capacity == 0u) return SPICE_STATUS_INVALID_ARGUMENT;
+    try {
+        spice::devices::CompiledPlan plan{};
+        if (auto d = spice::devices::compile_circuit(circuit->circuit, plan); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        spice::analysis::PzOptions opts{};
+        opts.common.backend = spice::linalg::BackendPreference::Auto;
+        opts.common.temperature_k = 300.15;
+
+        std::string pos_name = (out_pos_node != nullptr && out_pos_node[0] != '\0') ? out_pos_node : "out";
+        std::string neg_name = (out_neg_node != nullptr && out_neg_node[0] != '\0') ? out_neg_node : "0";
+        auto pos_id = find_node_icase(circuit->circuit, pos_name.c_str());
+        if (!pos_id.has_value()) {
+            for (std::size_t idx = 1u; idx < circuit->circuit.nodes.size(); ++idx) {
+                pos_id = spice::core::NodeId{static_cast<std::uint32_t>(idx)};
+                pos_name = circuit->circuit.nodes[idx];
+                break;
+            }
+        }
+        if (!pos_id.has_value()) {
+            engine->last_error = "no non-ground output node found for .PZ analysis";
+            return SPICE_STATUS_INVALID_ARGUMENT;
+        }
+        opts.out_p = *pos_id;
+        opts.out_n = find_node_icase(circuit->circuit, neg_name.c_str()).value_or(spice::core::NodeId{0});
+
+        if (input_source_id != nullptr && input_source_id[0] != '\0') {
+            opts.input_source_id = input_source_id;
+        } else {
+            for (const auto& elem : circuit->circuit.elements) {
+                if (const auto* v = std::get_if<spice::core::VoltageSourceSpec>(&elem)) {
+                    opts.input_source_id = v->id;
+                    break;
+                }
+                if (const auto* c = std::get_if<spice::core::CurrentSourceSpec>(&elem)) {
+                    opts.input_source_id = c->id;
+                    break;
+                }
+            }
+        }
+
+        spice::analysis::PzResult res{};
+        if (auto d = spice::analysis::run_pz(plan, opts, res); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+
+        constexpr double kTwoPi = 6.28318530717958647692;
+        bool all_lhp = true;
+        std::ostringstream os;
+        os << std::setprecision(10);
+        os << "{\"out_node\":\"" << json_escape_str(pos_name)
+           << "\",\"input_source\":\"" << json_escape_str(opts.input_source_id) << "\",\"poles\":[";
+        for (std::size_t i = 0; i < res.poles_rad_per_s.size(); ++i) {
+            const auto& p = res.poles_rad_per_s[i];
+            if (p.real() > 1e-6) all_lhp = false;
+            const double mag = std::abs(p);
+            const double freq_hz = mag / kTwoPi;
+            const double q = (std::abs(p.real()) > 1e-12) ? (mag / (2.0 * std::abs(p.real()))) : 0.0;
+            if (i > 0u) os << ',';
+            os << "{\"re\":" << p.real() << ",\"im\":" << p.imag()
+               << ",\"freq_hz\":" << freq_hz << ",\"q\":" << q << '}';
+        }
+        os << "],\"zeros\":[";
+        for (std::size_t i = 0; i < res.zeros_rad_per_s.size(); ++i) {
+            const auto& z = res.zeros_rad_per_s[i];
+            const double mag = std::abs(z);
+            const double freq_hz = mag / kTwoPi;
+            if (i > 0u) os << ',';
+            os << "{\"re\":" << z.real() << ",\"im\":" << z.imag()
+               << ",\"freq_hz\":" << freq_hz << '}';
+        }
+        os << "],\"stable\":" << (all_lhp ? "true" : "false") << '}';
+
+        const std::string json = os.str();
+        const std::size_t n = std::min(json.size(), out_json_capacity - 1u);
+        std::memcpy(out_json_utf8, json.data(), n);
+        out_json_utf8[n] = '\0';
+        return (json.size() < out_json_capacity) ? SPICE_STATUS_OK : SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (const std::exception& ex) {
+        engine->last_error = ex.what();
+        return SPICE_STATUS_INTERNAL_ERROR;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
 }  // extern "C"

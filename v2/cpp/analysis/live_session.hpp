@@ -128,6 +128,9 @@ public:
 
     [[nodiscard]] core::Diagnostic reset();
 
+    [[nodiscard]] core::Diagnostic save_checkpoint_json(std::string& out_json) const;
+    [[nodiscard]] core::Diagnostic load_checkpoint_json(std::string_view json);
+
     [[nodiscard]] bool initialized() const noexcept { return initialized_; }
     [[nodiscard]] double current_time_s() const noexcept { return t_prev_; }
     [[nodiscard]] std::size_t total_steps() const noexcept { return total_steps_; }

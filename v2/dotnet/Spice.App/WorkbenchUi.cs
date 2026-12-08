@@ -390,8 +390,8 @@ public static class WorkbenchUi
           <button id="btn-open-schem" class="icon-btn" title="Open saved .spice.json file">Open</button>
           <input id="file-open-schem" type="file" accept=".json,.spice.json" style="display:none" />
           <button id="btn-import-spice" class="icon-btn" title="Import legacy SPICE deck onto schematic">Import SPICE</button>
-          <button id="btn-import-ext" class="icon-btn" title="Import LTspice (.asc), KiCad (.kicad_sch), or EasyEDA Pro (.esch) schematic">Import .asc/.kicad/.esch</button>
-          <input id="file-import-ext" type="file" accept=".asc,.kicad_sch,.esch,.epro" style="display:none" />
+          <button id="btn-import-ext" class="icon-btn" title="Import LTspice (.asc), KiCad (.kicad_sch), EasyEDA Pro (.esch), Altium ASCII (.SchDoc), or NI Multisim (.ms14/.xml)">Import EDA</button>
+          <input id="file-import-ext" type="file" accept=".asc,.kicad_sch,.esch,.epro,.schdoc,.ms14,.ms13,.xml" style="display:none" />
           <button id="btn-import-spicenet" class="icon-btn primary" title="Import hierarchical .spicenet, polyglot .spice.svg, or VeloSim JSON (auto-layout)">Import .spicenet</button>
           <button id="btn-examples-120" class="icon-btn" title="Browse 1,005 curated verified example circuits across 26 categories">Examples (1,005)</button>
         </div>
@@ -437,6 +437,9 @@ public static class WorkbenchUi
             <option value="ac">AC Sweep + DC OP</option>
             <option value="dc">DC Sweep + DC OP</option>
             <option value="op">DC Operating Point</option>
+            <option value="noise">Noise Spectral Density (.NOISE)</option>
+            <option value="pz">Pole-Zero Analysis (.PZ)</option>
+            <option value="stb">Loop Stability Margins (.STB)</option>
           </select>
           <button id="schem-run" class="icon-btn sim-btn" title="Run native C++26 simulation (F5)">&#9654; Simulate</button>
           <button id="btn-live-run" class="icon-btn primary" title="Start/Pause state-preserving C++26 Live Simulation (streams live scope + hot-swaps edits)">&#9889; Live Run</button>
@@ -447,6 +450,7 @@ public static class WorkbenchUi
           <button id="btn-model-compare" class="icon-btn" title="Compare 2-3 SPICE models side-by-side on native C++26 benches">Compare Models</button>
           <button id="btn-mcu-buck" class="icon-btn" title="Interactive Digital Buck Converter with Programmable PI-PWM MCU in the Loop">MCU Buck</button>
           <button id="btn-html-report" class="icon-btn" title="Generate one-click standalone HTML Engineering Report">HTML Report</button>
+          <button id="btn-share-interactive-html" class="icon-btn" title="Export self-contained offline Shareable Interactive HTML (schematic + waveform viewer + OP table)">Share HTML</button>
           <button id="btn-calculators" class="icon-btn" title="Open 17 Interactive Engineering Calculators">Calculators</button>
         </div>
       </div>
@@ -559,6 +563,8 @@ public static class WorkbenchUi
                   <button id="btn-schem-png" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export plot snapshot as PNG">PNG</button>
                   <button id="btn-schem-fst" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export compressed FST waveform (Surfer/GTKWave)">FST</button>
                   <button id="btn-schem-vcd" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export IEEE 1364 VCD waveform">VCD</button>
+                  <button id="btn-schem-h5" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export scientific HDF5 (.h5) waveform (h5py/MATLAB/Julia)">H5</button>
+                  <button id="btn-schem-arrow" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export Apache Arrow IPC (.arrow / Feather v2) waveform (PyArrow/Polars)">Arrow</button>
                   <button id="btn-csv-wave" class="icon-btn" style="padding:2px 6px;font-size:10.5px">CSV</button>
                   <select id="sel-wave-digits" class="icon-btn" style="padding:2px 4px;font-size:10.5px" title="Significant digits for axis &amp; cursor readouts (auto switches to Base+Offset on zoomed ripple)">
                     <option value="auto" selected>Digits: Auto</option>
@@ -880,6 +886,8 @@ n_emission=1.85</textarea>
               <button id="btn-deck-png" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export plot snapshot as PNG">PNG</button>
               <button id="btn-deck-fst" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export compressed FST waveform (Surfer/GTKWave)">FST</button>
               <button id="btn-deck-vcd" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export IEEE 1364 VCD waveform">VCD</button>
+              <button id="btn-deck-h5" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export scientific HDF5 (.h5) waveform (h5py/MATLAB/Julia)">H5</button>
+              <button id="btn-deck-arrow" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export Apache Arrow IPC (.arrow / Feather v2) waveform (PyArrow/Polars)">Arrow</button>
               <button id="btn-deck-surfer" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Export FST and send WCP load command to external Surfer viewer">Surfer</button>
             </div>
           </div>
@@ -1785,9 +1793,28 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             const sel = (comp.modelName === m || comp.libraryPartId === e.part.id) ? 'selected' : '';
             return `<option value="${e.part.id}" ${sel}>${e.part.name} [${m}]</option>`;
           })).join('');
-        const paramRows = Object.entries(comp.parameters || {}).map(([k, v]) => `
+        const paramEntries = Object.entries(comp.parameters || {});
+        const paramRows = paramEntries.map(([k, v]) => `
           <div class="field"><label>${k}</label><input data-insp-param="${k}" value="${v}" /></div>
         `).join('');
+        const primaryTweakKeys = ['ohms', 'farads', 'henries', 'resistance_ohms', 'capacitance_f', 'inductance_h', 'dc_volts', 'dc_amps', 'gain', 'bf', 'vth0_volts'];
+        const tweakKey = primaryTweakKeys.find(k => typeof comp.parameters?.[k] === 'number')
+          || paramEntries.find(([, v]) => typeof v === 'number' && Number.isFinite(v))?.[0] || null;
+        const tweakVal = tweakKey ? Number(comp.parameters[tweakKey]) : null;
+        const tweakHtml = (tweakKey && Number.isFinite(tweakVal)) ? `
+          <div style="margin:6px 0 8px;padding:7px 8px;border:1px solid var(--border);border-radius:7px;background:rgba(14,165,233,0.06)">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:4px">
+              <span style="color:var(--accent);font-weight:600">Live Tweak: ${tweakKey}</span>
+              <span id="insp-tweak-readout" style="font-family:var(--mono);color:var(--fg)">${tweakVal.toPrecision(4)}</span>
+            </div>
+            <input id="insp-tweak-slider" type="range" min="-1" max="1" step="0.01" value="0" style="width:100%;accent-color:var(--accent)" title="Logarithmic 0.1x to 10x live component tweak (hot-swaps live solver)" />
+            <div style="display:flex;gap:5px;margin-top:4px;align-items:center">
+              <button id="insp-tweak-half" class="icon-btn" style="padding:2px 7px;font-size:10.5px">&divide;2</button>
+              <button id="insp-tweak-reset" class="icon-btn" style="padding:2px 7px;font-size:10.5px">1&times; Base</button>
+              <button id="insp-tweak-dbl" class="icon-btn" style="padding:2px 7px;font-size:10.5px">&times;2</button>
+              <span style="margin-left:auto;font-size:10px;color:var(--dim)">0.1&times;&ndash;10&times;</span>
+            </div>
+          </div>` : '';
         host.innerHTML = `
           <div class="form-grid">
             <div class="field"><label>RefDes (ID)</label><input id="insp-id" value="${comp.instanceId}" /></div>
@@ -1796,6 +1823,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             <div class="field"><label>Y (snapped)</label><input id="insp-y" type="number" step="20" value="${comp.y}" /></div>
           </div>
           ${compatModels.length > 0 ? `<div class="field"><label>Attached Library Model</label><select id="insp-model">${modelOpts}</select></div>` : ''}
+          ${tweakHtml}
           <div class="form-grid">${paramRows}</div>
           <div style="display:flex;gap:6px">
             <button id="insp-rot" class="icon-btn">Rotate 90°</button>
@@ -1803,6 +1831,46 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
             <button id="insp-del" class="icon-btn danger">Delete</button>
           </div>
         `;
+        if (tweakKey && Number.isFinite(tweakVal)) {
+          const baseVal = tweakVal !== 0 ? tweakVal : 1.0;
+          const slider = document.getElementById('insp-tweak-slider');
+          const readoutEl = document.getElementById('insp-tweak-readout');
+          let tweakTimer = null;
+          const applyTweakedValue = (nextVal) => {
+            if (!Number.isFinite(nextVal)) return;
+            comp.parameters[tweakKey] = nextVal;
+            const paramInp = host.querySelector(`input[data-insp-param="${tweakKey}"]`);
+            if (paramInp) paramInp.value = String(Number(nextVal.toPrecision(5)));
+            if (readoutEl) readoutEl.textContent = nextVal.toPrecision(4);
+            if (typeof liveCtrl !== 'undefined' && liveCtrl.running) {
+              hotSwapLiveIfRunning();
+            } else {
+              clearTimeout(tweakTimer);
+              tweakTimer = setTimeout(() => runSchematicSim(), 90);
+            }
+          };
+          slider.oninput = () => {
+            const mult = Math.pow(10, Number(slider.value));
+            applyTweakedValue(baseVal * mult);
+          };
+          document.getElementById('insp-tweak-half').onclick = () => {
+            pushUndo();
+            const v = (comp.parameters[tweakKey] || baseVal) * 0.5;
+            slider.value = String(Math.max(-1, Math.min(1, Math.log10(Math.abs(v / baseVal) || 1))));
+            applyTweakedValue(v);
+          };
+          document.getElementById('insp-tweak-dbl').onclick = () => {
+            pushUndo();
+            const v = (comp.parameters[tweakKey] || baseVal) * 2.0;
+            slider.value = String(Math.max(-1, Math.min(1, Math.log10(Math.abs(v / baseVal) || 1))));
+            applyTweakedValue(v);
+          };
+          document.getElementById('insp-tweak-reset').onclick = () => {
+            pushUndo();
+            slider.value = '0';
+            applyTweakedValue(baseVal);
+          };
+        }
         document.getElementById('insp-id').onchange = (e) => {
           const newId = e.target.value.trim();
           if (!newId || newId === comp.instanceId) return;
@@ -2668,7 +2736,8 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `spice_${this.datasetId}.${format}`;
+        const extMap = { hdf5: 'h5', h5: 'h5', arrow: 'arrow', fst: 'fst', vcd: 'vcd', csv: 'csv' };
+        a.download = `spice_${this.datasetId}.${extMap[format] || format}`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
@@ -4057,10 +4126,12 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       if (keys.length > 0 && ![...schemProbed].some(k => series[k])) {
         schemProbed = new Set([keys.includes('v(out)') ? 'v(out)' : keys[0]]);
       }
-      const isAc = document.getElementById('schem-analysis').value === 'ac';
+      const schemMode = document.getElementById('schem-analysis').value;
+      const isAc = schemMode === 'ac' || schemMode === 'pz' || schemMode === 'stb';
+      const isLogFreq = isAc || schemMode === 'noise';
       if (schemWaveViewer.dataset !== lastSchemResult) {
         schemWaveViewer.setDataset(lastSchemResult, {
-          logX: isAc,
+          logX: isLogFreq,
           barMode: false,
           dbMode: isAc && bodeDb,
           autoPhase: isAc,
@@ -4109,6 +4180,8 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     document.getElementById('btn-schem-png').addEventListener('click', () => schemWaveViewer.exportPng());
     document.getElementById('btn-schem-fst').addEventListener('click', () => schemWaveViewer.exportWaveform('fst'));
     document.getElementById('btn-schem-vcd').addEventListener('click', () => schemWaveViewer.exportWaveform('vcd'));
+    document.getElementById('btn-schem-h5')?.addEventListener('click', () => schemWaveViewer.exportWaveform('hdf5'));
+    document.getElementById('btn-schem-arrow')?.addEventListener('click', () => schemWaveViewer.exportWaveform('arrow'));
     document.getElementById('btn-schem-math').addEventListener('click', () => schemWaveViewer.addMathExpression(document.getElementById('schem-math-input').value));
     document.getElementById('schem-math-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') schemWaveViewer.addMathExpression(e.target.value); });
 
@@ -4139,6 +4212,8 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     document.getElementById('btn-deck-png').addEventListener('click', () => deckWaveViewer.exportPng());
     document.getElementById('btn-deck-fst').addEventListener('click', () => deckWaveViewer.exportWaveform('fst'));
     document.getElementById('btn-deck-vcd').addEventListener('click', () => deckWaveViewer.exportWaveform('vcd'));
+    document.getElementById('btn-deck-h5')?.addEventListener('click', () => deckWaveViewer.exportWaveform('hdf5'));
+    document.getElementById('btn-deck-arrow')?.addEventListener('click', () => deckWaveViewer.exportWaveform('arrow'));
     document.getElementById('btn-deck-surfer').addEventListener('click', () => deckWaveViewer.sendToSurfer());
     document.getElementById('btn-deck-math').addEventListener('click', () => deckWaveViewer.addMathExpression(document.getElementById('deck-math-input').value));
     document.getElementById('deck-math-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') deckWaveViewer.addMathExpression(e.target.value); });
@@ -4213,7 +4288,21 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       ercEl.className = data.status === 'Succeeded' ? 'ok' : 'err';
       const sheetCount = allSheets().length;
       const sheetNote = sheetCount > 1 ? ` | Sheet '${curSheet.title || curSheet.sheetId}' (${sheetCount} sheets)` : '';
-      ercEl.textContent = `ERC PASS | ${data.status} (${analysis.toUpperCase()}) | Samples=${(data.axis || []).length}${sheetNote} | Live V/I & Wire Color active`;
+      let extraMetrics = '';
+      if (data.pz_result && !data.pz_result.error) {
+        const np = (data.pz_result.poles || []).length;
+        const nz = (data.pz_result.zeros || []).length;
+        const p0 = (data.pz_result.poles || [])[0];
+        const p0Str = p0 ? ` f0=${fmtSi(p0.freq_hz || 0, 'Hz')}` : '';
+        extraMetrics = ` | PZ(${data.pz_result.out_node || 'out'}): ${np} pole(s), ${nz} zero(s)${p0Str} [${data.pz_result.stable ? 'LHP STABLE' : 'RHP UNSTABLE'}]`;
+      } else if (data.stability_summary) {
+        const s = data.stability_summary;
+        const pm = s.phase_margin_deg != null ? `PM=${Number(s.phase_margin_deg).toFixed(1)}°` : 'PM=n/a';
+        const gm = s.gain_margin_db != null ? ` GM=${Number(s.gain_margin_db).toFixed(1)}dB` : '';
+        const bw = s.cutoff_3db_hz != null ? ` BW=${fmtSi(s.cutoff_3db_hz, 'Hz')}` : '';
+        extraMetrics = ` | STB(${s.signal}): ${pm}${gm}${bw} [${s.stable ? 'STABLE' : 'UNSTABLE'}]`;
+      }
+      ercEl.textContent = `ERC PASS | ${data.status} (${analysis.toUpperCase()}) | Samples=${(data.axis || []).length}${sheetNote}${extraMetrics} | Live V/I & Wire Color active`;
       lastSchemResult = data;
       bindSvgInteractions();
       if (typeof applySchematicStaticOverlay === 'function') applySchematicStaticOverlay(data);
@@ -5693,6 +5782,29 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       const a = document.createElement('a');
       a.href = url;
       a.download = `${(currentSchem.name || 'spice-report').replace(/\s+/g, '_')}.report.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    });
+
+    document.getElementById('btn-share-interactive-html')?.addEventListener('click', async () => {
+      const resp = await fetch('/api/schematic/export-interactive-html', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          document: currentSchem,
+          analysis: document.getElementById('schem-analysis')?.value || 'tran',
+          datasetId: lastSchemResult?.dataset_id || null,
+          colorWiresByVoltage: document.getElementById('chk-live-look')?.checked ?? true,
+          activeSheetId: activeSheet()?.sheetId || 'root'
+        })
+      });
+      if (!resp.ok) { alert('Interactive Share export failed: ' + resp.status); return; }
+      const html = await resp.text();
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(currentSchem.name || 'spice_circuit').replace(/\s+/g, '_')}_interactive.html`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     });

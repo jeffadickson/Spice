@@ -369,6 +369,25 @@ SPICE_CAPI_EXPORT spice_status_t spice_live_power_ledger_json(
     char* out_json_utf8,
     size_t out_json_capacity);
 
+SPICE_CAPI_EXPORT spice_status_t spice_live_save_checkpoint_json(
+    const spice_live_session_t* session,
+    char* out_json_utf8,
+    size_t out_json_capacity);
+
+SPICE_CAPI_EXPORT spice_status_t spice_live_load_checkpoint_json(
+    const spice_engine_t* engine,
+    spice_live_session_t* session,
+    const char* checkpoint_json);
+
+SPICE_CAPI_EXPORT spice_status_t spice_run_pz_json(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    const char* out_pos_node,
+    const char* out_neg_node,
+    const char* input_source_id,
+    char* out_json_utf8,
+    size_t out_json_capacity);
+
 #ifdef __cplusplus
 }
 #endif

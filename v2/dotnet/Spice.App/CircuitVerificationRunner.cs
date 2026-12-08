@@ -76,7 +76,7 @@ public static partial class CircuitVerificationRunner
         return new TransientPreflightEstimate(steps, signals, memMb, wallMs, heavy, rec);
     }
 
-    public static async Task<CircuitVerifySummary> RunAsync(
+    public static Task<CircuitVerifySummary> RunAsync(
         NativeCppBackend backend,
         string? category = null,
         bool checkLive = true,
@@ -84,10 +84,25 @@ public static partial class CircuitVerificationRunner
         int maxCircuits = 0,
         CancellationToken ct = default)
     {
-        var swTotal = Stopwatch.StartNew();
         var entries = CuratedExampleCatalog.Query(category);
         if (maxCircuits > 0 && entries.Count > maxCircuits)
             entries = entries.Take(maxCircuits).ToList();
+        return RunEntriesAsync(backend, entries, checkLive, checkNgspice, ct);
+    }
+
+    /// <summary>
+    /// Runs the full physical bounds, Live==Batch equivalence, and optional external <c>ngspice</c>
+    /// verification pipeline against an explicit set of <see cref="CuratedExampleEntry"/> entries
+    /// (also used by the Verification Mutation Suite to prove planted bugs are caught).
+    /// </summary>
+    public static async Task<CircuitVerifySummary> RunEntriesAsync(
+        NativeCppBackend backend,
+        IReadOnlyList<CuratedExampleEntry> entries,
+        bool checkLive = true,
+        bool checkNgspice = false,
+        CancellationToken ct = default)
+    {
+        var swTotal = Stopwatch.StartNew();
 
         bool ngspiceReady = checkNgspice && IsNgspiceAvailable();
         var results = new CircuitVerifyItemResult[entries.Count];

@@ -710,7 +710,10 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 var showOp = req.ShowOp ?? true;
                 var doc = SchematicCompiler.EmbedReferencedLibraryAssets(req.Document, _library);
                 var compiled = SchematicCompiler.CompileToIr(doc, library: _library);
-                var analysis = ParseAnalysis(req.Analysis ?? "op");
+                string rawMode = (req.Analysis ?? "op").Trim().ToLowerInvariant();
+                bool isPzMode = rawMode == "pz";
+                bool isStbMode = rawMode == "stb";
+                var analysis = (isPzMode || isStbMode) ? AnalysisKind.Ac : ParseAnalysis(rawMode);
                 if (!compiled.Succeeded || compiled.Circuit is null)
                 {
                     var failSvg = SchematicCompiler.ExportSvg(
@@ -736,13 +739,36 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     return;
                 }
 
-                var numOpts = BuildSchematicAnalysisOptions(analysis, req.Start, req.Stop, req.Step);
-                var sim = await SolveSchematicAsync(doc, compiled.Circuit, analysis, numOpts, req.Source, ct);
+                var numOpts = BuildSchematicAnalysisOptions(
+                    analysis,
+                    isStbMode ? (req.Start ?? 1.0) : req.Start,
+                    isStbMode ? (req.Stop ?? 1e7) : req.Stop,
+                    isStbMode ? (req.Step ?? 20.0) : req.Step);
+                var sim = await SolveSchematicAsync(doc, compiled.Circuit, analysis, numOpts, req.Source, ct, req.OutNode);
 
                 // Always solve DC Operating Point so live node voltages & branch currents display directly on the schematic!
                 var opSim = analysis == AnalysisKind.OperatingPoint
                     ? sim
                     : await SolveSchematicAsync(doc, compiled.Circuit, AnalysisKind.OperatingPoint, new Dictionary<string, double>(), null, ct);
+
+                JsonElement? pzResult = null;
+                if (isPzMode)
+                {
+                    try
+                    {
+                        var pzDeck = SchematicCompiler.ExportSpiceNetlist(doc, AnalysisKind.OperatingPoint, library: _library);
+                        string? outNode = req.OutNode ?? PickDefaultOutputNode(compiled.Circuit);
+                        string? inSrc = req.Source ?? compiled.Circuit.Devices.FirstOrDefault(d => d.KindId == "spice.vsrc")?.Id;
+                        string pzJson = _backend.RunPoleZeroJson(pzDeck, outNode, "0", inSrc);
+                        using var jdoc = JsonDocument.Parse(pzJson);
+                        pzResult = jdoc.RootElement.Clone();
+                    }
+                    catch (Exception ex)
+                    {
+                        using var jdoc = JsonDocument.Parse(JsonSerializer.Serialize(new { error = ex.Message }));
+                        pzResult = jdoc.RootElement.Clone();
+                    }
+                }
 
                 PowerAndSoaReport? powerSoa = null;
                 try
@@ -791,6 +817,29 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     activeSheetId: req.ActiveSheetId);
                 var ds = _waveforms.Store(sim);
                 var view = WaveformSessionEngine.SliceViewport(ds, maxBuckets: 2048);
+
+                object? stabilitySummary = null;
+                if (isStbMode && view.BodeMetrics is { Count: > 0 })
+                {
+                    string targetOut = req.OutNode ?? PickDefaultOutputNode(compiled.Circuit) ?? "";
+                    var primary = view.BodeMetrics.Values.FirstOrDefault(m =>
+                                      !string.IsNullOrEmpty(targetOut) &&
+                                      m.SignalId.Equals($"v({targetOut})", StringComparison.OrdinalIgnoreCase))
+                                  ?? view.BodeMetrics.Values.First();
+                    bool stable = !primary.PhaseMarginDeg.HasValue || primary.PhaseMarginDeg.Value > 0.0;
+                    stabilitySummary = new
+                    {
+                        signal = primary.SignalId,
+                        dc_gain_db = FiniteOrNull(primary.DcGainDb),
+                        cutoff_3db_hz = FiniteOrNull(primary.Cutoff3DbHz),
+                        unity_gain_freq_hz = FiniteOrNull(primary.UnityGainFreqHz),
+                        phase_margin_deg = FiniteOrNull(primary.PhaseMarginDeg),
+                        phase_cross_180_hz = FiniteOrNull(primary.PhaseCross180Hz),
+                        gain_margin_db = FiniteOrNull(primary.GainMarginDb),
+                        stable
+                    };
+                }
+
                 var spiceText = SchematicExporter.ExportNetlist(
                     doc,
                     new SchematicExportOptions(NetlistDialect.CanonicalSpice3f5, analysis, numOpts, req.Source),
@@ -808,6 +857,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     op_currents = overlay.BranchCurrents,
                     net_currents = netCurrents,
                     power_soa = powerSoa,
+                    pz_result = pzResult,
+                    stability_summary = stabilitySummary,
                     dataset_id = ds.DatasetId,
                     axis_name = view.AxisName,
                     axis_unit = view.AxisUnit,
@@ -821,6 +872,75 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     complex_im = view.ComplexImag,
                     bode_metrics = view.BodeMetrics
                 });
+                return;
+            }
+            if (method == "POST" && path == "/api/schematic/export-interactive-html")
+            {
+                var req = await ReadJsonAsync<SchematicInteractiveShareRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing document" });
+                    return;
+                }
+                var doc = SchematicCompiler.EmbedReferencedLibraryAssets(req.Document, _library);
+                var compiled = SchematicCompiler.CompileToIr(doc, library: _library);
+                if (!compiled.Succeeded || compiled.Circuit is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "ERC validation failed", diagnostics = compiled.Diagnostics });
+                    return;
+                }
+
+                string mode = string.IsNullOrWhiteSpace(req.Analysis) ? "tran" : req.Analysis.Trim().ToLowerInvariant();
+                var opSim = await SolveSchematicAsync(doc, compiled.Circuit, AnalysisKind.OperatingPoint, new Dictionary<string, double>(), null, ct);
+
+                WaveformDataset? waveDs = null;
+                if (!string.IsNullOrWhiteSpace(req.DatasetId) && _waveforms.TryGet(req.DatasetId, out var cachedDs))
+                {
+                    waveDs = cachedDs;
+                }
+                else
+                {
+                    var kind = mode is "pz" or "stb" ? AnalysisKind.Ac : ParseAnalysis(mode);
+                    var numOpts = BuildSchematicAnalysisOptions(kind, null, null, null);
+                    var sim = await SolveSchematicAsync(doc, compiled.Circuit, kind, numOpts, null, ct);
+                    if (sim.Status == RunTerminalStatus.Succeeded)
+                    {
+                        waveDs = WaveformDataset.FromManifest(sim);
+                    }
+                }
+
+                OperatingPointOverlay overlay = opSim.Status == RunTerminalStatus.Succeeded
+                    ? SchematicCompiler.BuildOperatingPointOverlay(doc, opSim, 20.0, true, true, activeSheetId: req.ActiveSheetId) with
+                    {
+                        ColorWiresByVoltage = req.ColorWiresByVoltage ?? true
+                    }
+                    : new OperatingPointOverlay(new Dictionary<string, double>(), new Dictionary<string, double>(), 20.0, true, false);
+
+                string svg = SchematicCompiler.ExportSvg(
+                    doc,
+                    overlay,
+                    _library,
+                    lightTheme: req.LightTheme ?? false,
+                    gridStyle: req.GridStyle,
+                    activeSheetId: req.ActiveSheetId);
+
+                string spiceText = SchematicCompiler.ExportSpiceNetlist(doc, AnalysisKind.OperatingPoint, library: _library);
+                var opMap = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in overlay.NodeVoltages) opMap[$"V({kv.Key})"] = kv.Value;
+                foreach (var kv in overlay.BranchCurrents) opMap[$"I({kv.Key})"] = kv.Value;
+
+                string html = EngineeringAnalytics.GenerateInteractiveShareHtml(new InteractiveShareHtmlRequest(
+                    CircuitName: string.IsNullOrWhiteSpace(doc.Name) ? "Spice Circuit" : doc.Name,
+                    AnalysisKind: mode,
+                    SchematicSvg: svg,
+                    SpiceNetlist: spiceText,
+                    Summary: req.Summary ?? doc.Metadata?.Description,
+                    OperatingPointVoltages: opMap,
+                    Waveform: waveDs));
+
+                string safeName = System.Text.RegularExpressions.Regex.Replace(doc.Name ?? "circuit", @"[^a-zA-Z0-9_\-]+", "_");
+                ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"{safeName}_interactive.html\"");
+                await WriteTextAsync(ctx.Response, 200, "text/html; charset=utf-8", html);
                 return;
             }
             if (method == "POST" && path == "/api/deck/simulate")
@@ -1177,7 +1297,21 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     await WriteTextAsync(ctx.Response, 200, "text/csv; charset=utf-8", csv);
                     return;
                 }
-                await WriteJsonAsync(ctx.Response, 400, new { error = $"unsupported export format '{fmt}' (expected fst, vcd, or csv)" });
+                if (fmt is "hdf5" or "h5")
+                {
+                    byte[] h5 = ScientificWaveformFormats.WriteHdf5Bytes(ds);
+                    ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"spice_{ds.DatasetId}.h5\"");
+                    await WriteBytesAsync(ctx.Response, 200, "application/x-hdf5", h5);
+                    return;
+                }
+                if (fmt is "arrow" or "feather")
+                {
+                    byte[] arrow = ScientificWaveformFormats.WriteArrowIpcBytes(ds);
+                    ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"spice_{ds.DatasetId}.arrow\"");
+                    await WriteBytesAsync(ctx.Response, 200, "application/vnd.apache.arrow.file", arrow);
+                    return;
+                }
+                await WriteJsonAsync(ctx.Response, 400, new { error = $"unsupported export format '{fmt}' (expected fst, vcd, csv, hdf5, or arrow)" });
                 return;
             }
             if (method == "POST" && path == "/api/waveform/surfer-wcp")
@@ -2091,9 +2225,11 @@ public sealed class WorkbenchServer : IAsyncDisposable
         AnalysisKind analysis,
         Dictionary<string, double> numOpts,
         string? sweepSource,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? outNode = null)
     {
         bool needsFullDeckSolver =
+            analysis == AnalysisKind.Noise ||
             (circuit.Models is { Count: > 0 }) ||
             (circuit.Directives is { Count: > 0 }) ||
             circuit.Devices.Any(d => d.KindId is "spice.mosfet" or "spice.vdmos" or "spice.bjt" or "spice.jfet" or "spice.mesfet" or "spice.igbt" or "spice.scr" or "spice.triac" or "spice.switch" or "spice.cswitch" or "spice.core" or "spice.subckt" or "spice.osdi");
@@ -2106,17 +2242,39 @@ public sealed class WorkbenchServer : IAsyncDisposable
 
         var deck = SchematicExporter.ExportNetlist(
             doc,
-            new SchematicExportOptions(NetlistDialect.CanonicalSpice3f5, analysis, numOpts, sweepSource),
+            new SchematicExportOptions(NetlistDialect.CanonicalSpice3f5, analysis == AnalysisKind.Noise ? AnalysisKind.OperatingPoint : analysis, numOpts, sweepSource),
             library: _library);
+
+        string srcId = sweepSource ?? circuit.Devices.FirstOrDefault(d => d.KindId == "spice.vsrc")?.Id ?? "V1";
+        string noiseOut = !string.IsNullOrWhiteSpace(outNode) ? outNode : (PickDefaultOutputNode(circuit) ?? "out");
 
         return _backend.RunSpiceDeckAsync(
             doc.Name,
             deck,
             analysis,
             new SpiceDeckExecutionOptions(
-                SweepSourceId: sweepSource ?? circuit.Devices.FirstOrDefault(d => d.KindId == "spice.vsrc")?.Id ?? "V1",
+                SweepSourceId: srcId,
+                NoiseOutPositive: noiseOut,
+                NoiseInputSourceId: srcId,
                 NumericOptions: numOpts),
             ct);
+    }
+
+    private static string? PickDefaultOutputNode(CircuitIr circuit)
+    {
+        var nonGround = circuit.Nodes
+            .Where(n => !string.Equals(n, "0", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(n, "gnd", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var explicitOut = nonGround.FirstOrDefault(n =>
+            n.Equals("out", StringComparison.OrdinalIgnoreCase) ||
+            n.Equals("vout", StringComparison.OrdinalIgnoreCase) ||
+            n.StartsWith("out", StringComparison.OrdinalIgnoreCase));
+        if (explicitOut is not null) return explicitOut;
+        var drivenByVsrc = new HashSet<string>(
+            circuit.Devices.Where(d => d.KindId == "spice.vsrc").SelectMany(d => d.PinConnections.Values),
+            StringComparer.OrdinalIgnoreCase);
+        return nonGround.FirstOrDefault(n => !drivenByVsrc.Contains(n)) ?? nonGround.LastOrDefault();
     }
 
     private static Dictionary<string, double> BuildSchematicAnalysisOptions(
@@ -2132,10 +2290,10 @@ public sealed class WorkbenchServer : IAsyncDisposable
             numOpts["stop"] = stop ?? 5.0;
             numOpts["step"] = step ?? 0.1;
         }
-        else if (analysis == AnalysisKind.Ac)
+        else if (analysis is AnalysisKind.Ac or AnalysisKind.Noise)
         {
             numOpts["f_start_hz"] = start ?? 10.0;
-            numOpts["f_stop_hz"] = stop ?? 100_000.0;
+            numOpts["f_stop_hz"] = stop ?? (analysis == AnalysisKind.Noise ? 1e7 : 100_000.0);
             numOpts["points_per_decade"] = step ?? 10.0;
         }
         else if (analysis == AnalysisKind.Transient)
@@ -2238,7 +2396,18 @@ public sealed class WorkbenchServer : IAsyncDisposable
         string? GridStyle = null,
         bool? LightTheme = null,
         string? ActiveSheetId = null,
-        bool? ColorWiresByVoltage = null);
+        bool? ColorWiresByVoltage = null,
+        string? OutNode = null);
+
+    private sealed record SchematicInteractiveShareRequest(
+        SchematicDocument? Document,
+        string? Analysis = null,
+        string? DatasetId = null,
+        bool? LightTheme = null,
+        string? GridStyle = null,
+        string? ActiveSheetId = null,
+        bool? ColorWiresByVoltage = null,
+        string? Summary = null);
 
     private sealed record SchematicExportRequest(
         SchematicDocument? Document,

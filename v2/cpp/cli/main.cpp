@@ -1,4 +1,5 @@
 #include "analysis/analyses.hpp"
+#include "analysis/live_session.hpp"
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
 #include "core/contracts.hpp"
@@ -130,6 +131,7 @@ void print_usage() {
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
+           "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
            "[--no-audit] [--method trap|be|bdf2] [--adaptive]\n";
 }
 
@@ -284,6 +286,8 @@ int main(int argc, char** argv) {
     std::string vcd_out_path;
     std::string touchstone_out_path;
     std::string spef_in_path;
+    std::string checkpoint_out_path;
+    std::string resume_in_path;
     bool enable_audits = true;
     bool adaptive = false;
     std::string method_override;
@@ -307,6 +311,10 @@ int main(int argc, char** argv) {
             touchstone_out_path = argv[++i];
         } else if (arg == "--spef" && i + 1 < argc) {
             spef_in_path = argv[++i];
+        } else if (arg == "--checkpoint" && i + 1 < argc) {
+            checkpoint_out_path = argv[++i];
+        } else if (arg == "--resume" && i + 1 < argc) {
+            resume_in_path = argv[++i];
         } else if (arg == "--dialect" && i + 1 < argc) {
             const std::string dstr = to_lower_str(argv[++i]);
             if (dstr == "auto") dialect = spice::parser::Dialect::Auto;
@@ -604,20 +612,76 @@ int main(int argc, char** argv) {
             }
             last_ac = std::move(res);
         } else if (const auto* tr = std::get_if<spice::parser::TranCommand>(&acmd)) {
-            spice::analysis::TransientOptions opts{};
-            opts.step_s = tr->step_s;
-            opts.stop_s = tr->stop_s;
-            opts.max_step_s = tr->max_step_s;
-            opts.method = integration_method;
-            opts.startup = tr->uic ? spice::analysis::StartupMode::Uic
-                                   : spice::analysis::StartupMode::OperatingPoint;
-            opts.adaptive = adaptive;
-            opts.common = common;
             spice::analysis::TransientResult res;
-            const auto d = spice::analysis::run_transient(plan, opts, res);
-            if (!d.ok()) {
-                std::cerr << "TRAN error: " << d.message << "\n";
-                return (d.message.find("audit") != std::string::npos) ? kExitAuditError : kExitSolverError;
+            if (!checkpoint_out_path.empty() || !resume_in_path.empty()) {
+                spice::analysis::LiveSessionOptions lopts{};
+                lopts.method = integration_method;
+                lopts.startup = tr->uic ? spice::analysis::StartupMode::Uic
+                                        : spice::analysis::StartupMode::OperatingPoint;
+                lopts.common = common;
+                spice::analysis::LiveSession sess;
+                if (const auto d = sess.initialize(plan.circuit, lopts); !d.ok()) {
+                    std::cerr << "TRAN init error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                if (!resume_in_path.empty()) {
+                    std::string ckpt_text;
+                    if (!read_file(resume_in_path, ckpt_text)) {
+                        std::cerr << "error: failed to read checkpoint '" << resume_in_path << "'\n";
+                        return kExitUsage;
+                    }
+                    if (const auto d = sess.load_checkpoint_json(ckpt_text); !d.ok()) {
+                        std::cerr << "resume checkpoint error: " << d.message << "\n";
+                        return kExitParseOrValidate;
+                    }
+                }
+                const double dt = (tr->step_s > 0.0) ? tr->step_s : std::max(1.0e-9, tr->stop_s / 100.0);
+                const double remaining = tr->stop_s - sess.current_time_s();
+                const std::size_t n_steps = (remaining > 1.0e-15)
+                    ? std::max<std::size_t>(1u, static_cast<std::size_t>(std::llround(remaining / dt)))
+                    : 0u;
+                res.samples.push_back(spice::analysis::TransientSample{sess.current_time_s(), sess.current_state()});
+                if (n_steps > 0u) {
+                    spice::analysis::LiveChunkResult chunk{};
+                    if (const auto d = sess.step_chunk(remaining / static_cast<double>(n_steps), n_steps, chunk); !d.ok()) {
+                        std::cerr << "TRAN live error: " << d.message << "\n";
+                        return kExitSolverError;
+                    }
+                    res.backend_name = chunk.backend_name;
+                    res.accepted_steps = n_steps;
+                    res.total_newton_iterations = chunk.total_newton_iterations;
+                    for (auto& smp : chunk.samples) {
+                        res.samples.push_back(std::move(smp));
+                    }
+                }
+                if (!checkpoint_out_path.empty()) {
+                    std::string ckpt_json;
+                    if (const auto d = sess.save_checkpoint_json(ckpt_json); !d.ok()) {
+                        std::cerr << "checkpoint save error: " << d.message << "\n";
+                        return kExitSolverError;
+                    }
+                    std::ofstream cofs(checkpoint_out_path);
+                    if (!cofs) {
+                        std::cerr << "error: failed to write checkpoint '" << checkpoint_out_path << "'\n";
+                        return kExitUsage;
+                    }
+                    cofs << ckpt_json;
+                }
+            } else {
+                spice::analysis::TransientOptions opts{};
+                opts.step_s = tr->step_s;
+                opts.stop_s = tr->stop_s;
+                opts.max_step_s = tr->max_step_s;
+                opts.method = integration_method;
+                opts.startup = tr->uic ? spice::analysis::StartupMode::Uic
+                                       : spice::analysis::StartupMode::OperatingPoint;
+                opts.adaptive = adaptive;
+                opts.common = common;
+                const auto d = spice::analysis::run_transient(plan, opts, res);
+                if (!d.ok()) {
+                    std::cerr << "TRAN error: " << d.message << "\n";
+                    return (d.message.find("audit") != std::string::npos) ? kExitAuditError : kExitSolverError;
+                }
             }
             json << "    {\"kind\": \"tran\", \"samples\": " << res.samples.size()
                  << ", \"accepted_steps\": " << res.accepted_steps

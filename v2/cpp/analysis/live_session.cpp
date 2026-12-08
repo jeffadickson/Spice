@@ -722,4 +722,241 @@ Diagnostic LiveSession::step_chunk(
     return Diagnostic::success();
 }
 
+namespace {
+
+void append_json_escaped(std::ostringstream& os, std::string_view s) {
+    os << '"';
+    for (char c : s) {
+        if (c == '"' || c == '\\') os << '\\' << c;
+        else if (c == '\n') os << "\\n";
+        else if (c == '\r') os << "\\r";
+        else if (c == '\t') os << "\\t";
+        else os << c;
+    }
+    os << '"';
+}
+
+void append_double_array(std::ostringstream& os, const std::vector<double>& v) {
+    os << '[';
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        if (i > 0u) os << ',';
+        os << (std::isfinite(v[i]) ? v[i] : 0.0);
+    }
+    os << ']';
+}
+
+bool extract_json_number_field(std::string_view json, std::string_view key, double& out_val) {
+    const std::string needle = "\"" + std::string(key) + "\"";
+    std::size_t pos = json.find(needle);
+    if (pos == std::string_view::npos) return false;
+    pos = json.find(':', pos + needle.size());
+    if (pos == std::string_view::npos) return false;
+    ++pos;
+    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n')) ++pos;
+    if (pos >= json.size()) return false;
+    std::size_t end = pos;
+    while (end < json.size() && json[end] != ',' && json[end] != '}' && json[end] != ']' &&
+           json[end] != ' ' && json[end] != '\t' && json[end] != '\r' && json[end] != '\n') {
+        ++end;
+    }
+    try {
+        std::string token(json.substr(pos, end - pos));
+        std::size_t idx = 0;
+        const double val = std::stod(token, &idx);
+        if (idx != token.size() || !std::isfinite(val)) return false;
+        out_val = val;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool extract_json_double_array(std::string_view json, std::string_view key, std::vector<double>& out_vec) {
+    out_vec.clear();
+    const std::string needle = "\"" + std::string(key) + "\"";
+    std::size_t pos = json.find(needle);
+    if (pos == std::string_view::npos) return false;
+    pos = json.find('[', pos + needle.size());
+    if (pos == std::string_view::npos) return false;
+    const std::size_t end_bracket = json.find(']', pos + 1u);
+    if (end_bracket == std::string_view::npos) return false;
+    std::size_t cur = pos + 1u;
+    while (cur < end_bracket) {
+        while (cur < end_bracket && (json[cur] == ' ' || json[cur] == '\t' || json[cur] == '\r' || json[cur] == '\n' || json[cur] == ',')) ++cur;
+        if (cur >= end_bracket) break;
+        std::size_t next = cur;
+        while (next < end_bracket && json[next] != ',' && json[next] != ' ' && json[next] != '\t' && json[next] != '\r' && json[next] != '\n') ++next;
+        try {
+            std::string token(json.substr(cur, next - cur));
+            std::size_t idx = 0;
+            const double val = std::stod(token, &idx);
+            if (idx != token.size() || !std::isfinite(val)) return false;
+            out_vec.push_back(val);
+        } catch (...) {
+            return false;
+        }
+        cur = next;
+    }
+    return true;
+}
+
+bool extract_json_string_array(std::string_view json, std::string_view key, std::vector<std::string>& out_vec) {
+    out_vec.clear();
+    const std::string needle = "\"" + std::string(key) + "\"";
+    std::size_t pos = json.find(needle);
+    if (pos == std::string_view::npos) return false;
+    pos = json.find('[', pos + needle.size());
+    if (pos == std::string_view::npos) return false;
+    const std::size_t end_bracket = json.find(']', pos + 1u);
+    if (end_bracket == std::string_view::npos) return false;
+    std::size_t cur = pos + 1u;
+    while (cur < end_bracket) {
+        while (cur < end_bracket && json[cur] != '"') ++cur;
+        if (cur >= end_bracket) break;
+        ++cur;
+        std::string s;
+        while (cur < end_bracket && json[cur] != '"') {
+            if (json[cur] == '\\' && cur + 1u < end_bracket) {
+                ++cur;
+            }
+            s.push_back(json[cur]);
+            ++cur;
+        }
+        if (cur >= end_bracket) return false;
+        ++cur;
+        out_vec.push_back(std::move(s));
+    }
+    return true;
+}
+
+}  // namespace
+
+Diagnostic LiveSession::save_checkpoint_json(std::string& out_json) const {
+    if (!initialized_) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "cannot checkpoint uninitialized LiveSession");
+    }
+    std::ostringstream os;
+    os << std::setprecision(17);
+    os << "{\n";
+    os << "  \"schema\": \"spice-v2.checkpoint.v1\",\n";
+    os << "  \"t_prev\": " << t_prev_ << ",\n";
+    os << "  \"t_prev2\": " << t_prev2_ << ",\n";
+    os << "  \"last_dt\": " << last_dt_ << ",\n";
+    os << "  \"steps_since_restart\": " << steps_since_restart_ << ",\n";
+    os << "  \"total_steps\": " << total_steps_ << ",\n";
+    os << "  \"method\": " << static_cast<int>(opts_.method) << ",\n";
+    os << "  \"signals\": [";
+    const auto sigs = signal_names();
+    for (std::size_t i = 0; i < sigs.size(); ++i) {
+        if (i > 0u) os << ',';
+        append_json_escaped(os, sigs[i]);
+    }
+    os << "],\n";
+    os << "  \"x_prev\": ";
+    append_double_array(os, x_prev_);
+    os << ",\n";
+    os << "  \"x_prev2\": ";
+    append_double_array(os, x_prev2_);
+    os << ",\n";
+    os << "  \"f_prev\": ";
+    append_double_array(os, f_prev_);
+    os << ",\n";
+    os << "  \"q_prev\": ";
+    append_double_array(os, q_prev_);
+    os << ",\n";
+    os << "  \"q_prev2\": ";
+    append_double_array(os, q_prev2_);
+    os << "\n}\n";
+    out_json = os.str();
+    return Diagnostic::success();
+}
+
+Diagnostic LiveSession::load_checkpoint_json(std::string_view json) {
+    if (!initialized_) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "initialize LiveSession before loading checkpoint");
+    }
+    if (json.find("\"spice-v2.checkpoint.v1\"") == std::string_view::npos) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint missing schema 'spice-v2.checkpoint.v1'");
+    }
+
+    double t_prev = 0.0, t_prev2 = 0.0, last_dt = 0.0;
+    double steps_restart_d = 0.0, total_steps_d = 0.0;
+    if (!extract_json_number_field(json, "t_prev", t_prev) ||
+        !extract_json_number_field(json, "t_prev2", t_prev2) ||
+        !extract_json_number_field(json, "last_dt", last_dt) ||
+        !extract_json_number_field(json, "steps_since_restart", steps_restart_d) ||
+        !extract_json_number_field(json, "total_steps", total_steps_d)) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint missing required scalar state fields");
+    }
+
+    std::vector<std::string> ckpt_sigs;
+    std::vector<double> x1, x2, f1, q1, q2;
+    if (!extract_json_string_array(json, "signals", ckpt_sigs) ||
+        !extract_json_double_array(json, "x_prev", x1) ||
+        !extract_json_double_array(json, "x_prev2", x2) ||
+        !extract_json_double_array(json, "f_prev", f1) ||
+        !extract_json_double_array(json, "q_prev", q1) ||
+        !extract_json_double_array(json, "q_prev2", q2)) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint missing required state vectors");
+    }
+
+    const std::size_t n_ckpt = ckpt_sigs.size();
+    if (n_ckpt == 0u || x1.size() != n_ckpt || x2.size() != n_ckpt ||
+        f1.size() != n_ckpt || q1.size() != n_ckpt || q2.size() != n_ckpt) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint signal/vector length mismatch");
+    }
+
+    const auto cur_sigs = signal_names();
+    const std::size_t dim = plan_.unknown_count();
+    if (cur_sigs.size() != dim) {
+        return Diagnostic::error(StatusCode::NumericalFailure, "compiled plan signal dimension mismatch");
+    }
+
+    std::unordered_map<std::string, std::size_t> ckpt_idx;
+    ckpt_idx.reserve(n_ckpt);
+    for (std::size_t i = 0; i < n_ckpt; ++i) {
+        ckpt_idx[ckpt_sigs[i]] = i;
+    }
+
+    std::size_t matched = 0u;
+    std::vector<double> nx1(dim, 0.0), nx2(dim, 0.0), nf1(dim, 0.0), nq1(dim, 0.0), nq2(dim, 0.0);
+    for (std::size_t i = 0; i < dim; ++i) {
+        if (auto it = ckpt_idx.find(cur_sigs[i]); it != ckpt_idx.end()) {
+            const std::size_t k = it->second;
+            nx1[i] = x1[k];
+            nx2[i] = x2[k];
+            nf1[i] = f1[k];
+            nq1[i] = q1[k];
+            nq2[i] = q2[k];
+            ++matched;
+        }
+    }
+    if (matched == 0u) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint contains zero matching circuit unknowns");
+    }
+
+    t_prev_ = t_prev;
+    t_prev2_ = t_prev2;
+    last_dt_ = last_dt;
+    steps_since_restart_ = static_cast<std::size_t>(std::max(0.0, steps_restart_d));
+    total_steps_ = static_cast<std::size_t>(std::max(0.0, total_steps_d));
+    x_prev_ = std::move(nx1);
+    x_prev2_ = std::move(nx2);
+    f_prev_ = std::move(nf1);
+    q_prev_ = std::move(nq1);
+    q_prev2_ = std::move(nq2);
+
+    // If topology matched only partially, re-evaluate F/Q cleanly at restored x_prev_ and restart multistep history.
+    if (matched != dim) {
+        steps_since_restart_ = 0u;
+        x_prev2_ = x_prev_;
+        if (auto d = evaluate_current_state(f_prev_, q_prev_); !d.ok()) {
+            return d;
+        }
+        q_prev2_ = q_prev_;
+    }
+
+    return Diagnostic::success();
+}
+
 }  // namespace spice::analysis
