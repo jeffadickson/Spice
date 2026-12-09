@@ -31,7 +31,10 @@
     #define SPICE_SIMD_BACKEND_EXP_TS2 0
     #define SPICE_SIMD_BACKEND_AVX2 0
     #define SPICE_SIMD_BACKEND_SSE2 0
-#elif __has_include(<experimental/simd>)
+#elif __has_include(<experimental/simd>) && !(defined(__clang__) && defined(__AVX512F__))
+    // Note: libstdc++ <experimental/simd> hits an internal GCC-only static_assert
+    // in bits/simd_x86.h when compiled by Clang / Intel icpx with __AVX512F__ enabled.
+    // On Clang/icpx + AVX-512, fall through to hardware <immintrin.h> AVX2+FMA intrinsics.
     #include <experimental/simd>
     #define SPICE_SIMD_BACKEND_STD_CPP26 0
     #define SPICE_SIMD_BACKEND_EXP_TS2 1

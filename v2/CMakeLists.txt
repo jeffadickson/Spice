@@ -33,8 +33,16 @@ else()
     target_compile_options(spice_v2_warnings INTERFACE
         $<$<COMPILE_LANGUAGE:CXX>:-std=c++26>
         -Wall -Wextra -Wpedantic -Werror)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM")
+        target_compile_options(spice_v2_warnings INTERFACE
+            $<$<COMPILE_LANGUAGE:CXX>:-fp-model=precise>
+            $<$<COMPILE_LANGUAGE:C>:-fp-model=precise>)
+        message(STATUS "Spice V2: Intel oneAPI (IntelLLVM) IEEE-754 -fp-model=precise ENABLED")
+    endif()
     if(SPICE_V2_ENABLE_NATIVE_SIMD)
-        target_compile_options(spice_v2_warnings INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-march=native>)
+        target_compile_options(spice_v2_warnings INTERFACE
+            $<$<COMPILE_LANGUAGE:CXX>:-march=native>
+            $<$<COMPILE_LANGUAGE:C>:-march=native>)
         message(STATUS "Spice V2: Compile-time -march=native SIMD ENABLED")
     endif()
     message(STATUS "Spice V2: C++26 target enabled via -std=c++26 (${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION})")
