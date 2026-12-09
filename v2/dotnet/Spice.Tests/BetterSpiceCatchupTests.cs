@@ -353,4 +353,44 @@ public sealed class BetterSpiceCatchupTests
         var repJson = await repResp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Contains("HTTP Report", repJson.GetProperty("html").GetString()!, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task CapiAndDiodePhysics_UltraLowIsLedAndDotTemp_MatchSpicesExactValues()
+    {
+        using var backend = new NativeCppBackend(enableAudits: false);
+
+        // Regression 1 (kExpMaxArg=80): Ultra-low-IS GaAsP LED (ln(I/IS) ~= 41.7 > old clamp 40)
+        // Must match ngspice/Shockley (2.0509 V) within 5 mV instead of artificial 2.177 V clamp.
+        const string ledDeck = """
+            * Red GaAsP LED High-N Forward OP
+            .MODEL DLED D(IS=1e-20 N=1.85 RS=4.0)
+            V1 in 0 DC 5.0
+            R1 in out 220
+            D1 out 0 DLED
+            .OP
+            .END
+            """;
+        var ledOp = await backend.RunSpiceDeckAsync("led_reg", ledDeck, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, ledOp.Status);
+        double vLed = ledOp.RealData!.SignalValues["V(out)"][0];
+        Assert.InRange(vLed, 2.045, 2.056);
+
+        // Regression 2 (C-API .TEMP propagation): .TEMP 85 vs .TEMP -20 must shift diode Vf cleanly.
+        static string MakeTempDiodeDeck(double tempC) => $"""
+            * Diode Temp {tempC}C
+            .TEMP {tempC}
+            .MODEL DT D(IS=1e-14 N=1 RS=2 EG=1.11 XTI=3)
+            I1 0 out DC 1m
+            D1 out 0 DT
+            .OP
+            .END
+            """;
+        var opHot = await backend.RunSpiceDeckAsync("temp_hot", MakeTempDiodeDeck(85), AnalysisKind.OperatingPoint);
+        var opCold = await backend.RunSpiceDeckAsync("temp_cold", MakeTempDiodeDeck(-20), AnalysisKind.OperatingPoint);
+        double vHot = opHot.RealData!.SignalValues["V(out)"][0];
+        double vCold = opCold.RealData!.SignalValues["V(out)"][0];
+        Assert.InRange(vHot, 0.548, 0.558);
+        Assert.InRange(vCold, 0.735, 0.745);
+        Assert.True(vCold > vHot + 0.15, $"Expected cold Vf ({vCold}) > hot Vf ({vHot}) + 0.15V");
+    }
 }
