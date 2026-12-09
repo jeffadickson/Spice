@@ -83,6 +83,7 @@ struct spice_engine {
 struct spice_circuit {
     std::uint64_t magic{kCircuitMagic};
     spice::core::Circuit circuit;
+    double temperature_k{300.15}; /* Parsed .TEMP in Kelvin (default 27 C = 300.15 K) */
 
     [[nodiscard]] bool valid() const noexcept { return magic == kCircuitMagic; }
 };
@@ -440,6 +441,7 @@ spice_status_t spice_circuit_parse_spice(
 
         auto ckt = std::make_unique<spice_circuit>();
         ckt->circuit = std::move(deck.circuit);
+        ckt->temperature_k = deck.options.temperature_c + 273.15;
         engine->last_error.clear();
         *out_circuit = ckt.release();
         return SPICE_STATUS_OK;
@@ -478,6 +480,7 @@ spice_status_t spice_run_op(
         spice::analysis::AnalysisCommonOptions opts{};
         opts.backend = pref;
         opts.enable_audits = engine->audits_enabled;
+        opts.temperature_k = circuit->temperature_k;
 
         spice::analysis::OpResult op_res{};
         if (auto d = spice::analysis::run_op(plan, opts, op_res); !d.ok()) {
@@ -534,6 +537,7 @@ spice_status_t spice_run_ac(
         ac_opts.frequencies_hz.assign(frequencies_hz, frequencies_hz + frequency_count);
         ac_opts.common.backend = pref;
         ac_opts.common.enable_audits = engine->audits_enabled;
+        ac_opts.common.temperature_k = circuit->temperature_k;
 
         spice::analysis::AcResult ac_res{};
         if (auto d = spice::analysis::run_ac(plan, ac_opts, ac_res); !d.ok()) {
@@ -602,6 +606,7 @@ spice_status_t spice_run_transient(
                                 : spice::analysis::StartupMode::OperatingPoint;
         tran_opts.common.backend = pref;
         tran_opts.common.enable_audits = engine->audits_enabled;
+        tran_opts.common.temperature_k = circuit->temperature_k;
 
         spice::analysis::TransientResult tran_res{};
         if (auto d = spice::analysis::run_transient(plan, tran_opts, tran_res); !d.ok()) {
@@ -664,6 +669,7 @@ spice_status_t spice_run_dc_sweep(
         opts.step = step_val;
         opts.common.backend = pref;
         opts.common.enable_audits = engine->audits_enabled;
+        opts.common.temperature_k = circuit->temperature_k;
 
         spice::analysis::DcSweepResult dc_res{};
         if (auto d = spice::analysis::run_dc_sweep(plan, opts, dc_res); !d.ok()) {
@@ -736,9 +742,10 @@ spice_status_t spice_run_noise(
         opts.out_n = *nn;
         opts.input_source_id = input_source_id;
         opts.frequencies_hz.assign(frequencies_hz, frequencies_hz + frequency_count);
-        opts.temperature_k = (temperature_k > 0.0) ? temperature_k : 300.15;
+        opts.temperature_k = (temperature_k > 0.0) ? temperature_k : circuit->temperature_k;
         opts.common.backend = pref;
         opts.common.enable_audits = engine->audits_enabled;
+        opts.common.temperature_k = opts.temperature_k;
 
         spice::analysis::NoiseResult nr{};
         if (auto d = spice::analysis::run_noise(plan, opts, nr); !d.ok()) {

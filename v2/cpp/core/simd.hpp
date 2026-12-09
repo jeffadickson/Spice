@@ -866,7 +866,7 @@ inline void shockley_diode_batch(
             out_i.data(), out_g.data(), out_q.data(), out_c.data());
         return;
     }
-    constexpr double kExpMaxArg = 40.0;
+    constexpr double kExpMaxArg = 80.0;
     const double exp_max = std::exp(kExpMaxArg);
     const double expm1_max = std::expm1(kExpMaxArg);
     for (std::size_t i = 0; i < n; ++i) {

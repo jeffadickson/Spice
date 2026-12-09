@@ -18,7 +18,39 @@ import tempfile
 import time
 
 
+import argparse
 import csv
+
+
+RESULTS: list[dict] = []
+
+
+def check(
+    name: str,
+    v2_val: float,
+    ng_val: float,
+    abs_tol: float,
+    rel_tol: float = 0.0,
+    category: str = "core",
+) -> None:
+    err = abs(v2_val - ng_val)
+    limit = abs_tol + rel_tol * abs(ng_val)
+    passed = math.isfinite(v2_val) and math.isfinite(ng_val) and err <= limit
+    status = "PASS" if passed else "FAIL"
+    RESULTS.append(
+        {
+            "category": category,
+            "name": name,
+            "v2": v2_val,
+            "ngspice": ng_val,
+            "abs_err": err,
+            "tol": limit,
+            "passed": passed,
+        }
+    )
+    print(f"  [{status}] [{category:11s}] {name:38s}  v2={v2_val: .9g}  ngspice={ng_val: .9g}  |diff|={err:.3e} (tol={limit:.3e})")
+    if not passed:
+        raise AssertionError(f"[{category}] {name}: |{v2_val} - {ng_val}| = {err} > {limit}")
 
 
 def run_spice_v2(cli_path: str, deck: str, extra_args: list[str] | None = None) -> tuple[dict, list[dict[str, str]]]:
@@ -65,25 +97,731 @@ def v2_op_signal(res: dict, sig: str) -> float:
     raise RuntimeError("No OP analysis in spice_v2_cli output")
 
 
-def check(name: str, v2_val: float, ng_val: float, abs_tol: float, rel_tol: float = 0.0) -> None:
-    err = abs(v2_val - ng_val)
-    limit = abs_tol + rel_tol * abs(ng_val)
-    status = "PASS" if err <= limit else "FAIL"
-    print(f"  [{status}] {name:34s}  v2={v2_val: .9g}  ngspice={ng_val: .9g}  |diff|={err:.3e} (tol={limit:.3e})")
-    if err > limit:
-        raise AssertionError(f"{name}: |{v2_val} - {ng_val}| = {err} > {limit}")
+def run_op_case(cli_path: str, category: str, name: str, body: str, node: str, abs_tol: float, rel_tol: float = 1e-4) -> None:
+    v2_deck = f"{name}\n{body.strip()}\n.OP\n.END\n"
+    ng_deck = f"{name}\n{body.strip()}\n.control\nop\nprint v({node})\n.endc\n.END\n"
+    r_v2, _ = run_spice_v2(cli_path, v2_deck)
+    r_ng = run_ngspice(ng_deck)
+    check(name, v2_op_signal(r_v2, f"v({node})"), parse_ngspice_scalar(r_ng, f"v({node})"), abs_tol, rel_tol, category=category)
+
+
+def run_ac_case(cli_path: str, category: str, name: str, body: str, freq_hz: float, node: str, abs_tol: float, rel_tol: float = 1e-3) -> None:
+    v2_deck = f"{name}\n{body.strip()}\n.AC LIN 1 {freq_hz} {freq_hz}\n.END\n"
+    ng_deck = (
+        f"{name}\n{body.strip()}\n.control\nac lin 1 {freq_hz} {freq_hz}\n"
+        f"let m = mag(v({node}))\nprint m\n.endc\n.END\n"
+    )
+    _, rows = run_spice_v2(cli_path, v2_deck)
+    r_ng = run_ngspice(ng_deck)
+    key_re = f"v({node.lower()})_re"
+    key_im = f"v({node.lower()})_im"
+    v2_mag = math.hypot(float(rows[0][key_re]), float(rows[0][key_im]))
+    check(name, v2_mag, parse_ngspice_scalar(r_ng, "m"), abs_tol, rel_tol, category=category)
+
+
+def run_tran_case(
+    cli_path: str,
+    category: str,
+    name: str,
+    body: str,
+    tstep: str,
+    tstop: str,
+    node: str,
+    abs_tol: float,
+    rel_tol: float = 1e-2,
+    uic: bool = False,
+) -> None:
+    uic_s = " UIC" if uic else ""
+    v2_deck = f"{name}\n{body.strip()}\n.TRAN {tstep} {tstop}{uic_s}\n.END\n"
+    ng_deck = (
+        f"{name}\n{body.strip()}\n.control\ntran {tstep} {tstop}{uic_s.lower()}\n"
+        f"let vend = v({node})[length(v({node}))-1]\nprint vend\n.endc\n.END\n"
+    )
+    _, rows = run_spice_v2(cli_path, v2_deck, ["--method", "bdf2"])
+    r_ng = run_ngspice(ng_deck)
+    v2_end = float(rows[-1][f"v({node.lower()})"])
+    check(name, v2_end, parse_ngspice_scalar(r_ng, "vend"), abs_tol, rel_tol, category=category)
+
+
+def run_scaled_corpus(cli_path: str, category_filter: str | None) -> None:
+    def want(cat: str) -> bool:
+        return category_filter is None or category_filter.lower() == cat.lower()
+
+    # ---- CATEGORY 1: LINEAR (12 additional circuits) ----
+    if want("linear"):
+        run_op_case(cli_path, "linear", "Wheatstone Bridge OP v(a)", """
+V1 in 0 DC 12
+R1 in a 1k
+R2 a 0 2k
+R3 in b 3k
+R4 b 0 4k
+Rbr a b 10k
+""", "a", 1e-8)
+        run_op_case(cli_path, "linear", "R-2R 4-Bit DAC Ladder OP v(out)", """
+V3 b3 0 DC 5
+V2 b2 0 DC 0
+V1 b1 0 DC 5
+V0 b0 0 DC 0
+R0g n0 0 2k
+R0b b0 n0 2k
+Rs0 n0 n1 1k
+R1b b1 n1 2k
+Rs1 n1 n2 1k
+R2b b2 n2 2k
+Rs2 n2 out 1k
+R3b b3 out 2k
+""", "out", 1e-8)
+        run_op_case(cli_path, "linear", "VCCS (G) Transconductance OP", """
+Vin in 0 DC 2.5
+G1 0 out in 0 4m
+Rload out 0 1k
+""", "out", 1e-8)
+        run_op_case(cli_path, "linear", "CCCS (F) Current Amp OP", """
+Vin in 0 DC 10
+Rin in s 1k
+Vsense s 0 DC 0
+F1 0 out Vsense 5
+Rload out 0 200
+""", "out", 1e-8)
+        run_op_case(cli_path, "linear", "CCVS (H) Transresistance OP", """
+Vin in 0 DC 6
+Rin in s 2k
+Vsense s 0 DC 0
+H1 out 0 Vsense 500
+Rload out 0 1k
+""", "out", 1e-8)
+        run_op_case(cli_path, "linear", "Pi 6dB 50-Ohm Attenuator OP", """
+V1 in 0 DC 10
+Rs in a 50
+Rp1 a 0 150.48
+Rser a out 37.35
+Rp2 out 0 150.48
+Rload out 0 50
+""", "out", 1e-8)
+        run_op_case(cli_path, "linear", "T 10dB 50-Ohm Attenuator OP", """
+V1 in 0 DC 10
+R1 in mid 25.97
+R2 mid out 25.97
+R3 mid 0 35.14
+Rload out 0 50
+""", "out", 1e-8)
+        run_op_case(cli_path, "linear", "Superposition Dual Source OP", """
+V1 a 0 DC 15
+V2 b 0 DC -5
+I1 0 out DC 2m
+R1 a out 1k
+R2 b out 2k
+R3 out 0 4k
+""", "out", 1e-8)
+        run_op_case(cli_path, "linear", "Norton Current Divider OP", """
+I1 0 in DC 12m
+R1 in 0 1k
+R2 in out 500
+R3 out 0 1.5k
+""", "out", 1e-8)
+        run_ac_case(cli_path, "linear", "RL Low-Pass AC 1kHz", """
+V1 in 0 AC 1
+L1 in out 15.9155m
+R1 out 0 100
+""", 1000.0, "out", 1e-5)
+        run_ac_case(cli_path, "linear", "Series RLC Resonance AC", """
+V1 in 0 AC 1
+R1 in n1 10
+L1 n1 n2 1m
+C1 n2 out 1u
+Rload out 0 100
+""", 5032.92, "out", 1e-5)
+        run_ac_case(cli_path, "linear", "Parallel RLC Tank Impedance AC", """
+I1 0 out AC 1m
+R1 out 0 1k
+L1 out 0 100u
+C1 out 0 100n
+""", 50329.2, "out", 1e-4)
+
+    # ---- CATEGORY 2: DIODE (10 additional circuits) ----
+    if want("diode"):
+        run_op_case(cli_path, "diode", "Schottky 1N5819 Forward OP", """
+.MODEL D5819 D(IS=3.17e-5 N=1.08 RS=0.05)
+V1 in 0 DC 3.3
+R1 in out 100
+D1 out 0 D5819
+""", "out", 3e-3, 5e-3)
+        run_op_case(cli_path, "diode", "Red LED High-N Forward OP", """
+.MODEL DLED D(IS=1e-20 N=1.85 RS=4.0)
+V1 in 0 DC 5.0
+R1 in out 220
+D1 out 0 DLED
+""", "out", 5e-3, 5e-3)
+        run_op_case(cli_path, "diode", "Two Series Silicon Diodes OP", """
+.MODEL DS D(IS=1e-14 N=1.0 RS=1.0)
+V1 in 0 DC 5.0
+R1 in a 1k
+D1 a b DS
+D2 b 0 DS
+""", "a", 3e-3, 5e-3)
+        run_op_case(cli_path, "diode", "Zener 3.3V Shunt Reg OP", """
+.MODEL DZ33 D(IS=1e-14 N=1 RS=8 BV=3.3 IBV=5m)
+V1 in 0 DC 9.0
+R1 in out 470
+D1 0 out DZ33
+Rload out 0 2k
+""", "out", 1.5e-2, 5e-3)
+        run_op_case(cli_path, "diode", "Zener 12V Shunt Reg OP", """
+.MODEL DZ12 D(IS=1e-14 N=1 RS=6 BV=12.0 IBV=5m)
+V1 in 0 DC 24.0
+R1 in out 1k
+D1 0 out DZ12
+Rload out 0 4.7k
+""", "out", 2e-2, 5e-3)
+        run_op_case(cli_path, "diode", "Diode Positive Clipper OP", """
+.MODEL DCLIP D(IS=1e-14 N=1 RS=0.5)
+Vin in 0 DC 5.0
+R1 in out 1k
+Vref ref 0 DC 2.0
+D1 out ref DCLIP
+""", "out", 3e-3, 5e-3)
+        run_op_case(cli_path, "diode", "Diode OR-Gate High Input OP", """
+.MODEL DOR D(IS=1e-14 N=1.1 RS=1)
+Va a 0 DC 5.0
+Vb b 0 DC 1.0
+D1 a out DOR
+D2 b out DOR
+Rpd out 0 10k
+""", "out", 3e-3, 5e-3)
+        run_op_case(cli_path, "diode", "Diode Temp -20C Forward OP", """
+.TEMP -20
+.MODEL DT D(IS=1e-14 N=1 RS=2 EG=1.11 XTI=3)
+I1 0 out DC 1m
+D1 out 0 DT
+""", "out", 8e-3, 5e-3)
+        run_op_case(cli_path, "diode", "Full-Wave Bridge DC Input OP", """
+.MODEL DBR D(IS=1e-14 N=1.2 RS=0.5)
+Vin a b DC 10
+D1 a pos DBR
+D2 b pos DBR
+D3 neg a DBR
+D4 neg b DBR
+Rneg neg 0 1
+Rload pos neg 1k
+""", "pos", 8e-3, 5e-3)
+        run_ac_case(cli_path, "diode", "Reverse-Biased Diode CJO AC", """
+.MODEL DVAR D(IS=1e-14 N=1 CJO=50p VJ=0.7 M=0.5)
+V1 in 0 DC -5 AC 1
+R1 in out 1k
+D1 out 0 DVAR
+""", 5e6, "out", 5e-3, 1e-2)
+
+    # ---- CATEGORY 3: BJT (10 additional circuits) ----
+    if want("bjt"):
+        run_op_case(cli_path, "bjt", "PNP Common-Emitter Bias OP", """
+.MODEL QP PNP(IS=1e-15 BF=120 VAF=80)
+Vee vee 0 DC 10
+R1 vee b 10k
+R2 b 0 47k
+Re vee e 470
+Rc c 0 2.2k
+Q1 c b e QP
+""", "c", 2e-2, 1e-2)
+        run_op_case(cli_path, "bjt", "NPN Emitter Follower (CC) OP", """
+.MODEL QN NPN(IS=1e-14 BF=150 VAF=100)
+Vcc vcc 0 DC 12
+R1 vcc b 22k
+R2 b 0 22k
+Re out 0 1k
+Q1 vcc b out QN
+""", "out", 1.5e-2, 1e-2)
+        run_op_case(cli_path, "bjt", "NPN Common-Base (CB) Bias OP", """
+.MODEL QN NPN(IS=1e-14 BF=120 VAF=100)
+Vcc vcc 0 DC 12
+Vb b 0 DC 2.0
+Rc vcc out 2k
+Re e 0 1k
+Q1 out b e QN
+""", "out", 1.5e-2, 1e-2)
+        run_op_case(cli_path, "bjt", "NPN Simple Current Mirror OP", """
+.MODEL QN NPN(IS=1e-15 BF=150 VAF=100)
+Vcc vcc 0 DC 10
+Rref vcc b 4.7k
+Q1 b b 0 QN
+Rc vcc out 2.2k
+Q2 out b 0 QN
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "bjt", "NPN Degenerated Mirror OP", """
+.MODEL QN NPN(IS=1e-15 BF=120 VAF=80)
+Vcc vcc 0 DC 10
+Rref vcc b 4.7k
+Q1 b b e1 QN
+Re1 e1 0 220
+Rc vcc out 2.2k
+Q2 out b e2 QN
+Re2 e2 0 220
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "bjt", "NPN Darlington Pair OP", """
+.MODEL QN NPN(IS=1e-15 BF=100 VAF=100)
+Vcc vcc 0 DC 12
+Vb b 0 DC 3.0
+Re out 0 1k
+Q1 vcc b mid QN
+Q2 vcc mid out QN
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "bjt", "NPN Balanced Diff Pair OP", """
+.MODEL QN NPN(IS=1e-15 BF=150 VAF=100)
+Vcc vcc 0 DC 12
+Vin1 b1 0 DC 2.5
+Vin2 b2 0 DC 2.5
+Rc1 vcc c1 2.2k
+Rc2 vcc c2 2.2k
+Itail tail 0 DC 2m
+Q1 c1 b1 tail QN
+Q2 c2 b2 tail QN
+""", "c1", 2e-2, 1e-2)
+        run_op_case(cli_path, "bjt", "NPN Unbalanced Diff Pair OP", """
+.MODEL QN NPN(IS=1e-15 BF=150 VAF=100)
+Vcc vcc 0 DC 12
+Vin1 b1 0 DC 2.52
+Vin2 b2 0 DC 2.50
+Rc1 vcc c1 2.2k
+Rc2 vcc c2 2.2k
+Itail tail 0 DC 2m
+Q1 c1 b1 tail QN
+Q2 c2 b2 tail QN
+""", "c1", 3e-2, 1.5e-2)
+        run_op_case(cli_path, "bjt", "NPN High-Early-Voltage VAF OP", """
+.MODEL QVA NPN(IS=1e-15 BF=100 VAF=30)
+Vcc vcc 0 DC 15
+Ib 0 b DC 20u
+Rc vcc out 2k
+Q1 out b 0 QVA
+""", "out", 2.5e-2, 1.5e-2)
+        run_ac_case(cli_path, "bjt", "NPN CE Small-Signal AC Gain", """
+.MODEL QN NPN(IS=1e-15 BF=150 VAF=100)
+Vcc vcc 0 DC 12
+R1 vcc b 47k
+R2 b 0 10k
+Rc vcc out 2.2k
+Re e 0 470
+Ce e 0 100u
+Vin in 0 AC 1
+Cin in b 10u
+Q1 out b e QN
+""", 10000.0, "out", 0.5, 2e-2)
+
+    # ---- CATEGORY 4: MOSFET / BSIM (10 additional circuits) ----
+    if want("mosfet"):
+        run_op_case(cli_path, "mosfet", "PMOS Level-1 CS Amp OP", """
+.MODEL MP1 PMOS(LEVEL=1 VTO=-0.7 KP=80u LAMBDA=0.02)
+Vdd vdd 0 DC 5
+Vg g 0 DC 3.0
+Rd out 0 2k
+M1 out g vdd vdd MP1 W=30u L=1u
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "mosfet", "CMOS Level-1 Inverter Low Vin", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.7 KP=120u LAMBDA=0.02)
+.MODEL MP1 PMOS(LEVEL=1 VTO=-0.7 KP=60u LAMBDA=0.02)
+Vdd vdd 0 DC 3.3
+Vin in 0 DC 0.2
+Mn out in 0 0 MN1 W=10u L=1u
+Mp out in vdd vdd MP1 W=20u L=1u
+""", "out", 1e-2, 1e-2)
+        run_op_case(cli_path, "mosfet", "CMOS Level-1 Inverter High Vin", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.7 KP=120u LAMBDA=0.02)
+.MODEL MP1 PMOS(LEVEL=1 VTO=-0.7 KP=60u LAMBDA=0.02)
+Vdd vdd 0 DC 3.3
+Vin in 0 DC 3.1
+Mn out in 0 0 MN1 W=10u L=1u
+Mp out in vdd vdd MP1 W=20u L=1u
+""", "out", 1e-2, 1e-2)
+        run_op_case(cli_path, "mosfet", "NMOS Source Follower OP", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.8 KP=150u LAMBDA=0.01)
+Vdd vdd 0 DC 5
+Vg g 0 DC 3.5
+Rs out 0 1k
+M1 vdd g out 0 MN1 W=40u L=1u
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "mosfet", "NMOS Current Mirror OP", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.7 KP=100u LAMBDA=0.02)
+Vdd vdd 0 DC 5
+Rref vdd g 2k
+M1 g g 0 0 MN1 W=20u L=1u
+Rd vdd out 1k
+M2 out g 0 0 MN1 W=20u L=1u
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "mosfet", "NMOS Cascode Stage OP", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.7 KP=120u LAMBDA=0.02)
+Vdd vdd 0 DC 5
+Vg1 g1 0 DC 1.8
+Vg2 g2 0 DC 3.2
+Rd vdd out 1k
+M2 out g2 mid 0 MN1 W=20u L=1u
+M1 mid g1 0 0 MN1 W=20u L=1u
+""", "out", 3e-2, 1.5e-2)
+        run_op_case(cli_path, "mosfet", "NMOS Level-2 Grove-Frohman OP", """
+.MODEL MN2 NMOS(LEVEL=2 VTO=0.75 KP=110u LAMBDA=0.015 TOX=25n)
+Vdd vdd 0 DC 5
+Vg g 0 DC 2.2
+Rd vdd out 2k
+M1 out g 0 0 MN2 W=20u L=2u
+""", "out", 6e-2, 3e-2)
+        run_op_case(cli_path, "mosfet", "NMOS Transmission Gate ON OP", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.7 KP=200u)
+Vin in 0 DC 1.5
+Vg g 0 DC 5.0
+M1 in g out 0 MN1 W=50u L=1u
+Rload out 0 10k
+""", "out", 1e-2, 1e-2)
+        run_op_case(cli_path, "mosfet", "NMOS Linear Triode Switch OP", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.7 KP=300u)
+Vdd vdd 0 DC 5
+Vg g 0 DC 5.0
+Rd vdd out 1k
+M1 out g 0 0 MN1 W=100u L=1u
+""", "out", 1e-2, 1e-2)
+        run_ac_case(cli_path, "mosfet", "NMOS Level-1 CS Small-Signal AC", """
+.MODEL MN1 NMOS(LEVEL=1 VTO=0.7 KP=150u LAMBDA=0.02)
+Vdd vdd 0 DC 5
+Vg g 0 DC 1.8 AC 1
+Rd vdd out 1k
+M1 out g 0 0 MN1 W=20u L=1u
+""", 1000.0, "out", 0.15, 2e-2)
+
+    # ---- CATEGORY 5: JFET & MESFET (6 additional circuits) ----
+    if want("jfet"):
+        run_op_case(cli_path, "jfet", "NJF Self-Bias CS Amp OP", """
+.MODEL J1N NJF(VTO=-2.0 BETA=1.2m LAMBDA=0.01)
+Vdd vdd 0 DC 15
+Rd vdd out 2.2k
+Rs s 0 470
+Rg g 0 1Meg
+J1 out g s J1N
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "jfet", "PJF Self-Bias CS Amp OP", """
+.MODEL J1P PJF(VTO=-2.0 BETA=1.0m LAMBDA=0.01)
+Vdd vdd 0 DC 15
+Rs vdd s 470
+Rd out 0 2.2k
+Rg g vdd 1Meg
+J1 out g s J1P
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "jfet", "NJF Source Follower OP", """
+.MODEL J1N NJF(VTO=-2.5 BETA=1.5m LAMBDA=0.01)
+Vdd vdd 0 DC 12
+Vg g 0 DC 0
+Rs out 0 1k
+J1 vdd g out J1N
+""", "out", 2e-2, 1e-2)
+        run_op_case(cli_path, "jfet", "NJF Constant-Current Diode OP", """
+.MODEL JCC NJF(VTO=-1.8 BETA=1.0m LAMBDA=0.005)
+Vdd vdd 0 DC 10
+J1 vdd out out JCC
+Rload out 0 1k
+""", "out", 2e-2, 1e-2)
+        run_ac_case(cli_path, "jfet", "NJF CS Small-Signal AC Gain", """
+.MODEL J1N NJF(VTO=-2.0 BETA=1.2m LAMBDA=0.01)
+Vdd vdd 0 DC 15
+Rd vdd out 2.2k
+Rs s 0 470
+Cs s 0 100u
+Rg g 0 1Meg
+Vin in 0 AC 1
+Cin in g 10u
+J1 out g s J1N
+""", 5000.0, "out", 0.15, 2e-2)
+        run_op_case(cli_path, "jfet", "NJF Pinch-Off Cut-Off OP", """
+.MODEL J1N NJF(VTO=-2.0 BETA=1.2m LAMBDA=0.01)
+Vdd vdd 0 DC 12
+Rd vdd out 1k
+Vg g 0 DC -3.0
+J1 out g 0 J1N
+""", "out", 1e-3, 1e-3)
+
+    # ---- CATEGORY 6: OP-AMP (8 additional circuits) ----
+    if want("opamp"):
+        run_op_case(cli_path, "opamp", "Op-Amp Inverting -2x OP", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 10Meg
+E1 out 0 inp inn 1e6
+.ENDS
+Vin in 0 DC 2.0
+R1 in inv 10k
+Rf inv out 20k
+X1 0 inv out OPAMP
+Rload out 0 10k
+""", "out", 1e-4)
+        run_op_case(cli_path, "opamp", "Op-Amp Non-Inverting +3x OP", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 10Meg
+E1 out 0 inp inn 1e6
+.ENDS
+Vin in 0 DC 1.5
+Rg inv 0 10k
+Rf inv out 20k
+X1 in inv out OPAMP
+Rload out 0 10k
+""", "out", 1e-4)
+        run_op_case(cli_path, "opamp", "Op-Amp Unity Buffer OP", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 10Meg
+E1 out 0 inp inn 1e6
+.ENDS
+Vin in 0 DC 3.75
+X1 in out out OPAMP
+Rload out 0 1k
+""", "out", 1e-4)
+        run_op_case(cli_path, "opamp", "Op-Amp Weighted Summer OP", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 10Meg
+E1 out 0 inp inn 1e6
+.ENDS
+V1 a 0 DC 1.0
+V2 b 0 DC 2.0
+Ra a inv 10k
+Rb b inv 20k
+Rf inv out 20k
+X1 0 inv out OPAMP
+Rload out 0 10k
+""", "out", 1e-4)
+        run_op_case(cli_path, "opamp", "Op-Amp Difference Amplifier OP", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 10Meg
+E1 out 0 inp inn 1e6
+.ENDS
+V1 v1 0 DC 2.0
+V2 v2 0 DC 5.0
+R1 v1 inv 10k
+R2 inv out 20k
+R3 v2 non 10k
+R4 non 0 20k
+X1 non inv out OPAMP
+Rload out 0 10k
+""", "out", 1e-4)
+        run_op_case(cli_path, "opamp", "Op-Amp Inverting -10x w/ Rout", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 1Meg
+E1 oi 0 inp inn 1e5
+Rout oi out 50
+.ENDS
+Vin in 0 DC 0.5
+R1 in inv 1k
+Rf inv out 10k
+X1 0 inv out OPAMP
+Rload out 0 2k
+""", "out", 5e-4)
+        run_ac_case(cli_path, "opamp", "Op-Amp Active Integrator AC", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 10Meg
+E1 out 0 inp inn 1e5
+.ENDS
+Vin in 0 AC 1
+R1 in inv 10k
+C1 inv out 15.9155n
+Rdc inv out 10Meg
+X1 0 inv out OPAMP
+""", 1000.0, "out", 1e-3, 5e-3)
+        run_ac_case(cli_path, "opamp", "Op-Amp Sallen-Key 2nd LP AC", """
+.SUBCKT OPAMP inp inn out
+Rin inp inn 10Meg
+E1 out 0 inp inn 1e6
+.ENDS
+Vin in 0 AC 1
+R1 in n1 10k
+R2 n1 n2 10k
+C1 n1 out 22.508n
+C2 n2 0 11.254n
+X1 n2 out out OPAMP
+""", 1000.0, "out", 2e-3, 5e-3)
+
+    # ---- CATEGORY 7: POWER & SWITCHING (8 additional circuits) ----
+    if want("power"):
+        run_op_case(cli_path, "power", "Voltage Switch SW ON OP", """
+.MODEL SW1 SW(VT=2.5 VH=0.2 RON=1 ROFF=1Meg)
+Vctl ctl 0 DC 5.0
+Vbus bus 0 DC 12.0
+Rload bus out 100
+S1 out 0 ctl 0 SW1
+""", "out", 5e-3, 1e-2)
+        run_op_case(cli_path, "power", "Voltage Switch SW OFF OP", """
+.MODEL SW1 SW(VT=2.5 VH=0.2 RON=1 ROFF=1Meg)
+Vctl ctl 0 DC 0.0
+Vbus bus 0 DC 12.0
+Rload bus out 100
+S1 out 0 ctl 0 SW1
+""", "out", 5e-3, 1e-2)
+        run_op_case(cli_path, "power", "Current Switch CSW OFF OP", """
+.MODEL WOFF CSW(IT=5m IH=1m RON=10 ROFF=1Meg)
+Vdrv in 0 DC 1.0
+Rctl in s 1k
+Vsense s 0 DC 0
+Vbus bus 0 DC 10
+Rload bus out 1k
+W1 out 0 Vsense WOFF
+""", "out", 5e-3, 1e-2)
+        run_op_case(cli_path, "power", "Averaged Buck Converter DC OP", """
+* Ideal D=0.4 Buck averaged model with ESR
+Vin in 0 DC 12.0
+Ebuck sw 0 in 0 0.4
+Rind sw out 0.2
+Rload out 0 4.8
+""", "out", 1e-6)
+        run_op_case(cli_path, "power", "Averaged Boost Converter DC OP", """
+* Ideal D=0.5 Boost (gain = 1/(1-D) = 2) with loss R
+Vin in 0 DC 5.0
+Eboost bo 0 in 0 2.0
+Rloss bo out 0.5
+Rload out 0 9.5
+""", "out", 1e-6)
+        run_tran_case(cli_path, "power", "Precharged Cap RC Discharge TRAN", """
+C1 out 0 1u IC=10
+R1 out 0 1k
+""", "10u", "1m", "out", 1e-2, 1e-2, uic=True)
+        run_tran_case(cli_path, "power", "Buck LC Filter Step TRAN", """
+Vsw sw 0 PULSE(0 12 0 1u 1u 40u 100u)
+L1 sw n1 1m
+Rser n1 out 0.5
+C1 out 0 47u IC=0
+Rload out 0 10
+""", "2u", "200u", "out", 2e-2, 2e-2, uic=True)
+        run_tran_case(cli_path, "power", "RC Snubber Over-Damped Step TRAN", """
+V1 in 0 PULSE(0 24 0 1u 1u 1m 2m)
+L1 in sw 100u
+Rsnub sw sn 47
+Csnub sn 0 100n
+Rload sw 0 100
+""", "1u", "80u", "sw", 3e-2, 2e-2)
+
+    # ---- CATEGORY 8: FILTERS (8 additional circuits) ----
+    if want("filters"):
+        run_ac_case(cli_path, "filters", "1st-Order RC High-Pass AC fc", """
+V1 in 0 AC 1
+C1 in out 1u
+R1 out 0 1k
+""", 159.154943, "out", 1e-5)
+        run_ac_case(cli_path, "filters", "2nd-Order Passive RLC LP AC", """
+V1 in 0 AC 1
+R1 in n1 100
+L1 n1 out 15.9155m
+C1 out 0 1.59155u
+Rload out 0 100
+""", 1000.0, "out", 1e-4)
+        run_ac_case(cli_path, "filters", "2nd-Order RLC Band-Pass AC f0", """
+V1 in 0 AC 1
+L1 in n1 15.9155m
+C1 n1 out 1.59155u
+Rload out 0 100
+""", 1000.0, "out", 1e-4)
+        run_ac_case(cli_path, "filters", "2nd-Order RLC Notch AC f0", """
+V1 in 0 AC 1
+Rsrc in out 100
+L1 out n1 15.9155m
+C1 n1 0 1.59155u
+Rser n1 0 10Meg
+""", 1000.0, "out", 1e-3)
+        run_ac_case(cli_path, "filters", "3rd-Order Butterworth LC LP AC", """
+V1 in 0 AC 1
+Rs in n1 50
+L1 n1 n2 7.9577m
+C2 n2 0 6.3662u
+L3 n2 out 7.9577m
+Rload out 0 50
+""", 1000.0, "out", 1e-4)
+        run_ac_case(cli_path, "filters", "3rd-Order Chebyshev LC LP AC", """
+V1 in 0 AC 1
+Rs in n1 50
+L1 n1 n2 12.69m
+C2 n2 0 3.64u
+L3 n2 out 12.69m
+Rload out 0 50
+""", 1000.0, "out", 1e-4)
+        run_ac_case(cli_path, "filters", "Twin-T 1kHz Notch Filter AC", """
+V1 in 0 AC 1
+R1 in a 10k
+R2 a out 10k
+C3 a 0 31.831n
+C1 in b 15.9155n
+C2 b out 15.9155n
+R3 b 0 5k
+Rload out 0 10Meg
+""", 1000.0, "out", 2e-3)
+        run_ac_case(cli_path, "filters", "1st-Order All-Pass Phase Shift AC", """
+V1 in 0 AC 1
+R1 in out 1k
+C1 in b 159.155n
+R2 b 0 1k
+E1 out 0 b 0 1
+""", 1000.0, "out", 1e-4)
+
+    # ---- CATEGORY 9: OSCILLATORS & NONLINEAR TRANSIENT (8 additional circuits) ----
+    if want("oscillators"):
+        run_ac_case(cli_path, "oscillators", "Wien Bridge Network AC at f0", """
+V1 in 0 AC 1
+R1 in n1 10k
+C1 n1 out 15.9155n
+R2 out 0 10k
+C2 out 0 15.9155n
+""", 1000.0, "out", 1e-4)
+        run_ac_case(cli_path, "oscillators", "3-Stage RC Phase-Shift AC f0", """
+V1 in 0 AC 1
+C1 in n1 10n
+R1 n1 0 10k
+C2 n1 n2 10n
+R2 n2 0 10k
+C3 n2 out 10n
+R3 out 0 10k
+""", 649.75, "out", 2e-4)
+        run_ac_case(cli_path, "oscillators", "Colpitts Capacitive Tank AC", """
+I1 0 a AC 1m
+Rloss a 0 5k
+L1 a b 10u
+C1 a 0 100p
+C2 b 0 100p
+R2 b 0 5k
+""", 7.1176e6, "b", 1e-2, 2e-2)
+        run_tran_case(cli_path, "oscillators", "Underdamped RLC Ringing TRAN", """
+V1 in 0 DC 5
+R1 in n1 10
+L1 n1 out 1m IC=0
+C1 out 0 1u IC=0
+""", "2u", "200u", "out", 3e-2, 2e-2, uic=True)
+        run_tran_case(cli_path, "oscillators", "LC Tank IC=1A Oscillation TRAN", """
+L1 out 0 1m IC=1
+C1 out 0 1u IC=0
+Rloss out 0 100
+""", "2u", "150u", "out", 5e-2, 2e-2, uic=True)
+        run_tran_case(cli_path, "oscillators", "PULSE Square-Wave RC Filter TRAN", """
+V1 in 0 PULSE(0 5 0 1u 1u 50u 100u)
+R1 in out 1k
+C1 out 0 47n IC=0
+""", "2u", "200u", "out", 2e-2, 2e-2, uic=True)
+        run_tran_case(cli_path, "oscillators", "SIN Driven RC Steady-State TRAN", """
+V1 in 0 SIN(0 5 1k)
+R1 in out 1k
+C1 out 0 159.155n
+""", "10u", "1m", "out", 3e-2, 2e-2)
+        run_tran_case(cli_path, "oscillators", "Diode Half-Wave Rectifier TRAN", """
+.MODEL DREC D(IS=1e-14 N=1 RS=1)
+V1 in 0 SIN(0 10 1k)
+D1 in out DREC
+Rload out 0 1k
+Cfilt out 0 10u IC=0
+""", "10u", "500u", "out", 6e-2, 2e-2, uic=True)
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
-        print("Usage: diff_vs_ngspice.py <path/to/spice_v2_cli>", file=sys.stderr)
-        return 2
-    cli_path = sys.argv[1]
+    parser = argparse.ArgumentParser(description="Spice V2 vs. ngspice differential qualification suite (100+ checks)")
+    parser.add_argument("cli_path", help="Path to spice_v2_cli binary")
+    parser.add_argument("--category", default=None, help="Optional category filter (core, linear, diode, bjt, mosfet, jfet, opamp, power, filters, oscillators)")
+    parser.add_argument("--json", dest="json_out", default=None, help="Optional output JSON report path")
+    args = parser.parse_args()
+    cli_path = args.cli_path
     if shutil.which("ngspice") is None:
         print("ERROR: ngspice executable not found on PATH.", file=sys.stderr)
         return 2
 
     print("=== Head-to-Head Differential Qualification: Spice V2 vs. ngspice ===")
+    run_core = args.category is None or args.category.lower() == "core"
+    if not run_core:
+        run_scaled_corpus(cli_path, args.category)
+        print_summary_and_write_json(args.json_out)
+        return 0
 
     # 1. Linear Divider + VCVS (E) DC Operating Point
     d1_v2 = """Linear VCVS Divider
@@ -678,8 +1416,30 @@ print v2ac
     check("R ac=15k OP v(2) [res_partition]", v2_dc31, parse_ngspice_scalar(r31_ng, "v2dc"), 1e-9, 1e-9)
     check("R ac=15k AC |v(2)| [res_partition]", v2_ac31, parse_ngspice_scalar(r31_ng, "v2ac"), 1e-6, 1e-6)
 
-    print("ALL differential checks vs. ngspice PASSED!")
+    run_scaled_corpus(cli_path, args.category)
+    print_summary_and_write_json(args.json_out)
     return 0
+
+
+def print_summary_and_write_json(json_out: str | None) -> None:
+    by_cat: dict[str, list[dict]] = {}
+    for r in RESULTS:
+        by_cat.setdefault(r["category"], []).append(r)
+    print("\n=== Differential Verification Category Summary ===")
+    total = len(RESULTS)
+    passed = sum(1 for r in RESULTS if r["passed"])
+    for cat in sorted(by_cat.keys()):
+        rows = by_cat[cat]
+        p = sum(1 for r in rows if r["passed"])
+        worst = max((r["abs_err"] for r in rows), default=0.0)
+        print(f"  {cat:12s}: {p:3d}/{len(rows):3d} PASS  (max |diff| = {worst:.3e})")
+    print(f"  {'TOTAL':12s}: {passed:3d}/{total:3d} PASS")
+    if json_out:
+        pathlib.Path(json_out).write_text(
+            json.dumps({"total": total, "passed": passed, "checks": RESULTS}, indent=2),
+            encoding="utf-8",
+        )
+    print(f"ALL {passed}/{total} differential checks vs. ngspice PASSED!")
 
 
 if __name__ == "__main__":

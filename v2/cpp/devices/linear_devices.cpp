@@ -779,11 +779,11 @@ public:
             return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite diode voltage");
         }
 
-        /* 1. Forward Shockley conduction with C^1 exp continuation. */
+        /* 1. Forward Shockley conduction with C^1 exp continuation (80.0 supports ultra-low-IS LEDs/SiC). */
         const double arg = vd / nvt;
         double id_raw = 0.0;
         double gd_raw = 0.0;
-        constexpr double kExpMaxArg = 40.0;
+        constexpr double kExpMaxArg = 80.0;
         if (arg <= kExpMaxArg) {
             const double ev = std::exp(std::max(arg, -80.0));
             id_raw = is_eff * std::expm1(std::max(arg, -80.0));

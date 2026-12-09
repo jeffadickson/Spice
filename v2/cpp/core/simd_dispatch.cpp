@@ -384,9 +384,9 @@ SPICE_TARGET_AVX2_FMA void shockley_diode_batch_avx2(
     double* out_q,
     double* out_c) noexcept {
     const __m256d v_min_arg = _mm256_set1_pd(-80.0);
-    const __m256d v_max_arg = _mm256_set1_pd(40.0);
-    const __m256d v_exp_max = _mm256_set1_pd(std::exp(40.0));
-    const __m256d v_expm1_max = _mm256_set1_pd(std::expm1(40.0));
+    const __m256d v_max_arg = _mm256_set1_pd(80.0);
+    const __m256d v_exp_max = _mm256_set1_pd(std::exp(80.0));
+    const __m256d v_expm1_max = _mm256_set1_pd(std::expm1(80.0));
     const __m256d v_one = _mm256_set1_pd(1.0);
     const __m256d v_zero = _mm256_setzero_pd();
 
@@ -429,7 +429,7 @@ SPICE_TARGET_AVX2_FMA void shockley_diode_batch_avx2(
         _mm256_storeu_pd(out_c + i, c_tot);
     }
 
-    constexpr double kExpMaxArg = 40.0;
+    constexpr double kExpMaxArg = 80.0;
     const double exp_max = std::exp(kExpMaxArg);
     const double expm1_max = std::expm1(kExpMaxArg);
     for (; i < count; ++i) {
@@ -723,7 +723,7 @@ void shockley_diode_batch_avx2(
     std::size_t count, const double* vd, const double* is_eff, const double* inv_nvt,
     const double* gmin, const double* tt_s, double* out_i, double* out_g,
     double* out_q, double* out_c) noexcept {
-    constexpr double kExpMaxArg = 40.0;
+    constexpr double kExpMaxArg = 80.0;
     const double exp_max = std::exp(kExpMaxArg);
     const double expm1_max = std::expm1(kExpMaxArg);
     for (std::size_t i = 0; i < count; ++i) {
