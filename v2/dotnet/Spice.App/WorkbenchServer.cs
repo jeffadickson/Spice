@@ -1463,7 +1463,17 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         await WriteJsonAsync(ctx.Response, 400, new { error = "missing base64Bytes for FST import" });
                         return;
                     }
-                    ds = WaveformExportAndWcp.ImportFstBytes(Convert.FromBase64String(req.Base64Bytes), name);
+                    // Reject malformed input before publishing to the dataset cache.
+                    try
+                    {
+                        ds = WaveformExportAndWcp.ImportFstBytes(Convert.FromBase64String(req.Base64Bytes), name);
+                    }
+                    catch (Exception ex) when (ex is FormatException or global::Cameo.Fst.FstFormatException
+                        or InvalidDataException or EndOfStreamException)
+                    {
+                        await WriteJsonAsync(ctx.Response, 400, new { error = "Invalid FST waveform", detail = ex.Message });
+                        return;
+                    }
                 }
                 else if (fmt == "vcd")
                 {

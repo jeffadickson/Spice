@@ -31,6 +31,14 @@ public sealed class WaveformViewerPhase2Tests
     }
 
     [Fact]
+    public void SpiceProbeLookupRemainsCaseInsensitiveAfterSlicing()
+    {
+        var ds = MakeTransientDataset("probe", [0, 1], new() { ["v(out)"] = [3, 4] });
+        var view = WaveformSessionEngine.SliceViewport(ds, signals: ["V(OUT)"]);
+        Assert.Equal(new double[] { 3, 4 }, view.Series["v(out)"]);
+    }
+
+    [Fact]
     public void ComputeFftSpectrum_ResamplesNonUniformSpiceGrid_AndExtractsFundamentalAndThd()
     {
         // Non-uniform time grid over 16 ms (16 cycles of 1 kHz + 10% 3rd harmonic at 3 kHz).

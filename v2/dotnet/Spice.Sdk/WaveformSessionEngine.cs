@@ -72,6 +72,7 @@ public sealed class WaveformDataset
     public bool IsComplex { get; }
     public double[] Axis { get; }
     public IReadOnlyDictionary<string, double[]> Series { get; }
+    internal IEqualityComparer<string> SignalComparer { get; }
     public IReadOnlyDictionary<string, double[]> PhaseDeg { get; }
     public IReadOnlyDictionary<string, double[]> ComplexReal { get; }
     public IReadOnlyDictionary<string, double[]> ComplexImag { get; }
@@ -99,6 +100,7 @@ public sealed class WaveformDataset
         IsComplex = isComplex;
         Axis = axis;
         Series = series;
+        SignalComparer = series.Comparer;
         PhaseDeg = phaseDeg;
         ComplexReal = complexReal;
         ComplexImag = complexImag;
@@ -114,7 +116,10 @@ public sealed class WaveformDataset
         ArgumentNullException.ThrowIfNull(manifest);
         string id = string.IsNullOrWhiteSpace(datasetId) ? Guid.NewGuid().ToString("N")[..12] : datasetId;
 
-        var series = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
+        // FST carries HDL identifiers. Preserve SPICE's traditional
+        // case-insensitive probe lookup for the other result backends.
+        var series = new Dictionary<string, double[]>(manifest.BackendId == "import_fst"
+            ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         var phaseDeg = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
         var complexReal = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
         var complexImag = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
@@ -408,7 +413,7 @@ public static partial class WaveformSessionEngine
             : dataset.Series.Keys;
 
         double[] outAxis = decimate ? [] : axisSlice.ToArray();
-        var outSeries = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
+        var outSeries = new Dictionary<string, double[]>(dataset.SignalComparer);
         var outPhase = dataset.IsComplex ? new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase) : null;
         var outRe = dataset.IsComplex ? new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase) : null;
         var outIm = dataset.IsComplex ? new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase) : null;

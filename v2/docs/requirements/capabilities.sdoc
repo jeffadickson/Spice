@@ -55,6 +55,20 @@ RELATIONS:
 - TYPE: Parent
   VALUE: ARCH-EQ-005
 
+[REQUIREMENT]
+UID: ARCH-QUAL-012
+STATUS: Proposed
+TITLE: HDL waveform interchange
+STATEMENT: >>>
+For a two-state Verilator FST trace containing binary signals and finite real values, import and viewport selection shall preserve hierarchical case-sensitive paths, aliases, picosecond timing and held values. Exact duplicate paths shall be rejected. Malformed base64 and truncated FST headers shall return HTTP 400 without replacing existing datasets. Native SPICE probe lookup shall remain case-insensitive.
+<<<
+COMMENT: >>>
+Inferred from the Verilator compatibility request. Exercise scripts/New-VerilatorWave.ps1 and VerilatorWaveTests against a live Verilator build. Confirm the independent fst2vcd dump and compare the checked-in RTL stimulus with direct and HTTP results. File interchange does not establish synchronized co-simulation.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-CAP-003
+
 [[/SECTION]]
 
 [[SECTION]]

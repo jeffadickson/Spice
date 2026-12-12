@@ -179,7 +179,8 @@ public static class WaveformExportAndWcp
         var axis = new double[ticks.Length];
         for (int i = 0; i < ticks.Length; ++i) axis[i] = ticks[i] * tsSec;
 
-        var series = new Dictionary<string, IReadOnlyList<double>>(StringComparer.OrdinalIgnoreCase);
+        // HDL paths are case-sensitive even when two names share an FST handle.
+        var series = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
         var descriptors = new List<SignalDescriptor>(selectedSignals.Length);
 
         foreach (var sig in selectedSignals)
@@ -205,7 +206,8 @@ public static class WaveformExportAndWcp
                 }
                 vals[i] = cur;
             }
-            series[sig.Name] = vals;
+            if (!series.TryAdd(sig.Name, vals))
+                throw new FormatException($"Duplicate FST signal path '{sig.Name}'.");
             descriptors.Add(new SignalDescriptor(sig.Name, sig.IsReal ? "real" : "digital", "", false));
         }
 
