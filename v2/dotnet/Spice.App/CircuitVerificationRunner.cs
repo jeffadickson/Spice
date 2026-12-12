@@ -164,10 +164,10 @@ public static partial class CircuitVerificationRunner
 
                 bool? ngOk = null;
                 double? ngDiff = null;
-                if (ngspiceReady && ex.NgspiceComparable && ex.Analysis == AnalysisKind.OperatingPoint)
+                if (checkNgspice && ex.NgspiceComparable && ex.Analysis == AnalysisKind.OperatingPoint)
                 {
                     Interlocked.Increment(ref ngTotal);
-                    var ngVal = TryRunNgspiceOp(ex.Netlist, ex.PrimarySignal);
+                    var ngVal = ngspiceReady ? TryRunNgspiceOp(ex.Netlist, ex.PrimarySignal) : null;
                     if (ngVal.HasValue)
                     {
                         ngDiff = Math.Abs(ngVal.Value - measured);
@@ -289,9 +289,8 @@ public static partial class CircuitVerificationRunner
             {
                 return kind == AnalysisKind.Transient ? series[^1] : series[0];
             }
-            // Fallback first signal
-            var first = res.RealData.SignalValues.Values.FirstOrDefault();
-            if (first is { Count: > 0 }) return first[^1];
+            // An unrelated trace cannot witness the requested measurement.
+            return double.NaN;
         }
         if (res.ComplexData is not null)
         {

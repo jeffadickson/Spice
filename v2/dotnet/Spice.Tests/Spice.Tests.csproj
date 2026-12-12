@@ -23,4 +23,9 @@
     <ProjectReference Include="../Spice.Cameo/Spice.Cameo.csproj" />
     <ProjectReference Include="../Spice.App/Spice.App.csproj" />
   </ItemGroup>
+  <!-- Keep integration fixtures available when the build tree is on another volume. -->
+  <ItemGroup>
+    <None Include="../../examples/cosim/dram_pdn_cosim.cameo;../../examples/cosim/dram_pdn_cosim.spicenet"
+          Link="examples/cosim/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

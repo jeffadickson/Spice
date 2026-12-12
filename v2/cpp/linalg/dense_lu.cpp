@@ -59,7 +59,7 @@ public:
                     return core::Diagnostic::error(
                         core::StatusCode::NumericalFailure, "nonfinite matrix entry");
                 }
-                mat[pattern_.row_idx[k], col] = v;
+                mat.row_span(pattern_.row_idx[k])[col] = v;
             }
         }
 

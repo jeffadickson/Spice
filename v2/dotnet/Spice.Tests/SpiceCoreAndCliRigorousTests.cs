@@ -247,6 +247,14 @@ public sealed class SpiceCoreAndCliRigorousTests
         var passRep = DifferentialComparer.Compare(okRef, okCand);
         Assert.True(passRep.Passed);
         Assert.Single(passRep.Metrics);
+        Assert.False(DifferentialComparer.Compare(okRef, okCand, double.NaN).Passed);
+        Assert.False(DifferentialComparer.Compare(okRef, okCand, relTol: -1).Passed);
+        var shifted = okCand with { RealData = okCand.RealData! with { AxisValues = [0, 1.1] } };
+        Assert.False(DifferentialComparer.Compare(okRef, shifted).Passed);
+        var empty = MakeReal("r", RunTerminalStatus.Succeeded, true, new());
+        Assert.False(DifferentialComparer.Compare(empty, empty).Passed);
+        var invalid = MakeReal("c", RunTerminalStatus.Succeeded, true, new() { ["v(out)"] = [double.NaN, 2.0] });
+        Assert.False(DifferentialComparer.Compare(okRef, invalid).Passed);
 
         // Reference failed / candidate failed
         Assert.False(DifferentialComparer.Compare(MakeReal("r", RunTerminalStatus.Failed, false, null), okCand).Passed);
