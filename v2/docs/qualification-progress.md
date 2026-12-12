@@ -4,7 +4,95 @@ Windows x64, Core i5-10505. Base e8340148198d54a64c197354fc4c18314fb821c9.
 Changes through cb765c5. The eleven ARCH-QUAL requirements remain Proposed.
 This is the first measured pass across the six stages. No corpus-wide pass count is inferred.
 
-## Where the evidence stops
+## Follow-up on numerical and device qualification
+
+Tested through 6d142f6, including ede933a. CLI SHA-256
+7A22CE115F06C2258F3E2004D8CFE89364F7EF44153F53B09C026DB1B36DF26A.
+The following results supersede the initial adaptive and MOS observations below.
+
+### ARCH-QUAL-007 and 008 · Transient
+
+The default fixed run remains unchanged. For adaptive linear circuits, start
+inside each source segment and limit growth until a slope is available.
+The quadratic through the previous, current and proposed samples estimates
+the error of linearly interpolating the midpoint. Its magnitude is
+|Δx_new − (h_new/h_old)Δx_old| h_new / [4(h_old + h_new)].
+Use the larger of this estimate and the integration estimate. It is a local
+smoothness estimate, with no guaranteed global bound. A trial that also used
+it for nonlinear devices failed the SCR latch regression at its switching
+edge. Preserve the prior nonlinear policy pending event localization.
+
+On the unchanged RC fixture, over 86 reference times, all input voltages
+passed. The peak of each signed error component is reported independently.
+
+| Profile | Samples | Peak integration contribution | Peak interpolation contribution | Peak output difference vs ngspice | V/I failures |
+|---|---:|---:|---:|---:|---:|
+| Fixed | 71 | 755.1 µV | 11,288.7 µV | 10,851.1 µV | 40 / 85 |
+| Adaptive | 160 | 112.9 µV | 281.2 µV | 413.4 µV | 39 / 73 |
+
+The stock ngspice result deviates from the closed form by up to 241.6 µV.
+Comparing the exact solution to that reference fails 45 voltage and 72 current
+points under the original bounds. A diagnostic copy with RELTOL=1e-8,
+ABSTOL=1e-13, VNTOL=1e-11 and .tran 0.1 7.0 0 0.001 gave 7,055 ngspice
+points, zero voltage/current violations against the closed form and peak
+voltage error 50 nV. No original-deck credit. The refined check evaluates
+ngspice against the analytic solution only.
+
+Reproduce with scripts/Measure-RampError.ps1 using -Engine, -Ngspice, -Deck
+and -Output pointing to a fresh empty directory. The script reports
+discrepancies as data. Its exit code alone cannot establish agreement.
+
+### ARCH-QUAL-006 · Reduced native MOS
+
+The coefficient multiplying drain bias now includes ETAB × Vbs. ETAB defaults
+to zero to preserve the reduced profile. LETAB, WETAB and PETAB use existing
+BINUNIT geometry. The body voltage retains its dual-number derivative.
+RSpice 29c28a0 classic/current.rs was a guide to the body-bias term.
+The native model retains its own length factor. The source inventory now flags
+408 BSIM names for investigation, with 25 explicit comparisons and two rejections.
+
+Compare the public tests' DC sweep at Vd=1 V, Vg=0.8 V, Vs=0, W=2 µm,
+L=0.18 µm, oxide 4 nm, VTH0=0.4 V and ETA0=0.08. Change ETAB from 0 to
+−0.07/V. At Vb=−0.4 V the magnitude of drain current increased by 6.899 µA
+in V2 for both levels, versus 6.043 µA for ngspice level 49 and 0.755 µA
+for level 54. All changes vanished at Vb=0. The reduced models share this
+equation and lack quantitative agreement. ngspice selected default model
+versions and warned about zero junction perimeters for level 49. Use TOX for
+49 and TOXE for 54. Exclude the earlier level 54 TOX probe, which ngspice ignored.
+The derivative check uses centered ±10 µV perturbations around −0.2 V and
+the real part of the 1 Hz AC response. Full compact-model fidelity stays open.
+
+### Follow-up verification
+
+MSVC Release CTest 19/19, public checks 117/117 including a paired ramp,
+seeded fuzz 0x5EED2026, managed tests 137/137 with the same coverage counts
+as below. StrictDoc parsed six files, 85 unique IDs and 106 resolved links.
+The CLI tests detected two targeted mutations, dropping ETAB and reversing
+the linear-network condition. A separate constant-false mutant was rejected
+by /WX for C4127 and earns no detection credit.
+
+LLVM 23.1.6 clang-cl /Od /MD /DNDEBUG /std:c++latest with
+/clang:-fprofile-instr-generate and /clang:-fcoverage-mapping compiled the
+three changed translation units against the existing Release CLI object and
+libraries. Run tests/Qualification.ps1 with LLVM_PROFILE_FILE set to a unique
+directory plus %p.profraw. Merge with llvm-profdata merge -sparse and use
+llvm-cov report on the three sources. 52 profiles, 117 passing assertions.
+The earlier Microsoft collector emitted no results.
+
+| CLI-only native coverage | Lines | Branches |
+|---|---:|---:|
+| analyses.cpp | 71.79% | 54.48% |
+| semiconductor_devices.cpp | 24.36% | 17.65% |
+| spice_parser.cpp | 18.16% | 10.59% |
+| Combined | 2,202 / 9,758 | 1,097 / 8,196 |
+
+Evidence under the existing E: run root includes transient-next/linear-tests.log,
+ramp-verified, refined-rc, etab-ref, native-clang-rc/coverage.txt and results-rc-verified.
+Next separate the compact-model profiles with independent DC and AC bias grids,
+and measure adaptive refinement over multiple time constants. Avoid tuning
+the controller to a particular ngspice time grid.
+
+## Where the initial evidence stops
 
 | Stage | Evidence and change | Open exit criteria |
 |---|---|---|
