@@ -266,6 +266,20 @@ RELATIONS:
   VALUE: ARCH-GOAL-004
 
 [REQUIREMENT]
+UID: ARCH-QUAL-013
+STATUS: Proposed
+TITLE: Input-referred noise and spectral export
+STATEMENT: >>>
+For supported small-signal noise sources the engine shall report output voltage and input-referred amplitude densities, input type and gain magnitude on a strictly increasing frequency axis. Current excitation shall use A/sqrt(Hz) and V/A. Voltage excitation shall use V/sqrt(Hz) and V/V. JSON shall include integrated RMS values and individual output power densities. CSV shall retain every aggregate spectral bin. Undefined input referral or invalid spectra shall fail without publishing partial results.
+<<<
+COMMENT: >>>
+Inferred from result completeness. Trace run_noise in m2c_analyses.cpp through the CLI and spice_run_noise. See tests/Qualification.ps1, capi_and_dae_tests.cpp, m2c_core_analog_tests.cpp and scripts/Measure-Noise.ps1. Evidence and integration limits in docs/noise-spectrum.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-002
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

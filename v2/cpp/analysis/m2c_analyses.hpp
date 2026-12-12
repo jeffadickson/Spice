@@ -61,7 +61,7 @@ struct DeviceNoiseContribution {
 struct NoisePoint {
     double frequency_hz{0.0};
     double onoise_v_per_sqrt_hz{0.0};
-    double inoise_v_per_sqrt_hz{0.0};
+    double inoise_v_per_sqrt_hz{0.0}; // A/sqrt(Hz) when NoiseResult::voltage_input is false.
     double transfer_gain_mag{0.0};
     std::vector<DeviceNoiseContribution> contributions;
 };
@@ -70,7 +70,13 @@ struct NoiseResult {
     std::string backend_name;
     std::vector<NoisePoint> points;
     double integrated_onoise_vrms{0.0};
-    double integrated_inoise_vrms{0.0};
+    double integrated_inoise_vrms{0.0}; // Legacy name, amperes for a current input.
+    bool voltage_input{true};
+
+    // Shared by the CLI and C ABI to keep source-dependent units consistent.
+    [[nodiscard]] const char* input_column() const noexcept {
+        return voltage_input ? "inoise_v_per_sqrt_hz" : "inoise_a_per_sqrt_hz";
+    }
 };
 
 [[nodiscard]] core::Diagnostic run_noise(

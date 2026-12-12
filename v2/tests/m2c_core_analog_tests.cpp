@@ -194,6 +194,13 @@ TEST_CASE(".NOISE matches exact Johnson-Nyquist kT/C thermal noise and diode Sch
     analysis::NoiseResult nres;
     REQUIRE(analysis::run_noise(plan, nopts, nres).ok());
     REQUIRE(nres.points.size() == nopts.frequencies_hz.size());
+    // Invalid integration intervals must preserve the last complete result.
+    auto invalid = nopts;
+    for (double end_hz : {0.5, 1.0}) {
+        invalid.frequencies_hz = {1.0, end_hz};
+        REQUIRE(!analysis::run_noise(plan, invalid, nres).ok());
+        REQUIRE(nres.points.size() == nopts.frequencies_hz.size());
+    }
 
     const double expected_flat_inoise = std::sqrt(4.0 * kB * temp_k * r);
     for (const auto& pt : nres.points) {

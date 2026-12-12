@@ -290,6 +290,7 @@ Diagnostic run_noise(
     std::vector<Complex> z(dim);
 
     NoiseResult res{};
+    res.voltage_input = is_vsrc;
     res.backend_name = adj_solver->name();
     res.points.reserve(opts.frequencies_hz.size());
 
@@ -419,9 +420,20 @@ Diagnostic run_noise(
             }
         }
 
-        pt.onoise_v_per_sqrt_hz = std::sqrt(std::max(0.0, total_psd));
-        pt.inoise_v_per_sqrt_hz =
-            (gain_mag > 1.0e-30) ? (pt.onoise_v_per_sqrt_hz / gain_mag) : std::numeric_limits<double>::infinity();
+        // A missing input path cannot establish input-referred noise, even at a single bin.
+        if (!std::isfinite(gain_mag) || gain_mag <= 1.0e-30) {
+            return Diagnostic::error(StatusCode::NumericalFailure, ".NOISE undefined input referral at vanishing or invalid gain");
+        }
+        for (const auto& source : pt.contributions) {
+            if (!(source.output_psd_v2_per_hz >= 0.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, ".NOISE invalid source PSD for " + source.element_id);
+            }
+        }
+        pt.onoise_v_per_sqrt_hz = std::sqrt(total_psd);
+        pt.inoise_v_per_sqrt_hz = pt.onoise_v_per_sqrt_hz / gain_mag;
+        if (!std::isfinite(pt.inoise_v_per_sqrt_hz)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, ".NOISE nonfinite spectral density");
+        }
         res.points.push_back(std::move(pt));
     }
 
@@ -430,16 +442,19 @@ Diagnostic run_noise(
     double i_var = 0.0;
     for (std::size_t k = 1u; k < res.points.size(); ++k) {
         const double df = res.points[k].frequency_hz - res.points[k - 1u].frequency_hz;
-        if (df <= 0.0) continue;
+        if (df <= 0.0) {
+            return Diagnostic::error(StatusCode::InvalidArgument, ".NOISE frequencies must increase strictly");
+        }
         const double op0 = res.points[k - 1u].onoise_v_per_sqrt_hz;
         const double op1 = res.points[k].onoise_v_per_sqrt_hz;
         o_var += 0.5 * (op0 * op0 + op1 * op1) * df;
 
         const double ip0 = res.points[k - 1u].inoise_v_per_sqrt_hz;
         const double ip1 = res.points[k].inoise_v_per_sqrt_hz;
-        if (std::isfinite(ip0) && std::isfinite(ip1)) {
-            i_var += 0.5 * (ip0 * ip0 + ip1 * ip1) * df;
-        }
+        i_var += 0.5 * (ip0 * ip0 + ip1 * ip1) * df;
+    }
+    if (!std::isfinite(o_var) || !std::isfinite(i_var)) {
+        return Diagnostic::error(StatusCode::NumericalFailure, ".NOISE integrated variance overflow");
     }
     res.integrated_onoise_vrms = std::sqrt(std::max(0.0, o_var));
     res.integrated_inoise_vrms = std::sqrt(std::max(0.0, i_var));

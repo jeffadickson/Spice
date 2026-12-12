@@ -304,4 +304,35 @@ for($i=1;$i -lt $points.Count;$i++){
     $peak=[math]::Max($peak,[math]::Abs($exact-$v))
 }
 Assert-Condition ($peak -lt 1e-4) "ramp interpolation $peak"
+# ARCH-QUAL-013. Both sources see the same 1k thermal noise, with different input units.
+foreach($id in 'V1','I1'){
+    $src,$unit,$scale=if($id -eq 'V1'){@("V1 in 0 0 AC 1`nR1 in out 1k",'V',1)}else{@("I1 0 out 0 AC 1`nR1 out 0 1k",'A',1000)}
+    $column='inoise_'+$unit.ToLowerInvariant()+'_per_sqrt_hz'
+    $rows=@(Invoke-Deck "noise$id" "$src`nC1 out 0 1n`n.noise v(out) $id dec 20 100 100meg")
+    $result=(Get-Content -LiteralPath "$Output/noise$id.json" -Raw|ConvertFrom-Json).analyses[0]
+    Assert-Condition ($rows.Count -eq 121 -and $result.spectrum.Count -eq 121 -and $result.input_unit -ceq $unit) 'noise spectrum shape'
+    $flat=[math]::Sqrt(4*1.380649e-23*300.15*1000)
+    for($i=0;$i -lt $rows.Count;$i++){
+        $pt=$result.spectrum[$i]
+        $f=100*[math]::Pow(10,$i/20)
+        $h=1/[math]::Sqrt(1+[math]::Pow(2*[math]::PI*$f*1e-6,2))
+        foreach($sample in $pt,$rows[$i]){
+            Assert-Condition ([math]::Abs([double]$sample.freq_hz/$f-1) -lt 1e-10 -and
+                [math]::Abs([double]$sample.transfer_gain_mag/($scale*$h)-1) -lt 1e-10 -and
+                [math]::Abs([double]$sample.onoise_v_per_sqrt_hz/($flat*$h)-1) -lt 1e-10 -and
+                [math]::Abs([double]$sample.$column*$scale/$flat-1) -lt 1e-10) "noise $id bin $i"
+        }
+        $term=$pt.contributions[0]
+        Assert-Condition ($pt.contributions.Count -eq 1 -and $term.element -eq 'R1' -and $term.mechanism -eq 'thermal' -and
+            [math]::Abs($term.output_psd_v2_per_hz/[math]::Pow($flat*$h,2)-1) -lt 1e-10) 'thermal PSD'
+    }
+    $fc=1/(2*[math]::PI*1e-6)
+    $rms=$flat*[math]::Sqrt($fc*([math]::Atan(1e8/$fc)-[math]::Atan(100/$fc)))
+    Assert-Condition ([math]::Abs($result.onoise_rms/$rms-1) -lt 0.002 -and
+        [math]::Abs($result.inoise_rms*$scale/($flat*[math]::Sqrt(1e8-100))-1) -lt 1e-10) 'integrated noise'
+}
+$isolated=Join-Path $Output 'noise-isolated'
+[IO.File]::WriteAllText("$isolated.cir","Isolated`nV1 in 0 0`nR1 out 0 1k`n.noise v(out) V1 lin 2 1 2`n.end`n")
+& $Engine run "$isolated.cir" --csv "$isolated.csv" --json "$isolated.json" *> "$isolated.log"
+Assert-Condition ($LASTEXITCODE -eq 4 -and !(Test-Path -LiteralPath "$isolated.csv") -and !(Test-Path -LiteralPath "$isolated.json")) 'undefined input noise'
 "Passed $script:count assertions"

@@ -359,7 +359,19 @@ TEST_CASE("C ABI v2.1 parses BSIM4/RF SPICE decks and executes DC, NOISE, HB, PS
     REQUIRE(spice_run_noise(engine, c_rf, SPICE_BACKEND_AUTO, "out", "0", "Vlo", freqs, 2u, 300.15, &r_ns) == SPICE_STATUS_OK);
     REQUIRE(spice_result_signal_count(r_ns, &sigs) == SPICE_STATUS_OK);
     REQUIRE(sigs == 3u);
+    const char* label = nullptr;
+    REQUIRE(spice_result_signal_name(r_ns, 1u, &label) == SPICE_STATUS_OK);
+    REQUIRE(std::string(label) == "inoise_v_per_sqrt_hz");
     spice_result_destroy(r_ns);
+
+    spice_circuit_t* c_i = nullptr;
+    REQUIRE(spice_circuit_parse_spice(engine, "Current drive\nI1 0 out 0\nR1 out 0 1k\n.end\n", nullptr, &c_i) == SPICE_STATUS_OK);
+    r_ns = nullptr;
+    REQUIRE(spice_run_noise(engine, c_i, SPICE_BACKEND_AUTO, "out", "0", "I1", freqs, 2u, 300.15, &r_ns) == SPICE_STATUS_OK);
+    REQUIRE(spice_result_signal_name(r_ns, 1u, &label) == SPICE_STATUS_OK);
+    REQUIRE(std::string(label) == "inoise_a_per_sqrt_hz");
+    spice_result_destroy(r_ns);
+    spice_circuit_destroy(c_i);
     spice_circuit_destroy(c_rf);
 
     // 3. 2-Port lossless T-line .SP S-parameters across C ABI!

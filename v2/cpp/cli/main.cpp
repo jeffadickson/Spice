@@ -787,7 +787,33 @@ int main(int argc, char** argv) {
             }
             json << "    {\"kind\": \"noise\", \"points\": " << res.points.size()
                  << ", \"onoise_rms\": " << res.integrated_onoise_vrms
-                 << ", \"inoise_rms\": " << res.integrated_inoise_vrms << "}";
+                 << ", \"inoise_rms\": " << res.integrated_inoise_vrms
+                 << ", \"input_unit\": \"" << (res.voltage_input ? "V" : "A")
+                 << "\", \"spectrum\": [";
+            const bool write_csv = !csv_written && !csv_out_path.empty();
+            if (write_csv) {
+                csv << "freq_hz,onoise_v_per_sqrt_hz," << res.input_column() << ",transfer_gain_mag\n";
+                csv_written = true;
+            }
+            for (const auto& pt : res.points) {
+                if (write_csv) {
+                    csv << pt.frequency_hz << ',' << pt.onoise_v_per_sqrt_hz << ','
+                        << pt.inoise_v_per_sqrt_hz << ',' << pt.transfer_gain_mag << '\n';
+                }
+                if (&pt != &res.points.front()) json << ',';
+                json << "{\"freq_hz\":" << pt.frequency_hz
+                     << ",\"onoise_v_per_sqrt_hz\":" << pt.onoise_v_per_sqrt_hz
+                     << ",\"" << res.input_column() << "\":" << pt.inoise_v_per_sqrt_hz
+                     << ",\"transfer_gain_mag\":" << pt.transfer_gain_mag << ",\"contributions\":[";
+                for (const auto& src : pt.contributions) {
+                    if (&src != &pt.contributions.front()) json << ',';
+                    json << "{\"element\":\"" << json_escape(src.element_id)
+                         << "\",\"mechanism\":\"" << json_escape(src.mechanism)
+                         << "\",\"output_psd_v2_per_hz\":" << src.output_psd_v2_per_hz << '}';
+                }
+                json << "]}";
+            }
+            json << "]}";
         } else if (const auto* sn = std::get_if<spice::parser::SensCommand>(&acmd)) {
             spice::analysis::SensOptions opts{};
             opts.out_p = sn->out_p;

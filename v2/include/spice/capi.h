@@ -239,7 +239,7 @@ SPICE_CAPI_EXPORT spice_status_t spice_run_transient(
     spice_startup_mode_t startup,
     spice_result_t** out_result);
 
-/* ABI 2.1: Adjoint small-signal noise (.NOISE). Signals: onoise_v_per_sqrt_hz, inoise_v_per_sqrt_hz, transfer_gain_mag. */
+/* ABI 2.1: Adjoint small-signal noise (.NOISE). Signals: onoise_v_per_sqrt_hz, inoise_v_per_sqrt_hz (inoise_a_per_sqrt_hz for current drive), transfer_gain_mag (V/V or V/A). */
 SPICE_CAPI_EXPORT spice_status_t spice_run_noise(
     const spice_engine_t* engine,
     const spice_circuit_t* circuit,

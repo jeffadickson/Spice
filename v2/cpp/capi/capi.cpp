@@ -756,7 +756,7 @@ spice_status_t spice_run_noise(
         auto res = std::make_unique<spice_result>();
         res->is_complex = false;
         res->audit_passed = true;
-        res->signal_names = {"onoise_v_per_sqrt_hz", "inoise_v_per_sqrt_hz", "transfer_gain_mag"};
+        res->signal_names = {"onoise_v_per_sqrt_hz", nr.input_column(), "transfer_gain_mag"};
         res->axis.reserve(nr.points.size());
         res->real_values.reserve(nr.points.size() * 3u);
         for (const auto& pt : nr.points) {
