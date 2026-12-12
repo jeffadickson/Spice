@@ -107,3 +107,162 @@ RELATIONS:
   VALUE: ARCH-MOD-002
 
 [[/SECTION]]
+
+[[SECTION]]
+TITLE: Qualification gates proposed by the engineering review
+
+[REQUIREMENT]
+UID: ARCH-QUAL-001
+STATUS: Proposed
+TITLE: Analysis intent
+STATEMENT: >>>
+Every entry point shall preserve an ordered request list with source locations, control dependencies, repetitions and dialect. An unexecutable request shall return an explicit unsupported outcome. Implicit OP is permitted only when no analysis was requested and the selected profile defines it.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Compare direct and control-only AC, repeated DC and a mixed supported/unsupported program through CLI, SDK and MCP. No partial job may report complete.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: ARCH-QUAL-002
+STATUS: Proposed
+TITLE: Result completeness
+STATEMENT: >>>
+Each request shall have a terminal result with its own axes, point counts, signal identities, units and retention status. Exporters shall preserve all requested data or reject the requested representation before reporting success.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Round-trip OP plus AC and a 3 by 2 nested sweep. Reject dropped outer coordinates, overwritten analyses and missing current columns.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-DATA-001
+
+[REQUIREMENT]
+UID: ARCH-QUAL-003
+STATUS: Proposed
+TITLE: Comparison integrity
+STATEMENT: >>>
+Comparisons shall require a declared signal and axis map, finite values and finite nonnegative dimensional bounds. Numeric cells shall be consumed completely. Unavailable or skipped evidence shall not satisfy a required check.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Reject swapped labels, missing first-choice probe, truncated grids, trailing numeric junk, nonfinite bounds and unavailable required oracles. Include equal and unequal positive controls.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-VERIFY-001
+
+[REQUIREMENT]
+UID: ARCH-QUAL-004
+STATUS: Proposed
+TITLE: Source realization
+STATEMENT: >>>
+Source fields shall preserve omission separately from explicit zero until dialect and analysis timing are known. DC bias, transient evaluation, breakpoint generation and live restart shall use a single resolved definition per analysis.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Cross voltage and current sources with omitted, zero and explicit edges, delay, width, period and repetition. Check charge, edge times and analytic RC trajectories at three step sizes.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-EQ-005
+
+[REQUIREMENT]
+UID: ARCH-QUAL-005
+STATUS: Proposed
+TITLE: Hierarchical equivalence
+STATEMENT: >>>
+Elaboration shall preserve port orientation, scoped overrides, global nets and declared multiplicity semantics across hierarchy. Unsupported combinations shall be diagnosed before solving.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Compare nested and flattened R, C, diode and transistor equivalents for M of 1, 2, 5 and 10. Test shadowing and illegal factors. Compare terminal current, charge and power.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-COMPAT-001
+
+[REQUIREMENT]
+UID: ARCH-QUAL-006
+STATUS: Proposed
+TITLE: Model fidelity
+STATEMENT: >>>
+Each model profile shall declare provider, revision, valid domain and disposition of every supplied parameter. Unsupported physical effects shall fail explicitly unless a caller selects a named approximation and receives a loss report.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Trace card fields to effective parameters. Use sensitivity pairs in a responsive bias domain, derivative and terminal charge checks, and independent bias, geometry and temperature grids. Include gate leakage on and off.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-MOD-001
+
+[REQUIREMENT]
+UID: ARCH-QUAL-007
+STATUS: Proposed
+TITLE: Numerical qualification
+STATEMENT: >>>
+Each enabled integration policy shall publish dimensional error scales, accepted and rejected steps, breakpoint handling and convergence diagnostics. A rejected trial shall leave accepted device and controller history unchanged.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Compare step refinement with analytic ramps and damped RLC. Force a rejected nonlinear charge step, then compare retry with a clean replay. Check scaled residuals, energy and changes of units.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-EQ-002
+
+[REQUIREMENT]
+UID: ARCH-QUAL-008
+STATUS: Proposed
+TITLE: Waveform evidence
+STATEMENT: >>>
+Qualification shall check the full declared observation window, including discontinuities, startup and terminal currents. Alignment, interpolation, phase, exclusions and maximum error coordinates shall be recorded before assigning agreement.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Inject a wrong interior peak with the correct endpoint, a phase reversal, an absent trace and a shifted edge. Verify detection and report comparison coverage by signal.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-VERIFY-001
+
+[REQUIREMENT]
+UID: ARCH-QUAL-009
+STATUS: Proposed
+TITLE: Release evidence
+STATEMENT: >>>
+Each capability claim shall map to a versioned profile, independent test evidence, supported interfaces, exclusions and unresolved discrepancies. A ledger shall separate executed, unsupported, failed, incomplete and independently verified results.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Check status agreement between StrictDoc, backlog and release report. Remove an oracle result and verify the claim becomes incomplete. Retain source and binary hashes.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-RELEASE-001
+
+[REQUIREMENT]
+UID: ARCH-QUAL-010
+STATUS: Proposed
+TITLE: Learning and automation
+STATEMENT: >>>
+Published examples shall enforce author-defined edit permissions and bounds at the shared command boundary. Equivalent authorized commands from interactive and automated clients shall preserve circuit identity and produce traceable results.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Replay a teaching example in the browser and MCP. Reject stale commands, forbidden rewiring, out-of-range edits and layout edits. Confirm reset, export and deterministic rerun.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-GOAL-004
+
+[REQUIREMENT]
+UID: ARCH-QUAL-011
+STATUS: Proposed
+TITLE: Competitive claims
+STATEMENT: >>>
+Comparative claims shall identify a frozen competitor version, workload, equivalent data retention, accuracy threshold, measurement procedure and confidence interval. Claims shall be limited to reproduced scenarios.
+<<<
+COMMENT: >>>
+Inferred from the V2 engineering review. Verification: Repeat live edits, full analysis, model import and large sparse benchmarks on the same machine. Disclose unsupported workloads, variance, peak memory and incorrect results separately.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-RELEASE-001
+
+[[/SECTION]]
