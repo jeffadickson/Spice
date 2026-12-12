@@ -543,6 +543,17 @@ Diagnostic run_transient(
             const double span = std::min({opts.step_s, max_step, target_t - t_prev});
             h = std::min(h, std::max(min_step, span * opts.lte_reltol));
         }
+        // Resolve the right-hand current after the DC operating point.
+        // Subdivide once, retaining the first requested fixed-grid endpoint.
+        // A binary subdivision also works when the timescale is sub-picosecond.
+        if (plan.has_nonlinear && opts.method == IntegrationMethod::Trapezoidal) {
+            if (t_prev == 0.0) {
+                const double span = std::min(h, target_t);
+                if (span >= 2.0 * min_step) h = std::max(min_step, span / 128.0);
+            } else if (!opts.adaptive && t_prev < opts.step_s && opts.step_s - t_prev >= min_step) {
+                h = std::min(h, opts.step_s - t_prev);
+            }
+        }
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
         if (t_prev + h >= target_t - eps) {
@@ -561,7 +572,10 @@ Diagnostic run_transient(
         /* Compute integration formula coefficients: F(x_n, t_n) + alpha * Q(x_n, t_n) + history = 0. */
         double alpha = 0.0;
         const bool use_be_step =
-            force_be_retry ||
+            // DC history contains no displacement current. A trapezoidal
+            // restart would double the first ramp current, then alternate it
+            // with zero. Seed nonlinear charge history after startup and edges.
+            force_be_retry || (plan.has_nonlinear && steps_since_restart == 0u) ||
             (opts.method == IntegrationMethod::BackwardEuler) ||
             (opts.method == IntegrationMethod::Bdf2 && steps_since_restart == 0u);
         const bool use_bdf2_step =
@@ -736,7 +750,7 @@ Diagnostic run_transient(
 
         if (opts.common.enable_audits && can_audit_tran) {
             const auto audit_method =
-                (opts.method == IntegrationMethod::BackwardEuler)
+                use_be_step
                     ? audit::TransientAuditMethod::BackwardEuler
                     : audit::TransientAuditMethod::Trapezoidal;
             auto step_audit = audit::audit_transient_step(

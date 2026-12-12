@@ -370,6 +370,7 @@ public:
             const double xdep = std::sqrt(2 * 11.7 * kEps0 * spec_.phi_volts /
                                           (1.602176634e-19 * 1e6 * spec_.depletion_cm3));
             xdep0_m_ = xdep;
+            if (spec_.capmod == 0) cv_factor_ += std::pow(spec_.clc_m / length, spec_.cle);
             cdep_ratio_ = 3.0 * spec_.tox_m / xdep;
             length_ratio_ = length / std::sqrt(3.0 * spec_.tox_m * xdep);
             const double u = spec_.dsub * length_ratio_;
@@ -754,28 +755,70 @@ public:
 
             ids_chan = mult * ids_rds * clm_factor + 1.0e-12 * vds;
 
-            /* Ward-Dutton charge-conserving intrinsic channel charges (40/60 partition in saturation). */
-            const double c_ox_tot = mult * cox * w * l;
-            const Dual6 q_inv = c_ox_tot * vgsteff;
-            const Dual6 sat_ratio = vdseff / (vdsat + 1.0e-4);
-            const Dual6 d_part = 0.5 - 0.1 * sat_ratio; /* 0.5 in linear -> 0.4 in saturation */
-            const Dual6 s_part = 1.0 - d_part;          /* 0.5 in linear -> 0.6 in saturation */
-            qd_int = -d_part * q_inv;
-            qs_int = -s_part * q_inv;
-            const Dual6 qb_dep = -0.15 * c_ox_tot * (vg - vb);
-            qb_int = qb_dep;
-            qg_int = -(qd_int + qs_int + qb_int); /* Exact Qg + Qd + Qs + Qb = 0! */
+            const double area_cap = mult * cox * w * l;
+            if (spec_.capmod > 0 && ctx.mode != dae::AnalysisMode::OperatingPoint &&
+                ctx.mode != dae::AnalysisMode::DcSweep) {
+                return Diagnostic::error(StatusCode::Unsupported, "native BSIM dynamic charge requires CAPMOD=0");
+            }
+            if (spec_.xpart >= 0.0 && spec_.capmod == 0) {
+                // Quasi-static CAPMOD=0. Differentiate terminal charge once for
+                // both the AC matrix and the transient companion Jacobian.
+                const Dual6 flat_drive = vgs - spec_.vfbcv_v;
+                const Dual6 cv_body = channel_body.v < 0.0 ? vbs :
+                    (spec_.level == 49 ? phi_s * channel_body / (phi_s + channel_body) : channel_body);
+                const Dual6 surface = flat_drive - cv_body;
+                const Dual6 drive = flat_drive - phi_s - spec_.k1_v12 * sqrt_phi_vbs;
+                if (surface.v <= 0.0) {
+                    qg_int = area_cap * surface;
+                } else if (drive.v <= 0.0) {
+                    const double half = 0.5 * spec_.k1_v12;
+                    qg_int = area_cap * spec_.k1_v12 * (d_sqrt(half * half + surface) - half);
+                } else {
+                    // CV uses the zero-gate bulk factor, excluding AGS.
+                    const Dual6 base = 1.0 + body_gain * spec_.bulk_a0 * share;
+                    const Dual6 cv_bulk = (base.v >= 0.1 ? base : (0.2 - base) / (3.0 - 20.0 * base))
+                        * (bias.v >= -0.9 ? 1.0 / (1.0 + bias) : (17.0 + 20.0 * bias) / (0.8 + bias))
+                        * cv_factor_;
+                    const Dual6 sat = drive / cv_bulk;
+                    const Dual6 drop = vds.v >= sat.v ? sat : vds;
+                    const Dual6 span = 2.0 * sat - drop;
+                    const Dual6 ratio = drop / span;
+                    const Dual6 curvature = drop * ratio / 3.0;
+                    qg_int = area_cap * (flat_drive - phi_s - 0.5 * (drop - curvature));
+                    const Dual6 weight = 0.25 * area_cap * cv_bulk;
+                    const Dual6 channel = -2.0 * weight * (span + curvature);
+                    if (spec_.xpart > 0.5) {
+                        qd_int = -weight * span * (1.0 - ratio) * (1.0 - ratio);
+                    } else if (spec_.xpart == 0.5) {
+                        qd_int = 0.5 * channel;
+                    } else {
+                        // First moment of the channel sheet, tending to 40% in saturation.
+                        qd_int = weight * (drop - span - drop * (2.0 + ratio + 0.2 * ratio * ratio) / 3.0);
+                    }
+                    qs_int = channel - qd_int;
+                }
+                qb_int = -(qg_int + qd_int + qs_int);
+            } else if (spec_.xpart >= 0.0 && spec_.capmod < 0) {
+                // Compatibility approximation for omitted CAPMOD only.
+                const Dual6 channel = -area_cap * vgsteff;
+                const double split = spec_.xpart < 0.5 ? 0.1 : (spec_.xpart > 0.5 ? 0.5 : 0.0);
+                qd_int = (0.5 - split * vdseff / (vdsat + 1.0e-4)) * channel;
+                qs_int = channel - qd_int;
+                qb_int = -0.15 * area_cap * (vg - vb);
+                qg_int = -(channel + qb_int);
+            }
         }
 
         /* Overlap capacitances + bulk junction capacitances & diodes. */
-        const double cgso = mult * spec_.cgso_f_per_m * w;
-        const double cgdo = mult * spec_.cgdo_f_per_m * w;
+        // Overlaps and junctions belong to physical terminals even in reverse operation.
+        const double cgso = mult * (reversed ? spec_.cgdo_f_per_m : spec_.cgso_f_per_m) * w;
+        const double cgdo = mult * (reversed ? spec_.cgso_f_per_m : spec_.cgdo_f_per_m) * w;
         const double cgbo = mult * spec_.cgbo_f_per_m * l;
         const Dual6 q_gs_ov = cgso * (vg - vs);
         const Dual6 q_gd_ov = cgdo * (vg - vd);
         const Dual6 q_gb_ov = cgbo * (vg - vb);
-        const Dual6 q_bs_j = pn_depletion_charge(vbs, mult * spec_.cbs_farads, 0.8, 0.5);
-        const Dual6 q_bd_j = pn_depletion_charge(vbd, mult * spec_.cbd_farads, 0.8, 0.5);
+        const Dual6 q_bs_j = pn_depletion_charge(vbs, mult * (reversed ? spec_.cbd_farads : spec_.cbs_farads), 0.8, 0.5);
+        const Dual6 q_bd_j = pn_depletion_charge(vbd, mult * (reversed ? spec_.cbs_farads : spec_.cbd_farads), 0.8, 0.5);
 
         const Dual6 ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, 1.0e-12);
         const Dual6 ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, 1.0e-12);
@@ -835,6 +878,7 @@ private:
     core::MosfetSpec spec_;
     double dibl_geom_{0.0}, cdep_ratio_{0.0}, mstar_{0.5};
     double length_ratio_{0.0}, narrow_v_{0.0}, pocket_v_{0.0}, built_in_v_{0.0};
+    double cv_factor_{1.0};
     double xdep0_m_{0.0}, output_dibl_{0.0}, reverse_limit_{-30.0};
 };
 

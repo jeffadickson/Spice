@@ -1,6 +1,6 @@
 # V2 qualification record, 2026-12-12
 
-See the [later bias-grid and adaptive refinement results](bsim-bias-grid.md)
+See the [prioritized gaps and charge verification](qualification-priorities.md) and the [later bias-grid and adaptive refinement results](bsim-bias-grid.md)
 for the revised BSIM profiles, RC scaling and measured body-bias discrepancies.
 Both profiles pass the original 96 current checks and 80 zero-drain conductance
 checks with one-sided refinement. Level 49 has a separate derivative discontinuity

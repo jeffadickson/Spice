@@ -2154,8 +2154,27 @@ Diagnostic parse_model_directive(
             }
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
-            // The built-in compact path lacks gate tunnelling. A nonzero switch
-            // cannot be treated as metadata, even if the card otherwise parses.
+            // Bind CV controls separately from transport and metadata.
+            if (is_bsim_foundry && k == "capmod") {
+                if (v != 0 && v != 1 && v != 2 && !(prescan_level == 49 && v == 3))
+                    return line_err(line_no, StatusCode::Unsupported, "invalid native BSIM CAPMOD");
+                def.mosfet_template.capmod = static_cast<int>(v);
+                continue;
+            } else if (is_bsim_foundry && k == "xpart") {
+                def.mosfet_template.xpart = v;
+                continue;
+            } else if (is_bsim_foundry && k == "vfbcv") {
+                def.mosfet_template.vfbcv_v = v;
+                continue;
+            } else if (is_bsim_foundry && k == "clc") {
+                if (v < 0) return line_err(line_no, StatusCode::InvalidArgument, "negative CLC");
+                def.mosfet_template.clc_m = v;
+                continue;
+            } else if (is_bsim_foundry && k == "cle") {
+                if (v <= 0) return line_err(line_no, StatusCode::InvalidArgument, "nonpositive CLE");
+                def.mosfet_template.cle = v;
+                continue;
+            }
             if (is_bsim_foundry && (k == "igcmod" || k == "igbmod") && v != 0.0)
                 return line_err(line_no, StatusCode::Unsupported,
                     "native BSIM gate leakage is unavailable (" + k + "), use a qualified OSDI model");

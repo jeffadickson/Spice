@@ -221,6 +221,44 @@ foreach($point in @(@('0.05',-3.120552719257579e-5,-5.233086245750012e-4),@('1',
     Assert-Condition ($op.Count -eq 1 -and [math]::Abs([double]$op[0].value-$point[1]) -le (1e-9+1e-4*[math]::Abs($point[1]))) "BSIM3 current $bias"
     Assert-Condition ($ac.Count -eq 2 -and [math]::Abs([double]$ac[0].'i(Vd)_re'-$point[2]) -le 1e-4*[math]::Abs($point[2])) "BSIM3 slope $bias"
 }
+# ARCH-QUAL-006. Saturation partitions have independently calculable dQd/dVg.
+foreach($level in 49,54){
+    $oxide=if($level -eq 49){'tox'}else{'toxe'}
+    $mos="Vd d 0 1`nVg g 0 0.9 AC 1`nVs s 0 0`nVb b 0 -0.2`nM1 d g s b n W=2u L=0.18u"
+    $card=".model n nmos (level=$level $oxide=4n vth0=0.4 cgso=0 cgdo=0 cgbo=0 cf=0"
+    $omega=2*[math]::PI*1e6
+    $channel=2/3*3.9*8.8541878128e-12/4e-9*2e-6*0.18e-6
+    foreach($case in @(@(0,0.4),@(0.5,0.5),@(1,0),@(-1,0))){
+        $part=$case[0]
+        $r=@(Invoke-Deck "cv-$level-$part" "$mos`n$card capmod=0 xpart=$part)`n.ac lin 3 1meg 3meg")[0]
+        $d=[double]$r.'i(Vd)_im'
+        $s=[double]$r.'i(Vs)_im'
+        $total=if($part -lt 0){0}else{$omega*$channel}
+        Assert-Condition ([math]::Abs($d-$total*$case[1]) -lt 1e-16 -and [math]::Abs($d+$s-$total) -lt 1e-16) "partition $level $part"
+        Assert-Condition ([math]::Abs($d+$s+[double]$r.'i(Vg)_im'+[double]$r.'i(Vb)_im') -lt 1e-20) "charge balance $level $part"
+    }
+    # A saturated gate ramp has constant displacement current. Confirm
+    # DC initialization, the first requested grid point and slope reversal.
+    $ramp=$mos.Replace('0.9 AC 1','PWL(0 0.8 10n 1 20n 0.8)')
+    $trace=@(Invoke-Deck "cv-tran-$level" "$ramp`n$card capmod=0)`n.tran 50p 20n")
+    Assert-Condition ($trace[0].time_s -eq '0' -and [double]$trace[0].'i(Vg)' -eq 0 -and
+        [double]$trace[1].time_s -lt 5e-11 -and [double]$trace[2].time_s -eq 5e-11 -and
+        [double]$trace[-1].time_s -eq 2e-8) "ramp endpoints $level"
+    foreach($pt in $trace[1..($trace.Count-1)]){
+        $sign=if([double]$pt.time_s -le 1e-8){1}else{-1}
+        Assert-Condition ([math]::Abs([double]$pt.'i(Vd)'+[double]$pt.'i(Vs)'+[double]$pt.'i(Vb)'+[double]$pt.'i(Vg)') -lt 1e-12 -and
+            [math]::Abs($sign*([double]$pt.'i(Vd)'+[double]$pt.'i(Vs)')-2e7*$channel) -lt 3e-12) "channel current $level $($pt.time_s)"
+    }
+    $rev=$mos.Replace('Vd d 0 1','Vd d 0 -1').Replace('Vb b 0 -0.2','Vb b 0 -1.2')
+    $asym=$card.Replace('cgdo=0','cgdo=3e-10').Replace('cgso=0','cgso=1e-10')
+    $r=@(Invoke-Deck "cv-reverse-$level" "$rev`n$asym capmod=0 xpart=-1)`n.ac lin 3 1meg 3meg")[0]
+    Assert-Condition ([math]::Abs([double]$r.'i(Vd)_im'-$omega*6e-16) -lt 1e-20) "physical drain overlap $level"
+    Invoke-Deck "cv-bad-$level" "$mos`n$card capmod=0.5)`n.op" $true
+    $bad=Join-Path $Output "cv-mode-$level"
+    [IO.File]::WriteAllText("$bad.cir","Unsupported CV`n$mos`n$card capmod=2)`n.ac lin 3 1meg 3meg`n.end`n")
+    & $Engine run "$bad.cir" --csv "$bad.csv" *> "$bad.log"
+    Assert-Condition ($LASTEXITCODE -ne 0 -and !(Test-Path -LiteralPath "$bad.csv")) "unsupported CAPMOD $level"
+}
 $profile="level=54 vth0=0.4 toxe=4n"
 # Level 54, long channel, zero body bias. Independent ngspice drain
 # currents and centered ±10 uV slopes from the diagnostic grid (cells 22,24).

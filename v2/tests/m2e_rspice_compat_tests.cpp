@@ -569,10 +569,20 @@ Cq vq 0 Q='1n * v(vq) + 0.25n * v(vq)**2'
     AcOptions ac_opts{};
     ac_opts.frequencies_hz = {31622.7766};
     AcResult ac_res{};
-    REQUIRE(run_ac(plan, ac_opts, ac_res).ok());
+    // The binned DC profile requests CAPMOD=2. Never qualify that mode
+    // using the independent behavioral varactors on the same deck.
+    const auto unsupported = run_ac(plan, ac_opts, ac_res);
+    REQUIRE(!unsupported.ok());
+    REQUIRE(unsupported.message.find("CAPMOD") != std::string::npos);
+    for (auto& elem : deck.circuit.elements) {
+        if (auto* m = std::get_if<MosfetSpec>(&elem)) m->capmod = 0;
+    }
+    CompiledPlan cv_plan;
+    REQUIRE(compile_circuit(deck.circuit, cv_plan).ok());
+    REQUIRE(run_ac(cv_plan, ac_opts, ac_res).ok());
     const double expected_mag = 1.0 / std::sqrt(1.0 + std::pow(2.0 * std::numbers::pi * 31622.7766 * 1000.0 * 2.0e-9, 2.0));
-    REQUIRE_CLOSE(std::abs(ac_res.points[0].values[find_sig(plan, "v(vc)")]), expected_mag, 1e-6);
-    REQUIRE_CLOSE(std::abs(ac_res.points[0].values[find_sig(plan, "v(vq)")]), expected_mag, 1e-6);
+    REQUIRE_CLOSE(std::abs(ac_res.points[0].values[find_sig(cv_plan, "v(vc)")]), expected_mag, 1e-6);
+    REQUIRE_CLOSE(std::abs(ac_res.points[0].values[find_sig(cv_plan, "v(vq)")]), expected_mag, 1e-6);
 }
 
 #if !defined(SPICE_V2_USE_CATCH2)

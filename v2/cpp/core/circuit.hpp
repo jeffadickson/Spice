@@ -384,6 +384,10 @@ struct MosfetSpec {
     double rd_ohms{0.0};        /* Drain ohmic resistance (Ohm) */
     double rs_ohms{0.0};        /* Source ohmic resistance (Ohm) */
     /* Overlap & junction capacitances and bulk diodes */
+    // -1 preserves the reduced profile for cards without a CV mode.
+    int capmod{-1};
+    double xpart{0.0}; // Negative disables intrinsic charge.
+    double vfbcv_v{-1.0}, clc_m{1e-7}, cle{0.6};
     double cgso_f_per_m{2.0e-10};
     double cgdo_f_per_m{2.0e-10};
     double cgbo_f_per_m{0.0};
