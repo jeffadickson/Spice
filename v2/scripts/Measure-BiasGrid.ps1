@@ -1,13 +1,23 @@
 # ARCH-QUAL-006. Perturb one independent terminal at a time on isolated NMOS cells.
 # The DC central difference measures signed current entering the drain supply.
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspice,
-      [Parameter(Mandatory)][string]$Output,[switch]$Holdout)
+      [Parameter(Mandatory)][string]$Output,[switch]$Holdout,[switch]$LowField)
 # Hold these distinct biases apart from the grid used to diagnose the models.
 $lengths=if($Holdout){'0.22u','0.35u'}else{'0.18u','0.5u'}
 $gates=if($Holdout){'0.5','0.7','0.9'}else{'0.4','0.6','0.8'}
 $drains=if($Holdout){'0.1','0.9'}else{'0.05','1'}
 $bodies=if($Holdout){'-0.3','-0.1'}else{'-0.4','0'}
 $ErrorActionPreference='Stop'
+$profiles=[ordered]@{nominal=''}
+if($LowField){
+    if($Holdout){throw 'The independent holdout and low-field experiment are separate grids'}
+    # Factorial controls isolate mobility degradation and RDSW. Retain each
+    # family's original defaults separately, including the zero RDSW of level 49.
+    $profiles=[ordered]@{nominal='';bare='ua=0 ub=0 uc=0 rdsw=0';mobility='rdsw=0';
+        resistance='ua=0 ub=0 uc=0 rdsw=200';both='rdsw=200'}
+    $gates='0.8','0.9'
+    $drains='0','0.0001','0.001','0.01','0.05','0.1'
+}
 foreach($p in $Engine,$Ngspice){if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw $p}}
 if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
 if(Get-ChildItem -LiteralPath $Output -Force){throw 'Use an empty output directory'}
@@ -43,9 +53,11 @@ try {
             $lines=[Collections.Generic.List[string]]::new()
             $lines.Add("Bias grid $id")
             $lines.Add('Vx x 0 0 AC 1')
-            $lines.Add(".model n1 nmos (level=$level $oxide=4n vth0=0.4 eta0=0.08 etab=-0.07)")
+            foreach($profile in $profiles.Keys){
+                $lines.Add(".model n_$profile nmos (level=$level $oxide=4n vth0=0.4 eta0=0.08 etab=-0.07 $($profiles[$profile]))")
+            }
             $k=0
-            $cells=foreach($l in $lengths){foreach($g in $gates){
+            $cells=foreach($profile in $profiles.Keys){foreach($l in $lengths){foreach($g in $gates){
                 foreach($d in $drains){foreach($b in $bodies){
                     $k++
                     foreach($pin in 'g','d','b'){
@@ -53,10 +65,10 @@ try {
                         $bias=@{g=$g;d=$d;b=$b}[$pin]
                         $lines.Add("v$pin$k $pin$k $base $bias")
                     }
-                    $lines.Add("m$k d$k g$k 0 b$k n1 W=2u L=$l")
-                    [pscustomobject]@{signal="i(vd$k)";length=$l;vg=$g;vd=$d;vb=$b}
+                    $lines.Add("m$k d$k g$k 0 b$k n_$profile W=2u L=$l")
+                    [pscustomobject]@{profile=$profile;signal="i(vd$k)";length=$l;vg=$g;vd=$d;vb=$b}
                 }}
-            }}
+            }}}
             foreach($kind in 'dc','ac'){
                 $analysis=if($kind -eq 'dc'){'.dc Vx -10u 10u 10u'}else{'.ac lin 2 1 2'}
                 $deck="$id-$kind.cir"
@@ -83,7 +95,7 @@ try {
                 $acSlope=Read-Value $ac[0]."${s}_re"
                 $fd=($y[2]-$y[0])/2e-5
                 $oracle=($v[2]-$v[0])/2e-5
-                [pscustomobject]@{level=$level;terminal=$terminal;length=$cell.length;gate=$cell.vg
+                [pscustomobject]@{profile=$cell.profile;level=$level;terminal=$terminal;length=$cell.length;gate=$cell.vg
                     drain=$cell.vd;body=$cell.vb;signal=$s;current=$y[1];reference=$v[1]
                     absA=[math]::Abs($y[1]-$v[1]);agrees=([math]::Abs($y[1]-$v[1]) -le 1e-9+1e-4*[math]::Abs($v[1]))
                     slope=$fd;ac=$acSlope;referenceSlope=$oracle;absS=[math]::Abs($oracle-$acSlope)
@@ -92,9 +104,9 @@ try {
         }
     }
     $results|Export-Csv -LiteralPath 'grid.csv'
-    foreach($group in $results|Group-Object level){
+    foreach($group in $results|Group-Object level,profile){
         $dcRows=@($group.Group|Where-Object terminal -eq g)
-        [pscustomobject]@{level=$group.Name;points=$dcRows.Count;agree=@($dcRows|Where-Object agrees).Count
+        [pscustomobject]@{level=$group.Group[0].level;profile=$group.Group[0].profile;points=$dcRows.Count;agree=@($dcRows|Where-Object agrees).Count
             meanAbsA=($dcRows|Measure-Object absA -Average).Average;slopes=$group.Count
             meanAbsS=($group.Group|Measure-Object absS -Average).Average;consistent=@($group.Group|Where-Object consistent).Count}
     }

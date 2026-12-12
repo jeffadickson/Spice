@@ -390,6 +390,11 @@ struct MosfetSpec {
     double cbd_farads{0.0};
     double cbs_farads{0.0};
     double js_amps{1.0e-14};
+    // Reduced BSIM transport parameters, with width expressed in micrometres for RDSW.
+    double prwg_per_v{0.0}, prwb_per_sqrt_v{0.0};
+    double rdswmin_ohm_um{0.0};
+    double junction_depth_m{0.15e-6};
+    double bulk_a0{1.0}, ags_per_v{0.0}, keta_per_v{-0.047};
 };
 
 /* Native Power VDMOS MOSFET (M element with .MODEL ... VDMOS):

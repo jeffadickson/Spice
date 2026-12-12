@@ -149,6 +149,79 @@ The generated grid files are diagnostics, with no original corpus credit.
 | Revised | E399BA3F387731695F776FFEFE8F489E45DEEEC8695405D3851FB6114C1FFE81 |
 | ngspice 47+ | 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F |
 
+## Low-field transport after abd6868
+
+The old resistance correction divided current by effective drain voltage
+plus 100 µV. That suppressed series loading at zero voltage, even though
+the differential conductance there is finite. The revised device applies
+series resistance to channel conductance before multiplying by voltage.
+The mobility field uses the biased threshold. Body depletion, bulk charge
+and the smaller velocity saturation root retain terminal derivatives.
+XJ affects bulk sharing, separate from the fixed body coefficient depth.
+The reduced profiles support WR=1, RDSMOD=0 and MOBMOD 1 (49) or 0 (54).
+PRWG enters the resistance directly for 49 and reciprocally for 54.
+
+Repeat the measurement procedure above with a fresh directory for each
+engine, adding `-LowField` in place of `-Holdout:$hold`. Use
+`./scripts/Compare-BiasGrid.ps1 -Before $baselineCsv -After $candidateCsv`
+with the respective grid.csv files. The comparison pairs physical biases
+and rejects duplicates, missing terminals, nonfinite data and changed
+references. Reversing the row order passed and all four corruptions failed.
+
+The added grid uses the diagnostic lengths and body voltages, gate 0.8
+or 0.9 V and drain 0, 0.1, 1, 10, 50 or 100 mV. Cross default versus
+disabled UA/UB/UC with RDSW 0 or 200 Ω µm, plus both nominal profiles.
+Nominal repeats one control per family. The following counts exclude
+those controls and separate zero voltage from current agreement.
+
+| Set | Current passes | Mean absolute error µA | Errors increased |
+|---|---:|---:|---:|
+| Diagnostic | 11 → 10 of 48 | 1.140 → 0.683 | 15 |
+| Holdout | 1 → 3 of 48 | 1.826 → 0.793 | 16 |
+| Low field 49, nonzero | 0 → 18 of 40 | 1.428 → 0.041 | 0 |
+| Low field 54, nonzero | 0 → 0 of 40 | 1.010 → 0.639 | 2 |
+
+The four previous regressions now measure 0.109, 0.585, 0.894 and
+2.121 µA in table order. All four remain outside tolerance. All 288
+original AC derivatives remain internally consistent. At zero drain the
+eight nominal drain slopes per family improved in every case. Mean
+absolute error fell from 75.81 to 0.47 µS (49) and 121.27 to 28.10 µS
+(54). Including all five profiles, 1,365 of 1,440 AC checks met the
+unchanged ±10 µV difference criterion, up from 1,320. All 75 remaining
+misses were at zero drain where the perturbation reverses orientation.
+The separate ±10 nV reversal checks in tests/Qualification.ps1 passed
+for both polarities and resistance settings at their selected bias.
+
+A scratch BSIM4 trial used the inversion centroid from b4ld.c with
+ADOS=BDOS=1 and derived flat-band voltage, applying the resulting series
+oxide capacitance to transport only. Nonzero low-field error fell from
+0.639 to 0.105 µA. All 24 high-drain errors increased, with mean error
+rising from 1.200 to 2.261 µA on the diagnostic set and 1.139 to 3.153 µA
+on the holdout. This trial remains excluded. Evaluate the centroid
+together with saturation output conductance and channel-length modulation
+before adopting it. These are generated observations and add no corpus decks.
+
+### Transport verification
+
+Baseline and oracle are the revised and ngspice executables above.
+Release CLI SHA-256 is
+`1FC1F015913ECFCF759F5138FDA4A0ABD6305B616ED971F5FEFFA5693AF07ABD`.
+Under the evidence root above see bias-final, bias-hold-final, low-before,
+transport-final, transport-hold-final, transport-low and low-field.
+The separate trial uses centroid-trial, centroid-final, centroid-hold-final
+and centroid-low. Use the preceding build and instrumentation procedure.
+
+* MSVC Release CTest passed 19/19 including 226 CLI assertions and
+  3,000 deck plus 1,500 SPEF/expression/ABI fuzz cases at seed 0x5eed2026.
+* The baseline and one deliberate mutation restoring the voltage-dependent
+  resistance suppression both failed origin-49-n-200 (mutant-transport).
+* LLVM CLI qualification only across the three instrumented translation
+  units covered 2,927/11,021 lines and 1,197/9,362 branches
+  (native-clang-transport). PowerShell coverage was unmeasured.
+* Existing .NET 11 binaries passed 137/137 with zero skips. Coverlet
+  recorded 17,611/19,990 lines and 5,864/8,580 branches for the managed
+  scope (results-transport). No broad mutation or endurance run was started.
+
 ## Adaptive RC
 
 The 1 kΩ circuit in tests/m2b_parser_lte_cli_tests.cpp uses a linear 0–1 V

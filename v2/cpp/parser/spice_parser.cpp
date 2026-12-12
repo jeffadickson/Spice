@@ -2139,6 +2139,7 @@ Diagnostic parse_model_directive(
             m.uc_m_per_v2 = -0.0465e-9;
             m.etab_per_v = -0.07;
             m.rdsw_ohm_um = fourth ? 200.0 : 0.0;
+            m.prwg_per_v = fourth ? 1.0 : 0.0;
         }
         const bool is_l123 = (prescan_level == 1 || prescan_level == 2 || prescan_level == 3);
         for (const auto& kv : kv_tokens) {
@@ -2259,7 +2260,28 @@ Diagnostic parse_model_directive(
                 def.mosfet_template.voff_volts = v;
             } else if (k == "nfactor") {
                 def.mosfet_template.nfactor = v;
+            } else if (is_bsim_foundry && k == "prwg") {
+                def.mosfet_template.prwg_per_v = v;
+            } else if (is_bsim_foundry && k == "prwb") {
+                def.mosfet_template.prwb_per_sqrt_v = v;
+            } else if (is_bsim_foundry && k == "rdswmin") {
+                if (prescan_level != 54)
+                    return line_err(line_no, StatusCode::Unsupported, "RDSWMIN requires BSIM4");
+                def.mosfet_template.rdswmin_ohm_um = v;
+            } else if (is_bsim_foundry && k == "xj") {
+                def.mosfet_template.junction_depth_m = v;
+            } else if (is_bsim_foundry && k == "a0") {
+                def.mosfet_template.bulk_a0 = v;
+            } else if (is_bsim_foundry && k == "ags") {
+                def.mosfet_template.ags_per_v = v;
+            } else if (is_bsim_foundry && k == "keta") {
+                def.mosfet_template.keta_per_v = v;
+            } else if (is_bsim_foundry && (k == "rdsmod" || k == "mobmod" || k == "wr")) {
+                const double supported = k == "wr" || (k == "mobmod" && prescan_level == 49) ? 1.0 : 0.0;
+                if (v != supported)
+                    return line_err(line_no, StatusCode::Unsupported, "unsupported reduced BSIM transport mode " + k);
             } else if (k == "rdsw") {
+                if (v < 0.0) return line_err(line_no, StatusCode::InvalidArgument, "negative RDSW");
                 def.mosfet_template.rdsw_ohm_um = v;
             } else if (k == "delta") {
                 def.mosfet_template.delta_vds = v;
@@ -4839,7 +4861,7 @@ Diagnostic elaborate_element_line(
                     spec.k1_v12 += bin_add(bd.l_k1, bd.w_k1, bd.p_k1);
                     spec.k2 += bin_add(bd.l_k2, bd.w_k2, bd.p_k2);
                     spec.vsat_m_per_s = std::max(1.0e3, spec.vsat_m_per_s + bin_add(bd.l_vsat, bd.w_vsat, bd.p_vsat));
-                    spec.rdsw_ohm_um = std::max(0.0, spec.rdsw_ohm_um + bin_add(bd.l_rdsw, bd.w_rdsw, bd.p_rdsw));
+                    spec.rdsw_ohm_um += bin_add(bd.l_rdsw, bd.w_rdsw, bd.p_rdsw);
                     spec.pclm = std::max(0.01, spec.pclm + bin_add(bd.l_pclm, bd.w_pclm, bd.p_pclm));
                     spec.eta0 += bin_add(bd.l_eta0, bd.w_eta0, bd.p_eta0);
                     spec.etab_per_v += bin_add(bd.l_etab, bd.w_etab, bd.p_etab);

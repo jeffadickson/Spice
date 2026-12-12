@@ -369,6 +369,7 @@ public:
             const double length = std::max(1e-9, spec_.l_m - 2 * spec_.ld_m);
             const double xdep = std::sqrt(2 * 11.7 * kEps0 * spec_.phi_volts /
                                           (1.602176634e-19 * 1e6 * spec_.depletion_cm3));
+            xdep0_m_ = xdep;
             cdep_ratio_ = 3.0 * spec_.tox_m / xdep;
             length_ratio_ = length / std::sqrt(3.0 * spec_.tox_m * xdep);
             const double u = spec_.dsub * length_ratio_;
@@ -614,34 +615,62 @@ public:
                 d_safe_exp((offset - (1.0 - mstar_) * overdrive) / nvt, 35.0);
             const Dual6 vgsteff = num / den;
 
-            /* Vertical-field mobility degradation u_eff. */
-            const Dual6 e_eff = (vgsteff + 2.0 * vth0_mag) / spec_.tox_m;
-            const Dual6 mob_deg = d_smooth_floor(
-                1.0 + (spec_.ua_m_per_v + spec_.uc_m_per_v2 * vbs) * e_eff + spec_.ub_m2_per_v2 * e_eff * e_eff,
-                1.0,
-                0.02);
-            const Dual6 u_eff = spec_.u0_m2_per_vs / mob_deg;
+            // Default mobility modes use the actual biased threshold. Continue
+            // the denominator smoothly if the degradation approaches -1.
+            const Dual6 field = (vgsteff + 2.0 * vth) / spec_.tox_m;
+            const Dual6 loss = field * (spec_.ua_m_per_v + spec_.uc_m_per_v2 * vbs +
+                                        spec_.ub_m2_per_v2 * field);
+            const Dual6 mobility_divisor = loss.v >= -0.8 ? 1.0 + loss : (0.6 + loss) / (7.0 + 10.0 * loss);
+            const Dual6 u_eff = spec_.u0_m2_per_vs / mobility_divisor;
 
-            /* Bulk charge factor Abulk & velocity saturation Vdsat. */
-            const Dual6 abulk = 1.0 + spec_.k1_v12 / (2.0 * sqrt_phi_vbs);
+            // Body depletion shares the channel length with both junctions.
+            const Dual6 xdep = xdep0_m_ * sqrt_phi_vbs / sqrt_phi;
+            const Dual6 share = l / (l + 2.0 * d_sqrt(spec_.junction_depth_m * xdep));
+            const Dual6 body_gain = 0.5 * spec_.k1_v12 / sqrt_phi_vbs +
+                (spec_.level == 54 ? spec_.k2 - spec_.k3b_per_v * narrow_v_ : 0.0);
+            const Dual6 bulk = 1.0 + body_gain * spec_.bulk_a0 * share *
+                (1.0 - spec_.ags_per_v * share * share * vgsteff);
+            const Dual6 limited = bulk.v >= 0.1 ? bulk : (0.2 - bulk) / (3.0 - 20.0 * bulk);
+            const Dual6 bias = spec_.keta_per_v * vbs;
+            const Dual6 abulk = limited * (bias.v >= -0.9 ? 1.0 / (1.0 + bias)
+                                                          : (17.0 + 20.0 * bias) / (0.8 + bias));
+
+            // Intrinsic parasitic resistance (WR=1). BSIM4 uses reciprocal
+            // gate dependence and a smooth positive resistance floor.
+            const Dual6 gate_term = spec_.prwg_per_v * vgsteff;
+            const Dual6 body_term = spec_.prwb_per_sqrt_v * (sqrt_phi_vbs - sqrt_phi);
+            const double r0 = spec_.rdsw_ohm_um * 1e-6 / w;
+            Dual6 rds{};
+            if (spec_.level == 49) {
+                const Dual6 change = gate_term + body_term;
+                rds = r0 * (change.v >= -0.9 ? 1.0 + change : (0.8 + change) / (17.0 + 20.0 * change));
+            } else {
+                if (gate_term.v <= -1.0)
+                    return Diagnostic::error(StatusCode::NumericalFailure, "BSIM4 PRWG denominator nonpositive");
+                const Dual6 weight = 1.0 / (1.0 + gate_term) + body_term;
+                rds = spec_.rdswmin_ohm_um * 1e-6 / w +
+                      0.5 * r0 * (weight + d_sqrt(weight * weight + 0.01));
+            }
+
+            // Rationalize the smaller saturation root (unit velocity exponent).
+            // This remains well conditioned when parasitic resistance vanishes.
             const Dual6 esat_l = (2.0 * spec_.vsat_m_per_s * l) / u_eff;
             const Dual6 vgst_2vt = vgsteff + 2.0 * vt;
-            const Dual6 vdsat = (esat_l * vgst_2vt) / (abulk * esat_l + vgst_2vt);
+            const Dual6 loading = w * spec_.vsat_m_per_s * cox * rds;
+            const Dual6 linear = vgst_2vt * (1.0 + 3.0 * abulk * loading) + abulk * esat_l;
+            const Dual6 constant = vgst_2vt * (esat_l + 2.0 * vgst_2vt * loading);
+            const Dual6 discriminant = linear * linear - 4.0 * abulk * abulk * loading * constant;
+            const Dual6 vdsat = 2.0 * constant / (linear + d_sqrt(discriminant));
 
-            /* Smooth Vdseff transitioning from Vds (linear) to Vdsat (saturation). */
+            // The rational form yields exactly zero current at Vds=0 while
+            // retaining its derivative. Apply Rds to conductance before Vdseff.
             const double delta = std::max(1.0e-4, spec_.delta_vds);
             const Dual6 diff = vdsat - vds - delta;
-            const Dual6 vdseff = vdsat - 0.5 * (diff + d_sqrt(diff * diff + 4.0 * delta * vdsat));
-
-            /* Intrinsic channel current Ids0. */
-            const Dual6 ids0 =
-                (w / l) * u_eff * cox * vgsteff *
-                (1.0 - (abulk * vdseff) / (2.0 * vgst_2vt)) *
-                vdseff / (1.0 + vdseff / esat_l);
-
-            /* Series S/D resistance Rdsw (BSIM4/BSIM3 parasitic resistance degradation). */
-            const double rds = (spec_.rdsw_ohm_um * 1.0e-6) / w;
-            const Dual6 ids_rds = ids0 / (1.0 + (rds * ids0) / (vdseff + 1.0e-4));
+            const Dual6 vdseff = 2.0 * vdsat * vds /
+                (vdsat + vds + delta + d_sqrt(diff * diff + 4.0 * delta * vdsat));
+            const Dual6 channel_g = (w / l) * u_eff * cox * vgsteff *
+                (1.0 - (abulk * vdseff) / (2.0 * vgst_2vt)) / (1.0 + vdseff / esat_l);
+            const Dual6 ids_rds = vdseff * channel_g / (1.0 + rds * channel_g);
 
             /* Early voltage channel-length modulation (PCLM). */
             const double l_scale = std::max(0.5, l / 1.0e-7);
@@ -731,6 +760,7 @@ private:
     core::MosfetSpec spec_;
     double dibl_geom_{0.0}, cdep_ratio_{0.0}, mstar_{0.5};
     double length_ratio_{0.0}, narrow_v_{0.0}, pocket_v_{0.0}, built_in_v_{0.0};
+    double xdep0_m_{0.0};
 };
 
 /* ==================== 2. Native Gummel-Poon BJT Device (NPN / PNP) ==================== */

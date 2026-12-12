@@ -759,6 +759,11 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(m.phi_volts) || m.phi_volts <= 0.0 ||
                         !std::isfinite(m.depletion_cm3) || m.depletion_cm3 <= 0.0 ||
                         !std::isfinite(m.dsub) || m.dsub < 0.0 ||
+                        !std::isfinite(m.rdsw_ohm_um) || m.rdsw_ohm_um < 0.0 ||
+                        !std::isfinite(m.rdswmin_ohm_um) || m.rdswmin_ohm_um < 0.0 ||
+                        !std::isfinite(m.prwg_per_v) || !std::isfinite(m.prwb_per_sqrt_v) ||
+                        !std::isfinite(m.junction_depth_m) || m.junction_depth_m <= 0.0 ||
+                        !std::isfinite(m.bulk_a0) || !std::isfinite(m.ags_per_v) || !std::isfinite(m.keta_per_v) ||
                         !std::isfinite(m.dvt0) || !std::isfinite(m.dvt1) || m.dvt1 < 0.0 ||
                         !std::isfinite(m.dvt2_per_v) || !std::isfinite(m.pocket_m) || m.pocket_m < 0.0 ||
                         !std::isfinite(m.k3) || !std::isfinite(m.k3b_per_v) ||

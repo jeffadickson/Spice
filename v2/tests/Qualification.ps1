@@ -178,6 +178,37 @@ $offset=Get-DrainMagnitude lengthOffset "$profile voff=-0.08 voffl=3.6e-9"
 $direct=Get-DrainMagnitude directOffset "$profile voff=-0.06"
 Assert-Condition ([math]::Abs($weighted-$plain) -gt 1e-10) 'MINV ignored'
 Assert-Condition ($offset -lt $plain -and [math]::Abs($offset-$direct) -lt 1e-14) 'VOFFL dimension'
+# ARCH-QUAL-006. At zero Vds, a finite RDSW still loads the differential
+# conductance. A tiny symmetric DC sweep crosses the source/drain reversal.
+foreach($level in 49,54){
+    $oxide=if($level -eq 49){'tox'}else{'toxe'}
+    $measured=@{}
+    foreach($polarity in 'n','p'){
+        $sign=if($polarity -eq 'n'){1}else{-1}
+        $device="Vd d 0 0 AC 1`nVg g 0 $($sign*0.8)`nM1 d g 0 0 n1 W=2u L=0.18u`n"
+        $card="$device.model n1 ${polarity}mos (level=$level $oxide=4n vth0=$($sign*0.4) u0=0.067 prwg=0"
+        foreach($r in 0,200){
+            $id="origin-$level-$polarity-$r"
+            $deck="$card rdsw=$r)"
+            $ac=@(Invoke-Deck "$id-ac" "$deck`n.ac lin 2 1 2")
+            $dc=@(Invoke-Deck "$id-dc" "$deck`n.dc Vd -10n 10n 10n")
+            Assert-Condition ($ac.Count -eq 2 -and $dc.Count -eq 3 -and [math]::Abs([double]$dc[1].'i(Vd)') -lt 1e-17) 'origin current'
+            $g=-[double]$ac[0].'i(Vd)_re'
+            $fd=([double]$dc[0].'i(Vd)'-[double]$dc[2].'i(Vd)')/2e-8
+            Assert-Condition ($g -gt 0 -and [math]::Abs($g-$fd) -lt 1e-6*$g) "origin derivative $id"
+            $measured["$polarity$r"]=$g
+        }
+        Assert-Condition ($measured["${polarity}200"] -lt $measured["${polarity}0"]) "RDSW ignored at zero $level"
+    }
+    Assert-Condition ([math]::Abs($measured.n200-$measured.p200) -lt 1e-12) "polarity symmetry $level"
+    $bare="level=$level $oxide=4n vth0=0.4 rdsw=200"
+    $flat=Get-DrainMagnitude "flat$level" "$bare prwg=0"
+    $modulated=Get-DrainMagnitude "gateResistance$level" "$bare prwg=1"
+    Assert-Condition (($level -eq 49 -and $modulated -lt $flat) -or ($level -eq 54 -and $modulated -gt $flat)) "PRWG direction $level"
+}
+foreach($bad in 'rdsmod=1','mobmod=2','wr=0.5','rdsw=-1','xj=0'){
+    Invoke-Deck ("transport-"+$bad.Split('=')[0]) "$cell.model n1 nmos (level=54 $bad)`n.op" $true
+}
 # Challenge adaptive startup and restart with two consecutive linear ramps.
 $path=Join-Path $Output 'adaptive'
 [IO.File]::WriteAllText("$path.cir","Ramp pair`nV1 in 0 PWL(0 0 0.1 1 0.2 0)`nR1 in out 1`nC1 out 0 1`n.tran 0.1 0.2`n.end`n")
