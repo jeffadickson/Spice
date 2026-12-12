@@ -189,7 +189,7 @@ STATEMENT: >>>
 Each model profile shall declare provider, revision, valid domain and disposition of every supplied parameter. Unsupported physical effects shall fail explicitly unless a caller selects a named approximation and receives a loss report.
 <<<
 COMMENT: >>>
-Inferred from the V2 engineering review. Verification: Trace card fields to effective parameters. Use sensitivity pairs in a responsive bias domain, derivative and terminal charge checks, and independent bias, geometry and temperature grids. Include gate leakage on and off. For the reduced native BSIM profile, check the body-dependent drain barrier shift with direct and binned ETAB, zero body bias, and AC body transconductance against a DC central difference.
+Inferred from the V2 engineering review. Verification: Trace card fields to effective parameters. Use sensitivity pairs in a responsive bias domain, derivative and terminal charge checks, and independent bias, geometry and temperature grids. Include gate leakage on and off. For the reduced native BSIM profile, check the body-dependent drain barrier shift with direct and binned ETAB, zero body bias, and AC body transconductance against a DC central difference. Compare native BSIM3 and BSIM4 profiles independently over length, gate, drain and body grids. Check nominal density units, profile-specific barrier lowering and BSIM4 inversion controls. Record current agreement separately from derivative self-consistency.
 <<<
 RELATIONS:
 - TYPE: Parent

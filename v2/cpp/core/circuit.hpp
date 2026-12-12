@@ -361,6 +361,13 @@ struct MosfetSpec {
     double ub_m2_per_v2{1.0e-18}; /* Second-order mobility degradation */
     double uc_m_per_v2{0.0};    /* Body-bias mobility degradation */
     double eta0{0.08};          /* DIBL coefficient */
+    double depletion_cm3{1.7e17}; // NCH (49) or NDEP (54), in cm^-3.
+    double dsub{0.56};           // DIBL attenuation versus effective length.
+    double dvt0{2.2}, dvt1{0.53}, dvt2_per_v{-0.032}; // Short-channel threshold shift.
+    double pocket_m{1.74e-7};    // Lateral nonuniform doping (NLX or LPE0).
+    double k3{80.0}, k3b_per_v{0.0}, w0_m{2.5e-6}; // Narrow-width threshold shift.
+    double minv{0.0};            // BSIM4 moderate-inversion shape.
+    double voffl_vm{0.0};        // BSIM4 offset length coefficient (V m).
     double etab_per_v{0.0};     /* Reduced BSIM profile, body dependence of DIBL (1/V). */
     double pclm{1.3};           /* Channel-length modulation factor */
     double voff_volts{-0.08};   /* Subthreshold offset voltage (V) */

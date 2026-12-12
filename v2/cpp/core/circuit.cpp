@@ -757,6 +757,13 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(m.u0_m2_per_vs) || m.u0_m2_per_vs <= 0.0 ||
                         !std::isfinite(m.vsat_m_per_s) || m.vsat_m_per_s <= 0.0 ||
                         !std::isfinite(m.phi_volts) || m.phi_volts <= 0.0 ||
+                        !std::isfinite(m.depletion_cm3) || m.depletion_cm3 <= 0.0 ||
+                        !std::isfinite(m.dsub) || m.dsub < 0.0 ||
+                        !std::isfinite(m.dvt0) || !std::isfinite(m.dvt1) || m.dvt1 < 0.0 ||
+                        !std::isfinite(m.dvt2_per_v) || !std::isfinite(m.pocket_m) || m.pocket_m < 0.0 ||
+                        !std::isfinite(m.k3) || !std::isfinite(m.k3b_per_v) ||
+                        !std::isfinite(m.w0_m) || m.w0_m < 0.0 ||
+                        !std::isfinite(m.minv) || !std::isfinite(m.voffl_vm) ||
                         !std::isfinite(m.theta_per_v) || m.theta_per_v < 0.0 ||
                         !std::isfinite(m.vmax_m_per_s) || m.vmax_m_per_s < 0.0 ||
                         !std::isfinite(m.kappa) || m.kappa < 0.0 ||

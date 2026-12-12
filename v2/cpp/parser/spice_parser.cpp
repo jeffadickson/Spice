@@ -2125,6 +2125,21 @@ Diagnostic parse_model_directive(
         if (prescan_level == 8) prescan_level = 49;
         if (prescan_level == 14) prescan_level = 54;
         const bool is_bsim_foundry = (prescan_level == 49 || prescan_level == 54);
+        bool explicit_phi = false, explicit_body = false;
+        double substrate_cm3 = 6e16;
+        if (is_bsim_foundry) {
+            // Reduced silicon profiles. Apply defaults before reading explicit overrides.
+            auto& m = def.mosfet_template;
+            const bool fourth = prescan_level == 54;
+            m.tox_m = fourth ? 3e-9 : 15e-9;
+            m.u0_m2_per_vs = m.is_pmos ? 0.025 : 0.067;
+            m.vsat_m_per_s = 8e4;
+            m.ua_m_per_v = fourth ? 1e-9 : 2.25e-9;
+            m.ub_m2_per_v2 = fourth ? 1e-19 : 5.87e-19;
+            m.uc_m_per_v2 = -0.0465e-9;
+            m.etab_per_v = -0.07;
+            m.rdsw_ohm_um = fourth ? 200.0 : 0.0;
+        }
         const bool is_l123 = (prescan_level == 1 || prescan_level == 2 || prescan_level == 3);
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
@@ -2166,6 +2181,36 @@ Diagnostic parse_model_directive(
                 def.mosfet_template.gamma_v12 = v;
             } else if (k == "phi") {
                 def.mosfet_template.phi_volts = v;
+                explicit_phi = true;
+            } else if (is_bsim_foundry && (k == "nch" || k == "npeak" || k == "ndep")) {
+                if ((k == "ndep") != (prescan_level == 54))
+                    return line_err(line_no, StatusCode::Unsupported, "use NCH for BSIM3 and NDEP for BSIM4");
+                // Large concentrations are supplied per cubic metre.
+                def.mosfet_template.depletion_cm3 = v > 1e20 ? v * 1e-6 : v;
+            } else if (is_bsim_foundry && k == "dsub") {
+                def.mosfet_template.dsub = v;
+            } else if (is_bsim_foundry && k == "nsub") {
+                if (v <= 0.0) return line_err(line_no, StatusCode::InvalidArgument, "invalid NSUB");
+                substrate_cm3 = v;
+            } else if (is_bsim_foundry && k == "dvt0") {
+                def.mosfet_template.dvt0 = v;
+            } else if (is_bsim_foundry && k == "dvt1") {
+                def.mosfet_template.dvt1 = v;
+            } else if (is_bsim_foundry && k == "dvt2") {
+                def.mosfet_template.dvt2_per_v = v;
+            } else if (is_bsim_foundry && k == "k3") {
+                def.mosfet_template.k3 = v;
+            } else if (is_bsim_foundry && k == "k3b") {
+                def.mosfet_template.k3b_per_v = v;
+            } else if (is_bsim_foundry && k == "w0") {
+                def.mosfet_template.w0_m = v;
+            } else if (is_bsim_foundry && (k == "nlx" || k == "lpe0")) {
+                def.mosfet_template.pocket_m = v;
+            } else if (is_bsim_foundry && (k == "minv" || k == "voffl")) {
+                if (prescan_level != 54)
+                    return line_err(line_no, StatusCode::Unsupported, "MINV and VOFFL require BSIM4");
+                if (k == "minv") def.mosfet_template.minv = v;
+                else def.mosfet_template.voffl_vm = v;
             } else if (k == "lambda") {
                 def.mosfet_template.lambda_per_v = v;
             } else if (k == "theta") {
@@ -2193,8 +2238,10 @@ Diagnostic parse_model_directive(
             } else if (k == "vsat") {
                 def.mosfet_template.vsat_m_per_s = v;
             } else if (k == "k1") {
+                explicit_body = true;
                 def.mosfet_template.k1_v12 = v;
             } else if (k == "k2") {
+                explicit_body = true;
                 def.mosfet_template.k2 = v;
             } else if (k == "ua") {
                 def.mosfet_template.ua_m_per_v = v;
@@ -2371,6 +2418,30 @@ Diagnostic parse_model_directive(
                     line_no, StatusCode::InvalidArgument,
                     "unsupported MOSFET .MODEL parameter '" + k + "'");
             }
+        }
+        if (is_bsim_foundry && !explicit_phi) {
+            // Nominal silicon at 300.15 K, independent of the swept device temperature.
+            const double density = def.mosfet_template.depletion_cm3;
+            if (density <= 0.0)
+                return line_err(line_no, StatusCode::InvalidArgument, "nonpositive depletion density");
+            const double fermi = 8.617333262e-5 * 300.15 * std::log(density / 1.45e10);
+            def.mosfet_template.phi_volts = prescan_level == 54 ? fermi + 0.4 : 2.0 * fermi;
+        }
+        if (is_bsim_foundry && !explicit_body) {
+            // Fit the two depletion regions at nominal silicon junction depth
+            // (155 nm) and reverse body bias (3 V) before applying geometry bins.
+            auto& m = def.mosfet_template;
+            const double phi = m.phi_volts;
+            if (phi <= 0.0 || m.depletion_cm3 <= 0.0 || m.tox_m <= 0.0)
+                return line_err(line_no, StatusCode::InvalidArgument, "invalid BSIM electrostatics");
+            const double depth = 155e-9;
+            const double transition = std::abs(phi - 7.7348e-4 * m.depletion_cm3 * depth * depth);
+            const double gamma_scale = 5.753e-12 * m.tox_m / (3.9 * 8.8541878128e-12);
+            const double gamma_bulk = gamma_scale * std::sqrt(substrate_cm3);
+            const double delta_gamma = gamma_scale * std::sqrt(m.depletion_cm3) - gamma_bulk;
+            const double span = std::sqrt(phi + 3.0) - std::sqrt(phi);
+            m.k2 = -delta_gamma * (std::sqrt(phi + transition) - std::sqrt(phi)) / (span * span);
+            m.k1_v12 = gamma_bulk - 2.0 * m.k2 * std::sqrt(phi + 3.0);
         }
         if (is_l123 && u0_explicit && !kp_explicit && def.mosfet_template.tox_m > 0.0) {
             constexpr double kEpsOxSi = 3.9 * 8.8541878128e-12;

@@ -133,6 +133,51 @@ foreach($level in 49,54){
     Assert-Condition ($dcBody.Count -eq 3 -and $acBody.Count -eq 2 -and [math]::Abs($slope) -gt 1e-9 -and
         [math]::Abs($slope-[double]$acBody[0].'i(Vd)_re') -lt 1e-6*[math]::Abs($slope)) 'AC body transconductance'
 }
+# Isolate the length dependence of drain barrier lowering with all other
+# profile inputs equal. Shortening DSUB must increase conduction at positive Vds.
+$cell="Vd d 0 1`nVg g 0 0.5`nM1 d g 0 0 n1 W=2u L=0.18u`n"
+function Get-DrainMagnitude([string]$id,[string]$card){
+    $data=@(Invoke-Deck $id "$cell.model n1 nmos ($card)`n.op")
+    $drain=@($data|Where-Object signal -eq 'i(Vd)')
+    Assert-Condition ($drain.Count -eq 1 -and [double]$drain[0].value -lt 0) "missing drain $id"
+    -[double]$drain[0].value
+}
+foreach($level in 49,54){
+    $doping=if($level -eq 49){'nch'}else{'ndep'}
+    $card="level=$level vth0=0.4 tox=4n eta0=0.08"
+    $base=Get-DrainMagnitude "density$level" "$card $doping=1.7e17 dsub=0.56"
+    $si=Get-DrainMagnitude "densitySI$level" "$doping=1.7e23 $card dsub=0.56"
+    $short=Get-DrainMagnitude "short$level" "$card dsub=0.42"
+    Assert-Condition ([math]::Abs($base-$si) -lt 1e-14 -and $short -gt $base) "DIBL and units $level"
+    # Vary one threshold mechanism at a time. With zero amplitude the
+    # short-channel length factor must have no effect at all.
+    $noRoll=Get-DrainMagnitude "rollOff$level" "$card dvt0=0"
+    $noRollAlt=Get-DrainMagnitude "rollOffAlt$level" "$card dvt0=0 dvt1=0.2"
+    $noNarrow=Get-DrainMagnitude "wide$level" "$card k3=0"
+    $pocket=if($level -eq 49){'nlx'}else{'lpe0'}
+    $noPocket=Get-DrainMagnitude "uniform$level" "$card $pocket=0"
+    Assert-Condition ($noRoll -lt $base -and [math]::Abs($noRoll-$noRollAlt) -lt 1e-14) "rolloff $level"
+    Assert-Condition ($noNarrow -gt $base -and $noPocket -gt $base) "geometry $level"
+    Invoke-Deck "negativeDensity$level" "$cell.model n1 nmos ($card $doping=-1)`n.op" $true
+}
+# Match the material and mobility parameters, disable threshold rolloff and
+# compare the two length laws in isolation. At zero ETA0 they must coincide.
+$matched='vth0=0.4 phi=0.8 k1=0.53 k2=0 dvt0=0 ua=1n ub=1e-19 rdsw=200 etab=0'
+$third="level=49 tox=4n $matched"
+$fourth="level=54 toxe=4n $matched"
+$a3=Get-DrainMagnitude neutral3 "$third eta0=0"
+$a4=Get-DrainMagnitude neutral4 "$fourth eta0=0"
+$b3=Get-DrainMagnitude active3 "$third eta0=0.08"
+$b4=Get-DrainMagnitude active4 "$fourth eta0=0.08"
+Assert-Condition ([math]::Abs($a3-$a4) -lt 1e-14 -and $b3 -gt $b4 -and $b4 -gt $a4) 'family length laws'
+Invoke-Deck wrongFamily "$cell.model n1 nmos (minv=0.1 level=49)`n.op" $true
+$profile="level=54 vth0=0.4 toxe=4n"
+$weighted=Get-DrainMagnitude weighting "$profile minv=0.3"
+$plain=Get-DrainMagnitude plain $profile
+$offset=Get-DrainMagnitude lengthOffset "$profile voff=-0.08 voffl=3.6e-9"
+$direct=Get-DrainMagnitude directOffset "$profile voff=-0.06"
+Assert-Condition ([math]::Abs($weighted-$plain) -gt 1e-10) 'MINV ignored'
+Assert-Condition ($offset -lt $plain -and [math]::Abs($offset-$direct) -lt 1e-14) 'VOFFL dimension'
 # Challenge adaptive startup and restart with two consecutive linear ramps.
 $path=Join-Path $Output 'adaptive'
 [IO.File]::WriteAllText("$path.cir","Ramp pair`nV1 in 0 PWL(0 0 0.1 1 0.2 0)`nR1 in out 1`nC1 out 0 1`n.tran 0.1 0.2`n.end`n")

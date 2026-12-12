@@ -364,6 +364,31 @@ public:
         std::optional<UnknownId> di = std::nullopt,
         std::optional<UnknownId> si = std::nullopt)
         : terms_{d, g, s, b, di, si}, spec_(std::move(spec)) {
+        if (spec_.level == 49 || spec_.level == 54) {
+            // Nominal electrostatics are bias independent. Keep them outside Newton.
+            const double length = std::max(1e-9, spec_.l_m - 2 * spec_.ld_m);
+            const double xdep = std::sqrt(2 * 11.7 * kEps0 * spec_.phi_volts /
+                                          (1.602176634e-19 * 1e6 * spec_.depletion_cm3));
+            cdep_ratio_ = 3.0 * spec_.tox_m / xdep;
+            length_ratio_ = length / std::sqrt(3.0 * spec_.tox_m * xdep);
+            const double u = spec_.dsub * length_ratio_;
+            const double width = std::max(1e-9, spec_.w_m - 2.0 * spec_.wd_m);
+            narrow_v_ = spec_.tox_m * spec_.phi_volts / (width + spec_.w0_m);
+            pocket_v_ = spec_.k1_v12 * std::sqrt(spec_.phi_volts) *
+                        (std::sqrt(1.0 + spec_.pocket_m / length) - 1.0);
+            // Nominal silicon homojunction with source/drain density 1e20 cm^-3.
+            built_in_v_ = kBoltzmannQ * 300.15 * std::log(spec_.depletion_cm3 * (1e20 / (1.45e10 * 1.45e10)));
+            if (spec_.level == 49) {
+                const double tail = std::exp(-0.5 * u);
+                dibl_geom_ = tail * (1.0 + 2.0 * tail);
+            } else {
+                // Equivalent negative-exponent form avoids overflow for long gates.
+                const double clipped = std::min(u, 34.0);
+                const double gap = -std::expm1(-clipped);
+                dibl_geom_ = std::exp(-clipped) / (gap * gap + 2.0 * std::exp(-34.0 - clipped));
+                mstar_ = 0.5 + std::atan(spec_.minv) / std::acos(-1.0);
+            }
+        }
         desc_.kind_id = (spec_.level == 54)   ? "spice.mosfet.bsim4"
                         : (spec_.level == 49) ? "spice.mosfet.bsim3"
                         : (spec_.level == 3)  ? "spice.mosfet.level3"
@@ -562,21 +587,31 @@ public:
             const double sqrt_phi = std::sqrt(phi_s);
 
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
-            const double dibl_geom = 1.0 / (1.0 + l / 1.0e-7);
-            const Dual6 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs -
-                              (spec_.eta0 + spec_.etab_per_v * vbs) * dibl_geom * vds;
+            // Depletion depth varies with body bias. Keep this dependence in
+            // the differentiated path so the AC body derivative follows DC.
+            const Dual6 body = spec_.dvt2_per_v * vbs;
+            const Dual6 scale = body.v >= -0.5 ? 1.0 + body : (1.0 + 3.0 * body) / (3.0 + 8.0 * body);
+            const Dual6 u = (spec_.dvt1 * length_ratio_) / (scale * d_sqrt(sqrt_phi_vbs / sqrt_phi));
+            const Dual6 tail = d_safe_exp((spec_.level == 49 ? -0.5 : -1.0) * u);
+            const Dual6 gap = 1.0 - tail;
+            const Dual6 theta = spec_.level == 49 ? tail * (1.0 + 2.0 * tail)
+                : tail / (gap * gap + 2.0 * std::exp(-34.0) * tail);
+            const Dual6 rolloff = spec_.dvt0 * theta * (built_in_v_ - phi_s);
+            const Dual6 narrow = (spec_.k3 + spec_.k3b_per_v * vbs) * narrow_v_;
+            const Dual6 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs +
+                              narrow + pocket_v_ - rolloff -
+                              (spec_.eta0 + spec_.etab_per_v * vbs) * dibl_geom_ * vds;
 
             /* Subthreshold ideality factor n >= 1.05 from depletion capacitance Cdep/Cox. */
-            const double cdep_over_cox = std::clamp(0.15 * spec_.k1_v12 / std::max(0.3, sqrt_phi), 0.05, 1.5);
-            const double n_sub = std::max(1.05, 1.0 + spec_.nfactor * cdep_over_cox);
-            const double two_n_vt = 2.0 * n_sub * vt;
-
-            /* Exact BSIM3/BSIM4 unified Vgsteff:
-             *   Strong inversion -> Vgs - Vth; Subthreshold -> exp((Vgs - Vth) / (n * vt)).
-             */
-            const Dual6 num = two_n_vt * d_softplus((vgs - vth) / two_n_vt);
-            const double denom_c = 2.0 * n_sub / std::max(0.1, cdep_over_cox);
-            const Dual6 den = 1.0 + denom_c * d_safe_exp(-(vgs - vth - 2.0 * spec_.voff_volts) / two_n_vt, 35.0);
+            const double n_sub = std::max(1.05, 1.0 + spec_.nfactor * cdep_ratio_);
+            const double nvt = n_sub * vt;
+            // BSIM3 fixes the inversion weight at one half. BSIM4 additionally
+            // varies the transition shape and offset through MINV and VOFFL.
+            const double offset = spec_.voff_volts + (spec_.level == 54 ? spec_.voffl_vm / l : 0.0);
+            const Dual6 overdrive = vgs - vth;
+            const Dual6 num = nvt * d_softplus(mstar_ * overdrive / nvt);
+            const Dual6 den = mstar_ + (n_sub / cdep_ratio_) *
+                d_safe_exp((offset - (1.0 - mstar_) * overdrive) / nvt, 35.0);
             const Dual6 vgsteff = num / den;
 
             /* Vertical-field mobility degradation u_eff. */
@@ -694,6 +729,8 @@ private:
     std::array<std::optional<UnknownId>, 6> terms_;
     std::array<std::array<std::optional<SlotId>, 6>, 6> slots_;
     core::MosfetSpec spec_;
+    double dibl_geom_{0.0}, cdep_ratio_{0.0}, mstar_{0.5};
+    double length_ratio_{0.0}, narrow_v_{0.0}, pocket_v_{0.0}, built_in_v_{0.0};
 };
 
 /* ==================== 2. Native Gummel-Poon BJT Device (NPN / PNP) ==================== */
