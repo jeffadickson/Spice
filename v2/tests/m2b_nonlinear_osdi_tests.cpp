@@ -236,6 +236,36 @@ TEST_CASE("Compiled behavioral expression VM autodiff matches finite differences
     REQUIRE(approx(vy, 2.0 * vx + 1.0, 1.0e-12));
 }
 
+TEST_CASE("Singular cubic startup requires continuation and a physical final solve", "[m2b][continuation]") {
+    // A cubic shunt has zero incremental conductance at the cold start.
+    // The unique physical root is 10 mV for 1 uA, independent of the recovery path.
+    core::Circuit circuit;
+    circuit.name = "singular_start";
+    const auto node = circuit.get_or_add_node("x");
+    const core::NodeId ground{0};
+    circuit.elements.push_back(core::CurrentSourceSpec{"I1", ground, node, 1e-6, {0.0, 0.0}, std::nullopt});
+    circuit.elements.push_back(core::BehavioralSourceSpec{"B1", node, ground, false, "v(x)*v(x)*v(x)"});
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(circuit, plan).ok());
+    analysis::AnalysisCommonOptions opts;
+    opts.newton_options.enable_gmin_stepping = false;
+    opts.newton_options.enable_source_stepping = false;
+    analysis::OpResult failed;
+    REQUIRE(!analysis::run_op(plan, opts, failed).ok());
+    for (bool source : {false, true, false}) {
+        opts.newton_options.enable_gmin_stepping = !source;
+        opts.newton_options.enable_source_stepping = source;
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, opts, op).ok());
+        REQUIRE(op.newton.has_value());
+        REQUIRE(op.newton->used_gmin_continuation == !source);
+        REQUIRE(op.newton->used_source_continuation == source);
+        REQUIRE(op.newton->final_gmin_siemens == 0.0);
+        const double x = op.values[require_node_unknown(plan, node)];
+        REQUIRE(std::abs(x * x * x - 1e-6) < 1e-12);
+    }
+}
+
 TEST_CASE("Built-in SPICE diode OP, DC sweep, AC small-signal capacitance, transient rectifier, and continuation", "[m2b][diode]") {
     core::Circuit c;
     c.name = "diode_r_circuit";
