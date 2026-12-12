@@ -452,17 +452,20 @@ Diagnostic run_transient(
         if (!std::isfinite(opts.min_step_s) || opts.min_step_s <= 0.0 ||
             !std::isfinite(opts.max_step_s) || opts.max_step_s < 0.0 ||
             !std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
-            !std::isfinite(opts.lte_abstol) || opts.lte_abstol <= 0.0) {
+            !std::isfinite(opts.lte_abstol) || opts.lte_abstol <= 0.0 ||
+            !std::isfinite(opts.lte_current_abstol) || opts.lte_current_abstol <= 0.0) {
             return Diagnostic::error(
                 StatusCode::InvalidArgument, "invalid adaptive transient LTE or step bounds");
         }
     }
 
+    plan.resolve_pulse_timing(opts.step_s, opts.stop_s);
     plan.reset_transient_history();
     const double max_step =
         (opts.adaptive && opts.max_step_s > 0.0) ? opts.max_step_s : opts.step_s;
     const double min_step = std::min(opts.min_step_s, max_step);
-    const double eps = 1.0e-12 * std::max(1.0, opts.stop_s);
+    // A one-second scale floor can swallow a complete sub-picosecond analysis.
+    const double eps = 1.0e-12 * opts.stop_s;
     std::vector<double> breakpoints = plan.collect_breakpoints(0.0, opts.stop_s);
 
     const std::uint32_t dim = plan.unknown_count();
@@ -684,12 +687,18 @@ Diagnostic run_transient(
             for (std::uint32_t i = 0; i < dim; ++i) {
                 const double lte_i = lte_scale * std::abs(x_curr[i] - x_pred[i]);
                 const double scale_i =
-                    opts.lte_abstol + opts.lte_reltol * std::max(std::abs(x_curr[i]), std::abs(x_prev[i]));
+                    (i < plan.node_unknown_count ? opts.lte_abstol : opts.lte_current_abstol) +
+                    opts.lte_reltol * std::max(std::abs(x_curr[i]), std::abs(x_prev[i]));
                 err_norm = std::max(err_norm, lte_i / scale_i);
             }
-            if (err_norm > 1.0 && h > min_step * 1.001) {
+            if (err_norm > 1.0) {
                 plan.rollback_all_trials();
                 ++res.rejected_steps;
+                // The minimum step limits retries, never the accuracy contract.
+                if (h <= min_step) {
+                    return Diagnostic::error(StatusCode::NumericalFailure,
+                        "transient LTE exceeds tolerance at minimum step");
+                }
                 const double factor = std::clamp(
                     0.85 * std::pow(err_norm, -1.0 / static_cast<double>(order + 1)), 0.1, 0.5);
                 h_desired = std::max(min_step, h * factor);

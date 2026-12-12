@@ -114,6 +114,21 @@ TEST_CASE("Variable-step BDF2 and adaptive LTE transient achieve 2nd-order accur
     REQUIRE(err_coarse < 2.0e-2);
     REQUIRE(err_fine < err_coarse / 3.0);
 
+    // Force an unsatisfiable tolerance, then reuse the plan in the accuracy tests below.
+    {
+        analysis::TransientOptions opts{};
+        opts.step_s = opts.min_step_s = opts.max_step_s = 2e-4;
+        opts.stop_s = 2e-3;
+        opts.startup = analysis::StartupMode::Uic;
+        opts.adaptive = true;
+        opts.lte_reltol = opts.lte_abstol = 1e-12;
+        analysis::TransientResult res;
+        const auto failed = analysis::run_transient(plan, opts, res);
+        REQUIRE(!failed.ok());
+        REQUIRE(failed.message.find("minimum step") != std::string::npos);
+        REQUIRE(res.samples.empty()); // Never publish the partial trajectory.
+    }
+
     // 2. Adaptive LTE on both BDF2 and Trapezoidal across 10*tau: starts small, grows h dramatically in tail!
     for (auto method : {analysis::IntegrationMethod::Bdf2, analysis::IntegrationMethod::Trapezoidal,
                         analysis::IntegrationMethod::BackwardEuler}) {
@@ -356,10 +371,12 @@ TEST_CASE("Native spice_v2_cli executes check and run subcommands with JSON/CSV 
     REQUIRE(run_cli_command(cli + " version > " + kNullDev) == 0);
     REQUIRE(run_cli_command(cli + " check \"" + deck_path.string() + "\" > " + kNullDev) == 0);
     REQUIRE(run_cli_command(cli + " run \"" + deck_path.string() + "\" --json \"" + json_path.string() +
-                            "\" --csv \"" + csv_path.string() + "\" --method bdf2 --adaptive > " + kNullDev) == 0);
-
+                            "\" --csv \"" + csv_path.string() + "\" --method bdf2 --adaptive 2>" + kNullDev) == 3);
+    // A single flat CSV previously lost the entire second analysis.
+    REQUIRE(!fs::exists(csv_path));
+    REQUIRE(run_cli_command(cli + " run \"" + deck_path.string() + "\" --json \"" + json_path.string() +
+                            "\" --method bdf2 --adaptive > " + kNullDev) == 0);
     REQUIRE(fs::exists(json_path));
-    REQUIRE(fs::exists(csv_path));
     {
         std::ifstream ifs(json_path);
         std::ostringstream oss;

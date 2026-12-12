@@ -12,6 +12,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cerrno>
+#include <cstdlib>
+#include <unordered_set>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -97,21 +100,30 @@ bool parse_csv_rows(const std::string& text, std::vector<std::string>& header, s
     while (std::getline(iss, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
         if (line.empty()) continue;
+        if (line.back() == ',') return false;
         std::vector<std::string> cols;
         std::stringstream ss(line);
         std::string cell;
         while (std::getline(ss, cell, ',')) cols.push_back(cell);
         if (first) {
+            // Ordered, unique labels are the signal contract of this numeric CSV format.
+            std::unordered_set<std::string> names;
+            for (const auto& label : cols)
+                if (label.find_first_not_of(" \t") == std::string::npos || !names.insert(label).second)
+                    return false;
             header = std::move(cols);
             first = false;
             continue;
         }
+        if (cols.size() != header.size()) return false;
         std::vector<double> vals;
         vals.reserve(cols.size());
         for (const auto& c : cols) {
             char* endp = nullptr;
+            errno = 0;
             const double v = std::strtod(c.c_str(), &endp);
-            if (endp == c.c_str() || !std::isfinite(v)) return false;
+            if (endp != c.c_str() + c.size() || c.empty() || !std::isfinite(v) ||
+                (errno == ERANGE && v == 0.0)) return false;
             vals.push_back(v);
         }
         rows.push_back(std::move(vals));
@@ -205,8 +217,17 @@ int main(int argc, char** argv) {
         double rtol = 1e-3, atol = 1e-6;
         for (int i = 4; i < argc; ++i) {
             const std::string a = argv[i];
-            if (a == "--rtol" && i + 1 < argc) rtol = std::stod(argv[++i]);
-            else if (a == "--atol" && i + 1 < argc) atol = std::stod(argv[++i]);
+            if ((a == "--rtol" || a == "--atol") && i + 1 < argc) {
+                const char* token = argv[++i];
+                char* end = nullptr;
+                errno = 0;
+                const double limit = std::strtod(token, &end);
+                if (end == token || *end || errno == ERANGE || !std::isfinite(limit) || limit < 0) {
+                    std::cerr << "error: expected a finite nonnegative tolerance\n";
+                    return kExitUsage;
+                }
+                (a == "--rtol" ? rtol : atol) = limit;
+            }
             else {
                 std::cerr << "error: unrecognized compare option '" << a << "'\n";
                 return kExitUsage;
@@ -223,7 +244,7 @@ int main(int argc, char** argv) {
             std::cerr << "error: malformed CSV input\n";
             return kExitParseOrValidate;
         }
-        if (ha.size() != hb.size() || ra.size() != rb.size()) {
+        if (ha != hb || ra.size() != rb.size()) {
             std::cout << "{\"passed\": false, \"reason\": \"shape_mismatch\"}\n";
             return kExitVerifyFail;
         }
@@ -239,6 +260,10 @@ int main(int argc, char** argv) {
                 const double diff = std::abs(ra[r][c] - rb[r][c]);
                 const double scale = std::max(std::abs(ra[r][c]), std::abs(rb[r][c]));
                 const double tol = atol + rtol * scale;
+                if (!std::isfinite(diff) || !std::isfinite(tol)) {
+                    std::cerr << "error: comparison overflow\n";
+                    return kExitVerifyFail;
+                }
                 max_abs_err = std::max(max_abs_err, diff);
                 if (scale > 0.0) max_rel_err = std::max(max_rel_err, diff / scale);
                 if (diff > tol) passed = false;
@@ -388,6 +413,12 @@ int main(int argc, char** argv) {
         analyses.emplace_back(std::in_place_type<spice::parser::OpCommand>);
     }
 
+    // A flat CSV represents a single grid. Reject a lossy projection up front.
+    if (!csv_out_path.empty() && (analyses.size() != 1 || !deck.steps.empty() ||
+        !deck.alter_decks.empty() || !deck.active_data_table.empty())) {
+        std::cerr << "error: CSV requires one analysis without .STEP, DATA or .ALTER\n";
+        return kExitParseOrValidate;
+    }
     spice::analysis::AnalysisCommonOptions common{};
     common.enable_audits = enable_audits;
     if (deck.options.reltol.has_value()) {
@@ -554,6 +585,19 @@ int main(int argc, char** argv) {
                         (void)plan.set_dc_source_override(*dc->source2_id, std::nullopt);
                         std::cerr << "DC error: " << d.message << "\n";
                         return kExitSolverError;
+                    }
+                    if (!csv_out_path.empty()) {
+                        if (!csv_written) {
+                            csv << "sweep,outer";
+                            for (const auto& sig : plan.signals) csv << "," << sig.id;
+                            csv << "\n";
+                            csv_written = true;
+                        }
+                        for (const auto& pt : res.points) {
+                            csv << pt.sweep_value << "," << v2;
+                            for (double value : pt.values) csv << "," << value;
+                            csv << "\n";
+                        }
                     }
                     total_points += res.points.size();
                     last_dc = std::move(res);
@@ -1470,6 +1514,10 @@ int main(int argc, char** argv) {
     }
     json << "\n}\n";
 
+    if (!csv_out_path.empty() && !csv_written) {
+        std::cerr << "error: selected analysis has no CSV representation\n";
+        return kExitParseOrValidate;
+    }
     if (!json_out_path.empty()) {
         std::ofstream ofs(json_out_path);
         if (!ofs) {

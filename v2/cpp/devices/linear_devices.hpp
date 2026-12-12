@@ -47,6 +47,9 @@ struct CompiledPlan {
     /* Populate the AC small-signal RHS b_ac for (G + j*omega*C) * x = b_ac. */
     void fill_ac_rhs(std::span<std::complex<double>> rhs) const noexcept;
 
+    // Bind analysis-dependent defaults before both breakpoint collection and source evaluation.
+    void resolve_pulse_timing(double step, double stop) noexcept;
+
     /* Collect sorted unique source breakpoints strictly inside (t_start, t_stop). */
     [[nodiscard]] std::vector<double> collect_breakpoints(double t_start, double t_stop) const;
 

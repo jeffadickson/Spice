@@ -29,6 +29,15 @@ struct PulseWaveform {
     double width_s{0.0};
     double period_s{0.0}; /* 0 means non-periodic single pulse */
     std::optional<std::size_t> ncycles; /* Optional LTspice burst cycle limit */
+    // Native callers supply literal timings. Parsed cards retain omission across repeated runs.
+    std::size_t supplied_fields{7};
+    bool xyce_defaults{false};
+    void resolve_timing(double step, double stop) noexcept {
+        if (supplied_fields < 4) rise_s = step;
+        if (supplied_fields < 5) fall_s = step;
+        if (supplied_fields < 6) width_s = stop;
+        if (supplied_fields < 7) period_s = xyce_defaults ? stop : rise_s + width_s + fall_s;
+    }
 };
 
 struct SineWaveform {

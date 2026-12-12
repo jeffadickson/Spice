@@ -1,0 +1,108 @@
+# ARCH-QUAL-001..008. Exercise the public CLI in an isolated output directory.
+param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Output)
+$ErrorActionPreference='Stop'
+if(!(Test-Path -LiteralPath $Engine -PathType Leaf)){throw $Engine}
+$Engine=(Resolve-Path -LiteralPath $Engine).Path
+if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
+$Output=Join-Path (Resolve-Path -LiteralPath $Output).Path ("qualification-"+[guid]::NewGuid().ToString('N'))
+if(Test-Path -LiteralPath $Output){throw $Output}
+New-Item -ItemType Directory -Path $Output | Out-Null
+if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
+$script:count=0
+function Assert-Condition($Condition,$Reason){
+    if(!$Condition){throw $Reason}
+    $script:count++
+}
+function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
+    $base=Join-Path $Output $Id
+    if(Test-Path -LiteralPath "$base.cir"){throw "Use fresh output: $base"}
+    [IO.File]::WriteAllText("$base.cir","Qualification $Id`n$Body`n.end`n")
+    & $Engine run "$base.cir" --json "$base.json" --csv "$base.csv" > "$base.out" 2> "$base.err"
+    if($Reject){
+        Assert-Condition ($LASTEXITCODE -eq 3 -and !(Test-Path -LiteralPath "$base.csv")) "$Id must reject without publishing"
+        return
+    }
+    Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
+    Import-Csv -LiteralPath "$base.csv"
+}
+$ref=Join-Path $Output 'ref.csv'
+$test=Join-Path $Output 'candidate.csv'
+[IO.File]::WriteAllText($ref,"time,v(out)`n0,1`n1,2`n2,1")
+foreach($case in @(
+    @("time,v(out)`n0,1`n1,2`n2,1",0),
+    @("time,i(V1)`n0,1`n1,2`n2,1",1),
+    @("time,v(out)`n0,1`n1,9`n2,1",1),
+    @("time,v(out)`n0,1junk",3),
+    @("time,v(out)`n0,1`n1",3),
+    @("time,time`n0,1",3),
+    @("time,v(out)",3))){
+    [IO.File]::WriteAllText($test,$case[0])
+    & $Engine compare $ref $test > $null 2>&1
+    Assert-Condition ($LASTEXITCODE -eq $case[1]) "CSV $case"
+}
+foreach($bad in 'nan','inf','-1','0.1junk','1e999'){
+    & $Engine compare $ref $ref --atol $bad > $null 2>&1
+    Assert-Condition ($LASTEXITCODE -eq 2) "tolerance $bad"
+}
+$baseDeck="V1 in 0 1 AC 1`nR1 in 0 1"
+$ac=@(Invoke-Deck intent "$baseDeck`n.control`nac lin 3 1 3`n.endc")
+Assert-Condition ($ac.Count -eq 3 -and $ac[2].freq_hz -eq '3') 'missing AC grid'
+Invoke-Deck skipped "$baseDeck`n.control`nalter v1=4`nop`n.endc" $true
+Invoke-Deck missingEnd "$baseDeck`n.control`nop" $true
+Invoke-Deck lossy "$baseDeck`n.op`n.ac lin 3 1 3" $true
+$dc=@(Invoke-Deck nested "V1 in 0 1`nV2 out 0 1`nR1 in out 1`n.dc V1 0 2 1 V2 0 1 1")
+Assert-Condition ($dc.Count -eq 6) 'DC grid length'
+for($i=0;$i -lt 6;$i++){
+    $row=$dc[$i]
+    Assert-Condition ([double]$row.sweep -eq ($i%3) -and [double]$row.outer -eq [math]::Floor($i/3) -and
+        [double]$row.'i(V1)' -eq ([double]$row.outer-[double]$row.sweep)) "nested current $i"
+}
+# Exact response of a unity RC driven by a linear ramp followed by a constant.
+foreach($source in 'V','I'){
+    $last=1.0
+    foreach($step in '0.1','0.05','0.025'){
+        foreach($short in $true,$false){
+            $timing=if($short){''}else{' 0 0.1 0.1 7 8'}
+            $driver=if($source -eq 'V'){'V1 in 0'}else{'I1 0 out'}
+            $node=if($source -eq 'V'){'in'}else{'0'}
+            $rows=@(Invoke-Deck "rc-$source-$step-$short" "$driver PULSE(0 1$timing)`nR1 $node out 1`nC1 out 0 1`n.tran $step 7")
+            $ramp=if($short){[double]$step}else{0.1}
+            $peak=0.0
+            foreach($pt in $rows){
+                $t=[double]$pt.time_s
+                $want=if($t -lt $ramp){($t-1+[math]::Exp(-$t))/$ramp}else{1-([math]::Exp($ramp)-1)*[math]::Exp(-$t)/$ramp}
+                $peak=[math]::Max($peak,[math]::Abs([double]$pt.'v(out)'-$want))
+            }
+            Assert-Condition ($rows.Count -gt 1 -and [double]$rows[-1].time_s -eq 7 -and $peak -lt 0.001) "RC $source $step $short peak $peak"
+            if(!$short){
+                Assert-Condition ($peak -lt $last/3) 'RC refinement'
+                $last=$peak
+            }
+        }
+    }
+}
+foreach($m in 1,2,5,10){
+    $rows=Invoke-Deck "parallel-$m" "V1 in 0 1`nR1 in out 1`nX1 out 0 leg M=$m`n.subckt leg a b`nR2 a b 1`n.ends`n.op"
+    $probe=@($rows|Where-Object signal -eq 'v(out)')
+    Assert-Condition ($probe.Count -eq 1 -and [math]::Abs([double]$probe[0].value-1/(1+$m)) -lt 1e-12) "parallel $m"
+}
+# Frequency response checks both quadratures across two hierarchy levels.
+foreach($m in 1,3){
+    $h=@(Invoke-Deck "filter$m" "V1 in 0 AC 1`nR1 in out 1k`nX1 out 0 stage M=$m`n.subckt stage a b`nX2 a b leg M=2`n.ends`n.subckt leg a b`nC1 a b 1u`n.ends`n.ac lin 5 10 1000")
+    Assert-Condition ($h.Count -eq 5) 'AC length'
+    for($i=0;$i -lt 5;$i++){
+        $f=10+247.5*$i
+        $x=2*[math]::PI*$f*0.002*$m
+        Assert-Condition ([double]$h[$i].freq_hz -eq $f -and
+            [math]::Abs([double]$h[$i].'v(out)_re'-1/(1+$x*$x)) -lt 1e-10 -and
+            [math]::Abs([double]$h[$i].'v(out)_im'+$x/(1+$x*$x)) -lt 1e-10) "AC response $m $f"
+    }
+}
+Invoke-Deck zeroCopies "V1 in 0 1`nX1 in 0 leg M=0`n.subckt leg a b`nR1 a b 1`n.ends`n.op" $true
+$shortRun=@(Invoke-Deck shortTime "$baseDeck`n.tran 100f 500f")
+Assert-Condition ($shortRun.Count -eq 6 -and [math]::Abs([double]$shortRun[-1].time_s-5e-13) -lt 1e-27) 'short grid truncated'
+foreach($key in 'igcmod','igbmod'){
+    Invoke-Deck $key "Vg g 0 1`nVd d 0 1`nM1 d g 0 0 n1 w=10u l=1u`n.model n1 nmos (level=54 $key=1)`n.op" $true
+    Assert-Condition ((Get-Content -LiteralPath "$Output/$key.err" -Raw) -match 'gate leakage') 'wrong model rejection'
+}
+"Passed $script:count assertions"

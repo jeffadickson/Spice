@@ -154,7 +154,15 @@ Z1 a g 0 S2N5060
     topt.min_step_s = 1.0e-9;
     topt.adaptive = true;
     analysis::TransientResult tr;
+    // A 1 ns floor cannot resolve this trigger within the requested error.
+    // Check the diagnostic and repeat with finer time resolution at identical tolerances.
+    const auto coarse = analysis::run_transient(pll, topt, tr);
+    REQUIRE(!coarse.ok());
+    REQUIRE(coarse.message.find("minimum step") != std::string::npos);
+    REQUIRE(tr.samples.empty());
+    topt.min_step_s = 1.0e-11;
     REQUIRE(analysis::run_transient(pll, topt, tr).ok());
+    REQUIRE(tr.min_step_used_s < 1.0e-9);
 
     const std::size_t idx_a = find_signal(pll, "v(a)");
     double va_before_trig = -1.0;

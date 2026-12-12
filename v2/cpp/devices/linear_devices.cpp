@@ -73,6 +73,7 @@ public:
     virtual void set_dc_override(std::optional<double> value) noexcept = 0;
     virtual void set_transient_override(std::optional<double> value) noexcept = 0;
     virtual void set_source_scale(double scale) noexcept = 0;
+    virtual void resolve_timing(double step, double stop) noexcept = 0;
     virtual void seed_grounded_node(
         std::span<double> /*x*/,
         double /*scale*/,
@@ -308,6 +309,11 @@ public:
     void set_dc_override(std::optional<double> value) noexcept override { dc_override_ = value; }
     void set_transient_override(std::optional<double> value) noexcept override { tran_override_ = value; }
     void set_source_scale(double scale) noexcept override { source_scale_ = scale; }
+    void resolve_timing(double step, double stop) noexcept override {
+        if (spec_.transient_waveform)
+            if (auto* pulse = std::get_if<core::PulseWaveform>(&*spec_.transient_waveform))
+                pulse->resolve_timing(step, stop);
+    }
     void seed_grounded_node(
         std::span<double> x,
         double scale,
@@ -377,6 +383,11 @@ public:
     void set_dc_override(std::optional<double> value) noexcept override { dc_override_ = value; }
     void set_transient_override(std::optional<double> value) noexcept override { tran_override_ = value; }
     void set_source_scale(double scale) noexcept override { source_scale_ = scale; }
+    void resolve_timing(double step, double stop) noexcept override {
+        if (spec_.transient_waveform)
+            if (auto* pulse = std::get_if<core::PulseWaveform>(&*spec_.transient_waveform))
+                pulse->resolve_timing(step, stop);
+    }
     void commit_trial() noexcept override {}
     void rollback_trial() noexcept override {}
 
@@ -2510,6 +2521,22 @@ Diagnostic CompiledPlan::set_transient_source_override(
     }
     src->set_transient_override(value);
     return Diagnostic::success();
+}
+
+void CompiledPlan::resolve_pulse_timing(double step, double stop) noexcept {
+    // The plan owns separate copies for history/audits and bound device evaluation.
+    for (auto& el : circuit.elements) {
+        auto bind = [&](auto& s) {
+            if (s.transient_waveform)
+                if (auto* pulse = std::get_if<core::PulseWaveform>(&*s.transient_waveform))
+                    pulse->resolve_timing(step, stop);
+        };
+        if (auto* v = std::get_if<core::VoltageSourceSpec>(&el)) bind(*v);
+        if (auto* i = std::get_if<core::CurrentSourceSpec>(&el)) bind(*i);
+    }
+    for (const auto& [_, idx] : source_device_indices)
+        if (auto* src = dynamic_cast<OverridableSourceDevice*>(devices[idx].get()))
+            src->resolve_timing(step, stop);
 }
 
 void CompiledPlan::set_source_scale(double scale) noexcept {

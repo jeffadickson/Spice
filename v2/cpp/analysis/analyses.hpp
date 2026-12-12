@@ -94,7 +94,8 @@ struct TransientOptions {
     double min_step_s{1.0e-15};
     double max_step_s{0.0}; /* 0 => default to step_s */
     double lte_reltol{1.0e-3};
-    double lte_abstol{1.0e-6};
+    double lte_abstol{1.0e-6}; // Node voltage (V)
+    double lte_current_abstol{1.0e-9}; // MNA branch current (A)
     AnalysisCommonOptions common{};
 };
 

@@ -573,6 +573,9 @@ Diagnostic LiveSession::step_chunk(
     }
 
     const std::uint32_t dim = plan_.unknown_count();
+    // A live session has no finite stop. Omitted width holds high across chunk
+    // boundaries. The requested step supplies the ramp time, never a substep.
+    plan_.resolve_pulse_timing(dt_s, std::numeric_limits<double>::max() / 4.0);
     LiveChunkResult chunk{};
     chunk.backend_name = solver_->name();
     chunk.signal_names = signal_names();

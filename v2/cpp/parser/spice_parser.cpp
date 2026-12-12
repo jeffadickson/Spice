@@ -1442,6 +1442,7 @@ Diagnostic parse_waveform_spec(
             return line_err(line_no, StatusCode::InvalidArgument, "PULSE requires 2..8 parameters");
         }
         core::PulseWaveform p{};
+        p.supplied_fields = vals.size();
         p.v1 = vals[0];
         p.v2 = vals[1];
         if (vals.size() > 2u) p.delay_s = vals[2];
@@ -2136,6 +2137,11 @@ Diagnostic parse_model_directive(
             }
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
+            // The built-in compact path lacks gate tunnelling. A nonzero switch
+            // cannot be treated as metadata, even if the card otherwise parses.
+            if (is_bsim_foundry && (k == "igcmod" || k == "igbmod") && v != 0.0)
+                return line_err(line_no, StatusCode::Unsupported,
+                    "native BSIM gate leakage is unavailable (" + k + "), use a qualified OSDI model");
             if (k == "level") {
                 int lvl = static_cast<int>(std::llround(v));
                 if (lvl == 8) lvl = 49;
@@ -5189,10 +5195,41 @@ Diagnostic elaborate_element_line(
                 child_params[k] = v;
             }
 
+            // A declared parameter named m belongs to the author's expressions. Otherwise
+            // M denotes identical parallel copies, applied once at each nesting level.
+            const bool formal_m = std::any_of(def.default_params.begin(), def.default_params.end(),
+                [](const auto& entry) { return entry.first == "m"; });
+            const double copies = !formal_m && inst_overrides.contains("m") ? inst_overrides.at("m") : 1.0;
+            if (!std::isfinite(copies) || copies <= 0)
+                return line_err(line.line_no, StatusCode::InvalidArgument, "invalid subcircuit multiplicity");
+            if (!formal_m && inst_overrides.contains("m")) {
+                if (params.contains("m")) child_params["m"] = params.at("m");
+                else child_params.erase("m");
+            }
+            const auto first = state.circuit.elements.size();
             state.subckt_stack.push_back(target_name);
             const auto d = elaborate_lines(def.body, elem_id, child_ports, child_params, state);
             state.subckt_stack.pop_back();
-            return d;
+            if (!d.ok() || copies == 1.0) return d;
+            for (auto idx = first; idx < state.circuit.elements.size(); ++idx) {
+                auto& element = state.circuit.elements[idx];
+                if (auto* r = std::get_if<core::ResistorSpec>(&element)) {
+                    r->ohms /= copies;
+                    r->ac_ohms /= copies;
+                } else if (auto* cap = std::get_if<core::CapacitorSpec>(&element)) {
+                    cap->farads *= copies;
+                } else if (auto* diode = std::get_if<core::DiodeSpec>(&element)) {
+                    diode->m_mult *= copies;
+                } else if (auto* mos = std::get_if<core::MosfetSpec>(&element)) {
+                    mos->m_mult *= copies;
+                } else if (auto* bjt = std::get_if<core::BjtSpec>(&element)) {
+                    bjt->m_mult *= copies;
+                } else {
+                    return line_err(line.line_no, StatusCode::Unsupported,
+                        "parallel subcircuit contains a device without a multiplicity contract");
+                }
+            }
+            return Diagnostic::success();
         }
         case 'O':
         case 'Y': {
@@ -6048,17 +6085,27 @@ Diagnostic elaborate_lines(
                 continue;
             }
             if (cmd == ".control") {
-                /* Scan ngspice/IHP SG13G2 .control ... .endc block for `pre_osdi <path>` directives
-                 * and skip interactive nutmeg commands so unmodified PDK decks elaborate cleanly. */
+                // Translate direct requests into the same typed analyses as dot cards.
+                // Never turn a skipped program into a successful implicit OP.
+                bool closed = false;
                 for (++idx; idx < lines.size(); ++idx) {
                     const auto ctoks = tokenize_spice_line(lines[idx].text);
                     if (ctoks.empty()) continue;
                     const std::string c0 = to_lower(ctoks[0]);
-                    if (c0 == ".endc") break;
-                    if (c0 == "pre_osdi" && ctoks.size() >= 2u) {
+                    if (c0 == ".endc") { closed = true; break; }
+                    if (c0 == "pre_osdi" && ctoks.size() == 2u) {
                         state.registered_osdi_libs.push_back(state.resolve_osdi_path(unquote(ctoks[1])));
+                    } else if ((c0 == "op" && ctoks.size() == 1u) || c0 == "ac" ||
+                               c0 == "tran" || c0 == "dc" || c0 == "noise" ||
+                               c0 == "tf" || c0 == "sens" || c0 == "pz") {
+                        const auto& src = lines[idx];
+                        remaining.push_back({src.line_no, "." + src.text.substr(src.text.find_first_not_of(" \t"))});
+                    } else {
+                        return line_err(lines[idx].line_no, StatusCode::Unsupported,
+                            "unsupported .control command '" + c0 + "'");
                     }
                 }
+                if (!closed) return line_err(line.line_no, StatusCode::InvalidArgument, "missing .endc");
                 continue;
             }
             if ((cmd == ".option" || cmd == ".options") && scope_prefix.empty()) {
@@ -7784,6 +7831,17 @@ Diagnostic parse_spice_deck(
         }
         if (local_opts.temp_override_c.has_value()) {
             state.options.temperature_c = *local_opts.temp_override_c;
+        }
+        // Delay default resolution until analysis setup, including C API calls with no .TRAN card.
+        for (auto& element : state.circuit.elements) {
+            auto mark = [&](auto& source) {
+                if (source.transient_waveform) {
+                    if (auto* pulse = std::get_if<core::PulseWaveform>(&*source.transient_waveform))
+                        pulse->xyce_defaults = detected == Dialect::Xyce;
+                }
+            };
+            if (auto* voltage = std::get_if<core::VoltageSourceSpec>(&element)) mark(*voltage);
+            if (auto* current = std::get_if<core::CurrentSourceSpec>(&element)) mark(*current);
         }
         /* Apply .IC I(Lname)=<val> to matching InductorSpec / SaturableCoreSpec instances. */
         for (const auto& [ic_elem, ic_val] : state.options.initial_currents) {

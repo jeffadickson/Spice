@@ -231,6 +231,12 @@ target_link_libraries(spice_v2_cli PRIVATE
 
 if(SPICE_V2_BUILD_TESTS)
     enable_testing()
+    find_program(QUALIFICATION_PWSH pwsh)
+    if(QUALIFICATION_PWSH AND TARGET spice_v2_cli)
+        add_test(NAME spice_v2_public_qualification COMMAND "${QUALIFICATION_PWSH}"
+            -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/Qualification.ps1"
+            -Engine "$<TARGET_FILE:spice_v2_cli>" -Output "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
     find_package(Catch2 3 QUIET)
 
     # Real compiled OSDI 0.3 C test fixture shared libraries (positive + bad-ABI negative).

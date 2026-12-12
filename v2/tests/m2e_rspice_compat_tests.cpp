@@ -510,7 +510,14 @@ Cq vq 0 Q='1n * v(vq) + 0.25n * v(vq)**2'
 )";
 
     ParsedDeck deck;
-    REQUIRE(parse_spice_deck(deck_str, deck).ok());
+    // Keep the original card as a negative control. Geometry checks below
+    // use a separately identified profile without the unimplemented leakage.
+    const auto rejected = parse_spice_deck(deck_str, deck);
+    REQUIRE(!rejected.ok());
+    REQUIRE(rejected.message.find("gate leakage") != std::string::npos);
+    std::string geometry_only = deck_str;
+    geometry_only.replace(geometry_only.find("IGCMOD=1"), 8, "IGCMOD=0");
+    REQUIRE(parse_spice_deck(geometry_only, deck).ok());
     REQUIRE_CLOSE(deck.options.scale, 1.0e-6, 1e-15);
 
     /* Inspect elaborated elements to verify exact geometry bin selection, BINUNIT delta, and MIM cap formula. */
