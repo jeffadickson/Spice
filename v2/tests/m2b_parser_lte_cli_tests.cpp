@@ -77,6 +77,66 @@ int run_cli_command(const std::string& cmd) {
 
 }  // namespace
 
+// ARCH-QUAL-007/008. Scale a physical RC by nine decades while retaining
+// the same normalized ramp. Check stored samples and the exported chords.
+TEST_CASE("Adaptive RC waveform refines across time scales", "[m2b][lte][scaling]") {
+    for (const double tau : {1e-9, 1e-6, 1e-3, 1.0}) {
+        core::Circuit c;
+        c.name = "adaptive_rc_scale";
+        const auto in = c.get_or_add_node("in");
+        const auto out = c.get_or_add_node("out");
+        const core::NodeId ground{0};
+        core::PulseWaveform ramp{};
+        ramp.v2 = 1.0;
+        ramp.rise_s = ramp.fall_s = 0.1 * tau;
+        ramp.width_s = 8 * tau;
+        c.elements.push_back(core::VoltageSourceSpec{"V1", in, ground, 0.0, {0.0, 0.0}, ramp});
+        c.elements.push_back(core::ResistorSpec{"R1", in, out, 1000.0});
+        c.elements.push_back(core::CapacitorSpec{"C1", out, ground, tau / 1000.0});
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(c, plan).ok());
+        const auto vo = find_signal_index(plan, "v(out)");
+        const auto iv = find_signal_index(plan, "i(V1)");
+        REQUIRE(vo < plan.signals.size());
+        REQUIRE(iv < plan.signals.size());
+        double previous = 1.0;
+        for (const double tol : {1e-3, 1e-4, 1e-5}) {
+            analysis::TransientOptions opts{};
+            opts.adaptive = true;
+            opts.stop_s = 7 * tau;
+            opts.step_s = 0.1 * tau;
+            opts.lte_reltol = tol;
+            opts.lte_abstol = tol * 1e-3;
+            opts.lte_current_abstol = tol * 1e-6;
+            analysis::TransientResult tr;
+            REQUIRE(analysis::run_transient(plan, opts, tr).ok());
+            REQUIRE(tr.samples.size() > 2);
+            REQUIRE(tr.samples.back().time_s == opts.stop_s);
+            double worst = 0.0;
+            for (std::size_t i = 1; i < tr.samples.size(); ++i) {
+                const auto& a = tr.samples[i - 1];
+                const auto& b = tr.samples[i];
+                REQUIRE(b.time_s > a.time_s);
+                for (double fraction : {0.5, 1.0}) {
+                    const double t = std::lerp(a.time_s, b.time_s, fraction) / tau;
+                    const double v = t < 0.1 ? 10 * (t + std::expm1(-t))
+                                             : 1 - 10 * std::expm1(0.1) * std::exp(-t);
+                    const double drop = v - std::min(10 * t, 1.0);
+                    const double v_err = std::abs(std::lerp(a.values[vo], b.values[vo], fraction) - v);
+                    const double i_err = std::abs(1000 * std::lerp(a.values[iv], b.values[iv], fraction) - drop);
+                    REQUIRE(std::isfinite(v_err) && std::isfinite(i_err));
+                    worst = std::max(worst, std::max(v_err, i_err));
+                }
+            }
+            std::cout << "RC tau=" << tau << " tolerance=" << tol << " samples=" << tr.samples.size()
+                      << " peak_V=" << worst << '\n';
+            REQUIRE(worst < tol);
+            REQUIRE(worst < previous / 3.0);
+            previous = worst;
+        }
+    }
+}
+
 TEST_CASE("Variable-step BDF2 and adaptive LTE transient achieve 2nd-order accuracy and step adaptation", "[m2b][lte][bdf2]") {
     // RC decay from V(0)=5V with tau = R*C = 1 ms over [0, 10 ms]: V(t) = 5 * exp(-t / 1ms).
     core::Circuit c;
