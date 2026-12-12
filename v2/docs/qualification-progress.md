@@ -1,7 +1,9 @@
 # V2 qualification record, 2026-12-12
 
 See the [later bias-grid and adaptive refinement results](bsim-bias-grid.md)
-for the revised BSIM profiles, RC scaling and remaining low-drain discrepancies.
+for the revised BSIM profiles, RC scaling and measured body-bias discrepancies.
+The latest level 54 study separates inversion centroid and saturation effects.
+The 96 reverse-body points on the independent control sweep remain open.
 
 Windows x64, Core i5-10505. Base e8340148198d54a64c197354fc4c18314fb821c9.
 Changes through cb765c5. The eleven ARCH-QUAL requirements remain Proposed.

@@ -2125,7 +2125,7 @@ Diagnostic parse_model_directive(
         if (prescan_level == 8) prescan_level = 49;
         if (prescan_level == 14) prescan_level = 54;
         const bool is_bsim_foundry = (prescan_level == 49 || prescan_level == 54);
-        bool explicit_phi = false, explicit_body = false;
+        bool explicit_phi = false, explicit_body = false, explicit_dsub = false;
         double substrate_cm3 = 6e16;
         if (is_bsim_foundry) {
             // Reduced silicon profiles. Apply defaults before reading explicit overrides.
@@ -2189,7 +2189,18 @@ Diagnostic parse_model_directive(
                 // Large concentrations are supplied per cubic metre.
                 def.mosfet_template.depletion_cm3 = v > 1e20 ? v * 1e-6 : v;
             } else if (is_bsim_foundry && k == "dsub") {
+                explicit_dsub = true;
                 def.mosfet_template.dsub = v;
+            } else if (prescan_level == 54 && k == "drout") {
+                def.mosfet_template.drout = v;
+            } else if (prescan_level == 54 && (k == "pdiblc1" || k == "pdibl1")) {
+                def.mosfet_template.pdiblc1 = v;
+            } else if (prescan_level == 54 && (k == "pdiblc2" || k == "pdibl2")) {
+                def.mosfet_template.pdiblc2 = v;
+            } else if (prescan_level == 54 && k == "ados") {
+                def.mosfet_template.ados = v;
+            } else if (prescan_level == 54 && k == "bdos") {
+                def.mosfet_template.bdos = v;
             } else if (is_bsim_foundry && k == "nsub") {
                 if (v <= 0.0) return line_err(line_no, StatusCode::InvalidArgument, "invalid NSUB");
                 substrate_cm3 = v;
@@ -2441,6 +2452,9 @@ Diagnostic parse_model_directive(
                     "unsupported MOSFET .MODEL parameter '" + k + "'");
             }
         }
+        // DSUB inherits DROUT only when omitted, regardless of card order.
+        if (prescan_level == 54 && !explicit_dsub)
+            def.mosfet_template.dsub = def.mosfet_template.drout;
         if (is_bsim_foundry && !explicit_phi) {
             // Nominal silicon at 300.15 K, independent of the swept device temperature.
             const double density = def.mosfet_template.depletion_cm3;
@@ -4862,7 +4876,8 @@ Diagnostic elaborate_element_line(
                     spec.k2 += bin_add(bd.l_k2, bd.w_k2, bd.p_k2);
                     spec.vsat_m_per_s = std::max(1.0e3, spec.vsat_m_per_s + bin_add(bd.l_vsat, bd.w_vsat, bd.p_vsat));
                     spec.rdsw_ohm_um += bin_add(bd.l_rdsw, bd.w_rdsw, bd.p_rdsw);
-                    spec.pclm = std::max(0.01, spec.pclm + bin_add(bd.l_pclm, bd.w_pclm, bd.p_pclm));
+                    spec.pclm += bin_add(bd.l_pclm, bd.w_pclm, bd.p_pclm);
+                    if (spec.level != 54) spec.pclm = std::max(0.01, spec.pclm);
                     spec.eta0 += bin_add(bd.l_eta0, bd.w_eta0, bd.p_eta0);
                     spec.etab_per_v += bin_add(bd.l_etab, bd.w_etab, bd.p_etab);
                     spec.voff_volts += bin_add(bd.l_voff, bd.w_voff, bd.p_voff);

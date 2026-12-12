@@ -34,7 +34,8 @@ These defaults describe parsed netlists. A direct C++ caller supplying a
 MosfetSpec owns its model parameters.
 
 This is a bounded silicon approximation. It shares a reduced mobility,
-velocity saturation, channel-length modulation and charge implementation.
+velocity saturation and charge implementation. The channel-length
+modulation laws differ between families.
 The model omits full process binning, detailed bias limiting, other materials,
 gate tunnelling, temperature-dependent depletion and many foundry switches.
 Nominal junction depth, maximum reverse bias and source/drain density are fixed
@@ -221,6 +222,84 @@ and centroid-low. Use the preceding build and instrumentation procedure.
 * Existing .NET 11 binaries passed 137/137 with zero skips. Coverlet
   recorded 17,611/19,990 lines and 5,864/8,580 branches for the managed
   scope (results-transport). No broad mutation or endurance run was started.
+
+## BSIM4 inversion centroid and saturation after 0b20c1e
+
+Level 54 uses a series combination of the oxide and inversion-layer
+capacitances for transport. The nominal flat-band voltage follows the
+threshold and body coefficients. Physical oxide thickness is assumed equal
+to electrical thickness. ADOS scales the centroid distance and BDOS sets
+the power-law shape. The intrinsic charge approximation is unchanged.
+
+The saturation voltage and resistance loading feed a logarithmic
+channel-length modulation term. PDIBLC1 and PDIBLC2 determine output
+barrier lowering. DROUT controls its length attenuation. An omitted DSUB
+inherits DROUT, while an explicit DSUB independently sets threshold
+attenuation. The solver differentiates both current contributions during
+Newton and AC evaluation. Nonpositive effective PCLM is rejected after
+binning. The reduced implementation assumes default PVAG, PDIBLCB and
+FPROUT and does not qualify their overrides or substrate-current effects.
+
+The tables use unchanged current and derivative tolerances. The initial
+centroid-only experiment above failed the high-drain comparison. With
+both mechanisms enabled, 23 of 24 BSIM4 high-drain errors fell. Mean
+absolute error there went from 1.200 to 0.099 µA on diagnostic biases
+and from 1.139 to 0.129 µA on holdout biases.
+
+| BSIM4 set | Current passes | Mean absolute error µA | Currents worse | Slopes worse |
+|---|---:|---:|---:|---:|
+| Diagnostic | 6 → 13 of 24 | 0.749 → 0.063 | 1 | 10 of 72 |
+| Holdout | 3 → 3 of 24 | 1.023 → 0.096 | 3 | 9 of 72 |
+| Low field, nominal nonzero | 0 → 22 of 40 | 0.639 → 0.034 | 0 | 1 of 120 |
+
+Including BSIM3, the original 96 biases moved from 13 to 20 passes and
+0.738 to 0.335 µA mean absolute error. The nominal nonzero low-field grid
+moved from 18 to 40 of 80. All 288 original AC checks remained internally
+consistent. Low-field checks still miss 75 of 1,440 at zero drain. Mean
+absolute BSIM4 zero-drain conductance error fell from 28.10 to 1.22 µS.
+
+Run Measure-BiasGrid.ps1 as above with `-Saturation` alone for a separate
+level 54 sweep. Use L 0.20 or 0.45 µm, gate 0.65 or 0.85 V, drain 0.15,
+0.45, 0.75 or 1.05 V and body −0.2 or 0 V. Cross these 32 biases with
+nominal, ADOS=0, ADOS=0.8 BDOS=1.2, PDIBLC1=PDIBLC2=0, DROUT=0.48
+DSUB=0.56, and PCLM=0.7. Compare-BiasGrid.ps1 verified reference equality.
+Across these six profiles 54/192 currents met tolerance, previously 0.
+Ten current and 57 slope errors grew. All 576 AC derivatives matched V2
+DC differences. All 54 passes occurred at zero body bias. The 96 reverse
+body comparisons missed, pointing to body-dependent threshold and
+subthreshold slope as the next investigation. No original decks are counted.
+
+### Sensitivity check and verification
+
+The earlier PRWG test assumed monotonic drain current at Vgs 0.5 V.
+Paired ngspice OPs at Vds 1 V, W/L 2/0.18 µm, RDSW 200 Ω µm and PRWG
+0 → 1 show a BSIM4 current magnitude change of −4.349 pA at Vgs 0.5 V
+and +0.38534 µA at 0.8 V. Both changes are regression checks. BSIM3
+still disagrees in direction at 0.5 V (+2.042 nA reference versus
+−0.107 nA native). Its 0.8 V direction agrees. The two families now
+have different saturation laws, so the DSUB isolation test holds ETA0
+and ETAB at zero and compares within each family.
+
+Use the transport procedure above. Evidence directories are saturation-final,
+saturation-hold-final, saturation-low, saturation-controls, old-controls,
+prwg-bias, low-field, native-clang-saturation, sat-cov-rerun,
+results-saturation and mutant-saturation under the same E: root.
+Release CLI SHA-256 A4DD92799032B4C267C3B5E4462E41278E953F31526D23CFD7B96FFC6548AD01.
+The additional saturation sweep used the earlier instrumented Clang
+baseline C79D043AB555A7D6D56E1CEA65F3AC26BD0FC882C574B90524529A6C9A8AAD25.
+The original grids use the preceding MSVC baseline. No timing comparison
+is inferred.
+
+* Release CTest passed 19/19 including 259 CLI assertions and the
+  two 0x5eed2026 fuzz suites. Removing the logarithmic growth term in
+  one targeted mutation failed the independent 50 mV current check.
+* LLVM on the same three translation units through CLI qualification
+  covered 2,992/11,085 lines and 1,252/9,428 branches. No script coverage.
+* Existing .NET 11 tests passed 137/137, zero skipped, with 17,611/19,990
+  lines and 5,864/8,580 branches under the prior Coverlet scope.
+* StrictDoc parsed six documents with 85 unique IDs and 106 resolved
+  references. The source inventory still flags 376 BSIM allowlist names
+  without explicit dispatch. This is triage only. ARCH-QUAL-006 remains open.
 
 ## Adaptive RC
 

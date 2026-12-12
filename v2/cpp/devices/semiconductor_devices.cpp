@@ -384,9 +384,14 @@ public:
                 dibl_geom_ = tail * (1.0 + 2.0 * tail);
             } else {
                 // Equivalent negative-exponent form avoids overflow for long gates.
-                const double clipped = std::min(u, 34.0);
-                const double gap = -std::expm1(-clipped);
-                dibl_geom_ = std::exp(-clipped) / (gap * gap + 2.0 * std::exp(-34.0 - clipped));
+                const auto attenuation = [](double normalized) {
+                    const double clipped = std::min(normalized, 34.0);
+                    const double gap = -std::expm1(-clipped);
+                    return std::exp(-clipped) / (gap * gap + 2.0 * std::exp(-34.0 - clipped));
+                };
+                dibl_geom_ = attenuation(u);
+                output_dibl_ = std::max(0.0, spec_.pdiblc1 * attenuation(spec_.drout * length_ratio_) +
+                                             spec_.pdiblc2);
                 mstar_ = 0.5 + std::atan(spec_.minv) / std::acos(-1.0);
             }
         }
@@ -668,14 +673,49 @@ public:
             const Dual6 diff = vdsat - vds - delta;
             const Dual6 vdseff = 2.0 * vdsat * vds /
                 (vdsat + vds + delta + d_sqrt(diff * diff + 4.0 * delta * vdsat));
-            const Dual6 channel_g = (w / l) * u_eff * cox * vgsteff *
+            // BSIM4 places the inversion centroid in series with the oxide
+            // for transport. Use the nominal derived flat-band voltage.
+            Dual6 transport_cox = Dual6::constant(cox);
+            if (spec_.level == 54 && spec_.ados > 0.0) {
+                const Dual6 drive = (vgsteff + std::max(0.0, 4.0 * spec_.k1_v12 * sqrt_phi)) /
+                                    (2.0e8 * spec_.tox_m);
+                const double exponent = 0.7 * spec_.bdos;
+                // Differentiate the real power only on its positive domain.
+                const double power = std::pow(drive.v, exponent);
+                Dual6 factor = Dual6::constant(power);
+                if (drive.v > 0.0 && exponent > 0.0)
+                    factor = factor + (exponent * power / drive.v) * (drive - drive.v);
+                const Dual6 centroid = (spec_.ados * 1.9e-9) / (1.0 + factor);
+                transport_cox = cox / (1.0 + (cox / (11.7 * kEps0)) * centroid);
+            }
+            const Dual6 channel_g = (w / l) * u_eff * transport_cox * vgsteff *
                 (1.0 - (abulk * vdseff) / (2.0 * vgst_2vt)) / (1.0 + vdseff / esat_l);
             const Dual6 ids_rds = vdseff * channel_g / (1.0 + rds * channel_g);
 
-            /* Early voltage channel-length modulation (PCLM). */
-            const double l_scale = std::max(0.5, l / 1.0e-7);
-            const Dual6 va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale + 0.5;
-            const Dual6 clm_factor = 1.0 + (vds - vdseff) / va_clm;
+            const Dual6 excess = vds - vdseff;
+            Dual6 clm_factor{};
+            if (spec_.level == 54) {
+                // Output DIBL acts on the excess drain voltage, independently
+                // of the threshold shift. Use the nominal silicon length law.
+                clm_factor = 1.0 + excess * output_dibl_ * (vgst_2vt + abulk * vdsat) /
+                                       (vgst_2vt * vgst_2vt);
+                if (excess.v > 1.0e-10 && spec_.pclm > 0.0) {
+                    const Dual6 saturation_charge = 1.0 - 0.5 * abulk * vdsat / vgst_2vt;
+                    const Dual6 vasat = (esat_l + vdsat + 2.0 * loading * vgsteff * saturation_charge) /
+                                        (1.0 + loading * abulk);
+                    const double litl = std::sqrt(3.0 * spec_.junction_depth_m * spec_.tox_m);
+                    const Dual6 cclm = (1.0 + rds * channel_g / (1.0 + rds * channel_g)) *
+                        (l / (spec_.pclm * litl)) * (1.0 + vdsat / esat_l);
+                    const Dual6 ratio = cclm * excess / vasat;
+                    // log1p retains small changes near the linear region. Propagate its tangent.
+                    const Dual6 growth = std::log1p(ratio.v) + (ratio - ratio.v) / (1.0 + ratio.v);
+                    clm_factor = clm_factor * (1.0 + growth / cclm);
+                }
+            } else {
+                const double l_scale = std::max(0.5, l / 1.0e-7);
+                const Dual6 va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale + 0.5;
+                clm_factor = 1.0 + excess / va_clm;
+            }
 
             ids_chan = mult * ids_rds * clm_factor + 1.0e-12 * vds;
 
@@ -760,7 +800,7 @@ private:
     core::MosfetSpec spec_;
     double dibl_geom_{0.0}, cdep_ratio_{0.0}, mstar_{0.5};
     double length_ratio_{0.0}, narrow_v_{0.0}, pocket_v_{0.0}, built_in_v_{0.0};
-    double xdep0_m_{0.0};
+    double xdep0_m_{0.0}, output_dibl_{0.0};
 };
 
 /* ==================== 2. Native Gummel-Poon BJT Device (NPN / PNP) ==================== */

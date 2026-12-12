@@ -136,8 +136,8 @@ foreach($level in 49,54){
 # Isolate the length dependence of drain barrier lowering with all other
 # profile inputs equal. Shortening DSUB must increase conduction at positive Vds.
 $cell="Vd d 0 1`nVg g 0 0.5`nM1 d g 0 0 n1 W=2u L=0.18u`n"
-function Get-DrainMagnitude([string]$id,[string]$card){
-    $data=@(Invoke-Deck $id "$cell.model n1 nmos ($card)`n.op")
+function Get-DrainMagnitude([string]$id,[string]$card,[string]$fixture=$cell){
+    $data=@(Invoke-Deck $id "$fixture.model n1 nmos ($card)`n.op")
     $drain=@($data|Where-Object signal -eq 'i(Vd)')
     Assert-Condition ($drain.Count -eq 1 -and [double]$drain[0].value -lt 0) "missing drain $id"
     -[double]$drain[0].value
@@ -160,8 +160,8 @@ foreach($level in 49,54){
     Assert-Condition ($noNarrow -gt $base -and $noPocket -gt $base) "geometry $level"
     Invoke-Deck "negativeDensity$level" "$cell.model n1 nmos ($card $doping=-1)`n.op" $true
 }
-# Match the material and mobility parameters, disable threshold rolloff and
-# compare the two length laws in isolation. At zero ETA0 they must coincide.
+# Compare the relative barrier response. The families now have distinct
+# output conductances even at zero ETA0. DSUB alone must then have no effect.
 $matched='vth0=0.4 phi=0.8 k1=0.53 k2=0 dvt0=0 ua=1n ub=1e-19 rdsw=200 etab=0'
 $third="level=49 tox=4n $matched"
 $fourth="level=54 toxe=4n $matched"
@@ -169,9 +169,30 @@ $a3=Get-DrainMagnitude neutral3 "$third eta0=0"
 $a4=Get-DrainMagnitude neutral4 "$fourth eta0=0"
 $b3=Get-DrainMagnitude active3 "$third eta0=0.08"
 $b4=Get-DrainMagnitude active4 "$fourth eta0=0.08"
-Assert-Condition ([math]::Abs($a3-$a4) -lt 1e-14 -and $b3 -gt $b4 -and $b4 -gt $a4) 'family length laws'
+$zero3=Get-DrainMagnitude shortNeutral3 "$third eta0=0 dsub=0.42"
+$zero4=Get-DrainMagnitude shortNeutral4 "$fourth eta0=0 dsub=0.42"
+Assert-Condition ([math]::Abs($a3-$zero3) -lt 1e-14 -and [math]::Abs($a4-$zero4) -lt 1e-14) 'DSUB leaked into output'
+Assert-Condition ($b3/$a3 -gt $b4/$a4 -and $b4 -gt $a4) 'family length laws'
 Invoke-Deck wrongFamily "$cell.model n1 nmos (minv=0.1 level=49)`n.op" $true
 $profile="level=54 vth0=0.4 toxe=4n"
+# Level 54, long channel, zero body bias. Independent ngspice drain
+# currents and centered ±10 uV slopes from the diagnostic grid (cells 22,24).
+foreach($point in @(@('0.05',-1.778214947946501e-5,-3.1051149021406365e-4),@('1',-6.133137596826893e-5,-8.504894289778622e-6))){
+    $bias=$point[0]
+    $model="Vd d 0 $bias AC 1`nVg g 0 0.8`nM1 d g 0 0 n1 W=2u L=0.5u`n.model n1 nmos ($profile eta0=0.08 etab=-0.07)"
+    $op=@(Invoke-Deck "output-$bias" "$model`n.op"|Where-Object signal -eq 'i(Vd)')
+    $ac=@(Invoke-Deck "slope-$bias" "$model`n.ac lin 2 1 2")
+    Assert-Condition ($op.Count -eq 1 -and [math]::Abs([double]$op[0].value-$point[1]) -le (1e-9+1e-4*[math]::Abs($point[1]))) "output current $bias"
+    Assert-Condition ($ac.Count -eq 2 -and [math]::Abs([double]$ac[0].'i(Vd)_re'-$point[2]) -le 1e-4*[math]::Abs($point[2])) "output slope $bias"
+}
+$implicit=Get-DrainMagnitude inherited "$profile drout=0.48"
+$explicit=Get-DrainMagnitude explicit "$profile dsub=0.48 drout=0.48"
+$isolated=Get-DrainMagnitude isolated "$profile dsub=0.56 drout=0.48"
+$disabled=Get-DrainMagnitude disabled "$profile drout=0.48 dsub=0.56 pdiblc1=0 pdiblc2=0"
+Assert-Condition ([math]::Abs($implicit-$explicit) -lt 1e-14 -and $implicit -gt $isolated -and $isolated -gt $disabled) 'DROUT inheritance and output DIBL'
+foreach($bad in 'ados=-1','bdos=-1','drout=-1','pclm=0','lpclm=-1'){
+    Invoke-Deck ("output-"+$bad.Split('=')[0]) "$cell.model n1 nmos ($profile binunit=1 $bad)`n.op" $true
+}
 $weighted=Get-DrainMagnitude weighting "$profile minv=0.3"
 $plain=Get-DrainMagnitude plain $profile
 $offset=Get-DrainMagnitude lengthOffset "$profile voff=-0.08 voffl=3.6e-9"
@@ -202,9 +223,19 @@ foreach($level in 49,54){
     }
     Assert-Condition ([math]::Abs($measured.n200-$measured.p200) -lt 1e-12) "polarity symmetry $level"
     $bare="level=$level $oxide=4n vth0=0.4 rdsw=200"
-    $flat=Get-DrainMagnitude "flat$level" "$bare prwg=0"
-    $modulated=Get-DrainMagnitude "gateResistance$level" "$bare prwg=1"
+    # At 0.8 V the two families respond oppositely. Near threshold
+    # the output conductance terms can reverse this current sensitivity.
+    $strong=$cell.Replace('Vg g 0 0.5','Vg g 0 0.8')
+    $flat=Get-DrainMagnitude "flat$level" "$bare prwg=0" $strong
+    $modulated=Get-DrainMagnitude "gateResistance$level" "$bare prwg=1" $strong
     Assert-Condition (($level -eq 49 -and $modulated -lt $flat) -or ($level -eq 54 -and $modulated -gt $flat)) "PRWG direction $level"
+    if($level -eq 54){
+        $nearFlat=Get-DrainMagnitude nearFlat "$bare prwg=0"
+        $nearGate=Get-DrainMagnitude nearGate "$bare prwg=1"
+        # Compare signed changes to paired ngspice OPs, including the 4 pA effect.
+        Assert-Condition ([math]::Abs(($nearGate-$nearFlat)+4.3490083865e-12) -lt 5e-14) 'weak PRWG sensitivity'
+        Assert-Condition ([math]::Abs(($modulated-$flat)-3.8533950112e-7) -lt 1e-9) 'strong PRWG sensitivity'
+    }
 }
 foreach($bad in 'rdsmod=1','mobmod=2','wr=0.5','rdsw=-1','xj=0'){
     Invoke-Deck ("transport-"+$bad.Split('=')[0]) "$cell.model n1 nmos (level=54 $bad)`n.op" $true

@@ -1,7 +1,7 @@
 # ARCH-QUAL-006. Perturb one independent terminal at a time on isolated NMOS cells.
 # The DC central difference measures signed current entering the drain supply.
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspice,
-      [Parameter(Mandatory)][string]$Output,[switch]$Holdout,[switch]$LowField)
+      [Parameter(Mandatory)][string]$Output,[switch]$Holdout,[switch]$LowField,[switch]$Saturation)
 # Hold these distinct biases apart from the grid used to diagnose the models.
 $lengths=if($Holdout){'0.22u','0.35u'}else{'0.18u','0.5u'}
 $gates=if($Holdout){'0.5','0.7','0.9'}else{'0.4','0.6','0.8'}
@@ -17,6 +17,17 @@ if($LowField){
         resistance='ua=0 ub=0 uc=0 rdsw=200';both='rdsw=200'}
     $gates='0.8','0.9'
     $drains='0','0.0001','0.001','0.01','0.05','0.1'
+}
+if($Saturation){
+    if($Holdout -or $LowField){throw 'Run saturation controls on their own grid'}
+    # Hold threshold DIBL fixed when varying the output length dependence.
+    $profiles=[ordered]@{nominal='';noCentroid='ados=0';shape='ados=0.8 bdos=1.2'
+        noOutputDibl='pdiblc1=0 pdiblc2=0';shortOutput='drout=0.48 dsub=0.56'
+        lengthModulation='pclm=0.7'}
+    $lengths='0.2u','0.45u'
+    $gates='0.65','0.85'
+    $drains='0.15','0.45','0.75','1.05'
+    $bodies='-0.2','0'
 }
 foreach($p in $Engine,$Ngspice){if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw $p}}
 if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
@@ -46,7 +57,8 @@ function Read-Plot($file){
 }
 Push-Location -LiteralPath $Output
 try {
-    $results=foreach($level in 49,54){
+    $levels=if($Saturation){54}else{49,54}
+    $results=foreach($level in $levels){
         $oxide=if($level -eq 49){'tox'}else{'toxe'}
         foreach($terminal in 'g','d','b'){
             $id="L$level-$terminal"

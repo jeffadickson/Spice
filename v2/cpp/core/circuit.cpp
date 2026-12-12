@@ -762,6 +762,11 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(m.rdsw_ohm_um) || m.rdsw_ohm_um < 0.0 ||
                         !std::isfinite(m.rdswmin_ohm_um) || m.rdswmin_ohm_um < 0.0 ||
                         !std::isfinite(m.prwg_per_v) || !std::isfinite(m.prwb_per_sqrt_v) ||
+                        (m.level == 54 && (!std::isfinite(m.ados) || m.ados < 0.0 ||
+                            !std::isfinite(m.bdos) || m.bdos < 0.0 ||
+                            !std::isfinite(m.drout) || m.drout < 0.0 ||
+                            !std::isfinite(m.pdiblc1) || !std::isfinite(m.pdiblc2) ||
+                            !std::isfinite(m.pclm) || m.pclm <= 0.0)) ||
                         !std::isfinite(m.junction_depth_m) || m.junction_depth_m <= 0.0 ||
                         !std::isfinite(m.bulk_a0) || !std::isfinite(m.ags_per_v) || !std::isfinite(m.keta_per_v) ||
                         !std::isfinite(m.dvt0) || !std::isfinite(m.dvt1) || m.dvt1 < 0.0 ||
