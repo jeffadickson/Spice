@@ -105,4 +105,21 @@ foreach($key in 'igcmod','igbmod'){
     Invoke-Deck $key "Vg g 0 1`nVd d 0 1`nM1 d g 0 0 n1 w=10u l=1u`n.model n1 nmos (level=54 $key=1)`n.op" $true
     Assert-Condition ((Get-Content -LiteralPath "$Output/$key.err" -Raw) -match 'gate leakage') 'wrong model rejection'
 }
+# Challenge adaptive startup and restart with two consecutive linear ramps.
+$path=Join-Path $Output 'adaptive'
+[IO.File]::WriteAllText("$path.cir","Ramp pair`nV1 in 0 PWL(0 0 0.1 1 0.2 0)`nR1 in out 1`nC1 out 0 1`n.tran 0.1 0.2`n.end`n")
+& $Engine run "$path.cir" --adaptive --csv "$path.csv" --json "$path.json"
+Assert-Condition ($LASTEXITCODE -eq 0) 'adaptive ramp execution'
+$points=@(Import-Csv -LiteralPath "$path.csv")
+Assert-Condition ($points.Count -gt 4 -and [double]$points[-1].time_s -eq 0.2) 'missing adaptive window'
+$peak=0.0
+for($i=1;$i -lt $points.Count;$i++){
+    $lo=$points[$i-1];$hi=$points[$i]
+    $t=([double]$lo.time_s+[double]$hi.time_s)/2
+    $v=([double]$lo.'v(out)'+[double]$hi.'v(out)')/2
+    $exact=10*($t-1+[math]::Exp(-$t))
+    if($t -gt 0.1){$exact-=20*($t-1.1+[math]::Exp(0.1-$t))}
+    $peak=[math]::Max($peak,[math]::Abs($exact-$v))
+}
+Assert-Condition ($peak -lt 1e-4) "ramp interpolation $peak"
 "Passed $script:count assertions"

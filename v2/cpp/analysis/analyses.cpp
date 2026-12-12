@@ -515,6 +515,10 @@ Diagnostic run_transient(
     bool has_factor = false;
     double factored_alpha = 0.0;
 
+    // Linear source segments have known endpoints. Nonlinear devices can
+    // switch inside them, invalidating a smooth chord estimate across the event.
+    // Keep their existing multistep LTE policy until event localization is available.
+    const bool control_chords = opts.adaptive && !plan.has_nonlinear;
     double h_desired = std::min(opts.step_s, max_step);
     std::size_t bp_idx = 0;
     bool force_be_retry = false;
@@ -533,6 +537,12 @@ Diagnostic run_transient(
         const bool target_is_bp = (bp_idx < breakpoints.size() && next_bp < opts.stop_s - eps);
 
         double h = std::clamp(h_desired, min_step, max_step);
+        // No predictor exists on the first interval after startup or an edge.
+        // Reserve room to observe curvature before traversing the whole ramp.
+        if (control_chords && steps_since_restart == 0u) {
+            const double span = std::min({opts.step_s, max_step, target_t - t_prev});
+            h = std::min(h, std::max(min_step, span * opts.lte_reltol));
+        }
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
         if (t_prev + h >= target_t - eps) {
@@ -683,9 +693,20 @@ Diagnostic run_transient(
 
         /* Adaptive LTE acceptance test (ARCH-EQ-004). */
         double err_norm = 0.0;
-        if (opts.adaptive && can_estimate_lte) {
+        // With two accepted points, the quadratic divided difference estimates
+        // midpoint error for the straight segment exported between samples.
+        // Never extrapolate a slope across a known source breakpoint.
+        const bool have_slope = opts.adaptive && steps_since_restart > 0u;
+        const bool control_error = opts.adaptive && (can_estimate_lte || (control_chords && have_slope));
+        if (control_error) {
+            const double previous_h = t_prev - t_prev2;
             for (std::uint32_t i = 0; i < dim; ++i) {
-                const double lte_i = lte_scale * std::abs(x_curr[i] - x_pred[i]);
+                const double predictor_error = can_estimate_lte
+                    ? lte_scale * std::abs(x_curr[i] - x_pred[i]) : 0.0;
+                const double bend = (x_curr[i] - x_prev[i]) -
+                    (h / previous_h) * (x_prev[i] - x_prev2[i]);
+                const double midpoint_error = std::abs(bend) * (0.25 * h / (h + previous_h));
+                const double lte_i = control_chords ? std::max(predictor_error, midpoint_error) : predictor_error;
                 const double scale_i =
                     (i < plan.node_unknown_count ? opts.lte_abstol : opts.lte_current_abstol) +
                     opts.lte_reltol * std::max(std::abs(x_curr[i]), std::abs(x_prev[i]));
@@ -735,7 +756,10 @@ Diagnostic run_transient(
         res.max_step_used_s = std::max(res.max_step_used_s, h);
 
         /* Advance step-size proposal only on non-truncated steps so breakpoints don't collapse h. */
-        if (opts.adaptive && can_estimate_lte && !truncated_to_target) {
+        if (control_chords && !have_slope) {
+            // Limit the first extrapolation before a measured error is available.
+            h_desired = std::clamp(2.0 * h, min_step, max_step);
+        } else if (control_error && !truncated_to_target) {
             if (err_norm < 1.0e-12) {
                 h_desired = std::min(max_step, 2.0 * h);
             } else {

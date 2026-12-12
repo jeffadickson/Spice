@@ -203,7 +203,7 @@ STATEMENT: >>>
 Each enabled integration policy shall publish dimensional error scales, accepted and rejected steps, breakpoint handling and convergence diagnostics. A rejected trial shall leave accepted device and controller history unchanged.
 <<<
 COMMENT: >>>
-Inferred from the V2 engineering review. Verification: Compare step refinement with analytic ramps and damped RLC. Force a rejected nonlinear charge step, then compare retry with a clean replay. Check scaled residuals, energy and changes of units.
+Inferred from the V2 engineering review. Verification: Compare step refinement with analytic ramps and damped RLC. Force a rejected nonlinear charge step, then compare retry with a clean replay. Check scaled residuals, energy and changes of units. For adaptive linear waveform export, measure midpoint error on successive finite ramps, including the first interval after each edge. Separate sample integration error, interpolation error and reference error against the analytic solution.
 <<<
 RELATIONS:
 - TYPE: Parent
