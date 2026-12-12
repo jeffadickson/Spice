@@ -77,6 +77,18 @@ public sealed class M1PlatformTests
         Assert.Equal(["0", "in", "out"], compiled.Circuit!.Nodes);
         Assert.Equal(3, compiled.Circuit.Devices.Count);
 
+        using (var native = TryCreateNativeBackend())
+        {
+            if (native is not null)
+            {
+                var inventory = native.InspectModels(new SimulationRequestIr("rc_inventory",
+                    compiled.Circuit, AnalysisKind.OperatingPoint));
+                Assert.True(inventory.Elaborated, inventory.Diagnostic);
+                var elements = Assert.Single(inventory.Scenarios).Elements;
+                Assert.Equal(1e-6, elements.Single(e => e.Id == "C1").Effective["farads"].GetDouble(), 14);
+            }
+        }
+
         // JSON persistence round-trip
         var json = SchematicCompiler.SerializeJson(doc);
         var restored = SchematicCompiler.DeserializeJson(json);
@@ -242,6 +254,41 @@ public sealed class M1PlatformTests
         Assert.Equal(10.0 * 2.0 / 3.0, results[1].RealData!.SignalValues["v(out)"][0], precision: 9);
         Assert.Equal(8.0, results[2].RealData!.SignalValues["v(out)"][0], precision: 9);
         Assert.Equal(9.0, results[3].RealData!.SignalValues["v(out)"][0], precision: 9);
+    }
+
+    [Fact]
+    public void ModelInventoryResolvesBinsLossesAndRejectedCards()
+    {
+        using var backend = new NativeCppBackend(enableAudits: true);
+        const string deck = """
+            Inventory
+            V1 d 0 1
+            V2 g 0 0.8
+            .model n.0 nmos (level=54 version=4.8.2 lmax=0.4u vth0=0.45 lvth0=0.01 toxe=4n capmod=0 rbodymod=1)
+            .model n.1 nmos (level=54 lmin=0.4u vth0=0.6)
+            M1 d g 0 0 n l=0.2u w=2u sa=1u
+            M2 d g 0 0 n l=1u w=2u
+            .op
+            .end
+            """;
+        var report = backend.InspectModels(deck);
+        Assert.True(report.Elaborated, report.Diagnostic);
+        var scenario = Assert.Single(report.Scenarios);
+        Assert.Equal("n.0", report.Cards[scenario.Bindings[0].Card].Name);
+        Assert.Equal("n.1", report.Cards[scenario.Bindings[1].Card].Name);
+        Assert.Equal("sa=1u", Assert.Single(scenario.Bindings[0].IgnoredInstanceFields));
+        Assert.Contains(report.Cards[0].Parameters, p => p.Name == "rbodymod" && p.Disposition == "ignored");
+        Assert.Contains(report.Cards[0].Parameters, p => p.Name == "version" && p.Disposition == "metadata");
+        var first = scenario.Elements.Single(x => x.Id == "M1");
+        Assert.Equal(0.5, first.Effective["vth0_volts"].GetDouble(), 12);
+        Assert.Equal("capmod-0", first.AcTransientCharge);
+        Assert.Equal("approximation", scenario.Elements.Single(x => x.Id == "M2").AcTransientCharge);
+        var rejected = backend.InspectModels(deck.Replace("rbodymod=1", "igcmod=1"));
+        Assert.False(rejected.Elaborated);
+        Assert.Contains("gate leakage", rejected.Diagnostic);
+        Assert.Empty(rejected.Scenarios);
+        Assert.Throws<ArgumentException>(() => backend.InspectModels(deck + "\0.end"));
+        Assert.True(backend.InspectModels(deck).Elaborated);
     }
 
     private static NativeCppBackend? TryCreateNativeBackend()

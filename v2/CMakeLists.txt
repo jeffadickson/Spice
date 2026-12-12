@@ -195,6 +195,7 @@ target_link_libraries(spice_mixed
 
 # 9. Native canonical SPICE3f5 parser and hierarchical elaborator (depends only on spice_core).
 add_library(spice_parser STATIC
+    cpp/parser/model_inventory.cpp
     cpp/parser/spice_parser.cpp
 )
 target_include_directories(spice_parser PUBLIC

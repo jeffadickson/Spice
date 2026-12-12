@@ -7,7 +7,7 @@
 #include "core/circuit.hpp"
 #include "devices/linear_devices.hpp"
 #include "linalg/solver.hpp"
-#include "parser/spice_parser.hpp"
+#include "parser/model_inventory.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -417,6 +417,32 @@ spice_status_t spice_circuit_add_diode(
         return SPICE_STATUS_INTERNAL_ERROR;
     }
 }
+
+spice_status_t spice_model_inventory(
+    const spice_engine_t* engine, const char* netlist, const char* base_dir, char** out_json) {
+    if (!out_json) return SPICE_STATUS_INVALID_ARGUMENT;
+    *out_json = nullptr;
+    try {
+        if (!engine || !engine->valid()) return SPICE_STATUS_INVALID_HANDLE;
+        if (!netlist) return SPICE_STATUS_INVALID_ARGUMENT;
+        spice::parser::ParseOptions opts{};
+        opts.max_unknowns = engine->max_unknowns;
+        if (base_dir) opts.base_dir = base_dir;
+        std::string report;
+        const auto d = spice::parser::inspect_models(netlist, opts, report);
+        engine->last_error = d.message;
+        auto copy = std::make_unique<char[]>(report.size() + 1);
+        std::memcpy(copy.get(), report.c_str(), report.size() + 1);
+        *out_json = copy.release();
+        return map_status(d.code);
+    } catch (const std::bad_alloc&) {
+        return SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+void spice_model_inventory_destroy(char* json) { delete[] json; }
 
 spice_status_t spice_circuit_parse_spice(
     const spice_engine_t* engine,

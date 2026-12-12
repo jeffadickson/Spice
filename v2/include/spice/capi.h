@@ -203,6 +203,13 @@ SPICE_CAPI_EXPORT spice_status_t spice_circuit_parse_spice(
     const char* base_dir,
     spice_circuit_t** out_circuit);
 
+/* Inspect one elaboration without solving. On a parser diagnostic the status
+ * indicates failure and the JSON still describes the rejected input. Release
+ * every non-null returned UTF-8 string with spice_model_inventory_destroy. */
+SPICE_CAPI_EXPORT spice_status_t spice_model_inventory(
+    const spice_engine_t* engine, const char* netlist, const char* base_dir, char** out_json);
+SPICE_CAPI_EXPORT void spice_model_inventory_destroy(char* json);
+
 /* Analysis execution */
 SPICE_CAPI_EXPORT spice_status_t spice_run_op(
     const spice_engine_t* engine,

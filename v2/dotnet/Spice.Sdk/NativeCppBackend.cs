@@ -74,6 +74,12 @@ internal static partial class NativeCapi
     [LibraryImport(LibraryName, EntryPoint = "spice_circuit_parse_spice", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int CircuitParseSpice(nint engine, string spiceNetlist, string? baseDir, out nint circuit);
 
+    [LibraryImport(LibraryName, EntryPoint = "spice_model_inventory", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int InspectModels(NativeEngineHandle engine, string deck, string? baseDir, out nint report);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_model_inventory_destroy")]
+    internal static partial void FreeInventory(nint report);
+
     [LibraryImport(LibraryName, EntryPoint = "spice_circuit_destroy")]
     internal static partial void CircuitDestroy(nint circuit);
 
@@ -305,6 +311,29 @@ public sealed class NativeCppBackend : ISimulationBackend
             throw new InvalidOperationException($"spice_engine_capabilities failed with status {status}.");
         }
         return (caps.AbiMajor, caps.AbiMinor, caps.KluAvailable != 0, caps.OsdiAvailable != 0, caps.AuditsAvailable != 0);
+    }
+
+    /// <summary>Inspect the emitted circuit of a schematic or other canonical request without solving.</summary>
+    public ModelInventory InspectModels(SimulationRequestIr request, string? baseDir = null) =>
+        InspectModels(SpiceNetlistEmitter.EmitNetlist(request), baseDir);
+
+    /// <summary>Inspect a netlist. A rejected deck returns its first diagnostic and no effective instances.</summary>
+    public ModelInventory InspectModels(string netlist, string? baseDir = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(netlist);
+        if (netlist.Contains('\0') || baseDir?.Contains('\0') == true)
+            throw new ArgumentException("Embedded NUL would truncate the native input.");
+        int status = NativeCapi.InspectModels(_engine, netlist, baseDir, out var ptr);
+        if (ptr == 0) throw new InvalidOperationException($"Model inventory unavailable ({status}).");
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(ptr)!;
+            var report = System.Text.Json.JsonSerializer.Deserialize(json, InventoryJson.Default.ModelInventory);
+            if (report is null || report.Schema != "spice.models/1" || report.Elaborated != (status == 0))
+                throw new InvalidOperationException("Inconsistent native model inventory.");
+            return report;
+        }
+        finally { NativeCapi.FreeInventory(ptr); }
     }
 
     public string QueryLastError()

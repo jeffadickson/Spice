@@ -280,6 +280,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-002
 
 [REQUIREMENT]
+UID: ARCH-QUAL-014
+STATUS: Proposed
+TITLE: Inspect model bindings and distinguish parameter response
+STATEMENT: >>>
+The native model inventory shall report the selected model card per bound instance and scenario, elaborated scalar values, ignored instance fields and card parameter dispositions. Failed elaboration shall return a diagnostic without publishing scenario bindings. Inspection shall not require simulation or loading an external model. The published index shall distinguish acceptance, explicit omissions, metadata and value rejection from measured electrical response.
+<<<
+COMMENT: >>>
+Inferred from the model review. Trace cpp/parser/model_inventory.cpp through CLI inventory, spice_model_inventory and NativeCppBackend.InspectModels. Verify selection and failure paths in tests/Qualification.ps1 and M1PlatformTests.cs. Reproduce the catalog and sensitivity evidence using docs/model-inventory.md. Electrical response alone does not qualify a model.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

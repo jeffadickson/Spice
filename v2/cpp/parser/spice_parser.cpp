@@ -1,4 +1,4 @@
-#include "parser/spice_parser.hpp"
+#include "parser/model_inventory.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -810,6 +810,7 @@ struct XspiceModelParams {
 };
 
 struct ModelDef {
+    std::size_t audit_index{}; // Stable across copies and geometry bin selection.
     enum class Kind {
         Diode, Switch, CurrentSwitch, Mosfet, Vdmos, Bjt, Jfet, Igbt, Thyristor, Mesfet, Core, Osdi, Ltra, Cpl, Urc,
         Resistor, Capacitor, Inductor, Xspice
@@ -853,6 +854,7 @@ struct SubcktDef {
 };
 
 struct ElaboratorState {
+    ModelInventory* audit{nullptr};
     Circuit circuit;
     std::vector<AnalysisCommand> analyses;
     std::vector<MeasCommand> measurements;
@@ -1876,9 +1878,19 @@ Diagnostic parse_model_directive(
     const auto own_kv = tokenize_spice_line(param_body);
     kv_tokens.insert(kv_tokens.end(), own_kv.begin(), own_kv.end());
     state.model_raw_sources[model_name] = std::make_pair(type_low, kv_tokens);
+    const auto index = state.audit ? state.audit->cards.size() : 0u;
+    if (state.audit) {
+        state.audit->cards.push_back({state.audit->instances.size() - 1, line_no, model_name, type_low, kv_tokens, {}});
+    }
+    // Record the parser branch actually taken. Fallback name lists also
+    // contain active parameters, so membership alone is insufficient.
+    const auto ignored = [&](const std::string& key) {
+        if (state.audit) state.audit->cards[index].ignored.insert(key);
+    };
 
     if (type_low == "d" || type_low == "tunnel" || type_low == "tdiode") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Diode;
         def.diode_template.gmin_siemens = 0.0;
         if (type_low == "tunnel" || type_low == "tdiode") {
@@ -1942,7 +1954,7 @@ Diagnostic parse_model_directive(
                      k == "xom" || k == "xm" || k == "xp" || k == "tbreak" || k == "vpk" ||
                      k == "ipk" || k == "jsw" || k == "isw" || k == "fcs" || k == "ns" ||
                      k == "fcsw" || k == "vjsw" || k == "cjsw") {
-                /* Accepted canonical SPICE3f5/ngspice diode level/sidewall/temp/SOA parameter. */
+                ignored(k); /* Accepted canonical SPICE3f5/ngspice diode level/sidewall/temp/SOA parameter. */
             } else {
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported diode .MODEL parameter '" + k + "'");
             }
@@ -1953,6 +1965,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "sw" || type_low == "vswitch") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Switch;
         std::optional<double> von;
         std::optional<double> voff;
@@ -1994,6 +2007,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "csw" || type_low == "iswitch") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::CurrentSwitch;
         std::optional<double> ion;
         std::optional<double> ioff;
@@ -2035,6 +2049,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "vdmos") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Vdmos;
         for (const auto& kv : kv_tokens) {
             const std::string low_tok = to_lower(kv);
@@ -2091,7 +2106,7 @@ Diagnostic parse_model_directive(
                      k == "texp0" || k == "texp1" || k == "cthj" || k == "rthja" || k == "rthcs" || k == "rthsa" ||
                      k == "cthjc" || k == "cthca" || k == "thermal" || k == "tj_max" || k == "t_max" || k == "bv_max" ||
                      k == "nbv" || k == "vq" || k == "ibvl" || k == "nbvl") {
-                /* Canonical LTspice/ngspice VDMOS leakage/triode/thermal/rating metadata. */
+                ignored(k); /* Canonical LTspice/ngspice VDMOS leakage/triode/thermal/rating metadata. */
             }
             else {
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported VDMOS .MODEL parameter '" + k + "'");
@@ -2103,6 +2118,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "nmos" || type_low == "pmos") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Mosfet;
         def.mosfet_template.is_pmos = (type_low == "pmos");
         def.mosfet_template.vth0_volts = def.mosfet_template.is_pmos ? -0.7 : 0.7;
@@ -2149,7 +2165,7 @@ Diagnostic parse_model_directive(
             }
             const std::string k = to_lower(kv.substr(0, eq));
             if (k == "version" && is_bsim_foundry) {
-                /* Accept BSIM3/BSIM4 dotted version tags like version=3.3.0 or version=4.8.2. */
+                ignored(k); /* Accept BSIM3/BSIM4 dotted version tags like version=3.3.0 or version=4.8.2. */
                 continue;
             }
             double v = 0.0;
@@ -2397,7 +2413,7 @@ Diagnostic parse_model_directive(
             } else if (k == "version" || k == "vgs_max" || k == "vds_max" || k == "vgd_max" ||
                        k == "vgb_max" || k == "vbs_max" || k == "vbd_max" || k == "id_max" ||
                        k == "pd_max" || k == "rth0" || k == "cth0") {
-                /* Accept BSIM3/BSIM4 version metadata stamp and ngspice SOA/thermal rating metadata. */
+                ignored(k); /* Accept BSIM3/BSIM4 version metadata stamp and ngspice SOA/thermal rating metadata. */
             } else if (is_l123 && [&]() -> bool {
                 /* Standard SPICE3f5 Level 1/2/3 auxiliary vendor model parameters. */
                 static const std::unordered_set<std::string_view> kL123Params = {
@@ -2410,7 +2426,7 @@ Diagnostic parse_model_directive(
                 };
                 return kL123Params.find(k) != kL123Params.end();
             }()) {
-                /* Accepted canonical SPICE3f5 Level 1/2/3 parameter. */
+                ignored(k); /* Accepted canonical SPICE3f5 Level 1/2/3 parameter. */
             } else if (is_bsim_foundry && [&]() -> bool {
                 /* Canonical Berkeley BSIM3v3.3 & BSIM4.5/4.8 parameter set (used by SKY130 & GF180MCU). */
                 static const std::unordered_set<std::string_view> kBsimParams = {
@@ -2472,7 +2488,7 @@ Diagnostic parse_model_directive(
                 }
                 return false;
             }()) {
-                /* Accepted canonical BSIM3v3 / BSIM4.5 foundry parameter. */
+                ignored(k); /* Accepted canonical BSIM3v3 / BSIM4.5 foundry parameter. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -2519,6 +2535,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "npn" || type_low == "pnp") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Bjt;
         def.bjt_template.is_pnp = (type_low == "pnp");
         for (const auto& kv : kv_tokens) {
@@ -2554,7 +2571,7 @@ Diagnostic parse_model_directive(
             else if (k == "xtf") def.bjt_template.xtf = v;
             else if (k == "vtf") def.bjt_template.vtf_volts = v;
             else if (k == "itf") def.bjt_template.itf_amps = v;
-            else if (k == "ptf") { /* Excess phase at fT (deg); accepted canonical Gummel-Poon parameter. */ }
+            else if (k == "ptf") { ignored(k); } // Excess phase at fT.
             else if (k == "cjc") def.bjt_template.cjc_farads = v;
             else if (k == "vjc" || k == "pc") def.bjt_template.vjc_volts = v;
             else if (k == "mjc" || k == "mc") def.bjt_template.mjc = v;
@@ -2592,7 +2609,7 @@ Diagnostic parse_model_directive(
                      k == "tmjs1" || k == "tmjs2" || k == "tlev" || k == "tlevc" ||
                      k == "vceo" || k == "icrating" || k == "vbe_max" || k == "vbc_max" ||
                      k == "vce_max" || k == "ic_max" || k == "pd_max" || k == "rth0" || k == "cth0") {
-                /* Accepted canonical SPICE3f5/ngspice Gummel-Poon auxiliary/temp/SOA parameter. */
+                ignored(k); /* Accepted canonical SPICE3f5/ngspice Gummel-Poon auxiliary/temp/SOA parameter. */
             }
             else {
                 return line_err(
@@ -2606,6 +2623,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "njf" || type_low == "pjf") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Jfet;
         def.jfet_template.is_pjf = (type_low == "pjf");
         for (const auto& kv : kv_tokens) {
@@ -2636,7 +2654,7 @@ Diagnostic parse_model_directive(
                      k == "b" || k == "level" || k == "xti" || k == "eg" || k == "bex" ||
                      k == "vds_max" || k == "vgs_max" || k == "vgd_max" || k == "id_max" || k == "pd_max" ||
                      k == "rth0" || k == "cth0") {
-                /* Standard SPICE3f5 / PSpice discrete JFET auxiliary model parameters. */
+                ignored(k); /* Standard SPICE3f5 / PSpice discrete JFET auxiliary model parameters. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -2649,6 +2667,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "nigbt" || type_low == "pigbt" || type_low == "igbt") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Igbt;
         def.igbt_template.is_pigbt = (type_low == "pigbt");
         for (const auto& kv : kv_tokens) {
@@ -2686,6 +2705,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "scr" || type_low == "triac" || type_low == "thyristor") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Thyristor;
         def.thyristor_template.is_triac = (type_low == "triac");
         for (const auto& kv : kv_tokens) {
@@ -2722,6 +2742,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "urc") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Urc;
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
@@ -2749,6 +2770,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "nmf" || type_low == "pmf" || type_low == "mesfet") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Mesfet;
         def.mesfet_template.is_pmf = (type_low == "pmf");
         for (const auto& kv : kv_tokens) {
@@ -2789,7 +2811,7 @@ Diagnostic parse_model_directive(
                      k == "nd" || k == "nmax" || k == "gamma" || k == "eta" || k == "p" || k == "phib" ||
                      k == "zeta" || k == "theta" || k == "mc" || k == "du" || k == "teta0" || k == "teta1" ||
                      k == "tlambda" || k == "rgs" || k == "rgd" || k == "ri" || k == "rf") {
-                /* Accepted canonical SPICE3f5/ngspice MESFET/MESA model parameter. */
+                ignored(k); /* Accepted canonical SPICE3f5/ngspice MESFET/MESA model parameter. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -2802,6 +2824,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "core") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Core;
         bool has_ms = false;
         std::optional<double> bs, br, hc;
@@ -2850,6 +2873,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "osdi") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Osdi;
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
@@ -2885,6 +2909,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "ltra" || type_low == "txl") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Ltra;
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
@@ -2894,7 +2919,7 @@ Diagnostic parse_model_directive(
                     flag == "truncdontcut" || flag == "lininterp" || flag == "quadinterp" ||
                     flag == "mixedinterp" || flag == "nocontrol" || flag == "all" ||
                     flag == "step" || flag == "dontcut" || flag == "trycompact" || flag == "compact") {
-                    /* Accepted canonical SPICE3f5 LTRA control flag. */
+                    ignored(flag); /* Accepted canonical SPICE3f5 LTRA control flag. */
                     continue;
                 }
                 return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL " + type_tok);
@@ -2914,7 +2939,7 @@ Diagnostic parse_model_directive(
                        k == "nl" || k == "f" || k == "steplimit" || k == "nosteplimit" ||
                        k == "truncnr" || k == "truncdontcut" || k == "lininterp" ||
                        k == "quadinterp" || k == "mixedinterp" || k == "nocontrol") {
-                /* Accepted canonical SPICE3f5/ngspice LTRA step/truncation/interpolation parameter. */
+                ignored(k); /* Accepted canonical SPICE3f5/ngspice LTRA step/truncation/interpolation parameter. */
             } else {
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported LTRA/TXL .MODEL parameter '" + k + "'");
             }
@@ -2929,6 +2954,7 @@ Diagnostic parse_model_directive(
 
     if (type_low == "cpl") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Cpl;
         auto unpack_upper_tri = [&](const std::vector<double>& vals, std::vector<double>& out_mat, std::size_t& out_dim) -> bool {
             /* Solve N*(N+1)/2 == vals.size() for N in [1..16]. */
@@ -3023,6 +3049,7 @@ Diagnostic parse_model_directive(
     }
     if (type_low == "r" || type_low == "res" || type_low == "c" || type_low == "cap" || type_low == "l" || type_low == "ind") {
         ModelDef def{};
+        def.audit_index = index;
         if (type_low == "r" || type_low == "res") def.kind = ModelDef::Kind::Resistor;
         else if (type_low == "c" || type_low == "cap") def.kind = ModelDef::Kind::Capacitor;
         else def.kind = ModelDef::Kind::Inductor;
@@ -3054,7 +3081,7 @@ Diagnostic parse_model_directive(
                      k == "noise" || k == "noisy" || k == "ef" || k == "wf" || k == "lf" || k == "tce" ||
                      k == "bv_max" || k == "v_max" || k == "i_max" || k == "p_max" || k == "rth0" || k == "cth0" ||
                      k == "c0" || k == "c1" || k == "c2" || k == "l0" || k == "l1" || k == "l2") {
-                /* Accept standard SPICE3f5/ngspice/foundry passive .MODEL attributes. */
+                ignored(k); /* Accept standard SPICE3f5/ngspice/foundry passive .MODEL attributes. */
             } else {
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported passive .MODEL parameter '" + k + "'");
             }
@@ -3067,6 +3094,7 @@ Diagnostic parse_model_directive(
      * e.g. `.MODEL sg13_lv_nmos psp103 (TYPE=1 TOX=...)` after `.OSDI` or `.control pre_osdi`. */
     if (!state.registered_osdi_libs.empty()) {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Osdi;
         def.osdi_model_name = type_tok;
         def.osdi_library_path = state.registered_osdi_libs.back();
@@ -3099,6 +3127,7 @@ Diagnostic parse_model_directive(
         type_low == "d_xor" || type_low == "d_xnor" || type_low == "d_inverter" || type_low == "d_buffer" ||
         type_low == "adc_bridge" || type_low == "dac_bridge") {
         ModelDef def{};
+        def.audit_index = index;
         def.kind = ModelDef::Kind::Xspice;
         def.xspice_params.model_type = type_low;
         for (const auto& kv : kv_tokens) {
@@ -3126,7 +3155,7 @@ Diagnostic parse_model_directive(
             else if (k == "t_rise" || k == "rise_time") def.xspice_params.t_rise_s = std::max(0.0, v);
             else if (k == "t_fall" || k == "fall_time") def.xspice_params.t_fall_s = std::max(0.0, v);
             else if (k == "r_out" || k == "r_load" || k == "inertial_delay" || k == "in_offset" || k == "gain") {
-                /* Accepted optional XSPICE bridge/gate parameters. */
+                ignored(k); /* Accepted optional XSPICE bridge/gate parameters. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -3560,6 +3589,9 @@ Diagnostic elaborate_element_line(
     const std::string& raw_name = tokens[0];
     const char prefix = static_cast<char>(std::toupper(static_cast<unsigned char>(raw_name[0])));
     const std::string elem_id = ElaboratorState::scoped_id(raw_name, scope_prefix);
+    const auto record_model = [&](const ModelDef& model) {
+        if (state.audit) state.audit->bind(elem_id, model.audit_index);
+    };
 
     auto req_tokens = [&](std::size_t min_n, const char* kind) -> Diagnostic {
         if (tokens.size() < min_n) {
@@ -3684,6 +3716,7 @@ Diagnostic elaborate_element_line(
 
             const auto mit3 = state.models.find(to_lower(tokens[3]));
             if (mit3 != state.models.end() && mit3->second.kind == ModelDef::Kind::Resistor) {
+                record_model(mit3->second);
                 mp = mit3->second.passive_params;
                 has_model = true;
                 opt_idx = 4u;
@@ -3741,6 +3774,7 @@ Diagnostic elaborate_element_line(
                 if (opt_idx < tokens.size()) {
                     const auto mit4 = state.models.find(to_lower(tokens[opt_idx]));
                     if (mit4 != state.models.end() && mit4->second.kind == ModelDef::Kind::Resistor) {
+                        record_model(mit4->second);
                         mp = mit4->second.passive_params;
                         has_model = true;
                         ++opt_idx;
@@ -3879,6 +3913,7 @@ Diagnostic elaborate_element_line(
             bool has_f = false;
             const auto mit3 = state.models.find(to_lower(tokens[3]));
             if (mit3 != state.models.end() && mit3->second.kind == ModelDef::Kind::Capacitor) {
+                record_model(mit3->second);
                 mp = mit3->second.passive_params;
                 has_model = true;
                 opt_idx = 4u;
@@ -3911,6 +3946,7 @@ Diagnostic elaborate_element_line(
                 if (opt_idx < tokens.size()) {
                     const auto mit4 = state.models.find(to_lower(tokens[opt_idx]));
                     if (mit4 != state.models.end() && mit4->second.kind == ModelDef::Kind::Capacitor) {
+                        record_model(mit4->second);
                         mp = mit4->second.passive_params;
                         has_model = true;
                         ++opt_idx;
@@ -4054,6 +4090,7 @@ Diagnostic elaborate_element_line(
             const bool is_core_4 = (!is_core_3 && tokens.size() >= 5u && core_at_4 != state.models.end() &&
                                     core_at_4->second.kind == ModelDef::Kind::Core);
             if (is_core_3 || is_core_4) {
+                record_model(is_core_3 ? core_at_3->second : core_at_4->second);
                 core::SaturableCoreSpec spec = is_core_3 ? core_at_3->second.core_template
                                                          : core_at_4->second.core_template;
                 spec.id = elem_id;
@@ -4096,6 +4133,7 @@ Diagnostic elaborate_element_line(
             double h = 0.0;
             const auto mit3 = state.models.find(to_lower(tokens[3]));
             if (mit3 != state.models.end() && mit3->second.kind == ModelDef::Kind::Inductor) {
+                record_model(mit3->second);
                 mp = mit3->second.passive_params;
                 if (auto d = req_tokens(5u, "Inductor"); !d.ok()) return d;
                 if (auto d = eval_value(line.line_no, tokens[4], params, h); !d.ok()) return d;
@@ -4105,6 +4143,7 @@ Diagnostic elaborate_element_line(
                 if (opt_idx < tokens.size()) {
                     const auto mit4 = state.models.find(to_lower(tokens[opt_idx]));
                     if (mit4 != state.models.end() && mit4->second.kind == ModelDef::Kind::Inductor) {
+                        record_model(mit4->second);
                         mp = mit4->second.passive_params;
                         ++opt_idx;
                     }
@@ -4339,6 +4378,7 @@ Diagnostic elaborate_element_line(
             if (auto d = req_tokens(4u, "Diode"); !d.ok()) return d;
             const std::string mname = to_lower(tokens[3]);
             const auto mit = state.models.find(mname);
+            if (mit != state.models.end()) record_model(mit->second);
             if (mit == state.models.end()) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "unresolved diode .MODEL '" + tokens[3] + "'");
             }
@@ -4389,7 +4429,7 @@ Diagnostic elaborate_element_line(
                     if (k == "area") spec.area = v;
                     else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
                     else if (k == "temp" || k == "dtemp" || k == "ic" || k == "pj" || k == "l" || k == "w") {
-                        /* Accepted canonical SPICE3f5/ngspice diode instance option. */
+                        if (state.audit) state.audit->instances.back().at(elem_id).ignored.push_back(tokens[i]);
                     } else {
                         return line_err(line.line_no, StatusCode::InvalidArgument,
                                         "unsupported diode instance parameter '" + k + "'");
@@ -4629,6 +4669,7 @@ Diagnostic elaborate_element_line(
             if (auto d = req_tokens(6u, "Voltage-controlled switch"); !d.ok()) return d;
             const std::string mname = to_lower(tokens[5]);
             const auto mit = state.models.find(mname);
+            if (mit != state.models.end()) record_model(mit->second);
             if (mit == state.models.end() || mit->second.kind != ModelDef::Kind::Switch) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "unresolved switch .MODEL '" + tokens[5] + "'");
             }
@@ -4654,6 +4695,7 @@ Diagnostic elaborate_element_line(
             if (auto d = req_tokens(5u, "Current-controlled switch"); !d.ok()) return d;
             const std::string mname = to_lower(tokens[4]);
             const auto mit = state.models.find(mname);
+            if (mit != state.models.end()) record_model(mit->second);
             if (mit == state.models.end() || mit->second.kind != ModelDef::Kind::CurrentSwitch) {
                 return line_err(line.line_no, StatusCode::InvalidArgument,
                                 "unresolved current switch .MODEL '" + tokens[4] + "'");
@@ -4745,6 +4787,7 @@ Diagnostic elaborate_element_line(
             }
 
             const ModelDef* mdef = state.resolve_model(mname, inst_l_m, inst_w_m);
+            if (mdef) record_model(*mdef);
             if (mdef == nullptr) {
                 return line_err(line.line_no, StatusCode::InvalidArgument,
                                 "unresolved MOSFET/VDMOS .MODEL '" + tokens[model_idx] + "'");
@@ -4793,7 +4836,7 @@ Diagnostic elaborate_element_line(
                         if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                         if (k == "m" || k == "area" || k == "mult" || k == "mfactor") spec.m_mult *= v;
                         else if (k == "temp" || k == "dtemp" || k == "ic") {
-                            /* Accepted canonical ngspice/LTspice VDMOS instance option. */
+                            if (state.audit) state.audit->instances.back().at(elem_id).ignored.push_back(tokens[i]);
                         } else {
                             return line_err(line.line_no, StatusCode::InvalidArgument,
                                             "unsupported VDMOS instance parameter '" + k + "'");
@@ -4866,13 +4909,14 @@ Diagnostic elaborate_element_line(
                     /* In BSIM4 (ngspice / SKY130 / GF180MCU), W is total width across nf fingers;
                      * keep W total for BSIM4/BSIM3 (LEVEL 49/54) and multiply m_mult on LEVEL 1. */
                     if (spec.level == 1 && v > 0.0) spec.m_mult *= v;
+                    else if (state.audit) state.audit->instances.back().at(elem_id).ignored.push_back(tokens[i]);
                 } else if (k == "delvto") delvto = v;
                 else if (k == "mulu0" && v > 0.0) mulu0 = v;
                 else if (k == "pd" || k == "ps" || k == "nrd" || k == "nrs" ||
                          k == "sa" || k == "sb" || k == "sd" || k == "sca" || k == "scb" || k == "scc" ||
                          k == "ngcon" || k == "temp" || k == "dtemp" || k == "geomod" || k == "rgeomod" ||
                          k == "rbodymod" || k == "rgatemod" || k == "trnqsmod" || k == "acnqsmod" || k == "ic") {
-                    /* Accept standard foundry BSIM3/BSIM4 layout & STI/well-proximity instance attributes. */
+                    if (state.audit) state.audit->instances.back().at(elem_id).ignored.push_back(tokens[i]);
                 } else {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported MOSFET instance parameter '" + k + "'");
                 }
@@ -4951,6 +4995,7 @@ Diagnostic elaborate_element_line(
                 inst_params.emplace_back(k, v);
             }
             const ModelDef* mdef = state.resolve_model(mname, eff_l_m, eff_w_m);
+            if (mdef) record_model(*mdef);
             if (mdef == nullptr || mdef->kind != ModelDef::Kind::Osdi) {
                 return line_err(line.line_no, StatusCode::InvalidArgument,
                                 "unresolved OSDI .MODEL '" + tokens[split - 1u] + "' for N element");
@@ -4978,6 +5023,7 @@ Diagnostic elaborate_element_line(
             }
             const std::string mname = to_lower(tokens[model_idx]);
             const auto mit = state.models.find(mname);
+            if (mit != state.models.end()) record_model(mit->second);
             if (mit == state.models.end()) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "unresolved BJT .MODEL '" + tokens[model_idx] + "'");
             }
@@ -5091,6 +5137,7 @@ Diagnostic elaborate_element_line(
             if (auto d = req_tokens(5u, "JFET"); !d.ok()) return d;
             const std::string mname = to_lower(tokens[4]);
             const auto mit = state.models.find(mname);
+            if (mit != state.models.end()) record_model(mit->second);
             if (mit == state.models.end()) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "unresolved JFET .MODEL '" + tokens[4] + "'");
             }
@@ -5138,6 +5185,7 @@ Diagnostic elaborate_element_line(
             if (auto d = req_tokens(5u, "MESFET/IGBT/SCR/TRIAC"); !d.ok()) return d;
             const std::string mname = to_lower(tokens[4]);
             const auto mit = state.models.find(mname);
+            if (mit != state.models.end()) record_model(mit->second);
             if (mit == state.models.end()) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "unresolved MESFET/IGBT/SCR/TRIAC .MODEL '" + tokens[4] + "'");
             }
@@ -5238,7 +5286,7 @@ Diagnostic elaborate_element_line(
                     if (k == "area") spec.area = v;
                     else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
                     else if (k == "l" || k == "w" || k == "temp" || k == "dtemp" || k == "ts" || k == "ic") {
-                        /* Accepted canonical SPICE3f5/ngspice MESFET geometry/temperature/IC instance parameter. */
+                        if (state.audit) state.audit->instances.back().at(elem_id).ignored.push_back(tokens[i]);
                     }
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported MESFET instance parameter '" + k + "'");
                 }
@@ -5273,6 +5321,7 @@ Diagnostic elaborate_element_line(
             /* 1. Check OSDI .MODEL first. */
             if (const auto mit = state.models.find(target_name);
                 mit != state.models.end() && mit->second.kind == ModelDef::Kind::Osdi) {
+                record_model(mit->second);
                 core::OsdiInstanceSpec inst{};
                 inst.id = elem_id;
                 inst.library_path = mit->second.osdi_library_path;
@@ -5385,6 +5434,7 @@ Diagnostic elaborate_element_line(
             if (mit == state.models.end() || mit->second.kind != ModelDef::Kind::Ltra) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "model '" + tokens[5] + "' is not an LTRA/TXL model");
             }
+            record_model(mit->second);
             LtraModelParams lp = mit->second.ltra_params;
             for (std::size_t i = 6u; i < tokens.size(); ++i) {
                 const std::size_t eq = tokens[i].find('=');
@@ -5520,6 +5570,7 @@ Diagnostic elaborate_element_line(
             }
 
             const auto mit = state.models.find(to_lower(tokens[cpl_model_idx]));
+            record_model(mit->second);
             CplModelParams cp = mit->second.cpl_params;
             bool nsegs_explicit = cp.nsegs_explicit;
             for (std::size_t i = cpl_model_idx + 1u; i < tokens.size(); ++i) {
@@ -5662,6 +5713,7 @@ Diagnostic elaborate_element_line(
                 return line_err(line.line_no, StatusCode::InvalidArgument,
                                 "unresolved or non-URC .MODEL '" + tokens[4] + "'");
             }
+            record_model(mit->second);
             const UrcModelParams up = mit->second.urc_params;
             double len = 0.0;
             bool has_len = false;
@@ -5725,6 +5777,7 @@ Diagnostic elaborate_element_line(
             if (auto d = req_tokens(4u, "XSPICE A-device"); !d.ok()) return d;
             const std::string mname = to_lower(tokens.back());
             const auto mit = state.models.find(mname);
+            if (mit != state.models.end()) record_model(mit->second);
             if (mit == state.models.end() || mit->second.kind != ModelDef::Kind::Xspice) {
                 return line_err(
                     line.line_no, StatusCode::Unsupported,
@@ -7894,6 +7947,11 @@ Diagnostic parse_spice_deck(
     const std::string& netlist_text,
     ParsedDeck& out_deck,
     const ParseOptions& opts) {
+    return elaborate_with_inventory(netlist_text, out_deck, opts, nullptr);
+}
+
+Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck& out_deck,
+                                    const ParseOptions& opts, ModelInventory* audit) {
     const Dialect detected = (opts.dialect == Dialect::Spectre ||
                               (opts.dialect == Dialect::Auto && looks_like_spectre(netlist_text)))
                                  ? Dialect::Spectre
@@ -7951,6 +8009,8 @@ Diagnostic parse_spice_deck(
                              const ParseOptions& local_opts,
                              ElaboratorState& state) -> Diagnostic {
         state.parse_opts = local_opts;
+        state.audit = audit;
+        if (audit) audit->instances.emplace_back();
         for (const auto& [k, v] : local_opts.param_overrides) {
             state.global_params[to_lower(k)] = v;
         }

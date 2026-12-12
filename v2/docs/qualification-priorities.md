@@ -11,10 +11,11 @@ The native BSIM parser accepts a broad set of foundry fields in
 branch. The kBsimParams fallback table contains 435 distinct literal names
 (counting lowercase alphanumerics and underscores). Some are bound before
 the fallback. This inventory size gives no count of implemented parameters.
-A successful parse can therefore overstate the physics. The next
-deliverable should be a per-instance report listing requested parameters,
-effective values after binning and defaults, provider revision, supported
-analyses, approximations and rejected fields. Fail on unimplemented effects
+A successful parse can therefore overstate the physics. The [model inventory](model-inventory.md)
+now exposes card dispositions, instance bindings, native scalar values
+and reduced BSIM charge modes. Remaining work includes provider revisions,
+complete analysis support by parameter and independent validation of effects.
+Fail on unimplemented effects
 unless a named approximation is selected. Exercise the same policy through
 the CLI, C ABI, SDK and schematic. Include a sensitivity test for each
 physical parameter in a region where it should affect the result.

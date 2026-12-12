@@ -25,6 +25,24 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-006. Probe the public report before any numerical comparison.
+$inventory=Join-Path $Output 'inventory'
+$deck="Inventory`nV1 d 0 1`nV2 g 0 0.8`n.model n.0 nmos (level=54 version=4.8.2 lmax=0.4u vth0=0.45 lvth0=0.01 toxe=4n capmod=0 rbodymod=1)`n.model n.1 nmos (level=54 lmin=0.4u vth0=0.6)`nM1 d g 0 0 n l=0.2u w=2u sa=1u`nM2 d g 0 0 n l=1u w=2u`n.op`n.end"
+[IO.File]::WriteAllText("$inventory.cir",$deck)
+& $Engine inventory "$inventory.cir" --json "$inventory.json"
+Assert-Condition ($LASTEXITCODE -eq 0) 'model inventory'
+$report=Get-Content -LiteralPath "$inventory.json" -Raw|ConvertFrom-Json
+$sc=$report.scenarios[0]
+Assert-Condition ($report.elaborated -and $report.cards.Count -eq 2 -and $sc.bindings.Count -eq 2 -and
+    $sc.bindings[0].card -eq 0 -and $sc.bindings[1].card -eq 1 -and $sc.bindings[0].ignored_instance_fields[0] -eq 'sa=1u') 'model bindings'
+Assert-Condition ($report.cards[0].parameters[-1].disposition -eq 'ignored' -and
+    $report.cards[0].parameters[3].disposition -eq 'parsed' -and
+    $sc.elements[2].effective.vth0_volts -eq 0.5 -and $sc.elements[3].effective.vth0_volts -eq 0.6) 'BSIM fallback shadowing or bin error'
+[IO.File]::WriteAllText("$inventory-reject.cir",$deck.Replace('rbodymod=1','igcmod=1'))
+& $Engine inventory "$inventory-reject.cir" --json "$inventory-reject.json"
+Assert-Condition ($LASTEXITCODE -eq 3) 'invalid model must fail inspection'
+$rejected=Get-Content -LiteralPath "$inventory-reject.json" -Raw|ConvertFrom-Json
+Assert-Condition (!$rejected.elaborated -and $rejected.scenarios.Count -eq 0 -and $rejected.diagnostic -match 'gate leakage') 'failed inventory leaked a circuit'
 $ref=Join-Path $Output 'ref.csv'
 $test=Join-Path $Output 'candidate.csv'
 [IO.File]::WriteAllText($ref,"time,v(out)`n0,1`n1,2`n2,1")

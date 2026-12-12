@@ -7,7 +7,7 @@
 #include "devices/expr_vm.hpp"
 #include "devices/linear_devices.hpp"
 #include "linalg/solver.hpp"
-#include "parser/spice_parser.hpp"
+#include "parser/model_inventory.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -139,6 +139,7 @@ void print_usage() {
         << "  spice_v2_cli capabilities\n"
         << "  spice_v2_cli health\n"
         << "  spice_v2_cli models\n"
+        << "  spice_v2_cli inventory <deck.cir> [--dialect name] [--json report.json]\n"
         << "  spice_v2_cli compare <a.csv> <b.csv> [--rtol 1e-3] [--atol 1e-6]\n"
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
@@ -292,7 +293,7 @@ int main(int argc, char** argv) {
         return kExitOk;
     }
 
-    if (cmd != "check" && cmd != "run") {
+    if (cmd != "check" && cmd != "run" && cmd != "inventory") {
         std::cerr << "error: unknown subcommand '" << cmd << "'\n";
         print_usage();
         return kExitUsage;
@@ -320,6 +321,10 @@ int main(int argc, char** argv) {
 
     for (int i = 3; i < argc; ++i) {
         const std::string arg = argv[i];
+        if (cmd == "inventory" && arg != "--json" && arg != "--dialect") {
+            std::cerr << "error: inventory accepts only --json and --dialect\n";
+            return kExitUsage;
+        }
         if (arg == "--no-audit") {
             enable_audits = false;
         } else if (arg == "--adaptive") {
@@ -373,6 +378,17 @@ int main(int argc, char** argv) {
     spice::parser::ParseOptions parse_opts{};
     parse_opts.base_dir = std::filesystem::path(deck_path).parent_path().string();
     parse_opts.dialect = dialect;
+    if (cmd == "inventory") {
+        std::string report;
+        const auto d = spice::parser::inspect_models(text, parse_opts, report);
+        if (json_out_path.empty()) {
+            std::cout << report << '\n';
+        } else {
+            std::ofstream file(json_out_path);
+            if (!(file << report << '\n').flush()) return kExitParseOrValidate;
+        }
+        return d.ok() ? kExitOk : kExitParseOrValidate;
+    }
 
     spice::parser::ParsedDeck deck;
     if (const auto d = spice::parser::parse_spice_deck(text, deck, parse_opts); !d.ok()) {
