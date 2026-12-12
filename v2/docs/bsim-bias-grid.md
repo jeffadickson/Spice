@@ -361,6 +361,53 @@ ngspice center currents and ±10 µV slopes from body-coupling/body.cir.
 * StrictDoc parsed six documents with 86 unique IDs and 107 resolved
   references. The requirement remains open.
 
+## Level 49 transport and zero-drain checks after 8208826
+
+Level 49 now uses bias-dependent depletion and coupling, separate threshold
+and output length laws, and the parallel combination of channel-length and
+drain-barrier Early voltages in series with the saturation contribution.
+The equations follow the nominal silicon cases in the linked b3ld.c and
+b3temp.c. The forward-body branch differs from level 54. Nominal VBM,
+zero PVAG and no substrate-current feedback remain assumptions.
+
+| Level 49 current observations | Passes before → after | Mean absolute error before → after |
+|---|---:|---:|
+| Diagnostic | 4 → 24 of 24 | 616.17 → 0.289 nA |
+| Holdout | 0 → 24 of 24 | 563.59 → 0.228 nA |
+| Nonzero nominal low field | 18 → 40 of 40 | 41.05 → 0.113 nA |
+
+All 144 original level 49 slope errors fell against the reference. On the
+nonzero low-field subset two current errors increased within tolerance.
+The earlier weak PRWG discrepancy now gives +2.042 nA in both engines.
+Level 54 retained all 48 original and all 192 saturation control passes.
+
+Run `./scripts/Measure-Origin.ps1 -Engine $env:SPICE_CLI -Ngspice $env:NGSPICE_EXE -Grid $lowFieldDirectory`
+on a fresh completed low-field grid. The direct 1 Hz AC check uses 1 pS
+plus 1e-4 relative against ngspice. Internal consistency still uses 1 pS
+plus 1e-6 relative. At drain reversal a centered secant crosses branches
+with different curvature. Use independent three-point derivatives on
+[−10, −5, 0] and [0, 5, 10] µV. Both must match the same AC value.
+All 40 level 54 and 40 level 49 cases passed both sides and direct AC.
+The original 38 and 37 coarse misses remain visible in derivatives.csv.
+A truncated grid was rejected. No tolerance was relaxed.
+
+With `-BodyZero` the script separately diagnoses the zero-body boundary
+on diagnostic and low-field grids. For level 49 all 112 affected AC
+values agree with ngspice and the reverse-body derivative. The forward
+derivative differs because the forward branch uses terminal Vbs while
+the reverse branch uses limited Vbs. These 112 centered checks remain
+open. This is distinct from zero drain. No original corpus credit follows.
+
+Release SHA-256 09C3FF4552CAFFF7BD095A387CEAFFE83F569494D48EBC6E0130428AD2282E1D.
+Evidence under the same root includes b3-final, b3-hold-final, b3-low,
+b3-controls, b3-check, b3-etab and low-field/b3-first.log. CTest passed
+19/19 with 296 assertions and the 4,500 seeded malformed cases.
+A targeted change doubling the constant in the parallel Early denominator
+failed threshold equivalence. LLVM CLI coverage in native-clang-b3
+was 3,032/11,129 lines and 1,280/9,470 branches on the same three units.
+PowerShell was uninstrumented. StrictDoc parsed six documents, 86 IDs
+and 107 resolved references.
+
 ## Adaptive RC
 
 The 1 kΩ circuit in tests/m2b_parser_lte_cli_tests.cpp uses a linear 0–1 V

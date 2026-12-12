@@ -105,7 +105,7 @@ foreach($key in 'igcmod','igbmod'){
     Invoke-Deck $key "Vg g 0 1`nVd d 0 1`nM1 d g 0 0 n1 w=10u l=1u`n.model n1 nmos (level=54 $key=1)`n.op" $true
     Assert-Condition ((Get-Content -LiteralPath "$Output/$key.err" -Raw) -match 'gate leakage') 'wrong model rejection'
 }
-# ETAB vanishes at zero body bias. The level 54 channel uses a smooth
+# ETAB vanishes at zero body bias. Both BSIM channels use a smooth
 # effective body potential, so a raw terminal voltage shift is only approximate.
 foreach($level in 49,54){
     $mos="Vd d 0 1`nVg g 0 0.8`nVb b 0 -0.2 AC 1`nM1 d g 0 b n1 W=2u L=0.18u`n"
@@ -124,9 +124,9 @@ foreach($level in 49,54){
     }
     $equiv=Invoke-Deck "shift$level" "$mos$model eta0=0.094 etab=0)`n.op"
     $drain=@($equiv|Where-Object signal -eq 'i(Vd)')
-    # ngspice 47+ OP pair at Vbs=-0.2 V. With raw Vbs (49), ETA0=0.094
-    # is equivalent. With limited Vbs (54), the signed difference is -491 pA.
-    $expectedDelta=if($level -eq 54){-4.9134261903e-10}else{0.0}
+    # ngspice 47+ paired OPs at Vbs=-0.2 V include the family-specific
+    # difference between ETAB and a shift computed from the raw bias.
+    $expectedDelta=if($level -eq 54){-4.9134261903e-10}else{-4.743543206e-10}
     Assert-Condition ($drain.Count -eq 1 -and [math]::Abs([double]$drain[0].value-[double]$on[1].'i(Vd)'- $expectedDelta) -lt 1e-12) 'threshold equivalence'
     # The AC derivative must include body dependence even at a single DC bias.
     $biased="$mos$model eta0=0.08 etab=-0.07)"
@@ -183,14 +183,12 @@ foreach($level in 49,54){
     $short=Get-DrainMagnitude "short$level" "$card dsub=0.42"
     Assert-Condition ([math]::Abs($base-$si) -lt 1e-14 -and $short -gt $base) "DIBL and units $level"
     # DVT1 controls both threshold rolloff and the coupling capacitance.
-    # ngspice gives a 3.9631 nA difference with only DVT0 disabled.
     $isolatedCard="$card dvt0=0"
-    if($level -eq 54){
-        $coupled=Get-DrainMagnitude rollCoupled $isolatedCard
-        $coupledAlt=Get-DrainMagnitude rollCoupledAlt "$isolatedCard dvt1=0.2"
-        Assert-Condition ([math]::Abs(($coupledAlt-$coupled)-3.9631029707278e-9) -lt 1e-12) 'DVT1 coupling'
-        $isolatedCard+=' cdsc=0'
-    }
+    $coupled=Get-DrainMagnitude "rollCoupled$level" $isolatedCard
+    $coupledAlt=Get-DrainMagnitude "rollCoupledAlt$level" "$isolatedCard dvt1=0.2"
+    $delta=if($level -eq 54){3.9631029707278e-9}else{3.6713664131e-9}
+    Assert-Condition ([math]::Abs(($coupledAlt-$coupled)-$delta) -lt 1e-12) "DVT1 coupling $level"
+    $isolatedCard+=' cdsc=0'
     $noRoll=Get-DrainMagnitude "rollOff$level" $isolatedCard
     $noRollAlt=Get-DrainMagnitude "rollOffAlt$level" "$isolatedCard dvt1=0.2"
     $noNarrow=Get-DrainMagnitude "wide$level" "$card k3=0"
@@ -214,6 +212,15 @@ $zero4=Get-DrainMagnitude shortNeutral4 "$fourth eta0=0 dsub=0.42"
 Assert-Condition ([math]::Abs($a3-$zero3) -lt 1e-14 -and [math]::Abs($a4-$zero4) -lt 1e-14) 'DSUB leaked into output'
 Assert-Condition ($b3/$a3 -gt $b4/$a4 -and $b4 -gt $a4) 'family length laws'
 Invoke-Deck wrongFamily "$cell.model n1 nmos (minv=0.1 level=49)`n.op" $true
+# Independent BSIM3 grid cells 9 and 11 span the linear and saturated regions.
+foreach($point in @(@('0.05',-3.120552719257579e-5,-5.233086245750012e-4),@('1',-1.272040706223444e-4,-6.15727411101114e-5))){
+    $bias=$point[0]
+    $model="Vd d 0 $bias AC 1`nVg g 0 0.8`nVb b 0 -0.4`nM1 d g 0 b n1 W=2u L=0.18u`n.model n1 nmos (level=49 tox=4n vth0=0.4 eta0=0.08 etab=-0.07)"
+    $op=@(Invoke-Deck "b3-output-$bias" "$model`n.op"|Where-Object signal -eq 'i(Vd)')
+    $ac=@(Invoke-Deck "b3-slope-$bias" "$model`n.ac lin 2 1 2")
+    Assert-Condition ($op.Count -eq 1 -and [math]::Abs([double]$op[0].value-$point[1]) -le (1e-9+1e-4*[math]::Abs($point[1]))) "BSIM3 current $bias"
+    Assert-Condition ($ac.Count -eq 2 -and [math]::Abs([double]$ac[0].'i(Vd)_re'-$point[2]) -le 1e-4*[math]::Abs($point[2])) "BSIM3 slope $bias"
+}
 $profile="level=54 vth0=0.4 toxe=4n"
 # Level 54, long channel, zero body bias. Independent ngspice drain
 # currents and centered ±10 uV slopes from the diagnostic grid (cells 22,24).

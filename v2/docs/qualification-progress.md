@@ -2,9 +2,9 @@
 
 See the [later bias-grid and adaptive refinement results](bsim-bias-grid.md)
 for the revised BSIM profiles, RC scaling and measured body-bias discrepancies.
-The level 54 study now covers inversion centroid, saturation and body effects.
-All 96 reverse-body currents on the independent control sweep passed. Zero-drain
-derivative differences and the separate level 49 discrepancies remain open.
+Both profiles pass the original 96 current checks and 80 zero-drain conductance
+checks with one-sided refinement. Level 49 has a separate derivative discontinuity
+at zero body bias. See the bias-grid record for the exact scope.
 
 Windows x64, Core i5-10505. Base e8340148198d54a64c197354fc4c18314fb821c9.
 Changes through cb765c5. The eleven ARCH-QUAL requirements remain Proposed.

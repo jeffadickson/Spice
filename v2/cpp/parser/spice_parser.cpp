@@ -2191,19 +2191,19 @@ Diagnostic parse_model_directive(
             } else if (is_bsim_foundry && k == "dsub") {
                 explicit_dsub = true;
                 def.mosfet_template.dsub = v;
-            } else if (prescan_level == 54 && k == "drout") {
+            } else if (is_bsim_foundry && k == "drout") {
                 def.mosfet_template.drout = v;
-            } else if (prescan_level == 54 && (k == "pdiblc1" || k == "pdibl1")) {
+            } else if (is_bsim_foundry && (k == "pdiblc1" || k == "pdibl1")) {
                 def.mosfet_template.pdiblc1 = v;
-            } else if (prescan_level == 54 && (k == "pdiblc2" || k == "pdibl2")) {
+            } else if (is_bsim_foundry && (k == "pdiblc2" || k == "pdibl2")) {
                 def.mosfet_template.pdiblc2 = v;
-            } else if (prescan_level == 54 && k == "cit") {
+            } else if (is_bsim_foundry && k == "cit") {
                 def.mosfet_template.cit_f_m2 = v;
-            } else if (prescan_level == 54 && k == "cdsc") {
+            } else if (is_bsim_foundry && k == "cdsc") {
                 def.mosfet_template.cdsc_f_m2 = v;
-            } else if (prescan_level == 54 && k == "cdscb") {
+            } else if (is_bsim_foundry && k == "cdscb") {
                 def.mosfet_template.cdscb_f_m2_v = v;
-            } else if (prescan_level == 54 && k == "cdscd") {
+            } else if (is_bsim_foundry && k == "cdscd") {
                 def.mosfet_template.cdscd_f_m2_v = v;
             } else if (prescan_level == 54 && k == "ados") {
                 def.mosfet_template.ados = v;
@@ -2461,7 +2461,7 @@ Diagnostic parse_model_directive(
             }
         }
         // DSUB inherits DROUT only when omitted, regardless of card order.
-        if (prescan_level == 54 && !explicit_dsub)
+        if (is_bsim_foundry && !explicit_dsub)
             def.mosfet_template.dsub = def.mosfet_template.drout;
         if (is_bsim_foundry && !explicit_phi) {
             // Nominal silicon at 300.15 K, independent of the swept device temperature.
@@ -4885,7 +4885,6 @@ Diagnostic elaborate_element_line(
                     spec.vsat_m_per_s = std::max(1.0e3, spec.vsat_m_per_s + bin_add(bd.l_vsat, bd.w_vsat, bd.p_vsat));
                     spec.rdsw_ohm_um += bin_add(bd.l_rdsw, bd.w_rdsw, bd.p_rdsw);
                     spec.pclm += bin_add(bd.l_pclm, bd.w_pclm, bd.p_pclm);
-                    if (spec.level != 54) spec.pclm = std::max(0.01, spec.pclm);
                     spec.eta0 += bin_add(bd.l_eta0, bd.w_eta0, bd.p_eta0);
                     spec.etab_per_v += bin_add(bd.l_etab, bd.w_etab, bd.p_etab);
                     spec.voff_volts += bin_add(bd.l_voff, bd.w_voff, bd.p_voff);

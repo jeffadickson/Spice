@@ -379,9 +379,20 @@ public:
                         (std::sqrt(1.0 + spec_.pocket_m / length) - 1.0);
             // Nominal silicon homojunction with source/drain density 1e20 cm^-3.
             built_in_v_ = kBoltzmannQ * 300.15 * std::log(spec_.depletion_cm3 * (1e20 / (1.45e10 * 1.45e10)));
+            // Nominal VBM is -3 V. Bound the reverse potential before
+            // evaluating the surface potential under Newton excursions.
+            if (spec_.k2 < 0.0) {
+                const double ratio = 0.5 * spec_.k1_v12 / spec_.k2;
+                reverse_limit_ = std::clamp(0.9 * (spec_.phi_volts - ratio * ratio), -30.0, -3.0);
+            }
             if (spec_.level == 49) {
-                const double tail = std::exp(-0.5 * u);
-                dibl_geom_ = tail * (1.0 + 2.0 * tail);
+                const auto attenuation = [](double normalized) {
+                    const double tail = std::exp(-0.5 * normalized);
+                    return tail * (1.0 + 2.0 * tail);
+                };
+                dibl_geom_ = attenuation(u);
+                output_dibl_ = std::max(0.0, spec_.pdiblc1 * attenuation(spec_.drout * length_ratio_) +
+                                             spec_.pdiblc2);
             } else {
                 // Equivalent negative-exponent form avoids overflow for long gates.
                 const auto attenuation = [](double normalized) {
@@ -389,12 +400,7 @@ public:
                     const double gap = -std::expm1(-clipped);
                     return std::exp(-clipped) / (gap * gap + 2.0 * std::exp(-34.0 - clipped));
                 };
-                // Nominal VBM is -3 V. Bound the reverse potential before
-                // evaluating the surface potential under Newton excursions.
-                if (spec_.k2 < 0.0) {
-                    const double ratio = 0.5 * spec_.k1_v12 / spec_.k2;
-                    reverse_limit_ = std::clamp(0.9 * (spec_.phi_volts - ratio * ratio), -30.0, -3.0);
-                }
+
                 dibl_geom_ = attenuation(u);
                 output_dibl_ = std::max(0.0, spec_.pdiblc1 * attenuation(spec_.drout * length_ratio_) +
                                              spec_.pdiblc2);
@@ -597,19 +603,20 @@ public:
             const double phi_s = std::max(0.4, spec_.phi_volts);
             // Limit only the channel body potential. Junction currents and
             // depletion charge below still use the true terminal voltages.
-            Dual6 channel_body = vbs;
+            const Dual6 reverse_offset = vbs - reverse_limit_ - 0.001;
+            const Dual6 root = d_sqrt(reverse_offset * reverse_offset - 0.004 * reverse_limit_);
+            const Dual6 reverse = reverse_offset.v >= 0.0 ? reverse_limit_ + 0.5 * (reverse_offset + root)
+                : reverse_limit_ * (1.0 - 0.002 / (root - reverse_offset));
+            Dual6 channel_body = vbs.v > 0.0 ? vbs : reverse;
             if (spec_.level == 54) {
-                const Dual6 offset = vbs - reverse_limit_ - 0.001;
-                const Dual6 root = d_sqrt(offset * offset - 0.004 * reverse_limit_);
-                const Dual6 reverse = offset.v >= 0.0 ? reverse_limit_ + 0.5 * (offset + root)
-                    : reverse_limit_ * (1.0 - 0.002 / (root - offset));
                 const double forward = 0.95 * phi_s;
                 const Dual6 gap = forward - reverse - 0.001;
                 channel_body = forward - 0.5 * (gap + d_sqrt(gap * gap + 0.004 * forward));
             }
-            const Dual6 sqrt_phi_vbs = d_sqrt(spec_.level == 54 ? phi_s - channel_body :
-                                             d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
             const double sqrt_phi = std::sqrt(phi_s);
+            const Dual6 sqrt_phi_vbs = spec_.level == 49 && channel_body.v > 0.0
+                ? (phi_s * sqrt_phi) / (phi_s + 0.5 * channel_body)
+                : d_sqrt(phi_s - channel_body);
 
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
             // Depletion depth varies with body bias. Keep this dependence in
@@ -627,17 +634,14 @@ public:
                               narrow + pocket_v_ - rolloff -
                               (spec_.eta0 + spec_.etab_per_v * channel_body) * dibl_geom_ * vds;
 
-            // Level 54 uses the biased depletion depth for slope, while
+            // Both families use the biased depletion depth for slope, while
             // the inversion denominator retains the zero-bias capacitance.
-            Dual6 n_sub = Dual6::constant(std::max(1.05, 1.0 + spec_.nfactor * cdep_ratio_));
-            if (spec_.level == 54) {
-                const Dual6 coupling = spec_.cdsc_f_m2 + spec_.cdscb_f_m2_v * channel_body +
-                                       spec_.cdscd_f_m2_v * vds;
-                const Dual6 increment = spec_.nfactor * cdep_ratio_ * sqrt_phi / sqrt_phi_vbs +
-                                        (spec_.cit_f_m2 + coupling * theta) / cox;
-                n_sub = increment.v >= -0.5 ? 1.0 + increment :
-                        (1.0 + 3.0 * increment) / (3.0 + 8.0 * increment);
-            }
+            const Dual6 coupling = spec_.cdsc_f_m2 + spec_.cdscb_f_m2_v * channel_body +
+                                   spec_.cdscd_f_m2_v * vds;
+            const Dual6 increment = spec_.nfactor * cdep_ratio_ * sqrt_phi / sqrt_phi_vbs +
+                                    (spec_.cit_f_m2 + coupling * theta) / cox;
+            const Dual6 n_sub = increment.v >= -0.5 ? 1.0 + increment :
+                                (1.0 + 3.0 * increment) / (3.0 + 8.0 * increment);
             const Dual6 nvt = n_sub * vt;
             // BSIM3 fixes the inversion weight at one half. BSIM4 additionally
             // varies the transition shape and offset through MINV and VOFFL.
@@ -721,17 +725,15 @@ public:
             const Dual6 ids_rds = vdseff * channel_g / (1.0 + rds * channel_g);
 
             const Dual6 excess = vds - vdseff;
+            const Dual6 inv_dibl = output_dibl_ * (vgst_2vt + abulk * vdsat) / (vgst_2vt * vgst_2vt);
+            const Dual6 saturation_charge = 1.0 - 0.5 * abulk * vdsat / vgst_2vt;
+            const Dual6 vasat = (esat_l + vdsat + 2.0 * loading * vgsteff * saturation_charge) /
+                                (1.0 + loading * abulk);
+            const double litl = std::sqrt(3.0 * spec_.junction_depth_m * spec_.tox_m);
             Dual6 clm_factor{};
             if (spec_.level == 54) {
-                // Output DIBL acts on the excess drain voltage, independently
-                // of the threshold shift. Use the nominal silicon length law.
-                clm_factor = 1.0 + excess * output_dibl_ * (vgst_2vt + abulk * vdsat) /
-                                       (vgst_2vt * vgst_2vt);
+                clm_factor = 1.0 + excess * inv_dibl;
                 if (excess.v > 1.0e-10 && spec_.pclm > 0.0) {
-                    const Dual6 saturation_charge = 1.0 - 0.5 * abulk * vdsat / vgst_2vt;
-                    const Dual6 vasat = (esat_l + vdsat + 2.0 * loading * vgsteff * saturation_charge) /
-                                        (1.0 + loading * abulk);
-                    const double litl = std::sqrt(3.0 * spec_.junction_depth_m * spec_.tox_m);
                     const Dual6 cclm = (1.0 + rds * channel_g / (1.0 + rds * channel_g)) *
                         (l / (spec_.pclm * litl)) * (1.0 + vdsat / esat_l);
                     const Dual6 ratio = cclm * excess / vasat;
@@ -740,9 +742,14 @@ public:
                     clm_factor = clm_factor * (1.0 + growth / cclm);
                 }
             } else {
-                const double l_scale = std::max(0.5, l / 1.0e-7);
-                const Dual6 va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale + 0.5;
-                clm_factor = 1.0 + excess / va_clm;
+                // BSIM3 combines Early voltages in parallel before adding
+                // Vasat. The reciprocal form permits output DIBL to vanish.
+                Dual6 inv_early = inv_dibl;
+                if (excess.v > 1.0e-10) {
+                    inv_early = inv_early + (spec_.pclm * litl / l) * abulk /
+                        ((abulk + vgsteff / esat_l) * excess);
+                }
+                clm_factor = 1.0 + excess * inv_early / (1.0 + vasat * inv_early);
             }
 
             ids_chan = mult * ids_rds * clm_factor + 1.0e-12 * vds;
