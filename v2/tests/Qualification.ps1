@@ -105,8 +105,8 @@ foreach($key in 'igcmod','igbmod'){
     Invoke-Deck $key "Vg g 0 1`nVd d 0 1`nM1 d g 0 0 n1 w=10u l=1u`n.model n1 nmos (level=54 $key=1)`n.op" $true
     Assert-Condition ((Get-Content -LiteralPath "$Output/$key.err" -Raw) -match 'gate leakage') 'wrong model rejection'
 }
-# A zero body bias removes the ETAB term. At fixed Vbs a nonzero term must
-# equal a shift in ETA0. This checks the reduced equations and their binning.
+# ETAB vanishes at zero body bias. The level 54 channel uses a smooth
+# effective body potential, so a raw terminal voltage shift is only approximate.
 foreach($level in 49,54){
     $mos="Vd d 0 1`nVg g 0 0.8`nVb b 0 -0.2 AC 1`nM1 d g 0 b n1 W=2u L=0.18u`n"
     $oxide=if($level -eq 54){'toxe'}else{'tox'}
@@ -124,7 +124,10 @@ foreach($level in 49,54){
     }
     $equiv=Invoke-Deck "shift$level" "$mos$model eta0=0.094 etab=0)`n.op"
     $drain=@($equiv|Where-Object signal -eq 'i(Vd)')
-    Assert-Condition ($drain.Count -eq 1 -and [math]::Abs([double]$drain[0].value-[double]$on[1].'i(Vd)') -lt 1e-12) 'threshold equivalence'
+    # ngspice 47+ OP pair at Vbs=-0.2 V. With raw Vbs (49), ETA0=0.094
+    # is equivalent. With limited Vbs (54), the signed difference is -491 pA.
+    $expectedDelta=if($level -eq 54){-4.9134261903e-10}else{0.0}
+    Assert-Condition ($drain.Count -eq 1 -and [math]::Abs([double]$drain[0].value-[double]$on[1].'i(Vd)'- $expectedDelta) -lt 1e-12) 'threshold equivalence'
     # The AC derivative must include body dependence even at a single DC bias.
     $biased="$mos$model eta0=0.08 etab=-0.07)"
     $dcBody=@(Invoke-Deck "deriv$level" "$biased`n.dc Vb -0.20001 -0.19999 0.00001")
@@ -133,6 +136,35 @@ foreach($level in 49,54){
     Assert-Condition ($dcBody.Count -eq 3 -and $acBody.Count -eq 2 -and [math]::Abs($slope) -gt 1e-9 -and
         [math]::Abs($slope-[double]$acBody[0].'i(Vd)_re') -lt 1e-6*[math]::Abs($slope)) 'AC body transconductance'
 }
+# Independent level 54 drain currents and centered body derivatives from
+# ngspice 47+. Each card changes one physical capacitance at fixed geometry.
+$coupling="Vg g 0 0.65`nVb b 0 -0.2 AC 1`n"
+$cases=@(
+    @('cit=0',-5.704024672206187e-6,-5.703836111477741e-6,-5.704213246217006e-6),
+    @('cit=1e-4',-5.644571538936964e-6,-5.644385520263043e-6,-5.644757570721362e-6),
+    @('cdsc=0',-5.710070271378930e-6,-5.709881510728428e-6,-5.710259045319060e-6),
+    @('cdscb=-0.005',-5.678834844541701e-6,-5.678645855847798e-6,-5.679023846654089e-6),
+    @('cdscd=0.001',-5.685114313051164e-6,-5.684926377546047e-6,-5.685302261815888e-6))
+$i=0
+foreach($case in $cases){
+    $i++
+    $coupling+="Vd$i d$i 0 0.75`nM$i d$i g 0 b n$i W=2u L=0.2u`n.model n$i nmos (level=54 toxe=4n vth0=0.4 $($case[0]))`n"
+}
+$dcCoupled=@(Invoke-Deck coupledDC "$coupling.dc Vb -0.20001 -0.19999 0.00001")
+$acCoupled=@(Invoke-Deck coupledAC "$coupling.ac lin 2 1 2")
+Assert-Condition ($dcCoupled.Count -eq 3 -and $acCoupled.Count -eq 2) 'body response shape'
+$i=0
+foreach($case in $cases){
+    $i++
+    $name="i(Vd$i)"
+    $slope=($case[3]-$case[2])/2e-5
+    $fd=([double]$dcCoupled[2].$name-[double]$dcCoupled[0].$name)/2e-5
+    $acValue=[double]$acCoupled[0]."${name}_re"
+    Assert-Condition ([math]::Abs([double]$dcCoupled[1].$name-$case[1]) -le 1e-9+1e-4*[math]::Abs($case[1])) "body DC $name"
+    Assert-Condition ([math]::Abs($acValue-$slope) -lt 1e-4*[math]::Abs($slope)) "body oracle slope $name"
+    Assert-Condition ([math]::Abs($acValue-$fd) -lt 1e-12+1e-6*[math]::Abs($fd)) "body AC slope $name"
+}
+Invoke-Deck invalidTrap "V1 g 0 1`nM1 g g 0 0 n W=2u L=0.2u`n.model n nmos (level=54 cit=-1e-4)`n.op" $true
 # Isolate the length dependence of drain barrier lowering with all other
 # profile inputs equal. Shortening DSUB must increase conduction at positive Vds.
 $cell="Vd d 0 1`nVg g 0 0.5`nM1 d g 0 0 n1 W=2u L=0.18u`n"
@@ -144,15 +176,23 @@ function Get-DrainMagnitude([string]$id,[string]$card,[string]$fixture=$cell){
 }
 foreach($level in 49,54){
     $doping=if($level -eq 49){'nch'}else{'ndep'}
-    $card="level=$level vth0=0.4 tox=4n eta0=0.08"
+    $oxide=if($level -eq 54){'toxe'}else{'tox'}
+    $card="level=$level vth0=0.4 $oxide=4n eta0=0.08"
     $base=Get-DrainMagnitude "density$level" "$card $doping=1.7e17 dsub=0.56"
     $si=Get-DrainMagnitude "densitySI$level" "$doping=1.7e23 $card dsub=0.56"
     $short=Get-DrainMagnitude "short$level" "$card dsub=0.42"
     Assert-Condition ([math]::Abs($base-$si) -lt 1e-14 -and $short -gt $base) "DIBL and units $level"
-    # Vary one threshold mechanism at a time. With zero amplitude the
-    # short-channel length factor must have no effect at all.
-    $noRoll=Get-DrainMagnitude "rollOff$level" "$card dvt0=0"
-    $noRollAlt=Get-DrainMagnitude "rollOffAlt$level" "$card dvt0=0 dvt1=0.2"
+    # DVT1 controls both threshold rolloff and the coupling capacitance.
+    # ngspice gives a 3.9631 nA difference with only DVT0 disabled.
+    $isolatedCard="$card dvt0=0"
+    if($level -eq 54){
+        $coupled=Get-DrainMagnitude rollCoupled $isolatedCard
+        $coupledAlt=Get-DrainMagnitude rollCoupledAlt "$isolatedCard dvt1=0.2"
+        Assert-Condition ([math]::Abs(($coupledAlt-$coupled)-3.9631029707278e-9) -lt 1e-12) 'DVT1 coupling'
+        $isolatedCard+=' cdsc=0'
+    }
+    $noRoll=Get-DrainMagnitude "rollOff$level" $isolatedCard
+    $noRollAlt=Get-DrainMagnitude "rollOffAlt$level" "$isolatedCard dvt1=0.2"
     $noNarrow=Get-DrainMagnitude "wide$level" "$card k3=0"
     $pocket=if($level -eq 49){'nlx'}else{'lpe0'}
     $noPocket=Get-DrainMagnitude "uniform$level" "$card $pocket=0"

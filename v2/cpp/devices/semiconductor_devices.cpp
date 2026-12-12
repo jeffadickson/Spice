@@ -389,6 +389,12 @@ public:
                     const double gap = -std::expm1(-clipped);
                     return std::exp(-clipped) / (gap * gap + 2.0 * std::exp(-34.0 - clipped));
                 };
+                // Nominal VBM is -3 V. Bound the reverse potential before
+                // evaluating the surface potential under Newton excursions.
+                if (spec_.k2 < 0.0) {
+                    const double ratio = 0.5 * spec_.k1_v12 / spec_.k2;
+                    reverse_limit_ = std::clamp(0.9 * (spec_.phi_volts - ratio * ratio), -30.0, -3.0);
+                }
                 dibl_geom_ = attenuation(u);
                 output_dibl_ = std::max(0.0, spec_.pdiblc1 * attenuation(spec_.drout * length_ratio_) +
                                              spec_.pdiblc2);
@@ -581,7 +587,7 @@ public:
             qg_int = -(qd_int + qs_int + qb_int);
         } else {
             /*
-             * BSIM3v3 (LEVEL=49) & BSIM4 (LEVEL=54) smooth unified C-infinity compact core:
+             * Reduced BSIM3v3 (LEVEL=49) and BSIM4 (LEVEL=54) transport:
              *   - Unified subthreshold / strong-inversion Vgsteff (BSIM Eq. 2.4.1)
              *   - Body effect (K1, K2) + Short-channel DIBL (ETA0)
              *   - Vertical-field mobility degradation (U0, UA, UB, UC)
@@ -589,13 +595,26 @@ public:
              *   - Charge-conserving Ward-Dutton intrinsic channel charge partition (Qg+Qd+Qs+Qb = 0)
              */
             const double phi_s = std::max(0.4, spec_.phi_volts);
-            const Dual6 sqrt_phi_vbs = d_sqrt(d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
+            // Limit only the channel body potential. Junction currents and
+            // depletion charge below still use the true terminal voltages.
+            Dual6 channel_body = vbs;
+            if (spec_.level == 54) {
+                const Dual6 offset = vbs - reverse_limit_ - 0.001;
+                const Dual6 root = d_sqrt(offset * offset - 0.004 * reverse_limit_);
+                const Dual6 reverse = offset.v >= 0.0 ? reverse_limit_ + 0.5 * (offset + root)
+                    : reverse_limit_ * (1.0 - 0.002 / (root - offset));
+                const double forward = 0.95 * phi_s;
+                const Dual6 gap = forward - reverse - 0.001;
+                channel_body = forward - 0.5 * (gap + d_sqrt(gap * gap + 0.004 * forward));
+            }
+            const Dual6 sqrt_phi_vbs = d_sqrt(spec_.level == 54 ? phi_s - channel_body :
+                                             d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
             const double sqrt_phi = std::sqrt(phi_s);
 
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
             // Depletion depth varies with body bias. Keep this dependence in
             // the differentiated path so the AC body derivative follows DC.
-            const Dual6 body = spec_.dvt2_per_v * vbs;
+            const Dual6 body = spec_.dvt2_per_v * channel_body;
             const Dual6 scale = body.v >= -0.5 ? 1.0 + body : (1.0 + 3.0 * body) / (3.0 + 8.0 * body);
             const Dual6 u = (spec_.dvt1 * length_ratio_) / (scale * d_sqrt(sqrt_phi_vbs / sqrt_phi));
             const Dual6 tail = d_safe_exp((spec_.level == 49 ? -0.5 : -1.0) * u);
@@ -603,14 +622,23 @@ public:
             const Dual6 theta = spec_.level == 49 ? tail * (1.0 + 2.0 * tail)
                 : tail / (gap * gap + 2.0 * std::exp(-34.0) * tail);
             const Dual6 rolloff = spec_.dvt0 * theta * (built_in_v_ - phi_s);
-            const Dual6 narrow = (spec_.k3 + spec_.k3b_per_v * vbs) * narrow_v_;
-            const Dual6 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs +
+            const Dual6 narrow = (spec_.k3 + spec_.k3b_per_v * channel_body) * narrow_v_;
+            const Dual6 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * channel_body +
                               narrow + pocket_v_ - rolloff -
-                              (spec_.eta0 + spec_.etab_per_v * vbs) * dibl_geom_ * vds;
+                              (spec_.eta0 + spec_.etab_per_v * channel_body) * dibl_geom_ * vds;
 
-            /* Subthreshold ideality factor n >= 1.05 from depletion capacitance Cdep/Cox. */
-            const double n_sub = std::max(1.05, 1.0 + spec_.nfactor * cdep_ratio_);
-            const double nvt = n_sub * vt;
+            // Level 54 uses the biased depletion depth for slope, while
+            // the inversion denominator retains the zero-bias capacitance.
+            Dual6 n_sub = Dual6::constant(std::max(1.05, 1.0 + spec_.nfactor * cdep_ratio_));
+            if (spec_.level == 54) {
+                const Dual6 coupling = spec_.cdsc_f_m2 + spec_.cdscb_f_m2_v * channel_body +
+                                       spec_.cdscd_f_m2_v * vds;
+                const Dual6 increment = spec_.nfactor * cdep_ratio_ * sqrt_phi / sqrt_phi_vbs +
+                                        (spec_.cit_f_m2 + coupling * theta) / cox;
+                n_sub = increment.v >= -0.5 ? 1.0 + increment :
+                        (1.0 + 3.0 * increment) / (3.0 + 8.0 * increment);
+            }
+            const Dual6 nvt = n_sub * vt;
             // BSIM3 fixes the inversion weight at one half. BSIM4 additionally
             // varies the transition shape and offset through MINV and VOFFL.
             const double offset = spec_.voff_volts + (spec_.level == 54 ? spec_.voffl_vm / l : 0.0);
@@ -623,7 +651,7 @@ public:
             // Default mobility modes use the actual biased threshold. Continue
             // the denominator smoothly if the degradation approaches -1.
             const Dual6 field = (vgsteff + 2.0 * vth) / spec_.tox_m;
-            const Dual6 loss = field * (spec_.ua_m_per_v + spec_.uc_m_per_v2 * vbs +
+            const Dual6 loss = field * (spec_.ua_m_per_v + spec_.uc_m_per_v2 * channel_body +
                                         spec_.ub_m2_per_v2 * field);
             const Dual6 mobility_divisor = loss.v >= -0.8 ? 1.0 + loss : (0.6 + loss) / (7.0 + 10.0 * loss);
             const Dual6 u_eff = spec_.u0_m2_per_vs / mobility_divisor;
@@ -636,7 +664,7 @@ public:
             const Dual6 bulk = 1.0 + body_gain * spec_.bulk_a0 * share *
                 (1.0 - spec_.ags_per_v * share * share * vgsteff);
             const Dual6 limited = bulk.v >= 0.1 ? bulk : (0.2 - bulk) / (3.0 - 20.0 * bulk);
-            const Dual6 bias = spec_.keta_per_v * vbs;
+            const Dual6 bias = spec_.keta_per_v * channel_body;
             const Dual6 abulk = limited * (bias.v >= -0.9 ? 1.0 / (1.0 + bias)
                                                           : (17.0 + 20.0 * bias) / (0.8 + bias));
 
@@ -800,7 +828,7 @@ private:
     core::MosfetSpec spec_;
     double dibl_geom_{0.0}, cdep_ratio_{0.0}, mstar_{0.5};
     double length_ratio_{0.0}, narrow_v_{0.0}, pocket_v_{0.0}, built_in_v_{0.0};
-    double xdep0_m_{0.0}, output_dibl_{0.0};
+    double xdep0_m_{0.0}, output_dibl_{0.0}, reverse_limit_{-30.0};
 };
 
 /* ==================== 2. Native Gummel-Poon BJT Device (NPN / PNP) ==================== */

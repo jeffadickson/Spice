@@ -2197,6 +2197,14 @@ Diagnostic parse_model_directive(
                 def.mosfet_template.pdiblc1 = v;
             } else if (prescan_level == 54 && (k == "pdiblc2" || k == "pdibl2")) {
                 def.mosfet_template.pdiblc2 = v;
+            } else if (prescan_level == 54 && k == "cit") {
+                def.mosfet_template.cit_f_m2 = v;
+            } else if (prescan_level == 54 && k == "cdsc") {
+                def.mosfet_template.cdsc_f_m2 = v;
+            } else if (prescan_level == 54 && k == "cdscb") {
+                def.mosfet_template.cdscb_f_m2_v = v;
+            } else if (prescan_level == 54 && k == "cdscd") {
+                def.mosfet_template.cdscd_f_m2_v = v;
             } else if (prescan_level == 54 && k == "ados") {
                 def.mosfet_template.ados = v;
             } else if (prescan_level == 54 && k == "bdos") {

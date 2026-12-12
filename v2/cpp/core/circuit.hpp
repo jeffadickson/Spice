@@ -396,6 +396,9 @@ struct MosfetSpec {
     double junction_depth_m{0.15e-6};
     // Level 54 inversion centroid and output resistance, dimensionless.
     double ados{1.0}, bdos{1.0};
+    // Level 54 interface traps and source/drain coupling capacitance per area.
+    double cit_f_m2{0.0}, cdsc_f_m2{2.4e-4};
+    double cdscb_f_m2_v{0.0}, cdscd_f_m2_v{0.0};
     double drout{0.56}, pdiblc1{0.39}, pdiblc2{0.0086};
     double bulk_a0{1.0}, ags_per_v{0.0}, keta_per_v{-0.047};
 };

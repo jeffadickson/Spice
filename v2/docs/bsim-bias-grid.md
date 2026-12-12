@@ -301,6 +301,66 @@ is inferred.
   references. The source inventory still flags 376 BSIM allowlist names
   without explicit dispatch. This is triage only. ARCH-QUAL-006 remains open.
 
+## BSIM4 reverse body and depletion capacitance
+
+ARCH-QUAL-006 follow-up to 04c87e0. The threshold, field, bulk factor and
+intrinsic resistance now share a limited channel body voltage. The physical
+junctions retain terminal voltages. The reverse limit uses K1, K2 and the
+nominal −3 V VBM. The forward transition approaches 95% of surface potential.
+The subthreshold slope uses biased depletion capacitance and the DVT1 length
+law for source/drain coupling. The inversion denominator retains nominal
+depletion capacitance. CIT and CDSC use F/m², CDSCB and CDSCD use F/(m² V).
+The AC body response differentiates the same quantities as DC.
+
+Repeat the measurement and comparison commands above with the same four
+grid modes and unchanged tolerances. Reference values paired exactly with
+the saturation runs. Counts below are level 54 only. The 96 reverse-body
+cases are a subset of the 192 controls and share 16 physical bias points
+across six profiles.
+
+| Set | Passing currents before → after | Revised mean absolute error |
+|---|---:|---:|
+| Diagnostic | 13 → 24 of 24 | 0.1015 nA |
+| Holdout | 3 → 24 of 24 | 0.1655 nA |
+| Low field nominal, nonzero | 22 → 40 of 40 | 0.0587 nA |
+| Saturation controls, nominal | 9 → 32 of 32 | 0.2239 nA |
+| All saturation controls | 54 → 192 of 192 | Maximum 0.510 nA |
+| Reverse-body saturation controls | 0 → 96 of 96 | Included above |
+
+Two diagnostic absolute errors increased within tolerance. All 144
+diagnostic and holdout AC slopes and all 576 saturation slopes met the
+internal DC check. Of 720 low-field level 54 slopes, 38 missed at zero
+drain across source reversal. Mean absolute nominal zero-drain conductance
+error against the reference difference fell from 1.22 to 0.00329 µS.
+The level 49 results remain 4/48 on the original grids and 18/40 at
+nonzero low field. Across both families this gives 52/96 and 58/80
+respectively. No new original decks or full compact-model conformance
+are claimed.
+
+Two earlier isolation assumptions failed. Independent ngspice 47+ OP
+pairs showed a −491.343 pA current difference between an explicit ETA0
+shift and ETAB at −0.2 V body bias. The check now uses that difference
+with the original 1 pA tolerance. With DVT0 disabled, changing DVT1 still
+changed current magnitude by 3.9631 nA. Disabling CDSC as well restored
+equality. Use body-rolloff/corrected.cir for the oracle, since ngspice
+ignored TOX in the first trial. The corrected card uses TOXE.
+
+Release CLI SHA-256 7C530D58EE0B0EB85594CD5610C60AD6C6BA6A6F1B93598BCC37CE1AAE838840.
+See body-final, body-hold-final, body-low, body-controls, body-etab,
+body-coupling, body-rolloff and low-field/body-third.log under the same
+E: root. The five paired body controls in tests/Qualification.ps1 use
+ngspice center currents and ±10 µV slopes from body-coupling/body.cir.
+
+* MSVC CTest passed 19/19 including 283 CLI assertions and 4,500 seeded
+  malformed cases (0x5eed2026). A targeted mutation dropping CDSCB failed
+  the fourth body DC check (mutant-body).
+* LLVM CLI qualification in native-clang-body and body-cov-rerun covered
+  3,027/11,120 lines and 1,282/9,466 branches across the three native
+  units. The 142 managed tests ran against this build during the parallel
+  waveform check. No broad mutation run, temperature or foundry sweep.
+* StrictDoc parsed six documents with 86 unique IDs and 107 resolved
+  references. The requirement remains open.
+
 ## Adaptive RC
 
 The 1 kΩ circuit in tests/m2b_parser_lte_cli_tests.cpp uses a linear 0–1 V
