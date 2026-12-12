@@ -1,5 +1,8 @@
 # V2 qualification record, 2026-12-12
 
+See the [later bias-grid and adaptive refinement results](bsim-bias-grid.md)
+for the revised BSIM profiles, RC scaling and remaining low-drain discrepancies.
+
 Windows x64, Core i5-10505. Base e8340148198d54a64c197354fc4c18314fb821c9.
 Changes through cb765c5. The eleven ARCH-QUAL requirements remain Proposed.
 This is the first measured pass across the six stages. No corpus-wide pass count is inferred.
