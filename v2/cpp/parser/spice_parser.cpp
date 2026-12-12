@@ -778,6 +778,7 @@ struct MosfetBinDeltas {
     double l_rdsw{0.0}, w_rdsw{0.0}, p_rdsw{0.0};
     double l_pclm{0.0}, w_pclm{0.0}, p_pclm{0.0};
     double l_eta0{0.0}, w_eta0{0.0}, p_eta0{0.0};
+    double l_etab{0.0}, w_etab{0.0}, p_etab{0.0};
     double l_voff{0.0}, w_voff{0.0}, p_voff{0.0};
     double l_nfactor{0.0}, w_nfactor{0.0}, p_nfactor{0.0};
     double l_ua{0.0}, w_ua{0.0}, p_ua{0.0};
@@ -2203,6 +2204,8 @@ Diagnostic parse_model_directive(
                 def.mosfet_template.uc_m_per_v2 = v;
             } else if (k == "eta0") {
                 def.mosfet_template.eta0 = v;
+            } else if (is_bsim_foundry && k == "etab") {
+                def.mosfet_template.etab_per_v = v;
             } else if (k == "pclm") {
                 def.mosfet_template.pclm = v;
             } else if (k == "voff") {
@@ -2263,6 +2266,9 @@ Diagnostic parse_model_directive(
             } else if (k == "lpclm") { def.mosfet_bin_deltas.l_pclm = v;
             } else if (k == "wpclm") { def.mosfet_bin_deltas.w_pclm = v;
             } else if (k == "ppclm") { def.mosfet_bin_deltas.p_pclm = v;
+            } else if (is_bsim_foundry && k == "letab") { def.mosfet_bin_deltas.l_etab = v;
+            } else if (is_bsim_foundry && k == "wetab") { def.mosfet_bin_deltas.w_etab = v;
+            } else if (is_bsim_foundry && k == "petab") { def.mosfet_bin_deltas.p_etab = v;
             } else if (k == "leta0") { def.mosfet_bin_deltas.l_eta0 = v;
             } else if (k == "weta0") { def.mosfet_bin_deltas.w_eta0 = v;
             } else if (k == "peta0") { def.mosfet_bin_deltas.p_eta0 = v;
@@ -4765,6 +4771,7 @@ Diagnostic elaborate_element_line(
                     spec.rdsw_ohm_um = std::max(0.0, spec.rdsw_ohm_um + bin_add(bd.l_rdsw, bd.w_rdsw, bd.p_rdsw));
                     spec.pclm = std::max(0.01, spec.pclm + bin_add(bd.l_pclm, bd.w_pclm, bd.p_pclm));
                     spec.eta0 += bin_add(bd.l_eta0, bd.w_eta0, bd.p_eta0);
+                    spec.etab_per_v += bin_add(bd.l_etab, bd.w_etab, bd.p_etab);
                     spec.voff_volts += bin_add(bd.l_voff, bd.w_voff, bd.p_voff);
                     spec.nfactor = std::max(0.1, spec.nfactor + bin_add(bd.l_nfactor, bd.w_nfactor, bd.p_nfactor));
                     spec.ua_m_per_v += bin_add(bd.l_ua, bd.w_ua, bd.p_ua);

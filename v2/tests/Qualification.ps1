@@ -105,6 +105,34 @@ foreach($key in 'igcmod','igbmod'){
     Invoke-Deck $key "Vg g 0 1`nVd d 0 1`nM1 d g 0 0 n1 w=10u l=1u`n.model n1 nmos (level=54 $key=1)`n.op" $true
     Assert-Condition ((Get-Content -LiteralPath "$Output/$key.err" -Raw) -match 'gate leakage') 'wrong model rejection'
 }
+# A zero body bias removes the ETAB term. At fixed Vbs a nonzero term must
+# equal a shift in ETA0. This checks the reduced equations and their binning.
+foreach($level in 49,54){
+    $mos="Vd d 0 1`nVg g 0 0.8`nVb b 0 -0.2 AC 1`nM1 d g 0 b n1 W=2u L=0.18u`n"
+    $oxide=if($level -eq 54){'toxe'}else{'tox'}
+    $model=".model n1 nmos (level=$level binunit=1 $oxide=4n vth0=0.4"
+    $sweep=".dc Vb -0.4 0 0.2"
+    $off=@(Invoke-Deck "off$level" "$mos$model eta0=0.08 etab=0)`n$sweep")
+    $on=@(Invoke-Deck "on$level" "$mos$model eta0=0.08 etab=-0.07)`n$sweep")
+    $bin=@(Invoke-Deck "bin$level" "$mos$model eta0=0.08 etab=-0.01 letab=-0.0036 wetab=-0.04 petab=-0.0072)`n$sweep")
+    Assert-Condition ($on.Count -eq 3 -and $off.Count -eq 3 -and $bin.Count -eq 3) 'DC body grid'
+    for($i=0;$i -lt 3;$i++){
+        $current=[double]$on[$i].'i(Vd)'
+        Assert-Condition ($current -lt 0 -and [math]::Abs($current-[double]$bin[$i].'i(Vd)') -lt 1e-12) 'binned ETAB'
+        $change=[double]$off[$i].'i(Vd)'-$current
+        Assert-Condition (($i -lt 2 -and $change -gt 1e-10) -or ($i -eq 2 -and [math]::Abs($change) -lt 1e-12)) 'body response'
+    }
+    $equiv=Invoke-Deck "shift$level" "$mos$model eta0=0.094 etab=0)`n.op"
+    $drain=@($equiv|Where-Object signal -eq 'i(Vd)')
+    Assert-Condition ($drain.Count -eq 1 -and [math]::Abs([double]$drain[0].value-[double]$on[1].'i(Vd)') -lt 1e-12) 'threshold equivalence'
+    # The AC derivative must include body dependence even at a single DC bias.
+    $biased="$mos$model eta0=0.08 etab=-0.07)"
+    $dcBody=@(Invoke-Deck "deriv$level" "$biased`n.dc Vb -0.20001 -0.19999 0.00001")
+    $acBody=@(Invoke-Deck "acBody$level" "$biased`n.ac lin 2 1 2")
+    $slope=([double]$dcBody[2].'i(Vd)'-[double]$dcBody[0].'i(Vd)')/2e-5
+    Assert-Condition ($dcBody.Count -eq 3 -and $acBody.Count -eq 2 -and [math]::Abs($slope) -gt 1e-9 -and
+        [math]::Abs($slope-[double]$acBody[0].'i(Vd)_re') -lt 1e-6*[math]::Abs($slope)) 'AC body transconductance'
+}
 # Challenge adaptive startup and restart with two consecutive linear ramps.
 $path=Join-Path $Output 'adaptive'
 [IO.File]::WriteAllText("$path.cir","Ramp pair`nV1 in 0 PWL(0 0 0.1 1 0.2 0)`nR1 in out 1`nC1 out 0 1`n.tran 0.1 0.2`n.end`n")

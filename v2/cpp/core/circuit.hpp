@@ -361,6 +361,7 @@ struct MosfetSpec {
     double ub_m2_per_v2{1.0e-18}; /* Second-order mobility degradation */
     double uc_m_per_v2{0.0};    /* Body-bias mobility degradation */
     double eta0{0.08};          /* DIBL coefficient */
+    double etab_per_v{0.0};     /* Reduced BSIM profile, body dependence of DIBL (1/V). */
     double pclm{1.3};           /* Channel-length modulation factor */
     double voff_volts{-0.08};   /* Subthreshold offset voltage (V) */
     double nfactor{1.0};        /* Subthreshold swing factor */

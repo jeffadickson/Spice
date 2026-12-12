@@ -564,7 +564,7 @@ public:
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
             const double dibl_geom = 1.0 / (1.0 + l / 1.0e-7);
             const Dual6 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs -
-                              spec_.eta0 * dibl_geom * vds;
+                              (spec_.eta0 + spec_.etab_per_v * vbs) * dibl_geom * vds;
 
             /* Subthreshold ideality factor n >= 1.05 from depletion capacitance Cdep/Cox. */
             const double cdep_over_cox = std::clamp(0.15 * spec_.k1_v12 / std::max(0.3, sqrt_phi), 0.05, 1.5);
