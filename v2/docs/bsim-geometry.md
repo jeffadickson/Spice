@@ -71,6 +71,59 @@ breakpoints (excluding brace-only starts) hit on 2x replay, see
 replay-coverage/hits.csv. This is a breakpoint proxy, without branch
 coverage or a new mutation or randomized campaign.
 
+### Integration method diagnostic, 2026-12-13
+
+With PowerShell 7.7 and the same CLI and frozen 2 ps references as above,
+run the baseline command with a fresh empty output, adding
+`-ReferenceDirectory $baseline -RefineNativeBy 2 -NativeMethod bdf2`.
+Compare with `-NativeMethod default`. The reference deck is unchanged.
+Files in scope-dec13/verify-default and verify-bdf2 contain the following
+counts out of 4,520 per signal. All four comparisons still fail.
+
+| Level | Native 1 ps | Voltage matches | Current matches | Peak µV | Peak µA |
+|---|---|---:|---:|---:|---:|
+|49|default|4403|3732|16.23|2.120|
+|49|BDF2|4479|3737|9.50|2.350|
+|54|default|4398|3711|15.49|4.547|
+|54|BDF2|4482|3715|6.74|2.615|
+
+At 1850, 1851 and 1852 ps the native level 54 supply current in µA is
+−6.202, −2.088, −5.938 with trapezoidal integration and −4.211,
+−4.079, −3.948 with BDF2. That alternation is method sensitive.
+Both BDF2 current peaks in the error trace occur at 6000.2 ps, just
+after the falling input ramp. Level 49 has a larger peak error with
+BDF2. Do not switch the default or infer charge equation correctness
+from the smoother trace.
+
+### Independent reference refinement · ARCH-QUAL-019
+
+On 2026-12-13, ngspice 47+ ran both 1 ps decks with OMP_NUM_THREADS=1,
+`-n -b -o swNN.log swNN-control.cir` and a control section containing
+run, set filetype=ascii, write swNN.raw all and quit. The first slow
+attempt was stopped. The successful runs used redirected streams and
+a 90 s per-deck timeout. The writer inserts empty separator lines.
+The reader skips whitespace-only lines and still requires every value.
+
+Replay scope-dec13/paired via Test-BsimSwitching.ps1 with the baseline
+arguments above and `-ReferenceDirectory $paired -ReferenceStepPs 1
+-RefineNativeBy 4 -NativeMethod bdf2` or `-NativeMethod default`.
+The 2 ps default correctly rejected the 1 ps replay. See replay1-default
+and replay1-bdf2. Native CLI SHA256 after relinking at fceb9b8 was
+578BD729E246A77C74813D1DB0168055AA520DBFE9D153D1739A7F4AF1986CB9.
+
+| Level | Native 0.25 ps | Voltage / 9020 | Current / 9020 | Peak µV | Peak µA |
+|---|---|---:|---:|---:|---:|
+|49|default|9018|7530|4.976|2.146|
+|49|BDF2|9020|7530|3.954|1.761|
+|54|default|9008|7484|4.722|1.859|
+|54|BDF2|9014|7517|3.757|1.961|
+
+All four full waveform gates still fail. Both BDF2 current errors peak
+at 6000.1 ps. The 1 ps reference changes both sampling and integration,
+so the results do not isolate a device-model defect. These are diagnostic
+runs only. No PowerShell branch or line coverage was collected for the
+method and grid options.
+
 In an ngspice-only diagnostic, setting CJSWS and CJSWD to zero also
 removed inherited gate-edge capacitances. Delay dropped to 239.698 ps.
 Removing only the gate edges gave 253.192 ps. Removing only bottom
