@@ -25,7 +25,7 @@ try {
     $report=foreach($level in 49,54){
         $id="L$level-$terminal"
         $cells=@($source|Where-Object {$_.level -eq $level -and $_.terminal -eq $terminal -and
-            $(if($BodyZero){(Read-Number $_.body) -eq 0 -and (Read-Number $_.drain) -gt 0}
+            $(if($BodyZero){(Read-Number $_.body) -eq 0 -and ((Read-Number $_.drain) -gt 0 -or ($Geometry -and $_.polarity -eq 'pmos' -and (Read-Number $_.drain) -lt 0))}
               else{(Read-Number $_.drain) -eq 0})})
         # The geometry grid has seven profiles with twelve zero-body cells each.
         if($Geometry -and (!$BodyZero -or $source.Count -ne 1008 -or

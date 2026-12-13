@@ -25,6 +25,26 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-018. Differentiate each side independently at the ends of
+# the forward-body join. A centered difference alone can hide a kink.
+foreach($pol in 'n','p'){
+    $s=if($pol -eq 'n'){1}else{-1}
+    foreach($mv in 0,1){
+        $center=$s*$mv*1e-3
+        $stem="join-$pol-$mv"
+        $body="Vd d 0 $s`nVg g 0 $(0.8*$s)`nVb b 0 $center ac 1`nM1 d g 0 b q w=2u l=0.18u`n.model q ${pol}mos (level=49 tox=4n vth0=$(0.4*$s))`n"
+        $samples=@(Invoke-Deck "$stem-dc" "$body.dc Vb $($center-1e-5) $($center+1e-5) 5u")
+        $ac=@(Invoke-Deck "$stem-ac" "$body.ac lin 2 1 2")
+        Assert-Condition ($samples.Count -eq 5 -and $ac.Count -eq 2) "$stem shape"
+        $y=@($samples|ForEach-Object {[double]::Parse($_.'i(Vd)',[cultureinfo]::InvariantCulture)})
+        $left=(3*$y[2]-4*$y[1]+$y[0])/1e-5
+        $right=(-3*$y[2]+4*$y[3]-$y[4])/1e-5
+        $gm=[double]::Parse($ac[0].'i(Vd)_re',[cultureinfo]::InvariantCulture)
+        foreach($slope in $left,$right){
+            Assert-Condition ([math]::Abs($gm) -gt 1e-6 -and [math]::Abs($gm-$slope) -le 1e-12+1e-6*[math]::Abs($slope)) "$stem body slope"
+        }
+    }
+}
 # ARCH-QUAL-016. Frozen 1 Hz ngspice 47+ drain supply conductances in
 # weak inversion. PMOS reverses the operating point, not the AC drive.
 foreach($case in @(@(49,'n',-3.702175396443182e-7),@(54,'n',-1.294249372653704e-8),

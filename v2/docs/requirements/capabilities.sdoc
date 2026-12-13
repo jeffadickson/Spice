@@ -336,6 +336,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-016
 
 [REQUIREMENT]
+UID: ARCH-QUAL-018
+STATUS: Proposed
+TITLE: Smooth reduced BSIM3 body transition
+STATEMENT: >>>
+For either polarity the reduced level 49 model shall preserve continuity of the channel current and its body derivative at zero and at the end of its 1 mV forward transition. Keep the physical junction voltage unmodified. Verify both one-sided derivatives independently against the AC Jacobian.
+<<<
+COMMENT: >>>
+Inferred from ARCH-QUAL-016. Trace semiconductor_devices.cpp to tests/Qualification.ps1 and scripts/Measure-Origin.ps1 -Geometry -BodyZero. The smooth join is a native approximation. It changes forward bias below 1 mV relative to a hard clamp.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-016
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

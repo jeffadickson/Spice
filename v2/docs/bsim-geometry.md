@@ -13,6 +13,25 @@ Separate CV dimensions, XL/XW, higher-order reductions and finger scaling
 remain open. The initial geometry checkpoint covered NMOS. The follow-up adds PMOS.
 Neither grid qualifies transient behavior or earns original corpus credit.
 
+## Zero body follow-up · ARCH-QUAL-018
+
+The reduced BSIM3 channel previously switched abruptly to terminal bias
+on the forward side. The native approximation blends the limited body
+and surface potential with quintic weights from 0 to 1 mV. Junctions
+retain physical terminal bias. This differs from the clamp in
+[ngspice b3ld.c](https://raw.githubusercontent.com/ngspice/ngspice/master/src/spicelib/devices/bsim3/b3ld.c)
+inside that interval. Forward bias in general remains unqualified.
+
+Both diagnostic grids were rerun using the commands below, with -Pmos on
+the second generator and checker. All 168 previously missed centered
+checks passed. Measure-Origin.ps1 -BodyZero -Geometry checked 84 points
+per family and polarity. All 336 matched both three-point derivatives
+and ngspice AC. All 672 DC and 2,016 external slopes on these two grids
+still passed. The previous executable failed join-n-0. CTest passed
+19/19 including the two-polarity endpoint tests. Raw gm-n4 and gm-p4
+artifacts correspond to release CLI SHA256
+`53D28A47A05F1AB600DCA70AB79CEBD56FF4AF58BCCCF756ADF9FBDCC7CF5A7B`.
+
 ## Complementary silicon verification · ARCH-QUAL-016 and ARCH-QUAL-017
 
 The earlier results below describe d992b2d. This follow-up uses the same

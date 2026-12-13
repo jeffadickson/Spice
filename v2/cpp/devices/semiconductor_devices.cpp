@@ -612,16 +612,38 @@ public:
             const Dual6 root = d_sqrt(reverse_offset * reverse_offset - 0.004 * reverse_limit_);
             const Dual6 reverse = reverse_offset.v >= 0.0 ? reverse_limit_ + 0.5 * (reverse_offset + root)
                 : reverse_limit_ * (1.0 - 0.002 / (root - reverse_offset));
-            Dual6 channel_body = vbs.v > 0.0 ? vbs : reverse;
+            // BSIM3's hard forward clamp changes slope at Vbs = 0.
+            // Join both body and surface potential over the existing 1 mV
+            // limiter scale. Quintic weights have zero first and second
+            // derivatives at each end. Keep junction bias unmodified.
+            constexpr double join_v = 0.001;
+            Dual6 channel_body = reverse;
+            Dual6 weight_forward(0.0);
+            if (spec_.level == 49 && vbs.v > 0.0) {
+                if (vbs.v >= join_v) {
+                    channel_body = vbs;
+                } else {
+                    const Dual6 t = vbs / join_v;
+                    weight_forward = t * t * t * (10.0 + t * (6.0 * t - 15.0));
+                    channel_body = reverse + weight_forward * (vbs - reverse);
+                }
+            }
             if (spec_.level == 54) {
                 const double forward = 0.95 * phi_s;
                 const Dual6 gap = forward - reverse - 0.001;
                 channel_body = forward - 0.5 * (gap + d_sqrt(gap * gap + 0.004 * forward));
             }
             const double sqrt_phi = std::sqrt(phi_s);
-            const Dual6 sqrt_phi_vbs = spec_.level == 49 && channel_body.v > 0.0
-                ? (phi_s * sqrt_phi) / (phi_s + 0.5 * channel_body)
-                : d_sqrt(phi_s - channel_body);
+            Dual6 sqrt_phi_vbs;
+            if (spec_.level == 49 && vbs.v > 0.0) {
+                sqrt_phi_vbs = (phi_s * sqrt_phi) / (phi_s + 0.5 * channel_body);
+                if (vbs.v < join_v) {
+                    const Dual6 back = d_sqrt(phi_s - channel_body);
+                    sqrt_phi_vbs = back + weight_forward * (sqrt_phi_vbs - back);
+                }
+            } else {
+                sqrt_phi_vbs = d_sqrt(phi_s - channel_body);
+            }
 
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
             // Depletion depth varies with body bias. Keep this dependence in
