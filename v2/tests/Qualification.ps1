@@ -25,6 +25,36 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-015. Vary signed offsets and bin units across devices sharing a
+# card. Use integer nanometres for the independent expected geometry.
+$random=[Random]::new(120612)
+foreach($level in 49,54){
+    foreach($unit in 0,1){
+        $coef=if($unit){'ldvt0=0.02 wdvt0=-0.03 pdvt0=0.005'}else{'ldvt0=2e-8 wdvt0=-3e-8 pdvt0=5e-15'}
+        $body="Geometry`nVd d 0 1`n.model n nmos (level=$level binunit=$unit lint=10n wint=-5n dvt0=2 $coef)`n"
+        $expected=@{}
+        foreach($i in 1..32){
+            $l=$random.Next(140,900)
+            $width=$random.Next(300,4000)
+            $body+="M$i d d 0 0 n l=${l}n w=${width}n`n"
+            $expected["M$i"]=2+20/($l-20)-30/($width+10)+5000/(($l-20)*($width+10))
+        }
+        $path=Join-Path $Output "geom-$level-$unit"
+        [IO.File]::WriteAllText("$path.cir",$body+".op`n.end`n")
+        & $Engine inventory "$path.cir" --json "$path.json"
+        Assert-Condition ($LASTEXITCODE -eq 0) 'geometry inventory failed'
+        $devices=@((Get-Content -LiteralPath "$path.json" -Raw|ConvertFrom-Json).scenarios[0].elements|Where-Object id -like 'M*')
+        Assert-Condition ($devices.Count -eq 32) 'missing geometry bindings'
+        foreach($device in $devices){
+            Assert-Condition ($expected.ContainsKey($device.id) -and $null -ne $device.effective.dvt0 -and
+                [math]::Abs($device.effective.dvt0-$expected[$device.id]) -lt 1e-12) "geometry mismatch $level $unit $($device.id)"
+            $expected.Remove($device.id)
+        }
+    }
+    foreach($invalid in 'lint=100n','wint=1u','binunit=0.5'){
+        Invoke-Deck "invalid-$level-$($invalid.Split('=')[0])" "Vd d 0 1`n.model n nmos (level=$level $invalid)`nM1 d d 0 0 n l=200n w=2u`n.op" $true
+    }
+}
 # ARCH-QUAL-006. Probe the public report before any numerical comparison.
 $inventory=Join-Path $Output 'inventory'
 $deck="Inventory`nV1 d 0 1`nV2 g 0 0.8`n.model n.0 nmos (level=54 version=4.8.2 lmax=0.4u vth0=0.45 lvth0=0.01 toxe=4n capmod=0 rbodymod=1)`n.model n.1 nmos (level=54 lmin=0.4u vth0=0.6)`nM1 d g 0 0 n l=0.2u w=2u sa=1u`nM2 d g 0 0 n l=1u w=2u`n.op`n.end"

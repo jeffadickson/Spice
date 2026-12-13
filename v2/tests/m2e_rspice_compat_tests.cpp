@@ -477,7 +477,7 @@ M1 d g s b sky130_nfet__model w='w' l='l' nf='nf' mult='mult' ad='ad' as='as' pd
 Vdd vdd 0 DC 1.8
 Vg g 0 DC 1.1
 
-* Short-channel FET -> selects .0 bin (VTH0 = 0.52 + 0.015/0.25 - 0.005/2.0 = 0.5775 V)
+* Short-channel FET -> selects .0 bin (VTH0 = 0.52 + 0.015/0.23 - 0.005/1.99 V)
 Rd1 vdd d1 1k
 X1 d1 g 0 0 sky130_fd_pr__nfet_01v8 w=2.0 l=0.25 nf=2 mult=1
 
@@ -530,8 +530,8 @@ Cq vq 0 Q='1n * v(vq) + 0.25n * v(vq)**2'
                 REQUIRE_CLOSE(m->w_m, 2.0e-6, 1e-12);
                 REQUIRE_CLOSE(m->l_m, 0.25e-6, 1e-12);
                 REQUIRE_CLOSE(m->m_mult, 1.0, 1e-12);
-                /* VTH0 = 0.52 + 0.015/0.25 - 0.005/2.0 = 0.5775 V */
-                REQUIRE_CLOSE(m->vth0_volts, 0.5775, 1e-9);
+                /* VTH0 = 0.52 + 0.015/0.23 - 0.005/1.99 V */
+                REQUIRE_CLOSE(m->vth0_volts, 0.52 + 0.015/0.23 - 0.005/1.99, 1e-9);
             } else if (m->id == "X2.M1") {
                 checked_x2 = true;
                 REQUIRE(m->level == 54);

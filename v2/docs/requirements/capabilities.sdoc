@@ -294,6 +294,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-006
 
 [REQUIREMENT]
+UID: ARCH-QUAL-015
+STATUS: Proposed
+TITLE: Effective channel geometry and instance isolation
+STATEMENT: >>>
+The reduced native BSIM3 and BSIM4 profiles shall select a model bin using drawn dimensions. For supported single-finger devices, subtract twice the signed LINT and WINT from length and width respectively before computing inverse length, inverse width and cross terms. BINUNIT 1 uses micrometres and 0 uses metres. Reject other units and nonfinite or sub-nanometre effective dimensions. Each device shall start from the unmodified model template. The DC channel and its small-signal derivatives shall use the same geometry.
+<<<
+COMMENT: >>>
+Inferred from the parameter inventory. Trace cpp/parser/spice_parser.cpp and cpp/devices/semiconductor_devices.cpp to tests/m2e_rspice_compat_tests.cpp, tests/Qualification.ps1 and scripts/Measure-BiasGrid.ps1 -Geometry with and without -Holdout. Distinguish ngspice current comparisons from local derivative consistency. Separate CV geometry, multifinger devices and higher-order geometry corrections remain outside this profile.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

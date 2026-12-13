@@ -780,8 +780,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(m.vmax_m_per_s) || m.vmax_m_per_s < 0.0 ||
                         !std::isfinite(m.kappa) || m.kappa < 0.0 ||
                         !std::isfinite(m.eta_l3) || m.eta_l3 < 0.0 ||
-                        !std::isfinite(m.ld_m) || m.ld_m < 0.0 ||
-                        !std::isfinite(m.wd_m) || m.wd_m < 0.0 ||
+                        !std::isfinite(m.ld_m) || (m.level != 49 && m.level != 54 && m.ld_m < 0.0) ||
+                        !std::isfinite(m.wd_m) || (m.level != 49 && m.level != 54 && m.wd_m < 0.0) ||
                         !std::isfinite(m.rd_ohms) || m.rd_ohms < 0.0 ||
                         !std::isfinite(m.rs_ohms) || m.rs_ohms < 0.0) {
                         return Diagnostic::error(

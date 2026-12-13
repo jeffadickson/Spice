@@ -33,7 +33,7 @@ function Measure-Cell($Level,$Field,$Drain,$Gate){
 }
 try{
     $rows=Import-Csv -LiteralPath "$Inventory/probes.csv"
-    $controls=@{delta='0.025';ub='3e-19';tox='5n';toxe='5n';vth0='0.43';vt0='0.43';vto='0.43';clc='0.2u';cle='0.7';vfbcv='-0.85';xpart='1'
+    $controls=@{lint='10n';wint='25n';lxj='1n';wxj='1n';pxj='1n';lw0='0.1u';ww0='0.1u';pw0='0.1u';delta='0.025';ub='3e-19';tox='5n';toxe='5n';vth0='0.43';vt0='0.43';vto='0.43';clc='0.2u';cle='0.7';vfbcv='-0.85';xpart='1'
         cgso='4e-10';cgdo='4e-10';cgbo='3e-10';cbs='2f';cbd='2f';cit='1e-4';rd='20';rs='20';xj='0.12u'
         u0='350';uo='350';vsat='95000';ld='1n';wd='1n';nlx='0.1u';lpe0='0.1u';w0='3u';is='1p';js='1';jsd='1';jss='1'
         nch='2e17';npeak='2e17';ndep='2e17';nsub='8e16';minv='0.3';voffl='1e-9';a0='0.8';k1='0.45';k2='-0.02'

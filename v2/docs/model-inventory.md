@@ -39,12 +39,12 @@ values of each selector.
 
 | Parameter/profile probes | Parsed | Ignored | Metadata | Rejected at tested value | Total |
 |---|---:|---:|---:|---:|---:|
-| Literal candidates | 1,862 | 2,697 | 4 | 334 | 4,897 |
-| Generated L/W/P candidates | 0 | 4,996 | 0 | 0 | 4,996 |
-| Combined | 1,862 | 7,693 | 4 | 334 | 9,893 |
+| Direct and literal candidates | 1,870 | 2,689 | 4 | 346 | 4,909 |
+| Generated L/W/P candidates | 144 | 4,852 | 0 | 0 | 4,996 |
+| Combined | 2,014 | 7,541 | 4 | 346 | 9,905 |
 
-Of 435 literal BSIM fallback names, earlier handlers parse 57 at level 49
-and 61 at level 54. Respectively 369 and 367 are ignored, one is metadata
+Of 435 literal BSIM fallback names, earlier handlers parse 59 at level 49
+and 63 at level 54. Respectively 367 and 365 are ignored, one is metadata
 and 8 and 6 reject the chosen value. The index includes additional direct
 fields and generated candidates. These totals cannot be read as percentages
 of real-world decks or physical model coverage.
@@ -61,8 +61,13 @@ geometry and mode controls and records the perturbations.
 
 | Profile | Controls tested | Responded at both biases | Silent at both |
 |---|---:|---:|---:|
-| NMOS level 49 | 113 | 106 | 7 |
-| NMOS level 54 | 118 | 111 | 7 |
+| NMOS level 49 | 151 | 144 | 7 |
+| NMOS level 54 | 156 | 149 | 7 |
+
+Compared with 9021b91, the 36 new geometry coefficients and LINT/WINT
+responded at both biases on both profiles. The catalog also probes LINT
+and WINT on six legacy MOS profiles, adding 12 rejected values. See the
+[geometry comparison](bsim-geometry.md) for independent measurements.
 
 ETA, GAMMA, KAPPA, KP, LAMBDA, THETA and VMAX map to legacy MOS fields.
 Neither reduced BSIM path showed a response to those inputs. Prioritize
@@ -92,11 +97,11 @@ $env:TEMP = $env:TMP = $out
 
 Run the respective generator without -Check to refresh a reviewed snapshot.
 The Windows release C API SHA256 was
-`4659748995A6C53CA80F6E2AF5AC158F2A4946F842C45D56E42D3D21E000350D`.
+`EC6F7B2FF735942EB94F35B3580E0C4EE00F06BB556694D2058F7C4F1EB593A1`.
 The parser source SHA256 was
-`2EED7D449AE0B3DD5963A99C104A457988BEB58C7ADA500A8E65ADC16B0172EF`.
+`6CD80551163D8299BD9D9D66996A2F9536B7185787912D9263B04E8541D590C6`.
 
-Qualification included 19/19 CTests and 143/143 managed tests on rerun
+Original inventory qualification at 9021b91 included 19/19 CTests and 143/143 managed tests on rerun
 after an HTTP port collision. Managed coverage was 18,858/21,574 lines and
 5,953/8,776 branches. Targeted LLVM CLI coverage of model_inventory.cpp
 was 42/123 lines and 20/64 branches. Native ABI coverage was unmeasured.

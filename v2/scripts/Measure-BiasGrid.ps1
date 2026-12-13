@@ -1,7 +1,7 @@
 # ARCH-QUAL-006. Perturb one independent terminal at a time on isolated NMOS cells.
 # The DC central difference measures signed current entering the drain supply.
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspice,
-      [Parameter(Mandatory)][string]$Output,[switch]$Holdout,[switch]$LowField,[switch]$Saturation)
+      [Parameter(Mandatory)][string]$Output,[switch]$Holdout,[switch]$LowField,[switch]$Saturation,[switch]$Geometry)
 # Hold these distinct biases apart from the grid used to diagnose the models.
 $lengths=if($Holdout){'0.22u','0.35u'}else{'0.18u','0.5u'}
 $gates=if($Holdout){'0.5','0.7','0.9'}else{'0.4','0.6','0.8'}
@@ -9,6 +9,15 @@ $drains=if($Holdout){'0.1','0.9'}else{'0.05','1'}
 $bodies=if($Holdout){'-0.3','-0.1'}else{'-0.4','0'}
 $ErrorActionPreference='Stop'
 $profiles=[ordered]@{nominal=''}
+if($Geometry){
+    if($LowField -or $Saturation){throw 'Run geometry controls independently'}
+    # Separate channel reduction, inverse geometry coefficients and their interaction.
+    $profiles=[ordered]@{nominal='';offset='lint=10n wint=30n';signed='lint=-5n wint=-10n'
+        threshold='lint=10n wint=30n lvth0=0.01 wvth0=-0.005 pvth0=0.002'
+        short='ldvt0=0.05 wdvt1=0.02 pdvt2=0.005 lk3=0.1 wk3b=0.02 pw0=1e-7'
+        bulk='la0=0.01 wags=0.02 pketa=0.005 lxj=1e-9 wprwg=0.1 pprwb=0.01 rdsw=150'
+        combined='lint=10n wint=30n ldvt0=0.05 wdvt1=0.02 pdvt2=0.005 la0=0.01 wags=0.02 pketa=0.005 lvth0=0.01'}
+}
 if($LowField){
     if($Holdout){throw 'The independent holdout and low-field experiment are separate grids'}
     # Factorial controls isolate mobility degradation and RDSW. Retain each

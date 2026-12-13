@@ -41,18 +41,18 @@ $lines+='## Parameter spellings by profile',''
 $prefixes=@()
 foreach($entry in $groups.Values){
     $lines+="### $($entry.names -join ', ')",''
-    $pref=@($entry.fields|Where-Object origin -eq prefix)
+    $pref=@($entry.fields|Where-Object {$_.origin -eq 'prefix' -and $_.status -eq 'ignored'})
     if($pref.Count){
-        if(@($pref|Where-Object status -ne ignored).Count){throw 'Review newly active prefixes'}
+        # Publish active coefficients beside normal fields, never in the ignored appendix.
         $prefixes+=$pref.name
         $lines+="Also includes $($pref.Count) ignored generated spellings listed in the prefix appendix.",''
     }
-    foreach($group in ($entry.fields|Where-Object origin -ne prefix|Group-Object status)){
+    foreach($group in ($entry.fields|Where-Object {$_.origin -ne 'prefix' -or $_.status -ne 'ignored'}|Group-Object status)){
         $tokens=if($group.Name -eq 'rejected-value'){$group.Group.token}else{$group.Group.name}
         $lines+="**$($group.Name) ($($group.Count))**",'',($tokens -join ', '),''
     }
 }
-$lines+='## Prefix appendix','','Union of extra generated BSIM spellings beyond explicit dispatch and literal names. Explicit dispatch takes priority.',''
+$lines+='## Prefix appendix','','Union of ignored generated BSIM spellings. Active coefficients appear in the corresponding profile.',''
 foreach($group in ($prefixes|Sort-Object -Unique|Group-Object {$_.Substring(0,1)})){
     $lines+="**$($group.Name) ($($group.Count))**",'',($group.Group -join ', '),''
 }

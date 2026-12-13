@@ -768,7 +768,35 @@ struct PassiveModelParams {
 
 /* BSIM3v3 / BSIM4 L/W/P binning coefficients: P_eff = P0 + L_p/Ls + W_p/Ws + P_p/(Ls*Ws),
  * where Ls = (binunit == 1 ? L_m*1e6 : L_m), Ws = (binunit == 1 ? W_m*1e6 : W_m). */
+// Only bind coefficients with a native equation consumer. Keep the dimensions
+// on each instance so a shared model cannot accumulate another device's delta.
+using core::MosfetSpec;
+struct GeometryTarget {
+    std::string_view name;
+    double MosfetSpec::*field;
+};
+constexpr GeometryTarget geometry_targets[] = {
+    {"dvt0", &MosfetSpec::dvt0}, {"dvt1", &MosfetSpec::dvt1}, {"dvt2", &MosfetSpec::dvt2_per_v},
+    {"k3", &MosfetSpec::k3}, {"k3b", &MosfetSpec::k3b_per_v}, {"w0", &MosfetSpec::w0_m},
+    {"a0", &MosfetSpec::bulk_a0}, {"ags", &MosfetSpec::ags_per_v}, {"keta", &MosfetSpec::keta_per_v},
+    {"prwg", &MosfetSpec::prwg_per_v}, {"prwb", &MosfetSpec::prwb_per_sqrt_v},
+    {"xj", &MosfetSpec::junction_depth_m}
+};
+
 struct MosfetBinDeltas {
+    struct Coefficients { double l{}, w{}, p{}; };
+    Coefficients geometry[std::size(geometry_targets)]{};
+    bool bind_geometry(std::string_view key, double value) {
+        if (key.size() < 2 || std::string_view("lwp").find(key.front()) == std::string_view::npos)
+            return false;
+        for (size_t i = 0; i < std::size(geometry_targets); ++i) {
+            if (key.substr(1) != geometry_targets[i].name) continue;
+            auto& terms = geometry[i];
+            (key.front() == 'l' ? terms.l : key.front() == 'w' ? terms.w : terms.p) = value;
+            return true;
+        }
+        return false;
+    }
     int binunit{1};
     double l_vth0{0.0}, w_vth0{0.0}, p_vth0{0.0};
     double l_u0{0.0}, w_u0{0.0}, p_u0{0.0};
@@ -2366,7 +2394,15 @@ Diagnostic parse_model_directive(
             } else if (k == "wmax") {
                 def.wmax_m = v;
                 def.has_bin_bounds = true;
+            } else if (is_bsim_foundry && k == "lint") {
+                def.mosfet_template.ld_m = v;
+            } else if (is_bsim_foundry && k == "wint") {
+                def.mosfet_template.wd_m = v;
+            } else if (is_bsim_foundry && def.mosfet_bin_deltas.bind_geometry(k, v)) {
+                // The instance dimensions are unknown until after bin selection.
             } else if (k == "binunit") {
+                if (v != 0.0 && v != 1.0)
+                    return line_err(line_no, StatusCode::InvalidArgument, "BINUNIT requires 0 or 1");
                 def.mosfet_bin_deltas.binunit = static_cast<int>(std::llround(v));
             } else if (k == "lvth0") { def.mosfet_bin_deltas.l_vth0 = v;
             } else if (k == "wvth0") { def.mosfet_bin_deltas.w_vth0 = v;
@@ -4931,15 +4967,25 @@ Diagnostic elaborate_element_line(
             /* Apply BSIM3v3 / BSIM4 BINUNIT L/W/P binning deltas + delvto / mulu0 instance shifts. */
             if (spec.level == 49 || spec.level == 54) {
                 const auto& bd = mdef->mosfet_bin_deltas;
-                const double ls = (bd.binunit == 1) ? (spec.l_m * 1.0e6) : spec.l_m;
-                const double ws = (bd.binunit == 1) ? (spec.w_m * 1.0e6) : spec.w_m;
-                if (ls > 0.0 && ws > 0.0) {
+                // The DC and charge kernels share these offsets. Reject geometries
+                // below their 1 nm floor rather than binning at a different size.
+                const double leff = spec.l_m - 2.0 * spec.ld_m;
+                const double weff = spec.w_m - 2.0 * spec.wd_m;
+                if (!std::isfinite(leff) || !std::isfinite(weff) || leff < 1e-9 || weff < 1e-9)
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "BSIM effective dimensions must be at least 1 nm");
+                const double ls = bd.binunit == 1 ? leff * 1e6 : leff;
+                const double ws = bd.binunit == 1 ? weff * 1e6 : weff;
+                {
                     const double inv_l = 1.0 / ls;
                     const double inv_w = 1.0 / ws;
                     const double inv_lw = inv_l * inv_w;
                     auto bin_add = [&](double lp, double wp, double pp) {
                         return lp * inv_l + wp * inv_w + pp * inv_lw;
                     };
+                    for (size_t i = 0; i < std::size(geometry_targets); ++i) {
+                        const auto& c = bd.geometry[i];
+                        spec.*(geometry_targets[i].field) += bin_add(c.l, c.w, c.p);
+                    }
                     spec.vth0_volts += bin_add(bd.l_vth0, bd.w_vth0, bd.p_vth0);
                     const double du0 = bin_add(bd.l_u0, bd.w_u0, bd.p_u0);
                     spec.u0_m2_per_vs = std::max(1.0e-5, spec.u0_m2_per_vs + ((std::abs(du0) > 1.0) ? (du0 * 1.0e-4) : du0));

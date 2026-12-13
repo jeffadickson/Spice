@@ -30,6 +30,14 @@ try {
         $levels=if($mos){1,2,3,49,54}else{0}
         foreach($level in $levels){
             $all=@($keys)
+            # The typed table dispatches by suffix, outside the literal if-chain.
+            if($mos -and $level -ge 49){
+                $targets=[regex]::Matches($text,'\{"(\w+)", &MosfetSpec::\w+\}')
+                if(!$targets.Count){throw 'Missing geometry binding table'}
+                foreach($target in $targets){
+                    foreach($axis in 'l','w','p'){$all+=$axis+$target.Groups[1].Value}
+                }
+            }
             $literals=@()
             if($mos){
                 $family=if($level -lt 4){'L123'}else{'Bsim'}

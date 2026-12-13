@@ -1,7 +1,7 @@
 # ARCH-QUAL-006. Supply a completed Measure-BiasGrid -LowField directory.
 # Check both sides of a source/drain swap or, with -BodyZero, a body transition.
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspice,
-      [Parameter(Mandatory)][string]$Grid,[switch]$BodyZero)
+      [Parameter(Mandatory)][string]$Grid,[switch]$BodyZero,[switch]$Geometry)
 $ErrorActionPreference='Stop'
 if(!(Test-Path -LiteralPath $Grid -PathType Container)){throw $Grid}
 foreach($path in $Engine,$Ngspice,"$Grid/grid.csv"){
@@ -27,7 +27,13 @@ try {
         $cells=@($source|Where-Object {$_.level -eq $level -and $_.terminal -eq $terminal -and
             $(if($BodyZero){(Read-Number $_.body) -eq 0 -and (Read-Number $_.drain) -gt 0}
               else{(Read-Number $_.drain) -eq 0})})
-        $expected=if(!$BodyZero){40}elseif($source.Count -eq 144){12}else{100}
+        # The geometry grid has seven profiles with twelve zero-body cells each.
+        if($Geometry -and (!$BodyZero -or $source.Count -ne 1008 -or
+            ($cells.profile|Sort-Object -Unique).Count -ne 7 -or
+            @($cells|Group-Object profile|Where-Object Count -ne 12).Count)){
+            throw 'Incomplete geometry body grid'
+        }
+        $expected=if($Geometry){84}elseif(!$BodyZero){40}elseif($source.Count -eq 144){12}else{100}
         if($cells.Count -ne $expected -or ($cells.signal|Sort-Object -Unique).Count -ne $expected){throw 'Incomplete origin grid'}
         # Use five DC points. Fitting each side separately cancels the
         # first-order error of a centered secant across a curvature change.
