@@ -4,6 +4,7 @@ param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspi
       [Parameter(Mandatory)][string]$Output,
       [ValidateSet(1,2,4,8)][int]$RefineNativeBy=1,[string]$ReferenceDirectory,
       [ValidateSet(1,2)][int]$ReferenceStepPs=2,
+      [ValidateSet('default','gear2')][string]$ReferenceMethod='default',
       [ValidateSet('default','trap','bdf2')][string]$NativeMethod='default')
 $ErrorActionPreference='Stop'
 foreach($tool in $Engine,$Ngspice){if(!(Test-Path -LiteralPath $tool -PathType Leaf)){throw $tool}}
@@ -15,26 +16,7 @@ function Read-Scalar([string]$text){
     if(![double]::IsFinite($v)){throw 'Nonfinite trace'}
     $v
 }
-function Measure-Edges($trace){
-    if($trace.Count -lt 3 -or $trace[0].t -ne 0 -or [math]::Abs($trace[-1].t-9e-9) -gt 1e-20){throw 'Incomplete trace'}
-    $edges=@()
-    $energy=0.0
-    $a=$trace[0]
-    for($i=1;$i -lt $trace.Count;$i++){
-        $b=$trace[$i]
-        $dt=$b.t-$a.t
-        if($dt -le 0){throw 'Unordered trace'}
-        # Supply current is positive into its positive terminal.
-        $energy-=0.6*($a.amps+$b.amps)*$dt
-        if(($a.v -ge 0.6) -ne ($b.v -ge 0.6)){
-            $edges+=$a.t+$dt*(0.6-$a.v)/($b.v-$a.v)
-        }
-        $a=$b
-    }
-    if($edges.Count -ne 2 -or $trace[0].v -lt 1.19 -or $trace[-1].v -lt 1.19 -or
-       $edges[0] -le 1.5e-9 -or $edges[0] -ge 5e-9 -or $edges[1] -le 5.5e-9 -or $energy -le 0){throw 'Unexpected switching or energy'}
-    [pscustomobject]@{fall=$edges[0]-1.5e-9;rise=$edges[1]-5.5e-9;energy=$energy}
-}
+. "$PSScriptRoot/InverterEdges.ps1"
 # Refine the native mesh relative to the chosen oracle grid. Replay the frozen
 # oracle only when the original deck and reference executable match.
 if($ReferenceDirectory){
@@ -61,7 +43,17 @@ try{
             $nativeDeck="$id-refined.cir"
             (Get-Content -LiteralPath "$id.cir" -Raw).Replace(".tran ${ReferenceStepPs}p 9n",".tran ${step}p 9n")|Set-Content -LiteralPath $nativeDeck -NoNewline
         }
-        # A method override is a native diagnostic only. Never change the reference deck.
+        # Keep the oracle method in the hashed reference deck only. A replay
+        # against another method must fail even if the time grids coincide.
+        if($ReferenceMethod -eq 'gear2'){
+            if($nativeDeck -eq "$id.cir"){
+                $nativeDeck="$id-native.cir"
+                Copy-Item -LiteralPath "$id.cir" -Destination $nativeDeck
+            }
+            $deck=Get-Content -LiteralPath "$id.cir"
+            $deck -replace '^\.end$',".options method=gear maxord=2`n.end" | Set-Content -LiteralPath "$id.cir"
+        }
+        # A native method override never changes the reference deck.
         [string[]]$methodArgs = @(if($NativeMethod -ne 'default'){'--method';$NativeMethod})
         & $Engine run $nativeDeck @methodArgs --csv "$id.csv" --json "$id.json" > "$id.stdout"
         if($LASTEXITCODE){throw "Failed $id"}
@@ -99,26 +91,32 @@ try{
         $sim=@(Import-Csv -LiteralPath "$id.csv"|ForEach-Object {
             [pscustomobject]@{t=Read-Scalar $_.time_s;v=Read-Scalar $_.'v(out)';amps=Read-Scalar $_.'i(Vdd)'}
         })
-        $x=Measure-Edges $sim
-        $y=Measure-Edges $ref
+        $x=Measure-InverterEdges $sim
+        $y=Measure-InverterEdges $ref
         $j=1
         $voltage=$current=0
         $peakV=$peakA=$vTime=$iTime=0.0
-        foreach($pt in $ref){
+        # Save paired values so a second oracle run can be checked point by point.
+        $paired=foreach($pt in $ref){
             while($j -lt $sim.Count-1 -and $sim[$j].t -lt $pt.t){$j++}
             $lo=$sim[$j-1];$hi=$sim[$j]
             $f=($pt.t-$lo.t)/($hi.t-$lo.t)
             if($f -lt -1e-8 -or $f -gt 1.00000001){throw 'No bracketing samples'}
-            $dv=[math]::Abs($lo.v+$f*($hi.v-$lo.v)-$pt.v)
-            $di=[math]::Abs($lo.amps+$f*($hi.amps-$lo.amps)-$pt.amps)
+            $v=$lo.v+$f*($hi.v-$lo.v)
+            $amps=$lo.amps+$f*($hi.amps-$lo.amps)
+            [pscustomobject]@{time_s=$pt.t;native_V=$v;reference_V=$pt.v;native_A=$amps;reference_A=$pt.amps}
+            $dv=[math]::Abs($v-$pt.v)
+            $di=[math]::Abs($amps-$pt.amps)
             if($dv -gt $peakV){$peakV=$dv;$vTime=$pt.t}
             if($di -gt $peakA){$peakA=$di;$iTime=$pt.t}
             if($dv -le 1e-6+1e-4*[math]::Abs($pt.v)){$voltage++}
             if($di -le 1e-9+1e-4*[math]::Abs($pt.amps)){$current++}
         }
-        [pscustomobject]@{level=$level;nativeMethod=$NativeMethod;referenceStepPs=$ReferenceStepPs;nativeStepPs=$ReferenceStepPs/$RefineNativeBy;points=$ref.Count;nativePoints=$sim.Count;voltage=$voltage;current=$current
+        $paired|Export-Csv -LiteralPath "$id-paired.csv"
+        [pscustomobject]@{level=$level;nativeMethod=$NativeMethod;referenceMethod=$ReferenceMethod;referenceStepPs=$ReferenceStepPs;nativeStepPs=$ReferenceStepPs/$RefineNativeBy;points=$ref.Count;nativePoints=$sim.Count;voltage=$voltage;current=$current
             peakV=$peakV;peakA=$peakA;peakVTimePs=$vTime*1e12;peakATimePs=$iTime*1e12
             fallPs=$x.fall*1e12;refFallPs=$y.fall*1e12;risePs=$x.rise*1e12;refRisePs=$y.rise*1e12
+            fallFc=$x.fallC*1e15;refFallFc=$y.fallC*1e15;riseFc=$x.riseC*1e15;refRiseFc=$y.riseC*1e15
             energyFj=$x.energy*1e15;refEnergyFj=$y.energy*1e15}
     }
     Get-FileHash -LiteralPath 'sw49.cir','sw49.raw','sw49.log','sw54.cir','sw54.raw','sw54.log' |

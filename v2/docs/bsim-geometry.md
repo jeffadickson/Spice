@@ -124,6 +124,69 @@ so the results do not isolate a device-model defect. These are diagnostic
 runs only. No PowerShell branch or line coverage was collected for the
 method and grid options.
 
+### Current after a source corner · ARCH-EQ-004 and ARCH-QUAL-019
+
+Windows x64 MSVC Release, 2026-12-13. Before CLI SHA256
+578BD729E246A77C74813D1DB0168055AA520DBFE9D153D1739A7F4AF1986CB9,
+after C1C457EA33274F35CD7DE936BE596D15E1867B1D772AB6E613120F509D0E0BCA.
+The reference at 6000.1 ps previously fell inside the first 0.25 ps
+step after a change of slope. Interpolating across the current jump
+smeared it. Nonlinear fixed BDF2 now resolves one nominal interval
+with steps of 1, 1, 2, 4 and 8 sixteenths when the minimum permits.
+This added 16 accepted steps over four corners, from 36,001 to 36,017
+samples. Shared breakpoint collection now distinguishes corners
+0.25 ps apart. The transient loop still has a stop-relative tolerance.
+
+Against default ngspice 47+ at 1 ps with native 0.25 ps BDF2, each
+row has 9,020 comparison points. Charge is delivered by Vdd, in fC.
+Negative means returned to the supply. Integrate on each native mesh,
+splitting at 4 ns. The values below are V2 / ngspice.
+
+| Level | Peak current error before → after, µA | Current matches before → after | Falling charge | Rising charge |
+|---|---:|---:|---:|---:|
+|49|1.7614 → 1.6101|7530 → 7534|−3.965301 / −3.965330|17.781634 / 17.781762|
+|54|1.9606 → 0.2794|7517 → 7521|−1.909060 / −1.909009|20.021216 / 20.021263|
+
+Voltage matches stayed 9,020 and 9,014. For the same native output
+and timestamps, changing only ngspice to Gear with maximum order 2
+gave 8,950 and 8,939 current matches and 8,786 and 8,804 voltage
+matches. The two references differed beyond the stock current bound
+at 1,486 and 1,500 points. All 2,985 native misses against stock
+occurred there. V2 missed both references on 70 and 80 points.
+This comparison cannot assign fault to either tool. No trace passes.
+The original 2 ps default replay retained 3,712 and 3,681 current
+matches out of 4,520. No new corpus credit.
+
+Reproduce from v2 with PowerShell 7.7, existing engine and ngspice
+paths and distinct empty directories. Each mismatch throws after
+writing switching.csv and paired CSVs. Run these comparisons separately.
+
+~~~powershell
+./scripts/Test-BsimSwitching.ps1 -Engine $exe -Ngspice $ng -Output $stock -ReferenceStepPs 1 -RefineNativeBy 4 -NativeMethod bdf2
+./scripts/Test-BsimSwitching.ps1 -Engine $exe -Ngspice $ng -Output $gear -ReferenceStepPs 1 -RefineNativeBy 4 -NativeMethod bdf2 -ReferenceMethod gear2
+./scripts/Compare-BsimMethods.ps1 -Stock $stock -Gear $gear
+Invoke-Pester ./tests/InverterEdges.Tests.ps1
+~~~
+
+Actual runs replayed stock from scope-dec13/paired and Gear from
+charge-dec13-1/gear via -ReferenceDirectory. Gear used OMP_NUM_THREADS=1
+and reported missing spinit and zero-perimeter warnings. E: artifacts
+under Spice-gates-1797101399296/charge-dec13-1 include stock1, gear1,
+finalstock, finalgear and default2ps. Wrong method, mixed native traces
+and mismatched reference deck were rejected.
+
+CTest passed 19/19 after building with CMake --parallel 3 and running
+ctest -j 3 --output-on-failure. The focused M2b parser/LTE/CLI binary
+passed five cases including ramp current, grid, budget and closely
+spaced events. The event test failed on the previous merge tolerance.
+Clang 23.1.6 coverage for this suite with two instrumented translation
+units was 489/676 lines and 279/478 branches in analyses.cpp, 655/2410
+lines and 310/1566 branches in linear_devices.cpp. Pester 5.7.1 passed
+3/3, covering 25/25 lines of InverterEdges.ps1, including 129 grids
+(seed 121319). Changing the split, dropping interpolation or accepting
+duplicate times each failed a test. No PowerShell branch data, full
+runner coverage, native mutation or new general fuzz campaign.
+
 In an ngspice-only diagnostic, setting CJSWS and CJSWD to zero also
 removed inherited gate-edge capacitances. Delay dropped to 239.698 ps.
 Removing only the gate edges gave 253.192 ps. Removing only bottom
