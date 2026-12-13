@@ -1,4 +1,5 @@
 #include "parser/model_inventory.hpp"
+#include "core/bsim_silicon.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -2539,7 +2540,7 @@ Diagnostic parse_model_directive(
             const double density = def.mosfet_template.depletion_cm3;
             if (density <= 0.0)
                 return line_err(line_no, StatusCode::InvalidArgument, "nonpositive depletion density");
-            const double fermi = 8.617333262e-5 * 300.15 * std::log(density / 1.45e10);
+            const double fermi = core::bsim::nominal_vt * std::log(density / core::bsim::intrinsic_cm3());
             def.mosfet_template.phi_volts = prescan_level == 54 ? fermi + 0.4 : 2.0 * fermi;
         }
         if (is_bsim_foundry && !explicit_body) {
@@ -2551,7 +2552,7 @@ Diagnostic parse_model_directive(
                 return line_err(line_no, StatusCode::InvalidArgument, "invalid BSIM electrostatics");
             const double depth = 155e-9;
             const double transition = std::abs(phi - 7.7348e-4 * m.depletion_cm3 * depth * depth);
-            const double gamma_scale = 5.753e-12 * m.tox_m / (3.9 * 8.8541878128e-12);
+            const double gamma_scale = 5.753e-12 * m.tox_m / core::bsim::oxide_f_per_m(prescan_level);
             const double gamma_bulk = gamma_scale * std::sqrt(substrate_cm3);
             const double delta_gamma = gamma_scale * std::sqrt(m.depletion_cm3) - gamma_bulk;
             const double span = std::sqrt(phi + 3.0) - std::sqrt(phi);

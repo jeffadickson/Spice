@@ -25,6 +25,20 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-016. Frozen 1 Hz ngspice 47+ drain supply conductances in
+# weak inversion. PMOS reverses the operating point, not the AC drive.
+foreach($case in @(@(49,'n',-3.702175396443182e-7),@(54,'n',-1.294249372653704e-8),
+                   @(49,'p',-1.415186462626308e-7),@(54,'p',-4.965101140688047e-9))){
+    $level,$polarity,$expected=$case
+    $sign=if($polarity -eq 'p'){-1}else{1}
+    $oxide=if($level -eq 49){'tox'}else{'toxe'}
+    $body="Vd d 0 $(0.05*$sign)`nVg g 0 $(0.4*$sign) ac 1`nVb b 0 $(-0.4*$sign)`nM1 d g 0 b q w=2u l=0.18u`n"
+    $body+=".model q ${polarity}mos (level=$level $oxide=4n vth0=$(0.4*$sign) eta0=0.08 etab=-0.07)`n.ac lin 2 1 2"
+    $points=@(Invoke-Deck "weak-$polarity-$level" $body)
+    Assert-Condition ($points.Count -eq 2 -and $points[0].freq_hz -eq 1 -and
+        ![string]::IsNullOrWhiteSpace($points[0].'i(Vd)_re') -and
+        [math]::Abs([double]$points[0].'i(Vd)_re'-$expected) -le 1e-12+1e-4*[math]::Abs($expected)) "weak inversion $polarity $level"
+}
 # ARCH-QUAL-015. Vary signed offsets and bin units across devices sharing a
 # card. Use integer nanometres for the independent expected geometry.
 $random=[Random]::new(120612)
@@ -275,12 +289,20 @@ foreach($level in 49,54){
     $mos="Vd d 0 1`nVg g 0 0.9 AC 1`nVs s 0 0`nVb b 0 -0.2`nM1 d g s b n W=2u L=0.18u"
     $card=".model n nmos (level=$level $oxide=4n vth0=0.4 cgso=0 cgdo=0 cgbo=0 cf=0"
     $omega=2*[math]::PI*1e6
-    $channel=2/3*3.9*8.8541878128e-12/4e-9*2e-6*0.18e-6
+    # Saturation charge uses each model's published oxide convention.
+    $epsOx=if($level -eq 49){3.453133e-11}else{3.9*8.85418e-12}
+    $channel=2/3*$epsOx/4e-9*2e-6*0.18e-6
     foreach($case in @(@(0,0.4),@(0.5,0.5),@(1,0),@(-1,0))){
         $part=$case[0]
         $r=@(Invoke-Deck "cv-$level-$part" "$mos`n$card capmod=0 xpart=$part)`n.ac lin 3 1meg 3meg")[0]
         $d=[double]$r.'i(Vd)_im'
         $s=[double]$r.'i(Vs)_im'
+        if($part -eq 0){
+            # Independent 1 MHz ngspice 47+ channel partition, zero overlap.
+            $refDrain=if($level -eq 49){5.207201887040871e-9}else{5.207197664740344e-9}
+            $refSource=if($level -eq 49){7.810802830561306e-9}else{7.810796497110513e-9}
+            Assert-Condition ([math]::Abs($d-$refDrain) -lt 1e-16 -and [math]::Abs($s-$refSource) -lt 1e-16) "ngspice charge $level"
+        }
         $total=if($part -lt 0){0}else{$omega*$channel}
         Assert-Condition ([math]::Abs($d-$total*$case[1]) -lt 1e-16 -and [math]::Abs($d+$s-$total) -lt 1e-16) "partition $level $part"
         Assert-Condition ([math]::Abs($d+$s+[double]$r.'i(Vg)_im'+[double]$r.'i(Vb)_im') -lt 1e-20) "charge balance $level $part"

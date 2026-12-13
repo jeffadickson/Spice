@@ -308,6 +308,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-006
 
 [REQUIREMENT]
+UID: ARCH-QUAL-016
+STATUS: Proposed
+TITLE: Complementary small-signal verification of silicon profiles
+STATEMENT: >>>
+The reduced level 49 and 54 profiles shall use consistent nominal silicon electrostatics during elaboration and device evaluation. Verification shall cover NMOS and PMOS with reflected DC bias, signed drain supply current and positive unit small-signal excitation. At 1 Hz report direct ngspice real conductance agreement separately from centered DC differences and internal Jacobian consistency. Reject missing observations, duplicate cells and polarity mismatches.
+<<<
+COMMENT: >>>
+Inferred from ARCH-QUAL-015 derivative discrepancies. Trace cpp/core/bsim_silicon.hpp through cpp/parser/spice_parser.cpp and cpp/devices/semiconductor_devices.cpp to tests/Qualification.ps1 and the geometry grids in scripts/Measure-BiasGrid.ps1 and scripts/Test-GeometryGrid.ps1. Acceptance for direct conductance is 1 pS plus 0.01 percent of the reference magnitude. A finite grid does not establish charge or transient conformance.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-015
+
+[REQUIREMENT]
+UID: ARCH-QUAL-017
+STATUS: Proposed
+TITLE: Complementary inverter circuit transfer check
+STATEMENT: >>>
+A matched complementary inverter shall solve its output without an imposed output potential over a 0 to 1.2 V input sweep in 10 mV steps. Check monotonic decrease, rail bounds and the half-supply crossing. Compare each output voltage and signed supply current with stock ngspice. Record tightened reference runs separately and preserve stock failures.
+<<<
+COMMENT: >>>
+Inferred from circuit qualification. Verify both reduced silicon profiles using scripts/Test-BsimInverter.ps1. Bounds are 1 microvolt or 1 nanoampere absolute as applicable plus 0.01 percent relative. See docs/bsim-geometry.md for stock discrepancies.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-016
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

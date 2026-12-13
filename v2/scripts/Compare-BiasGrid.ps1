@@ -39,7 +39,7 @@ $pairs=foreach($key in $old.Keys){
     if(!$y -or $x.reference -ne $y.reference -or $x.referenceSlope -ne $y.referenceSlope){
         throw "Reference or observation changed at $key"
     }
-    $region=if($x.drain -eq 0){'origin'}elseif($x.drain -le 0.1){'linear'}else{'high'}
+    $region=if($x.drain -eq 0){'origin'}elseif([math]::Abs($x.drain) -le 0.1){'linear'}else{'high'}
     [pscustomobject]@{level=$x.level;profile=$x.profile;region=$region;terminal=$x.terminal
         oldA=[math]::Abs($x.current-$x.reference);newA=[math]::Abs($y.current-$y.reference)
         oldS=[math]::Abs($x.ac-$x.referenceSlope);newS=[math]::Abs($y.ac-$y.referenceSlope)}

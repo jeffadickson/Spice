@@ -1,7 +1,7 @@
-# ARCH-QUAL-006. Perturb one independent terminal at a time on isolated NMOS cells.
+# ARCH-QUAL-006. Perturb one independent terminal at a time on isolated MOS cells.
 # The DC central difference measures signed current entering the drain supply.
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspice,
-      [Parameter(Mandatory)][string]$Output,[switch]$Holdout,[switch]$LowField,[switch]$Saturation,[switch]$Geometry)
+      [Parameter(Mandatory)][string]$Output,[switch]$Holdout,[switch]$LowField,[switch]$Saturation,[switch]$Geometry,[switch]$Pmos)
 # Hold these distinct biases apart from the grid used to diagnose the models.
 $lengths=if($Holdout){'0.22u','0.35u'}else{'0.18u','0.5u'}
 $gates=if($Holdout){'0.5','0.7','0.9'}else{'0.4','0.6','0.8'}
@@ -38,6 +38,17 @@ if($Saturation){
     $drains='0.15','0.45','0.75','1.05'
     $bodies='-0.2','0'
 }
+$type='nmos'
+$threshold='0.4'
+if($Pmos){
+    if(!$Geometry){throw 'PMOS requires the geometry grid'}
+    # Reflect DC terminal potentials, but keep the differential drive positive.
+    $type='pmos'
+    $threshold='-0.4'
+    $gates=@($gates|ForEach-Object {"-$_"})
+    $drains=@($drains|ForEach-Object {"-$_"})
+    $bodies=@($bodies|ForEach-Object {$_.TrimStart('-')})
+}
 foreach($p in $Engine,$Ngspice){if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw $p}}
 if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
 if(Get-ChildItem -LiteralPath $Output -Force){throw 'Use an empty output directory'}
@@ -64,6 +75,37 @@ function Read-Plot($file){
     }
     $map
 }
+function Read-AcConductance($id){
+    # The real component of the signed drain current for a unit voltage drive
+    # is the small-signal conductance. Do not substitute a DC secant here.
+    & $Ngspice -n -D filetype=ascii -b -r "$id-ac.raw" -o "$id-ac.log" "$id-ac.cir" > "$id-ac.stdout"
+    if($LASTEXITCODE -or (Select-String -LiteralPath "$id-ac.log" -Pattern 'ignored|unrecognized parameter|Error:')){throw "Check $id-ac.log"}
+    $data=Get-Content -LiteralPath "$id-ac.raw"
+    $a=[array]::IndexOf($data,'Variables:')
+    $b=[array]::IndexOf($data,'Values:')
+    $n=$b-$a-1
+    # ngspice 47+ emits only the first point for LIN 2. Check the declared
+    # size and the complete plot, and compare only the shared 1 Hz point.
+    $points=($data|Select-String '^No\. Points:\s+([12])\s*$').Matches
+    if($points.Count -ne 1){throw "Bad AC point count $id"}
+    $size=[int]$points[0].Groups[1].Value
+    if($a -lt 0 -or $n -lt 2 -or $data.Count -ne $b+1+$size*$n){throw "Bad AC plot $id"}
+    $map=@{}
+    for($i=0;$i -lt $size;$i++){
+        for($j=0;$j -lt $n;$j++){
+            $key=($data[$a+1+$j].Trim() -split '\s+')[1]
+            $pair=($data[$b+1+$j+$i*$n].Trim() -split '\s+')[-1].Split(',')
+            if($pair.Length -ne 2){throw "Missing complex data for $key"}
+            $real=Read-Value $pair[0]
+            $imag=Read-Value $pair[1]
+            if($key -eq 'frequency' -and $real -ne ($i+1)){throw 'Wrong frequency'}
+            if($key -eq 'v(x)' -and ($real -ne 1 -or $imag -ne 0)){throw 'Wrong excitation'}
+            if(!$i){$map.Add($key,$real)}
+        }
+    }
+    if(!$map.ContainsKey('frequency') -or !$map.ContainsKey('v(x)')){throw 'Missing axis or drive'}
+    $map
+}
 Push-Location -LiteralPath $Output
 try {
     $levels=if($Saturation){54}else{49,54}
@@ -75,7 +117,7 @@ try {
             $lines.Add("Bias grid $id")
             $lines.Add('Vx x 0 0 AC 1')
             foreach($profile in $profiles.Keys){
-                $lines.Add(".model n_$profile nmos (level=$level $oxide=4n vth0=0.4 eta0=0.08 etab=-0.07 $($profiles[$profile]))")
+                $lines.Add(".model n_$profile $type (level=$level $oxide=4n vth0=$threshold eta0=0.08 etab=-0.07 $($profiles[$profile]))")
             }
             $k=0
             $cells=foreach($profile in $profiles.Keys){foreach($l in $lengths){foreach($g in $gates){
@@ -100,6 +142,7 @@ try {
             & $Ngspice -n -D filetype=ascii -b -r "$id.raw" -o "$id.log" "$id-dc.cir" > "$id.stdout"
             if($LASTEXITCODE -or (Select-String -LiteralPath "$id.log" -Pattern 'ignored|unrecognized parameter|Error:')){throw "Check $id.log"}
             $ref=Read-Plot (Join-Path $Output "$id.raw")
+            if($Geometry){$direct=Read-AcConductance $id}
             $dc=@(Import-Csv -LiteralPath "$id-dc.csv")
             $ac=@(Import-Csv -LiteralPath "$id-ac.csv")
             if($dc.Count -ne 3 -or $ac.Count -ne 2 -or (Read-Value $ac[0].freq_hz) -ne 1){throw 'Wrong grid'}
@@ -116,7 +159,8 @@ try {
                 $acSlope=Read-Value $ac[0]."${s}_re"
                 $fd=($y[2]-$y[0])/2e-5
                 $oracle=($v[2]-$v[0])/2e-5
-                [pscustomobject]@{profile=$cell.profile;level=$level;terminal=$terminal;length=$cell.length;gate=$cell.vg
+                if($Geometry -and !$direct.ContainsKey($s)){throw "Missing AC $s"}
+                [pscustomobject]@{polarity=$type;directS=if($Geometry){$direct[$s]};profile=$cell.profile;level=$level;terminal=$terminal;length=$cell.length;gate=$cell.vg
                     drain=$cell.vd;body=$cell.vb;signal=$s;current=$y[1];reference=$v[1]
                     absA=[math]::Abs($y[1]-$v[1]);agrees=([math]::Abs($y[1]-$v[1]) -le 1e-9+1e-4*[math]::Abs($v[1]))
                     slope=$fd;ac=$acSlope;referenceSlope=$oracle;absS=[math]::Abs($oracle-$acSlope)

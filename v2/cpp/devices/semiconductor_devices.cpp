@@ -1,4 +1,5 @@
 #include "devices/semiconductor_devices.hpp"
+#include "core/bsim_silicon.hpp"
 
 #include <algorithm>
 #include <array>
@@ -367,19 +368,21 @@ public:
         if (spec_.level == 49 || spec_.level == 54) {
             // Nominal electrostatics are bias independent. Keep them outside Newton.
             const double length = std::max(1e-9, spec_.l_m - 2 * spec_.ld_m);
-            const double xdep = std::sqrt(2 * 11.7 * kEps0 * spec_.phi_volts /
-                                          (1.602176634e-19 * 1e6 * spec_.depletion_cm3));
+            const double ratio_si_ox = core::bsim::silicon_f_per_m / core::bsim::oxide_f_per_m(spec_.level);
+            const double xdep = std::sqrt(2 * core::bsim::silicon_f_per_m * spec_.phi_volts /
+                                          (core::bsim::charge_c * 1e6 * spec_.depletion_cm3));
             xdep0_m_ = xdep;
             if (spec_.capmod == 0) cv_factor_ += std::pow(spec_.clc_m / length, spec_.cle);
-            cdep_ratio_ = 3.0 * spec_.tox_m / xdep;
-            length_ratio_ = length / std::sqrt(3.0 * spec_.tox_m * xdep);
+            cdep_ratio_ = ratio_si_ox * spec_.tox_m / xdep;
+            length_ratio_ = length / std::sqrt(ratio_si_ox * spec_.tox_m * xdep);
             const double u = spec_.dsub * length_ratio_;
             const double width = std::max(1e-9, spec_.w_m - 2.0 * spec_.wd_m);
             narrow_v_ = spec_.tox_m * spec_.phi_volts / (width + spec_.w0_m);
             pocket_v_ = spec_.k1_v12 * std::sqrt(spec_.phi_volts) *
                         (std::sqrt(1.0 + spec_.pocket_m / length) - 1.0);
             // Nominal silicon homojunction with source/drain density 1e20 cm^-3.
-            built_in_v_ = kBoltzmannQ * 300.15 * std::log(spec_.depletion_cm3 * (1e20 / (1.45e10 * 1.45e10)));
+            const double ni = core::bsim::intrinsic_cm3();
+            built_in_v_ = core::bsim::nominal_vt * std::log(spec_.depletion_cm3 * (1e20 / (ni * ni)));
             // Nominal VBM is -3 V. Bound the reverse potential before
             // evaluating the surface potential under Newton excursions.
             if (spec_.k2 < 0.0) {
@@ -453,7 +456,8 @@ public:
         const double mult = spec_.m_mult;
         const double w = std::max(1.0e-9, spec_.w_m - 2.0 * spec_.wd_m);
         const double l = std::max(1.0e-9, spec_.l_m - 2.0 * spec_.ld_m);
-        const double cox = kEpsOx / spec_.tox_m;
+        const bool bsim_channel = spec_.level == 49 || spec_.level == 54;
+        const double cox = (bsim_channel ? core::bsim::oxide_f_per_m(spec_.level) : kEpsOx) / spec_.tox_m;
 
         Dual6 ids_chan = Dual6::constant(0.0);
         Dual6 qg_int = Dual6::constant(0.0);
@@ -643,7 +647,8 @@ public:
                                     (spec_.cit_f_m2 + coupling * theta) / cox;
             const Dual6 n_sub = increment.v >= -0.5 ? 1.0 + increment :
                                 (1.0 + 3.0 * increment) / (3.0 + 8.0 * increment);
-            const Dual6 nvt = n_sub * vt;
+            const double channel_vt = std::max(0.01, core::bsim::thermal_v_per_k * ctx.temperature_k);
+            const Dual6 nvt = n_sub * channel_vt;
             // BSIM3 fixes the inversion weight at one half. BSIM4 additionally
             // varies the transition shape and offset through MINV and VOFFL.
             const double offset = spec_.voff_volts + (spec_.level == 54 ? spec_.voffl_vm / l : 0.0);
@@ -693,7 +698,7 @@ public:
             // Rationalize the smaller saturation root (unit velocity exponent).
             // This remains well conditioned when parasitic resistance vanishes.
             const Dual6 esat_l = (2.0 * spec_.vsat_m_per_s * l) / u_eff;
-            const Dual6 vgst_2vt = vgsteff + 2.0 * vt;
+            const Dual6 vgst_2vt = vgsteff + 2.0 * channel_vt;
             const Dual6 loading = w * spec_.vsat_m_per_s * cox * rds;
             const Dual6 linear = vgst_2vt * (1.0 + 3.0 * abulk * loading) + abulk * esat_l;
             const Dual6 constant = vgst_2vt * (esat_l + 2.0 * vgst_2vt * loading);

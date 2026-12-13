@@ -10,9 +10,86 @@ corrects the geometry used by the original VTH0 and mobility bins.
 The new table covers DVT0/1/2, K3, K3B, W0, A0, AGS, KETA, XJ, PRWG and PRWB.
 Direct IR callers remain responsible for valid effective dimensions.
 Separate CV dimensions, XL/XW, higher-order reductions and finger scaling
-remain open. No transient, PMOS oracle or original corpus credit is claimed.
+remain open. The initial geometry checkpoint covered NMOS. The follow-up adds PMOS.
+Neither grid qualifies transient behavior or earns original corpus credit.
 
-## Comparison with ngspice 47+
+## Complementary silicon verification · ARCH-QUAL-016 and ARCH-QUAL-017
+
+The earlier results below describe d992b2d. This follow-up uses the same
+nominal silicon convention during elaboration, transport and intrinsic
+capacitance. The model-specific constants and carrier-density fit follow
+[BSIM3 temperature setup](https://raw.githubusercontent.com/ngspice/ngspice/master/src/spicelib/devices/bsim3/b3temp.c)
+and [BSIM4 temperature setup](https://raw.githubusercontent.com/ngspice/ngspice/master/src/spicelib/devices/bsim4/b4temp.c).
+Other devices retain their previous constants. No change to convergence
+settings, model cards or comparison tolerances was needed for the grids.
+
+| Grid | DC /336 before and after | Direct AC before → after /1,008 | Centered ngspice slopes before → after /1,008 | Internal after /1,008 |
+|---|---:|---:|---:|---:|
+| NMOS diagnostic | 336 | 867 → 1,008 | 817 → 1,008 | 924 |
+| NMOS holdout | 336 | 985 → 1,008 | 985 → 1,008 | 1,008 |
+| PMOS diagnostic | 336 | 895 → 1,008 | 849 → 1,008 | 924 |
+| PMOS holdout | 336 | 1,002 → 1,008 | 1,002 → 1,008 | 1,008 |
+
+Reflect DC potentials and threshold sign for PMOS and keep the AC drive
+positive. Compare the signed real drain-supply response at 1 Hz only.
+ngspice 47+ emitted one frequency for LIN 2 here. The second V2 sample
+has no direct comparison. Real AC and centered comparisons use the same
+1 pS + 0.01% criterion and overlap. All 214 prior NMOS centered misses
+now pass, including 50 that already matched direct AC. The stricter
+internal check still misses 84 level 49 zero-body points per polarity.
+Do not count these as resolved. The fixed 1 MHz NMOS partition check
+separately covers imaginary drain and source currents at XPART 0.
+
+Run the geometry commands below with fresh directories and repeat with
+-Pmos on both Measure-BiasGrid.ps1 and Test-GeometryGrid.ps1. The checker
+requires fresh data including polarity and directS. Use -ReportGaps to
+diagnose earlier model results with the updated harness. Rerun each
+version with the same measurements. Compare-BiasGrid.ps1 pairs DC data
+and groups by drain magnitude. The direct AC reference values, signal
+names and centered references were unchanged across the paired runs.
+
+### CMOS inverter
+
+A matched 1.2 V inverter uses 350 cm²/(V s) for both channels, with no
+voltage clamp or resistive load on the output. Each profile had 121/121
+monotone, bounded samples and crossed half supply at the midpoint. Signed
+supply current matched throughout. Output voltage matched 116/121 for
+level 49 and 117/121 for level 54 with the stock reference. Peak absolute
+error was 249.955 µV. The stock test deliberately returns failure.
+With only the reference tightened to RELTOL 1e-8, ABSTOL 1e-15 A and
+VNTOL 1e-10 V, both curves matched at every sample. Peak difference
+fell to 0.221 µV. This demonstrates reference sensitivity and leaves the
+nine stock mismatches open. Limits are 1 µV or 1 nA plus 0.01%.
+
+Run these separately with fresh output directories.
+
+```powershell
+if (!(Test-Path -LiteralPath ./scripts -PathType Container)) { throw 'Run from V2' }
+if (!(Test-Path -LiteralPath $stock -PathType Container)) { throw $stock }
+./scripts/Test-BsimInverter.ps1 -Engine $exe -Ngspice $ng -Output $stock
+```
+
+```powershell
+if (!(Test-Path -LiteralPath ./scripts -PathType Container)) { throw 'Run from V2' }
+if (!(Test-Path -LiteralPath $tight -PathType Container)) { throw $tight }
+./scripts/Test-BsimInverter.ps1 -Engine $exe -Ngspice $ng -Output $tight -RefinedReference
+```
+
+Updated release CLI SHA256
+`FA0C425B40EC06C6804A29813CBB3CB5D2BF5BC4977445CD2DB8D399E2DEA693`.
+Same oracle as below. CTest passed 19/19 including fuzz stress after
+correcting the historical oxide expectation and adding ngspice checks.
+LLVM CLI coverage before the final two charge assertions was 2,292/9,508
+lines and 1,275/8,156 branches across the parser, semiconductor devices
+and silicon header (2,022 assertions). Header alone covered 7/7 lines
+and 2/2 branches. No managed or PowerShell coverage measured. A targeted
+mutation reverting channel thermal voltage failed the NMOS 49 weak-inversion
+test. Five malformed grids were rejected and the baseline failed the new gate.
+Artifacts under the same root as below use gm-{n,nh,p,ph}2 for baseline,
+suffix 3 for revised results, gm-charge-reference, gm-inv-final,
+gm-inv-tight, gm-cov-final, gm-bad-data and gm-channel-mutant.
+
+## Original NMOS geometry checkpoint
 
 Release baseline 9021b91 and updated CLI used identical independent references.
 Seven profiles vary nominal, signed and positive offsets, threshold, short-channel,
