@@ -62,10 +62,10 @@ UID: ARCH-SCHEM-004
 STATUS: Proposed
 TITLE: Live cross-probing and waveform integration
 STATEMENT: >>>
-Spice.App shall link schematic nets, pins, and device branches deterministically to ResultManifest signal IDs for live cross-probing, DC operating-point annotations on the schematic, and synchronized waveform viewing (analog plots, Bode/Smith charts, FFT, and VCD digital traces). Display downsampling shall never alter underlying analysis data or measurements.
+Spice.App shall link schematic nets, pins, and device branches deterministically to ResultManifest signal IDs for live cross-probing, DC operating-point annotations on the schematic, and synchronized waveform viewing (analog plots, Bode/Smith charts, FFT, and VCD digital traces). Display downsampling shall never alter underlying analysis data or measurements. Live Run shall serialize steps, edits and disposal, discard superseded batches and display advancing time and sample count. Invalid or stalled data and request failures shall give a visible error. A rolling window shall not display measurements from a different dataset. Both schematic live controls shall use the active circuit with the transient preset startup and integration method. Live time shall advance for representable sub-picosecond requests. Capacitor current for accepted BDF2 steps shall use the same variable-step derivative as the solve.
 <<<
 COMMENT: >>>
-Verification: Verify deterministic net/pin-to-signal mapping across flattened hierarchy, live streaming updates during runs, and exact agreement between probed cursor values and exported Arrow/RAW data.
+WorkbenchUi.cs and tests/live-scope.test.cjs exercise the rolling window and session lifecycle. Trace live_session.cpp through tests/m2i_live_engine_tests.cpp for series RC current balance and sub-picosecond progress. Verification: Verify deterministic net/pin-to-signal mapping across flattened hierarchy, live streaming updates during runs, and exact agreement between probed cursor values and exported Arrow/RAW data.
 <<<
 RELATIONS:
 - TYPE: Parent

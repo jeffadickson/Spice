@@ -253,7 +253,9 @@ PowerLedger compute_power_ledger(
     double time_s,
     double temperature_k,
     const std::vector<double>* x_prev,
-    double dt_s) {
+    double dt_s,
+    const std::vector<double>* bdf_older,
+    double preceding_dt_s) {
     PowerLedger ledger{};
     ledger.components.reserve(plan.circuit.elements.size());
 
@@ -275,7 +277,14 @@ PowerLedger compute_power_ledger(
             s.voltage_v = node_voltage(x, c->p) - node_voltage(x, c->n);
             if (has_dvdt) {
                 const double v_prev = node_voltage(*x_prev, c->p) - node_voltage(*x_prev, c->n);
-                s.current_a = c->farads * (s.voltage_v - v_prev) / dt_s;
+                double slope = (s.voltage_v - v_prev) / dt_s;
+                if (bdf_older && bdf_older->size() == x.size() && preceding_dt_s > 0.0) {
+                    // Variable-step BDF2 as a correction to the latest secant.
+                    const double older = node_voltage(*bdf_older, c->p) - node_voltage(*bdf_older, c->n);
+                    const double prior = (v_prev - older) / preceding_dt_s;
+                    slope += (dt_s / (dt_s + preceding_dt_s)) * (slope - prior);
+                }
+                s.current_a = c->farads * slope;
             } else {
                 s.current_a = 0.0;
             }
@@ -588,12 +597,14 @@ Diagnostic LiveSession::step_chunk(
     std::vector<double> a_vals(plan_.pattern.nnz(), 0.0);
     std::vector<double> x_zero(dim, 0.0), f0(dim, 0.0), q0(dim, 0.0), rhs(dim, 0.0);
 
-    std::vector<double> x_before_last = x_prev_;
-    double last_used_h = dt_s;
 
     for (std::size_t step = 0; step < step_count; ++step) {
         const double target_t = t_prev_ + dt_s;
-        const double eps = 1.0e-12 * std::max(1.0, target_t);
+        if (!std::isfinite(target_t) || target_t <= t_prev_) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "live timestep cannot advance time");
+        }
+        // A one-second tolerance floor swallowed valid picosecond requests.
+        const double eps = std::min(0.25 * dt_s, 16.0 * std::numeric_limits<double>::epsilon() * target_t);
         std::vector<double> breakpoints = plan_.collect_breakpoints(t_prev_, target_t);
         std::size_t bp_idx = 0;
         double sub_h = dt_s;
@@ -700,8 +711,12 @@ Diagnostic LiveSession::step_chunk(
             if (auto d = plan_.evaluate_all(ctx, target); !d.ok()) return d;
             plan_.commit_all_trials();
 
-            x_before_last = x_prev_;
-            last_used_h = h;
+            // Capture the final accepted substep before rotating both histories.
+            if (step + 1u == step_count && t_curr + eps >= target_t) {
+                chunk.power_ledger = compute_power_ledger(
+                    plan_, x_curr, t_curr, opts_.common.temperature_k, &x_prev_, h,
+                    use_bdf2 ? &x_prev2_ : nullptr, std::max(1.0e-15, t_prev_ - t_prev2_));
+            }
             x_prev2_ = x_prev_;
             q_prev2_ = q_prev_;
             t_prev2_ = t_prev_;
@@ -719,8 +734,7 @@ Diagnostic LiveSession::step_chunk(
     }
 
     chunk.current_time_s = t_prev_;
-    chunk.power_ledger = compute_power_ledger(
-        plan_, x_prev_, t_prev_, opts_.common.temperature_k, &x_before_last, last_used_h);
+
     out_chunk = std::move(chunk);
     return Diagnostic::success();
 }

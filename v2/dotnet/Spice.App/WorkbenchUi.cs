@@ -442,7 +442,7 @@ public static class WorkbenchUi
             <option value="stb">Loop Stability Margins (.STB)</option>
           </select>
           <button id="schem-run" class="icon-btn sim-btn" title="Run native C++26 simulation (F5)">&#9654; Simulate</button>
-          <button id="btn-live-run" class="icon-btn primary" title="Start/Pause state-preserving C++26 Live Simulation (streams live scope + hot-swaps edits)">&#9889; Live Run</button>
+          <button id="btn-live-run" class="icon-btn primary" title="Start/stop native live simulation (streams live scope + hot-swaps edits)">&#9889; Live Run</button><output id="live-progress" style="font:12px monospace;color:#5eead4;white-space:nowrap" aria-live="off"></output>
           <button id="btn-tol-band" class="icon-btn" title="Compute shaded min/max Live Tolerance Band (±5% component corners)">Tol Band</button>
           <button id="btn-power-flow" class="icon-btn" title="Toggle Energy / Power Flow &amp; SOA Overstress Ledger (Alt+E)">Power Flow</button>
           <button id="btn-auto-step" class="icon-btn" title="Auto-select transient timestep from source edges and RC/LC time constants">Auto Step</button>
@@ -551,7 +551,7 @@ public static class WorkbenchUi
                   <button id="btn-schem-timing" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Automated .MEAS Rise/Fall/Slew/Overshoot/Settling/Period/PropDelay">Timing</button>
                   <button id="btn-schem-pin" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Pin current run as Golden Reference for diff overlay">Pin Ref</button>
                   <button id="btn-schem-diff" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compare active waveform against pinned Golden Reference with tolerance mask">Diff</button>
-                  <button id="btn-schem-live" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Start Live Streaming Oscilloscope from C++26 transient solver">Live</button>
+                  <button id="btn-schem-live" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Start or stop live simulation of this schematic">Live</button>
                   <button id="btn-schem-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Add synchronized split pane">+ Pane</button>
                   <button id="btn-schem-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Reset X zoom to full sweep (double-click)">Fit</button>
                   <button id="btn-schem-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Clear cursors A &amp; B">Clr A/B</button>
@@ -874,7 +874,7 @@ n_emission=1.85</textarea>
               <button id="btn-deck-timing" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Automated .MEAS Rise/Fall/Slew/Overshoot/Settling/Period/PropDelay">Timing</button>
               <button id="btn-deck-pin" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Pin current run as Golden Reference for diff overlay">Pin Ref</button>
               <button id="btn-deck-diff" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compare active waveform against pinned Golden Reference with tolerance mask">Diff</button>
-              <button id="btn-deck-live" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Start Live Streaming Oscilloscope from C++26 transient solver">Live</button>
+              <button id="btn-deck-live" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Stream a demonstration RLC circuit">RLC Demo</button>
               <button id="btn-deck-add-pane" class="icon-btn" style="padding:2px 6px;font-size:10.5px">+ Pane</button>
               <button id="btn-deck-fit" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Fit</button>
               <button id="btn-deck-clr-cur" class="icon-btn" style="padding:2px 6px;font-size:10.5px">Clr A/B</button>
@@ -3064,7 +3064,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           });
           if (!resp.ok || token !== this.measReqToken) return;
           const m = await resp.json();
-          this.renderMeasurementStrip(m);
+          if (token === this.measReqToken) this.renderMeasurementStrip(m);
         } catch (_) { /* ignore transient network cancellation */ }
       }
 
@@ -4168,7 +4168,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
     document.getElementById('btn-schem-timing').addEventListener('click', () => schemWaveViewer.computeTiming());
     document.getElementById('btn-schem-pin').addEventListener('click', () => schemWaveViewer.pinReference());
     document.getElementById('btn-schem-diff').addEventListener('click', () => schemWaveViewer.toggleDiff());
-    document.getElementById('btn-schem-live').addEventListener('click', () => schemWaveViewer.toggleLiveScope());
+    document.getElementById('btn-schem-live').addEventListener('click', () => document.getElementById('btn-live-run').click());
     document.getElementById('btn-schem-add-pane').addEventListener('click', () => schemWaveViewer.addSplitPane());
     document.getElementById('btn-schem-fit').addEventListener('click', () => schemWaveViewer.fitZoom());
     document.getElementById('btn-schem-clr-cur').addEventListener('click', () => schemWaveViewer.clearCursors());
@@ -5613,85 +5613,108 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       }
     }
 
+    // A single outstanding request owns the native session. A slow step must
+    // finish before an edit, another step, or disposal touches that session.
+    function appendLiveBatch(previous, batch) {
+      const axis = batch.axis;
+      const keys = Object.keys(batch.series || {});
+      if (!Array.isArray(axis) || !axis.length || !keys.length ||
+          axis.some((t, i) => !Number.isFinite(t) || t <= (i ? axis[i-1] : previous.axis.at(-1) ?? -Infinity)) ||
+          keys.some(k => !Array.isArray(batch.series[k]) || batch.series[k].length !== axis.length ||
+                         !batch.series[k].every(Number.isFinite))) {
+        throw new Error('Invalid or stalled live samples');
+      }
+      // Never splice two different topologies into a single trace.
+      const same = keys.length === Object.keys(previous.series).length &&
+                   keys.every(k => Object.hasOwn(previous.series, k));
+      const series = Object.fromEntries(keys.map(k => [k,
+        (same ? previous.series[k] : []).concat(batch.series[k]).slice(-240)]));
+      return { axis: (same ? previous.axis : []).concat(axis).slice(-240), series };
+    }
+
+    async function liveRequest(action, body) {
+      const response = await fetch('/api/live/' + action, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(15000)
+      });
+      if (action === 'stop' && response.ok) return;
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Live ' + action + ' failed (' + response.status + ')');
+      return data;
+    }
+
     async function toggleLiveRun() {
       const btn = document.getElementById('btn-live-run');
+      const status = document.getElementById('live-progress');
       if (liveCtrl.running) {
         liveCtrl.running = false;
-        if (liveCtrl.timer) clearInterval(liveCtrl.timer);
-        liveCtrl.timer = null;
-        if (liveCtrl.sessionId) {
-          fetch('/api/live/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: liveCtrl.sessionId }) }).catch(() => {});
-          liveCtrl.sessionId = null;
-        }
-        if (btn) btn.textContent = '\u26A1 Live Run';
-        applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
+        btn.disabled = true;
+        status.textContent = 'Stopping…';
         return;
       }
+      btn.disabled = true;
+      status.textContent = 'Starting…';
+      let windowData = { axis: [], series: {} };
+      let count = 0;
+      let failure = '';
       try {
-        const resp = await fetch('/api/live/start', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ document: currentSchem })
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.error || 'Failed to start live session');
-        liveCtrl.sessionId = data.session_id;
-        liveCtrl.dtS = data.recommended_step_s || 1e-5;
+        liveCtrl.pendingEdit = false;
+        // Match the schematic transient preset (BDF2, UIC) instead of precharging from DC.
+        const start = await liveRequest('start', { document: currentSchem, method: 2, startup: 1 });
+        if (!start.session_id) throw new Error('Missing live session');
+        liveCtrl.sessionId = start.session_id;
         liveCtrl.running = true;
-        liveCtrl.rollAxis = [];
-        liveCtrl.rollSeries = {};
-        if (btn) btn.textContent = '\u23F8 Pause Live';
-        if (data.reason) updateNotesChip([data.reason]);
-        if (data.power_soa) renderPowerFlowBanner(data.power_soa);
-        liveCtrl.timer = setInterval(async () => {
-          if (!liveCtrl.running || !liveCtrl.sessionId) return;
-          try {
-            const sr = await fetch('/api/live/step', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ sessionId: liveCtrl.sessionId, dtS: liveCtrl.dtS, steps: 8, document: currentSchem })
-            });
-            const stepData = await sr.json();
-            if (sr.ok) {
-              const tLbl = Number.isFinite(stepData.current_time_s) ? `LIVE ${fmtSiAxis(stepData.current_time_s, 's')}` : 'LIVE';
-              applyLiveLookOverlay(stepData.latest_signals, stepData.power_soa, stepData.net_currents, tLbl, false);
-              if (stepData.power_soa) renderPowerFlowBanner(stepData.power_soa);
-              if (Array.isArray(stepData.axis) && stepData.series) {
-                liveCtrl.rollAxis.push(...stepData.axis);
-                const trim = Math.max(0, liveCtrl.rollAxis.length - 240);
-                if (trim > 0) liveCtrl.rollAxis.splice(0, trim);
-                const sigKeys = Object.keys(stepData.series).filter((k) => k.toLowerCase().startsWith('v(')).slice(0, 4);
-                sigKeys.forEach((k) => {
-                  if (!liveCtrl.rollSeries[k]) liveCtrl.rollSeries[k] = [];
-                  liveCtrl.rollSeries[k].push(...stepData.series[k]);
-                  if (liveCtrl.rollSeries[k].length > 240) liveCtrl.rollSeries[k].splice(0, liveCtrl.rollSeries[k].length - 240);
-                });
-                const canvas = document.getElementById('schem-canvas');
-                if (canvas && typeof drawPlot === 'function' && sigKeys.length > 0 && liveCtrl.rollAxis.length > 2) {
-                  drawPlot(canvas, liveCtrl.rollAxis, liveCtrl.rollSeries, sigKeys, false, false, false, null);
-                }
-              }
-            }
-          } catch {}
-        }, 65);
+        btn.textContent = '■ Stop Live';
+        btn.disabled = false;
+        if (start.reason) updateNotesChip([start.reason]);
+        const sessionId = start.session_id;
+        while (liveCtrl.running) {
+          if (liveCtrl.pendingEdit) {
+            liveCtrl.pendingEdit = false;
+            await liveRequest('edit', { sessionId, document: currentSchem });
+            windowData = { axis: [], series: {} };
+            if (!liveCtrl.running || liveCtrl.pendingEdit) continue;
+          }
+          const batch = await liveRequest('step', {
+            sessionId, dtS: start.recommended_step_s || 1e-5, steps: 8, document: currentSchem
+          });
+          if (!liveCtrl.running || liveCtrl.pendingEdit) continue;
+          windowData = appendLiveBatch(windowData, batch);
+          const label = fmtSiAxis(windowData.axis.at(-1), 's');
+          applyLiveLookOverlay(batch.latest_signals, batch.power_soa, batch.net_currents, 'LIVE ' + label, false);
+          if (batch.power_soa) renderPowerFlowBanner(batch.power_soa);
+          // The server dataset describes one chunk only. Do not show its
+          // measurements, or a previous static result, for this rolling plot.
+          const viewer = schemWaveViewer;
+          ++viewer.measReqToken;
+          if (viewer.measEl) viewer.measEl.style.display = 'none';
+          const active = new Set([...viewer.activeSignals].filter(k => Object.hasOwn(windowData.series, k)));
+          viewer.setDataset(windowData, { activeSignals: active.size ? active : undefined, dbMode: false });
+          count += batch.axis.length;
+          status.textContent = 'Live ' + label + ' · ' + count + ' samples';
+          await new Promise(resolve => setTimeout(resolve, 65));
+        }
       } catch (err) {
-        alert('Live Simulation error: ' + err.message);
+        failure = err.message;
+      } finally {
+        btn.disabled = true;
+        liveCtrl.running = false;
+        const sessionId = liveCtrl.sessionId;
+        liveCtrl.sessionId = null;
+        if (sessionId) {
+          try { await liveRequest('stop', { sessionId }); }
+          catch (err) { failure += ' Cleanup: ' + err.message; }
+        }
+        status.textContent = failure ? 'Live error: ' + failure : 'Stopped · ' + count + ' samples';
+        btn.textContent = '⚡ Live Run';
+        btn.disabled = false;
+        applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
       }
     }
 
-    async function hotSwapLiveIfRunning() {
-      if (!liveCtrl.running || !liveCtrl.sessionId) return;
-      try {
-        const resp = await fetch('/api/live/edit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId: liveCtrl.sessionId, document: currentSchem })
-        });
-        const data = await resp.json();
-        if (resp.ok) {
-          updateNotesChip([`Live hot-swap preserved ${data.preserved_nodes} node voltages & ${data.preserved_branches} branch currents`]);
-        }
-      } catch {}
+    function hotSwapLiveIfRunning() {
+      // Coalesce rapid input changes. The next request sends the full document.
+      liveCtrl.pendingEdit = true;
     }
 
     function cycleBypassSelected() {

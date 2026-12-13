@@ -78,6 +78,23 @@ C1 out 0 1u
     const double batch_final = batch.samples.back().values[1];
     const double live_final = live_out.back();
     expect_near(live_final, batch_final, 1.0e-6, "live chunked RC matches batch transient");
+
+    // A series RC has identical branch currents by KCL, including immediately
+    // after a change in step size. Compare independently reported components.
+    spice::analysis::LiveSession scope{};
+    lopts.method = spice::analysis::IntegrationMethod::Bdf2;
+    expect_true(scope.initialize(ckt, lopts).ok(), "BDF2 scope initialization");
+    spice::analysis::LiveChunkResult frame{};
+    expect_true(scope.step_chunk(25e-6, 8, frame).ok(), "BDF2 first frame");
+    expect_true(scope.step_chunk(12e-6, 1, frame).ok(), "BDF2 changed step");
+    const auto& parts = frame.power_ledger.components;
+    expect_true(parts.size() == 3 && parts[1].kind == "R" && parts[2].kind == "C", "RC ledger order");
+    expect_near(parts[2].current_a, parts[1].current_a, 1e-12, "BDF2 capacitor current satisfies KCL");
+
+    spice::analysis::LiveSession fast{};
+    expect_true(fast.initialize(ckt, lopts).ok(), "fast scope initialization");
+    expect_true(fast.step_chunk(0.25e-12, 2, frame).ok(), "sub-ps steps accepted");
+    expect_near(fast.current_time_s(), 0.5e-12, 1e-24, "sub-ps live time advances");
 }
 
 void test_live_hot_swap_preserves_capacitor_voltage_and_inductor_current() {

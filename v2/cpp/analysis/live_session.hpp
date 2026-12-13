@@ -85,8 +85,9 @@ struct LiveChunkResult {
 /*
  * Computes instantaneous per-element voltages, currents, powers, and a balanced
  * circuit PowerLedger for a compiled plan and MNA solution vector x at time_s.
- * If x_prev is provided with dt_s > 0, capacitor currents use (C * dv/dt) so reactive
- * energy flow is tracked accurately during transient / live stepping.
+ * A single previous sample gives the interval-average capacitor current.
+ * Pass the older state and preceding interval only for an accepted BDF2
+ * step to report the same endpoint derivative used in the solve.
  */
 [[nodiscard]] PowerLedger compute_power_ledger(
     const devices::CompiledPlan& plan,
@@ -94,7 +95,9 @@ struct LiveChunkResult {
     double time_s,
     double temperature_k,
     const std::vector<double>* x_prev = nullptr,
-    double dt_s = 0.0);
+    double dt_s = 0.0,
+    const std::vector<double>* bdf_older = nullptr,
+    double preceding_dt_s = 0.0);
 
 /*
  * State-preserving interactive live transient session.
