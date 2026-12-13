@@ -17,11 +17,11 @@ Profiles share a row only when all tested parameter dispositions match. The numb
 | ltra, txl | 9 | 23 | 0 | 0 |
 | mesfet, nmf, pmf | 18 | 44 | 0 | 0 |
 | njf, pjf | 20 | 17 | 0 | 0 |
-| nmos-1, pmos-1 | 85 | 65 | 0 | 47 |
-| nmos-2, pmos-2 | 85 | 65 | 0 | 47 |
-| nmos-3, pmos-3 | 85 | 65 | 0 | 47 |
+| nmos-1, pmos-1 | 85 | 65 | 0 | 54 |
+| nmos-2, pmos-2 | 85 | 65 | 0 | 54 |
+| nmos-3, pmos-3 | 85 | 65 | 0 | 54 |
 | nmos-49, pmos-49 | 160 | 1590 | 1 | 8 |
-| nmos-54, pmos-54 | 164 | 1588 | 1 | 6 |
+| nmos-54, pmos-54 | 171 | 1581 | 1 | 6 |
 | npn, pnp | 50 | 65 | 0 | 0 |
 | osdi | 7 | 0 | 0 | 0 |
 | r, res | 21 | 35 | 0 | 6 |
@@ -56,9 +56,9 @@ eta=0.01, gamma=0.01, kappa=0.01, kp=0.01, lambda=0.01, theta=0.01, vmax=0.01
 
 
 
-**Changed at 2 of 2 biases (149)**
+**Changed at 2 of 2 biases (155)**
 
-a0=0.8, ados=0.7, ags=0.01, bdos=1.2, cbd=2f, cbs=2f, cdsc=0.01, cdscb=0.01, cdscd=0.01, cgbo=3e-10, cgdo=4e-10, cgso=4e-10, cit=1e-4, clc=0.2u, cle=0.7, delta=0.025, drout=0.48, dsub=0.4, dvt0=0.01, dvt1=0.01, dvt2=0.01, eta0=0.01, etab=0.01, is=1p, js=1, jsd=1, jss=1, k1=0.45, k2=-0.02, k3=0.01, k3b=0.01, keta=0.01, la0=0.01, lags=0.01, ld=1n, ldvt0=0.01, ldvt1=0.01, ldvt2=0.01, leta0=0.01, letab=0.01, lint=10n, lk1=0.01, lk2=0.01, lk3=0.01, lk3b=0.01, lketa=0.01, lnfactor=0.01, lpclm=0.01, lpe0=0.1u, lprwb=0.01, lprwg=0.01, lrdsw=25, lu0=0.002, lua=2e-10, lub=1e-19, luc=-1e-10, lvoff=0.01, lvsat=2000, lvth0=0.01, lw0=0.1u, lxj=1n, minv=0.3, ndep=2e17, nfactor=0.01, nlx=0.1u, nsub=8e16, pa0=0.01, pags=0.01, pclm=0.01, pdibl1=0.2, pdibl2=0.01, pdiblc1=0.2, pdiblc2=0.01, pdvt0=0.01, pdvt1=0.01, pdvt2=0.01, peta0=0.01, petab=0.01, phi=0.01, pk1=0.01, pk2=0.01, pk3=0.01, pk3b=0.01, pketa=0.01, pnfactor=0.01, ppclm=0.01, pprwb=0.01, pprwg=0.01, prdsw=25, prwb=0.1, prwg=0.3, pu0=0.002, pua=2e-10, pub=1e-19, puc=-1e-10, pvoff=0.01, pvsat=2000, pvth0=0.01, pw0=0.1u, pxj=1n, rd=20, rdsw=25, rdswmin=5, rs=20, tox=5n, toxe=5n, u0=350, ua=2e-10, ub=3e-19, uc=-1e-10, uo=350, vfbcv=-0.85, voff=0.01, voffl=1e-9, vsat=95000, vt0=0.43, vth0=0.43, vto=0.43, w0=3u, wa0=0.01, wags=0.01, wd=1n, wdvt0=0.01, wdvt1=0.01, wdvt2=0.01, weta0=0.01, wetab=0.01, wint=25n, wk1=0.01, wk2=0.01, wk3=0.01, wk3b=0.01, wketa=0.01, wnfactor=0.01, wpclm=0.01, wprwb=0.01, wprwg=0.01, wrdsw=25, wu0=0.002, wua=2e-10, wub=1e-19, wuc=-1e-10, wvoff=0.01, wvsat=2000, wvth0=0.01, ww0=0.1u, wxj=1n, xj=0.12u, xpart=1
+a0=0.8, ados=0.7, ags=0.01, bdos=1.2, cbd=2f, cbs=2f, cdsc=0.01, cdscb=0.01, cdscd=0.01, cgbo=3e-10, cgdo=4e-10, cgso=4e-10, cit=1e-4, cjd=0.001, cjs=0.001, cjswd=3e-10, cjswgd=3e-10, cjswgs=3e-10, cjsws=3e-10, clc=0.2u, cle=0.7, delta=0.025, drout=0.48, dsub=0.4, dvt0=0.01, dvt1=0.01, dvt2=0.01, eta0=0.01, etab=0.01, is=1p, js=1, jsd=1, jss=1, k1=0.45, k2=-0.02, k3=0.01, k3b=0.01, keta=0.01, la0=0.01, lags=0.01, ld=1n, ldvt0=0.01, ldvt1=0.01, ldvt2=0.01, leta0=0.01, letab=0.01, lint=10n, lk1=0.01, lk2=0.01, lk3=0.01, lk3b=0.01, lketa=0.01, lnfactor=0.01, lpclm=0.01, lpe0=0.1u, lprwb=0.01, lprwg=0.01, lrdsw=25, lu0=0.002, lua=2e-10, lub=1e-19, luc=-1e-10, lvoff=0.01, lvsat=2000, lvth0=0.01, lw0=0.1u, lxj=1n, minv=0.3, ndep=2e17, nfactor=0.01, nlx=0.1u, nsub=8e16, pa0=0.01, pags=0.01, pclm=0.01, pdibl1=0.2, pdibl2=0.01, pdiblc1=0.2, pdiblc2=0.01, pdvt0=0.01, pdvt1=0.01, pdvt2=0.01, peta0=0.01, petab=0.01, phi=0.01, pk1=0.01, pk2=0.01, pk3=0.01, pk3b=0.01, pketa=0.01, pnfactor=0.01, ppclm=0.01, pprwb=0.01, pprwg=0.01, prdsw=25, prwb=0.1, prwg=0.3, pu0=0.002, pua=2e-10, pub=1e-19, puc=-1e-10, pvoff=0.01, pvsat=2000, pvth0=0.01, pw0=0.1u, pxj=1n, rd=20, rdsw=25, rdswmin=5, rs=20, tox=5n, toxe=5n, u0=350, ua=2e-10, ub=3e-19, uc=-1e-10, uo=350, vfbcv=-0.85, voff=0.01, voffl=1e-9, vsat=95000, vt0=0.43, vth0=0.43, vto=0.43, w0=3u, wa0=0.01, wags=0.01, wd=1n, wdvt0=0.01, wdvt1=0.01, wdvt2=0.01, weta0=0.01, wetab=0.01, wint=25n, wk1=0.01, wk2=0.01, wk3=0.01, wk3b=0.01, wketa=0.01, wnfactor=0.01, wpclm=0.01, wprwb=0.01, wprwg=0.01, wrdsw=25, wu0=0.002, wua=2e-10, wub=1e-19, wuc=-1e-10, wvoff=0.01, wvsat=2000, wvth0=0.01, ww0=0.1u, wxj=1n, xj=0.12u, xpart=1
 
 ## Parameter spellings by profile
 
@@ -174,9 +174,9 @@ ad, af, as, bex, bv, cj, cjsw, cth0, del, delvto, eg, fc, fex, gdsnoi, ibv, id_m
 
 binunit, cbd, cbs, cgbo, cgdo, cgso, delta, eta, eta0, gamma, is, js, jsd, jss, k1, k2, kappa, kp, lambda, ld, leta0, level, lk1, lk2, lmax, lmin, lnfactor, lpclm, lrdsw, lu0, lua, lub, luc, lvoff, lvsat, lvth0, nfactor, pclm, peta0, phi, pk1, pk2, pnfactor, ppclm, prdsw, pu0, pua, pub, puc, pvoff, pvsat, pvth0, rd, rdsw, rs, theta, tox, toxe, u0, ua, ub, uc, uo, vmax, voff, vsat, vt0, vth0, vto, wd, weta0, wk1, wk2, wmax, wmin, wnfactor, wpclm, wrdsw, wu0, wua, wub, wuc, wvoff, wvsat, wvth0
 
-**rejected-value (47)**
+**rejected-value (54)**
 
-a0=1, ados=1, ags=1, bdos=1, capmod=1, cdsc=1, cdscb=1, cdscd=1, cit=1, clc=1, cle=1, drout=1, dsub=1, dvt0=1, dvt1=1, dvt2=1, etab=1, igbmod=1, igcmod=1, k3=1, k3b=1, keta=1, letab=1, lint=1, lpe0=1, minv=1, mobmod=1, ndep=1.7e17, nlx=1, npeak=1, pdibl1=1, pdibl2=1, pdiblc1=1, pdiblc2=1, petab=1, prwb=1, prwg=1, rdsmod=1, rdswmin=1, version=4.8.2, vfbcv=1, voffl=1, w0=1, wetab=1, wint=1, wr=1, xpart=1
+a0=1, ados=1, ags=1, bdos=1, capmod=1, cdsc=1, cdscb=1, cdscd=1, cit=1, cjd=1, cjs=1, cjswd=1, cjswgd=1, cjswgs=1, cjsws=1, clc=1, cle=1, drout=1, dsub=1, dvt0=1, dvt1=1, dvt2=1, etab=1, igbmod=1, igcmod=1, k3=1, k3b=1, keta=1, letab=1, lint=1, lpe0=1, minv=1, mobmod=1, ndep=1.7e17, nlx=1, npeak=1, pdibl1=1, pdibl2=1, pdiblc1=1, pdiblc2=1, permod=1, petab=1, prwb=1, prwg=1, rdsmod=1, rdswmin=1, version=4.8.2, vfbcv=1, voffl=1, w0=1, wetab=1, wint=1, wr=1, xpart=1
 
 ### nmos-2, pmos-2
 
@@ -188,9 +188,9 @@ ad, af, as, bex, bv, cj, cjsw, cth0, del, delvto, eg, fc, fex, gdsnoi, ibv, id_m
 
 binunit, cbd, cbs, cgbo, cgdo, cgso, delta, eta, eta0, gamma, is, js, jsd, jss, k1, k2, kappa, kp, lambda, ld, leta0, level, lk1, lk2, lmax, lmin, lnfactor, lpclm, lrdsw, lu0, lua, lub, luc, lvoff, lvsat, lvth0, nfactor, pclm, peta0, phi, pk1, pk2, pnfactor, ppclm, prdsw, pu0, pua, pub, puc, pvoff, pvsat, pvth0, rd, rdsw, rs, theta, tox, toxe, u0, ua, ub, uc, uo, vmax, voff, vsat, vt0, vth0, vto, wd, weta0, wk1, wk2, wmax, wmin, wnfactor, wpclm, wrdsw, wu0, wua, wub, wuc, wvoff, wvsat, wvth0
 
-**rejected-value (47)**
+**rejected-value (54)**
 
-a0=1, ados=1, ags=1, bdos=1, capmod=1, cdsc=1, cdscb=1, cdscd=1, cit=1, clc=1, cle=1, drout=1, dsub=1, dvt0=1, dvt1=1, dvt2=1, etab=1, igbmod=1, igcmod=1, k3=1, k3b=1, keta=1, letab=1, lint=1, lpe0=1, minv=1, mobmod=1, ndep=1.7e17, nlx=1, npeak=1, pdibl1=1, pdibl2=1, pdiblc1=1, pdiblc2=1, petab=1, prwb=1, prwg=1, rdsmod=1, rdswmin=1, version=4.8.2, vfbcv=1, voffl=1, w0=1, wetab=1, wint=1, wr=1, xpart=1
+a0=1, ados=1, ags=1, bdos=1, capmod=1, cdsc=1, cdscb=1, cdscd=1, cit=1, cjd=1, cjs=1, cjswd=1, cjswgd=1, cjswgs=1, cjsws=1, clc=1, cle=1, drout=1, dsub=1, dvt0=1, dvt1=1, dvt2=1, etab=1, igbmod=1, igcmod=1, k3=1, k3b=1, keta=1, letab=1, lint=1, lpe0=1, minv=1, mobmod=1, ndep=1.7e17, nlx=1, npeak=1, pdibl1=1, pdibl2=1, pdiblc1=1, pdiblc2=1, permod=1, petab=1, prwb=1, prwg=1, rdsmod=1, rdswmin=1, version=4.8.2, vfbcv=1, voffl=1, w0=1, wetab=1, wint=1, wr=1, xpart=1
 
 ### nmos-3, pmos-3
 
@@ -202,9 +202,9 @@ ad, af, as, bex, bv, cj, cjsw, cth0, del, delvto, eg, fc, fex, gdsnoi, ibv, id_m
 
 binunit, cbd, cbs, cgbo, cgdo, cgso, delta, eta, eta0, gamma, is, js, jsd, jss, k1, k2, kappa, kp, lambda, ld, leta0, level, lk1, lk2, lmax, lmin, lnfactor, lpclm, lrdsw, lu0, lua, lub, luc, lvoff, lvsat, lvth0, nfactor, pclm, peta0, phi, pk1, pk2, pnfactor, ppclm, prdsw, pu0, pua, pub, puc, pvoff, pvsat, pvth0, rd, rdsw, rs, theta, tox, toxe, u0, ua, ub, uc, uo, vmax, voff, vsat, vt0, vth0, vto, wd, weta0, wk1, wk2, wmax, wmin, wnfactor, wpclm, wrdsw, wu0, wua, wub, wuc, wvoff, wvsat, wvth0
 
-**rejected-value (47)**
+**rejected-value (54)**
 
-a0=1, ados=1, ags=1, bdos=1, capmod=1, cdsc=1, cdscb=1, cdscd=1, cit=1, clc=1, cle=1, drout=1, dsub=1, dvt0=1, dvt1=1, dvt2=1, etab=1, igbmod=1, igcmod=1, k3=1, k3b=1, keta=1, letab=1, lint=1, lpe0=1, minv=1, mobmod=1, ndep=1.7e17, nlx=1, npeak=1, pdibl1=1, pdibl2=1, pdiblc1=1, pdiblc2=1, petab=1, prwb=1, prwg=1, rdsmod=1, rdswmin=1, version=4.8.2, vfbcv=1, voffl=1, w0=1, wetab=1, wint=1, wr=1, xpart=1
+a0=1, ados=1, ags=1, bdos=1, capmod=1, cdsc=1, cdscb=1, cdscd=1, cit=1, cjd=1, cjs=1, cjswd=1, cjswgd=1, cjswgs=1, cjsws=1, clc=1, cle=1, drout=1, dsub=1, dvt0=1, dvt1=1, dvt2=1, etab=1, igbmod=1, igcmod=1, k3=1, k3b=1, keta=1, letab=1, lint=1, lpe0=1, minv=1, mobmod=1, ndep=1.7e17, nlx=1, npeak=1, pdibl1=1, pdibl2=1, pdiblc1=1, pdiblc2=1, permod=1, petab=1, prwb=1, prwg=1, rdsmod=1, rdswmin=1, version=4.8.2, vfbcv=1, voffl=1, w0=1, wetab=1, wint=1, wr=1, xpart=1
 
 ### nmos-49, pmos-49
 
@@ -230,17 +230,17 @@ igbmod=1, igcmod=1, minv=1, ndep=1.7e17, npeak=1, rdsmod=1, rdswmin=1, voffl=1
 
 Also includes 1213 ignored generated spellings listed in the prefix appendix.
 
-**ignored (375)**
+**ignored (368)**
 
-a1, a2, acde, acm, acnqsmod, af, agidl, agisl, aigbacc, aigbinv, aigc, aigd, aigs, aigsd, alpha0, alpha1, at, b0, b1, beta0, bg0sub, bgidl, bgisl, bigbacc, bigbinv, bigc, bigd, bigs, bigsd, bvd, bvs, calcacm, capop, cf, cgb0, cgd0, cgdl, cgidl, cgisl, cgs0, cgsl, cigbacc, cigbinv, cigc, cigd, cigs, cigsd, cj, cjd, cjgate, cjs, cjsw, cjswd, cjswg, cjswgate, cjswgd, cjswgs, cjsws, ckappa, ckappad, ckappas, cth0, cvchargemod, delvto, diomod, dlc, dlcig, dlcigd, dmcg, dmcgt, dmci, dmdg, dtox, dvt0w, dvt1w, dvt2w, dvtp0, dvtp1, dvtp2, dvtp3, dvtp4, dvtp5, dwb, dwc, dwg, dwj, easub, ef, egidl, egisl, eigbinv, elm, em, eot, epsrgate, epsrox, epsrsi, epsrsub, eu, fgidl, fgisl, fnoi, fnoimod, fprout, gamma1, gamma2, gbmin, geomod, hdif, id_max, igmod, ijthdfwd, ijthdrev, ijthsfwd, ijthsrev, jsw, jswd, jswgd, jswgs, jsws, jtsd, jtss, jtsswd, jtsswgd, jtsswgs, jtssws, jtwe, k2we, ketac, kf, kgidl, kgisl, kt1, kt1l, kt2, ku0, ku0we, kvsat, kvth0, kvth0we, l, lc, ldif, leffeot, lintnoi, ll, llc, lln, llodku0, llodvth, lmlt, lodeta0, lodk2, lpeb, lw, lwc, lwl, lwlc, lwn, min, minr, minvcv, mj, mjd, mjs, mjsw, mjswd, mjswg, mjswgd, mjswgs, mjsws, moin, mtrlcompatmod, mtrlmod, mulu0, nf, ngate, ngcon, ni0sub, nigbacc, nigbinv, nigc, nj, njd, njs, njts, njtsd, njtssw, njtsswd, njtsswg, njtsswgd, noff, noia, noib, noic, noimod, nqsmod, nrd, nrs, nsd, ntnoi, ntox, paramchk, pb, pbd, pbs, pbsw, pbswd, pbswg, pbswgd, pbswgs, pbsws, pd_max, pdiblb, pdiblcb, pdits, pditsd, pditsl, permod, phig, phin, pigcd, poxedge, prt, pscbe1, pscbe2, pvag, rbdb, rbdbx0, rbdby0, rbodymod, rbpb, rbpbx0, rbpbxl, rbpbxnf, rbpbxw, rbpby0, rbpbyl, rbpbynf, rbpbyw, rbpd, rbps, rbsb, rbsbx0, rbsby0, rbsdbxl, rbsdbxnf, rbsdbxw, rbsdbyl, rbsdbynf, rbsdbyw, rdw, rdwmin, rgatemod, rgeomod, rgidl, rgisl, rnoia, rnoib, rsh, rshg, rsw, rswmin, rth0, saref, sbref, sc, sca, scb, scc, scref, sfvtflag, steta0, stk2, tbgasub, tbgbsub, tbox, tcj, tcjsw, tcjswg, tempeot, tempmod, teta0, tku0, tlev, tlevc, tnfactor, tnjts, tnjtsd, tnjtssw, tnjtsswd, tnjtsswg, tnjtsswgd, tnoi, tnoia, tnoib, tnoimod, tnom, toxm, toxp, toxref, tpb, tpbsw, tpbswg, tref, trnqsmod, tsi, tvfbsdoff, tvoff, ua1, ub1, uc1, ucs, ucste, ud, ud1, ute, vbd_max, vbm, vbs_max, vbx, vdd, vddeot, vds_max, vfb, vfbflag, vfbsdoff, vgb_max, vgd_max, vgs_max, voffcv, voffcvl, vtl, vtsd, vtss, vtsswd, vtsswgd, vtsswgs, vtssws, w, web, wec, weffeot, wl, wlc, wln, wlod, wlodku0, wlodvth, wmlt, wpemod, ww, wwc, wwl, wwlc, wwn, xgl, xgw, xjbvd, xjbvs, xl, xn, xrcrg1, xrcrg2, xt, xti, xtid, xtis, xtsd, xtss, xtsswd, xtsswgd, xtsswgs, xtssws, xw
+a1, a2, acde, acm, acnqsmod, af, agidl, agisl, aigbacc, aigbinv, aigc, aigd, aigs, aigsd, alpha0, alpha1, at, b0, b1, beta0, bg0sub, bgidl, bgisl, bigbacc, bigbinv, bigc, bigd, bigs, bigsd, bvd, bvs, calcacm, capop, cf, cgb0, cgd0, cgdl, cgidl, cgisl, cgs0, cgsl, cigbacc, cigbinv, cigc, cigd, cigs, cigsd, cj, cjgate, cjsw, cjswg, cjswgate, ckappa, ckappad, ckappas, cth0, cvchargemod, delvto, diomod, dlc, dlcig, dlcigd, dmcg, dmcgt, dmci, dmdg, dtox, dvt0w, dvt1w, dvt2w, dvtp0, dvtp1, dvtp2, dvtp3, dvtp4, dvtp5, dwb, dwc, dwg, dwj, easub, ef, egidl, egisl, eigbinv, elm, em, eot, epsrgate, epsrox, epsrsi, epsrsub, eu, fgidl, fgisl, fnoi, fnoimod, fprout, gamma1, gamma2, gbmin, geomod, hdif, id_max, igmod, ijthdfwd, ijthdrev, ijthsfwd, ijthsrev, jsw, jswd, jswgd, jswgs, jsws, jtsd, jtss, jtsswd, jtsswgd, jtsswgs, jtssws, jtwe, k2we, ketac, kf, kgidl, kgisl, kt1, kt1l, kt2, ku0, ku0we, kvsat, kvth0, kvth0we, l, lc, ldif, leffeot, lintnoi, ll, llc, lln, llodku0, llodvth, lmlt, lodeta0, lodk2, lpeb, lw, lwc, lwl, lwlc, lwn, min, minr, minvcv, mj, mjd, mjs, mjsw, mjswd, mjswg, mjswgd, mjswgs, mjsws, moin, mtrlcompatmod, mtrlmod, mulu0, nf, ngate, ngcon, ni0sub, nigbacc, nigbinv, nigc, nj, njd, njs, njts, njtsd, njtssw, njtsswd, njtsswg, njtsswgd, noff, noia, noib, noic, noimod, nqsmod, nrd, nrs, nsd, ntnoi, ntox, paramchk, pb, pbd, pbs, pbsw, pbswd, pbswg, pbswgd, pbswgs, pbsws, pd_max, pdiblb, pdiblcb, pdits, pditsd, pditsl, phig, phin, pigcd, poxedge, prt, pscbe1, pscbe2, pvag, rbdb, rbdbx0, rbdby0, rbodymod, rbpb, rbpbx0, rbpbxl, rbpbxnf, rbpbxw, rbpby0, rbpbyl, rbpbynf, rbpbyw, rbpd, rbps, rbsb, rbsbx0, rbsby0, rbsdbxl, rbsdbxnf, rbsdbxw, rbsdbyl, rbsdbynf, rbsdbyw, rdw, rdwmin, rgatemod, rgeomod, rgidl, rgisl, rnoia, rnoib, rsh, rshg, rsw, rswmin, rth0, saref, sbref, sc, sca, scb, scc, scref, sfvtflag, steta0, stk2, tbgasub, tbgbsub, tbox, tcj, tcjsw, tcjswg, tempeot, tempmod, teta0, tku0, tlev, tlevc, tnfactor, tnjts, tnjtsd, tnjtssw, tnjtsswd, tnjtsswg, tnjtsswgd, tnoi, tnoia, tnoib, tnoimod, tnom, toxm, toxp, toxref, tpb, tpbsw, tpbswg, tref, trnqsmod, tsi, tvfbsdoff, tvoff, ua1, ub1, uc1, ucs, ucste, ud, ud1, ute, vbd_max, vbm, vbs_max, vbx, vdd, vddeot, vds_max, vfb, vfbflag, vfbsdoff, vgb_max, vgd_max, vgs_max, voffcv, voffcvl, vtl, vtsd, vtss, vtsswd, vtsswgd, vtsswgs, vtssws, w, web, wec, weffeot, wl, wlc, wln, wlod, wlodku0, wlodvth, wmlt, wpemod, ww, wwc, wwl, wwlc, wwn, xgl, xgw, xjbvd, xjbvs, xl, xn, xrcrg1, xrcrg2, xt, xti, xtid, xtis, xtsd, xtss, xtsswd, xtsswgd, xtsswgs, xtssws, xw
 
 **metadata (1)**
 
 version
 
-**parsed (164)**
+**parsed (171)**
 
-a0, ados, ags, bdos, binunit, capmod, cbd, cbs, cdsc, cdscb, cdscd, cgbo, cgdo, cgso, cit, clc, cle, delta, drout, dsub, dvt0, dvt1, dvt2, eta, eta0, etab, gamma, is, js, jsd, jss, k1, k2, k3, k3b, kappa, keta, kp, la0, lags, lambda, ld, ldvt0, ldvt1, ldvt2, leta0, letab, level, lint, lk1, lk2, lk3, lk3b, lketa, lmax, lmin, lnfactor, lpclm, lpe0, lprwb, lprwg, lrdsw, lu0, lua, lub, luc, lvoff, lvsat, lvth0, lw0, lxj, minv, ndep, nfactor, nlx, nsub, pa0, pags, pclm, pdibl1, pdibl2, pdiblc1, pdiblc2, pdvt0, pdvt1, pdvt2, peta0, petab, phi, pk1, pk2, pk3, pk3b, pketa, pnfactor, ppclm, pprwb, pprwg, prdsw, prwb, prwg, pu0, pua, pub, puc, pvoff, pvsat, pvth0, pw0, pxj, rd, rdsw, rdswmin, rs, theta, tox, toxe, u0, ua, ub, uc, uo, vfbcv, vmax, voff, voffl, vsat, vt0, vth0, vto, w0, wa0, wags, wd, wdvt0, wdvt1, wdvt2, weta0, wetab, wint, wk1, wk2, wk3, wk3b, wketa, wmax, wmin, wnfactor, wpclm, wprwb, wprwg, wr, wrdsw, wu0, wua, wub, wuc, wvoff, wvsat, wvth0, ww0, wxj, xj, xpart
+a0, ados, ags, bdos, binunit, capmod, cbd, cbs, cdsc, cdscb, cdscd, cgbo, cgdo, cgso, cit, cjd, cjs, cjswd, cjswgd, cjswgs, cjsws, clc, cle, delta, drout, dsub, dvt0, dvt1, dvt2, eta, eta0, etab, gamma, is, js, jsd, jss, k1, k2, k3, k3b, kappa, keta, kp, la0, lags, lambda, ld, ldvt0, ldvt1, ldvt2, leta0, letab, level, lint, lk1, lk2, lk3, lk3b, lketa, lmax, lmin, lnfactor, lpclm, lpe0, lprwb, lprwg, lrdsw, lu0, lua, lub, luc, lvoff, lvsat, lvth0, lw0, lxj, minv, ndep, nfactor, nlx, nsub, pa0, pags, pclm, pdibl1, pdibl2, pdiblc1, pdiblc2, pdvt0, pdvt1, pdvt2, permod, peta0, petab, phi, pk1, pk2, pk3, pk3b, pketa, pnfactor, ppclm, pprwb, pprwg, prdsw, prwb, prwg, pu0, pua, pub, puc, pvoff, pvsat, pvth0, pw0, pxj, rd, rdsw, rdswmin, rs, theta, tox, toxe, u0, ua, ub, uc, uo, vfbcv, vmax, voff, voffl, vsat, vt0, vth0, vto, w0, wa0, wags, wd, wdvt0, wdvt1, wdvt2, weta0, wetab, wint, wk1, wk2, wk3, wk3b, wketa, wmax, wmin, wnfactor, wpclm, wprwb, wprwg, wr, wrdsw, wu0, wua, wub, wuc, wvoff, wvsat, wvth0, ww0, wxj, xj, xpart
 
 **rejected-value (6)**
 

@@ -13,6 +13,66 @@ Separate CV dimensions, XL/XW, higher-order reductions and finger scaling
 remain open. The initial geometry checkpoint covered NMOS. The follow-up adds PMOS.
 Neither grid qualifies transient behavior or earns original corpus credit.
 
+## Loaded inverter and nominal diffusion charge · ARCH-QUAL-019
+
+The 1.2 V inverter drives 10 fF with 1 ns input ramps, a 2 ps requested
+step and a 9 ns stop. A unit of delay is the interval from the input
+midpoint to the subsequent output midpoint. Supply energy is the
+trapezoidal integral of −1.2 times I(Vdd) on each simulator's own mesh.
+The waveform gate linearly interpolates V2 onto all 4,520 ngspice points
+per deck, using 1 µV or 1 nA plus 0.01% of the reference magnitude.
+
+| Level | Falling / rising delay, ps | ngspice, ps | Energy, fJ | ngspice, fJ | Voltage matches | Supply current matches |
+|---|---:|---:|---:|---:|---:|---:|
+| 49 | 225.909 / 225.909 | 225.908 | 16.5862 | 16.5799 | 4312 | 3712 |
+| 54 before | 239.698 / 239.698 | 265.601 | 16.5959 | 21.7348 | 3501 | 3383 |
+| 54 after | 265.599 / 265.599 | 265.601 | 21.7388 | 21.7348 | 4315 | 3681 |
+
+The strict trace gate **fails**. Maximum absolute voltage and current
+differences are 58.24 µV and 3.565 µA (49), 59.72 µV and 3.057 µA (54).
+Timing and supply energy are separate measurements. The two simulator
+meshes differ. Further work should isolate time integration and charge
+current errors using step refinement around the PWL changes.
+
+In an ngspice-only diagnostic, setting CJSWS and CJSWD to zero also
+removed inherited gate-edge capacitances. Delay dropped to 239.698 ps.
+Removing only the gate edges gave 253.192 ps. Removing only bottom
+density had no effect on this zero-area example. The before and after
+comparisons use the unchanged original cards.
+
+The native level 54 model now binds CJS, CJD, CJSWS, CJSWD, CJSWGS,
+CJSWGD and PERMOD. It uses the nominal 1 V potential, 0.5 bottom and
+0.33 edge grading, a single isolated finger and zero diffusion extensions.
+Omitted PS/PD contribute one non-gate width. Explicit zero suppresses
+the non-gate edge. PERMOD 1 removes the gate width from explicit positive
+perimeters. Weff is used as WeffCJ. Nondefault potentials, grading,
+separate width corrections, layout modes and temperature effects remain
+outside this evidence. See ngspice [defaults](https://raw.githubusercontent.com/ngspice/ngspice/master/src/spicelib/devices/bsim4/b4set.c),
+[geometry](https://raw.githubusercontent.com/ngspice/ngspice/master/src/spicelib/devices/bsim4/b4geo.c)
+and [charge evaluation](https://raw.githubusercontent.com/ngspice/ngspice/master/src/spicelib/devices/bsim4/b4ld.c).
+
+Run from V2 with a fresh empty artifact directory. A nonzero exit
+preserves the summary and both sets of traces.
+
+```powershell
+if (!(Test-Path -LiteralPath ./scripts -PathType Container)) { throw 'Run from V2' }
+if (!(Test-Path -LiteralPath $output -PathType Container)) { throw $output }
+./scripts/Test-BsimSwitching.ps1 -Engine $exe -Ngspice $ng -Output $output
+```
+
+Release CLI SHA256 `A550489D1AB95D85AA63473DAAC1B5DA0FC0F6B1DE18B49AF12082FD0BDD7EF8`.
+Same ngspice 47+ as below. CTest 19/19, including fuzz stress. All
+12 zero-bias terminal capacitances agreed with independent ngspice 1 MHz
+measurements. The isolated missing-M sidewall mutant failed scaled drain.
+The 4,032 real AC values and associated three-point DC samples were
+unchanged from gm-n4, gm-p4, gm-nh3 and gm-ph3 on replay. LLVM CLI
+qualification passed 2,073 assertions and covered 3,460/11,385 lines
+and 1,575/9,726 branches across circuit.cpp, spice_parser.cpp and
+semiconductor_devices.cpp. No managed or PowerShell coverage collected.
+Local evidence under the root below includes sw-traces, isol-sw,
+sw-junction, junction-oracles, sw-grid-final, gm-jct-probe,
+gm-junction-llvm and gm-junction-mutant.
+
 ## Zero body follow-up · ARCH-QUAL-018
 
 The reduced BSIM3 channel previously switched abruptly to terminal bias

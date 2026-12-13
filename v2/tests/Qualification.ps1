@@ -45,6 +45,31 @@ foreach($pol in 'n','p'){
         }
     }
 }
+# ARCH-QUAL-019. A unit AC voltage on one diffusion with all other pins
+# grounded isolates zero-bias junction capacitance in the imaginary current.
+$card54='.model q nmos (level=54 toxe=4n capmod=0 xpart=-1 cgdo=0 cgso=0 cgbo=0 cf=0'
+foreach($case in @(
+    @('default','','',2.0,2.0),
+    @('zero','','pd=0 ps=0',1.0,1.0),
+    @('inherit','cjsws=2e-10','',0.8,0.8),
+    @('split','cjswd=3e-10 cjswgd=4e-10 cjsws=1e-10 cjswgs=2e-10 cjd=0.001 cjs=0.002','pd=5u ps=4u ad=1p as=2p',2.7,4.6),
+    @('exclude','permod=0','pd=5u ps=4u',3.5,3.0),
+    @('scaled','','m=2',4.0,4.0))){
+    $name,$model,$geometry,$drain,$source=$case
+    foreach($pin in 'd','s'){
+        $acD=[int]($pin -eq 'd')
+        $acS=1-$acD
+        $body="Vd d 0 0 AC $acD`nVs s 0 0 AC $acS`nM1 d 0 s 0 q w=2u l=0.25u $geometry`n$card54 $model)`n.ac lin 3 1meg 3meg"
+        $samples=@(Invoke-Deck "jct-$name-$pin" $body)
+        $observed=[double]::Parse($samples[0]."i(V$pin)_im",[cultureinfo]::InvariantCulture)
+        $cap=if($acD){$drain}else{$source}
+        Assert-Condition ([math]::Abs($observed+2*[math]::PI*1e6*$cap*1e-15) -lt 1e-18) "junction $name $pin"
+    }
+}
+foreach($bad in 'cjs=-1','cjswd=-1','cjswgs=-1','permod=2'){
+    Invoke-Deck "jct-bad-$($bad.Split('=')[0])" "V1 d 0 1`nM1 d 0 0 0 q w=2u l=0.25u`n$card54 $bad)`n.op" $true
+}
+Invoke-Deck 'jct-negative-perimeter' "V1 d 0 1`nM1 d 0 0 0 q w=2u l=0.25u pd=-1u`n$card54)`n.op" $true
 # ARCH-QUAL-016. Frozen 1 Hz ngspice 47+ drain supply conductances in
 # weak inversion. PMOS reverses the operating point, not the AC drive.
 foreach($case in @(@(49,'n',-3.702175396443182e-7),@(54,'n',-1.294249372653704e-8),

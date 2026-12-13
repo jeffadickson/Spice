@@ -844,8 +844,20 @@ public:
         const Dual6 q_gs_ov = cgso * (vg - vs);
         const Dual6 q_gd_ov = cgdo * (vg - vd);
         const Dual6 q_gb_ov = cgbo * (vg - vb);
-        const Dual6 q_bs_j = pn_depletion_charge(vbs, mult * (reversed ? spec_.cbd_farads : spec_.cbs_farads), 0.8, 0.5);
-        const Dual6 q_bd_j = pn_depletion_charge(vbd, mult * (reversed ? spec_.cbs_farads : spec_.cbd_farads), 0.8, 0.5);
+        const auto junction_q = [&](const Dual6& voltage, bool drain) {
+            Dual6 q = pn_depletion_charge(voltage, mult * (drain ? spec_.cbd_farads : spec_.cbs_farads), 0.8, 0.5);
+            if (spec_.level == 54) {
+                // Nominal silicon depletion. FC=0 continues the charge with
+                // the zero-bias capacitance and slope under forward bias.
+                const double bottom = drain ? spec_.drain_bottom_f : spec_.source_bottom_f;
+                const double edge = drain ? spec_.drain_edge_f : spec_.source_edge_f;
+                q = q + pn_depletion_charge(voltage, mult * bottom, 1.0, 0.5, 0.0)
+                      + pn_depletion_charge(voltage, mult * edge, 1.0, 0.33, 0.0);
+            }
+            return q;
+        };
+        const Dual6 q_bs_j = junction_q(vbs, reversed);
+        const Dual6 q_bd_j = junction_q(vbd, !reversed);
 
         const Dual6 ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, 1.0e-12);
         const Dual6 ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, 1.0e-12);

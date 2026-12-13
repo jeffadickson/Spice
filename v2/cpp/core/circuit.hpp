@@ -391,6 +391,10 @@ struct MosfetSpec {
     double cgso_f_per_m{2.0e-10};
     double cgdo_f_per_m{2.0e-10};
     double cgbo_f_per_m{0.0};
+    // Nominal BSIM4 bottom and sidewall capacitances per device, before M.
+    // Keep them separate from legacy lumped CBD/CBS and their junction law.
+    double drain_bottom_f{}, source_bottom_f{};
+    double drain_edge_f{}, source_edge_f{};
     double cbd_farads{0.0};
     double cbs_farads{0.0};
     double js_amps{1.0e-14};

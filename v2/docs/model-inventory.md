@@ -39,12 +39,12 @@ values of each selector.
 
 | Parameter/profile probes | Parsed | Ignored | Metadata | Rejected at tested value | Total |
 |---|---:|---:|---:|---:|---:|
-| Direct and literal candidates | 1,870 | 2,689 | 4 | 346 | 4,909 |
+| Direct and literal candidates | 1,884 | 2,675 | 4 | 388 | 4,951 |
 | Generated L/W/P candidates | 144 | 4,852 | 0 | 0 | 4,996 |
-| Combined | 2,014 | 7,541 | 4 | 346 | 9,905 |
+| Combined | 2,028 | 7,527 | 4 | 388 | 9,947 |
 
 Of 435 literal BSIM fallback names, earlier handlers parse 59 at level 49
-and 63 at level 54. Respectively 367 and 365 are ignored, one is metadata
+and 70 at level 54. Respectively 367 and 358 are ignored, one is metadata
 and 8 and 6 reject the chosen value. The index includes additional direct
 fields and generated candidates. These totals cannot be read as percentages
 of real-world decks or physical model coverage.
@@ -62,7 +62,12 @@ geometry and mode controls and records the perturbations.
 | Profile | Controls tested | Responded at both biases | Silent at both |
 |---|---:|---:|---:|
 | NMOS level 49 | 151 | 144 | 7 |
-| NMOS level 54 | 156 | 149 | 7 |
+| NMOS level 54 | 162 | 155 | 7 |
+
+The BSIM4 diffusion update binds six capacitance densities and PERMOD
+for both polarities. The six densities respond in both NMOS tests.
+PERMOD is covered by explicit geometry tests. Extracting seven new dispatch
+names also adds 42 rejected probes on the six older MOS profiles.
 
 Compared with 9021b91, the 36 new geometry coefficients and LINT/WINT
 responded at both biases on both profiles. The catalog also probes LINT
@@ -97,9 +102,9 @@ $env:TEMP = $env:TMP = $out
 
 Run the respective generator without -Check to refresh a reviewed snapshot.
 The Windows release C API SHA256 was
-`EC6F7B2FF735942EB94F35B3580E0C4EE00F06BB556694D2058F7C4F1EB593A1`.
+`B102DA7A58D010C6701BAB2C2738DD419AFABF6C021AE9C223CF9EE782DD029B`.
 The parser source SHA256 was
-`6CD80551163D8299BD9D9D66996A2F9536B7185787912D9263B04E8541D590C6`.
+`D05B2951EC205FBAE7303FF6306A1333DFAA5126652E17FCCC7814FD04E15F0C`.
 
 Original inventory qualification at 9021b91 included 19/19 CTests and 143/143 managed tests on rerun
 after an HTTP port collision. Managed coverage was 18,858/21,574 lines and

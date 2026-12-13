@@ -850,6 +850,10 @@ struct ModelDef {
     core::CurrentSwitchSpec cswitch_template{};
     core::MosfetSpec mosfet_template{};
     double mosfet_js_density{0.0}; /* A/m^2 saturation current density (JS/JSS/JSD) */
+    // Resolve inherited densities only after the complete model card.
+    double cjs{5e-4}, cjsws{5e-10};
+    std::optional<double> cjd, cjswd, cjswgs, cjswgd;
+    bool perimeter_includes_gate{true};
     MosfetBinDeltas mosfet_bin_deltas{};
     core::VdmosSpec vdmos_template{};
     core::BjtSpec bjt_template{};
@@ -2199,6 +2203,23 @@ Diagnostic parse_model_directive(
             }
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
+            if (prescan_level == 54 && k == "permod") {
+                if (v != 0 && v != 1)
+                    return line_err(line_no, StatusCode::InvalidArgument, "PERMOD requires 0 or 1");
+                def.perimeter_includes_gate = v == 1;
+                continue;
+            } else if (prescan_level == 54 && (k == "cjs" || k == "cjd" || k == "cjsws" ||
+                       k == "cjswd" || k == "cjswgs" || k == "cjswgd")) {
+                if (!std::isfinite(v) || v < 0)
+                    return line_err(line_no, StatusCode::InvalidArgument, "invalid junction capacitance density");
+                if (k == "cjs") def.cjs = v;
+                else if (k == "cjd") def.cjd = v;
+                else if (k == "cjsws") def.cjsws = v;
+                else if (k == "cjswd") def.cjswd = v;
+                else if (k == "cjswgs") def.cjswgs = v;
+                else def.cjswgd = v;
+                continue;
+            }
             // Bind CV controls separately from transport and metadata.
             if (is_bsim_foundry && k == "capmod") {
                 if (v != 0 && v != 1 && v != 2 && !(prescan_level == 49 && v == 3))
@@ -4925,6 +4946,7 @@ Diagnostic elaborate_element_line(
             else if (state.options.defl.has_value()) spec.l_m = *state.options.defl;
             double delvto = 0.0;
             double mulu0 = 1.0;
+            std::optional<double> inst_pd, inst_ps;
             double inst_ad = 0.0;
             double inst_as = 0.0;
             for (std::size_t i = 6u; i < tokens.size(); ++i) {
@@ -4940,6 +4962,15 @@ Diagnostic elaborate_element_line(
                 if (k == "w") spec.w_m = v * state.options.scale;
                 else if (k == "l") spec.l_m = v * state.options.scale;
                 else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
+                else if (spec.level == 54 && (k == "pd" || k == "ps" || k == "ad" || k == "as")) {
+                    if (v < 0 || !std::isfinite(v))
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "invalid BSIM4 diffusion geometry");
+                    const double scaled = v * state.options.scale;
+                    if (k == "pd") inst_pd = scaled;
+                    else if (k == "ps") inst_ps = scaled;
+                    else if (k == "ad") inst_ad = scaled * state.options.scale;
+                    else inst_as = scaled * state.options.scale;
+                }
                 else if (k == "ad") inst_ad = std::max(0.0, v * state.options.scale * state.options.scale);
                 else if (k == "as") inst_as = std::max(0.0, v * state.options.scale * state.options.scale);
                 else if (k == "nf") {
@@ -4974,6 +5005,21 @@ Diagnostic elaborate_element_line(
                 const double weff = spec.w_m - 2.0 * spec.wd_m;
                 if (!std::isfinite(leff) || !std::isfinite(weff) || leff < 1e-9 || weff < 1e-9)
                     return line_err(line.line_no, StatusCode::InvalidArgument, "BSIM effective dimensions must be at least 1 nm");
+                if (spec.level == 54) {
+                    // Single isolated finger, GEO=0 and zero diffusion extensions.
+                    // An omitted perimeter has one non-gate edge of width WeffCJ.
+                    // Explicit zero suppresses only the non-gate contribution.
+                    const auto edge = [&](std::optional<double> p) {
+                        if (!p) return weff;
+                        return std::max(0.0, *p - (mdef->perimeter_includes_gate ? weff : 0.0));
+                    };
+                    const double gate_s = mdef->cjswgs.value_or(mdef->cjsws);
+                    spec.source_edge_f = edge(inst_ps) * mdef->cjsws + weff * gate_s;
+                    spec.drain_edge_f = edge(inst_pd) * mdef->cjswd.value_or(mdef->cjsws) +
+                                        weff * mdef->cjswgd.value_or(gate_s);
+                    spec.source_bottom_f = inst_as * mdef->cjs;
+                    spec.drain_bottom_f = inst_ad * mdef->cjd.value_or(mdef->cjs);
+                }
                 const double ls = bd.binunit == 1 ? leff * 1e6 : leff;
                 const double ws = bd.binunit == 1 ? weff * 1e6 : weff;
                 {

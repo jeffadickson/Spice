@@ -1,0 +1,89 @@
+# ARCH-QUAL-019. Exercise both edges of a loaded complementary inverter.
+# Compare on the oracle time axis, but integrate energy on each native mesh.
+param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspice,
+      [Parameter(Mandatory)][string]$Output)
+$ErrorActionPreference='Stop'
+foreach($tool in $Engine,$Ngspice){if(!(Test-Path -LiteralPath $tool -PathType Leaf)){throw $tool}}
+if(!(Test-Path -LiteralPath $Output -PathType Container) -or (Get-ChildItem -LiteralPath $Output -Force)){throw $Output}
+$Engine=(Resolve-Path -LiteralPath $Engine).Path
+$Ngspice=(Resolve-Path -LiteralPath $Ngspice).Path
+function Read-Scalar([string]$text){
+    $v=[double]::Parse($text,[Globalization.NumberStyles]::Float,[cultureinfo]::InvariantCulture)
+    if(![double]::IsFinite($v)){throw 'Nonfinite trace'}
+    $v
+}
+function Measure-Edges($trace){
+    if($trace.Count -lt 3 -or $trace[0].t -ne 0 -or [math]::Abs($trace[-1].t-9e-9) -gt 1e-20){throw 'Incomplete trace'}
+    $edges=@()
+    $energy=0.0
+    $a=$trace[0]
+    for($i=1;$i -lt $trace.Count;$i++){
+        $b=$trace[$i]
+        $dt=$b.t-$a.t
+        if($dt -le 0){throw 'Unordered trace'}
+        # Supply current is positive into its positive terminal.
+        $energy-=0.6*($a.amps+$b.amps)*$dt
+        if(($a.v -ge 0.6) -ne ($b.v -ge 0.6)){
+            $edges+=$a.t+$dt*(0.6-$a.v)/($b.v-$a.v)
+        }
+        $a=$b
+    }
+    if($edges.Count -ne 2 -or $trace[0].v -lt 1.19 -or $trace[-1].v -lt 1.19 -or
+       $edges[0] -le 1.5e-9 -or $edges[0] -ge 5e-9 -or $edges[1] -le 5.5e-9 -or $energy -le 0){throw 'Unexpected switching or energy'}
+    [pscustomobject]@{fall=$edges[0]-1.5e-9;rise=$edges[1]-5.5e-9;energy=$energy}
+}
+Push-Location -LiteralPath $Output
+try{
+    Get-FileHash -LiteralPath $Engine,$Ngspice|Export-Csv -LiteralPath 'tools.csv'
+    $results=foreach($level in 49,54){
+        $ox=if($level -eq 49){'tox'}else{'toxe'}
+        $card="level=$level $ox=4n u0=350 capmod=0 cgso=1e-10 cgdo=1e-10 cgbo=0 cf=0"
+        $id="sw$level"
+        @("Switch $level",'Vdd rail 0 1.2','Vin in 0 PWL(0 0 1n 0 2n 1.2 5n 1.2 6n 0 9n 0)',
+          'Mn out in 0 0 n w=2u l=0.25u','Mp out in rail rail p w=2u l=0.25u',
+          ".model n nmos ($card vth0=0.4)",".model p pmos ($card vth0=-0.4)",
+          'Cload out 0 10f','.tran 2p 9n','.end')|Set-Content -LiteralPath "$id.cir"
+        & $Engine run "$id.cir" --csv "$id.csv" --json "$id.json" > "$id.stdout"
+        if($LASTEXITCODE){throw "Failed $id"}
+        & $Ngspice -n -D filetype=ascii -b -o "$id.log" -r "$id.raw" "$id.cir" > "$id.ng"
+        if($LASTEXITCODE -or (Select-String -LiteralPath "$id.log" -Pattern 'ignored|unrecognized parameter|Error:|aborted')){throw "Check $id.log"}
+        $data=Get-Content -LiteralPath "$id.raw"
+        $a=[array]::IndexOf($data,'Variables:')
+        $b=[array]::IndexOf($data,'Values:')
+        $n=$b-$a-1
+        $header=($data|Select-String '^No\. Points:\s+(\d+)\s*$').Matches
+        if($a -lt 0 -or $n -lt 3 -or $header.Count -ne 1 -or $data.Count -ne $b+1+$n*[int]$header[0].Groups[1].Value){throw 'Malformed raw plot'}
+        $index=@{}
+        for($j=0;$j -lt $n;$j++){$index.Add(($data[$a+1+$j].Trim() -split '\s+')[1],$j)}
+        foreach($name in 'time','v(out)','i(vdd)'){if(!$index.ContainsKey($name)){throw $name}}
+        $ref=@(for($i=$b+1;$i -lt $data.Count;$i+=$n){
+            [pscustomobject]@{t=Read-Scalar (($data[$i+$index.time].Trim() -split '\s+')[-1])
+                v=Read-Scalar $data[$i+$index['v(out)']];amps=Read-Scalar $data[$i+$index['i(vdd)']]}
+        })
+        $sim=@(Import-Csv -LiteralPath "$id.csv"|ForEach-Object {
+            [pscustomobject]@{t=Read-Scalar $_.time_s;v=Read-Scalar $_.'v(out)';amps=Read-Scalar $_.'i(Vdd)'}
+        })
+        $x=Measure-Edges $sim
+        $y=Measure-Edges $ref
+        $j=1
+        $voltage=$current=0
+        $peakV=$peakA=0.0
+        foreach($pt in $ref){
+            while($j -lt $sim.Count-1 -and $sim[$j].t -lt $pt.t){$j++}
+            $lo=$sim[$j-1];$hi=$sim[$j]
+            $f=($pt.t-$lo.t)/($hi.t-$lo.t)
+            if($f -lt -1e-8 -or $f -gt 1.00000001){throw 'No bracketing samples'}
+            $dv=[math]::Abs($lo.v+$f*($hi.v-$lo.v)-$pt.v)
+            $di=[math]::Abs($lo.amps+$f*($hi.amps-$lo.amps)-$pt.amps)
+            $peakV=[math]::Max($peakV,$dv);$peakA=[math]::Max($peakA,$di)
+            if($dv -le 1e-6+1e-4*[math]::Abs($pt.v)){$voltage++}
+            if($di -le 1e-9+1e-4*[math]::Abs($pt.amps)){$current++}
+        }
+        [pscustomobject]@{level=$level;points=$ref.Count;nativePoints=$sim.Count;voltage=$voltage;current=$current
+            peakV=$peakV;peakA=$peakA;fallPs=$x.fall*1e12;refFallPs=$y.fall*1e12;risePs=$x.rise*1e12;refRisePs=$y.rise*1e12
+            energyFj=$x.energy*1e15;refEnergyFj=$y.energy*1e15}
+    }
+    $results|Export-Csv -LiteralPath 'switching.csv'
+    $results
+    if($results|Where-Object {$_.points -ne $_.voltage -or $_.points -ne $_.current}){throw 'Trace mismatch. See switching.csv'}
+}finally{Pop-Location}

@@ -169,6 +169,10 @@ if constexpr (std::is_same_v<T, core::MosfetSpec>) {
     field("cgso_f_per_m", device.cgso_f_per_m);
     field("cgdo_f_per_m", device.cgdo_f_per_m);
     field("cgbo_f_per_m", device.cgbo_f_per_m);
+    field("drain_bottom_f", device.drain_bottom_f);
+    field("source_bottom_f", device.source_bottom_f);
+    field("drain_edge_f", device.drain_edge_f);
+    field("source_edge_f", device.source_edge_f);
     field("cbd_farads", device.cbd_farads);
     field("cbs_farads", device.cbs_farads);
     field("js_amps", device.js_amps);

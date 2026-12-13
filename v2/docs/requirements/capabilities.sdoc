@@ -350,6 +350,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-016
 
 [REQUIREMENT]
+UID: ARCH-QUAL-019
+STATUS: Proposed
+TITLE: Single-finger BSIM4 diffusion charge and inverter switching
+STATEMENT: >>>
+The reduced level 54 silicon model shall retain separate drain and source bottom, non-gate sidewall and gate-edge capacitance contributions in its charge and derivative stamps. For nominal isolated single fingers, distinguish omitted and explicit-zero perimeter. Honor PERMOD and device scaling and preserve physical terminal assignment during reversal. Reject negative densities and dimensions. Compare loaded CMOS switching against ngspice on both edges, reporting time-aligned output and supply current errors separately from propagation delay and integrated energy.
+<<<
+COMMENT: >>>
+Inferred from the loaded inverter investigation. Trace circuit.hpp, spice_parser.cpp and semiconductor_devices.cpp through tests/Qualification.ps1 and scripts/Test-BsimSwitching.ps1. This scope assumes nominal potentials and grading, zero diffusion extensions and no separate junction width corrections. Timing agreement does not imply waveform agreement.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-017
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
