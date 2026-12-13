@@ -31,8 +31,45 @@ per deck, using 1 µV or 1 nA plus 0.01% of the reference magnitude.
 The strict trace gate **fails**. Maximum absolute voltage and current
 differences are 58.24 µV and 3.565 µA (49), 59.72 µV and 3.057 µA (54).
 Timing and supply energy are separate measurements. The two simulator
-meshes differ. Further work should isolate time integration and charge
-current errors using step refinement around the PWL changes.
+meshes differ. The fixed-reference experiment below separates sensitivity
+to native step size from changing the ngspice grid.
+
+### Frozen-reference refinement, 2026-12-12
+
+V2 CLI from 762b8a6 (SHA256
+`A550489D1AB95D85AA63473DAAC1B5DA0FC0F6B1DE18B49AF12082FD0BDD7EF8`).
+Only V2's requested step changes. Each row tests 4,520 reference times.
+Peak times are on the interpolated comparison grid.
+
+| Level | Step ps | Voltage matches | Current matches | Peak µV | Peak µA | Current peak time ps |
+|---|---:|---:|---:|---:|---:|---:|
+|49|2|4312|3712|58.24|3.565|6000.2|
+|49|1|4403|3732|16.23|2.120|1000.2|
+|49|0.5|4388|3746|20.32|2.241|6000.2|
+|49|0.25|4397|3769|21.35|1.502|1998.5|
+|54|2|4315|3681|59.71|3.057|6000.2|
+|54|1|4398|3711|15.49|4.547|1851|
+|54|0.5|4386|3736|19.36|4.220|1851|
+|54|0.25|4400|3748|20.32|3.456|1851|
+
+All eight traces fail. At 2 ps the largest current errors occur immediately
+after a ramp. At every finer step level 54 peaks inside the first ramp.
+Check terminal charge currents around 1851 ps and compare independent
+refinement of the reference mesh before attributing the discrepancy to
+breakpoint restart or model equations. Keep the original tolerances.
+
+Run the command below once per empty output directory. For refinements
+add `-ReferenceDirectory $baseline -RefineNativeBy 2` (or 4 or 8), where
+$baseline is the first output including reference.csv. A mismatch throws
+after writing switching.csv. The slow duplicate ngspice run was stopped.
+Replay used existing sw-junction ngspice 47+ outputs copied and hashed
+at replay time in Spice-gates-1797101399296/switch-frozen2. These hashes
+detect subsequent changes only. See frozen-grid-{1,2,4,8} for outputs.
+Independently altering the deck, raw or log failed closed in all three
+trials. PowerShell 7.7.0 recorded 99/102 nonblank, noncomment line
+breakpoints (excluding brace-only starts) hit on 2x replay, see
+replay-coverage/hits.csv. This is a breakpoint proxy, without branch
+coverage or a new mutation or randomized campaign.
 
 In an ngspice-only diagnostic, setting CJSWS and CJSWD to zero also
 removed inherited gate-edge capacitances. Delay dropped to 239.698 ps.

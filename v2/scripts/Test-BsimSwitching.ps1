@@ -1,7 +1,8 @@
 # ARCH-QUAL-019. Exercise both edges of a loaded complementary inverter.
 # Compare on the oracle time axis, but integrate energy on each native mesh.
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Ngspice,
-      [Parameter(Mandatory)][string]$Output)
+      [Parameter(Mandatory)][string]$Output,
+      [ValidateSet(1,2,4,8)][int]$RefineNativeBy=1,[string]$ReferenceDirectory)
 $ErrorActionPreference='Stop'
 foreach($tool in $Engine,$Ngspice){if(!(Test-Path -LiteralPath $tool -PathType Leaf)){throw $tool}}
 if(!(Test-Path -LiteralPath $Output -PathType Container) -or (Get-ChildItem -LiteralPath $Output -Force)){throw $Output}
@@ -32,6 +33,15 @@ function Measure-Edges($trace){
        $edges[0] -le 1.5e-9 -or $edges[0] -ge 5e-9 -or $edges[1] -le 5.5e-9 -or $energy -le 0){throw 'Unexpected switching or energy'}
     [pscustomobject]@{fall=$edges[0]-1.5e-9;rise=$edges[1]-5.5e-9;energy=$energy}
 }
+# A refinement experiment varies the native mesh only. Replay the frozen
+# oracle only when the original deck and reference executable match.
+if($ReferenceDirectory){
+    if(!(Test-Path -LiteralPath $ReferenceDirectory -PathType Container)){throw $ReferenceDirectory}
+    $ReferenceDirectory=(Resolve-Path -LiteralPath $ReferenceDirectory).Path
+    $manifest=Import-Csv -LiteralPath "$ReferenceDirectory/reference.csv"
+    $hashes=Import-Csv -LiteralPath "$ReferenceDirectory/tools.csv"
+    if($hashes.Count -ne 2 -or $hashes[1].Hash -ne (Get-FileHash -LiteralPath $Ngspice).Hash){throw 'Reference executable changed'}
+}
 Push-Location -LiteralPath $Output
 try{
     Get-FileHash -LiteralPath $Engine,$Ngspice|Export-Csv -LiteralPath 'tools.csv'
@@ -43,11 +53,31 @@ try{
           'Mn out in 0 0 n w=2u l=0.25u','Mp out in rail rail p w=2u l=0.25u',
           ".model n nmos ($card vth0=0.4)",".model p pmos ($card vth0=-0.4)",
           'Cload out 0 10f','.tran 2p 9n','.end')|Set-Content -LiteralPath "$id.cir"
-        & $Engine run "$id.cir" --csv "$id.csv" --json "$id.json" > "$id.stdout"
+        $nativeDeck="$id.cir"
+        if($RefineNativeBy -gt 1){
+            $step=(2.0/$RefineNativeBy).ToString([cultureinfo]::InvariantCulture)
+            $nativeDeck="$id-refined.cir"
+            (Get-Content -LiteralPath "$id.cir" -Raw).Replace('.tran 2p 9n',".tran ${step}p 9n")|Set-Content -LiteralPath $nativeDeck -NoNewline
+        }
+        & $Engine run $nativeDeck --csv "$id.csv" --json "$id.json" > "$id.stdout"
         if($LASTEXITCODE){throw "Failed $id"}
-        & $Ngspice -n -D filetype=ascii -b -o "$id.log" -r "$id.raw" "$id.cir" > "$id.ng"
-        if($LASTEXITCODE -or (Select-String -LiteralPath "$id.log" -Pattern 'ignored|unrecognized parameter|Error:|aborted')){throw "Check $id.log"}
+        if($ReferenceDirectory){
+            if((Get-FileHash -LiteralPath "$id.cir").Hash -ne (Get-FileHash -LiteralPath "$ReferenceDirectory/$id.cir").Hash){throw 'Reference deck changed'}
+            foreach($ext in 'raw','log'){Copy-Item -LiteralPath "$ReferenceDirectory/$id.$ext" -Destination "$id.$ext"}
+        }else{
+            & $Ngspice -n -D filetype=ascii -b -o "$id.log" -r "$id.raw" "$id.cir" > "$id.ng"
+            if($LASTEXITCODE){throw "Oracle failed $id"}
+        }
+        if($ReferenceDirectory){
+            # Check the copied bytes, including the log used to reject ignored parameters.
+            foreach($ext in 'cir','raw','log'){
+                $entry=@($manifest|Where-Object {$_.File -eq "$id.$ext"})
+                if($entry.Count -ne 1 -or $entry[0].Hash -ne (Get-FileHash -LiteralPath "$id.$ext").Hash){throw "Reference integrity failure $id.$ext"}
+            }
+        }
+        if((Select-String -LiteralPath "$id.log" -Pattern 'ignored|unrecognized parameter|Error:|aborted')){throw "Check $id.log"}
         $data=Get-Content -LiteralPath "$id.raw"
+        if($data[0] -ne "Title: switch $level" -or $data -notcontains 'Plotname: Transient Analysis' -or $data -notcontains 'Flags: real'){throw 'Unexpected reference plot'}
         $a=[array]::IndexOf($data,'Variables:')
         $b=[array]::IndexOf($data,'Values:')
         $n=$b-$a-1
@@ -67,7 +97,7 @@ try{
         $y=Measure-Edges $ref
         $j=1
         $voltage=$current=0
-        $peakV=$peakA=0.0
+        $peakV=$peakA=$vTime=$iTime=0.0
         foreach($pt in $ref){
             while($j -lt $sim.Count-1 -and $sim[$j].t -lt $pt.t){$j++}
             $lo=$sim[$j-1];$hi=$sim[$j]
@@ -75,14 +105,18 @@ try{
             if($f -lt -1e-8 -or $f -gt 1.00000001){throw 'No bracketing samples'}
             $dv=[math]::Abs($lo.v+$f*($hi.v-$lo.v)-$pt.v)
             $di=[math]::Abs($lo.amps+$f*($hi.amps-$lo.amps)-$pt.amps)
-            $peakV=[math]::Max($peakV,$dv);$peakA=[math]::Max($peakA,$di)
+            if($dv -gt $peakV){$peakV=$dv;$vTime=$pt.t}
+            if($di -gt $peakA){$peakA=$di;$iTime=$pt.t}
             if($dv -le 1e-6+1e-4*[math]::Abs($pt.v)){$voltage++}
             if($di -le 1e-9+1e-4*[math]::Abs($pt.amps)){$current++}
         }
-        [pscustomobject]@{level=$level;points=$ref.Count;nativePoints=$sim.Count;voltage=$voltage;current=$current
-            peakV=$peakV;peakA=$peakA;fallPs=$x.fall*1e12;refFallPs=$y.fall*1e12;risePs=$x.rise*1e12;refRisePs=$y.rise*1e12
+        [pscustomobject]@{level=$level;nativeStepPs=2.0/$RefineNativeBy;points=$ref.Count;nativePoints=$sim.Count;voltage=$voltage;current=$current
+            peakV=$peakV;peakA=$peakA;peakVTimePs=$vTime*1e12;peakATimePs=$iTime*1e12
+            fallPs=$x.fall*1e12;refFallPs=$y.fall*1e12;risePs=$x.rise*1e12;refRisePs=$y.rise*1e12
             energyFj=$x.energy*1e15;refEnergyFj=$y.energy*1e15}
     }
+    Get-FileHash -LiteralPath 'sw49.cir','sw49.raw','sw49.log','sw54.cir','sw54.raw','sw54.log' |
+        Select-Object @{Name='File';Expression={Split-Path -Leaf $_.Path}},Hash | Export-Csv -LiteralPath 'reference.csv'
     $results|Export-Csv -LiteralPath 'switching.csv'
     $results
     if($results|Where-Object {$_.points -ne $_.voltage -or $_.points -ne $_.current}){throw 'Trace mismatch. See switching.csv'}
