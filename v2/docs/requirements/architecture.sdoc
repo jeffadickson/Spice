@@ -236,7 +236,7 @@ STATEMENT: >>>
 Transient integration shall commit trial device state, history, and events only after nonlinear convergence and LTE acceptance pass, and shall restore accepted state identically upon step rejection.
 <<<
 COMMENT: >>>
-Verification: Force step rejections on nonlinear and history-dependent devices and verify identical trajectories to unrejected replays.
+Verification: Force step rejections on nonlinear and history-dependent devices and verify identical trajectories to unrejected replays. Inferred source-corner contract for fixed nonlinear BDF2 in analyses.cpp: resolve the right-hand displacement current after each source breakpoint, respect the minimum step when subdividing and count accepted subdivisions against the step budget. Preserve the next nominal endpoint when uninterrupted by another event or retry. Deduplicate coincident events at their own floating-point scale in linear_devices.cpp. Trace tests/m2b_parser_lte_cli_tests.cpp and docs/bsim-geometry.md.
 <<<
 RELATIONS:
 - TYPE: Parent

@@ -268,6 +268,66 @@ TEST_CASE("Variable-step BDF2 and adaptive LTE transient achieve 2nd-order accur
     REQUIRE(hit_3us);
 }
 
+TEST_CASE("Nonlinear BDF2 resolves displacement current on both sides of a source corner", "[m2b][tran]") {
+    // A reverse-biased diode keeps the nonlinear path active. Its leakage
+    // is negligible compared to the 100 uA ramp current of the parallel C.
+    core::Circuit circuit;
+    const auto n = circuit.get_or_add_node("in");
+    const auto ground = circuit.get_or_add_node("0");
+    core::PulseWaveform ramp{};
+    ramp.v2 = -0.1;
+    ramp.delay_s = 2e-6;
+    ramp.rise_s = ramp.fall_s = 1e-6;
+    ramp.width_s = 10e-6;
+    circuit.elements.push_back(core::VoltageSourceSpec{"V1", n, ground, 0.0, {0.0, 0.0}, ramp});
+    circuit.elements.push_back(core::CapacitorSpec{"C1", n, ground, 1e-9});
+    core::DiodeSpec diode{};
+    diode.id = "D1";
+    diode.p = n;
+    diode.n = ground;
+    diode.is_amps = 1e-14;
+    circuit.elements.push_back(diode);
+    devices::CompiledPlan plan;
+    REQUIRE(devices::compile_circuit(circuit, plan).ok());
+    analysis::TransientOptions opts{};
+    opts.step_s = 0.5e-6;
+    opts.stop_s = 4e-6;
+    opts.method = analysis::IntegrationMethod::Bdf2;
+    opts.adaptive = false;
+    opts.common.enable_audits = false;
+    analysis::TransientResult result;
+    REQUIRE(analysis::run_transient(plan, opts, result).ok());
+    const auto branch = find_signal_index(plan, "i(V1)");
+    REQUIRE(branch < plan.unknown_count());
+    bool ramp_seen = false, hold_seen = false;
+    std::size_t grid = 0;
+    for (const auto& sample : result.samples) {
+        if (approx(sample.time_s, static_cast<double>(grid) * opts.step_s, 1e-18)) ++grid;
+        if (sample.time_s > 2e-6 && sample.time_s <= 2.05e-6) {
+            REQUIRE(approx(sample.values[branch], 100e-6, 1e-11));
+            ramp_seen = true;
+        }
+        if (sample.time_s > 3e-6 && sample.time_s <= 3.05e-6) {
+            REQUIRE(approx(sample.values[branch], 0.0, 1e-11));
+            hold_seen = true;
+        }
+    }
+    REQUIRE(ramp_seen && hold_seen);
+    REQUIRE(grid == 9u);
+    opts.max_steps = 8u;
+    REQUIRE(!analysis::run_transient(plan, opts, result).ok());
+
+    // Distinct sub-picosecond corners must survive deduplication.
+    ramp.delay_s = 1e-12;
+    ramp.rise_s = 0.25e-12;
+    circuit.elements[0] = core::VoltageSourceSpec{"V1", n, ground, 0.0, {0.0, 0.0}, ramp};
+    devices::CompiledPlan fast;
+    REQUIRE(devices::compile_circuit(circuit, fast).ok());
+    const auto edges = fast.collect_breakpoints(0.0, 2e-12);
+    REQUIRE(edges.size() == 2u);
+    REQUIRE(approx(edges[1] - edges[0], 0.25e-12, 1e-25));
+}
+
 TEST_CASE("Native SPICE3f5 parser elaborates .SUBCKT, .PARAM, .MODEL D, B-sources, K, and OSDI decks", "[m2b][parser]") {
     // 1. Hierarchical .SUBCKT + .PARAM + {expr} + continuation + inline comments + .OP + .AC + .TRAN.
     const std::string subckt_deck = R"(Hierarchical RC Stage Test

@@ -554,6 +554,14 @@ Diagnostic run_transient(
                 h = std::min(h, opts.step_s - t_prev);
             }
         }
+        // A source corner can jump the displacement current. Resolve its right
+        // limit before taking a full step. The BE seed and four BDF2 steps
+        // (1,1,2,4,8 sixteenths) land back on the nominal grid with ratios <= 2.
+        if (plan.has_nonlinear && !opts.adaptive && opts.method == IntegrationMethod::Bdf2 &&
+            bp_idx > 0u && steps_since_restart < 5u && max_step / 16.0 >= min_step) {
+            const unsigned shift = steps_since_restart == 0u ? 0u : static_cast<unsigned>(steps_since_restart - 1u);
+            h = std::min(h, (max_step / 16.0) * static_cast<double>(1u << shift));
+        }
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
         if (t_prev + h >= target_t - eps) {

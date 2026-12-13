@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cmath>
 #include <numbers>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <unordered_map>
@@ -2456,8 +2457,10 @@ std::vector<double> CompiledPlan::collect_breakpoints(double t_start, double t_s
     }
     std::sort(pts.begin(), pts.end());
     std::vector<double> unique_pts;
-    const double merge_eps = 1.0e-12 * std::max(1.0, std::abs(t_stop - t_start));
     for (double t : pts) {
+        // Merge roundoff duplicates at the event's own scale. A fixed 1 ps
+        // tolerance can erase an entire fast ramp, even in a long simulation.
+        const double merge_eps = 16.0 * std::numeric_limits<double>::epsilon() * std::abs(t);
         if (unique_pts.empty() || t - unique_pts.back() > merge_eps) {
             unique_pts.push_back(t);
         }
