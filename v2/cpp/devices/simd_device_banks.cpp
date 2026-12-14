@@ -339,7 +339,7 @@ public:
         dqs_dvbs_.resize(count_);
 
         inv_vt_.resize(count_);
-        bulk_gmin_.assign(count_, 1.0e-12);
+        bulk_gmin_.resize(count_);
         zero_tt_.assign(count_, 0.0);
         ibs_.resize(count_);
         gbs_.resize(count_);
@@ -353,6 +353,7 @@ public:
             terms_[i] = {to_unk(e.d), to_unk(e.g), to_unk(e.s), to_unk(e.b)};
             slots_[i].fill(kNoSlot);
             const auto& sp = e.spec;
+            bulk_gmin_[i] = sp.junction_gmin_siemens;
             const double mult = sp.m_mult;
             const double w = std::max(1.0e-9, sp.w_m - 2.0 * sp.wd_m);
             const double l = std::max(1.0e-9, sp.l_m - 2.0 * sp.ld_m);
@@ -431,10 +432,10 @@ public:
                 vbd_, js_eff_, inv_vt_, bulk_gmin_, zero_tt_, ibd_, gbd_, q_dummy_, c_dummy_);
         } else {
             for (std::size_t i = 0; i < count_; ++i) {
-                ibs_[i] = 1.0e-12 * vbs_[i];
-                gbs_[i] = 1.0e-12;
-                ibd_[i] = 1.0e-12 * vbd_[i];
-                gbd_[i] = 1.0e-12;
+                ibs_[i] = bulk_gmin_[i] * vbs_[i];
+                gbs_[i] = bulk_gmin_[i];
+                ibd_[i] = bulk_gmin_[i] * vbd_[i];
+                gbd_[i] = bulk_gmin_[i];
             }
         }
 

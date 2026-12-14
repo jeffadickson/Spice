@@ -267,6 +267,7 @@ struct DiodeSpec {
     double iv_amps{0.0};          /* Valley excess current I_v (A) */
     double vv_volts{0.35};        /* Valley voltage V_v (V) */
     double vex_volts{0.06};       /* Excess current exponential scale V_ex (V) */
+    bool gmin_explicit{false}; // A local model override, including zero, takes precedence.
 };
 
 /* Compiled behavioral voltage (B_v), current (B_i), charge (Q={expr}), capacitance (C={expr}),
@@ -409,6 +410,7 @@ struct MosfetSpec {
     double cdscb_f_m2_v{0.0}, cdscd_f_m2_v{0.0};
     double drout{0.56}, pdiblc1{0.39}, pdiblc2{0.0086};
     double bulk_a0{1.0}, ags_per_v{0.0}, keta_per_v{-0.047};
+    double junction_gmin_siemens{1.0e-12}; // Effective shunt per PN junction, including any parallel scaling.
 };
 
 /* Native Power VDMOS MOSFET (M element with .MODEL ... VDMOS):
@@ -503,6 +505,7 @@ struct BjtSpec {
     double tnom_c{27.0};
     double kf{0.0};
     double af{1.0};
+    double junction_gmin_siemens{1.0e-12}; // Effective shunt per PN junction, including any parallel scaling.
 };
 
 /* Native Shichman-Hodges JFET primitive (J element, NJF or PJF). */
@@ -530,6 +533,7 @@ struct JfetSpec {
     double tnom_c{27.0};
     double kf{0.0};
     double af{1.0};
+    double junction_gmin_siemens{1.0e-12}; // Effective shunt per PN junction, including any parallel scaling.
 };
 
 /* Native Hefner-style Power IGBT primitive (NIGBT / PIGBT via Z/Q/M element).
@@ -638,6 +642,7 @@ struct MesfetSpec {
     double pb_volts{0.8};
     double fc{0.5};
     double tnom_c{27.0};
+    double junction_gmin_siemens{1.0e-12}; // Effective shunt per PN junction, including any parallel scaling.
 };
 
 /* Native Jiles-Atherton saturable magnetic core inductor (L element with .MODEL ... CORE).

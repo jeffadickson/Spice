@@ -80,6 +80,7 @@ if constexpr (std::is_same_v<T, core::DiodeSpec>) {
     field("iv_amps", device.iv_amps);
     field("vv_volts", device.vv_volts);
     field("vex_volts", device.vex_volts);
+    field("gmin_explicit", device.gmin_explicit);
 }
 if constexpr (std::is_same_v<T, core::BehavioralSourceSpec>) {
     kind = "BehavioralSource";
@@ -192,6 +193,7 @@ if constexpr (std::is_same_v<T, core::MosfetSpec>) {
     field("bulk_a0", device.bulk_a0);
     field("ags_per_v", device.ags_per_v);
     field("keta_per_v", device.keta_per_v);
+    field("junction_gmin_siemens", device.junction_gmin_siemens);
 }
 if constexpr (std::is_same_v<T, core::VdmosSpec>) {
     kind = "Vdmos";
@@ -270,6 +272,7 @@ if constexpr (std::is_same_v<T, core::BjtSpec>) {
     field("tnom_c", device.tnom_c);
     field("kf", device.kf);
     field("af", device.af);
+    field("junction_gmin_siemens", device.junction_gmin_siemens);
 }
 if constexpr (std::is_same_v<T, core::JfetSpec>) {
     kind = "Jfet";
@@ -292,6 +295,7 @@ if constexpr (std::is_same_v<T, core::JfetSpec>) {
     field("tnom_c", device.tnom_c);
     field("kf", device.kf);
     field("af", device.af);
+    field("junction_gmin_siemens", device.junction_gmin_siemens);
 }
 if constexpr (std::is_same_v<T, core::IgbtSpec>) {
     kind = "Igbt";
@@ -356,6 +360,7 @@ if constexpr (std::is_same_v<T, core::MesfetSpec>) {
     field("pb_volts", device.pb_volts);
     field("fc", device.fc);
     field("tnom_c", device.tnom_c);
+    field("junction_gmin_siemens", device.junction_gmin_siemens);
 }
 if constexpr (std::is_same_v<T, core::SaturableCoreSpec>) {
     kind = "SaturableCore";

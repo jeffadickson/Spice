@@ -752,6 +752,7 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                             m.id);
                     }
                     if (!std::isfinite(m.w_m) || m.w_m <= 0.0 || !std::isfinite(m.l_m) || m.l_m <= 0.0 ||
+                        !std::isfinite(m.junction_gmin_siemens) || m.junction_gmin_siemens < 0.0 ||
                         !std::isfinite(m.m_mult) || m.m_mult <= 0.0 || !std::isfinite(m.tox_m) || m.tox_m <= 0.0 ||
                         !std::isfinite(m.kp_a_per_v2) || m.kp_a_per_v2 <= 0.0 ||
                         !std::isfinite(m.u0_m2_per_vs) || m.u0_m2_per_vs <= 0.0 ||
@@ -831,7 +832,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(q.b, q.id); !x.ok()) return x;
                     if (auto x = check_node(q.e, q.id); !x.ok()) return x;
                     if (auto x = check_node(q.s, q.id); !x.ok()) return x;
-                    if (!std::isfinite(q.area) || q.area <= 0.0 || !std::isfinite(q.m_mult) || q.m_mult <= 0.0 ||
+                    if (!std::isfinite(q.area) || q.area <= 0.0 || !std::isfinite(q.junction_gmin_siemens) || q.junction_gmin_siemens < 0.0 ||
+                        !std::isfinite(q.m_mult) || q.m_mult <= 0.0 ||
                         !std::isfinite(q.is_amps) || q.is_amps <= 0.0 ||
                         !std::isfinite(q.bf) || q.bf <= 0.0 || !std::isfinite(q.br) || q.br <= 0.0 ||
                         !std::isfinite(q.nf) || q.nf <= 0.0 || !std::isfinite(q.nr) || q.nr <= 0.0 ||
@@ -861,7 +863,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(j.d, j.id); !x.ok()) return x;
                     if (auto x = check_node(j.g, j.id); !x.ok()) return x;
                     if (auto x = check_node(j.s, j.id); !x.ok()) return x;
-                    if (!std::isfinite(j.area) || j.area <= 0.0 || !std::isfinite(j.m_mult) || j.m_mult <= 0.0 ||
+                    if (!std::isfinite(j.area) || j.area <= 0.0 || !std::isfinite(j.junction_gmin_siemens) || j.junction_gmin_siemens < 0.0 ||
+                        !std::isfinite(j.m_mult) || j.m_mult <= 0.0 ||
                         !std::isfinite(j.beta_a_per_v2) || j.beta_a_per_v2 <= 0.0 ||
                         !std::isfinite(j.rd_ohms) || j.rd_ohms < 0.0 ||
                         !std::isfinite(j.rs_ohms) || j.rs_ohms < 0.0 ||
@@ -933,7 +936,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                             "unsupported MESFET LEVEL=" + std::to_string(z.level) + " (supported: 1=Statz, 2=Curtice)",
                             z.id);
                     }
-                    if (!std::isfinite(z.area) || z.area <= 0.0 || !std::isfinite(z.m_mult) || z.m_mult <= 0.0 ||
+                    if (!std::isfinite(z.area) || z.area <= 0.0 || !std::isfinite(z.junction_gmin_siemens) || z.junction_gmin_siemens < 0.0 ||
+                        !std::isfinite(z.m_mult) || z.m_mult <= 0.0 ||
                         !std::isfinite(z.vto_volts) ||
                         !std::isfinite(z.beta_a_per_v2) || z.beta_a_per_v2 <= 0.0 ||
                         !std::isfinite(z.b_doping) || z.b_doping < 0.0 ||

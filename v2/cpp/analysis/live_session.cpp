@@ -334,7 +334,8 @@ PowerLedger compute_power_ledger(
             s.voltage_v = node_voltage(x, d->p) - node_voltage(x, d->n);
             const double nvt = std::max(1.0e-6, d->n_emission * vt);
             const double expo = std::clamp(s.voltage_v / nvt, -60.0, 40.0);
-            s.current_a = d->area * d->m_mult * (d->is_amps * std::expm1(expo) + d->gmin_siemens * s.voltage_v);
+            s.current_a = d->area * d->m_mult * d->is_amps * std::expm1(expo) +
+                          d->gmin_siemens * s.voltage_v;
             s.power_w = s.voltage_v * s.current_a;
             ledger.total_dissipated_w += std::max(0.0, s.power_w);
         } else if (const auto* m = std::get_if<core::MosfetSpec>(&elem)) {

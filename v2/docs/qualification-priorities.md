@@ -41,9 +41,10 @@ and options separately from numerical support.
 
 The [diode ramp regression](qualification-progress.md#nonlinear-deck-iteration-limits-and-nominal-diode-voltage)
 covers independent ITL1 and ITL4 limits in native batch and live runs.
-The parsed global GMIN option still needs a consumer. Distinguish the
-device conductance floor from temporary continuation shunts. Require
-paired tests where changing the option changes a measured outcome.
+[Explicit global GMIN](qualification-progress.md#explicit-junction-gmin-and-original-corpus-replay)
+now reaches native diode, BJT, MOS, JFET and MESFET junctions. Provider
+and power devices remain unqualified. All 19 original decks requesting
+this option need SOI or VBIC model support before they can run.
 Do not infer option support from the existence of Gmin continuation.
 
 ## 3. Establish a nonlinear operating envelope (ARCH-EQ-002, ARCH-QUAL-007 and 008)

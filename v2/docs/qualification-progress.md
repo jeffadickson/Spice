@@ -266,3 +266,100 @@ ctest --test-dir b -j 2 --timeout 300 --output-on-failure passed 19/19
 including 2,081 public CLI assertions, 3,000 mutated decks and 1,500
 SPEF/expression cases with C ABI checks (base seed 0x5EED2026).
 StrictDoc 0.30.4 SDReader parsed all six V2 documents.
+
+## Explicit junction GMIN and original corpus replay
+
+ARCH-QUAL-022, baseline 21c120c. Windows x64 MSVC 19.44 Release, built-in
+SparseLu available, KLU absent. Bind explicit nonnegative GMIN in siemens
+once after deck expansion. It stays in junction current and slope through
+final convergence. The artificial Newton diagonal conductance still goes
+to zero. No extra path goes to ground. Omitted GMIN preserves the prior
+native defaults (including 0 S for a parsed diode). An explicit model
+GMIN on a diode wins, including zero. Area does not multiply the shunt.
+The ngspice probes distinguish M=2 on level 1 MOS and standalone diode
+from M=2 on bipolar, JFET, MESFET and reduced BSIM3/4 junctions. No claim
+for power devices, OSDI, SOI, VBIC or arbitrary compact model revisions.
+
+At -1 V and 1 µS, a reverse-biased JFET gate with M=2 went from
+2.00000012 pA to 4 µA, including both junctions. On the combined test,
+36 signed real source currents (OP and 1 Hz AC, six sources at each of
+MOS levels 1, 49, 54) matched ngspice-47+ within 1 pA, maximum 40.1 fA.
+AC imaginary components were not compared. Standalone tests check
+unchanged resistor current, hierarchical scaling, overrides, batch/live
+transient current, scalar and batched arrays and malformed input.
+A manual mutant removing the base-collector shunt was caught at 2 µA
+instead of 4 µA. StrictDoc 0.30.4 parsed all six V2 documents. CTest
+passed 19/19 (2,081 public assertions, 64 junction checks plus a rejection,
+3,000 mutated decks and 1,500 SPEF/expression cases with C ABI checks,
+base seed 0x5EED2026). The final standalone rerun added three size checks
+(3, 4 and 9 parallel devices), passing 67 checks and one rejection.
+
+### Original corpus
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074, all 113 .cir files in
+tests/ngspice. Native exit status, 26 JSON files and 14 single-analysis
+CSVs were unchanged across builds. No gains and no observed regressions.
+The 26 successful processes include implicit OP and control decks. Do
+not infer complete analysis coverage from that number.
+
+| Outcome | Baseline | With GMIN |
+|---|---:|---:|
+| Compared and agreed | 2 | 2 |
+| At least one mapped signal mismatched | 11 | 11 |
+| No single CSV for a multi-analysis result | 10 | 10 |
+| Native success without a usable oracle | 3 | 3 |
+| Parse or validation error | 83 | 83 |
+| Solver error | 4 | 4 |
+
+The two complete real plots are mes/subth.cir (366 DC values) and
+resistance/res_simple.cir (118 transient values). Check every reference
+point on the native axis by linear interpolation at 1 µV or 1 nA plus
+1e-4 times reference magnitude. Mismatches include partial maps with
+unmatched internal vectors. Only a complete reference map earns agreement.
+The oracle had 106 zero exits, three errors and four 30-second timeouts.
+A zero exit without RAW is unavailable. External ngspice ran once on
+the same inputs. The native rerun reused those references by input hash.
+A launch during linking hit a sharing violation and was excluded entirely.
+
+All 19 explicit global GMIN decks fail before stamping: 18 require SOI
+levels 55–57 and vbic/FG.cir requires an unsupported BJT level. Separate
+execution failures remain in general/mosmem.cir, both fourbitadder paths
+(Newton) and polezero/simplepz.cir (source selection).
+
+### Reproduction
+
+Use a reviewed disposable corpus copy on the artifact drive since ngspice
+executes control scripts and can create files alongside inputs. Supply
+absolute paths in PowerShell from the repository root, with an existing
+writable run directory, original and rebuilt CLI paths and ngspice console.
+The runner uses two workers and a 30-second timeout per invocation.
+Only use fresh output children. Run the build to completion before replay.
+
+~~~powershell
+foreach($dir in $run,$corpus,'v2/scripts','v2/tests'){
+    if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
+}
+$env:TEMP=$env:TMP=$run
+& ./v2/scripts/Run-OriginalCorpus.ps1 -Corpus $corpus -Engine $oldCli -Output "$run/before" -Ngspice $ng
+& ./v2/scripts/Run-OriginalCorpus.ps1 -Corpus $corpus -Engine $cli -Output "$run/final"
+foreach($phase in 'before','final'){
+    & ./v2/scripts/Compare-OriginalCorpus.ps1 -Run "$run/$phase" -Reference "$run/before"
+}
+& ./v2/tests/JunctionGmin.ps1 -Engine $cli -Output $run -Ngspice $ng
+~~~
+
+Build with CMake Ninja Release -j 4, ctest --test-dir b -j 2 --timeout 600
+--output-on-failure. Local E:/Artifacts/Spice-V2-gmin-21c120c SHA-256:
+
+- baseline 659667659B3925B025822A589DC178787459721F5B25A18B136B9DE486C8EE8E
+- CLI 2313B7D548223F76094B0898D62B32A97FBF3DFDF5D52B8905F92BE63F2F64BC
+- ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- final/comparison.csv A4F0E9CE0709F8B4E1CCF0C06C4F6E863E21DE4294DF3F9DC09A213CE0C824AB
+
+Coverage from 19 JunctionGmin CLI profiles using LLVM 23 clang-cl /Od
+/MD /DNDEBUG /std:c++latest /clang:-fprofile-instr-generate
+/clang:-fcoverage-mapping, llvm-profdata merge -sparse and llvm-cov
+report on circuit.cpp, semiconductor_devices.cpp, simd_device_banks.cpp,
+live_session.cpp, physical_audit.cpp and spice_parser.cpp. Lines 3743/13228
+(28.30%), branches 1626/10588 (15.36%). The mixed Release library link
+warned LNK4098. No coverage measurement of headers, scripts or other targets.

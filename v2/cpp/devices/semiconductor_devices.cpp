@@ -859,8 +859,8 @@ public:
         const Dual6 q_bs_j = junction_q(vbs, reversed);
         const Dual6 q_bd_j = junction_q(vbd, !reversed);
 
-        const Dual6 ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, 1.0e-12);
-        const Dual6 ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, 1.0e-12);
+        const Dual6 ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, spec_.junction_gmin_siemens);
+        const Dual6 ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, spec_.junction_gmin_siemens);
 
         /* Terminal currents (passive sign convention: current entering each terminal). */
         const Dual6 i_d_eff = ids_chan - ibd;
@@ -1017,11 +1017,11 @@ public:
 
         const Dual7 it = (ifwd - irev) / qb;
 
-        Dual7 ib_be = ifwd / bf_t + 1.0e-12 * vbe;
+        Dual7 ib_be = ifwd / bf_t + spec_.junction_gmin_siemens * vbe;
         if (ise_t > 0.0) {
             ib_be = ib_be + pn_junction_current(vbe, scale * ise_t, spec_.ne * vt, 0.0);
         }
-        Dual7 ib_bc = irev / br_t + 1.0e-12 * vbc;
+        Dual7 ib_bc = irev / br_t + spec_.junction_gmin_siemens * vbc;
         if (isc_t > 0.0) {
             ib_bc = ib_bc + pn_junction_current(vbc, scale * isc_t, spec_.nc * vt, 0.0);
         }
@@ -1198,8 +1198,8 @@ public:
                           1.0e-12 * vds;
 
         const double nvt = spec_.n_emission * vt;
-        const Dual5 igs = pn_junction_current(vgs, scale * is_t, nvt, 1.0e-12);
-        const Dual5 igd = pn_junction_current(vgd, scale * is_t, nvt, 1.0e-12);
+        const Dual5 igs = pn_junction_current(vgs, scale * is_t, nvt, spec_.junction_gmin_siemens);
+        const Dual5 igd = pn_junction_current(vgd, scale * is_t, nvt, spec_.junction_gmin_siemens);
 
         const Dual5 qgs = pn_depletion_charge(vgs, scale * cgs_t, pb_t, 0.5, spec_.fc);
         const Dual5 qgd = pn_depletion_charge(vgd, scale * cgd_t, pb_t, 0.5, spec_.fc);
@@ -1581,8 +1581,8 @@ public:
         }
 
         const double nvt = spec_.n_emission * vt;
-        const Dual5 igs = pn_junction_current(vgs, scale * spec_.is_amps, nvt, 1.0e-12);
-        const Dual5 igd = pn_junction_current(vgd, scale * spec_.is_amps, nvt, 1.0e-12);
+        const Dual5 igs = pn_junction_current(vgs, scale * spec_.is_amps, nvt, spec_.junction_gmin_siemens);
+        const Dual5 igd = pn_junction_current(vgd, scale * spec_.is_amps, nvt, spec_.junction_gmin_siemens);
 
         const Dual5 qgs = pn_depletion_charge(vgs, scale * spec_.cgs_farads, spec_.pb_volts, 0.5, spec_.fc);
         const Dual5 qgd = pn_depletion_charge(vgd, scale * spec_.cgd_farads, spec_.pb_volts, 0.5, spec_.fc);

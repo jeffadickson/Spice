@@ -167,7 +167,8 @@ AuditReport audit_dc(
         } else if (const auto* d_spec = std::get_if<core::DiodeSpec>(&elem)) {
             const double vd = node_v(x, d_spec->p) - node_v(x, d_spec->n);
             const double nvt = d_spec->n_emission * d_spec->vt_volts;
-            const double id = d_spec->is_amps * std::expm1(vd / nvt) + d_spec->gmin_siemens * vd;
+            const double id = d_spec->area * d_spec->m_mult * d_spec->is_amps * std::expm1(vd / nvt) +
+                              d_spec->gmin_siemens * vd;
             accum_branch(d_spec->p, d_spec->n, id);
         }
     }

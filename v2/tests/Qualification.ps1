@@ -509,4 +509,5 @@ $isolated=Join-Path $Output 'noise-isolated'
 [IO.File]::WriteAllText("$isolated.cir","Isolated`nV1 in 0 0`nR1 out 0 1k`n.noise v(out) V1 lin 2 1 2`n.end`n")
 & $Engine run "$isolated.cir" --csv "$isolated.csv" --json "$isolated.json" *> "$isolated.log"
 Assert-Condition ($LASTEXITCODE -eq 4 -and !(Test-Path -LiteralPath "$isolated.csv") -and !(Test-Path -LiteralPath "$isolated.json")) 'undefined input noise'
+& (Join-Path $PSScriptRoot 'JunctionGmin.ps1') -Engine $Engine -Output $Output
 "Passed $script:count assertions"

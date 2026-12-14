@@ -392,6 +392,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-006
 
 [REQUIREMENT]
+UID: ARCH-QUAL-022
+STATUS: Proposed
+TITLE: Explicit global junction conductance in native decks
+STATEMENT: >>>
+Resolve a finite nonnegative GMIN in siemens after hierarchy expansion. Apply it to diode, bipolar base-emitter and base-collector, JFET and MESFET gate, and MOS body junction currents and conductance derivatives. Respect zero and preserve explicit diode model overrides. Keep the existing defaults when omitted. Count one shunt per junction for ordinary diodes and classical MOS. Multiply by instance M for bipolar, JFET, MESFET and reduced BSIM3/4 junctions. Never apply it to unrelated nodes or remove it at the final Newton continuation stage.
+<<<
+COMMENT: >>>
+Inferred from the option review. Trace spice_parser.cpp and circuit.hpp to semiconductor_devices.cpp, simd_device_banks.cpp, physical_audit.cpp and live_session.cpp. Check operating point, real AC source currents, transient overrides, passive isolation and rejected inputs with tests/JunctionGmin.ps1. Use scripts/Run-OriginalCorpus.ps1 and scripts/Compare-OriginalCorpus.ps1 to distinguish native exits, unavailable evidence and complete numerical agreement. Provider models, SOI, VBIC and power devices remain outside this profile.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

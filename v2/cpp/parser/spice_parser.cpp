@@ -1972,7 +1972,10 @@ Diagnostic parse_model_directive(
             else if (k == "tbv2") def.diode_template.tbv2 = v;
             else if (k == "kf") def.diode_template.kf = v;
             else if (k == "af") def.diode_template.af = v;
-            else if (k == "gmin") def.diode_template.gmin_siemens = v;
+            else if (k == "gmin") {
+                def.diode_template.gmin_siemens = v;
+                def.diode_template.gmin_explicit = true;
+            }
             else if (k == "ip") def.diode_template.ip_amps = v;
             else if (k == "vp") def.diode_template.vp_volts = v;
             else if (k == "iv") def.diode_template.iv_amps = v;
@@ -7419,7 +7422,9 @@ Diagnostic elaborate_lines(
                 } else if (k == "gmin") {
                     double gm = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, gm); !d.ok()) return d;
-                    if (gm >= 0.0) state.options.gmin = gm;
+                    if (!std::isfinite(gm) || gm < 0.0)
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "GMIN must be finite and nonnegative");
+                    state.options.gmin = gm;
                 } else if (k == "itl1" || k == "itl4") {
                     double itv = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, itv); !d.ok()) return d;
@@ -8136,6 +8141,24 @@ Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck&
         }
         // Delay default resolution until analysis setup, including C API calls with no .TRAN card.
         for (auto& element : state.circuit.elements) {
+            // Bind the final deck option after hierarchy expansion. This is a
+            // junction conductance, never the temporary Newton diagonal shunt.
+            if (state.options.gmin) {
+                const double gm = *state.options.gmin;
+                if (auto* diode = std::get_if<core::DiodeSpec>(&element)) {
+                    if (!diode->gmin_explicit) diode->gmin_siemens = gm;
+                } else if (auto* mos = std::get_if<core::MosfetSpec>(&element)) {
+                    // Classical MOS counts a single pair. BSIM multiplies both junctions by M.
+                    const bool bsim = mos->level == 49 || mos->level == 54;
+                    mos->junction_gmin_siemens = bsim ? gm * mos->m_mult : gm;
+                } else if (auto* bjt = std::get_if<core::BjtSpec>(&element)) {
+                    bjt->junction_gmin_siemens = gm * bjt->m_mult;
+                } else if (auto* jfet = std::get_if<core::JfetSpec>(&element)) {
+                    jfet->junction_gmin_siemens = gm * jfet->m_mult;
+                } else if (auto* mes = std::get_if<core::MesfetSpec>(&element)) {
+                    mes->junction_gmin_siemens = gm * mes->m_mult;
+                }
+            }
             auto mark = [&](auto& source) {
                 if (source.transient_waveform) {
                     if (auto* pulse = std::get_if<core::PulseWaveform>(&*source.transient_waveform))
