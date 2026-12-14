@@ -213,3 +213,56 @@ cl /nologo /O2 /EHsc /std:c++latest /W4 /WX "/I$env:HEAPFORGE_ROOT/cpp/include" 
 Local evidence directory Spice-gates-1797101399296 on E: contains ctest5.log,
 final-dot.log, results-final, model, rc, rc2, ladder, mutant and queue-final.
 Raw data stays outside Git.
+
+## Nonlinear deck iteration limits and nominal diode voltage
+
+ARCH-QUAL-020 and 021, base 4ef2267, Windows x64, MSVC 19.44 Release,
+built-in solver (KLU unavailable). Tests in Qualification.ps1,
+m2b_parser_lte_cli_tests.cpp and m2i_live_engine_tests.cpp exercise parsed
+limits via CLI, checkpoint and C API. Each omitted deck limit defaults to
+100 per Newton attempt. Direct C++ clients without a separate step limit
+keep their existing common limit. A live session takes options on creation.
+This evidence does not cover replacing options during a hot swap, RF,
+mixed signal, device-wide GMIN or full temperature behavior.
+
+Use the diode-ramp fixture from Qualification.ps1, with title "Diode ramp",
+and run spice_v2_cli run ramp.cir --csv final.csv --json final.json.
+For ngspice-47+ set SPICE_ASCIIRAWFILE=1 and run
+ngspice_con -n -b -r ramp.raw -o ramp.log ramp.cir. No spinit was found.
+The previous CLI failed at ITL1=1 ITL4=100 despite UIC, and passed with
+limits reversed. The fix reverses those outcomes. A single manual mutant
+routing ITL1 to both phases failed the positive ramp with exit 4.
+Once runnable, the old nominal diode voltage gave 0.629146654 V at 1 us.
+Resolving kT/q at 300.15 K gives 0.629440911 V against 0.629440736 V
+from ngspice. Endpoint acceptance is 2 uV plus a separate 100 pA KCL test.
+
+Linear interpolation of 61 original ngspice samples onto 11 batch times
+in range (10 live checkpoint times, excluding t=0 outside reference)
+gave peak output and source-current differences of 209.096 uV and
+209.096 nA at 600 ns. In a separate diagnostic changing only reference
+TMAX to 1 ns, 1,007 reference rows gave 0.631 uV and 0.631 nA peak
+batch differences. The tighter result does not replace the original.
+A separate System.Random(20261214) screen used 16 successive triples
+Next(-40,126) for equal TEMP/TNOM in Celsius, Next(1,4) for emission
+factor and Next(35,60)/100.0 V DC drive with the same resistor and IS.
+All satisfied Shockley KCL within 100 pA, worst 2.32e-14 A.
+
+Evidence under E:/Artifacts/Spice-V2-itl-4ef2267-a. SHA-256 values:
+
+- CLI 659667659B3925B025822A589DC178787459721F5B25A18B136B9DE486C8EE8E
+- ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- ramp.cir CF11E6BF57492846CDF0C9167E2AEFEEB3389DC9CF7BFACB5049268E5B50BB12
+
+LLVM 23 clang-cl /Od /MD /DNDEBUG /std:c++latest with
+/clang:-fprofile-instr-generate /clang:-fcoverage-mapping, linked to
+Release libraries (LNK4098 runtime library warning). llvm-profdata merge
+-sparse and llvm-cov report on 192 CLI profiles from Qualification.ps1
+plus startup and checkpoint probes measured analyses.hpp/cpp,
+live_session.cpp, main.cpp and spice_parser.cpp only. Lines 3265/11460
+(28.49%), branches 1897/9642 (19.67%). C API and other libraries unmeasured.
+
+CMake Ninja Release build with four jobs (three on incremental rebuild),
+ctest --test-dir b -j 2 --timeout 300 --output-on-failure passed 19/19
+including 2,081 public CLI assertions, 3,000 mutated decks and 1,500
+SPEF/expression cases with C ABI checks (base seed 0x5EED2026).
+StrictDoc 0.30.4 SDReader parsed all six V2 documents.

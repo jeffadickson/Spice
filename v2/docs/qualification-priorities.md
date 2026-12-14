@@ -39,10 +39,9 @@ reject a missing signal, a missing reference and an altered interior peak.
 Track dialect translation, hierarchy, includes, control flow, source defaults
 and options separately from numerical support.
 
-Two concrete option gaps surfaced in this source review. The C++ parser
-stores ITL4 and GMIN. A search of cpp for itl4 and .gmin found no consumer
-of either parsed value. The CLI maps ITL1 to common Newton settings.
-Separate transient iteration limits from OP limits and distinguish the
+The [diode ramp regression](qualification-progress.md#nonlinear-deck-iteration-limits-and-nominal-diode-voltage)
+covers independent ITL1 and ITL4 limits in native batch and live runs.
+The parsed global GMIN option still needs a consumer. Distinguish the
 device conductance floor from temporary continuation shunts. Require
 paired tests where changing the option changes a measured outcome.
 Do not infer option support from the existence of Gmin continuation.

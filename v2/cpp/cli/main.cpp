@@ -446,9 +446,7 @@ int main(int argc, char** argv) {
     if (deck.options.vntol.has_value()) {
         common.newton_options.vabstol = *deck.options.vntol;
     }
-    if (deck.options.itl1.has_value()) {
-        common.newton_options.max_iterations = *deck.options.itl1;
-    }
+    common.set_deck_limits(deck.options.itl1, deck.options.itl4);
     const double temp_k = deck.options.temperature_c + 273.15;
     common.temperature_k = temp_k;
 

@@ -664,7 +664,7 @@ Diagnostic run_transient(
             prob.history = history;
 
             solver::NewtonReport nrep{};
-            solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.newton_options, x_curr, nrep);
+            solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.step_newton(), x_curr, nrep);
             if (!solve_diag.ok()) {
                 plan.rollback_all_trials();
                 step_solve_ok = false;

@@ -244,6 +244,20 @@ TEST_CASE("Variable-step BDF2 and adaptive LTE transient achieve 2nd-order accur
     d.gmin_siemens = 0.0;
     nl.elements.push_back(d);
 
+    // ARCH-QUAL-021. The model nominal temperature is in Celsius. Check
+    // against SI constants independently of the implementation's rounded ratio.
+    for (const auto& [fields, expected] : std::vector<std::pair<std::string, double>>{
+             {"", 1.380649e-23 * 300.15 / 1.602176634e-19},
+             {"tnom=60", 1.380649e-23 * 333.15 / 1.602176634e-19},
+             {"vt=0.029 tnom=60", 0.029}, {"tnom=60 vt=0.029", 0.029}}) {
+        parser::ParsedDeck diode;
+        REQUIRE(parser::parse_spice_deck("Thermal voltage\n.model dm D(is=1e-14 " + fields +
+                                         ")\nD1 out 0 dm\n.end\n", diode).ok());
+        REQUIRE(diode.circuit.elements.size() == 1u);
+        const auto& spec = std::get<core::DiodeSpec>(diode.circuit.elements.front());
+        REQUIRE(std::abs(spec.vt_volts - expected) < 1e-11);
+    }
+
     devices::CompiledPlan nl_plan;
     REQUIRE(devices::compile_circuit(nl, nl_plan).ok());
     analysis::TransientOptions nl_opts{};
@@ -511,6 +525,24 @@ TEST_CASE("Native spice_v2_cli executes check and run subcommands with JSON/CSV 
     REQUIRE(run_cli_command(cli + " check \"" + bad_path.string() + "\" 2>" + kNullDev) == 3);
     REQUIRE(run_cli_command(cli + " bogus_cmd 2>" + kNullDev) == 2);
 
+    // UIC skips the operating point. Only the transient budget may limit this diode ramp.
+    const auto run_ramp = [&](const char* limits, bool live) {
+        std::ofstream deck(deck_path);
+        deck << "Diode ramp\nV1 in 0 PWL(0 0 1u 1)\nR1 in out 1k\nD1 out 0 dm\n"
+                ".model dm D(Is=1e-14)\n.tran 100n 1u uic\n.options " << limits << "\n.end\n";
+        deck.close();
+        return run_cli_command(cli + " run \"" + deck_path.string() + "\"" +
+                               (live ? " --checkpoint \"" + (tmp_dir / "state.json").string() + "\"" : "") +
+                               " >" + kNullDev + " 2>&1");
+    };
+    for (bool live : {false, true}) {
+        REQUIRE(run_ramp("itl1=1 itl4=100", live) == 0);
+        REQUIRE(run_ramp("itl1=1", live) == 0);
+        REQUIRE(run_ramp("itl1=100 itl4=1", live) == 4);
+    }
+    for (const char* invalid : {"itl1=0", "itl4=-1", "itl1=1.5", "itl4=1e30"}) {
+        REQUIRE(run_ramp(invalid, false) == 3);
+    }
     fs::remove_all(tmp_dir);
 }
 

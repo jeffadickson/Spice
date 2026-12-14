@@ -364,6 +364,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-017
 
 [REQUIREMENT]
+UID: ARCH-QUAL-020
+STATUS: Proposed
+TITLE: Independent deck iteration limits for nonlinear startup and transient steps
+STATEMENT: >>>
+The native CLI and parsed C circuit handle shall apply ITL1 to nonlinear operating-point startup and ITL4 to each nonlinear transient Newton attempt in batch and live execution. Omitting either limit shall preserve its independent engine default. UIC shall bypass the operating-point solve. Reject explicit limits outside the integer interval [1, 2147483647] before conversion. A failed solve shall report failure without returning a successful result.
+<<<
+COMMENT: >>>
+Inferred from the option audit. Trace spice_parser.cpp, AnalysisCommonOptions, analyses.cpp, live_session.cpp, main.cpp and capi.cpp to the diode ramp tests in m2b_parser_lte_cli_tests.cpp and m2i_live_engine_tests.cpp. Continuation stages and timestep retries are separate attempts. This does not specify RF, mixed-signal or hot-swap policy.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-007
+
+[REQUIREMENT]
+UID: ARCH-QUAL-021
+STATUS: Proposed
+TITLE: Thermal voltage for parsed nominal diode models
+STATEMENT: >>>
+For a parsed diode model without explicit VT, nominal thermal voltage shall equal kT/q with model TNOM in degrees Celsius converted to kelvin, defaulting to 27 degrees Celsius. Preserve explicit VT in volts independent of card field order.
+<<<
+COMMENT: >>>
+Inferred from the diode ramp comparison. Trace spice_parser.cpp to m2b_parser_lte_cli_tests.cpp and Qualification.ps1. Verify the final diode voltage against ngspice and current balance against the Shockley equation. This scope excludes temperature sweeps and production model qualification.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

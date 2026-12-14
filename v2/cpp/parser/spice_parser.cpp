@@ -1992,6 +1992,12 @@ Diagnostic parse_model_directive(
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported diode .MODEL parameter '" + k + "'");
             }
         }
+        // Resolve nominal kT/q once so DC, charge derivatives, SIMD and the
+        // independent audit all see the same card, regardless of field order.
+        if (!def.diode_template.vt_explicit) {
+            constexpr double kOverQ = 8.617333262e-5; // V/K, as in off-nominal evaluation
+            def.diode_template.vt_volts = kOverQ * (def.diode_template.tnom_c + 273.15);
+        }
         state.models[model_name] = std::move(def);
         return Diagnostic::success();
     }
@@ -7414,14 +7420,16 @@ Diagnostic elaborate_lines(
                     double gm = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, gm); !d.ok()) return d;
                     if (gm >= 0.0) state.options.gmin = gm;
-                } else if (k == "itl1") {
+                } else if (k == "itl1" || k == "itl4") {
                     double itv = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, itv); !d.ok()) return d;
-                    if (itv >= 1.0) state.options.itl1 = static_cast<std::size_t>(std::llround(itv));
-                } else if (k == "itl4") {
-                    double itv = 0.0;
-                    if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, itv); !d.ok()) return d;
-                    if (itv >= 1.0) state.options.itl4 = static_cast<std::size_t>(std::llround(itv));
+                    // Validate before conversion, including expression results and oversized values.
+                    if (!(itv >= 1.0 && itv <= 2147483647.0 && std::trunc(itv) == itv)) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        k + " requires an integer from 1 to 2147483647");
+                    }
+                    auto& limit = k == "itl1" ? state.options.itl1 : state.options.itl4;
+                    limit = static_cast<std::size_t>(itv);
                 } else if (k == "defw") {
                     double dw = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, dw); !d.ok()) return d;

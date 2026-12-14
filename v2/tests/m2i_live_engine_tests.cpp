@@ -327,6 +327,29 @@ void test_live_checkpoint_and_resume_bit_parity() {
     spice_live_destroy(s1);
     spice_live_destroy(s2);
     spice_circuit_destroy(cir);
+    // Exercise the opaque circuit handle, which must retain both limits after parsing.
+    for (bool restricted : {true, false}) {
+        const std::string deck = std::string("Diode ramp\nV1 in 0 PWL(0 0 1u 1)\nR1 in out 1k\n"
+                                              "D1 out 0 dm\n.model dm D(Is=1e-14)\n.options ") +
+                                 (restricted ? "itl1=100 itl4=1" : "itl1=1 itl4=100") + "\n.end\n";
+        spice_circuit_t* ramp = nullptr;
+        expect_true(spice_circuit_parse_spice(eng, deck.c_str(), nullptr, &ramp) == SPICE_STATUS_OK, "parse ramp");
+        const auto expected = restricted ? SPICE_STATUS_NUMERICAL_FAILURE : SPICE_STATUS_OK;
+        spice_result_t* result = nullptr;
+        expect_true(spice_run_transient(eng, ramp, SPICE_BACKEND_AUTO, 1e-7, 1e-6, SPICE_METHOD_TRAPEZOIDAL,
+                                        SPICE_STARTUP_UIC, &result) == expected, "batch ITL4");
+        expect_true((result == nullptr) == restricted, "batch publishes only on success");
+        if (result) spice_result_destroy(result);
+        result = nullptr;
+        spice_live_session_t* session = nullptr;
+        expect_true(spice_live_create(eng, ramp, SPICE_BACKEND_AUTO, SPICE_METHOD_TRAPEZOIDAL,
+                                      SPICE_STARTUP_UIC, &session) == SPICE_STATUS_OK, "live ramp init");
+        expect_true(spice_live_step(eng, session, 1e-7, 10u, &result) == expected, "live ITL4");
+        expect_true((result == nullptr) == restricted, "live publishes only on success");
+        if (result) spice_result_destroy(result);
+        spice_live_destroy(session);
+        spice_circuit_destroy(ramp);
+    }
     spice_engine_destroy(eng);
 }
 

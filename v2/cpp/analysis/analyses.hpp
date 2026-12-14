@@ -20,6 +20,21 @@ struct AnalysisCommonOptions {
     solver::NewtonOptions newton_options{};
     double max_backward_error{1.0e-10};
     double temperature_k{300.15}; /* 27 C nominal SI reference */
+
+    // Programmatic callers may still use a common limit. A parsed deck
+    // instead defaults each phase independently, even if only ITL1 is set.
+    std::optional<std::size_t> transient_iterations;
+    void set_deck_limits(std::optional<std::size_t> op, std::optional<std::size_t> step) {
+        const auto fallback = solver::NewtonOptions{}.max_iterations;
+        newton_options.max_iterations = op.value_or(fallback);
+        transient_iterations = step.value_or(fallback);
+    }
+
+    [[nodiscard]] solver::NewtonOptions step_newton() const {
+        auto options = newton_options;
+        options.max_iterations = transient_iterations.value_or(options.max_iterations);
+        return options;
+    }
 };
 
 struct OpResult {

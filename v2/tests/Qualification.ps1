@@ -25,6 +25,27 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-020/021. The same resistive diode network at 1 V has a
+# unique solution. Check both the ngspice-47+ endpoint and Shockley KCL.
+$diode="R1 in out 1k`nD1 out 0 dm`n.model dm D(Is=1e-14)"
+$ramp=@(Invoke-Deck 'diode-ramp' "V1 in 0 PWL(0 0 1u 1)`n$diode`n.tran 100n 1u uic`n.options itl1=1 itl4=100")
+$bias=@(Invoke-Deck 'diode-bias' "V1 in 0 1`n$diode`n.op`n.options itl1=100 itl4=1")
+Assert-Condition ($ramp.Count -gt 1 -and [double]$ramp[-1].time_s -eq 1e-6 -and $bias.Count -eq 3) 'complete diode results'
+# OP is long-form signal/value CSV while transient uses one column per signal.
+$opValues=@{}
+foreach($point in $bias){$opValues.Add($point.signal,$point.value)}
+foreach($row in $ramp[-1],$opValues){
+    $volts=[double]::Parse($row.'v(out)',[cultureinfo]::InvariantCulture)
+    $amps=[double]::Parse($row.'i(V1)',[cultureinfo]::InvariantCulture)
+    $vt=1.380649e-23*300.15/1.602176634e-19
+    Assert-Condition ([math]::Abs($volts-0.6294407356252059) -lt 2e-6) 'nominal diode ngspice voltage'
+    Assert-Condition ([math]::Abs($amps+1e-14*([math]::Exp($volts/$vt)-1)) -lt 1e-10) 'nominal diode KCL'
+}
+# Without UIC, a nonzero initial bias must honor ITL1 even with ample ITL4.
+$startup=Join-Path $Output 'diode-startup'
+[IO.File]::WriteAllText("$startup.cir","Startup`nV1 in 0 1`n$diode`n.tran 100n 1u`n.options itl1=1 itl4=100`n.end`n")
+& $Engine run "$startup.cir" --json "$startup.json" --csv "$startup.csv" *> "$startup.log"
+Assert-Condition ($LASTEXITCODE -eq 4 -and !(Test-Path -LiteralPath "$startup.csv") -and !(Test-Path -LiteralPath "$startup.json")) 'ITL1 startup failure'
 # ARCH-QUAL-018. Differentiate each side independently at the ends of
 # the forward-body join. A centered difference alone can hide a kink.
 foreach($pol in 'n','p'){

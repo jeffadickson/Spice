@@ -662,7 +662,7 @@ Diagnostic LiveSession::step_chunk(
                 prob.history = history;
 
                 solver::NewtonReport nrep{};
-                if (auto d = solver::solve_newton(plan_, *solver_, prob, opts_.common.newton_options, x_curr, nrep);
+                if (auto d = solver::solve_newton(plan_, *solver_, prob, opts_.common.step_newton(), x_curr, nrep);
                     d.ok()) {
                     converged = true;
                     chunk.total_newton_iterations += nrep.iterations;
