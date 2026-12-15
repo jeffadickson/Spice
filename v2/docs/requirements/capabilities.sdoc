@@ -434,6 +434,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-006
 
 [REQUIREMENT]
+UID: ARCH-QUAL-025
+STATUS: Proposed
+TITLE: Isolated control checks over one result plot
+STATEMENT: >>>
+The native run CLI shall evaluate bounded control checks on one unconditional operating point or one real AC point, including a zero-frequency linear AC point. Resolve scalar assignments, locally defined scalar functions, integer-length vector ramps, bounded iteration, node-name substitution, nested conditional branches and explicit quit status. Resolve probes only from the requested result and never substitute zero for missing data. Reject unsupported commands, invalid nesting, excessive expansion and failed checks without publishing result files. Do not enable a shell, writes or simulation mutation through this adapter. Frontends which cannot consume the checks must reject them.
+<<<
+COMMENT: >>>
+Inferred from the original regression programs. Trace parser/spice_parser.cpp, cli/control_checks.hpp and cli/main.cpp to tests/Qualification.ps1. Compare separately captured ngspice signals with scripts/Compare-ControlPoints.ps1. Passing a deck's own assertions does not establish a complete independent signal comparison.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
+UID: ARCH-QUAL-026
+STATUS: Proposed
+TITLE: Local declaration lifetime in hierarchical decks
+STATEMENT: >>>
+Subcircuit, model and function declarations made while expanding an instance shall shadow outer definitions only until that instance returns. Restore inherited definitions for sibling and parent elements, including model inheritance and bin indexes. Preserve nested file-and-section references when selecting a library section. Reject redefinition of an active subcircuit.
+<<<
+COMMENT: >>>
+Inferred from original model-scope and library examples. Trace parser/spice_parser.cpp to tests/Qualification.ps1 and replay the original scope and nested-library checks. Full lexical resolution across arbitrary dialects remains outside this requirement.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

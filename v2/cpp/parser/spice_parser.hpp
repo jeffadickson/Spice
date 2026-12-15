@@ -295,7 +295,19 @@ struct AlterDeck {
     std::string active_data_table;
 };
 
+// Scalar declarations reuse the parameter evaluator without creating circuit parameters.
+struct ScalarFunction {
+    std::vector<std::string> params;
+    std::string body;
+};
+using ScalarFunctions = std::unordered_map<std::string, ScalarFunction>;
+[[nodiscard]] bool evaluate_scalar(const std::string& expression,
+    const std::unordered_map<std::string, double>& bindings, const ScalarFunctions& functions,
+    double& value, std::string& error);
+
 struct ParsedDeck {
+    // Opt-in CLI postprocessing only. Other frontends reject unconsumed instructions.
+    std::vector<std::string> control_lines;
     std::string title;
     core::Circuit circuit;
     std::vector<AnalysisCommand> analyses;
@@ -317,6 +329,7 @@ struct ParseOptions {
     Dialect dialect{Dialect::Auto};
     std::unordered_map<std::string, double> param_overrides; /* Lowercase param overrides (e.g. from .STEP) */
     std::optional<double> temp_override_c;                   /* Optional .STEP TEMP override in Celsius */
+    bool collect_control_checks{false};
 };
 
 [[nodiscard]] core::Diagnostic expand_step_values(

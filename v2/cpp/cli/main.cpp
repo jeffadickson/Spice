@@ -8,6 +8,7 @@
 #include "devices/linear_devices.hpp"
 #include "linalg/solver.hpp"
 #include "parser/model_inventory.hpp"
+#include "control_checks.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -372,6 +373,7 @@ int main(int argc, char** argv) {
     spice::parser::ParseOptions parse_opts{};
     parse_opts.base_dir = std::filesystem::path(deck_path).parent_path().string();
     parse_opts.dialect = dialect;
+    parse_opts.collect_control_checks = cmd == "run";
     if (cmd == "inventory") {
         std::string report;
         const auto d = spice::parser::inspect_models(text, parse_opts, report);
@@ -419,6 +421,19 @@ int main(int argc, char** argv) {
     }
 
     std::vector<spice::parser::AnalysisCommand> analyses = deck.analyses;
+    std::optional<spice::cli::ControlChecks> checks;
+    if (!deck.control_lines.empty()) {
+        if (analyses.size() != 1 || !deck.steps.empty() || !deck.alter_decks.empty() ||
+            !deck.active_data_table.empty()) {
+            std::cerr << "control checks require a single plot without stepping\n";
+            return kExitParseOrValidate;
+        }
+        try { checks.emplace(deck.control_lines); }
+        catch (const std::exception& e) {
+            std::cerr << "control error: " << e.what() << "\n";
+            return kExitParseOrValidate;
+        }
+    }
     if (analyses.empty()) {
         analyses.emplace_back(std::in_place_type<spice::parser::OpCommand>);
     }
@@ -1095,6 +1110,24 @@ int main(int argc, char** argv) {
     }
 
     json << "\n  ]";
+
+    if (checks) {
+        try {
+            std::unordered_map<std::string, double> signals;
+            for (std::size_t i = 0; i < plan.signals.size(); ++i) {
+                const auto id = to_lower_str(plan.signals[i].id);
+                if (last_op) signals[id] = last_op->values.at(i);
+                else if (last_ac && last_ac->points.size() == 1 &&
+                         last_ac->points.front().values.at(i).imag() == 0.0)
+                    signals[id] = last_ac->points.front().values.at(i).real();
+                else throw std::runtime_error("expected OP or a single real AC point");
+            }
+            checks->run(std::move(signals), json);
+        } catch (const std::exception& e) {
+            std::cerr << "control error: " << e.what() << "\n";
+            return kExitVerifyFail;
+        }
+    }
 
     /* Evaluate .MEAS declarative measurements if present (full RSpice parity). */
     if (!deck.measurements.empty()) {

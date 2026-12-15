@@ -25,6 +25,90 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-026. Two instances use a local model and definition. A subsequent
+# top-level instance must still see the original 3k and 4k resistances.
+$scoped=@'
+.model local r r=4k
+.subckt cell p
+R1 p 0 3k
+.ends
+.subckt parent a b
+.model local r r=1k
+.subckt cell p
+R1 p 0 2k
+.ends
+X1 a cell
+R1 b 0 local
+.ends
+I1 0 a 1m
+I2 0 b 1m
+I3 0 c 1m
+I4 0 d 1m
+X1 a b parent
+X2 c cell
+R1 d 0 local
+.op
+'@
+$observed=@{}
+foreach($p in Invoke-Deck 'scope-restore' $scoped){$observed.Add($p.signal,[double]$p.value)}
+foreach($pair in @{a=2;b=1;c=3;d=4}.GetEnumerator()){
+    $label="v($($pair.Key))"
+    Assert-Condition ($observed.ContainsKey($label) -and [math]::Abs($observed[$label]-$pair.Value) -lt 1e-10) "shadowing $label"
+}
+[IO.File]::WriteAllText("$Output/nested.lib",@'
+.lib outer
+.subckt outercell p
+.lib 'nested.lib' inner
+Xload p load
+.ends
+.endl outer
+.lib inner
+.subckt load p
+R1 p 0 2k
+.ends
+.endl inner
+'@)
+$nested=@(Invoke-Deck 'nested-library' "I1 0 p 1m`n.lib 'nested.lib' outer`nX1 p outercell`n.op")
+Assert-Condition ($nested.Count -eq 1 -and [math]::Abs([double]$nested[0].value-2) -lt 1e-10) 'nested library inclusion'
+Invoke-Deck 'missing-section' "I1 0 p 1m`n.lib 'nested.lib' absent`nX1 p outercell`n.op" $true
+# ARCH-QUAL-025. The CLI consumes checks only after the requested plot.
+$fixture="V1 n10 0 2`nV2 n11 0 3`nR1 n10 0 1k"
+$program=@'
+.control
+define mismatch(a,b,t) abs(a-b)>t
+op
+let total = 0
+let indices = 10 + vector(2)
+foreach n $&indices
+  set node = "n{$n}"
+  if mismatch(v($node), total + 2, 1e-10)
+    quit 1
+  else
+    let total = total + 1
+  end
+end
+if total = 2
+  echo "checked $&total"
+  quit 0
+end
+quit 1
+.endc
+'@
+$points=@(Invoke-Deck 'control-loop' "$fixture`n$program")
+$report=Get-Content -LiteralPath "$Output/control-loop.json" -Raw|ConvertFrom-Json
+Assert-Condition ($points.Count -eq 4 -and $report.control_scalars.total -eq 2) 'control loop and branch'
+$zero=@(Invoke-Deck 'control-zero' "V1 a 0 dc 0 ac 1`nR1 a b 1k`nR2 b 0 1k`n.control`nac lin 1 0 0`nlet err=abs(v(b)-0.5)`nif err > 1e-12`nquit 1`nend`n.endc")
+Assert-Condition ($zero.Count -eq 1 -and [double]$zero[0].'v(b)_re' -eq 0.5) 'real zero-frequency plot'
+Invoke-Deck 'control-nesting' "$fixture`n.control`nop`nif 0`nquit 1`n.endc" $true
+Invoke-Deck 'control-multi' "$fixture`n.control`nop`nlet x=1`nop`n.endc" $true
+Invoke-Deck 'control-log-zero' "$fixture`n.ac dec 1 0 1" $true
+$badChecks=@('let bad = v(absent)','let bad = vector(4097)','let bad = 1/0','quit 1','let bad = missing(1)',"define fn(a,b) a+b`nlet bad=fn(1)")
+foreach($i in 0..($badChecks.Count-1)){
+    $target=Join-Path $Output "invalid-check-$i"
+    [IO.File]::WriteAllText("$target.cir","Bad control`n$fixture`n.control`nop`n$($badChecks[$i])`n.endc`n.end")
+    & $Engine run "$target.cir" --json "$target.json" --csv "$target.csv" *> "$target.log"
+    Assert-Condition ($LASTEXITCODE -eq 1 -and !(Test-Path -LiteralPath "$target.json") -and !(Test-Path -LiteralPath "$target.csv")) "failed control published result $i"
+}
 # ARCH-QUAL-023. Multiplicity applies once, including the constant term.
 foreach($form in 'a 0 2m',"cur='v(a)*2m+1m'"){
     $behavior=$form.StartsWith('cur')

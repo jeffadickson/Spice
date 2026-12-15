@@ -85,3 +85,71 @@ m2c_analyses and CLI main only, linked with release libraries (LNK4098
 runtime warning). llvm-profdata merge and llvm-cov report for the 20
 decks and six PZ inputs measured 4197/14620 lines (28.71%) and
 1931/11548 branches (16.72%). This excludes scripts and other units.
+
+## Control checks and hierarchy follow-up
+
+ARCH-QUAL-025 and ARCH-QUAL-026, baseline e1e6007. Replayed the same
+113 SHA-256 checked inputs from the pinned RSpice ngspice suite above.
+The V2 run CLI completed 46, up from 31. All prior 31 had unchanged
+comparison outcomes. There were 62 exit-3 rejections, three Newton
+failures and two exit-1 control evaluation failures (xpressn-3 uses a
+hierarchical identifier and temper-1 reads a device parameter).
+
+The original ngspice batch runs supply seven numerical matches,
+eleven disagreements and thirteen older insufficient comparisons.
+The additional fifteen control programs quit without producing batch
+RAW. They passed in their original form in both engines. For independent
+signal evidence, Compare-ControlPoints.ps1 inserted only ASCII output
+selection and a write of all signals immediately after the analysis
+in separate ngspice copies. V2 always read the originals. All 261
+reference components matched at the bounds above, with no missing
+reference signals. These captures are separate from untouched RAW evidence.
+
+| Additional examples | Components |
+| --- | ---: |
+| func-1 | 68 |
+| ex1a, ex1b, ex2a, ex3a | 18 |
+| scope-1, scope-2, scope-3 | 24 |
+| ac-zero | 10 |
+| bugs-1, binning-1 | 38 |
+| minus-minus, xpressn-2 | 72 |
+| global-1, model-scope-5 | 31 |
+
+The CLI explicitly opts into control postprocessing. It reuses the native
+parameter evaluator for a bounded scalar dialect rather than adding a
+second arithmetic parser or linking an external shell. Only one unconditional
+OP or one entirely real AC point is supported for these checks. A ramp
+accepts vector(n) or a scalar offset plus vector(n), zero-based, up to
+4096 entries. Quoted set names are local substitutions only. Limits
+include 16 nested blocks, 2048 source lines and 20000 instructions
+including loop iterations. Multi-plot controls, general vector algebra,
+device attributes, arbitrary Nutmeg scripts and complex checks remain open.
+Parser-only consumers without this adapter reject these programs.
+The scope fix restores touched names on instance return. It does not
+establish complete lexical scoping across dialects.
+
+Reproduce using the setup and checked paths above, a fresh output
+directory and the same trusted inputs and relative library files.
+
+```powershell
+$corpus=Join-Path $src 'tests/ngspice'
+if(!(Test-Path -LiteralPath $corpus -PathType Container)){throw $corpus}
+& ./v2/scripts/Run-OriginalCorpus.ps1 -Corpus $corpus -Engine "$o/b/spice_v2_cli.exe" -Output "$o/final" -Ngspice $ng
+& ./v2/scripts/Compare-OriginalCorpus.ps1 -Run "$o/final" -Reference "$o/final"
+& ./v2/scripts/Compare-ControlPoints.ps1 -Corpus $corpus -Run "$o/final" -Output "$o/capture" -Ngspice $ng
+```
+
+The measured release replay used the preceding same-hash ngspice batch
+directory for -Reference and fresh captures for the 15 new cases. MSVC
+Release CLI SHA-256 91A3DAB4254BD87F946E89B3E8B4E397FD55DFF1B3A9E3F5C9C79D68F21A0C11.
+19/19 CTest targets passed, with 2131 public assertions, 67 junction
+checks, one junction rejection and the same seeded fuzz suites above.
+A targeted zero-based to one-based vector mutation failed the loop test
+with exit 1 and no JSON. No broad mutation campaign. StrictDoc 0.30.4
+parsed all six documents. Inventory check passed.
+
+LLVM 23 clang-cl /Od instrumentation as above on main.cpp, control_checks.hpp
+and spice_parser.cpp only. Qualification.ps1 and two nested-library replays
+covered 34.34% lines and 26.38% branches combined, including 94.79% lines
+and 73.11% branches in control_checks.hpp. The mixed LLVM profiling link
+emitted LNK4098. No PowerShell or full-engine coverage implied.

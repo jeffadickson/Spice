@@ -286,11 +286,8 @@ bool parse_spice_number_prefix(std::string_view sv, std::size_t& pos, double& ou
 
 using ParamMap = std::unordered_map<std::string, double>;
 
-struct UserFuncDef {
-    std::vector<std::string> params;
-    std::string body;
-};
-using UserFuncMap = std::unordered_map<std::string, UserFuncDef>;
+using UserFuncDef = ScalarFunction;
+using UserFuncMap = ScalarFunctions;
 
 thread_local const UserFuncMap* g_active_user_funcs = nullptr;
 
@@ -307,8 +304,8 @@ class ParamExprParser {
 public:
     static constexpr int kMaxFuncDepth = 16;
 
-    ParamExprParser(std::string_view src, const ParamMap& params, int depth = 0)
-        : src_(src), params_(params), depth_(depth) {}
+    ParamExprParser(std::string_view src, const ParamMap& params, int depth = 0, unsigned* calls = nullptr)
+        : src_(src), params_(params), depth_(depth), calls_(calls) {}
 
     bool parse(double& out_val, std::string& out_err) {
         skip_ws();
@@ -694,7 +691,11 @@ private:
                 for (std::size_t i = 0; i < ufn.params.size(); ++i) {
                     bound[ufn.params[i]] = a[i];
                 }
-                ParamExprParser sub(ufn.body, bound, depth_ + 1);
+                if (calls_ && ++*calls_ > 128) {
+                    err = "function call limit exceeded";
+                    return false;
+                }
+                ParamExprParser sub(ufn.body, bound, depth_ + 1, calls_);
                 return sub.parse(out, err);
             }
         }
@@ -705,6 +706,7 @@ private:
     std::string_view src_;
     const ParamMap& params_;
     int depth_{0};
+    unsigned* calls_; // Optional per-expression budget for control functions.
     std::size_t pos_{0};
 };
 
@@ -886,7 +888,36 @@ struct SubcktDef {
     std::vector<LogicalLine> body;
 };
 
+// Record only declarations touched by this instance, never copy the entire
+// PDK on entry. Includes share the current frame. Nested X calls get a new one.
+template<class T>
+struct ShadowedNames {
+    std::unordered_map<std::string, std::optional<T>> saved;
+    void remember(const std::unordered_map<std::string, T>& table, const std::string& key) {
+        if (saved.contains(key)) return;
+        const auto old = table.find(key);
+        if (old == table.end()) saved.emplace(key, std::nullopt);
+        else saved.emplace(key, old->second);
+    }
+    void restore(std::unordered_map<std::string, T>& table) {
+        for (auto& [key, old] : saved) {
+            if (old) table.insert_or_assign(key, std::move(*old));
+            else table.erase(key);
+        }
+    }
+};
+
+struct InstanceNames {
+    ShadowedNames<SubcktDef> subckts;
+    ShadowedNames<ModelDef> models;
+    ShadowedNames<std::pair<std::string, std::vector<std::string>>> raw;
+    ShadowedNames<std::vector<ModelDef>> bins;
+    ShadowedNames<UserFuncDef> functions;
+};
+
 struct ElaboratorState {
+    std::vector<InstanceNames> instance_names;
+    std::vector<std::string> control_lines;
     ModelInventory* audit{nullptr};
     Circuit circuit;
     std::vector<AnalysisCommand> analyses;
@@ -1844,6 +1875,13 @@ Diagnostic parse_model_directive(
         return line_err(line_no, StatusCode::InvalidArgument, ".MODEL requires name and type");
     }
     const std::string model_name = to_lower(tokens[1]);
+    if (!state.instance_names.empty()) {
+        auto& names = state.instance_names.back();
+        names.models.remember(state.models, model_name);
+        names.raw.remember(state.model_raw_sources, model_name);
+        const auto dot = model_name.rfind('.');
+        if (dot != std::string::npos) names.bins.remember(state.binned_models, model_name.substr(0, dot));
+    }
     std::string type_tok = tokens[2];
     std::string param_body;
     std::size_t body_start = 3u;
@@ -5538,7 +5576,15 @@ Diagnostic elaborate_element_line(
             }
             const auto first = state.circuit.elements.size();
             state.subckt_stack.push_back(target_name);
+            state.instance_names.emplace_back();
             const auto d = elaborate_lines(def.body, elem_id, child_ports, child_params, state);
+            auto& names = state.instance_names.back();
+            names.subckts.restore(state.subckts);
+            names.models.restore(state.models);
+            names.raw.restore(state.model_raw_sources);
+            names.bins.restore(state.binned_models);
+            names.functions.restore(state.user_funcs);
+            state.instance_names.pop_back();
             state.subckt_stack.pop_back();
             if (!d.ok() || copies == 1.0) return d;
             for (auto idx = first; idx < state.circuit.elements.size(); ++idx) {
@@ -6096,14 +6142,14 @@ Diagnostic parse_frequency_grid(
     const std::string& fstart_tok,
     const std::string& fstop_tok,
     const ParamMap& params,
-    std::vector<double>& out_freqs) {
+    std::vector<double>& out_freqs, bool is_ac) {
     const std::string kind = to_lower(kind_tok);
     double n_dbl = 0.0, fstart = 0.0, fstop = 0.0;
     if (auto d = eval_value(line_no, n_tok, params, n_dbl); !d.ok()) return d;
     if (auto d = eval_value(line_no, fstart_tok, params, fstart); !d.ok()) return d;
     if (auto d = eval_value(line_no, fstop_tok, params, fstop); !d.ok()) return d;
     const auto n_pts = static_cast<std::size_t>(std::llround(n_dbl));
-    if (n_pts == 0u || fstart <= 0.0 || fstop < fstart) {
+    if (n_pts == 0u || fstart < 0.0 || (fstart == 0.0 && (!is_ac || kind != "lin")) || fstop < fstart) {
         return line_err(line_no, StatusCode::InvalidArgument, "invalid frequency range or point count");
     }
 
@@ -6224,7 +6270,9 @@ Diagnostic load_include_file(
         bool found = false;
         for (const auto& l : inc_lines) {
             const auto toks = tokenize_spice_line(l.text);
-            if (!toks.empty() && to_lower(toks[0]) == ".lib" && toks.size() >= 2u) {
+            // .LIB name opens a section. .LIB file name is an include
+            // directive inside the section and must survive extraction.
+            if (toks.size() == 2u && to_lower(toks[0]) == ".lib") {
                 if (to_lower(toks[1]) == want) {
                     in_sec = true;
                     found = true;
@@ -6263,7 +6311,7 @@ struct IfFrame {
 Diagnostic parse_func_directive(
     std::size_t line_no,
     const std::string& raw_line,
-    UserFuncMap& user_funcs) {
+    UserFuncMap& user_funcs, InstanceNames* names) {
     /* Syntax: .FUNC name(a, b, ...) {expr}  OR  .FUNC name(a, b, ...) = expr */
     std::string rest = trim(raw_line);
     /* Strip leading .func */
@@ -6295,6 +6343,7 @@ Diagnostic parse_func_directive(
         const std::string a_low = to_lower(trim(arg));
         if (!a_low.empty()) def.params.push_back(a_low);
     }
+    if (names) names->functions.remember(user_funcs, fn_name);
     user_funcs[fn_name] = std::move(def);
     return Diagnostic::success();
 }
@@ -6374,7 +6423,8 @@ Diagnostic elaborate_lines(
 
             if (cmd == ".end") break;
             if (cmd == ".func") {
-                if (auto d = parse_func_directive(line.line_no, line.text, state.user_funcs); !d.ok()) return d;
+                if (auto d = parse_func_directive(line.line_no, line.text, state.user_funcs,
+                        state.instance_names.empty() ? nullptr : &state.instance_names.back()); !d.ok()) return d;
                 continue;
             }
             if (cmd == ".include" || cmd == ".inc") {
@@ -6422,6 +6472,8 @@ Diagnostic elaborate_lines(
                 // Translate direct requests into the same typed analyses as dot cards.
                 // Never turn a skipped program into a successful implicit OP.
                 bool closed = false;
+                const auto first_control = idx + 1u;
+                bool has_checks = false;
                 for (++idx; idx < lines.size(); ++idx) {
                     const auto ctoks = tokenize_spice_line(lines[idx].text);
                     if (ctoks.empty()) continue;
@@ -6434,12 +6486,22 @@ Diagnostic elaborate_lines(
                                c0 == "tf" || c0 == "sens" || c0 == "pz") {
                         const auto& src = lines[idx];
                         remaining.push_back({src.line_no, "." + src.text.substr(src.text.find_first_not_of(" \t"))});
+                    } else if (state.parse_opts.collect_control_checks && scope_prefix.empty() &&
+                               (c0 == "define" || c0 == "let" || c0 == "if" || c0 == "else" ||
+                                c0 == "end" || c0 == "foreach" || c0 == "set" || c0 == "echo" ||
+                                c0 == "print" || c0 == "quit")) {
+                        has_checks = true;
                     } else {
                         return line_err(lines[idx].line_no, StatusCode::Unsupported,
                             "unsupported .control command '" + c0 + "'");
                     }
                 }
                 if (!closed) return line_err(line.line_no, StatusCode::InvalidArgument, "missing .endc");
+                if (has_checks) {
+                    if (!state.control_lines.empty() || idx - first_control > 2048u)
+                        return line_err(line.line_no, StatusCode::Unsupported, "expected one bounded control program");
+                    for (auto k = first_control; k < idx; ++k) state.control_lines.push_back(lines[k].text);
+                }
                 continue;
             }
             if ((cmd == ".option" || cmd == ".options") && scope_prefix.empty()) {
@@ -6530,6 +6592,12 @@ Diagnostic elaborate_lines(
                 }
                 if (!found_ends) {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unterminated .SUBCKT '" + def.name + "' (missing .ENDS)");
+                }
+                if (!state.instance_names.empty()) {
+                    // Never invalidate a definition whose body is being traversed.
+                    if (std::find(state.subckt_stack.begin(), state.subckt_stack.end(), def.name) != state.subckt_stack.end())
+                        return line_err(line.line_no, StatusCode::Unsupported, "cannot redefine active subcircuit");
+                    state.instance_names.back().subckts.remember(state.subckts, def.name);
                 }
                 state.subckts[def.name] = std::move(def);
                 continue;
@@ -6776,7 +6844,7 @@ Diagnostic elaborate_lines(
         }
         out_next_i = start_i + 4u;
         return parse_frequency_grid(line_no, toks[start_i], toks[start_i + 1u], toks[start_i + 2u], toks[start_i + 3u],
-                                    local_params, out_freqs);
+                                    local_params, out_freqs, to_lower(toks.front()) == ".ac");
     };
 
     for (const auto& line : control_lines) {
@@ -8247,6 +8315,7 @@ Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck&
     ParsedDeck result{};
     result.title = !title.empty() ? title : base_state.circuit.name;
     result.circuit = std::move(base_state.circuit);
+    result.control_lines = std::move(base_state.control_lines);
     result.analyses = std::move(base_state.analyses);
     result.measurements = std::move(base_state.measurements);
     result.steps = std::move(base_state.steps);
@@ -8324,6 +8393,8 @@ Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck&
         if (auto d = elaborate_one(merged, blk.title, alter_opts, alter_state); !d.ok()) {
             return d;
         }
+        if (!alter_state.control_lines.empty())
+            return Diagnostic::error(StatusCode::Unsupported, "control checks cannot be stepped with .ALTER");
         AlterDeck ad{};
         ad.title = blk.title;
         ad.circuit = std::move(alter_state.circuit);
@@ -8338,6 +8409,13 @@ Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck&
 
     out_deck = std::move(result);
     return Diagnostic::success();
+}
+
+bool evaluate_scalar(const std::string& expression, const ParamMap& bindings,
+                     const ScalarFunctions& functions, double& value, std::string& error) {
+    ActiveFuncsGuard guard(&functions);
+    unsigned calls = 0;
+    return ParamExprParser(expression, bindings, 0, &calls).parse(value, error);
 }
 
 }  // namespace spice::parser
