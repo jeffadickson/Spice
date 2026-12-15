@@ -35,7 +35,7 @@ $rows=$files | ForEach-Object -ThrottleLimit 2 -Parallel {
         }finally{$p.Dispose()}
     }
     $exit=Invoke-Bounded $using:Engine @('run',$deck,'--json',"$base.json",'--csv',"$base.csv") 'cli'
-    if($exit -eq 3 -and (Select-String -LiteralPath "$base.cli.log" -SimpleMatch 'CSV requires one analysis' -Quiet)){
+    if($exit -eq 3 -and (Select-String -LiteralPath "$base.cli.log" 'CSV requires one analysis|selected analysis has no CSV representation' -Quiet)){
         $exit=Invoke-Bounded $using:Engine @('run',$deck,'--json',"$base.json") 'multi'
     }
     $ref=if($oracle){Invoke-Bounded $oracle @('-n','-b','-r',"$base.raw",'-o',"$base.ng.log",$deck) 'oracle'}

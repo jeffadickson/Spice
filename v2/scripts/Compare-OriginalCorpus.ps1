@@ -1,4 +1,4 @@
-# Compare single-grid native CSV with a complete real ngspice ASCII RAW plot.
+# Compare single-grid native CSV with a complete ngspice ASCII RAW plot.
 # Refuse incomplete reference axes or unknown signal mappings. A mismatched
 # observable disproves agreement even when additional vectors are unavailable.
 param([Parameter(Mandatory)][string]$Run,[Parameter(Mandatory)][string]$Reference)
@@ -11,14 +11,59 @@ function Read-Number([string]$text){
     if(![double]::IsFinite($value)){throw 'nonfinite sample'}
     $value
 }
+# Match complete single-plot root multisets, including multiplicity. A count
+# discrepancy is a failure even when the solver returned success.
+function Compare-Roots($native,$raw){
+    $a=(Get-Content -LiteralPath $native -Raw|ConvertFrom-Json).analyses
+    if($a.Count -ne 1 -or $a[0].kind -ne 'pz'){return 'no single CSV'}
+    $lines=[IO.File]::ReadAllLines($raw)
+    if($lines[3] -ne 'Plotname: Pole-Zero Analysis' -or $lines[4] -ne 'Flags: complex' -or
+       $lines[5] -notmatch '^No. Variables:\s+(\d+)\s*$'){throw 'expected PZ plot'}
+    $n=[int]$Matches[1]
+    if($n -lt 1 -or $lines[6].Trim() -ne 'No. Points: 1' -or $lines.Count -ne 9+2*$n -or
+       $lines[8+$n] -ne 'Values:'){throw 'incomplete or multiple PZ plots'}
+    $left=@{pole=[Collections.ArrayList]::new();zero=[Collections.ArrayList]::new()}
+    foreach($kind in 'pole','zero'){
+        $field=$kind+'s_rad_per_s'
+        $count=$kind+'s'
+        if($null -eq $a[0].$field -or $a[0].$field.Count -ne $a[0].$count){throw 'missing roots'}
+        foreach($pair in $a[0].$field){
+            if($pair.Count -ne 2){throw 'invalid root'}
+            [void]$left[$kind].Add([Numerics.Complex]::new((Read-Number $pair[0]),(Read-Number $pair[1])))
+        }
+    }
+    for($i=0;$i -lt $n;$i++){
+        if($lines[8+$i].Trim() -notmatch "^$i\s+v\((pole|zero)\(\d+\)\)\s+voltage$"){throw 'unknown root'}
+        $kind=$Matches[1]
+        $pair=($lines[9+$n+$i].Trim() -replace '^0\s+','').Split(',')
+        if($pair.Count -ne 2){throw 'invalid reference root'}
+        $want=[Numerics.Complex]::new((Read-Number $pair[0]),(Read-Number $pair[1]))
+        $roots=$left[$kind]
+        if(!$roots.Count){return "mismatch missing $kind"}
+        $best=0
+        for($k=1;$k -lt $roots.Count;$k++){
+            if(($roots[$k]-$want).Magnitude -lt ($roots[$best]-$want).Magnitude){$best=$k}
+        }
+        if(($roots[$best]-$want).Magnitude -gt 1e-6+1e-4*$want.Magnitude){return "mismatch $kind"}
+        $roots.RemoveAt($best)
+    }
+    if($left.pole.Count+$left.zero.Count){return 'mismatch extra roots'}
+    "agree 0/$n roots"
+}
 function Compare-Grid($native,$raw){
     $data=@(Import-Csv -LiteralPath $native)
     if(!$data.Count){throw 'empty CSV'}
     $names=@($data[0].PSObject.Properties.Name)
     $axis=$names[0]
-    if($axis -notin 'time_s','sweep'){throw 'unsupported grid'}
+    if($axis -notin 'time_s','sweep','freq_hz'){throw 'unsupported grid'}
+    # Frequency and DC sweeps have deterministic row order. Do not interpolate
+    # across secondary sweep boundaries. Compare both complex components.
+    $complex=$axis -eq 'freq_hz'
+    $indexed=$complex -or 'outer' -in $names
+
     $lines=[IO.File]::ReadAllLines($raw)
-    if($lines[4] -ne 'Flags: real' -or $lines[5] -notmatch '^No. Variables:\s+(\d+)'){throw 'expected real RAW'}
+    $flags=if($complex){'Flags: complex'}else{'Flags: real'}
+    if($lines[4] -ne $flags -or $lines[5] -notmatch '^No. Variables:\s+(\d+)'){throw 'unexpected RAW format'}
     $cols=[int]$Matches[1]
     if($lines[6] -notmatch '^No. Points:\s+(\d+)'){throw 'missing count'}
     $points=[int]$Matches[1]
@@ -30,14 +75,43 @@ function Compare-Grid($native,$raw){
         if([int]$parts[0] -ne $i){throw 'signal index'}
         $name=$parts[1]
         if(!$i){
-            if(($axis -eq 'time_s' -and $name -ne 'time') -or ($axis -eq 'sweep' -and $name -notmatch 'sweep')){throw 'axis kind'}
-        }elseif($name -in $names -and $name -match '^[vi]\('){
+            if(($complex -and $name -ne 'frequency') -or ($axis -eq 'time_s' -and $name -ne 'time') -or ($axis -eq 'sweep' -and $name -notmatch 'sweep')){throw 'axis kind'}
+        }elseif(((!$complex -and $name -in $names) -or
+                 ($complex -and "${name}_re" -in $names -and "${name}_im" -in $names)) -and $name -match '^[vi]\('){
             if($name -in $map.Values){throw 'duplicate signal'}
             $map[$i]=$name
         }else{$missing+=$name}
     }
     if(!$map.Count){throw 'no shared signals'}
     $times=@($data|ForEach-Object {Read-Number $_.$axis})
+    if($indexed){
+        if($points -ne $times.Count){throw 'grid length'}
+        $checks=0
+        $errors=0
+        for($i=0;$i -lt $points;$i++){
+            $offset=9+$cols+$i*$cols
+            $pair=$lines[$offset].Trim() -split '\s+'
+            if([int]$pair[0] -ne $i){throw 'point index'}
+            $x=Read-Number $pair[1].Split(',')[0]
+            if([math]::Abs($times[$i]-$x) -gt 1e-12*[math]::Max(1,[math]::Abs($x))){throw 'grid axis'}
+            foreach($col in $map.Keys){
+                $name=$map[$col]
+                $components=$lines[$offset+$col].Trim().Split(',')
+                $keys=if($complex){@("${name}_re","${name}_im")}else{$name}
+                if($components.Count -ne $keys.Count){throw 'invalid component count'}
+                $abs=if($name -like 'i(*)'){1e-9}else{1e-6}
+                for($k=0;$k -lt $components.Count;$k++){
+                    $want=Read-Number $components[$k]
+                    $key=@($keys)[$k]
+                    $actual=Read-Number $data[$i].$key
+                    if([math]::Abs($actual-$want) -gt $abs+1e-4*[math]::Abs($want)){$errors++}
+                    $checks++
+                }
+            }
+        }
+        $status=if($errors){'mismatch'}elseif($missing.Count){'unmapped'}else{'agree'}
+        return "$status $errors/$checks missing=$($missing -join ',')"
+    }
     for($i=1;$i -lt $times.Count;$i++){if($times[$i] -le $times[$i-1]){throw 'non-increasing native axis'}}
     $right=0
     $errors=0
@@ -79,7 +153,7 @@ $report=foreach($row in Import-Csv -LiteralPath "$Run/runs.csv"){
     $csv="$Run/$key.csv"
     $result=if($row.exit -ne '0'){"native $($row.exit)"}
     elseif($ref.oracle -ne '0' -or !(Test-Path -LiteralPath $raw -PathType Leaf)){'no oracle'}
-    elseif(!(Test-Path -LiteralPath $csv -PathType Leaf)){'no single CSV'}
+    elseif(!(Test-Path -LiteralPath $csv -PathType Leaf)){try{Compare-Roots "$Run/$key.json" $raw}catch{"unavailable $($_.Exception.Message)"}}
     else{try{Compare-Grid $csv $raw}catch{"unavailable $($_.Exception.Message)"}}
     [pscustomobject]@{deck=$row.deck;result=$result}
 }
