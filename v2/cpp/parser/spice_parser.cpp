@@ -874,6 +874,7 @@ struct ModelDef {
     XspiceModelParams xspice_params{};
     std::string osdi_library_path;
     std::string osdi_model_name;
+    bool soi_provider{false};
     std::vector<std::pair<std::string, double>> osdi_model_params;
     std::vector<std::string> osdi_candidate_libs;
     /* Geometry binning window (SKY130 / GF180MCU .MODEL name.0 ... lmin= lmax= wmin= wmax=). */
@@ -2220,6 +2221,27 @@ Diagnostic parse_model_directive(
                     prescan_level = static_cast<int>(std::llround(lv));
                 }
             }
+        }
+        if (prescan_level >= 55 && prescan_level <= 57 && !state.parse_opts.soi_provider_dir.empty()) {
+            // SOI terminal E is the back gate. Never alias it to a bulk MOS body.
+            const std::filesystem::path dir(state.parse_opts.soi_provider_dir);
+            if (!dir.is_absolute()) return line_err(line_no, StatusCode::InvalidArgument, "SOI directory must be absolute");
+            def.kind = ModelDef::Kind::Osdi;
+            def.soi_provider = true;
+            def.osdi_model_name = prescan_level == 55 ? "b3soifd" : prescan_level == 56 ? "b3soidd" : "b3soipd";
+            def.osdi_library_path = (dir / (def.osdi_model_name + ".osdi")).string();
+            def.osdi_model_params.emplace_back("polarity", type_low == "pmos" ? -1.0 : 1.0);
+            for (const auto& kv : kv_tokens) {
+                const auto eq = kv.find('=');
+                const auto key = to_lower(kv.substr(0,eq));
+                if (eq == kv.npos || key == "polarity") return line_err(line_no, StatusCode::InvalidArgument, "invalid SOI model field");
+                double value{};
+                if (auto d = eval_value(line_no, kv.substr(eq+1), params, value); !d.ok()) return d;
+                if (key != "level") def.osdi_model_params.emplace_back(key,value);
+                else if (value != prescan_level) return line_err(line_no, StatusCode::InvalidArgument, "ambiguous SOI level");
+            }
+            state.register_model(model_name, std::move(def));
+            return Diagnostic::success();
         }
         if (prescan_level == 8) prescan_level = 49;
         if (prescan_level == 14) prescan_level = 54;
@@ -4918,7 +4940,9 @@ Diagnostic elaborate_element_line(
             if (!is_3t_vdmos_or_igbt) {
                 if (auto d = req_tokens(6u, "MOSFET"); !d.ok()) return d;
             }
-            const std::size_t model_idx = is_3t_vdmos_or_igbt ? 4u : 5u;
+            const auto fifth = tokens.size() > 6 ? state.models.find(to_lower(tokens[6])) : state.models.end();
+            const bool tied = !is_3t_vdmos_or_igbt && fifth != state.models.end() && fifth->second.soi_provider;
+            const std::size_t model_idx = is_3t_vdmos_or_igbt ? 4u : tied ? 6u : 5u;
             const std::string mname = to_lower(tokens[model_idx]);
             const auto nd = state.resolve_node(tokens[1], scope_prefix, port_map);
             const auto ng = state.resolve_node(tokens[2], scope_prefix, port_map);
@@ -5014,7 +5038,11 @@ Diagnostic elaborate_element_line(
                 inst.model_params = mdef->osdi_model_params;
                 inst.candidate_library_paths = mdef->osdi_candidate_libs;
                 inst.terminals = {nd, ng, ns, nb};
-                for (std::size_t i = 6u; i < tokens.size(); ++i) {
+                if (tied) {
+                    inst.terminals.push_back(state.resolve_node(tokens[5], scope_prefix, port_map));
+                    inst.model_name += "_tied";
+                }
+                for (std::size_t i = model_idx + 1; i < tokens.size(); ++i) {
                     const std::string low = to_lower(tokens[i]);
                     if (low == "off" || low == "on") continue;
                     const std::size_t eq = tokens[i].find('=');
@@ -5025,6 +5053,13 @@ Diagnostic elaborate_element_line(
                     double v = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                     if (k == "w" || k == "l") v *= state.options.scale;
+                    if (mdef->soi_provider) {
+                        if (k == "junction_gmin") return line_err(line.line_no, StatusCode::InvalidArgument, "reserved SOI option");
+                        if (k == "ad" || k == "as") v *= state.options.scale * state.options.scale;
+                        if (k == "pd" || k == "ps") v *= state.options.scale;
+                        if (k == "debug" && (v == -1 || (v == 1 && inst.model_name == "b3soipd_tied")))
+                            inst.model_name += "_diagnostic";
+                    }
                     inst.instance_params.emplace_back(k, v);
                 }
                 state.circuit.elements.push_back(std::move(inst));
@@ -8267,6 +8302,9 @@ Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck&
         for (auto& element : state.circuit.elements) {
             // Bind the final deck option after hierarchy expansion. This is a
             // junction conductance, never the temporary Newton diagonal shunt.
+            if (auto* osdi = std::get_if<core::OsdiInstanceSpec>(&element); osdi &&
+                !state.parse_opts.soi_provider_dir.empty() && osdi->model_name.starts_with("b3soi"))
+                osdi->instance_params.emplace_back("junction_gmin", state.options.gmin.value_or(1e-12));
             if (state.options.gmin) {
                 const double gm = *state.options.gmin;
                 if (auto* diode = std::get_if<core::DiodeSpec>(&element)) {

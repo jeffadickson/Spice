@@ -233,3 +233,106 @@ and control_checks.hpp using Qualification.ps1 and the eleven new decks
 covered 45.31% lines and 31.77% branches combined, 94.81% and 76.42%
 respectively in control_checks.hpp. The profiling build emitted LNK4098.
 PowerShell and other engine units were outside this measurement.
+
+## SOI qualification and incremental MOS6 charge
+
+ARCH-QUAL-030 and ARCH-QUAL-031, baseline 7cbe43a. All 113 original
+inputs matched the previous SHA-256 inventory. With the optional modules
+71 completed (+14), 35 were rejected, six failed numerically and one
+timed out. No previous completion was lost. Batch RAW gave 14 matches
+(+7) and 20 mismatches. Of the 37 other completions, 22 agreed in
+separate control captures, one mismatched, one lacked a mapping and 13
+lacked sufficient evidence. The ngspice-47+ batch returned 107 zero exits,
+three digital failures and three timeouts (DD ring51 and two MESA decks).
+
+### Device reuse boundary
+
+The previous standalone model trials tested single layouts. Wrapping a
+complete ngspice process would not exercise V2 assembly, Newton, charge
+history or numerical integration. The optional Windows x64 modules build
+only the selected Berkeley device sources from the official ngspice tree
+https://git.code.sf.net/p/ngspice/ngspice at
+e8285746c73a8229cf922487c8ccfcf6bea61bce. The kernel and include paths
+were clean. No upstream binary or source is redistributed. Keep the
+upstream notices and consult its COPYING and individual file terms before
+distributing any compiled modules. Only load trusted native libraries.
+
+The checked host directory selects b3soifd.osdi, b3soidd.osdi and
+b3soipd.osdi for levels 55, 56 and 57. Default builds without that setting
+still reject these cards. The adapter converts the device Newton stamp to
+F = Gx - rhs and exports Q and the imaginary admittance at one radian
+per second as dQ/dV. The negative debug mode has its own upstream
+static diagnostic path. V2 owns the circuit and integration. Agreement
+checks integration of shared device equations, not their independent
+physical correctness. The modules are limited to the tested topology
+(floating FD or DD/PD body, ideal FD/DD ties, resistive PD ties).
+Extra series and thermal nodes, arbitrary debug options, noise and
+other platforms are unqualified. Keep this a qualification adapter.
+
+| Original SOI analysis | FD | DD | PD |
+|---|---|---|---|
+| t3 | agree | 28/16254 misses | agree |
+| t4 | agree | agree | 3846/14949 misses |
+| t5 | agree | agree | agree |
+| inv2 | 5/2259 misses | 20/2761 misses | 13/2761 misses |
+| RampVg2 | 569/54537 misses | Newton failure | 69/2058 misses |
+| ring51 | Newton failure | Newton failure | 30 s timeout on combined DC/transient |
+
+Seven complete DC sweeps agreed across 93,216 values. For PD t4, at
+1.5 V gate and 0.5 V external bias the internal body was 0.49999998 V
+in V2 and 0.02304620 V in the reference. The reference showed zero
+contact current and the same body potential across multiple contact
+biases. Investigate fifth-terminal binding before changing the body law.
+For PD RampVg2 the saved VBS is computed from internal body minus source,
+not the limited diagnostic node. No tolerance changes.
+
+The separate SOI gate AC test compared 364 components across three
+seven-point sweeps (1 kHz to 1 GHz), all within bounds, plus nine
+negative cases. This is additional evidence outside the 113 originals.
+The native MOS6 Meyer implementation averages the endpoint capacitances
+against the last accepted state. Mismatch counts fell from 5845 to
+4182 of 13860 for mos6inv and 264 to 245 of 1570 for simpleinv.
+Both still fail. A separate 1 MHz MOS6 check with default overlaps
+also missed 3/8 components (reference branch currents were zero).
+Analytical tests isolate the saturation capacitance with zero overlap.
+History restart, reverse operation and rollback need dedicated checks.
+
+### Reproduction and evidence
+
+Use the same reviewed corpus and a fresh existing E: output folder,
+a configured MSVC x64 developer PowerShell and the absolute paths
+defined above. Build the CLI with CMake Ninja Release, -j 4. Only use
+a dedicated output directory because intermediate objects are reused.
+
+~~~powershell
+foreach($dir in $corpus,$run,$ngSource,'v2/scripts','v2/tests'){
+    if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
+}
+$env:TEMP=$env:TMP=$run
+& ./v2/scripts/Build-SoiQualification.ps1 -Source $ngSource -Output $run
+$env:SPICE_V2_SOI_OSDI_DIR=$run
+& ./v2/tests/SoiQualification.ps1 -Corpus $corpus -Engine $cli -Provider $run -Ngspice $ng -Output $run
+& ./v2/scripts/Run-OriginalCorpus.ps1 -Corpus $corpus -Engine $cli -Output "$run/full" -Ngspice $ng
+& ./v2/scripts/Compare-OriginalCorpus.ps1 -Run "$run/full" -Reference "$run/full" -Corpus $corpus
+& ./v2/scripts/Compare-ControlPoints.ps1 -Corpus $corpus -Run "$run/full" -Output "$run/control" -Ngspice $ng
+~~~
+
+Local E:/Artifacts/Spice-V2-SOI-7cbe43a uses full for fresh reference
+runs and verified for the final native rerun following the diagnostic
+charge fix. SHA-256 digests
+
+- CLI 040D470CEB0C10D422D74B542C80D7D076ADEB1BF7B96580410D49658CD3A050
+- verified/comparison.csv E9825959FF8E23AD8EB1F324D1FC6BF0C25858B52A139869B770D5A4C03F3DE9
+- control/capture.csv 26AE9EFDB688FB0DC2D44884712536A8CCA8DC32168DFE1F063B8AEB2C344711
+
+CTest -j 2 --timeout 600 --output-on-failure passed all 19 targets,
+including seeded fuzz suites, 2169 CLI assertions, 67 junction checks
+and one junction rejection. A targeted mutation halving the saturation
+capacitance failed the susceptance test. No broad mutation run.
+StrictDoc 0.30.4 parsed six files. LLVM 23 profiling as above on
+semiconductor_devices.cpp, spice_parser.cpp and main.cpp covered
+40.91% lines and 30.20% branches (Qualification.ps1 plus FD t3, DD t4,
+PD RampVg2 and the two MOS6 originals). Separate instrumentation of
+SoiQualification.c during the AC suite covered 84.28% lines and 69.32%
+branches. Profiling links warned LNK4098. No upstream kernel, script or
+whole-engine coverage claimed.

@@ -502,12 +502,14 @@ public:
             Dual6 body = vbs.v <= 0 ? d_sqrt(spec_.phi_volts - vbs) : root - vbs / (2 * root);
             if (body.v < 0) body = Dual6::constant(0);
             const Dual6 drive = vgs - sgn * spec_.vth0_volts - spec_.gamma_v12 * (body - root);
+            double saturation_v = 0;
             if (drive.v > 0) {
                 const auto power = [&](double exponent) {
                     const double value = std::pow(drive.v, exponent);
                     return value + (exponent * value / drive.v) * (drive - drive.v);
                 };
                 const Dual6 knee = spec_.kv6 * power(spec_.nv6);
+                saturation_v = knee.v;
                 const Dual6 saturation = mult * spec_.kc6 * (w / l) * power(spec_.nc6);
                 ids_chan = saturation * (1.0 + (spec_.lambda_per_v - spec_.lambda1_6 * vbs) * vds);
                 if (vds.v < knee.v) {
@@ -515,6 +517,34 @@ public:
                     ids_chan = ids_chan * fraction * (2.0 - fraction);
                 }
             }
+            // Meyer ports integrate incremental capacitance, not C(V)*V.
+            // Store charge in physical D/S order so reversal preserves history.
+            const double area = mult * w * l * cox;
+            const double ratio = std::clamp(-drive.v / spec_.phi_volts, 0.0, 1.0);
+            const double channel = (2.0/3.0) * area * std::max(0.0, 1.0 - 2.0 * ratio);
+            const double knee = std::max(0.025, saturation_v);
+            const double partition = knee / (2.0*knee - std::min(knee, vds.v));
+            double cs = channel * (1.0 - (1.0-partition)*(1.0-partition));
+            double cd = channel * (1.0 - partition*partition);
+            if (reversed) std::swap(cs,cd);
+            const std::array<double,3> caps{cd,cs,area*ratio};
+            const std::array<Dual6,3> ports{vg-vd_raw,vg-vs_raw,vg-vb};
+            const bool transient = ctx.mode == dae::AnalysisMode::Transient;
+            const bool advance = transient && ctx.time_s > 0 && accepted_.valid;
+            std::array<Dual6,3> charge;
+            for (std::size_t i=0;i<ports.size();++i) {
+                // Freeze endpoint capacitance for the Meyer Newton companion.
+                const double c = advance ? 0.5*(accepted_.cap[i]+caps[i]) : caps[i];
+                charge[i] = advance ? accepted_.q[i] + c*(ports[i]-accepted_.v[i]) : c*ports[i];
+                trial_.cap[i]=caps[i];
+                trial_.q[i]=charge[i].v;
+                trial_.v[i]=ports[i].v;
+            }
+            trial_.valid=transient;
+            qd_int = -charge[reversed ? 1 : 0];
+            qs_int = -charge[reversed ? 0 : 1];
+            qb_int = -charge[2];
+            qg_int = -(qd_int+qs_int+qb_int);
         } else if (spec_.level == 2) {
             /*
              * Grove-Frohman Level 2 bulk-charge 3/2-power MOSFET model:
@@ -929,10 +959,14 @@ public:
         return stamp_terminal_duals<6>(target, terms_, slots_, f_terms, q_terms);
     }
 
-    void commit_trial() noexcept override {}
-    void rollback_trial() noexcept override {}
+    void commit_trial() noexcept override { if (trial_.valid) accepted_ = trial_; }
+    void rollback_trial() noexcept override { trial_ = accepted_; }
 
 private:
+    struct MeyerState {
+        std::array<double,3> cap{}, q{}, v{};
+        bool valid{};
+    } accepted_, trial_;
     DeviceDescriptor desc_;
     std::array<std::optional<UnknownId>, 6> terms_;
     std::array<std::array<std::optional<SlotId>, 6>, 6> slots_;

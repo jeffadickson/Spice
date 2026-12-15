@@ -332,6 +332,8 @@ struct ParseOptions {
     std::unordered_map<std::string, double> param_overrides; /* Lowercase param overrides (e.g. from .STEP) */
     std::optional<double> temp_override_c;                   /* Optional .STEP TEMP override in Celsius */
     bool collect_control_checks{false};
+    // Host-approved OSDI directory for historical SOI levels. Empty disables dispatch.
+    std::string soi_provider_dir;
 };
 
 [[nodiscard]] core::Diagnostic expand_step_values(

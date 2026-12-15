@@ -504,6 +504,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-027
 
 [REQUIREMENT]
+UID: ARCH-QUAL-030
+STATUS: Proposed
+TITLE: Host-selected BSIM3 SOI qualification through OSDI
+STATEMENT: >>>
+For a configured absolute host directory, dispatch level 55, 56 and 57 NMOS and PMOS cards to distinct FD, DD and PD OSDI descriptors. Preserve back gate, optional body contact, scaled geometry, model parameters and final junction GMIN. Expose internal electrical nodes to the circuit solve. Reject missing providers, unbound fields, unsupported topology and invalid dimensions. Compare original sweeps and transient vectors and verify real and imaginary AC results independently of syntax acceptance.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/parser/spice_parser.cpp and scripts/SoiQualification.c to tests/SoiQualification.ps1, tests/Qualification.ps1 and docs/analog-replay.md. Limited to the documented qualification cards and Windows x64 modules. The oracle and device modules share upstream equations.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
+UID: ARCH-QUAL-031
+STATUS: Proposed
+TITLE: MOS6 incremental gate charge and accepted-step history
+STATEMENT: >>>
+For classical level six, partition the Meyer gate capacitances across physical drain, source and bulk, retain terminal charge balance through drain reversal and accumulate transient charge increments using the mean of accepted and trial capacitances. Rejected steps shall not advance accepted charge. Test small-signal susceptance and displacement current in saturation and compare both original inverter waveforms.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/devices/semiconductor_devices.cpp to tests/Qualification.ps1 and docs/analog-replay.md. Saturation tests alone do not verify history rollback, reverse operation or transient agreement.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-028
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

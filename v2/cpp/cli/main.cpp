@@ -373,6 +373,8 @@ int main(int argc, char** argv) {
     spice::parser::ParseOptions parse_opts{};
     parse_opts.base_dir = std::filesystem::path(deck_path).parent_path().string();
     parse_opts.dialect = dialect;
+    if (const char* dir = std::getenv("SPICE_V2_SOI_OSDI_DIR"); dir && *dir)
+        parse_opts.soi_provider_dir = dir;
     parse_opts.collect_control_checks = cmd == "run";
     if (cmd == "inventory") {
         std::string report;

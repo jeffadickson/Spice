@@ -1,7 +1,8 @@
 # Compare single-grid native CSV with a complete ngspice ASCII RAW plot.
 # Refuse incomplete reference axes or unknown signal mappings. A mismatched
 # observable disproves agreement even when additional vectors are unavailable.
-param([Parameter(Mandatory)][string]$Run,[Parameter(Mandatory)][string]$Reference)
+param([Parameter(Mandatory)][string]$Run,[Parameter(Mandatory)][string]$Reference,[string]$Corpus)
+if($Corpus -and !(Test-Path -LiteralPath $Corpus -PathType Container)){throw $Corpus}
 $ErrorActionPreference='Stop'
 foreach($dir in $Run,$Reference){
     if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
@@ -50,7 +51,7 @@ function Compare-Roots($native,$raw){
     if($left.pole.Count+$left.zero.Count){return 'mismatch extra roots'}
     "agree 0/$n roots"
 }
-function Compare-Grid($native,$raw){
+function Compare-Grid($native,$raw,$source){
     $data=@(Import-Csv -LiteralPath $native)
     if(!$data.Count){throw 'empty CSV'}
     $names=@($data[0].PSObject.Properties.Name)
@@ -74,6 +75,27 @@ function Compare-Grid($native,$raw){
         $parts=$lines[8+$i].Trim() -split '\s+'
         if([int]$parts[0] -ne $i){throw 'signal index'}
         $name=$parts[1]
+        # A saved VBS is a voltage difference, not the limited debug vector.
+        # Require a single original top-level device and both named waveforms.
+        if($source -and $name -match "^v\(@(m[a-z0-9_]+)\[vbs\]\)$"){
+            $device=$Matches[1]
+            $cards=@($source -split "\r?\n"|Where-Object {$_ -match "^\s*$device\s+"})
+            $body="v(${device}:Body)"
+            if($cards.Count -eq 1 -and $body -in $names){
+                $src="v($(($cards[0].Trim() -split "\s+")[3]))"
+                if($src -in $names -and $name -notin $names){
+                    foreach($sample in $data){
+                        $sample.PSObject.Properties.Add([psnoteproperty]::new($name,((Read-Number $sample.$body)-(Read-Number $sample.$src))))
+                    }
+                    $names+=$name
+                }
+            }
+        }
+        # OSDI internal nodes use a colon where Berkeley RAW uses a hash.
+        if($name -notin $names -and $name -match "^v\(m[^()#]+#[a-z0-9]+\)$"){
+            $internal=$name.Replace("#",":")
+            if($internal -in $names -or ($complex -and "${internal}_re" -in $names -and "${internal}_im" -in $names)){$name=$internal}
+        }
         if(!$i){
             if(($complex -and $name -ne 'frequency') -or ($axis -eq 'time_s' -and $name -ne 'time') -or ($axis -eq 'sweep' -and $name -notmatch 'sweep')){throw 'axis kind'}
         }elseif(((!$complex -and $name -in $names) -or
@@ -154,7 +176,14 @@ $report=foreach($row in Import-Csv -LiteralPath "$Run/runs.csv"){
     $result=if($row.exit -ne '0'){"native $($row.exit)"}
     elseif($ref.oracle -ne '0' -or !(Test-Path -LiteralPath $raw -PathType Leaf)){'no oracle'}
     elseif(!(Test-Path -LiteralPath $csv -PathType Leaf)){try{Compare-Roots "$Run/$key.json" $raw}catch{"unavailable $($_.Exception.Message)"}}
-    else{try{Compare-Grid $csv $raw}catch{"unavailable $($_.Exception.Message)"}}
+    else{try{
+        $source=$null
+        if($Corpus){
+            $file=Join-Path $Corpus $row.deck
+            if((Get-FileHash -LiteralPath $file).Hash -ne $row.sha256){throw "source hash"}
+            $source=[IO.File]::ReadAllText($file)
+        }
+        Compare-Grid $csv $raw $source}catch{"unavailable $($_.Exception.Message)"}}
     [pscustomobject]@{deck=$row.deck;result=$result}
 }
 if($report.Count -ne $refs.Count){throw 'Deck count mismatch'}

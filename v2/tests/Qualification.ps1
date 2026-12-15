@@ -151,6 +151,25 @@ foreach($i in 0..4){
     Assert-Condition ($null -ne $curve[$i].'i(Vd)' -and [math]::Abs([double]$curve[$i].'i(Vd)' + $expected[$i]) -lt 1e-10) "MOS6 current $i"
 }
 Invoke-Deck 'level6-bad' ($mos.Replace('KV=1','KV=0')) $true
+# ARCH-QUAL-031. A gate swing wholly in saturation sees 2/3 of oxide
+# capacitance. Remove overlap explicitly to isolate the intrinsic term.
+$gate="Vg g 0 DC 2 AC 1 PWL(0 2 1n 2.1)`nVd d 0 3`nM1 d g 0 0 nch w=10u l=1u`n.model nch nmos(level=6 vto=1 gamma=0 phi=0.6 tox=10n kc=1m kv=1 nc=1.5 nv=1.25 cgso=0 cgdo=0 cgbo=0)"
+$cg=2.0/3*3.9*8.8541878128e-12*10e-6*1e-6/10e-9
+$acPoint=@(Invoke-Deck 'meyer-ac' "$gate`n.ac lin 1 1meg 1meg")
+Assert-Condition ($acPoint.Count -eq 1 -and [math]::Abs([double]$acPoint[0].'i(Vg)_im'/(-2*[math]::PI*1e6*$cg)-1) -lt 1e-8) 'Meyer susceptance'
+$gateTime=@(Invoke-Deck 'meyer-ramp' "$gate`n.tran 100p 1n")
+Assert-Condition ($gateTime.Count -ge 11) 'Meyer ramp length'
+foreach($point in $gateTime|Select-Object -Skip 1){
+    Assert-Condition ([math]::Abs([double]$point.'i(Vg)'/(-1e8*$cg)-1) -lt 1e-7) 'Meyer ramp displacement current'
+}
+# ARCH-QUAL-030. The deck cannot choose a trusted host directory.
+$savedSoi=$env:SPICE_V2_SOI_OSDI_DIR
+try {
+    $env:SPICE_V2_SOI_OSDI_DIR=$null
+    Invoke-Deck 'no-soi-provider' ($mos.Replace('level=6','level=55')) $true
+    $env:SPICE_V2_SOI_OSDI_DIR='relative'
+    Invoke-Deck 'relative-soi-provider' ($mos.Replace('level=6','level=57')) $true
+}finally{$env:SPICE_V2_SOI_OSDI_DIR=$savedSoi}
 # ARCH-QUAL-023. Multiplicity applies once, including the constant term.
 foreach($form in 'a 0 2m',"cur='v(a)*2m+1m'"){
     $behavior=$form.StartsWith('cur')

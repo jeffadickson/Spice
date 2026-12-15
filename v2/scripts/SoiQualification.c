@@ -1,0 +1,474 @@
+/* Optional x64 MSVC qualification bridge for pinned Berkeley device kernels.
+ * One OSDI library per kernel. No ngspice netlist, circuit solver or integrator.
+ * V2 owns all electrical unknowns, including the floating body on DD and PD. */
+#include "ngspice/cktdefs.h"
+#include "ngspice/devdefs.h"
+#include "ngspice/ngspice.h"
+#include "ngspice/sperror.h"
+#undef access
+#include "osdi_abi.h"
+#include <setjmp.h>
+
+#ifdef FD_KERNEL
+#include "b3soifddef.h"
+#define K(x) B3SOIFD##x
+#define MODULE "b3soifd"
+#define FLOAT_N 4
+#elif defined(DD_KERNEL)
+#include "b3soidddef.h"
+#define K(x) B3SOIDD##x
+#define MODULE "b3soidd"
+#define FLOAT_N 5
+#else
+#include "b3soipddef.h"
+#define K(x) B3SOIPD##x
+#define MODULE "b3soipd"
+#define FLOAT_N 5
+#endif
+#undef access
+#undef printf
+#undef fprintf
+#undef fclose
+#undef fopen
+#undef vfprintf
+#undef vprintf
+#include <stdarg.h>
+extern IFparm K(mPTable)[];
+extern int K(mPTSize);
+#ifdef PD_KERNEL
+// The PD qualification cards have a resistive contact (separate P and B).
+#define TIED_N 6
+#else
+#define TIED_N 5
+#endif
+enum
+{
+    N = 48,
+    DIM = 49,
+    FIELDS = 1024,
+    STATES = 128
+};
+typedef struct
+{
+    double values[FIELDS];
+    bool given[FIELDS];
+} Card;
+typedef struct
+{
+    double width, length, gmin, ad, as, pd, ps, debug;
+    uint32_t map[N];
+    double *gptr[N * N], *cptr[N * N];
+    double f[N], q[N], g[N * N], c[N * N];
+    unsigned pins, count;
+    double temp;
+} Instance;
+/* The kernel pointers remain inside the instance. A thread-local
+ * allocation cursor targets the instance-owned size-dependent block. This avoids
+ * heap ownership in copyable OSDI bytes and cross-instance Newton history. */
+typedef struct
+{
+    K(model) model;
+    K(instance) dev;
+    CKTcircuit ckt;
+    CKTnode nodes[DIM];
+    K(instance) initial;
+    void *owner;
+    double stamp[DIM][DIM][2], rhs[DIM], v[DIM], state[STATES];
+    double pool[2048];
+    unsigned used, next;
+} Frame;
+static __declspec(thread) Frame *active;
+#define frame (*active)
+static __declspec(thread) jmp_buf failure;
+double CONSTroot2 = 1.4142135623730951, CONSTvt0 = 0.025864925786328753;
+static void message(int kind, const char *fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+    vfprintf(stderr, fmt, args);
+    va_end(args);
+}
+static IFfrontEnd front = {.IFerrorf = message};
+IFfrontEnd *SPfrontEnd = &front;
+void *tmalloc(size_t n)
+{
+    if (n > sizeof(frame.pool) - frame.used)
+        longjmp(failure, 1);
+    void *p = (char *)frame.pool + frame.used;
+    frame.used += (unsigned)((n + 7) & ~(size_t)7);
+    return p;
+}
+void txfree(const void *p)
+{
+    (void)p;
+}
+void controlled_exit(int code)
+{
+    (void)code;
+    longjmp(failure, 1);
+}
+/* Keep the upstream model checker active without creating per-process files. */
+FILE *newfopen(const char *path, const char *mode)
+{
+    return fopen("NUL", "w");
+}
+int win_x_fclose(FILE *f)
+{
+    return fclose(f);
+}
+int win_x_fprintf(FILE *f, const char *fmt, ...)
+{
+    va_list a;
+    va_start(a, fmt);
+    int n = vfprintf(f, fmt, a);
+    va_end(a);
+    return n;
+}
+int win_x_printf(const char *fmt, ...)
+{
+    va_list a;
+    va_start(a, fmt);
+    int n = vfprintf(stderr, fmt, a);
+    va_end(a);
+    return n;
+}
+int CKTmkVolt(CKTcircuit *ckt, CKTnode **node, IFuid name, char *suffix)
+{
+    if (frame.next >= DIM || !strcmp(suffix, "Temp") || !strcmp(suffix, "drain") || !strcmp(suffix, "source"))
+        return E_BADPARM;
+    *node = &frame.nodes[frame.next];
+    (*node)->number = frame.next++;
+    return OK;
+}
+int CKTdltNNum(CKTcircuit *ckt, int node)
+{
+    return OK;
+}
+int CKTinst2Node(CKTcircuit *ckt, void *inst, int pin, CKTnode **node, IFuid *name)
+{
+    return E_BADPARM;
+}
+double *SMPmakeElt(SMPmatrix *m, int r, int c)
+{
+    if ((unsigned)r >= DIM || (unsigned)c >= DIM)
+        longjmp(failure, 1);
+    return frame.stamp[r][c];
+}
+int NIintegrate(CKTcircuit *ckt, double *g, double *i, double cap, int state)
+{
+    return E_BADPARM;
+}
+static const IFparm *fields[FIELDS];
+static void *access_param(void *inst, void *model, uint32_t id, uint32_t flags)
+{
+    Instance *s = inst;
+    if (id >= FIELDS)
+        return NULL;
+    if (id == 0)
+        return &s->width;
+    if (id == 1)
+        return &s->length;
+    if (id == 2)
+        return &s->gmin;
+    if (id == 3)
+        return &s->ad;
+    if (id == 4)
+        return &s->as;
+    if (id == 5)
+        return &s->pd;
+    if (id == 6)
+        return &s->ps;
+    if (id == 7)
+        return &s->debug;
+    Card *card = model;
+    if (flags & SPICE_OSDI_ACCESS_FLAG_SET)
+        card->given[id] = true;
+    return &card->values[id];
+}
+static void setup_model(void *h, void *model, const SpiceOsdiSimParas *p, SpiceOsdiInitInfo *res)
+{
+    Card *card = model;
+    if (fabs(card->values[8]) != 1)
+        res->flags = SPICE_OSDI_EVAL_RET_FLAG_FATAL;
+}
+static const char *diagnostics[] = {
+#ifdef PD_KERNEL
+    "Vbs",   "Ids",  "Ic",  "Ibs", "Ibd", "Iii", "Ig",  "Gigg", "Gigd", "Gigb",
+    "Igidl", "Itun", "Ibp", "Cbb", "Cbd", "Cbg", "Qbf", "Qjs",  "Qjd"
+#else
+    "Vbs",    "Ids",   "Ic",       "Ibs",   "Ibd",     "Iii",   "Igidl", "Itun",  "Ibp",    "Abeff",  "Vbs0eff",
+    "Vbseff", "Xc",    "Cbb",      "Cbd",   "Cbg",     "Qbody", "Qbf",   "Qjs",   "Qjd",    "Gm",     "Gmbs",
+    "Gds",    "Gme",   "Vbs0teff", "Vth",   "Vgsteff", "Xcsat", "Qac0",  "Qsub0", "Qsubs1", "Qsubs2", "Qsub",
+    "Qdrn",   "Qgate", "Vdscv",    "Vcscv", "Cbe",     "Dum1",  "Dum2",  "Dum3",  "Dum4",   "Dum5"
+#endif
+};
+#define DEBUG_COUNT (sizeof diagnostics / sizeof diagnostics[0])
+static void setup_checked(bool diagnostic, void *h, void *inst, void *model, double t, uint32_t pins,
+                          const SpiceOsdiSimParas *p, SpiceOsdiInitInfo *res)
+{
+    Instance *s = inst;
+    s->pins = pins;
+    s->count = pins == 5 ? TIED_N : FLOAT_N;
+    s->temp = t;
+    if (s->debug == -1
+#ifdef PD_KERNEL
+        || s->debug == 1
+#endif
+    )
+        s->count += DEBUG_COUNT;
+    if (diagnostic != (s->count > (pins == 5 ? TIED_N : FLOAT_N)))
+        res->flags = SPICE_OSDI_EVAL_RET_FLAG_FATAL;
+    ((Frame *)(s + 1))->owner = NULL;
+    if (s->debug != 0 && s->debug != 1 && s->debug != -1)
+        res->flags = SPICE_OSDI_EVAL_RET_FLAG_FATAL;
+    if (s->ad < 0 || s->as < 0 || s->pd < 0 || s->ps < 0)
+        res->flags = SPICE_OSDI_EVAL_RET_FLAG_FATAL;
+    if (!(s->width > 0 && s->length > 0 && s->gmin >= 0 && t > 0))
+        res->flags = SPICE_OSDI_EVAL_RET_FLAG_FATAL;
+}
+#define SETUP_WRAPPER(fn, flag)                                                                                        \
+    static void fn(void *h, void *inst, void *model, double t, uint32_t pins, const SpiceOsdiSimParas *p,              \
+                   SpiceOsdiInitInfo *res)                                                                             \
+    {                                                                                                                  \
+        setup_checked(flag, h, inst, model, t, pins, p, res);                                                          \
+    }
+SETUP_WRAPPER(setup_normal, false)
+SETUP_WRAPPER(setup_debug, true)
+#define BAD SPICE_OSDI_EVAL_RET_FLAG_FATAL
+static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInfo *info)
+{
+    Instance *s = inst;
+    Card *card = model;
+    if (setjmp(failure))
+        return BAD;
+    active = (Frame *)(s + 1);
+    const int sign = (int)card->values[8];
+    K(model) *m = &frame.model;
+    K(instance) *d = &frame.dev;
+    CKTcircuit *ckt = &frame.ckt;
+    if (frame.owner != s)
+    {
+        memset(&frame, 0, sizeof frame);
+        frame.next = s->pins + 1;
+        const K(instance) terminals = {.K(dNode) = 1,
+                                       .K(gNode) = 2,
+                                       .K(sNode) = 3,
+                                       .K(eNode) = 4,
+#ifdef PD_KERNEL
+                                       .K(bNodeExt) = -1,
+                                       .K(tempNodeExt) = -1,
+                                       .K(pNodeExt) = s->pins == 5 ? 5 : -1};
+#else
+                                       .K(bNodeExt) = s->pins == 5 ? 5 : -1,
+                                       .K(tempNodeExt) = -1,
+                                       .K(pNodeExt) = 0};
+#endif
+        memcpy(d, &terminals, sizeof terminals);
+        m->gen.GENinstances = &d->gen;
+        m->gen.GENmodName = "soi";
+        d->gen.GENmodPtr = &m->gen;
+        d->gen.GENname = "m";
+
+        IFvalue v = {.iValue = 1};
+        if (K(mParam)(sign > 0 ? K(_MOD_NMOS) : K(_MOD_PMOS), &v, (GENmodel *)m))
+            return BAD;
+        for (int i = 9; i < FIELDS && fields[i]; i++)
+            if (card->given[i])
+            {
+                double x = card->values[i];
+                if (fields[i]->dataType & IF_REAL)
+                    v.rValue = x;
+                else if (x >= INT_MIN && x <= INT_MAX && x == trunc(x))
+                    v.iValue = (int)x;
+                else
+                    return BAD;
+                if (K(mParam)(fields[i]->id, &v, (GENmodel *)m))
+                    return BAD;
+            }
+        d->K(w) = s->width;
+        d->K(l) = s->length;
+        d->K(wGiven) = d->K(lGiven) = 1;
+        d->K(drainArea) = s->ad;
+        d->K(sourceArea) = s->as;
+        d->K(drainPerimeter) = s->pd;
+        d->K(sourcePerimeter) = s->ps;
+        d->K(drainAreaGiven) = d->K(sourceAreaGiven) = 1;
+        d->K(drainPerimeterGiven) = d->K(sourcePerimeterGiven) = 1;
+        d->K(debugMod) = (int)s->debug;
+        d->K(debugModGiven) = 1;
+        ckt->CKTtemp = s->temp;
+        ckt->CKTnomTemp = 300.15;
+        ckt->CKTgmin = s->gmin;
+        ckt->CKTreltol = 1e-3;
+        ckt->CKTabstol = 1e-12;
+        ckt->CKTvoltTol = 1e-6;
+        ckt->CKTmode = MODEDCOP | MODEINITFLOAT;
+        ckt->CKTrhs = frame.rhs;
+        ckt->CKTrhsOld = frame.v;
+        ckt->CKTstate0 = frame.state;
+        int states = 0;
+        if (K(setup)(NULL, (GENmodel *)m, ckt, &states) || states > STATES || frame.next != s->count + 1 ||
+            d->K(pNode) < 0 || d->K(pNode) >= DIM || d->K(bNode) < 0 || d->K(bNode) >= DIM ||
+            K(temp)((GENmodel *)m, ckt))
+            return BAD;
+        memcpy(&frame.initial, d, sizeof *d);
+        frame.owner = s;
+    }
+    // Restore the pristine instance for every Newton trial and rejected step.
+    memcpy(d, &frame.initial, sizeof *d);
+    memset(frame.state, 0, sizeof frame.state);
+    memset(frame.rhs, 0, sizeof frame.rhs);
+    ckt->CKTmode = MODEDCOP | MODEINITFLOAT;
+    for (unsigned r = 0; r <= s->count; r++)
+        memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+    for (unsigned i = 0; i < s->count; i++)
+        frame.v[i + 1] = info->prev_solve[s->map[i]];
+    // Seed the voltage limiter at the actual trial bias, not at ground.
+    frame.state[d->K(vg)] = frame.v[2];
+    frame.state[d->K(vd)] = frame.v[1];
+    frame.state[d->K(vs)] = frame.v[3];
+    frame.state[d->K(ve)] = frame.v[4];
+    frame.state[d->K(vds)] = sign * (frame.v[1] - frame.v[3]);
+    frame.state[d->K(vbd)] = sign * (frame.v[d->K(bNode)] - frame.v[1]);
+    frame.state[d->K(vp)] = frame.v[d->K(pNode)];
+    frame.state[d->K(vbs)] = sign * (frame.v[d->K(bNode)] - frame.v[3]);
+    if (K(load)((GENmodel *)m, ckt))
+        return BAD;
+    for (unsigned r = 0; r < s->count; r++)
+    {
+        double f = -frame.rhs[r + 1];
+        for (unsigned c = 0; c < s->count; c++)
+        {
+            double g = frame.stamp[r + 1][c + 1][0];
+            s->g[r * s->count + c] = g;
+            f += g * frame.v[c + 1];
+        }
+        s->f[r] = f;
+    }
+    // Negative debug mode in these kernels requests diagnostic equations
+    // with no displacement-current stamps (their line850 path).
+    if (s->debug < 0)
+    {
+        memset(s->q, 0, sizeof s->q);
+        memset(s->c, 0, s->count * s->count * sizeof(double));
+        return 0;
+    }
+    // Small-signal initialization returns terminal Q without integrating.
+    // At omega=1 rad/s the imaginary admittance is dQ/dV in farads.
+    ckt->CKTmode = MODEINITSMSIG | MODEAC;
+    ckt->CKTomega = 1;
+    if (K(load)((GENmodel *)m, ckt))
+        return BAD;
+    memset(s->q, 0, sizeof s->q);
+    s->q[0] = sign * frame.state[d->K(qd)];
+    s->q[1] = sign * frame.state[d->K(qg)];
+    s->q[3] = sign * frame.state[d->K(qe)];
+    double body_q = sign * frame.state[d->K(qb)];
+    if (d->K(bNode) > 0)
+        s->q[d->K(bNode) - 1] = body_q;
+    s->q[2] = -(s->q[0] + s->q[1] + s->q[3] + body_q);
+    for (unsigned r = 0; r <= s->count; r++)
+        memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+    if (K(acLoad)((GENmodel *)m, ckt))
+        return BAD;
+    for (unsigned r = 0; r < s->count; r++)
+        for (unsigned c = 0; c < s->count; c++)
+            s->c[r * s->count + c] = frame.stamp[r + 1][c + 1][1];
+    return 0;
+}
+static void load_f(void *inst, void *m, double *dst)
+{
+    Instance *s = inst;
+    for (unsigned i = 0; i < s->count; i++)
+        dst[s->map[i]] += s->f[i];
+}
+static void load_q(void *inst, void *m, double *dst)
+{
+    Instance *s = inst;
+    for (unsigned i = 0; i < s->count; i++)
+        dst[s->map[i]] += s->q[i];
+}
+static void load_g(void *inst, void *m)
+{
+    Instance *s = inst;
+    for (unsigned i = 0; i < s->count * s->count; i++)
+        *s->gptr[i] += s->g[i];
+}
+static void load_c(void *inst, void *m, double alpha)
+{
+    Instance *s = inst;
+    for (unsigned i = 0; i < s->count * s->count; i++)
+        *s->cptr[i] += alpha * s->c[i];
+}
+#define EXPORT __declspec(dllexport)
+EXPORT uint32_t OSDI_VERSION_MAJOR = 0, OSDI_VERSION_MINOR = 3, OSDI_NUM_DESCRIPTORS = 4;
+EXPORT uint32_t OSDI_DESCRIPTOR_SIZE = sizeof(SpiceOsdiDescriptor);
+EXPORT SpiceOsdiDescriptor OSDI_DESCRIPTORS[4];
+static SpiceOsdiNode nodes[4][N];
+static const char *node_names[] = {"d", "g", "s", "e", "Body", "Body"};
+static SpiceOsdiJacobianEntry jac[4][N * N];
+static SpiceOsdiParamOpvar params[FIELDS];
+static const char *names[FIELDS] = {"w", "l", "junction_gmin", "ad", "as", "pd", "ps", "debug", "polarity"};
+// DllMain publishes immutable type metadata, never per-circuit state.
+int __stdcall DllMain(void *module, unsigned reason, void *reserved)
+{
+    if (reason != 1)
+        return 1;
+    unsigned count = 9;
+    for (int i = 0; i < K(mPTSize); i++)
+    {
+        IFparm *field = &K(mPTable)[i];
+        if (!(field->dataType & (IF_REAL | IF_INTEGER)) || !(field->dataType & IF_SET))
+            continue;
+        if (count == FIELDS)
+            return 0;
+        names[count] = field->keyword;
+        fields[count++] = field;
+    }
+    for (unsigned i = 0; i < count; i++)
+    {
+        params[i].name = &names[i];
+        params[i].flags = i < 8 ? SPICE_OSDI_PARA_KIND_INST : SPICE_OSDI_PARA_KIND_MODEL;
+    }
+    for (unsigned t = 0; t < 4; t++)
+    {
+        unsigned n = (t & 1) ? TIED_N : FLOAT_N;
+        for (unsigned j = 0; j < n; j++)
+            nodes[t][j].name = node_names[j];
+        if (t >= 2)
+            for (unsigned j = 0; j < DEBUG_COUNT; j++)
+                nodes[t][n++].name = diagnostics[j];
+        for (unsigned j = 0; j < n * n; j++)
+        {
+            jac[t][j].nodes = (SpiceOsdiNodePair){j / n, j % n};
+            jac[t][j].flags = SPICE_OSDI_JACOBIAN_ENTRY_RESIST | SPICE_OSDI_JACOBIAN_ENTRY_REACT;
+            jac[t][j].react_ptr_off = offsetof(Instance, cptr) + j * sizeof(double *);
+        }
+        OSDI_DESCRIPTORS[t] = (SpiceOsdiDescriptor){.name = t == 3   ? MODULE "_tied_diagnostic"
+                                                            : t == 2 ? MODULE "_diagnostic"
+                                                            : t == 1 ? MODULE "_tied"
+                                                                     : MODULE,
+                                                    .num_nodes = n,
+                                                    .num_terminals = (t & 1) ? 5 : 4,
+                                                    .nodes = nodes[t],
+                                                    .num_jacobian_entries = n * n,
+                                                    .jacobian_entries = jac[t],
+                                                    .num_params = count,
+                                                    .num_instance_params = 8,
+                                                    .param_opvar = params,
+                                                    .node_mapping_offset = offsetof(Instance, map),
+                                                    .jacobian_ptr_resist_offset = offsetof(Instance, gptr),
+                                                    .bound_step_offset = UINT32_MAX,
+                                                    .instance_size = sizeof(Instance) + sizeof(Frame),
+                                                    .model_size = sizeof(Card),
+                                                    .access = access_param,
+                                                    .setup_model = setup_model,
+                                                    .setup_instance = t >= 2 ? setup_debug : setup_normal,
+                                                    .eval = evaluate,
+                                                    .load_residual_resist = load_f,
+                                                    .load_residual_react = load_q,
+                                                    .load_jacobian_resist = load_g,
+                                                    .load_jacobian_react = load_c};
+    }
+    return 1;
+}
