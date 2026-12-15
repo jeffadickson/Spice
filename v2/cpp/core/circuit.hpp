@@ -534,6 +534,9 @@ struct JfetSpec {
     double kf{0.0};
     double af{1.0};
     double junction_gmin_siemens{1.0e-12}; // Effective shunt per PN junction, including any parallel scaling.
+    int level{1}; // 2 selects the reduced Parker-Skellern DC law.
+    std::optional<double> instance_temp_c{}; // Explicit instance TEMP overrides the analysis temperature.
+    double delta_per_watt{0.0}; // Static channel power feedback per unit area.
 };
 
 /* Native Hefner-style Power IGBT primitive (NIGBT / PIGBT via Z/Q/M element).

@@ -406,6 +406,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-006
 
 [REQUIREMENT]
+UID: ARCH-QUAL-023
+STATUS: Proposed
+TITLE: Controlled source multiplicity and static JFET level selection
+STATEMENT: >>>
+Apply a positive finite trailing G-source multiplier exactly once to the full linear or behavioral output, including constant terms, after resolving scoped parameters. For level 2 JFET DC, use the default quadratic Parker-Skellern knee and area-normalized DELTA power feedback with instance temperature in degrees Celsius. Reject unsupported levels and level 1 DELTA. Disclose ignored THETA. Retain the existing level 1 channel law.
+<<<
+COMMENT: >>>
+Inferred from original analog sweeps. Trace parser/spice_parser.cpp, core/circuit.cpp and devices/semiconductor_devices.cpp to tests/Qualification.ps1 and scripts/Select-AnalogCorpus.ps1. Compare complete nested DC rows and both complex AC components via scripts/Compare-OriginalCorpus.ps1. Dynamic level 2 effects, nondefault knee exponents and the Xyce THETA dialect are outside this check.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
+UID: ARCH-QUAL-024
+STATUS: Proposed
+TITLE: Current-driven pole-zero analysis
+STATEMENT: >>>
+For a CUR pole-zero request, excite the specified differential input with unit current independently of the physical source list. Respect the requested pole and zero selectors and export complex roots as real and imaginary pairs in radians per second. Never substitute an unrelated bias source.
+<<<
+COMMENT: >>>
+Inferred from the source-free high-pass example. Trace parser/spice_parser.cpp, analysis/m2c_analyses.cpp and cli/main.cpp to tests/Qualification.ps1. The two-node RC transfer has one origin zero and one pole at minus 1/(2RC). This fixture does not establish general eigenvalue accuracy.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

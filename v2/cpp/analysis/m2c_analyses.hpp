@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace spice::analysis {
@@ -256,6 +257,8 @@ struct PzOptions {
     std::string input_source_id;
     double shift_rad_per_s{1.0}; /* Real shift sigma for nonsingular (G + sigma*C) */
     AnalysisCommonOptions common{};
+    // A differential test current is an RHS only and adds no circuit unknowns.
+    std::optional<std::pair<core::NodeId, core::NodeId>> current_port;
 };
 
 struct PzResult {

@@ -1138,7 +1138,7 @@ public:
         std::optional<UnknownId> di = std::nullopt,
         std::optional<UnknownId> si = std::nullopt)
         : terms_{d, g, s, di, si}, spec_(std::move(spec)) {
-        desc_.kind_id = "spice.jfet";
+        desc_.kind_id = spec_.level == 2 ? "spice.jfet.ps_dc" : "spice.jfet";
         desc_.display_name = spec_.is_pjf ? "P-Channel JFET" : "N-Channel JFET";
         desc_.pins = {{"d", "drain"}, {"g", "gate"}, {"s", "source"}};
         desc_.supports_noise = true;
@@ -1152,7 +1152,7 @@ public:
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
         const double sgn = spec_.is_pjf ? -1.0 : 1.0;
-        const double t_k = std::max(50.0, ctx.temperature_k);
+        const double t_k = std::max(50.0, spec_.instance_temp_c ? *spec_.instance_temp_c + 273.15 : ctx.temperature_k);
         const double tnom_k = spec_.tnom_c + 273.15;
         const double dt = t_k - tnom_k;
         const double vt = std::max(0.005, kBoltzmannQ * t_k);
@@ -1190,12 +1190,30 @@ public:
         const Dual5 vgd = vg - vd;
         const Dual5 vds = vd - vs;
 
-        /* Shichman-Hodges JFET conduction with smooth cutoff and saturation transition. */
-        const Dual5 vov = d_smooth_floor(vgs - vto_t, 0.0, 2.0e-3);
-        const Dual5 vds_eff = vov - 0.5 * (vov - vds + d_sqrt((vov - vds) * (vov - vds) + 1.0e-6));
-        const Dual5 ids = scale * beta_t *
-                              (2.0 * vov * vds_eff - vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * vds) +
-                          1.0e-12 * vds;
+        Dual5 ids{};
+        if (spec_.level == 2) {
+            // Static Parker-Skellern subset: P=Q=2, Z=1, XI=1000,
+            // no traps or subthreshold extension. Rationalize the difference
+            // of two knee radii to retain the slope at zero drain bias.
+            const Dual5 drive = vgs - vto_t;
+            if (drive.v > 0.0) {
+                const double headroom = 1000.0 * (pb_t - vto_t);
+                const Dual5 sat = drive / (1.0 + drive / headroom);
+                const Dual5 axis = std::sqrt(2.0) * vds;
+                const Dual5 plus = axis + sat;
+                const Dual5 minus = axis - sat;
+                const Dual5 drop = 2.0 * axis * sat /
+                    (d_sqrt(plus * plus + sat * sat) + d_sqrt(minus * minus + sat * sat));
+                const Dual5 per_area = beta_t * drop * (2.0 * drive - drop) * (1.0 + spec_.lambda_per_v * vds);
+                ids = scale * per_area / (1.0 + spec_.delta_per_watt * vds * per_area);
+            }
+        } else {
+            // Retain the level 1 smoothed Shichman-Hodges law.
+            const Dual5 vov = d_smooth_floor(vgs - vto_t, 0.0, 2.0e-3);
+            const Dual5 vds_eff = vov - 0.5 * (vov - vds + d_sqrt((vov - vds) * (vov - vds) + 1.0e-6));
+            ids = scale * beta_t * (2.0 * vov * vds_eff - vds_eff * vds_eff) *
+                  (1.0 + spec_.lambda_per_v * vds) + 1.0e-12 * vds;
+        }
 
         const double nvt = spec_.n_emission * vt;
         const Dual5 igs = pn_junction_current(vgs, scale * is_t, nvt, spec_.junction_gmin_siemens);

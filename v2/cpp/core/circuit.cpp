@@ -865,6 +865,9 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(j.s, j.id); !x.ok()) return x;
                     if (!std::isfinite(j.area) || j.area <= 0.0 || !std::isfinite(j.junction_gmin_siemens) || j.junction_gmin_siemens < 0.0 ||
                         !std::isfinite(j.m_mult) || j.m_mult <= 0.0 ||
+                        (j.instance_temp_c && (!std::isfinite(*j.instance_temp_c) || *j.instance_temp_c <= -273.15)) ||
+                        (j.level != 1 && j.level != 2) || !std::isfinite(j.delta_per_watt) || j.delta_per_watt < 0.0 ||
+                        (j.level == 2 && !(j.pb_volts > j.vto_volts)) ||
                         !std::isfinite(j.beta_a_per_v2) || j.beta_a_per_v2 <= 0.0 ||
                         !std::isfinite(j.rd_ohms) || j.rd_ohms < 0.0 ||
                         !std::isfinite(j.rs_ohms) || j.rs_ohms < 0.0 ||

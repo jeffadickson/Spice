@@ -113,6 +113,7 @@ struct PzCommand {
     core::NodeId in_n{0};
     core::NodeId out_p{0};
     core::NodeId out_n{0};
+    bool current_input{false}; // CUR injects at the declared port without a source card.
     bool compute_poles{true};
     bool compute_zeros{true};
 };

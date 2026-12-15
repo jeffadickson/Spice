@@ -25,6 +25,46 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-023. Multiplicity applies once, including the constant term.
+foreach($form in 'a 0 2m',"cur='v(a)*2m+1m'"){
+    $behavior=$form.StartsWith('cur')
+    $name=if($behavior){'expression'}else{'linear'}
+    $body="V1 a 0 0`nR1 b 0 1k`nG1 b 0 $form M=3`n.dc V1 -2 2 1"
+    $points=@(Invoke-Deck "gain-$name" $body)
+    Assert-Condition ($points.Count -eq 5) 'gain sweep length'
+    foreach($row in $points){
+        Assert-Condition ([math]::Abs([double]$row.'v(b)'+6*[double]$row.sweep+3*[int]$behavior) -lt 1e-9) 'gain with offset'
+    }
+    Invoke-Deck "invalid-$name" ($body.Replace('M=3','M=-1')) $true
+}
+# Independent ngspice-47+ reference, including DELTA feedback and reverse gate leakage.
+$jbody="V1 d 0 0`nJ1 d 0 0 jm TEMP=27`n.model jm PJF(level=2 beta=0.003130 vto=-1.9966 pb=1.046 lambda=0.00401 delta=0.578 is=1.393e-10)`n.dc V1 -15 -14 1"
+$jp=@(Invoke-Deck 'pjf-level2' $jbody)
+Assert-Condition ($jp.Count -eq 2 -and [math]::Abs([double]$jp[0].'i(V1)'-0.01186672599828182) -lt 1e-9) 'level 2 PJFET current'
+Invoke-Deck 'jfet-level' ($jbody.Replace('level=2','level=3')) $true
+Invoke-Deck 'jfet-delta' ($jbody.Replace('level=2','level=1')) $true
+# ARCH-QUAL-024. A current port requires no independent bias source.
+$port=Join-Path $Output 'port'
+$network="High pass`nR1 a 0 1k`nR2 b 0 1k`nC1 a b 1p`n.pz a 0 b 0 cur pz`n.end`n"
+[IO.File]::WriteAllText("$port.cir",$network)
+& $Engine run "$port.cir" --json "$port.json" *> "$port.log"
+Assert-Condition ($LASTEXITCODE -eq 0) 'current port'
+$roots=(Get-Content -LiteralPath "$port.json" -Raw|ConvertFrom-Json).analyses[0]
+Assert-Condition ($roots.poles -eq 1 -and $roots.zeros -eq 1 -and $roots.poles_rad_per_s[0].Count -eq 2 -and $roots.zeros_rad_per_s[0].Count -eq 2) 'root counts'
+Assert-Condition ([math]::Abs($roots.poles_rad_per_s[0][0]+5e8) -lt 1 -and $roots.poles_rad_per_s[0][1] -eq 0 -and $roots.zeros_rad_per_s[0][0] -eq 0 -and $roots.zeros_rad_per_s[0][1] -eq 0) 'RC high pass roots'
+Invoke-Deck 'pz-selector' "R1 a 0 1k`n.pz a 0 a 0 cur bad" $true
+# Feed-forward gain stages have a triangular state matrix. All three
+# time constants must survive reduction, independent of the gain.
+$cascade="Cascade`nV1 a 0 0`nR1 a b 1k`nC1 b 0 10p`nE1 c 0 b 0 -3`nR2 c d 2k`nC2 d 0 1p`nE2 e 0 d 0 7`nR3 e f 1k`nC3 f 0 0.02p`n.pz a 0 f 0 vol pol`n.end"
+[IO.File]::WriteAllText("$port-cascade.cir",$cascade)
+& $Engine run "$port-cascade.cir" --json "$port-cascade.json" *> "$port-cascade.log"
+Assert-Condition ($LASTEXITCODE -eq 0) 'cascade failed'
+$pz=(Get-Content -LiteralPath "$port-cascade.json" -Raw|ConvertFrom-Json).analyses[0]
+Assert-Condition ($pz.poles -eq 3 -and $pz.zeros -eq 0) 'cascade pole count'
+foreach($k in 0..2){
+    $expected=@(-5e10,-5e8,-1e8)[$k]
+    Assert-Condition ([math]::Abs($pz.poles_rad_per_s[$k][0]/$expected-1) -lt 1e-9 -and $pz.poles_rad_per_s[$k][1] -eq 0) 'cascade pole'
+}
 # ARCH-QUAL-020/021. The same resistive diode network at 1 V has a
 # unique solution. Check both the ngspice-47+ endpoint and Shockley KCL.
 $diode="R1 in out 1k`nD1 out 0 dm`n.model dm D(Is=1e-14)"

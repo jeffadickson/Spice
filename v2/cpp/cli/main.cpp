@@ -82,13 +82,7 @@ std::string find_pz_input_source(
     for (const auto& elem : circuit.elements) {
         if (const auto* v = std::get_if<spice::core::VoltageSourceSpec>(&elem)) {
             if ((v->p == in_p && v->n == in_n) || (v->p == in_n && v->n == in_p)) return v->id;
-        } else if (const auto* i = std::get_if<spice::core::CurrentSourceSpec>(&elem)) {
-            if ((i->p == in_p && i->n == in_n) || (i->p == in_n && i->n == in_p)) return i->id;
         }
-    }
-    for (const auto& elem : circuit.elements) {
-        if (const auto* v = std::get_if<spice::core::VoltageSourceSpec>(&elem)) return v->id;
-        if (const auto* i = std::get_if<spice::core::CurrentSourceSpec>(&elem)) return i->id;
     }
     return {};
 }
@@ -898,15 +892,37 @@ int main(int argc, char** argv) {
             spice::analysis::PzOptions opts{};
             opts.out_p = pz->out_p;
             opts.out_n = pz->out_n;
-            opts.input_source_id = find_pz_input_source(deck.circuit, pz->in_p, pz->in_n);
+            if (pz->current_input) {
+                opts.current_port.emplace(pz->in_p, pz->in_n);
+            } else {
+                opts.input_source_id = find_pz_input_source(plan.circuit, pz->in_p, pz->in_n);
+                if (opts.input_source_id.empty()) {
+                    std::cerr << "PZ error: voltage input requires a matching voltage source\n";
+                    return kExitSolverError;
+                }
+            }
             opts.common = common;
             spice::analysis::PzResult res;
             if (auto d = spice::analysis::run_pz(plan, opts, res); !d.ok()) {
                 std::cerr << "PZ error: " << d.message << "\n";
                 return kExitSolverError;
             }
+            if (!pz->compute_poles) res.poles_rad_per_s.clear();
+            if (!pz->compute_zeros) res.zeros_rad_per_s.clear();
             json << "    {\"kind\": \"pz\", \"poles\": " << res.poles_rad_per_s.size()
-                 << ", \"zeros\": " << res.zeros_rad_per_s.size() << "}";
+                 << ", \"zeros\": " << res.zeros_rad_per_s.size();
+            // Preserve the count fields. Each ordered pair is [real, imaginary] in rad/s.
+            const auto roots = [&](const char* key, const auto& values) {
+                json << ", \"" << key << "\": [";
+                for (std::size_t i = 0; i < values.size(); ++i) {
+                    if (i) json << ", ";
+                    json << "[" << values[i].real() << "," << values[i].imag() << "]";
+                }
+                json << "]";
+            };
+            roots("poles_rad_per_s", res.poles_rad_per_s);
+            roots("zeros_rad_per_s", res.zeros_rad_per_s);
+            json << "}";
         } else if (const auto* four = std::get_if<spice::parser::FourCommand>(&acmd)) {
             if (!last_tran.has_value()) {
                 std::cerr << "FOUR error: .FOUR requires a .TRAN analysis in the deck\n";

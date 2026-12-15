@@ -2692,6 +2692,8 @@ Diagnostic parse_model_directive(
         ModelDef def{};
         def.audit_index = index;
         def.kind = ModelDef::Kind::Jfet;
+        bool has_delta = false;
+        bool has_theta = false;
         def.jfet_template.is_pjf = (type_low == "pjf");
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
@@ -2702,6 +2704,18 @@ Diagnostic parse_model_directive(
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "vto" || k == "vt0") def.jfet_template.vto_volts = v;
+            else if (k == "level") {
+                if (v != 1.0 && v != 2.0)
+                    return line_err(line_no, StatusCode::Unsupported, "unsupported JFET level");
+                def.jfet_template.level = static_cast<int>(v);
+            } else if (k == "delta") {
+                has_delta = true;
+                def.jfet_template.delta_per_watt = v;
+            } else if (k == "theta") {
+                // THETA belongs to the Xyce variant. Match ngspice and disclose it in inventory.
+                has_theta = true;
+                ignored(k);
+            }
             else if (k == "beta") def.jfet_template.beta_a_per_v2 = v;
             else if (k == "lambda") def.jfet_template.lambda_per_v = v;
             else if (k == "rd") def.jfet_template.rd_ohms = v;
@@ -2718,7 +2732,7 @@ Diagnostic parse_model_directive(
             else if (k == "kf") def.jfet_template.kf = v;
             else if (k == "af") def.jfet_template.af = v;
             else if (k == "alpha" || k == "vk" || k == "m" || k == "isr" || k == "nr" ||
-                     k == "b" || k == "level" || k == "xti" || k == "eg" || k == "bex" ||
+                     k == "b" || k == "xti" || k == "eg" || k == "bex" ||
                      k == "vds_max" || k == "vgs_max" || k == "vgd_max" || k == "id_max" || k == "pd_max" ||
                      k == "rth0" || k == "cth0") {
                 ignored(k); /* Standard SPICE3f5 / PSpice discrete JFET auxiliary model parameters. */
@@ -2728,6 +2742,8 @@ Diagnostic parse_model_directive(
                     "unsupported JFET .MODEL parameter '" + k + "'");
             }
         }
+        if ((has_delta || has_theta) && def.jfet_template.level != 2)
+            return line_err(line_no, StatusCode::Unsupported, "DELTA and THETA require JFET level 2");
         state.models[model_name] = std::move(def);
         return Diagnostic::success();
     }
@@ -4368,22 +4384,43 @@ Diagnostic elaborate_element_line(
             return Diagnostic::success();
         }
         case 'G': {
+            // Strip only a trailing assignment. The body may contain a
+            // quoted expression, and M itself can be a subcircuit parameter.
+            auto body = tokens;
+            double copies = 1.0;
+            if (body.size() > 4u && to_lower(body.back()).starts_with("m=")) {
+                if (auto d = eval_value(line.line_no, strip_braces(body.back().substr(2)), params, copies); !d.ok())
+                    return d;
+                if (!std::isfinite(copies) || copies <= 0.0)
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "invalid VCCS multiplier");
+                body.pop_back();
+            }
             bool handled = false;
             if (auto d = try_elaborate_behavioral_controlled_source(
-                    'G', elem_id, line.line_no, tokens, scope_prefix, port_map, params, state, handled);
-                !d.ok() || handled) {
-                return d;
+                    'G', elem_id, line.line_no, body, scope_prefix, port_map, params, state, handled);
+                !d.ok()) return d;
+            if (handled) {
+                if (copies != 1.0) {
+                    auto* source = std::get_if<core::BehavioralSourceSpec>(&state.circuit.elements.back());
+                    if (!source)
+                        return line_err(line.line_no, StatusCode::Unsupported, "unsupported VCCS multiplier form");
+                    std::ostringstream scaled;
+                    scaled << std::setprecision(17) << copies << "*(" << source->expression << ")";
+                    source->expression = scaled.str();
+                }
+                return Diagnostic::success();
             }
-            if (auto d = req_tokens(6u, "VCCS"); !d.ok()) return d;
+            if (body.size() != 6u)
+                return line_err(line.line_no, StatusCode::InvalidArgument, "VCCS requires four nodes and gain");
             double gm = 0.0;
-            if (auto d = eval_value(line.line_no, tokens[5], params, gm); !d.ok()) return d;
+            if (auto d = eval_value(line.line_no, body[5], params, gm); !d.ok()) return d;
             state.circuit.elements.push_back(core::VccsSpec{
                 elem_id,
                 state.resolve_node(tokens[1], scope_prefix, port_map),
                 state.resolve_node(tokens[2], scope_prefix, port_map),
                 state.resolve_node(tokens[3], scope_prefix, port_map),
                 state.resolve_node(tokens[4], scope_prefix, port_map),
-                gm});
+                gm * copies});
             return Diagnostic::success();
         }
         case 'E': {
@@ -5277,6 +5314,7 @@ Diagnostic elaborate_element_line(
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                     if (k == "area") spec.area = v;
                     else if (k == "m") spec.m_mult = v;
+                    else if (k == "temp") spec.instance_temp_c = v;
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported JFET instance parameter '" + k + "'");
                 }
             }
@@ -7003,9 +7041,12 @@ Diagnostic elaborate_lines(
             pz.out_n = state.resolve_node(tokens[4], scope_prefix, port_map);
             for (std::size_t i = 5u; i < tokens.size(); ++i) {
                 const std::string t = to_lower(tokens[i]);
-                if (t == "pol") { pz.compute_poles = true; pz.compute_zeros = false; }
+                if (t == "cur") pz.current_input = true;
+                else if (t == "vol") pz.current_input = false;
+                else if (t == "pol") { pz.compute_poles = true; pz.compute_zeros = false; }
                 else if (t == "zer") { pz.compute_poles = false; pz.compute_zeros = true; }
                 else if (t == "pz") { pz.compute_poles = true; pz.compute_zeros = true; }
+                else return line_err(line.line_no, StatusCode::InvalidArgument, "invalid .PZ selector");
             }
             state.analyses.push_back(std::move(pz));
         } else if (cmd == ".disto") {

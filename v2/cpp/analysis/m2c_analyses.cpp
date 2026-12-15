@@ -1104,7 +1104,26 @@ bool dense_lu_invert_multiply(
 std::vector<Complex> real_matrix_eigenvalues(std::size_t n, std::vector<double> h) {
     std::vector<Complex> eigs;
     if (n == 0u) return eigs;
-    auto at = [&](std::size_t r, std::size_t c) -> double& { return h[r * n + c]; };
+    // A column with no off-diagonal entries contributes its diagonal
+    // exactly (expand the characteristic determinant along that column).
+    // Peel algebraic variables and feed-forward stages before QR. This
+    // avoids mixing very different scales in a reducible pencil.
+    const auto stride = n;
+    auto at = [&](std::size_t r, std::size_t c) -> double& { return h[r * stride + c]; };
+    for (std::size_t k = 0; k < n;) {
+        bool isolated = true;
+        for (std::size_t i = 0; i < n; ++i) {
+            if (i != k && at(i, k) != 0.0) { isolated = false; break; }
+        }
+        if (!isolated) { ++k; continue; }
+        eigs.emplace_back(at(k, k), 0.0);
+        --n;
+        if (k != n) {
+            for (std::size_t i = 0; i <= n; ++i) std::swap(at(i, k), at(i, n));
+            for (std::size_t i = 0; i <= n; ++i) std::swap(at(k, i), at(n, i));
+        }
+        k = 0;
+    }
 
     /* 1. Householder reduction to upper Hessenberg form. */
     for (std::size_t k = 0; k + 2u < n; ++k) {
@@ -1299,13 +1318,21 @@ Diagnostic run_pz(
     }
 
     std::vector<double> x_op, g_vals, c_vals;
-    if (auto d = linearize_at_op(plan, opts.common, 300.15, x_op, g_vals, c_vals); !d.ok()) return d;
+    if (auto d = linearize_at_op(plan, opts.common, opts.common.temperature_k, x_op, g_vals, c_vals); !d.ok()) return d;
 
     std::vector<double> b_in;
     bool is_vsrc = false;
     std::optional<UnknownId> vsrc_br;
     NodeId in_p{0}, in_n{0};
-    if (auto d = build_source_unit_rhs(plan, opts.input_source_id, b_in, is_vsrc, vsrc_br, in_p, in_n);
+    if (opts.current_port) {
+        const auto [positive, negative] = *opts.current_port;
+        if (positive == negative || positive.value >= plan.circuit.nodes.size() ||
+            negative.value >= plan.circuit.nodes.size() || !opts.input_source_id.empty())
+            return Diagnostic::error(StatusCode::InvalidArgument, "invalid .PZ current port");
+        b_in.assign(plan.unknown_count(), 0.0);
+        if (auto u = devices::CompiledPlan::node_unknown(positive)) b_in[u->value] = 1.0;
+        if (auto u = devices::CompiledPlan::node_unknown(negative)) b_in[u->value] = -1.0;
+    } else if (auto d = build_source_unit_rhs(plan, opts.input_source_id, b_in, is_vsrc, vsrc_br, in_p, in_n);
         !d.ok()) {
         return d;
     }
@@ -1339,7 +1366,12 @@ Diagnostic run_pz(
     }
 
     PzResult res{};
-    for (const Complex& mu : real_matrix_eigenvalues(n, std::move(m_poles))) {
+    const auto poles_mu = real_matrix_eigenvalues(n, std::move(m_poles));
+    if (poles_mu.size() != n)
+        return Diagnostic::error(StatusCode::NumericalFailure, ".PZ incomplete poles eigensolve");
+    for (const Complex& mu : poles_mu) {
+        if (!std::isfinite(mu.real()) || !std::isfinite(mu.imag()))
+            return Diagnostic::error(StatusCode::NumericalFailure, ".PZ nonfinite poles eigenvalue");
         if (std::abs(mu) > 1.0e-12) {
             res.poles_rad_per_s.push_back(Complex{sigma_p, 0.0} - Complex{1.0, 0.0} / mu);
         }
@@ -1373,7 +1405,12 @@ Diagnostic run_pz(
         }
     }
     if (inverted_z) {
-        for (const Complex& mu : real_matrix_eigenvalues(np1, std::move(m_zeros))) {
+        const auto zeros_mu = real_matrix_eigenvalues(np1, std::move(m_zeros));
+        if (zeros_mu.size() != np1)
+            return Diagnostic::error(StatusCode::NumericalFailure, ".PZ incomplete zeros eigensolve");
+        for (const Complex& mu : zeros_mu) {
+            if (!std::isfinite(mu.real()) || !std::isfinite(mu.imag()))
+                return Diagnostic::error(StatusCode::NumericalFailure, ".PZ nonfinite zeros eigenvalue");
             if (std::abs(mu) > 1.0e-12) {
                 res.zeros_rad_per_s.push_back(Complex{sigma_z, 0.0} - Complex{1.0, 0.0} / mu);
             }

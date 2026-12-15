@@ -296,6 +296,9 @@ if constexpr (std::is_same_v<T, core::JfetSpec>) {
     field("kf", device.kf);
     field("af", device.af);
     field("junction_gmin_siemens", device.junction_gmin_siemens);
+    field("level", device.level);
+    field("instance_temp_c", device.instance_temp_c);
+    field("delta_per_watt", device.delta_per_watt);
 }
 if constexpr (std::is_same_v<T, core::IgbtSpec>) {
     kind = "Igbt";
