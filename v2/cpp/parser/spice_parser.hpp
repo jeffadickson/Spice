@@ -308,6 +308,8 @@ using ScalarFunctions = std::unordered_map<std::string, ScalarFunction>;
 struct ParsedDeck {
     // Opt-in CLI postprocessing only. Other frontends reject unconsumed instructions.
     std::vector<std::string> control_lines;
+    // Read-only, elaborated SI values for CLI control probes.
+    std::unordered_map<std::string, double> control_parameters;
     std::string title;
     core::Circuit circuit;
     std::vector<AnalysisCommand> analyses;

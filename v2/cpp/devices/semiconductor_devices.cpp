@@ -413,6 +413,7 @@ public:
         }
         desc_.kind_id = (spec_.level == 54)   ? "spice.mosfet.bsim4"
                         : (spec_.level == 49) ? "spice.mosfet.bsim3"
+                        : (spec_.level == 6)  ? "spice.mosfet.level6"
                         : (spec_.level == 3)  ? "spice.mosfet.level3"
                         : (spec_.level == 2)  ? "spice.mosfet.level2"
                                               : "spice.mosfet.level1";
@@ -493,6 +494,27 @@ public:
             qs_int = -s_part * q_inv;
             qb_int = -0.15 * c_ox_tot * (vg - vb);
             qg_int = -(qd_int + qs_int + qb_int);
+        } else if (spec_.level == 6) {
+            // Level 6 power law in folded source coordinates. Use the
+            // tangent continuation in forward body bias and common overlap
+            // and junction charges below, without a level-1 channel charge.
+            const double root = std::sqrt(spec_.phi_volts);
+            Dual6 body = vbs.v <= 0 ? d_sqrt(spec_.phi_volts - vbs) : root - vbs / (2 * root);
+            if (body.v < 0) body = Dual6::constant(0);
+            const Dual6 drive = vgs - sgn * spec_.vth0_volts - spec_.gamma_v12 * (body - root);
+            if (drive.v > 0) {
+                const auto power = [&](double exponent) {
+                    const double value = std::pow(drive.v, exponent);
+                    return value + (exponent * value / drive.v) * (drive - drive.v);
+                };
+                const Dual6 knee = spec_.kv6 * power(spec_.nv6);
+                const Dual6 saturation = mult * spec_.kc6 * (w / l) * power(spec_.nc6);
+                ids_chan = saturation * (1.0 + (spec_.lambda_per_v - spec_.lambda1_6 * vbs) * vds);
+                if (vds.v < knee.v) {
+                    const Dual6 fraction = vds / knee;
+                    ids_chan = ids_chan * fraction * (2.0 - fraction);
+                }
+            }
         } else if (spec_.level == 2) {
             /*
              * Grove-Frohman Level 2 bulk-charge 3/2-power MOSFET model:

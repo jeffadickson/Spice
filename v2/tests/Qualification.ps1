@@ -109,6 +109,48 @@ foreach($i in 0..($badChecks.Count-1)){
     & $Engine run "$target.cir" --json "$target.json" --csv "$target.csv" *> "$target.log"
     Assert-Condition ($LASTEXITCODE -eq 1 -and !(Test-Path -LiteralPath "$target.json") -and !(Test-Path -LiteralPath "$target.csv")) "failed control published result $i"
 }
+# ARCH-QUAL-027. Validate plot lifetime and failure atomicity through JSON.
+$multi="Control boundaries`nV1 a 0 dc 2 ac 3`nR1 a 0 1k`n.control`nop`nlet bias=v(a)`nac lin 2 1 2`ncompose expected values 3 3`nlet delta=vecmax(abs(v(a)-expected))`nlet r=@R1[resistance]`n.endc`n.end"
+foreach($test in 'valid','early','shape','unknown','ambiguous','stale'){
+    $case=switch($test){
+        early {$multi.Replace('let bias=v(a)','quit 0')}
+        shape {$multi.Replace('values 3 3','values 3 3 3')}
+        unknown {$multi.Replace('resistance','missing')}
+        ambiguous {$multi.Replace('let delta=vecmax(abs(v(a)-expected))',"if v(a)`nquit 0`nend")}
+        stale {$multi.Replace('ac lin 2 1 2','dc temp 10 20 10')}
+        default {$multi}
+    }
+    $base="$Output/plots-$test"
+    [IO.File]::WriteAllText("$base.cir",$case)
+    & $Engine run "$base.cir" --json "$base.json" *> "$base.log"
+    if($test -ne 'valid'){
+        Assert-Condition ($LASTEXITCODE -ne 0 -and !(Test-Path -LiteralPath "$base.json")) "published $test"
+        continue
+    }
+    Assert-Condition ($LASTEXITCODE -eq 0) "multi plot failed $base"
+    $doc=Get-Content -LiteralPath "$base.json" -Raw|ConvertFrom-Json
+    Assert-Condition ($doc.control_plots.Count -eq 2 -and $doc.control_scalars.bias -eq 2 -and $doc.control_scalars.delta -eq 0 -and $doc.control_scalars.r -eq 1000 -and ($doc.control_plots[1].frequency -join ',') -eq '1,2') 'plot binding'
+}
+$reduce="compose vals values 1 4 -5`necho `$&vals`nif vecmax(abs(vals)) > 4 and vecmin(vals) eq -5`nquit 0`nend`nquit 1"
+$check=@(Invoke-Deck 'reduce-in-if' "$fixture`n.control`nop`n$reduce`n.endc")
+Assert-Condition ($check.Count -eq 4) 'vector reduction in predicate'
+# Both evaluator paths must select the even neighbour, independently of sign.
+$ties="V1 a 0 2.5`nV2 b 0 'nint(-2.5)'`nB1 c 0 V=nint(v(a))`nB2 d 0 V=nint(-v(a))`n.control`nop`nif v(c) ne 2 or v(d) ne -2 or v(b) ne -2 or nint(1.5) ne 2 or nint(-0.5) ne 0 or round(2.5) ne 3`nquit 1`nend`n.endc"
+$tieRows=@(Invoke-Deck 'nearest-even' $ties)
+Assert-Condition ($tieRows.Count -ge 4) 'nint ties and distinct round'
+$attributes="V1 a 0 2`nC1 a 0 3p`nL1 b 0 2m`nR1 a b 1k`n.model dm D(is=7f)`nD1 0 a dm`n.control`nop`nlet cap=@c1[capacitance]`nlet ind=@l1[inductance]`nlet saturation=@dm[is]`n.endc"
+$null=Invoke-Deck 'read-attributes' $attributes
+$attrs=(Get-Content -LiteralPath "$Output/read-attributes.json" -Raw|ConvertFrom-Json).control_scalars
+Assert-Condition ([math]::Abs($attrs.cap/3e-12-1) -lt 1e-12 -and [math]::Abs($attrs.ind/2e-3-1) -lt 1e-12 -and [math]::Abs($attrs.saturation/7e-15-1) -lt 1e-12) 'SI parameter values'
+# ARCH-QUAL-028. Unit overdrive gives a 1 V knee and 2 mA saturation.
+$mos="Vd d 0 0`nVg g 0 2`nM1 d g 0 0 nch L=1u W=2u`n.model nch NMOS(level=6 VTO=1 PHI=0.6 GAMMA=0 KC=1m KV=1 NC=1.5 NV=1.25 LAMBDA0=0.1)`n.dc Vd 0 2 0.5"
+$curve=@(Invoke-Deck 'level6' $mos)
+Assert-Condition ($curve.Count -eq 5) 'MOS6 sweep size'
+$expected=0,0.001575,0.0022,0.0023,0.0024
+foreach($i in 0..4){
+    Assert-Condition ($null -ne $curve[$i].'i(Vd)' -and [math]::Abs([double]$curve[$i].'i(Vd)' + $expected[$i]) -lt 1e-10) "MOS6 current $i"
+}
+Invoke-Deck 'level6-bad' ($mos.Replace('KV=1','KV=0')) $true
 # ARCH-QUAL-023. Multiplicity applies once, including the constant term.
 foreach($form in 'a 0 2m',"cur='v(a)*2m+1m'"){
     $behavior=$form.StartsWith('cur')

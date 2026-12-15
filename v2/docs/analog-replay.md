@@ -153,3 +153,83 @@ and spice_parser.cpp only. Qualification.ps1 and two nested-library replays
 covered 34.34% lines and 26.38% branches combined, including 94.79% lines
 and 73.11% branches in control_checks.hpp. The mixed LLVM profiling link
 emitted LNK4098. No PowerShell or full-engine coverage implied.
+
+## Ordered analysis controls and MOS level 6
+
+ARCH-QUAL-027 through ARCH-QUAL-029 extend the dc6c3c4 baseline.
+The run command now consumes successive unconditional OP, real AC and
+single-axis DC plots in order. Use JSON for multi-analysis results.
+The control_plots array is ordered like the analyses. Names bind to the
+current plot, with separate _im AC columns. Complex control arithmetic,
+nested control sweeps and conditional analyses are rejected. Named values
+survive transitions. compose values, pointwise expressions, scalar
+broadcast, vecmin and vecmax support sweep checks. Non-scalar conditions
+require reduction. nint selects the even neighbour at ties across parameter,
+behavioral and control evaluation. round retains half-away semantics.
+
+Read-only attributes on fixed elaborations are @model[is] in amperes for
+diodes, @r1[resistance] in ohms, @c1[capacitance] in farads and
+@l1[inductance] in henries. TEMP and PARAM sweeps reject attribute reads
+because elaboration can change at each point. The resistor TCE factor is
+1.01 raised to TCE times the temperature difference in degrees Celsius,
+taking precedence over the polynomial temperature coefficients.
+
+### Breakdown of the 22 unsupported MOS decks
+
+| Family | Original analyses | Outcome and next dependency |
+|---|---|---|
+| MOS6 | Two transient inverters | Both now execute. simpleinv misses 264 of 1,570 values, mos6inv misses 5,845 of 13,860. |
+| BSIM1 and BSIM2 | One 501-point DC gate sweep per family | Levels 4 and 5 still need dedicated models. |
+| BSIM3 SOI FD, DD and PD | Four DC decks per family | Levels 55, 56 and 57 need floating and tied body terminals, back gate coupling, internal state and derivatives. |
+| Same SOI families | RampVg2 and ring51 per family | Six transient cases also need charge history. Two ring51 reference runs timed out. |
+
+The MOS6 channel evaluates the KC/NC saturation law and KV/NV knee in
+effective geometry with body bias, channel modulation and analytic
+derivatives. The five-point analytical DC test includes the linear and
+saturation regions. A local mutant dropping the quadratic factor failed
+at 0.5 V. Shared junction and overlap terms do not establish intrinsic
+charge parity. No SOI or earlier BSIM deck was mapped onto a bulk model.
+
+Reproduce with the PowerShell replay above and the same pinned inputs.
+The reference run used full113 with -Ngspice, followed by round113
+with the final engine against the same SHA-256 checked references and
+roundcapture for the supplementary writes. The original ngspice-47+
+batch returned zero on 106 decks, errors on three XSPICE digital decks
+and 30-second timeouts on DD/PD ring51 and both MESA cases. Supplemental
+plots are separate evidence from instrumented copies. Compare at relative
+1e-4 plus 1e-6 V or 1e-9 A. At 40 C temper-2 gave 0.4052204576 V on
+node 2 versus 0.4053120304 V, despite the deck's own ratio check passing.
+temper-1 reads 1027 A for model IS and passes its check, but the additional
+ngspice v(all) column remains unmapped.
+
+The final Release run completed 57/113 versus 46/113. All 46 prior
+successes retained their original batch comparison outcomes. There
+were 53 rejections and three solver failures. Original batch RAW supplied
+seven matches and 13 mismatches, including both new MOS6 executions.
+Of the other 37, 24 were control captures across 26 plots and 767
+compared values. 22 matched every reference vector, one mismatched
+and one lacked a mapping. Thirteen remain without numerical evidence.
+Hierarchical current mapping removes a redundant type prefix only when
+the device leaf agrees and the native column exists. Reject duplicate
+mappings. New fully matching supplemental cases were asrc-tc-1 (18),
+asrc-tc-2 (24), log-functions-1 (14), special-names-1 (9), xpressn-3
+(290), temper-3 (20) and temper-res-1 (60).
+
+Local artifacts under E:/Artifacts/Spice-V2-plots-dc6c3c4-1797301153501.
+SHA-256 digests for reproducibility
+
+- Release CLI 5A4CC07FE6026838A5721AA14938D3F131BA424D9C5C62A405E003881D268159
+- ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- round113/comparison.csv DA88D86BF4DA8F14FCEC53A2758420677A6B8BD6D082E990AE017A5ADAF75D23
+- roundcapture/capture.csv 26AE9EFDB688FB0DC2D44884712536A8CCA8DC32168DFE1F063B8AEB2C344711
+
+CMake Release -j 3 and CTest -j 2 --timeout 600 --output-on-failure
+passed 19/19 targets, including 2152 public assertions, 67 junction
+checks and a rejection, plus the seeded fuzz suites described above.
+StrictDoc 0.30.4 parsed six documents. One targeted mutation as above,
+no broad mutation run. LLVM 23 profiling as above on circuit.cpp,
+semiconductor_devices.cpp, expr_vm.cpp, spice_parser.cpp, main.cpp
+and control_checks.hpp using Qualification.ps1 and the eleven new decks
+covered 45.31% lines and 31.77% branches combined, 94.81% and 76.42%
+respectively in control_checks.hpp. The profiling build emitted LNK4098.
+PowerShell and other engine units were outside this measurement.

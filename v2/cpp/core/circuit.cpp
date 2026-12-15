@@ -744,13 +744,17 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(m.g, m.id); !x.ok()) return x;
                     if (auto x = check_node(m.s, m.id); !x.ok()) return x;
                     if (auto x = check_node(m.b, m.id); !x.ok()) return x;
-                    if (m.level != 1 && m.level != 2 && m.level != 3 && m.level != 49 && m.level != 54) {
+                    if (m.level != 1 && m.level != 2 && m.level != 3 && m.level != 6 && m.level != 49 && m.level != 54) {
                         return Diagnostic::error(
                             StatusCode::Unsupported,
                             "unsupported native MOSFET LEVEL=" + std::to_string(m.level) +
-                                " (supported built-in levels: 1, 2, 3, 49/BSIM3v3, 54/BSIM4; or load via .OSDI)",
+                                " (supported built-in levels: 1, 2, 3, 6, 49/BSIM3v3, 54/BSIM4; or load via .OSDI)",
                             m.id);
                     }
+                    if (m.level == 6 && (!(m.kc6 > 0 && m.kv6 > 0 && m.nc6 > 0 && m.nv6 > 0) ||
+                        !std::isfinite(m.kc6 + m.kv6 + m.nc6 + m.nv6) || !std::isfinite(m.lambda1_6) ||
+                        m.l_m - 2 * m.ld_m < 1e-9 || m.w_m - 2 * m.wd_m < 1e-9))
+                        return Diagnostic::error(StatusCode::InvalidArgument, "invalid MOS6 law or geometry", m.id);
                     if (!std::isfinite(m.w_m) || m.w_m <= 0.0 || !std::isfinite(m.l_m) || m.l_m <= 0.0 ||
                         !std::isfinite(m.junction_gmin_siemens) || m.junction_gmin_siemens < 0.0 ||
                         !std::isfinite(m.m_mult) || m.m_mult <= 0.0 || !std::isfinite(m.tox_m) || m.tox_m <= 0.0 ||

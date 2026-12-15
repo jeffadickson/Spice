@@ -462,6 +462,48 @@ RELATIONS:
   VALUE: ARCH-QUAL-006
 
 [REQUIREMENT]
+UID: ARCH-QUAL-027
+STATUS: Proposed
+TITLE: Ordered real control plots and elaborated attributes
+STATEMENT: >>>
+The CLI shall execute unconditional OP, real AC and single-axis DC plots in order, rebind probes per plot, retain named values, broadcast scalars across equal-length columns and require explicit vector reduction for scalar checks. Expose elaborated diode model IS and instance resistance, capacitance and inductance in SI units on fixed elaborations. Reject unknown attributes, stale parameter reads during temperature or parameter sweeps, incompatible lengths and premature termination without publishing successful results.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/cli/control_checks.hpp, cpp/cli/main.cpp and cpp/parser/spice_parser.cpp to tests/Qualification.ps1 and scripts/Compare-ControlPoints.ps1. Separate supplemental capture from unmodified RAW evidence.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
+UID: ARCH-QUAL-028
+STATUS: Proposed
+TITLE: Classical MOS level six channel
+STATEMENT: >>>
+Evaluate positive finite KC, KV, NC and NV with effective device dimensions, threshold and body bias, channel-length modulation and the quadratic transition to saturation. Include analytic terminal derivatives and shared overlap and junction charge. Reject invalid geometry or power-law parameters. Do not substitute this channel for BSIM or SOI families.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/core/circuit.cpp, cpp/parser/spice_parser.cpp and cpp/devices/semiconductor_devices.cpp to tests/Qualification.ps1 and the two original MOS6 transient comparisons. Intrinsic charge and transient agreement remain open.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-006
+
+[REQUIREMENT]
+UID: ARCH-QUAL-029
+STATUS: Proposed
+TITLE: Consistent nearest-even expression semantics
+STATEMENT: >>>
+The nint function shall return the nearest integer with ties to even for both signs in elaborated parameters, behavioral sources and control expressions. Keep round distinct with half cases away from zero.
+<<<
+COMMENT: >>>
+Inferred from xpressn-3. Trace cpp/parser/spice_parser.cpp and cpp/devices/expr_vm.cpp to the nearest-even test in tests/Qualification.ps1 and the original three-path comparison.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-027
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

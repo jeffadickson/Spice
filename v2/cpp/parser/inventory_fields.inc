@@ -190,6 +190,11 @@ if constexpr (std::is_same_v<T, core::MosfetSpec>) {
     field("drout", device.drout);
     field("pdiblc1", device.pdiblc1);
     field("pdiblc2", device.pdiblc2);
+    field("kc6", device.kc6);
+    field("nc6", device.nc6);
+    field("kv6", device.kv6);
+    field("nv6", device.nv6);
+    field("lambda1_6", device.lambda1_6);
     field("bulk_a0", device.bulk_a0);
     field("ags_per_v", device.ags_per_v);
     field("keta_per_v", device.keta_per_v);

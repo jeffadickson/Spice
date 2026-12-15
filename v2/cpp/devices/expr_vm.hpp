@@ -91,7 +91,8 @@ public:
         Min,
         Max,
         Limit,
-        Table /* operand = index into tables_ */
+        Table, /* operand = index into tables_ */
+        NearestEven /* nint is distinct from round at half integers */
     };
 
     struct Instruction {

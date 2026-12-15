@@ -600,7 +600,8 @@ private:
         if (lower == "uramp") return parse_unary_fn(CompiledExpr::Op::Uramp);
         if (lower == "floor") return parse_unary_fn(CompiledExpr::Op::Floor);
         if (lower == "ceil") return parse_unary_fn(CompiledExpr::Op::Ceil);
-        if (lower == "round" || lower == "nint" || lower == "int") return parse_unary_fn(CompiledExpr::Op::Round);
+        if (lower == "nint") return parse_unary_fn(CompiledExpr::Op::NearestEven);
+        if (lower == "round" || lower == "int") return parse_unary_fn(CompiledExpr::Op::Round);
         if (lower == "pow") return parse_binary_fn(CompiledExpr::Op::Pow);
         if (lower == "pwr") return parse_binary_fn(CompiledExpr::Op::Pwr);
         if (lower == "pwrs") return parse_binary_fn(CompiledExpr::Op::Pwrs);
@@ -1038,9 +1039,11 @@ Diagnostic CompiledExpr::evaluate(
                 std::fill(a.d.begin(), a.d.end(), 0.0);
                 break;
             }
+            case Op::NearestEven:
             case Op::Round: {
                 auto& a = stack.back();
-                a.val = std::round(a.val);
+                // IEEE remainder uses a nearest-even quotient independent of the ambient mode.
+                a.val = ins.op == Op::NearestEven ? a.val - std::remainder(a.val, 1.0) : std::round(a.val);
                 std::fill(a.d.begin(), a.d.end(), 0.0);
                 break;
             }

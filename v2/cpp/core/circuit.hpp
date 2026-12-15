@@ -409,6 +409,8 @@ struct MosfetSpec {
     double cit_f_m2{0.0}, cdsc_f_m2{2.4e-4};
     double cdscb_f_m2_v{0.0}, cdscd_f_m2_v{0.0};
     double drout{0.56}, pdiblc1{0.39}, pdiblc2{0.0086};
+    // MOS6 saturation current (A) and knee voltage (V) power laws per W/L.
+    double kc6{5e-5}, nc6{1.0}, kv6{2.0}, nv6{0.5}, lambda1_6{0.0};
     double bulk_a0{1.0}, ags_per_v{0.0}, keta_per_v{-0.047};
     double junction_gmin_siemens{1.0e-12}; // Effective shunt per PN junction, including any parallel scaling.
 };

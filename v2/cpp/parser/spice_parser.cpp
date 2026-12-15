@@ -638,7 +638,9 @@ private:
             if (fn == "uramp") { out = (a[0] > 0.0) ? a[0] : 0.0; return true; }
             if (fn == "floor") { out = std::floor(a[0]); return true; }
             if (fn == "ceil") { out = std::ceil(a[0]); return true; }
-            if (fn == "round" || fn == "nint") { out = std::round(a[0]); return true; }
+            // Match the behavioral VM's nearest-even nint, including negative ties.
+            if (fn == "nint") { out = a[0] - std::remainder(a[0], 1.0); return true; }
+            if (fn == "round") { out = std::round(a[0]); return true; }
             if (fn == "int") { out = std::trunc(a[0]); return true; }
             if (fn == "min" || fn == "max") { out = a[0]; return true; }
         } else if (a.size() == 2u) {
@@ -758,6 +760,7 @@ struct CplModelParams {
 };
 
 struct PassiveModelParams {
+    std::optional<double> tce; // Resistor exponential percent coefficient, overriding TC1/TC2.
     double tc1{0.0};
     double tc2{0.0};
     double tnom_c{27.0};
@@ -2288,6 +2291,15 @@ Diagnostic parse_model_directive(
                 def.mosfet_template.cle = v;
                 continue;
             }
+            if (prescan_level == 6) {
+                auto& model = def.mosfet_template;
+                if (k == "kc") { model.kc6 = v; continue; }
+                if (k == "kv") { model.kv6 = v; continue; }
+                if (k == "nc") { model.nc6 = v; continue; }
+                if (k == "nv") { model.nv6 = v; continue; }
+                if (k == "lambda0") { model.lambda_per_v = v; continue; }
+                if (k == "lambda1") { model.lambda1_6 = v; continue; }
+            }
             if (is_bsim_foundry && (k == "igcmod" || k == "igbmod") && v != 0.0)
                 return line_err(line_no, StatusCode::Unsupported,
                     "native BSIM gate leakage is unavailable (" + k + "), use a qualified OSDI model");
@@ -2295,13 +2307,13 @@ Diagnostic parse_model_directive(
                 int lvl = static_cast<int>(std::llround(v));
                 if (lvl == 8) lvl = 49;
                 if (lvl == 14) lvl = 54;
-                if (lvl != 1 && lvl != 2 && lvl != 3 && lvl != 49 && lvl != 54) {
+                if (lvl != 1 && lvl != 2 && lvl != 3 && lvl != 6 && lvl != 49 && lvl != 54) {
                     return line_err(
                         line_no,
                         StatusCode::Unsupported,
                         "unsupported MOSFET LEVEL=" + std::to_string(lvl) +
                             " in .MODEL '" + model_name +
-                            "' (supported native levels: 1, 2, 3, 8/49 BSIM3v3, 14/54 BSIM4; or use .OSDI)");
+                            "' (supported native levels: 1, 2, 3, 6, 8/49 BSIM3v3, 14/54 BSIM4; or use .OSDI)");
                 }
                 def.mosfet_template.level = lvl;
             } else if (k == "vto" || k == "vt0" || k == "vth0") {
@@ -2519,7 +2531,7 @@ Diagnostic parse_model_directive(
                        k == "vgb_max" || k == "vbs_max" || k == "vbd_max" || k == "id_max" ||
                        k == "pd_max" || k == "rth0" || k == "cth0") {
                 ignored(k); /* Accept BSIM3/BSIM4 version metadata stamp and ngspice SOA/thermal rating metadata. */
-            } else if (is_l123 && [&]() -> bool {
+            } else if ((is_l123 || prescan_level == 6) && [&]() -> bool {
                 /* Standard SPICE3f5 Level 1/2/3 auxiliary vendor model parameters. */
                 static const std::unordered_set<std::string_view> kL123Params = {
                     "nsub", "nch", "nfs", "tpg", "xj", "rsh", "cj", "cjsw", "mj", "mjsw", "pb", "pbsw",
@@ -3184,7 +3196,8 @@ Diagnostic parse_model_directive(
             const std::string k = to_lower(kv.substr(0, eq));
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
-            if (k == "tc1" || k == "tc" || k == "tcr1" || k == "tcc1" || k == "tcl1") def.passive_params.tc1 = v;
+            if (k == "tce" && def.kind == ModelDef::Kind::Resistor) def.passive_params.tce = v;
+            else if (k == "tc1" || k == "tc" || k == "tcr1" || k == "tcc1" || k == "tcl1") def.passive_params.tc1 = v;
             else if (k == "tc2" || k == "tcr2" || k == "tcc2" || k == "tcl2") def.passive_params.tc2 = v;
             else if (k == "tnom" || k == "tref") def.passive_params.tnom_c = v;
             else if (k == "rsh") def.passive_params.rsh = v;
@@ -3906,6 +3919,7 @@ Diagnostic elaborate_element_line(
             double tc1 = mp.tc1, tc2 = mp.tc2, tnom_c = mp.tnom_c;
             double temp_c = state.options.temperature_c;
             double mult = 1.0, scale = 1.0;
+            auto tce = mp.tce;
             double ac_ohms_raw = 0.0;
             double geom_l = 0.0, geom_w = mp.defw;
             bool geom_w_set = false;
@@ -3939,7 +3953,8 @@ Diagnostic elaborate_element_line(
                 }
                 double v = 0.0;
                 if (auto d = eval_value(line.line_no, vstr, params, v); !d.ok()) return d;
-                if (k == "tc1") tc1 = v;
+                if (k == "tce") tce = v;
+                else if (k == "tc1") tc1 = v;
                 else if (k == "tc2") tc2 = v;
                 else if (k == "tnom" || k == "tref") tnom_c = v;
                 else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
@@ -3974,7 +3989,7 @@ Diagnostic elaborate_element_line(
                 return line_err(line.line_no, StatusCode::InvalidArgument, "resistor m and scale must be > 0");
             }
             const double dt = temp_c - tnom_c;
-            const double tfactor = 1.0 + tc1 * dt + tc2 * dt * dt;
+            const double tfactor = tce ? std::pow(1.01, *tce * dt) : 1.0 + tc1 * dt + tc2 * dt * dt;
             if (tfactor <= 0.0) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "resistor temperature scaling produced non-positive resistance");
             }
@@ -6487,7 +6502,7 @@ Diagnostic elaborate_lines(
                         const auto& src = lines[idx];
                         remaining.push_back({src.line_no, "." + src.text.substr(src.text.find_first_not_of(" \t"))});
                     } else if (state.parse_opts.collect_control_checks && scope_prefix.empty() &&
-                               (c0 == "define" || c0 == "let" || c0 == "if" || c0 == "else" ||
+                               (c0 == "compose" || c0 == "define" || c0 == "let" || c0 == "if" || c0 == "else" ||
                                 c0 == "end" || c0 == "foreach" || c0 == "set" || c0 == "echo" ||
                                 c0 == "print" || c0 == "quit")) {
                         has_checks = true;
@@ -8316,6 +8331,21 @@ Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck&
     result.title = !title.empty() ? title : base_state.circuit.name;
     result.circuit = std::move(base_state.circuit);
     result.control_lines = std::move(base_state.control_lines);
+    if (!result.control_lines.empty()) {
+        // Only expose values from the elaborated circuit, never raw card text.
+        for (const auto& element : result.circuit.elements) {
+            if (const auto* r = std::get_if<core::ResistorSpec>(&element))
+                result.control_parameters.emplace("@" + to_lower(r->id) + "[resistance]", r->ohms);
+            else if (const auto* c = std::get_if<core::CapacitorSpec>(&element))
+                result.control_parameters.emplace("@" + to_lower(c->id) + "[capacitance]", c->farads);
+            else if (const auto* l = std::get_if<core::InductorSpec>(&element))
+                result.control_parameters.emplace("@" + to_lower(l->id) + "[inductance]", l->henries);
+        }
+        for (const auto& [name, model] : base_state.models) {
+            if (model.kind == ModelDef::Kind::Diode)
+                result.control_parameters.emplace("@" + name + "[is]", model.diode_template.is_amps);
+        }
+    }
     result.analyses = std::move(base_state.analyses);
     result.measurements = std::move(base_state.measurements);
     result.steps = std::move(base_state.steps);

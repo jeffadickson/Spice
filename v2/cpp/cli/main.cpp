@@ -423,12 +423,12 @@ int main(int argc, char** argv) {
     std::vector<spice::parser::AnalysisCommand> analyses = deck.analyses;
     std::optional<spice::cli::ControlChecks> checks;
     if (!deck.control_lines.empty()) {
-        if (analyses.size() != 1 || !deck.steps.empty() || !deck.alter_decks.empty() ||
+        if (!deck.steps.empty() || !deck.alter_decks.empty() ||
             !deck.active_data_table.empty()) {
-            std::cerr << "control checks require a single plot without stepping\n";
+            std::cerr << "control checks cannot use .STEP, .ALTER or DATA\n";
             return kExitParseOrValidate;
         }
-        try { checks.emplace(deck.control_lines); }
+        try { checks.emplace(deck.control_lines, analyses.size(), deck.control_parameters); }
         catch (const std::exception& e) {
             std::cerr << "control error: " << e.what() << "\n";
             return kExitParseOrValidate;
@@ -500,6 +500,8 @@ int main(int argc, char** argv) {
                !std::holds_alternative<spice::parser::PnoiseCommand>(c);
     });
 
+    std::ostringstream plot_json;
+    plot_json << std::setprecision(17);
     for (std::size_t aidx = 0; aidx < analyses.size(); ++aidx) {
         if (aidx > 0u) json << ",\n";
         const auto& acmd = analyses[aidx];
@@ -1107,26 +1109,67 @@ int main(int argc, char** argv) {
             }
             json << "    {\"kind\": \"pnoise\", \"onoise_v_per_sqrt_hz\": " << res.onoise_v_per_sqrt_hz << "}";
         }
+        if (checks) {
+            try {
+                // Bind only the just-completed analysis. A prior OP is not
+                // a substitute for missing DC points or an imaginary component.
+                std::unordered_map<std::string, std::vector<double>> columns;
+                auto append = [&](const auto& row) {
+                    if (row.size() != plan.signals.size()) throw std::runtime_error("plot shape mismatch");
+                    for (std::size_t i = 0; i < row.size(); ++i) {
+                        if (std::imag(row[i]) != 0 || !std::isfinite(std::real(row[i])))
+                            throw std::runtime_error("control checks require real finite signals");
+                        columns[to_lower_str(plan.signals[i].id)].push_back(std::real(row[i]));
+                    }
+                };
+                if (std::holds_alternative<spice::parser::OpCommand>(acmd)) append(last_op->values);
+                else if (std::holds_alternative<spice::parser::AcCommand>(acmd)) {
+                    for (const auto& point : last_ac->points) {
+                        columns["frequency"].push_back(point.frequency_hz);
+                        append(point.values);
+                        // The control dialect rejects complex plots. Still retain the
+                        // measured quadrature for every AC probe in exported evidence.
+                        for (std::size_t i = 0; i < point.values.size(); ++i)
+                            columns[to_lower_str(plan.signals[i].id) + "_im"].push_back(point.values[i].imag());
+                    }
+                } else if (const auto* sweep = std::get_if<spice::parser::DcCommand>(&acmd)) {
+                    if (sweep->source2_id) throw std::runtime_error("nested control sweep unsupported");
+                    const auto axis = sweep->kind == spice::parser::DcSweepKind::Temp ? "temp-sweep" : "sweep";
+                    for (const auto& point : last_dc->points) {
+                        columns[axis].push_back(point.sweep_value);
+                        append(point.values);
+                    }
+                } else throw std::runtime_error("unsupported control plot");
+                if (aidx) plot_json << ", ";
+                plot_json << "{";
+                bool first_column = true;
+                for (const auto& [key, samples] : columns) {
+                    if (!first_column) plot_json << ", ";
+                    first_column = false;
+                    plot_json << "\"" << json_escape(key) << "\":[";
+                    for (std::size_t k = 0; k < samples.size(); ++k) {
+                        if (k) plot_json << ",";
+                        plot_json << samples[k];
+                    }
+                    plot_json << "]";
+                }
+                plot_json << "}";
+                // A TEMP/PARAM sweep elaborates a different circuit at each point.
+                // Never report the unswept parameter as a constant across it.
+                const auto* dc = std::get_if<spice::parser::DcCommand>(&acmd);
+                checks->consume(aidx, std::move(columns), !dc ||
+                    (dc->kind != spice::parser::DcSweepKind::Temp && dc->kind != spice::parser::DcSweepKind::Param));
+            } catch (const std::exception& e) {
+                std::cerr << "control error: " << e.what() << "\n";
+                return kExitVerifyFail;
+            }
+        }
     }
 
     json << "\n  ]";
-
     if (checks) {
-        try {
-            std::unordered_map<std::string, double> signals;
-            for (std::size_t i = 0; i < plan.signals.size(); ++i) {
-                const auto id = to_lower_str(plan.signals[i].id);
-                if (last_op) signals[id] = last_op->values.at(i);
-                else if (last_ac && last_ac->points.size() == 1 &&
-                         last_ac->points.front().values.at(i).imag() == 0.0)
-                    signals[id] = last_ac->points.front().values.at(i).real();
-                else throw std::runtime_error("expected OP or a single real AC point");
-            }
-            checks->run(std::move(signals), json);
-        } catch (const std::exception& e) {
-            std::cerr << "control error: " << e.what() << "\n";
-            return kExitVerifyFail;
-        }
+        json << ",\n  \"control_plots\": [" << plot_json.str() << "]";
+        checks->publish(json);
     }
 
     /* Evaluate .MEAS declarative measurements if present (full RSpice parity). */
