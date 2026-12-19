@@ -473,7 +473,7 @@ public static class SchematicExporter
     /// Best-effort SPICE netlist importer creating a grid-snapped SchematicDocument with
     /// embedded .MODEL / .SUBCKT definitions (RSpice "Import SPICE deck" parity).
     /// </summary>
-    public static SchematicDocument ImportFromSpiceNetlist(string spiceText, string? name = null)
+    public static SchematicDocument ImportFromSpiceNetlist(string spiceText, string? name = null, bool autoLayout = true)
     {
         if (string.IsNullOrWhiteSpace(spiceText))
         {
@@ -654,6 +654,29 @@ public static class SchematicExporter
                     AttachPin(t[3], id, "cp");
                     AttachPin(t[4], id, "cn");
                     break;
+                case 'S' when t.Length >= 6:
+                    components.Add(new PlacedComponent(id, "spice.switch", x, y, 0, new Dictionary<string, double>(), ModelName: t[5]));
+                    AttachPin(t[1], id, "p");
+                    AttachPin(t[2], id, "n");
+                    AttachPin(t[3], id, "cp");
+                    AttachPin(t[4], id, "cn");
+                    break;
+                case 'X' when t.Length >= 3:
+                {
+                    var subModel = t[^1];
+                    var nodeTokens = t[1..^1];
+                    var pinNames = nodeTokens.Length == 3 &&
+                                   (subModel.Contains("opamp", StringComparison.OrdinalIgnoreCase) ||
+                                    subModel.Contains("op", StringComparison.OrdinalIgnoreCase))
+                        ? new[] { "inp", "inn", "out" }
+                        : Enumerable.Range(1, nodeTokens.Length).Select(k => $"p{k}").ToArray();
+                    components.Add(new PlacedComponent(id, "spice.subckt", x, y, 0, new Dictionary<string, double>(), ModelName: subModel));
+                    for (int k = 0; k < nodeTokens.Length; ++k)
+                    {
+                        AttachPin(nodeTokens[k], id, pinNames[k]);
+                    }
+                    break;
+                }
             }
         }
 
@@ -662,7 +685,7 @@ public static class SchematicExporter
             kv.Value,
             IsGlobalGround: string.Equals(kv.Key, "GND", StringComparison.OrdinalIgnoreCase))).ToList();
 
-        return new SchematicDocument(
+        var doc = new SchematicDocument(
             SchemaVersion: "2.1",
             Name: docName,
             RootSheet: new SchematicSheet(
@@ -672,6 +695,10 @@ public static class SchematicExporter
                 Nets: nets,
                 Annotations: directives.Count > 0 ? directives : null),
             EmbeddedModels: embeddedModels.Count > 0 ? embeddedModels : null);
+
+        return autoLayout && components.Count > 0
+            ? SchematicLayoutEngine.AutoLayoutSheet(doc)
+            : doc;
     }
 
     private static bool LooksLikeElement(string line)
@@ -679,7 +706,7 @@ public static class SchematicExporter
         var t = SplitTokens(line);
         if (t.Length < 4) return false;
         char c = char.ToUpperInvariant(t[0][0]);
-        return "RCLVIDMQJEGX".Contains(c, StringComparison.Ordinal) && t[0].Length <= 12;
+        return "RCLVIDMQJEGSX".Contains(c, StringComparison.Ordinal) && t[0].Length <= 12;
     }
 
     private static string[] SplitTokens(string line) =>
@@ -688,17 +715,44 @@ public static class SchematicExporter
     private static Dictionary<string, double> ParseSourceParams(string[] tokens, string dcKey)
     {
         var d = new Dictionary<string, double>();
-        for (int i = 3; i < tokens.Length; ++i)
+        string tail = tokens.Length > 3 ? string.Join(' ', tokens[3..]) : "";
+
+        // Parse SIN(offset amp freq ...) and PULSE(v1 v2 [td tr tf pw per]) cleanly across whitespace.
+        var sinMatch = Regex.Match(tail, @"\bSIN\s*\(([^)]*)\)", RegexOptions.IgnoreCase);
+        if (sinMatch.Success)
         {
-            if (tokens[i].Equals("DC", StringComparison.OrdinalIgnoreCase) && i + 1 < tokens.Length)
+            var args = sinMatch.Groups[1].Value.Split([' ', '\t', ','], StringSplitOptions.RemoveEmptyEntries);
+            if (args.Length >= 1 && TryParseSpiceNumber(args[0], out var off)) d["sin_offset"] = off;
+            if (args.Length >= 2 && TryParseSpiceNumber(args[1], out var amp)) d["sin_amp"] = amp;
+            if (args.Length >= 3 && TryParseSpiceNumber(args[2], out var freq)) d["sin_freq_hz"] = freq;
+        }
+        var pulseMatch = Regex.Match(tail, @"\bPULSE\s*\(([^)]*)\)", RegexOptions.IgnoreCase);
+        if (pulseMatch.Success)
+        {
+            var args = pulseMatch.Groups[1].Value.Split([' ', '\t', ','], StringSplitOptions.RemoveEmptyEntries);
+            if (args.Length >= 1 && TryParseSpiceNumber(args[0], out var v1)) d["pulse_v1"] = v1;
+            if (args.Length >= 2 && TryParseSpiceNumber(args[1], out var v2)) d["pulse_v2"] = v2;
+            if (args.Length >= 3 && TryParseSpiceNumber(args[2], out var td)) d["pulse_td"] = td;
+            if (args.Length >= 4 && TryParseSpiceNumber(args[3], out var tr)) d["pulse_tr"] = tr;
+            if (args.Length >= 5 && TryParseSpiceNumber(args[4], out var tf)) d["pulse_tf"] = tf;
+            if (args.Length >= 6 && TryParseSpiceNumber(args[5], out var pw)) d["pulse_pw"] = pw;
+            if (args.Length >= 7 && TryParseSpiceNumber(args[6], out var per)) d["pulse_per"] = per;
+        }
+
+        // Remove parenthesized waveform clauses before scanning standalone DC / AC tokens.
+        string stripped = Regex.Replace(tail, @"\b(?:SIN|PULSE|EXP|PWL|SFFM)\s*\([^)]*\)", " ", RegexOptions.IgnoreCase);
+        var cleanTokens = SplitTokens(stripped);
+        for (int i = 0; i < cleanTokens.Length; ++i)
+        {
+            if (cleanTokens[i].Equals("DC", StringComparison.OrdinalIgnoreCase) && i + 1 < cleanTokens.Length)
             {
-                d[dcKey] = ParseSpiceNumber(tokens[++i], 0.0);
+                d[dcKey] = ParseSpiceNumber(cleanTokens[++i], 0.0);
             }
-            else if (tokens[i].Equals("AC", StringComparison.OrdinalIgnoreCase) && i + 1 < tokens.Length)
+            else if (cleanTokens[i].Equals("AC", StringComparison.OrdinalIgnoreCase) && i + 1 < cleanTokens.Length)
             {
-                d["ac_mag"] = ParseSpiceNumber(tokens[++i], 1.0);
+                d["ac_mag"] = ParseSpiceNumber(cleanTokens[++i], 1.0);
             }
-            else if (!d.ContainsKey(dcKey) && TryParseSpiceNumber(tokens[i], out var v))
+            else if (!d.ContainsKey(dcKey) && TryParseSpiceNumber(cleanTokens[i], out var v))
             {
                 d[dcKey] = v;
             }

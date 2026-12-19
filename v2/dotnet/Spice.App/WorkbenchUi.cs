@@ -211,6 +211,40 @@ public static class WorkbenchUi
       background: rgba(16,185,129,0.16); border: 1px solid #10b981; color: #a7f3d0;
     }
     .live-hud .hud-time.scrub { background: rgba(245,158,11,0.18); border-color: #f59e0b; color: #fde68a; cursor: pointer; }
+    .live-deck {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 5px 12px; background: linear-gradient(90deg, rgba(15,23,42,0.97), rgba(14,30,52,0.95));
+      border-bottom: 1px solid rgba(56,189,248,0.35); font-family: var(--mono); font-size: 11px;
+    }
+    .ld-group { display: flex; align-items: center; gap: 5px; padding-right: 10px; border-right: 1px solid var(--border); }
+    .ld-group:last-child { border-right: none; padding-right: 0; }
+    .ld-badge {
+      padding: 2px 7px; border-radius: 5px; font-weight: 700; font-size: 10.5px;
+      background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.4); color: #bae6fd;
+    }
+    .canvas-stage.flir-mode #svg-host svg > rect:first-of-type { fill: #09061a; }
+    .canvas-stage.flir-mode .spice-snap-grid { opacity: 0.25; }
+    #pinned-scopes-layer { position: absolute; inset: 0; pointer-events: none; z-index: 22; }
+    .pinned-scope {
+      position: absolute; width: 156px; pointer-events: auto;
+      background: rgba(8,13,26,0.90); border: 1px solid rgba(56,189,248,0.55); border-radius: 8px;
+      padding: 5px 6px; backdrop-filter: blur(8px); font-family: var(--mono);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    .pinned-scope .ps-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: #94a3b8; cursor: move; user-select: none; margin-bottom: 2px;
+    }
+    .pinned-scope .ps-close {
+      background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px;
+    }
+    .pinned-scope .ps-val { font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+    .pinned-scope .ps-pp { font-size: 9.5px; color: #64748b; }
+    .xy-bar {
+      display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+      background: rgba(15,23,42,0.88); border: 1px solid var(--border); border-radius: 6px;
+      font-family: var(--mono); font-size: 10.5px; margin-bottom: 4px;
+    }
     .zoom-hud {
       position: absolute; right: 12px; bottom: 38px;
       display: flex; align-items: center; gap: 3px;
@@ -377,6 +411,10 @@ public static class WorkbenchUi
           <select id="schem-preset" title="Load circuit template">
             <option value="divider">Resistive Divider (10V, 1k, 2k)</option>
             <option value="rc">RC Low-Pass Filter (5V, 1k, 1uF)</option>
+            <option value="rlc_ring">Live: Underdamped RLC Ringing Tank</option>
+            <option value="led_pwm">Live: PWM Blinking LED + RC Filter</option>
+            <option value="bridge_rect">Live: 60 Hz Full-Wave Bridge Rectifier</option>
+            <option value="sallen_key">Live: Sallen-Key Active Low-Pass Filter</option>
             <option value="multisheet_rc">Multi-Sheet: 2-Stage Cascaded RC Filter</option>
             <option value="diode">1N4148 Diode Forward Bias</option>
             <option value="bsim4_inv">BSIM4 65nm CMOS Inverter</option>
@@ -412,6 +450,7 @@ public static class WorkbenchUi
           <button id="mode-wire" class="icon-btn" title="Click two pins to draw an orthogonal wire; press Space to flip bend (W)">Wire (W)</button>
           <button id="btn-auto-connect" class="icon-btn primary" title="Auto-connect touching pins, wire T-taps, ground/port pins, and aligned floating pins (A)">Auto-Connect (A)</button>
           <button id="btn-gloss-wires" class="icon-btn" title="Run obstacle-aware orthogonal routing gloss pass to remove jogs, U-turns, and overlaps (G)">Gloss Wires (G)</button>
+          <button id="btn-auto-layout" class="icon-btn" title="Run topological signal-flow auto-layout on active sheet">Auto-Layout</button>
           <button id="btn-add-directive" class="icon-btn" title="Add SPICE directive / note to sheet (T)">+ Directive</button>
           <button id="btn-add-port" class="icon-btn" title="Add off-sheet / interface port pin (P)">+ Port</button>
         </div>
@@ -455,6 +494,41 @@ public static class WorkbenchUi
         </div>
       </div>
       <div id="power-flow-banner" style="display:none;padding:6px 12px;background:rgba(15,23,42,0.92);border-bottom:1px solid var(--border);font-size:11.5px;display:none;gap:14px;align-items:center;flex-wrap:wrap"></div>
+      <div id="live-deck-bar" class="live-deck" style="display:none">
+        <div class="ld-group">
+          <button id="btn-live-step1" class="icon-btn" title="Single-step live C++26 solver by 1 timestep">&#9197; Step 1&times;</button>
+          <button id="btn-live-reset" class="icon-btn" title="Reset live solver to t = 0 s">&#8634; Reset</button>
+          <button id="btn-live-stop" class="icon-btn danger" title="Stop and close C++26 LiveSession">&#9209; Stop</button>
+          <select id="sel-live-speed" title="Live simulation speed multiplier">
+            <option value="0.25">0.25&times;</option>
+            <option value="0.5">0.5&times;</option>
+            <option value="1" selected>1&times;</option>
+            <option value="2">2&times;</option>
+            <option value="4">4&times;</option>
+          </select>
+          <span id="live-energy-badge" class="ld-badge" title="Total reactive stored energy (½CV² + ½LI²)">E: 0 J</span>
+        </div>
+        <div class="ld-group">
+          <button id="btn-live-snap" class="icon-btn" title="Save C++26 live checkpoint snapshot">&#128248; Snap</button>
+          <select id="sel-live-snaps" title="Saved live time-machine snapshots"><option value="">(no snapshots)</option></select>
+          <button id="btn-live-rewind" class="icon-btn" title="Rewind solver state to selected snapshot">&#9194; Rewind</button>
+          <button id="btn-live-restore" class="icon-btn" title="Rewind solver state AND restore circuit topology/values">&#9194; Restore Ckt</button>
+          <button id="btn-live-ghost" class="icon-btn" title="Lock/clear dashed Ghost A/B reference trace on scope">&#128123; Ghost A/B</button>
+        </div>
+        <div class="ld-group">
+          <span style="color:var(--muted);font-size:10.5px">FG:</span>
+          <select id="live-fg-src" title="Source to modulate live"></select>
+          <select id="live-fg-wave" title="Live waveform shape">
+            <option value="dc">DC</option>
+            <option value="sin">SIN</option>
+            <option value="pulse">PULSE</option>
+          </select>
+          <input id="live-fg-amp" type="range" min="0.1" max="24" step="0.1" value="5" style="width:68px" title="Amplitude / DC level" />
+          <input id="live-fg-freq" type="range" min="1" max="5" step="0.05" value="3" style="width:68px" title="Frequency (10 Hz - 100 kHz log scale)" />
+          <span id="live-fg-readout" class="ld-badge">DC 5.0</span>
+          <button id="btn-live-glitch" class="icon-btn" title="Inject a live +2V transient glitch pulse (hot-swapped)">&#9889; Glitch +2V</button>
+        </div>
+      </div>
 
       <div class="studio-grid">
         <!-- LEFT DOCK: COMPONENT SHELF & NAVIGATOR -->
@@ -506,6 +580,7 @@ public static class WorkbenchUi
             </div>
           </div>
           <div id="svg-host"></div>
+          <div id="pinned-scopes-layer"></div>
           <div id="live-hud" class="live-hud" title="Live Voltage Wire Coloring, Current Flow Particles &amp; Thermal Glow">
             <div class="live-grad-wrap">
               <span id="hud-vmin" style="color:#fca5a5">-12V</span>
@@ -514,7 +589,8 @@ public static class WorkbenchUi
             </div>
             <button id="hud-scale-mode" class="hud-pill active" title="Toggle between Logarithmic (1mV..1kV) and Auto-Linear (±Vmax) voltage wire color scale">Log</button>
             <button id="hud-toggle-flow" class="hud-pill active" title="Toggle animated 60 fps current-flow particles on wires">Flow</button>
-            <button id="hud-toggle-heat" class="hud-pill active" title="Toggle component power dissipation &amp; SOA thermal halos">Heat</button>
+            <button id="hud-toggle-heat" class="hud-pill active" title="Cycle Thermal Glow / FLIR Ironbow Cam / Off">Heat</button>
+            <button id="hud-pin-scope" class="hud-pill" title="Pin draggable mini-oscilloscopes for probed nets (or Alt+Click any wire net)">Pin Scope</button>
             <span id="hud-time-badge" class="hud-time" title="Click while scrubbed to return to DC OP">DC OP</span>
           </div>
           <div class="zoom-hud">
@@ -547,6 +623,7 @@ public static class WorkbenchUi
                   <button id="btn-schem-phase" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Toggle Bode Phase pane">Phase</button>
                   <button id="btn-schem-fft" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Compute FFT Spectrum &amp; THD%">FFT</button>
                   <button id="btn-schem-eye" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Fold transient waveform into GPU Phosphor Eye Diagram">Eye</button>
+                  <button id="btn-schem-xy" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Live XY Lissajous / Phase Portrait mode">XY Phase</button>
                   <button id="btn-schem-logic" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Show synchronized digital/mixed-signal logic strip">Logic</button>
                   <button id="btn-schem-timing" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Automated .MEAS Rise/Fall/Slew/Overshoot/Settling/Period/PropDelay">Timing</button>
                   <button id="btn-schem-pin" class="icon-btn" style="padding:2px 6px;font-size:10.5px" title="Pin current run as Golden Reference for diff overlay">Pin Ref</button>
@@ -577,6 +654,10 @@ public static class WorkbenchUi
                     <option value="9">9 sig figs</option>
                   </select>
                 </div>
+              </div>
+              <div id="schem-xy-bar" class="xy-bar" style="display:none">
+                <span>XY Phase X:</span><select id="sel-xy-x"></select>
+                <span>Y:</span><select id="sel-xy-y"></select>
               </div>
               <div class="wv-math-bar">
                 <input id="schem-math-input" placeholder="Trace math: v(in)-v(out), d(v(out)), db(v(out)), v(out)*i(v1)" />
@@ -1157,6 +1238,83 @@ n_emission=1.85</textarea>
             ]
           }
         ]
+      },
+      rlc_ring: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'rlc_ringing_tank',
+        rootSheet: {
+          sheetId: 'root', title: 'Underdamped RLC Ringing Tank', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'V1', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 0.0, pulse_v1: 0.0, pulse_v2: 5.0, pulse_td: 0.0, pulse_tr: 1e-6, pulse_tf: 1e-6, pulse_pw: 1.5e-3, pulse_per: 3e-3 } },
+            { instanceId: 'R1', deviceKindId: 'spice.resistor', x: 200, y: 100, rotationDegrees: 0, parameters: { ohms: 22.0 } },
+            { instanceId: 'L1', deviceKindId: 'spice.inductor', x: 320, y: 100, rotationDegrees: 0, parameters: { henries: 2.2e-3 } },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 420, y: 180, rotationDegrees: 90, parameters: { farads: 1e-6, ic_volts: 0.0 } }
+          ],
+          nets: [
+            { netName: 'in', connectedPins: [{ instanceId: 'V1', pinName: 'p' }, { instanceId: 'R1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'mid', connectedPins: [{ instanceId: 'R1', pinName: 'n' }, { instanceId: 'L1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'L1', pinName: 'n' }, { instanceId: 'C1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'C1', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      led_pwm: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'led_pwm_blinker',
+        rootSheet: {
+          sheetId: 'root', title: 'PWM Blinking LED + RC Filter', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'V1', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 5.0, pulse_v1: 0.0, pulse_v2: 5.0, pulse_td: 0.0, pulse_tr: 1e-6, pulse_tf: 1e-6, pulse_pw: 0.4e-3, pulse_per: 1e-3 } },
+            { instanceId: 'R1', deviceKindId: 'spice.resistor', x: 220, y: 100, rotationDegrees: 0, parameters: { ohms: 120.0 } },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 320, y: 180, rotationDegrees: 90, parameters: { farads: 2.2e-6, ic_volts: 0.0 } },
+            { instanceId: 'D1', deviceKindId: 'spice.diode', x: 420, y: 180, rotationDegrees: 90, parameters: { is_amps: 1e-18, n_emission: 2.0 }, modelName: 'LED_RED', libraryPartId: 'foundation.diode.led_red' }
+          ],
+          nets: [
+            { netName: 'in', connectedPins: [{ instanceId: 'V1', pinName: 'p' }, { instanceId: 'R1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'R1', pinName: 'n' }, { instanceId: 'C1', pinName: 'p' }, { instanceId: 'D1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'C1', pinName: 'n' }, { instanceId: 'D1', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      bridge_rect: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'bridge_rectifier_60hz',
+        rootSheet: {
+          sheetId: 'root', title: 'Full-Wave Bridge Rectifier + Ripple Filter', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'V1', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 0.0, sin_offset: 0.0, sin_amp: 12.0, sin_freq_hz: 60.0 } },
+            { instanceId: 'D1', deviceKindId: 'spice.diode', x: 220, y: 100, rotationDegrees: 0, parameters: { is_amps: 2.52e-9, n_emission: 1.752 }, modelName: 'D1N4148', libraryPartId: 'foundation.diode.1n4148' },
+            { instanceId: 'D2', deviceKindId: 'spice.diode', x: 220, y: 200, rotationDegrees: 0, parameters: { is_amps: 2.52e-9, n_emission: 1.752 }, modelName: 'D1N4148', libraryPartId: 'foundation.diode.1n4148' },
+            { instanceId: 'D3', deviceKindId: 'spice.diode', x: 220, y: 280, rotationDegrees: 0, parameters: { is_amps: 2.52e-9, n_emission: 1.752 }, modelName: 'D1N4148', libraryPartId: 'foundation.diode.1n4148' },
+            { instanceId: 'D4', deviceKindId: 'spice.diode', x: 340, y: 280, rotationDegrees: 0, parameters: { is_amps: 2.52e-9, n_emission: 1.752 }, modelName: 'D1N4148', libraryPartId: 'foundation.diode.1n4148' },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 400, y: 180, rotationDegrees: 90, parameters: { farads: 47e-6, ic_volts: 0.0 } },
+            { instanceId: 'Rload', deviceKindId: 'spice.resistor', x: 500, y: 180, rotationDegrees: 90, parameters: { ohms: 470.0 } }
+          ],
+          nets: [
+            { netName: 'ac_p', connectedPins: [{ instanceId: 'V1', pinName: 'p' }, { instanceId: 'D1', pinName: 'p' }, { instanceId: 'D3', pinName: 'n' }], isGlobalGround: false },
+            { netName: 'ac_n', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'D2', pinName: 'p' }, { instanceId: 'D4', pinName: 'n' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'D1', pinName: 'n' }, { instanceId: 'D2', pinName: 'n' }, { instanceId: 'C1', pinName: 'p' }, { instanceId: 'Rload', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'D3', pinName: 'p' }, { instanceId: 'D4', pinName: 'p' }, { instanceId: 'C1', pinName: 'n' }, { instanceId: 'Rload', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      sallen_key: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'sallen_key_lpf',
+        rootSheet: {
+          sheetId: 'root', title: 'Sallen-Key 2nd-Order Active LPF', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'Vin', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 0.0, ac_mag: 1.0, sin_offset: 0.0, sin_amp: 2.0, sin_freq_hz: 1000.0 } },
+            { instanceId: 'R1', deviceKindId: 'spice.resistor', x: 180, y: 100, rotationDegrees: 0, parameters: { ohms: 1600.0 } },
+            { instanceId: 'R2', deviceKindId: 'spice.resistor', x: 300, y: 100, rotationDegrees: 0, parameters: { ohms: 1600.0 } },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 240, y: 200, rotationDegrees: 0, parameters: { farads: 100e-9 } },
+            { instanceId: 'C2', deviceKindId: 'spice.capacitor', x: 360, y: 200, rotationDegrees: 90, parameters: { farads: 100e-9 } },
+            { instanceId: 'X1', deviceKindId: 'spice.subckt', x: 460, y: 140, rotationDegrees: 0, parameters: {}, modelName: 'IDEAL_OPAMP', libraryPartId: 'foundation.subckt.ideal_opamp' }
+          ],
+          nets: [
+            { netName: 'in', connectedPins: [{ instanceId: 'Vin', pinName: 'p' }, { instanceId: 'R1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'n1', connectedPins: [{ instanceId: 'R1', pinName: 'n' }, { instanceId: 'R2', pinName: 'p' }, { instanceId: 'C1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'n2', connectedPins: [{ instanceId: 'R2', pinName: 'n' }, { instanceId: 'C2', pinName: 'p' }, { instanceId: 'X1', pinName: 'inp' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'X1', pinName: 'out' }, { instanceId: 'X1', pinName: 'inn' }, { instanceId: 'C1', pinName: 'n' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'Vin', pinName: 'n' }, { instanceId: 'C2', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
       }
     };
 
@@ -2126,7 +2284,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       });
       window.addEventListener('pointerup', () => { if (panning) { panning = false; svg.style.cursor = 'default'; } });
 
-      // Net click -> toggle waveform cross-probe (Shift+Click -> differential probe v(a)-v(b))
+      // Net click -> toggle waveform cross-probe (Shift+Click -> differential probe v(a)-v(b), Alt+Click -> pin mini-scope)
       svg.querySelectorAll('.spice-net').forEach(el => {
         const sig = el.getAttribute('data-signal');
         if (!sig) return;
@@ -2134,6 +2292,11 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         el.addEventListener('click', (e) => {
           if (editMode !== 'move') return;
           e.stopPropagation();
+          if (e.altKey) {
+            const netName = el.getAttribute('data-effective-net') || el.getAttribute('data-net') || sig.replace(/^v\((.*)\)$/i, '$1');
+            if (typeof spawnOrTogglePinnedScope === 'function') spawnOrTogglePinnedScope(netName, false);
+            return;
+          }
           if (e.shiftKey && schemWaveViewer && schemProbed.size > 0) {
             const refSig = [...schemProbed].find(s => s !== sig);
             if (refSig) {
@@ -2167,7 +2330,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         });
       });
 
-      // Component drag with snap grid + cyan alignment guides + live emerald auto-connect halo
+      // Component drag with snap grid + cyan alignment guides + live emerald auto-connect halo (Shift+Click -> cycle Bypass)
       svg.querySelectorAll('.spice-component').forEach(compEl => {
         const instId = compEl.getAttribute('data-instance');
         if (instId === selectedInstance) compEl.classList.add('selected');
@@ -2177,6 +2340,12 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
 
         compEl.addEventListener('pointerdown', (e) => {
           if (editMode !== 'move' || e.target.classList.contains('spice-pin')) return;
+          if (e.shiftKey) {
+            e.stopPropagation();
+            selectedInstance = instId;
+            if (typeof cycleBypassSelected === 'function') cycleBypassSelected();
+            return;
+          }
           const comp = activeSheet().components.find(c => c.instanceId === instId);
           if (!comp) return;
           selectedInstance = instId;
@@ -4129,6 +4298,20 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       const schemMode = document.getElementById('schem-analysis').value;
       const isAc = schemMode === 'ac' || schemMode === 'pz' || schemMode === 'stb';
       const isLogFreq = isAc || schemMode === 'noise';
+      if (typeof liveCtrl !== 'undefined' && liveCtrl.xyMode && !lastSchemResult.is_complex) {
+        const vKeys = keys.filter((k) => k.toLowerCase().startsWith('v('));
+        const xyKeys = vKeys.length >= 2 ? vKeys : keys;
+        if (xyKeys.length >= 2) {
+          populateXySelectors(xyKeys);
+          const canvas = document.getElementById('schem-canvas');
+          if (canvas) {
+            const xk = liveCtrl.xyX || xyKeys[0];
+            const yk = liveCtrl.xyY || xyKeys[1];
+            drawXyPhasePortrait(canvas, series[xk] || [], series[yk] || [], xk, yk, null, null);
+          }
+          return;
+        }
+      }
       if (schemWaveViewer.dataset !== lastSchemResult) {
         schemWaveViewer.setDataset(lastSchemResult, {
           logX: isLogFreq,
@@ -5040,6 +5223,7 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
 
     // ---- CONTROLS WIRING ----
     document.getElementById('schem-preset').addEventListener('change', e => {
+      if (typeof stopLiveSessionCleanly === 'function') stopLiveSessionCleanly();
       pushUndo();
       currentSchem = structuredClone(SCHEM_PRESETS[e.target.value]);
       activeSheetId = currentSchem.rootSheet?.sheetId || 'root';
@@ -5047,10 +5231,11 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       zoomState = { scale: 1.0, vb: null, baseVb: null };
       if (e.target.value === 'bsim4_inv' || e.target.value === 'bjt_amp' || e.target.value === 'opamp_buf') {
         document.getElementById('schem-analysis').value = 'op';
-      } else if (e.target.value === 'multisheet_rc') {
+      } else if (e.target.value === 'multisheet_rc' || e.target.value === 'rlc_ring' || e.target.value === 'led_pwm' || e.target.value === 'bridge_rect' || e.target.value === 'sallen_key') {
         document.getElementById('schem-analysis').value = 'tran';
       }
       refreshAllSchematicViews();
+      if (typeof syncLiveFgSources === 'function') syncLiveFgSources();
       runSchematicSim();
     });
     document.getElementById('schem-analysis').addEventListener('change', runSchematicSim);
@@ -5224,13 +5409,17 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       running: false,
       timer: null,
       dtS: 1e-5,
+      speedMult: 1,
       scaleMode: 'log', // 'log' (1mV..1kV) | 'linear' (auto ±Vmax)
       showFlow: true,
       showHeat: true,
+      heatMode: 'glow', // 'glow' | 'flir' | 'off'
       maxAbsV: 12.0,
+      peakEnergyJ: 1e-12,
       lastSignals: {},
       lastNetCurrents: {},
       lastPowerSoa: null,
+      lastTelemetry: null,
       staticSignals: {},
       staticNetCurrents: {},
       staticPowerSoa: null,
@@ -5238,6 +5427,14 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       flowEntries: [],
       flowRaf: null,
       flowLastTs: 0,
+      ghostAxis: null,
+      ghostSeries: null,
+      ghostOn: false,
+      pinnedScopes: new Map(),
+      xyMode: false,
+      xyX: '',
+      xyY: '',
+      snapshots: [],
       notes: []
     };
 
@@ -5339,7 +5536,7 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       return 0;
     }
 
-    function applyLiveLookOverlay(latestSignals, powerSoa, netCurrents, timeLabel, isScrub) {
+    function applyLiveLookOverlay(latestSignals, powerSoa, netCurrents, timeLabel, isScrub, telemetry) {
       const svg = getSchematicSvg();
       const liveLook = document.getElementById('chk-live-look')?.checked ?? true;
       if (latestSignals) liveCtrl.lastSignals = latestSignals;
@@ -5432,15 +5629,30 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
         }
       });
 
-      // 3. Update component branch current pills, thermal halos & SOA overstress pulse
+      // 3. Update component branch current pills, thermal halos, FLIR cam, LED photonic glow & reactive energy gauges
       const compMap = new Map();
       if (ps && Array.isArray(ps.components)) {
         ps.components.forEach((c) => compMap.set((c.id || '').toLowerCase(), c));
       }
+      const tel = telemetry !== undefined ? telemetry : liveCtrl.lastTelemetry;
+      if (telemetry !== undefined) liveCtrl.lastTelemetry = telemetry;
+      const telMap = new Map();
+      if (tel && tel.components) {
+        Object.entries(tel.components).forEach(([k, v]) => telMap.set(k.toLowerCase(), v));
+      }
+      const totalE = Number(tel?.total_stored_energy_j || 0);
+      if (Number.isFinite(totalE) && totalE > (liveCtrl.peakEnergyJ || 1e-12)) liveCtrl.peakEnergyJ = totalE;
+      const energyBadge = document.getElementById('live-energy-badge');
+      if (energyBadge) energyBadge.textContent = `E: ${fmtSiAxis(totalE, 'J')}`;
+
+      const stage = document.getElementById('schem-stage');
+      if (stage) stage.classList.toggle('flir-mode', liveLook && liveCtrl.heatMode === 'flir');
+
       svg.querySelectorAll('g.spice-component').forEach((g) => {
         const inst = g.getAttribute('data-instance') || '';
         const key = inst.toLowerCase();
         const rec = compMap.get(key);
+        const tRec = telMap.get(key);
         let curA = rec?.currentA;
         if (!Number.isFinite(curA)) {
           const ik = Object.keys(sigs).find((k) => k.toLowerCase() === `i(${key})`);
@@ -5454,19 +5666,68 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
             iPill.textContent = `${arrow} ${fmtSiAxis(Math.abs(curA), 'A')}`;
           }
         }
-        const pW = rec?.powerW;
+        const pW = rec?.powerW ?? tRec?.power_w;
         if (Number.isFinite(pW)) g.setAttribute('data-power', String(pW));
-        const over = !!(rec && rec.overstressed);
+        const over = !!(rec?.overstressed || tRec?.overstressed);
         if (over) g.setAttribute('data-overstressed', 'true'); else g.removeAttribute('data-overstressed');
 
+        // Thermal halo / FLIR Ironbow camera
+        const showThermal = liveLook && liveCtrl.heatMode !== 'off';
+        const isFlir = liveLook && liveCtrl.heatMode === 'flir';
         const halo = g.querySelector('.spice-thermal-halo');
-        if (halo) halo.style.display = (liveLook && liveCtrl.showHeat) ? '' : 'none';
-        if (liveLook && liveCtrl.showHeat && (over || (Number.isFinite(pW) && Math.abs(pW) > 1e-2))) {
+        if (halo) halo.style.display = showThermal ? '' : 'none';
+        const tBadge = g.querySelector('.spice-thermal-badge');
+        const tempC = Number.isFinite(tRec?.temp_c) ? tRec.temp_c : (25 + Math.abs(pW || 0) * 65);
+        if (tBadge) {
+          if (isFlir) {
+            tBadge.setAttribute('opacity', '1');
+            const tbTxt = tBadge.querySelector('text');
+            const tbRect = tBadge.querySelector('rect');
+            const ic = ironbowColor(Math.min(1, (tempC - 25) / 100));
+            if (tbTxt) tbTxt.textContent = `${Math.round(tempC)}°C`;
+            if (tbRect) tbRect.setAttribute('stroke', ic);
+          } else {
+            tBadge.setAttribute('opacity', '0');
+          }
+        }
+        if (isFlir) {
+          const ic = ironbowColor(Math.min(1, Math.max(0, (tempC - 25) / 90)));
+          const blurPx = Math.min(11, 4 + Math.max(0, (tempC - 25) / 12));
+          g.style.filter = `drop-shadow(0 0 ${blurPx.toFixed(1)}px ${ic})`;
+        } else if (showThermal && (over || (Number.isFinite(pW) && Math.abs(pW) > 1e-2))) {
           const glowCol = over ? '#ef4444' : (Math.abs(pW) > 0.25 ? '#f97316' : '#f59e0b');
           const blurPx = over ? 9 : Math.min(8, 3 + Math.log10(Math.max(1e-2, Math.abs(pW)) * 100));
           g.style.filter = `drop-shadow(0 0 ${blurPx.toFixed(1)}px ${glowCol})`;
         } else {
           g.style.filter = '';
+        }
+
+        // Photonic LED emission halo
+        const ledGlow = g.querySelector('.spice-led-glow');
+        if (ledGlow) {
+          let lum = Number(tRec?.led_luminance);
+          if (!Number.isFinite(lum) || lum === 0) {
+            lum = (Number.isFinite(curA) && curA > 1e-4) ? Math.min(1, Math.max(0.08, Math.pow(curA / 0.02, 0.55))) : 0;
+          }
+          ledGlow.setAttribute('r', (18 + 16 * lum).toFixed(1));
+          ledGlow.setAttribute('opacity', (liveLook ? 0.62 * lum : 0).toFixed(2));
+        }
+
+        // Reactive energy gauge bar (1/2 C*V^2 or 1/2 L*I^2)
+        const eBg = g.querySelector('.spice-energy-bg');
+        const eFill = g.querySelector('.spice-energy-fill');
+        if (eBg && eFill) {
+          const showE = liveLook && (liveCtrl.running || isFlir || totalE > 0);
+          const eVal = Number(tRec?.energy_j || 0);
+          if (showE && Number.isFinite(eVal)) {
+            const norm = eVal > 1e-14 ? Math.max(0, Math.min(1, Math.sqrt(eVal / Math.max(1e-12, liveCtrl.peakEnergyJ)))) : 0;
+            eBg.setAttribute('opacity', '0.88');
+            eFill.setAttribute('opacity', norm > 0.01 ? '0.95' : '0');
+            eFill.setAttribute('width', (44 * norm).toFixed(1));
+          } else {
+            eBg.setAttribute('opacity', '0');
+            eFill.setAttribute('opacity', '0');
+          }
         }
       });
 
@@ -5493,13 +5754,15 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       liveCtrl.staticSignals = sigs;
       liveCtrl.staticNetCurrents = data.net_currents || {};
       liveCtrl.staticPowerSoa = data.power_soa || null;
+      liveCtrl.lastTelemetry = data.live_telemetry || null;
       liveCtrl.scrubbedTimeS = null;
       if (data.power_soa) {
         liveCtrl.lastPowerSoa = data.power_soa;
         const bar = document.getElementById('power-flow-banner');
         if (bar && bar.style.display === 'flex') renderPowerFlowBanner(data.power_soa);
       }
-      applyLiveLookOverlay(sigs, data.power_soa || null, data.net_currents || {}, 'DC OP', false);
+      applyLiveLookOverlay(sigs, data.power_soa || null, data.net_currents || {}, 'DC OP', false, data.live_telemetry || null);
+      if (data.series && !data.is_complex) updatePinnedScopes(sigs, data.series);
     }
 
     // Waveform Cursor A / Hover -> Real-time Schematic Time-Scrubbing
@@ -5514,7 +5777,6 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       }
       const ds = viewer?.dataset;
       if (!ds || ds.is_complex || !Array.isArray(ds.axis) || ds.axis.length < 2 || !ds.series) return;
-      // Binary search for nearest sample index in transient / DC sweep axis
       const ax = ds.axis;
       let lo = 0, hi = ax.length - 1;
       while (lo < hi) {
@@ -5531,7 +5793,6 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
           if (m) branchI[m[1].toLowerCase()] = arr[idx];
         }
       });
-      // Re-estimate per-net flow direction from transient voltage drops across resistors/branches
       const snapNetCur = { ...liveCtrl.staticNetCurrents };
       if (Object.keys(branchI).length > 0 && currentSchem?.rootSheet?.nets) {
         const sheet = activeSheet();
@@ -5568,8 +5829,10 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       applyLiveLookOverlay(liveCtrl.lastSignals, liveCtrl.lastPowerSoa, liveCtrl.lastNetCurrents);
     });
     document.getElementById('hud-toggle-heat')?.addEventListener('click', (e) => {
-      liveCtrl.showHeat = !liveCtrl.showHeat;
-      e.currentTarget.classList.toggle('active', liveCtrl.showHeat);
+      liveCtrl.heatMode = liveCtrl.heatMode === 'glow' ? 'flir' : (liveCtrl.heatMode === 'flir' ? 'off' : 'glow');
+      liveCtrl.showHeat = liveCtrl.heatMode !== 'off';
+      e.currentTarget.classList.toggle('active', liveCtrl.heatMode !== 'off');
+      e.currentTarget.textContent = liveCtrl.heatMode === 'flir' ? 'FLIR Cam' : (liveCtrl.heatMode === 'glow' ? 'Heat' : 'Heat: Off');
       applyLiveLookOverlay(liveCtrl.lastSignals, liveCtrl.lastPowerSoa, liveCtrl.lastNetCurrents);
     });
     document.getElementById('hud-time-badge')?.addEventListener('click', () => {
@@ -5578,6 +5841,193 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
         applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
       }
     });
+
+    function ironbowColor(u) {
+      const t = Math.max(0, Math.min(1, u));
+      if (t < 0.25) return lerpRgbHex([30, 27, 75], [154, 52, 18], t / 0.25);
+      if (t < 0.55) return lerpRgbHex([154, 52, 18], [249, 115, 22], (t - 0.25) / 0.30);
+      if (t < 0.82) return lerpRgbHex([249, 115, 22], [250, 204, 21], (t - 0.55) / 0.27);
+      return lerpRgbHex([250, 204, 21], [254, 249, 195], (t - 0.82) / 0.18);
+    }
+
+    function populateXySelectors(keys) {
+      const xSel = document.getElementById('sel-xy-x');
+      const ySel = document.getElementById('sel-xy-y');
+      if (!xSel || !ySel || !Array.isArray(keys) || keys.length === 0) return;
+      const curOpts = Array.from(xSel.options).map((o) => o.value).join('|');
+      const nextOpts = keys.join('|');
+      if (curOpts !== nextOpts) {
+        xSel.innerHTML = ''; ySel.innerHTML = '';
+        keys.forEach((k) => {
+          const ox = document.createElement('option'); ox.value = k; ox.textContent = k; xSel.appendChild(ox);
+          const oy = document.createElement('option'); oy.value = k; oy.textContent = k; ySel.appendChild(oy);
+        });
+        if (!liveCtrl.xyX || !keys.includes(liveCtrl.xyX)) liveCtrl.xyX = keys[0];
+        if (!liveCtrl.xyY || !keys.includes(liveCtrl.xyY)) liveCtrl.xyY = keys[Math.min(1, keys.length - 1)];
+      }
+      xSel.value = liveCtrl.xyX;
+      ySel.value = liveCtrl.xyY;
+    }
+
+    function drawXyPhasePortrait(canvas, xArr, yArr, xLabel, yLabel, ghostX, ghostY) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.clientWidth || 380;
+      const H = canvas.clientHeight || 220;
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+        canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, W, H);
+      const pad = 34;
+      const pw = Math.max(20, W - 2 * pad), ph = Math.max(20, H - 2 * pad);
+      const n = Math.min(xArr?.length || 0, yArr?.length || 0);
+      if (n < 2) {
+        ctx.fillStyle = '#64748b'; ctx.font = '11px monospace'; ctx.fillText('Need >= 2 samples for XY phase portrait', pad, H / 2);
+        ctx.restore(); return;
+      }
+      let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+      for (let i = 0; i < n; i++) {
+        if (Number.isFinite(xArr[i])) { xmin = Math.min(xmin, xArr[i]); xmax = Math.max(xmax, xArr[i]); }
+        if (Number.isFinite(yArr[i])) { ymin = Math.min(ymin, yArr[i]); ymax = Math.max(ymax, yArr[i]); }
+      }
+      if (xmin === xmax) { xmin -= 1; xmax += 1; }
+      if (ymin === ymax) { ymin -= 1; ymax += 1; }
+      const mx = (xmax - xmin) * 0.08, my = (ymax - ymin) * 0.08;
+      xmin -= mx; xmax += mx; ymin -= my; ymax += my;
+      const mapX = (v) => pad + ((v - xmin) / (xmax - xmin)) * pw;
+      const mapY = (v) => H - pad - ((v - ymin) / (ymax - ymin)) * ph;
+
+      // Grid & zero axes
+      ctx.strokeStyle = 'rgba(51,65,85,0.45)'; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const gx = pad + (pw * g) / 4, gy = pad + (ph * g) / 4;
+        ctx.beginPath(); ctx.moveTo(gx, pad); ctx.lineTo(gx, H - pad); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pad, gy); ctx.lineTo(W - pad, gy); ctx.stroke();
+      }
+      if (xmin < 0 && xmax > 0) { ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.beginPath(); ctx.moveTo(mapX(0), pad); ctx.lineTo(mapX(0), H - pad); ctx.stroke(); }
+      if (ymin < 0 && ymax > 0) { ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.beginPath(); ctx.moveTo(pad, mapY(0)); ctx.lineTo(W - pad, mapY(0)); ctx.stroke(); }
+
+      // Optional dashed ghost portrait
+      if (Array.isArray(ghostX) && Array.isArray(ghostY) && Math.min(ghostX.length, ghostY.length) > 1) {
+        ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(248,250,252,0.28)'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i < Math.min(ghostX.length, ghostY.length); i++) {
+          const px = mapX(ghostX[i]), py = mapY(ghostY[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+
+      // Fading phosphor trail
+      for (let i = 1; i < n; i++) {
+        const age = i / (n - 1);
+        ctx.strokeStyle = age > 0.85
+          ? `rgba(224,242,254,${(0.55 + 0.45 * age).toFixed(2)})`
+          : `rgba(56,189,248,${(0.12 + 0.72 * age).toFixed(2)})`;
+        ctx.lineWidth = 1.1 + 1.4 * age;
+        ctx.beginPath();
+        ctx.moveTo(mapX(xArr[i - 1]), mapY(yArr[i - 1]));
+        ctx.lineTo(mapX(xArr[i]), mapY(yArr[i]));
+        ctx.stroke();
+      }
+      // Glowing live head dot
+      const hx = mapX(xArr[n - 1]), hy = mapY(yArr[n - 1]);
+      ctx.fillStyle = 'rgba(56,189,248,0.35)'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+      ctx.fillText(`X: ${xLabel} (${fmtSiAxis(xArr[n - 1], 'V')})`, pad, H - 10);
+      ctx.fillText(`Y: ${yLabel} (${fmtSiAxis(yArr[n - 1], 'V')})`, pad, 16);
+      ctx.restore();
+    }
+
+    function drawGhostOverlay(canvas, axis, seriesMap, sigKeys, ghostAxis, ghostSeries) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx || !axis?.length || !ghostAxis?.length) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.clientWidth || 380, H = canvas.clientHeight || 220;
+      const pad = 42, pw = Math.max(20, W - pad - 18), ph = Math.max(20, H - 46);
+      let ymin = Infinity, ymax = -Infinity;
+      sigKeys.forEach((k) => (seriesMap[k] || []).forEach((v) => { if (Number.isFinite(v)) { ymin = Math.min(ymin, v); ymax = Math.max(ymax, v); } }));
+      if (!Number.isFinite(ymin) || ymin === ymax) return;
+      const gLen = ghostAxis.length;
+      const xMin = ghostAxis[0], xMax = ghostAxis[gLen - 1] || (xMin + 1);
+      ctx.save(); ctx.scale(dpr, dpr); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.3;
+      sigKeys.forEach((k, idx) => {
+        const arr = ghostSeries[k];
+        if (!Array.isArray(arr) || arr.length < 2) return;
+        ctx.strokeStyle = idx === 0 ? 'rgba(250,204,21,0.55)' : 'rgba(226,232,240,0.38)';
+        ctx.beginPath();
+        for (let i = 0; i < Math.min(gLen, arr.length); i++) {
+          const px = pad + ((ghostAxis[i] - xMin) / Math.max(1e-30, xMax - xMin)) * pw;
+          const py = 18 + (1 - (arr[i] - ymin) / Math.max(1e-30, ymax - ymin)) * ph;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function spawnOrTogglePinnedScope(netName, forceOpen) {
+      const layer = document.getElementById('pinned-scopes-layer');
+      if (!layer || !netName) return;
+      const key = netName.toLowerCase();
+      if (liveCtrl.pinnedScopes.has(key)) {
+        if (!forceOpen) {
+          liveCtrl.pinnedScopes.get(key).el.remove();
+          liveCtrl.pinnedScopes.delete(key);
+        }
+        return;
+      }
+      const card = document.createElement('div');
+      card.className = 'pinned-scope';
+      const idx = liveCtrl.pinnedScopes.size;
+      card.style.left = `${16 + (idx % 3) * 165}px`;
+      card.style.top = `${48 + Math.floor(idx / 3) * 86}px`;
+      card.innerHTML = `<div class="ps-head"><span>v(${netName})</span><button class="ps-close" title="Unpin">&times;</button></div><div class="ps-val">--</div><svg viewBox="0 0 144 34" width="144" height="34"><polyline class="ps-line" fill="none" stroke="#38bdf8" stroke-width="1.6" points="" /></svg><div class="ps-pp">Vpp --</div>`;
+      card.querySelector('.ps-close').addEventListener('click', () => { card.remove(); liveCtrl.pinnedScopes.delete(key); });
+      let drag = false, dx = 0, dy = 0;
+      card.querySelector('.ps-head').addEventListener('pointerdown', (e) => {
+        if (e.target.classList.contains('ps-close')) return;
+        drag = true; dx = e.clientX - card.offsetLeft; dy = e.clientY - card.offsetTop;
+        card.setPointerCapture?.(e.pointerId);
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        card.style.left = Math.max(4, e.clientX - dx) + 'px';
+        card.style.top = Math.max(36, e.clientY - dy) + 'px';
+      });
+      card.addEventListener('pointerup', () => { drag = false; });
+      layer.appendChild(card);
+      liveCtrl.pinnedScopes.set(key, { netName, el: card });
+      updatePinnedScopes(liveCtrl.lastSignals, liveCtrl.rollSeries || lastSchemResult?.series || {});
+    }
+
+    function updatePinnedScopes(sigs, seriesMap) {
+      if (!liveCtrl.pinnedScopes || liveCtrl.pinnedScopes.size === 0) return;
+      liveCtrl.pinnedScopes.forEach(({ netName, el }, key) => {
+        const v = lookupNetVoltage(sigs || {}, netName, netName);
+        const col = Number.isFinite(v) ? voltageToLiveColor(v, liveCtrl.maxAbsV) : '#38bdf8';
+        const valEl = el.querySelector('.ps-val');
+        if (valEl) { valEl.textContent = Number.isFinite(v) ? fmtSiAxis(v, 'V') : '--'; valEl.style.color = col; }
+        const sKey = Object.keys(seriesMap || {}).find((k) => k.toLowerCase() === `v(${key})`);
+        const arr = sKey ? seriesMap[sKey] : null;
+        if (Array.isArray(arr) && arr.length > 1) {
+          const tail = arr.slice(-90);
+          let mn = Infinity, mx = -Infinity;
+          for (let i = 0; i < tail.length; i++) { mn = Math.min(mn, tail[i]); mx = Math.max(mx, tail[i]); }
+          const span = Math.max(1e-6, mx - mn);
+          const pts = tail.map((y, i) => `${((i / (tail.length - 1)) * 144).toFixed(1)},${(31 - ((y - mn) / span) * 28).toFixed(1)}`).join(' ');
+          const pl = el.querySelector('.ps-line');
+          if (pl) { pl.setAttribute('points', pts); pl.setAttribute('stroke', col); }
+          const ppEl = el.querySelector('.ps-pp');
+          if (ppEl) ppEl.textContent = `Vpp ${fmtSiAxis(mx - mn, 'V')}`;
+        }
+      });
+    }
 
     function updateNotesChip(notes) {
       liveCtrl.notes = (notes || []).filter(Boolean);
@@ -5613,66 +6063,207 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       }
     }
 
+    function syncLiveFgSources() {
+      const sel = document.getElementById('live-fg-src');
+      if (!sel) return;
+      const sheet = activeSheet();
+      const sources = (sheet?.components || []).filter((c) => c.deviceKindId === 'spice.vsrc' || c.deviceKindId === 'spice.isrc');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      sources.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s.instanceId;
+        opt.textContent = s.instanceId;
+        sel.appendChild(opt);
+      });
+      if (sources.some((s) => s.instanceId === prev)) sel.value = prev;
+      loadLiveFgFromSource();
+    }
+
+    function loadLiveFgFromSource() {
+      const sel = document.getElementById('live-fg-src');
+      const waveEl = document.getElementById('live-fg-wave');
+      const ampEl = document.getElementById('live-fg-amp');
+      const freqEl = document.getElementById('live-fg-freq');
+      const readEl = document.getElementById('live-fg-readout');
+      if (!sel || !waveEl || !ampEl || !freqEl) return;
+      const comp = activeSheet()?.components?.find((c) => c.instanceId === sel.value);
+      if (!comp) return;
+      const p = comp.parameters || {};
+      let wave = 'dc';
+      let amp = p.dc_volts ?? p.dc_amps ?? 5.0;
+      let freq = 1000.0;
+      if (p.sin_freq_hz > 0) { wave = 'sin'; amp = p.sin_amp ?? 1.0; freq = p.sin_freq_hz; }
+      else if (p.pulse_v2 !== undefined) { wave = 'pulse'; amp = p.pulse_v2; freq = p.pulse_per > 0 ? (1.0 / p.pulse_per) : 1000.0; }
+      waveEl.value = wave;
+      ampEl.value = String(Math.max(0.1, Math.min(24, Math.abs(amp) || 5.0)));
+      freqEl.value = String(Math.max(1, Math.min(5, Math.log10(Math.max(10, freq)))));
+      if (readEl) readEl.textContent = `${wave.toUpperCase()} ${Number(ampEl.value).toFixed(1)} · ${fmtSiAxis(Math.pow(10, Number(freqEl.value)), 'Hz')}`;
+    }
+
+    function applyLiveFgToSource() {
+      const sel = document.getElementById('live-fg-src');
+      const waveEl = document.getElementById('live-fg-wave');
+      const ampEl = document.getElementById('live-fg-amp');
+      const freqEl = document.getElementById('live-fg-freq');
+      const readEl = document.getElementById('live-fg-readout');
+      if (!sel || !waveEl || !ampEl || !freqEl) return;
+      const comp = activeSheet()?.components?.find((c) => c.instanceId === sel.value);
+      if (!comp) return;
+      const p = comp.parameters = comp.parameters || {};
+      const isV = comp.deviceKindId === 'spice.vsrc';
+      const wave = waveEl.value;
+      const amp = Number(ampEl.value);
+      const freq = Math.pow(10, Number(freqEl.value));
+      const per = 1.0 / Math.max(1.0, freq);
+      if (wave === 'dc') {
+        delete p.sin_freq_hz; delete p.sin_amp; delete p.sin_offset;
+        delete p.pulse_v1; delete p.pulse_v2; delete p.pulse_per; delete p.pulse_pw; delete p.pulse_tr; delete p.pulse_tf; delete p.pulse_td;
+        if (isV) p.dc_volts = amp; else p.dc_amps = amp;
+      } else if (wave === 'sin') {
+        delete p.pulse_v1; delete p.pulse_v2; delete p.pulse_per; delete p.pulse_pw; delete p.pulse_tr; delete p.pulse_tf; delete p.pulse_td;
+        p.sin_offset = 0; p.sin_amp = amp; p.sin_freq_hz = freq;
+        if (isV) p.dc_volts = 0; else p.dc_amps = 0;
+      } else {
+        delete p.sin_freq_hz; delete p.sin_amp; delete p.sin_offset;
+        p.pulse_v1 = 0; p.pulse_v2 = amp; p.pulse_td = 0;
+        p.pulse_tr = Math.max(1e-9, per * 0.005); p.pulse_tf = Math.max(1e-9, per * 0.005);
+        p.pulse_pw = per * 0.5; p.pulse_per = per;
+      }
+      if (readEl) readEl.textContent = `${wave.toUpperCase()} ${amp.toFixed(1)} · ${fmtSiAxis(freq, 'Hz')}`;
+      if (liveCtrl.running) {
+        hotSwapLiveIfRunning();
+      } else {
+        refreshAllSchematicViews();
+      }
+    }
+
+    function refreshSnapDropdown() {
+      const sel = document.getElementById('sel-live-snaps');
+      if (!sel) return;
+      sel.innerHTML = '';
+      if (liveCtrl.snapshots.length === 0) {
+        const o = document.createElement('option'); o.value = ''; o.textContent = '(no snapshots)'; sel.appendChild(o); return;
+      }
+      liveCtrl.snapshots.forEach((s) => {
+        const o = document.createElement('option');
+        o.value = s.snapshot_id;
+        o.textContent = `${s.label} (${fmtSiAxis(s.time_s, 's')})`;
+        sel.appendChild(o);
+      });
+      sel.value = liveCtrl.snapshots[liveCtrl.snapshots.length - 1].snapshot_id;
+    }
+
+    function renderLiveCanvasFrame() {
+      const canvas = document.getElementById('schem-canvas');
+      if (!canvas) return;
+      const sigKeys = Object.keys(liveCtrl.rollSeries || {}).filter((k) => k.toLowerCase().startsWith('v(')).slice(0, 4);
+      if (sigKeys.length === 0 || (liveCtrl.rollAxis || []).length < 2) return;
+      if (liveCtrl.xyMode) {
+        populateXySelectors(sigKeys);
+        const xKey = liveCtrl.xyX || sigKeys[0];
+        const yKey = liveCtrl.xyY || sigKeys[Math.min(1, sigKeys.length - 1)];
+        const gx = (liveCtrl.ghostOn && liveCtrl.ghostSeries) ? liveCtrl.ghostSeries[xKey] : null;
+        const gy = (liveCtrl.ghostOn && liveCtrl.ghostSeries) ? liveCtrl.ghostSeries[yKey] : null;
+        drawXyPhasePortrait(canvas, liveCtrl.rollSeries[xKey] || [], liveCtrl.rollSeries[yKey] || [], xKey, yKey, gx, gy);
+      } else if (typeof drawPlot === 'function') {
+        drawPlot(canvas, liveCtrl.rollAxis, liveCtrl.rollSeries, sigKeys, false, false, false, null);
+        if (liveCtrl.ghostOn && liveCtrl.ghostAxis && liveCtrl.ghostSeries) {
+          drawGhostOverlay(canvas, liveCtrl.rollAxis, liveCtrl.rollSeries, sigKeys, liveCtrl.ghostAxis, liveCtrl.ghostSeries);
+        }
+      }
+    }
+
+    async function performLiveStep(stepCountOverride) {
+      if (!liveCtrl.sessionId) return;
+      const steps = stepCountOverride ?? Math.max(1, Math.round(8 * (liveCtrl.speedMult || 1)));
+      try {
+        const sr = await fetch('/api/live/step', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: liveCtrl.sessionId, dtS: liveCtrl.dtS, steps, document: currentSchem })
+        });
+        const stepData = await sr.json();
+        if (sr.ok) {
+          const tLbl = Number.isFinite(stepData.current_time_s) ? `LIVE ${fmtSiAxis(stepData.current_time_s, 's')}` : 'LIVE';
+          applyLiveLookOverlay(stepData.latest_signals, stepData.power_soa, stepData.net_currents, tLbl, false, stepData.live_telemetry);
+          if (stepData.power_soa) renderPowerFlowBanner(stepData.power_soa);
+          if (Array.isArray(stepData.axis) && stepData.series) {
+            liveCtrl.rollAxis.push(...stepData.axis);
+            const trim = Math.max(0, liveCtrl.rollAxis.length - 260);
+            if (trim > 0) liveCtrl.rollAxis.splice(0, trim);
+            const sigKeys = Object.keys(stepData.series).filter((k) => k.toLowerCase().startsWith('v(')).slice(0, 6);
+            sigKeys.forEach((k) => {
+              if (!liveCtrl.rollSeries[k]) liveCtrl.rollSeries[k] = [];
+              liveCtrl.rollSeries[k].push(...stepData.series[k]);
+              if (liveCtrl.rollSeries[k].length > 260) liveCtrl.rollSeries[k].splice(0, liveCtrl.rollSeries[k].length - 260);
+            });
+            renderLiveCanvasFrame();
+            updatePinnedScopes(stepData.latest_signals, liveCtrl.rollSeries);
+          }
+        }
+      } catch {}
+    }
+
+    function stopLiveSessionCleanly() {
+      liveCtrl.running = false;
+      if (liveCtrl.timer) { clearInterval(liveCtrl.timer); liveCtrl.timer = null; }
+      if (liveCtrl.sessionId) {
+        const sid = liveCtrl.sessionId;
+        liveCtrl.sessionId = null;
+        fetch('/api/live/stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid })
+        }).catch(() => {});
+      }
+      liveCtrl.snapshots = [];
+      refreshSnapDropdown();
+      const deckBar = document.getElementById('live-deck-bar');
+      if (deckBar) deckBar.style.display = 'none';
+      const btn = document.getElementById('btn-live-run');
+      if (btn) btn.textContent = '\u26A1 Live Run';
+      applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
+    }
+
     async function toggleLiveRun() {
       const btn = document.getElementById('btn-live-run');
+      const deckBar = document.getElementById('live-deck-bar');
       if (liveCtrl.running) {
         liveCtrl.running = false;
         if (liveCtrl.timer) clearInterval(liveCtrl.timer);
         liveCtrl.timer = null;
-        if (liveCtrl.sessionId) {
-          fetch('/api/live/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: liveCtrl.sessionId }) }).catch(() => {});
-          liveCtrl.sessionId = null;
-        }
         if (btn) btn.textContent = '\u26A1 Live Run';
-        applyLiveLookOverlay(liveCtrl.staticSignals, liveCtrl.staticPowerSoa, liveCtrl.staticNetCurrents, 'DC OP', false);
+        updateLiveHud('PAUSED', true);
         return;
       }
       try {
-        const resp = await fetch('/api/live/start', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ document: currentSchem })
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.error || 'Failed to start live session');
-        liveCtrl.sessionId = data.session_id;
-        liveCtrl.dtS = data.recommended_step_s || 1e-5;
+        if (!liveCtrl.sessionId) {
+          const resp = await fetch('/api/live/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ document: currentSchem })
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || 'Failed to start live session');
+          liveCtrl.sessionId = data.session_id;
+          liveCtrl.dtS = data.recommended_step_s || 1e-5;
+          liveCtrl.rollAxis = [];
+          liveCtrl.rollSeries = {};
+          liveCtrl.peakEnergyJ = 1e-12;
+          liveCtrl.snapshots = [];
+          refreshSnapDropdown();
+          if (data.reason) updateNotesChip([data.reason]);
+          if (data.power_soa) renderPowerFlowBanner(data.power_soa);
+          if (data.live_telemetry) applyLiveLookOverlay(liveCtrl.lastSignals, data.power_soa, liveCtrl.lastNetCurrents, 'LIVE 0s', false, data.live_telemetry);
+        }
+        if (deckBar) deckBar.style.display = 'flex';
+        syncLiveFgSources();
         liveCtrl.running = true;
-        liveCtrl.rollAxis = [];
-        liveCtrl.rollSeries = {};
         if (btn) btn.textContent = '\u23F8 Pause Live';
-        if (data.reason) updateNotesChip([data.reason]);
-        if (data.power_soa) renderPowerFlowBanner(data.power_soa);
-        liveCtrl.timer = setInterval(async () => {
+        liveCtrl.timer = setInterval(() => {
           if (!liveCtrl.running || !liveCtrl.sessionId) return;
-          try {
-            const sr = await fetch('/api/live/step', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ sessionId: liveCtrl.sessionId, dtS: liveCtrl.dtS, steps: 8, document: currentSchem })
-            });
-            const stepData = await sr.json();
-            if (sr.ok) {
-              const tLbl = Number.isFinite(stepData.current_time_s) ? `LIVE ${fmtSiAxis(stepData.current_time_s, 's')}` : 'LIVE';
-              applyLiveLookOverlay(stepData.latest_signals, stepData.power_soa, stepData.net_currents, tLbl, false);
-              if (stepData.power_soa) renderPowerFlowBanner(stepData.power_soa);
-              if (Array.isArray(stepData.axis) && stepData.series) {
-                liveCtrl.rollAxis.push(...stepData.axis);
-                const trim = Math.max(0, liveCtrl.rollAxis.length - 240);
-                if (trim > 0) liveCtrl.rollAxis.splice(0, trim);
-                const sigKeys = Object.keys(stepData.series).filter((k) => k.toLowerCase().startsWith('v(')).slice(0, 4);
-                sigKeys.forEach((k) => {
-                  if (!liveCtrl.rollSeries[k]) liveCtrl.rollSeries[k] = [];
-                  liveCtrl.rollSeries[k].push(...stepData.series[k]);
-                  if (liveCtrl.rollSeries[k].length > 240) liveCtrl.rollSeries[k].splice(0, liveCtrl.rollSeries[k].length - 240);
-                });
-                const canvas = document.getElementById('schem-canvas');
-                if (canvas && typeof drawPlot === 'function' && sigKeys.length > 0 && liveCtrl.rollAxis.length > 2) {
-                  drawPlot(canvas, liveCtrl.rollAxis, liveCtrl.rollSeries, sigKeys, false, false, false, null);
-                }
-              }
-            }
-          } catch {}
+          performLiveStep();
         }, 65);
       } catch (err) {
         alert('Live Simulation error: ' + err.message);
@@ -5680,7 +6271,7 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
     }
 
     async function hotSwapLiveIfRunning() {
-      if (!liveCtrl.running || !liveCtrl.sessionId) return;
+      if (!liveCtrl.sessionId) return;
       try {
         const resp = await fetch('/api/live/edit', {
           method: 'POST',
@@ -5706,10 +6297,141 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       updateNotesChip([`${selectedInstance} bypass mode -> ${next || 'normal'}`]);
       refreshAllSchematicViews();
       hotSwapLiveIfRunning();
-      runSchematicSim();
+      if (!liveCtrl.running) runSchematicSim();
     }
 
     document.getElementById('btn-live-run')?.addEventListener('click', toggleLiveRun);
+    document.getElementById('btn-live-stop')?.addEventListener('click', stopLiveSessionCleanly);
+    document.getElementById('btn-live-step1')?.addEventListener('click', async () => {
+      if (!liveCtrl.sessionId) { await toggleLiveRun(); liveCtrl.running = false; clearInterval(liveCtrl.timer); liveCtrl.timer = null; const b = document.getElementById('btn-live-run'); if (b) b.textContent = '\u26A1 Live Run'; }
+      await performLiveStep(1);
+    });
+    document.getElementById('btn-live-reset')?.addEventListener('click', async () => {
+      if (!liveCtrl.sessionId) return;
+      const resp = await fetch('/api/live/reset', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: liveCtrl.sessionId, document: currentSchem })
+      });
+      const d = await resp.json();
+      if (resp.ok) {
+        liveCtrl.rollAxis = []; liveCtrl.rollSeries = {}; liveCtrl.peakEnergyJ = 1e-12;
+        applyLiveLookOverlay(liveCtrl.staticSignals, d.power_soa, d.net_currents, 'LIVE 0s', false, d.live_telemetry);
+        if (d.power_soa) renderPowerFlowBanner(d.power_soa);
+        updatePinnedScopes(liveCtrl.staticSignals, {});
+        updateNotesChip(['Live session reset to t = 0 s']);
+      }
+    });
+    document.getElementById('sel-live-speed')?.addEventListener('change', (e) => {
+      liveCtrl.speedMult = Number(e.target.value) || 1;
+    });
+    document.getElementById('btn-live-snap')?.addEventListener('click', async () => {
+      if (!liveCtrl.sessionId) { alert('Start Live Run first to take a state snapshot.'); return; }
+      const resp = await fetch('/api/live/checkpoint/save', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: liveCtrl.sessionId, label: `Snap ${liveCtrl.snapshots.length + 1}`, document: currentSchem })
+      });
+      const d = await resp.json();
+      if (resp.ok) {
+        liveCtrl.snapshots.push({ snapshot_id: d.snapshot_id, label: d.label, time_s: d.time_s });
+        refreshSnapDropdown();
+        updateNotesChip([`Saved live checkpoint '${d.label}' at t=${fmtSiAxis(d.time_s, 's')} (${d.bytes} B)`]);
+      } else {
+        alert('Snapshot failed: ' + (d.error || resp.status));
+      }
+    });
+    async function rewindLiveSnapshot(restoreDoc) {
+      const snapId = document.getElementById('sel-live-snaps')?.value;
+      if (!liveCtrl.sessionId || !snapId) return;
+      const resp = await fetch('/api/live/checkpoint/load', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: liveCtrl.sessionId, snapshotId: snapId, restoreDocument: restoreDoc, document: currentSchem })
+      });
+      const d = await resp.json();
+      if (!resp.ok) { alert('Rewind failed: ' + (d.error || resp.status)); return; }
+      if (restoreDoc && d.restored_document) {
+        currentSchem = d.restored_document;
+        refreshAllSchematicViews();
+        syncLiveFgSources();
+      }
+      liveCtrl.rollAxis = [d.restored_time_s];
+      liveCtrl.rollSeries = {};
+      Object.entries(d.latest_signals || {}).forEach(([k, v]) => {
+        if (k.toLowerCase().startsWith('v(')) liveCtrl.rollSeries[k] = [v];
+      });
+      applyLiveLookOverlay(d.latest_signals, d.power_soa, d.net_currents, `REWIND ${fmtSiAxis(d.restored_time_s, 's')}`, true, d.live_telemetry);
+      if (d.power_soa) renderPowerFlowBanner(d.power_soa);
+      updatePinnedScopes(d.latest_signals, liveCtrl.rollSeries);
+      updateNotesChip([`Rewound C++26 LiveSession to t=${fmtSiAxis(d.restored_time_s, 's')}${restoreDoc ? ' + restored circuit' : ''}`]);
+    }
+    document.getElementById('btn-live-rewind')?.addEventListener('click', () => rewindLiveSnapshot(false));
+    document.getElementById('btn-live-restore')?.addEventListener('click', () => rewindLiveSnapshot(true));
+    document.getElementById('btn-live-ghost')?.addEventListener('click', (e) => {
+      if (!liveCtrl.ghostOn && liveCtrl.rollAxis && liveCtrl.rollAxis.length > 2) {
+        liveCtrl.ghostAxis = liveCtrl.rollAxis.slice();
+        liveCtrl.ghostSeries = structuredClone(liveCtrl.rollSeries);
+        liveCtrl.ghostOn = true;
+        e.currentTarget.classList.add('primary');
+        updateNotesChip(['Ghost A/B reference trace locked on scope']);
+      } else {
+        liveCtrl.ghostOn = false;
+        liveCtrl.ghostAxis = null;
+        liveCtrl.ghostSeries = null;
+        e.currentTarget.classList.remove('primary');
+      }
+      renderLiveCanvasFrame();
+    });
+    document.getElementById('live-fg-src')?.addEventListener('change', loadLiveFgFromSource);
+    document.getElementById('live-fg-wave')?.addEventListener('change', applyLiveFgToSource);
+    document.getElementById('live-fg-amp')?.addEventListener('input', applyLiveFgToSource);
+    document.getElementById('live-fg-freq')?.addEventListener('input', applyLiveFgToSource);
+    document.getElementById('btn-live-glitch')?.addEventListener('click', () => {
+      const sel = document.getElementById('live-fg-src');
+      const comp = activeSheet()?.components?.find((c) => c.instanceId === (sel?.value || ''));
+      if (!comp || !liveCtrl.sessionId) { alert('Start Live Run first to inject a live glitch.'); return; }
+      const p = comp.parameters = comp.parameters || {};
+      const key = comp.deviceKindId === 'spice.vsrc' ? (p.pulse_v2 !== undefined ? 'pulse_v2' : 'dc_volts') : 'dc_amps';
+      const orig = p[key] ?? 0;
+      p[key] = orig + (comp.deviceKindId === 'spice.vsrc' ? 2.0 : 0.01);
+      hotSwapLiveIfRunning();
+      updateNotesChip([`Injected live +2V glitch on ${comp.instanceId}`]);
+      setTimeout(() => { p[key] = orig; hotSwapLiveIfRunning(); }, 260);
+    });
+    document.getElementById('btn-auto-layout')?.addEventListener('click', async () => {
+      const resp = await fetch('/api/schematic/auto-layout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ document: currentSchem })
+      });
+      const d = await resp.json();
+      if (!resp.ok) { alert('Auto-Layout error: ' + (d.error || resp.status)); return; }
+      pushUndo();
+      currentSchem = d.document;
+      zoomState = { scale: 1.0, vb: null, baseVb: null };
+      refreshAllSchematicViews();
+      fitCanvas();
+      updateNotesChip([`Auto-laid out ${d.component_count} components across ${d.net_count} nets`]);
+      if (!liveCtrl.running) runSchematicSim();
+    });
+    document.getElementById('hud-pin-scope')?.addEventListener('click', () => {
+      const nets = [...schemProbed].map((s) => s.replace(/^v\((.*)\)$/i, '$1')).filter(Boolean);
+      if (nets.length === 0) { alert('Click a wire net to probe first, or Alt+Click any net to pin a mini-scope.'); return; }
+      nets.forEach((n) => spawnOrTogglePinnedScope(n, true));
+    });
+    document.getElementById('btn-schem-xy')?.addEventListener('click', (e) => {
+      liveCtrl.xyMode = !liveCtrl.xyMode;
+      e.currentTarget.classList.toggle('primary', liveCtrl.xyMode);
+      const bar = document.getElementById('schem-xy-bar');
+      if (bar) bar.style.display = liveCtrl.xyMode ? 'flex' : 'none';
+      if (liveCtrl.running) renderLiveCanvasFrame(); else renderSchemPlot();
+    });
+    document.getElementById('sel-xy-x')?.addEventListener('change', (e) => {
+      liveCtrl.xyX = e.target.value;
+      if (liveCtrl.running) renderLiveCanvasFrame(); else renderSchemPlot();
+    });
+    document.getElementById('sel-xy-y')?.addEventListener('change', (e) => {
+      liveCtrl.xyY = e.target.value;
+      if (liveCtrl.running) renderLiveCanvasFrame(); else renderSchemPlot();
+    });
+
     document.getElementById('btn-bypass')?.addEventListener('click', cycleBypassSelected);
     document.getElementById('btn-power-flow')?.addEventListener('click', async () => {
       const bar = document.getElementById('power-flow-banner');
@@ -6140,15 +6862,46 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
         listEl.innerHTML = '';
         shown.forEach((ex) => {
           const card = document.createElement('div');
-          card.style.cssText = 'background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;cursor:pointer';
-          const noteHtml = ex.notes ? `<div style="font-size:10.5px;color:#cbd5e1;margin-top:4px;opacity:0.85">${ex.notes}</div>` : '';
-          card.innerHTML = `<div style="font-weight:700;font-size:12.5px;color:#38bdf8">${ex.name}</div><div style="font-size:11px;color:#94a3b8;margin:3px 0">${ex.description}</div>${noteHtml}<div style="font-size:10px;color:#64748b;margin-top:4px">${ex.category} · ${ex.family || ex.category} · ${ex.analysis.toUpperCase()}</div>`;
-          card.addEventListener('click', () => {
+          card.style.cssText = 'background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:5px';
+          const noteHtml = ex.notes ? `<div style="font-size:10.5px;color:#cbd5e1;opacity:0.85">${ex.notes}</div>` : '';
+          card.innerHTML = `<div style="font-weight:700;font-size:12.5px;color:#38bdf8">${ex.name}</div><div style="font-size:11px;color:#94a3b8">${ex.description}</div>${noteHtml}<div style="font-size:10px;color:#64748b">${ex.category} · ${ex.family || ex.category} · ${ex.analysis.toUpperCase()}</div><div style="display:flex;gap:6px;margin-top:4px"><button data-act="schem" class="icon-btn primary" style="padding:3px 8px;font-size:10.5px;flex:1">Open in Schematic</button><button data-act="deck" class="icon-btn" style="padding:3px 8px;font-size:10.5px;flex:1">Open Deck</button></div>`;
+          card.querySelector('[data-act="deck"]').addEventListener('click', (ev) => {
+            ev.stopPropagation();
             modal.style.display = 'none';
             const ed = document.getElementById('deck-editor');
             if (ed) ed.value = ex.netlist;
             document.querySelector('.tab-btn[data-tab="deck"]')?.click();
             if (typeof runDeckSim === 'function') runDeckSim();
+          });
+          card.querySelector('[data-act="schem"]').addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            const btn = ev.currentTarget;
+            btn.textContent = 'Laying out...';
+            try {
+              const resp = await fetch('/api/schematic/auto-layout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ netlist: ex.netlist, name: ex.id || ex.name })
+              });
+              const data = await resp.json();
+              if (!resp.ok) throw new Error(data.error || resp.status);
+              modal.style.display = 'none';
+              if (typeof stopLiveSessionCleanly === 'function') stopLiveSessionCleanly();
+              pushUndo();
+              currentSchem = data.document;
+              activeSheetId = currentSchem.rootSheet?.sheetId || 'root';
+              selectedInstance = null;
+              zoomState = { scale: 1.0, vb: null, baseVb: null };
+              document.querySelector('.tab-btn[data-tab="schematic"]')?.click();
+              refreshAllSchematicViews();
+              if (typeof syncLiveFgSources === 'function') syncLiveFgSources();
+              fitCanvas();
+              updateNotesChip([`Auto-laid out ${data.component_count} parts across ${data.net_count} nets from '${ex.id}'`]);
+              runSchematicSim();
+            } catch (err) {
+              alert('Auto-layout failed: ' + err.message);
+              btn.textContent = 'Open in Schematic';
+            }
           });
           listEl.appendChild(card);
         });

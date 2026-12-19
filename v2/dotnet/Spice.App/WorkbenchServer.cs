@@ -36,6 +36,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
     private readonly WaveformDatasetStore _waveforms = new(capacity: 24);
     private readonly WaveformStreamHub _streams = new(capacity: 16);
     private readonly ConcurrentDictionary<string, NativeLiveSession> _liveSessions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string> _liveNetlists = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, LiveSnapshotRecord>> _liveSnapshots = new(StringComparer.Ordinal);
     private readonly HttpListener _listener;
     private readonly CancellationTokenSource _cts = new();
     private Task? _loopTask;
@@ -85,6 +87,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
             kv.Value.Dispose();
         }
         _liveSessions.Clear();
+        _liveNetlists.Clear();
+        _liveSnapshots.Clear();
         if (_ownsBackend)
         {
             _backend.Dispose();
@@ -844,6 +848,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     doc,
                     new SchematicExportOptions(NetlistDialect.CanonicalSpice3f5, analysis, numOpts, req.Source),
                     library: _library);
+                var liveTelemetry = ComputeLivePhysicsTelemetry(doc, powerSoa);
                 await WriteJsonAsync(ctx.Response, 200, new
                 {
                     erc_ok = true,
@@ -857,6 +862,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     op_currents = overlay.BranchCurrents,
                     net_currents = netCurrents,
                     power_soa = powerSoa,
+                    live_telemetry = liveTelemetry,
                     pz_result = pzResult,
                     stability_summary = stabilitySummary,
                     dataset_id = ds.DatasetId,
@@ -1872,7 +1878,10 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 string sid = $"live_{Guid.NewGuid():N}"[..16];
                 var live = _backend.CreateLiveSession(netlist, method: req?.Method ?? 1, startup: req?.Startup ?? 0);
                 _liveSessions[sid] = live;
+                _liveNetlists[sid] = netlist;
+                _liveSnapshots[sid] = new ConcurrentDictionary<string, LiveSnapshotRecord>(StringComparer.Ordinal);
                 var powerSoa = ParsePowerAndSoa(live.GetPowerLedgerJson(), req?.Document);
+                var telemetry = ComputeLivePhysicsTelemetry(req?.Document, powerSoa);
                 var auto = _backend.RecommendAutoTimestep(netlist);
                 await WriteJsonAsync(ctx.Response, 200, new
                 {
@@ -1880,7 +1889,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     recommended_step_s = auto.StepS,
                     recommended_stop_s = auto.StopS,
                     reason = auto.Reason,
-                    power_soa = powerSoa
+                    power_soa = powerSoa,
+                    live_telemetry = telemetry
                 });
                 return;
             }
@@ -1898,10 +1908,11 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 var manifest = live.Step(dt, steps, req.SessionId);
                 var ds = _waveforms.Store(manifest);
                 var powerSoa = ParsePowerAndSoa(live.GetPowerLedgerJson(), req.Document);
+                var telemetry = ComputeLivePhysicsTelemetry(req.Document, powerSoa);
                 var latest = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
                 foreach (var kv in ds.Series)
                 {
-                    if (kv.Value.Length > 0) latest[kv.Key] = kv.Value[^1];
+                    if (kv.Value.Length > 0) latest[kv.Key.ToLowerInvariant()] = kv.Value[^1];
                 }
                 var netCurrents = ComputeNetCurrents(req.Document, powerSoa, null, null);
                 await WriteJsonAsync(ctx.Response, 200, new
@@ -1913,7 +1924,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     latest_signals = latest,
                     net_currents = netCurrents,
                     current_time_s = ds.Axis.Length > 0 ? ds.Axis[^1] : 0.0,
-                    power_soa = powerSoa
+                    power_soa = powerSoa,
+                    live_telemetry = telemetry
                 });
                 return;
             }
@@ -1932,11 +1944,149 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         ? SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.Transient, library: _library)
                         : throw new ArgumentException("missing netlist or document"));
                 var swap = live.UpdateNetlist(netlist);
+                _liveNetlists[req.SessionId] = netlist;
                 await WriteJsonAsync(ctx.Response, 200, new
                 {
                     session_id = req.SessionId,
                     preserved_nodes = swap.PreservedNodes,
                     preserved_branches = swap.PreservedBranches
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/live/checkpoint/save")
+            {
+                var req = await ReadJsonAsync<LiveCheckpointSaveRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.SessionId) || !_liveSessions.TryGetValue(req.SessionId, out var live))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = "live session not found" });
+                    return;
+                }
+                string ckptJson = live.SaveCheckpointJson();
+                var (tPrev, _) = ParseCheckpointSummary(ckptJson);
+                string snapId = $"snap_{Guid.NewGuid():N}"[..12];
+                string label = string.IsNullOrWhiteSpace(req.Label) ? $"t={tPrev:G4}s" : req.Label.Trim();
+                string netlist = _liveNetlists.GetValueOrDefault(req.SessionId, "");
+                var bag = _liveSnapshots.GetOrAdd(req.SessionId, _ => new ConcurrentDictionary<string, LiveSnapshotRecord>(StringComparer.Ordinal));
+                bag[snapId] = new LiveSnapshotRecord(snapId, label, tPrev, ckptJson, netlist, req.Document);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    snapshot_id = snapId,
+                    session_id = req.SessionId,
+                    label,
+                    time_s = tPrev,
+                    bytes = ckptJson.Length,
+                    checkpoint_json = ckptJson
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/live/checkpoint/load")
+            {
+                var req = await ReadJsonAsync<LiveCheckpointLoadRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.SessionId) || !_liveSessions.TryGetValue(req.SessionId, out var live))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = "live session not found" });
+                    return;
+                }
+                LiveSnapshotRecord? snap = null;
+                string? ckptJson = req.CheckpointJson;
+                if (!string.IsNullOrWhiteSpace(req.SnapshotId) &&
+                    _liveSnapshots.TryGetValue(req.SessionId, out var bag) &&
+                    bag.TryGetValue(req.SnapshotId, out var foundSnap))
+                {
+                    snap = foundSnap;
+                    ckptJson ??= foundSnap.CheckpointJson;
+                }
+                if (string.IsNullOrWhiteSpace(ckptJson))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing snapshotId or checkpointJson" });
+                    return;
+                }
+                try
+                {
+                    if (req.RestoreDocument == true && snap is not null && !string.IsNullOrWhiteSpace(snap.Netlist))
+                    {
+                        live.UpdateNetlist(snap.Netlist);
+                        _liveNetlists[req.SessionId] = snap.Netlist;
+                    }
+                    live.LoadCheckpointJson(ckptJson);
+                }
+                catch (Exception ex)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = ex.Message });
+                    return;
+                }
+                var (restoredTimeS, latestSignals) = ParseCheckpointSummary(ckptJson);
+                var effectiveDoc = (req.RestoreDocument == true && snap?.Document is not null) ? snap.Document : req.Document;
+                var powerSoa = ParsePowerAndSoa(live.GetPowerLedgerJson(), effectiveDoc);
+                var netCurrents = ComputeNetCurrents(effectiveDoc, powerSoa, null, null);
+                var telemetry = ComputeLivePhysicsTelemetry(effectiveDoc, powerSoa);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    session_id = req.SessionId,
+                    snapshot_id = snap?.SnapshotId ?? req.SnapshotId,
+                    restored_time_s = restoredTimeS,
+                    latest_signals = latestSignals,
+                    net_currents = netCurrents,
+                    power_soa = powerSoa,
+                    live_telemetry = telemetry,
+                    restored_document = (req.RestoreDocument == true) ? snap?.Document : null
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/live/reset")
+            {
+                var req = await ReadJsonAsync<LiveResetRequest>(ctx.Request);
+                if (req is null || string.IsNullOrWhiteSpace(req.SessionId) || !_liveSessions.TryGetValue(req.SessionId, out var live))
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = "live session not found" });
+                    return;
+                }
+                live.Reset();
+                var powerSoa = ParsePowerAndSoa(live.GetPowerLedgerJson(), req.Document);
+                var netCurrents = ComputeNetCurrents(req.Document, powerSoa, null, null);
+                var telemetry = ComputeLivePhysicsTelemetry(req.Document, powerSoa);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    session_id = req.SessionId,
+                    current_time_s = 0.0,
+                    power_soa = powerSoa,
+                    net_currents = netCurrents,
+                    live_telemetry = telemetry
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/auto-layout")
+            {
+                var req = await ReadJsonAsync<SchematicAutoLayoutRequest>(ctx.Request);
+                SchematicDocument doc;
+                if (!string.IsNullOrWhiteSpace(req?.Netlist))
+                {
+                    doc = SchematicExporter.ImportFromSpiceNetlist(req.Netlist, req.Name ?? "imported_circuit", autoLayout: true);
+                }
+                else if (req?.Document is not null)
+                {
+                    doc = SchematicLayoutEngine.AutoLayoutSheet(req.Document);
+                }
+                else
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "missing document or netlist" });
+                    return;
+                }
+                var svg = SchematicCompiler.ExportSvg(
+                    doc,
+                    library: _library,
+                    lightTheme: req?.LightTheme ?? false,
+                    gridStyle: req?.GridStyle);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    document = doc,
+                    svg,
+                    component_count = doc.RootSheet.Components.Count,
+                    net_count = doc.RootSheet.Nets.Count
                 });
                 return;
             }
@@ -1947,6 +2097,8 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 bool removed = false;
                 if (!string.IsNullOrWhiteSpace(req?.SessionId) && _liveSessions.TryRemove(req.SessionId, out var live))
                 {
+                    _liveNetlists.TryRemove(req.SessionId, out _);
+                    _liveSnapshots.TryRemove(req.SessionId, out _);
                     live.Dispose();
                     removed = true;
                 }
@@ -2641,6 +2793,37 @@ public sealed class WorkbenchServer : IAsyncDisposable
 
     private sealed record LiveStopRequest(string? SessionId = null);
 
+    private sealed record LiveCheckpointSaveRequest(
+        string? SessionId = null,
+        string? Label = null,
+        SchematicDocument? Document = null);
+
+    private sealed record LiveCheckpointLoadRequest(
+        string? SessionId = null,
+        string? SnapshotId = null,
+        string? CheckpointJson = null,
+        bool? RestoreDocument = null,
+        SchematicDocument? Document = null);
+
+    private sealed record LiveResetRequest(
+        string? SessionId = null,
+        SchematicDocument? Document = null);
+
+    private sealed record SchematicAutoLayoutRequest(
+        SchematicDocument? Document = null,
+        string? Netlist = null,
+        string? Name = null,
+        bool? LightTheme = null,
+        string? GridStyle = null);
+
+    private sealed record LiveSnapshotRecord(
+        string SnapshotId,
+        string Label,
+        double TimeS,
+        string CheckpointJson,
+        string Netlist,
+        SchematicDocument? Document);
+
     private sealed record HtmlReportRequest(
         string? CircuitName = null,
         string? Summary = null,
@@ -2689,6 +2872,104 @@ public sealed class WorkbenchServer : IAsyncDisposable
         }
 
         return EngineeringAnalytics.EvaluateSoa(sourced, diss, react, bal, eff, items);
+    }
+
+    private static object ComputeLivePhysicsTelemetry(SchematicDocument? doc, PowerAndSoaReport? powerSoa)
+    {
+        var compMeta = new Dictionary<string, PlacedComponent>(StringComparer.OrdinalIgnoreCase);
+        if (doc is not null)
+        {
+            foreach (var c in doc.RootSheet.Components) compMeta[c.InstanceId] = c;
+            if (doc.SubSheets is not null)
+            {
+                foreach (var sub in doc.SubSheets)
+                {
+                    foreach (var c in sub.Components)
+                    {
+                        compMeta.TryAdd(c.InstanceId, c);
+                    }
+                }
+            }
+        }
+
+        double totalStoredEnergyJ = 0.0;
+        var components = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        if (powerSoa is not null)
+        {
+            foreach (var item in powerSoa.Components)
+            {
+                double energyJ = 0.0;
+                double ledLum = 0.0;
+                if (compMeta.TryGetValue(item.Id, out var pc))
+                {
+                    if (string.Equals(pc.DeviceKindId, "spice.capacitor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        double capF = pc.Parameters.GetValueOrDefault("farads", 0.0);
+                        energyJ = 0.5 * capF * item.VoltageV * item.VoltageV;
+                    }
+                    else if (string.Equals(pc.DeviceKindId, "spice.inductor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        double indH = pc.Parameters.GetValueOrDefault("henries", 0.0);
+                        energyJ = 0.5 * indH * item.CurrentA * item.CurrentA;
+                    }
+                    else
+                    {
+                        var (isLed, _) = SchematicCompiler.DetectLedStyle(pc);
+                        if (isLed && item.CurrentA > 1e-4)
+                        {
+                            ledLum = Math.Clamp(Math.Pow(item.CurrentA / 0.02, 0.55), 0.06, 1.0);
+                        }
+                    }
+                }
+                if (!double.IsFinite(energyJ) || energyJ < 0.0) energyJ = 0.0;
+                totalStoredEnergyJ += energyJ;
+                double tempC = Math.Clamp(25.0 + Math.Abs(item.PowerW) * 65.0, 25.0, 300.0);
+                components[item.Id] = new
+                {
+                    voltage_v = item.VoltageV,
+                    current_a = item.CurrentA,
+                    power_w = item.PowerW,
+                    energy_j = energyJ,
+                    temp_c = tempC,
+                    led_luminance = ledLum,
+                    overstressed = item.Overstressed
+                };
+            }
+        }
+
+        return new
+        {
+            total_stored_energy_j = totalStoredEnergyJ,
+            components
+        };
+    }
+
+    private static (double TimeS, Dictionary<string, double> Signals) ParseCheckpointSummary(string checkpointJson)
+    {
+        double tPrev = 0.0;
+        var sigMap = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        using var jdoc = JsonDocument.Parse(checkpointJson);
+        var root = jdoc.RootElement;
+        if (root.TryGetProperty("t_prev", out var tp) && tp.TryGetDouble(out var td))
+        {
+            tPrev = td;
+        }
+        if (root.TryGetProperty("signals", out var sigArr) &&
+            root.TryGetProperty("x_prev", out var xArr) &&
+            sigArr.ValueKind == JsonValueKind.Array &&
+            xArr.ValueKind == JsonValueKind.Array)
+        {
+            int count = Math.Min(sigArr.GetArrayLength(), xArr.GetArrayLength());
+            for (int i = 0; i < count; ++i)
+            {
+                string? sName = sigArr[i].GetString();
+                if (!string.IsNullOrWhiteSpace(sName) && xArr[i].TryGetDouble(out var val))
+                {
+                    sigMap[sName.ToLowerInvariant()] = val;
+                }
+            }
+        }
+        return (tPrev, sigMap);
     }
 
     private static Dictionary<string, double> ComputeNetCurrents(

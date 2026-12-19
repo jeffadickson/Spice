@@ -1,0 +1,345 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Spice.App;
+using Spice.Ir;
+using Spice.Schematic;
+using Spice.Sdk;
+using Xunit;
+
+namespace Spice.Tests;
+
+/// <summary>
+/// End-to-end verification tests for the Live Lab Bench and Interactive Schematic Studio:
+/// topological auto-layout, waveform-aware SPICE import (SIN/PULSE/S/X), photonic LED glow,
+/// reactive energy gauges, FLIR thermal badges, and live time-machine checkpoint rewind/reset.
+/// </summary>
+public sealed class LiveSchematicStudioTests
+{
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
+
+    [Fact]
+    public async Task SchematicLayoutEngine_AutoLayoutAndWaveformImport_ParsesSinPulseAndRunsInNativeEngine()
+    {
+        const string rlcPulseNet = """
+            * Underdamped RLC Pulse Tank
+            V1 in 0 PULSE(0 5 0 1u 1u 1.5m 3m)
+            R1 in mid 22
+            L1 mid out 2.2m
+            C1 out 0 1u
+            .end
+            """;
+
+        var rlcDoc = SchematicExporter.ImportFromSpiceNetlist(rlcPulseNet, "rlc_pulse_import", autoLayout: true);
+        var byId = rlcDoc.RootSheet.Components.ToDictionary(c => c.InstanceId, StringComparer.OrdinalIgnoreCase);
+
+        // Verify PULSE waveform parameters survived import.
+        Assert.Equal(0.0, byId["V1"].Parameters["pulse_v1"]);
+        Assert.Equal(5.0, byId["V1"].Parameters["pulse_v2"]);
+        Assert.Equal(1.5e-3, byId["V1"].Parameters["pulse_pw"]);
+        Assert.Equal(3e-3, byId["V1"].Parameters["pulse_per"]);
+
+        // Verify left-to-right BFS topological X ordering and smart ground orientation.
+        Assert.True(byId["V1"].X < byId["R1"].X, $"Expected V1.X ({byId["V1"].X}) < R1.X ({byId["R1"].X})");
+        Assert.True(byId["R1"].X < byId["L1"].X, $"Expected R1.X ({byId["R1"].X}) < L1.X ({byId["L1"].X})");
+        Assert.True(byId["L1"].X < byId["C1"].X, $"Expected L1.X ({byId["L1"].X}) < C1.X ({byId["C1"].X})");
+        Assert.Equal(90, byId["V1"].RotationDegrees);
+        Assert.Equal(90, byId["C1"].RotationDegrees);
+        Assert.Equal(0, byId["R1"].RotationDegrees);
+        Assert.Equal(0, byId["L1"].RotationDegrees);
+
+        // Verify grid snapping (20 px pitch).
+        foreach (var c in rlcDoc.RootSheet.Components)
+        {
+            Assert.Equal(0.0, c.X % 20.0, precision: 6);
+            Assert.Equal(0.0, c.Y % 20.0, precision: 6);
+        }
+
+        // Verify imported document compiles and simulates cleanly in native C++26 KLU backend.
+        using var backend = new NativeCppBackend(enableAudits: false);
+        string exported = SchematicCompiler.ExportSpiceNetlist(rlcDoc, AnalysisKind.Transient);
+        Assert.Contains("PULSE(", exported, StringComparison.OrdinalIgnoreCase);
+        var tranRes = await backend.RunSpiceDeckAsync(
+            "rlc_import_tran",
+            exported,
+            AnalysisKind.Transient,
+            new SpiceDeckExecutionOptions(NumericOptions: new Dictionary<string, double>
+            {
+                ["step_s"] = 20e-6,
+                ["stop_s"] = 1e-3,
+                ["method"] = 1.0
+            }));
+        Assert.Equal(RunTerminalStatus.Succeeded, tranRes.Status);
+        Assert.True(tranRes.RealData!.SignalValues["v(out)"].Max() > 5.0,
+            "Expected underdamped RLC overshoot > 5V.");
+
+        // Verify SIN + diode bridge import.
+        const string bridgeNet = """
+            * 60 Hz Bridge Rectifier
+            V1 ac_p ac_n SIN(0 12 60)
+            D1 ac_p out D1N4148
+            D2 ac_n out D1N4148
+            D3 0 ac_p D1N4148
+            D4 0 ac_n D1N4148
+            C1 out 0 47u
+            Rload out 0 470
+            .MODEL D1N4148 D(IS=2.52n N=1.752)
+            .end
+            """;
+
+        var bridgeDoc = SchematicExporter.ImportFromSpiceNetlist(bridgeNet, "bridge_sin", autoLayout: true);
+        var bv1 = bridgeDoc.RootSheet.Components.First(c => c.InstanceId == "V1");
+        Assert.Equal(0.0, bv1.Parameters["sin_offset"]);
+        Assert.Equal(12.0, bv1.Parameters["sin_amp"]);
+        Assert.Equal(60.0, bv1.Parameters["sin_freq_hz"]);
+        Assert.Equal(7, bridgeDoc.RootSheet.Components.Count);
+
+        string bridgeExported = SchematicCompiler.ExportSpiceNetlist(bridgeDoc, AnalysisKind.Transient);
+        Assert.Contains("SIN(", bridgeExported, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SchematicCompiler_ExportSvg_EmitsLedPhotonicGlowEnergyGaugesAndThermalBadges()
+    {
+        static SchematicDocument BuildLedRlc(double vSupply) => new(
+            SchemaVersion: "2.1",
+            Name: "led_rlc_glow_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "LED RLC Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double> { ["dc_volts"] = vSupply }, DisplayValue: $"{vSupply}V"),
+                    new PlacedComponent("R1", "spice.resistor", 200, 100, 0,
+                        new Dictionary<string, double> { ["ohms"] = 150.0 }, DisplayValue: "150"),
+                    new PlacedComponent("L1", "spice.inductor", 320, 100, 0,
+                        new Dictionary<string, double> { ["henries"] = 2.2e-3 }, DisplayValue: "2.2m"),
+                    new PlacedComponent("C1", "spice.capacitor", 420, 180, 90,
+                        new Dictionary<string, double> { ["farads"] = 1e-6 }, DisplayValue: "1u"),
+                    new PlacedComponent("D1", "spice.diode", 520, 180, 90,
+                        new Dictionary<string, double> { ["is_amps"] = 1e-18, ["n_emission"] = 2.0 },
+                        ModelName: "LED_RED", LibraryPartId: "foundation.diode.led_red")
+                ],
+                [
+                    new WireNet("in", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("mid", [new PinRef("R1", "n"), new PinRef("L1", "p")], false),
+                    new WireNet("out", [new PinRef("L1", "n"), new PinRef("C1", "p"), new PinRef("D1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("C1", "n"), new PinRef("D1", "n")], true)
+                ]));
+
+        static double ExtractLedOpacity(string svg)
+        {
+            var m = Regex.Match(svg, @"<circle class=""spice-led-glow""[^>]*opacity=""([0-9.]+)""");
+            Assert.True(m.Success, "Missing spice-led-glow circle in SVG.");
+            return double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        }
+
+        using var backend = new NativeCppBackend(enableAudits: false);
+
+        var fwdDoc = BuildLedRlc(5.0);
+        string fwdNet = SchematicCompiler.ExportSpiceNetlist(fwdDoc, AnalysisKind.OperatingPoint);
+        var fwdOp = await backend.RunSpiceDeckAsync("led_fwd", fwdNet, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, fwdOp.Status);
+        var fwdOverlay = SchematicCompiler.BuildOperatingPointOverlay(fwdDoc, fwdOp, showOperatingPoint: true);
+        // Supply branch current for series R-L-LED at DC (cap open) equals LED forward current.
+        double iLedFwd = Math.Abs(fwdOverlay.BranchCurrents.GetValueOrDefault("V1", 0.0));
+        var fwdOverlayWithLedI = fwdOverlay with
+        {
+            BranchCurrents = new Dictionary<string, double>(fwdOverlay.BranchCurrents) { ["D1"] = iLedFwd }
+        };
+        string fwdSvg = SchematicCompiler.ExportSvg(fwdDoc, fwdOverlayWithLedI);
+
+        Assert.Contains("data-is-led=\"true\"", fwdSvg, StringComparison.Ordinal);
+        Assert.Contains("data-led-color=\"#ff3b30\"", fwdSvg, StringComparison.Ordinal);
+        Assert.Contains("data-reactive-kind=\"cap\"", fwdSvg, StringComparison.Ordinal);
+        Assert.Contains("data-reactive-kind=\"ind\"", fwdSvg, StringComparison.Ordinal);
+        Assert.Contains("spice-energy-gauge", fwdSvg, StringComparison.Ordinal);
+        Assert.Contains("spice-thermal-badge", fwdSvg, StringComparison.Ordinal);
+        Assert.Contains("25°C", fwdSvg, StringComparison.Ordinal);
+
+        double opFwd = ExtractLedOpacity(fwdSvg);
+        Assert.True(opFwd > 0.25, $"Expected bright forward LED glow opacity > 0.25, got {opFwd}");
+
+        var revDoc = BuildLedRlc(-5.0);
+        string revNet = SchematicCompiler.ExportSpiceNetlist(revDoc, AnalysisKind.OperatingPoint);
+        var revOp = await backend.RunSpiceDeckAsync("led_rev", revNet, AnalysisKind.OperatingPoint);
+        Assert.Equal(RunTerminalStatus.Succeeded, revOp.Status);
+        var revOverlay = SchematicCompiler.BuildOperatingPointOverlay(revDoc, revOp, showOperatingPoint: true);
+        string revSvg = SchematicCompiler.ExportSvg(revDoc, revOverlay);
+        double opRev = ExtractLedOpacity(revSvg);
+        Assert.True(opRev < opFwd, $"Expected reverse-biased LED glow ({opRev}) < forward glow ({opFwd}).");
+        Assert.Equal(0.0, opRev);
+    }
+
+    [Fact]
+    public async Task WorkbenchServer_LiveTimeMachine_SnapshotRewindHotSwapResetAndAutoLayout_EndToEnd()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl) };
+
+        // 1. UI HTML contains all new Live Lab Bench & Interactive Studio controls.
+        string uiHtml = await http.GetStringAsync("/");
+        foreach (string token in new[]
+        {
+            "live-deck-bar",
+            "btn-live-step1",
+            "btn-live-reset",
+            "btn-live-snap",
+            "btn-live-rewind",
+            "btn-live-restore",
+            "btn-live-ghost",
+            "live-fg-src",
+            "btn-live-glitch",
+            "btn-auto-layout",
+            "btn-schem-xy",
+            "pinned-scopes-layer",
+            "hud-pin-scope",
+            "rlc_ring",
+            "led_pwm",
+            "bridge_rect",
+            "sallen_key",
+            "Open in Schematic"
+        })
+        {
+            Assert.Contains(token, uiHtml, StringComparison.Ordinal);
+        }
+
+        // 2. Build RLC pulse schematic and start a live session.
+        var rlcDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "rlc_timemachine",
+            RootSheet: new SchematicSheet(
+                "root",
+                "RLC Time Machine",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double>
+                        {
+                            ["dc_volts"] = 0.0,
+                            ["pulse_v1"] = 0.0,
+                            ["pulse_v2"] = 5.0,
+                            ["pulse_td"] = 0.0,
+                            ["pulse_tr"] = 1e-6,
+                            ["pulse_tf"] = 1e-6,
+                            ["pulse_pw"] = 5e-3,
+                            ["pulse_per"] = 10e-3
+                        }),
+                    new PlacedComponent("R1", "spice.resistor", 200, 100, 0,
+                        new Dictionary<string, double> { ["ohms"] = 50.0 }),
+                    new PlacedComponent("L1", "spice.inductor", 320, 100, 0,
+                        new Dictionary<string, double> { ["henries"] = 2e-3 }),
+                    new PlacedComponent("C1", "spice.capacitor", 420, 180, 90,
+                        new Dictionary<string, double> { ["farads"] = 1e-6 })
+                ],
+                [
+                    new WireNet("in", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("mid", [new PinRef("R1", "n"), new PinRef("L1", "p")], false),
+                    new WireNet("out", [new PinRef("L1", "n"), new PinRef("C1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("C1", "n")], true)
+                ]));
+
+        const double dt = 20e-6;
+        var startResp = await http.PostAsJsonAsync("/api/live/start", new { document = rlcDoc }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
+        string sid;
+        using (var sj = JsonDocument.Parse(await startResp.Content.ReadAsStringAsync()))
+        {
+            sid = sj.RootElement.GetProperty("session_id").GetString()!;
+            Assert.True(sj.RootElement.TryGetProperty("live_telemetry", out _));
+        }
+
+        // Advance 25 steps and verify live_telemetry contains stored energy & component temp.
+        var s1Resp = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = dt, steps = 25, document = rlcDoc }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, s1Resp.StatusCode);
+        using (var s1j = JsonDocument.Parse(await s1Resp.Content.ReadAsStringAsync()))
+        {
+            var tel = s1j.RootElement.GetProperty("live_telemetry");
+            Assert.True(tel.GetProperty("total_stored_energy_j").GetDouble() > 0.0);
+            Assert.True(tel.GetProperty("components").GetProperty("R1").GetProperty("temp_c").GetDouble() >= 25.0);
+        }
+
+        // Save snapshot at t = 0.5 ms.
+        var saveResp = await http.PostAsJsonAsync("/api/live/checkpoint/save", new { sessionId = sid, label = "t05", document = rlcDoc }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, saveResp.StatusCode);
+        string snapId;
+        using (var svj = JsonDocument.Parse(await saveResp.Content.ReadAsStringAsync()))
+        {
+            snapId = svj.RootElement.GetProperty("snapshot_id").GetString()!;
+            Assert.True(svj.RootElement.GetProperty("bytes").GetInt32() > 100);
+        }
+
+        // Continue 25 more steps -> record reference v(out) at t = 1.0 ms.
+        double vOutRef;
+        var s2Resp = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = dt, steps = 25, document = rlcDoc }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, s2Resp.StatusCode);
+        using (var s2j = JsonDocument.Parse(await s2Resp.Content.ReadAsStringAsync()))
+        {
+            vOutRef = s2j.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+        }
+
+        // Fail-closed 400 on corrupt checkpoint JSON.
+        var badResp = await http.PostAsJsonAsync(
+            "/api/live/checkpoint/load",
+            new { sessionId = sid, checkpointJson = "{\"schema\":\"bad\"}" },
+            JsonOpts);
+        Assert.Equal(HttpStatusCode.BadRequest, badResp.StatusCode);
+
+        // Hot-swap R1 to 500 ohms, then rewind + restoreDocument -> replay 25 steps -> verify < 1e-11 V exact parity!
+        var editedComps = rlcDoc.RootSheet.Components
+            .Select(c => c.InstanceId == "R1" ? c with { Parameters = new Dictionary<string, double> { ["ohms"] = 500.0 } } : c)
+            .ToList();
+        var editedDoc = rlcDoc with { RootSheet = rlcDoc.RootSheet with { Components = editedComps } };
+        var editResp = await http.PostAsJsonAsync("/api/live/edit", new { sessionId = sid, document = editedDoc }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, editResp.StatusCode);
+
+        var rewindResp = await http.PostAsJsonAsync(
+            "/api/live/checkpoint/load",
+            new { sessionId = sid, snapshotId = snapId, restoreDocument = true, document = editedDoc },
+            JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, rewindResp.StatusCode);
+        using (var rj = JsonDocument.Parse(await rewindResp.Content.ReadAsStringAsync()))
+        {
+            Assert.True(rj.RootElement.GetProperty("restored_time_s").GetDouble() > 0.0);
+            Assert.Equal("rlc_timemachine", rj.RootElement.GetProperty("restored_document").GetProperty("name").GetString());
+        }
+
+        double vOutReplayed;
+        var s3Resp = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = dt, steps = 25, document = rlcDoc }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, s3Resp.StatusCode);
+        using (var s3j = JsonDocument.Parse(await s3Resp.Content.ReadAsStringAsync()))
+        {
+            vOutReplayed = s3j.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+        }
+        Assert.True(Math.Abs(vOutRef - vOutReplayed) < 1e-11,
+            $"Rewind + restore parity drifted: ref={vOutRef:G17}, replayed={vOutReplayed:G17}");
+
+        // Reset session to t = 0 s.
+        var resetResp = await http.PostAsJsonAsync("/api/live/reset", new { sessionId = sid, document = rlcDoc }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, resetResp.StatusCode);
+        using (var rsj = JsonDocument.Parse(await resetResp.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(0.0, rsj.RootElement.GetProperty("current_time_s").GetDouble());
+        }
+
+        // Stop session cleanly.
+        var stopResp = await http.PostAsJsonAsync("/api/live/stop", new { sessionId = sid }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, stopResp.StatusCode);
+
+        // 3. Test /api/schematic/auto-layout on a curated example from CuratedExampleCatalog.
+        var ex = CuratedExampleCatalog.Query(null, null).First();
+        var alResp = await http.PostAsJsonAsync("/api/schematic/auto-layout", new { netlist = ex.Netlist, name = ex.Id }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, alResp.StatusCode);
+        using (var alj = JsonDocument.Parse(await alResp.Content.ReadAsStringAsync()))
+        {
+            Assert.True(alj.RootElement.GetProperty("component_count").GetInt32() > 0);
+            Assert.Contains("<svg", alj.RootElement.GetProperty("svg").GetString(), StringComparison.Ordinal);
+        }
+    }
+}

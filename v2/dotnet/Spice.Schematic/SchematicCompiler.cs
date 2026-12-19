@@ -843,12 +843,31 @@ public static class SchematicCompiler
             bool isOverstressed = showOp && opOverlay!.OverstressedComponents is not null &&
                                   opOverlay.OverstressedComponents.Contains(comp.InstanceId);
             string bypassMode = (comp.BypassMode ?? "").Trim().ToLowerInvariant();
+            var (isLed, ledColor) = DetectLedStyle(comp, customPart);
+            string reactiveKind = comp.DeviceKindId switch
+            {
+                "spice.capacitor" => "cap",
+                "spice.inductor" => "ind",
+                _ => ""
+            };
+            double reactiveVal = reactiveKind switch
+            {
+                "cap" => comp.Parameters.GetValueOrDefault("farads", 0.0),
+                "ind" => comp.Parameters.GetValueOrDefault("henries", 0.0),
+                _ => 0.0
+            };
 
             var extraAttrs = new StringBuilder();
             if (hasIdc) extraAttrs.Append(FormattableString.Invariant($" data-current=\"{idcVal:G9}\""));
             if (hasPower) extraAttrs.Append(FormattableString.Invariant($" data-power=\"{powerVal:G9}\""));
             if (!string.IsNullOrEmpty(bypassMode)) extraAttrs.Append($" data-bypass=\"{EscapeXml(bypassMode)}\"");
             if (isOverstressed) extraAttrs.Append(" data-overstressed=\"true\"");
+            if (isLed) extraAttrs.Append($" data-is-led=\"true\" data-led-color=\"{EscapeXml(ledColor)}\"");
+            if (!string.IsNullOrEmpty(reactiveKind))
+            {
+                extraAttrs.Append(FormattableString.Invariant(
+                    $" data-reactive-kind=\"{reactiveKind}\" data-reactive-val=\"{reactiveVal:G9}\""));
+            }
 
             sb.AppendLine(FormattableString.Invariant(
                 $"  <g class=\"spice-component\" data-instance=\"{EscapeXml(comp.InstanceId)}\" data-kind=\"{EscapeXml(comp.DeviceKindId)}\" data-model=\"{EscapeXml(comp.ModelName ?? "")}\" data-signal=\"{EscapeXml(currentSig)}\" data-x=\"{comp.X:F1}\" data-y=\"{comp.Y:F1}\" data-rot=\"{comp.RotationDegrees}\"{extraAttrs} transform=\"translate({comp.X:F1},{comp.Y:F1})\">"));
@@ -863,6 +882,18 @@ public static class SchematicCompiler
                 string dash = isOverstressed ? " stroke-dasharray=\"4 3\"" : "";
                 sb.AppendLine(FormattableString.Invariant(
                     $"    <circle class=\"spice-thermal-halo\" cx=\"0\" cy=\"0\" r=\"{22.0 + heat * 9.0:F1}\" fill=\"{haloFill}\" stroke=\"{haloStroke}\" stroke-width=\"{(isOverstressed ? 2.0 : 1.2):F1}\"{dash} pointer-events=\"none\" />"));
+            }
+
+            // Photonic LED emission halo behind LED symbol
+            if (isLed)
+            {
+                double lum = (hasIdc && idcVal > 1e-4)
+                    ? Math.Clamp(Math.Pow(idcVal / 0.02, 0.55), 0.08, 1.0)
+                    : 0.0;
+                double glowR = 18.0 + 16.0 * lum;
+                double glowOp = 0.55 * lum;
+                sb.AppendLine(FormattableString.Invariant(
+                    $"    <circle class=\"spice-led-glow\" cx=\"0\" cy=\"0\" r=\"{glowR:F1}\" fill=\"{EscapeXml(ledColor)}\" opacity=\"{glowOp:F2}\" pointer-events=\"none\" />"));
             }
 
             string symOpacity = bypassMode == "open" ? " opacity=\"0.38\"" : "";
@@ -905,6 +936,22 @@ public static class SchematicCompiler
                 sb.AppendLine($"    <text x=\"0\" y=\"33\" text-anchor=\"middle\" fill=\"{textMuted}\" font-family=\"monospace\" font-size=\"9.5\">{EscapeXml(valText)}</text>");
             }
 
+            // Reactive energy gauge (1/2 C*V^2 or 1/2 L*I^2), revealed during Live Run / FLIR mode
+            if (!string.IsNullOrEmpty(reactiveKind))
+            {
+                string barColor = reactiveKind == "cap" ? "#22d3ee" : "#f59e0b";
+                sb.AppendLine("    <g class=\"spice-energy-gauge\" pointer-events=\"none\">");
+                sb.AppendLine("      <rect class=\"spice-energy-bg\" x=\"-22\" y=\"21\" width=\"44\" height=\"4.5\" rx=\"2\" fill=\"#0f172a\" stroke=\"#334155\" stroke-width=\"0.7\" opacity=\"0\" />");
+                sb.AppendLine($"      <rect class=\"spice-energy-fill\" x=\"-22\" y=\"21\" width=\"0\" height=\"4.5\" rx=\"2\" fill=\"{barColor}\" opacity=\"0\" />");
+                sb.AppendLine("    </g>");
+            }
+
+            // Compact FLIR thermal badge updated in-place without DOM rebuild
+            sb.AppendLine("    <g class=\"spice-thermal-badge\" pointer-events=\"none\" opacity=\"0\">");
+            sb.AppendLine("      <rect x=\"14\" y=\"-33\" width=\"38\" height=\"13\" rx=\"3\" fill=\"#431407\" stroke=\"#f97316\" stroke-width=\"1\" />");
+            sb.AppendLine("      <text x=\"33\" y=\"-23.8\" text-anchor=\"middle\" fill=\"#fed7aa\" font-family=\"monospace\" font-size=\"8.5\" font-weight=\"bold\">25°C</text>");
+            sb.AppendLine("    </g>");
+
             // Visual Bypass pill badge (OPEN / SHORT)
             if (bypassMode is "open" or "short")
             {
@@ -935,6 +982,31 @@ public static class SchematicCompiler
 
         sb.AppendLine("</svg>");
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Detects whether a schematic component represents an LED and infers its emission color.
+    /// </summary>
+    public static (bool IsLed, string HexColor) DetectLedStyle(PlacedComponent comp, CustomComponentDefinition? customPart = null)
+    {
+        bool styleIsLed = string.Equals(customPart?.SymbolStyle, "led", StringComparison.OrdinalIgnoreCase);
+        string combined = $"{comp.ModelName} {comp.LibraryPartId} {comp.DisplayValue} {comp.InstanceId}";
+        bool isLed = styleIsLed ||
+                     (string.Equals(comp.DeviceKindId, "spice.diode", StringComparison.OrdinalIgnoreCase) &&
+                      combined.Contains("led", StringComparison.OrdinalIgnoreCase));
+        if (!isLed)
+        {
+            return (false, "#ff3b30");
+        }
+        if (combined.Contains("green", StringComparison.OrdinalIgnoreCase) || combined.Contains("grn", StringComparison.OrdinalIgnoreCase))
+            return (true, "#22c55e");
+        if (combined.Contains("blue", StringComparison.OrdinalIgnoreCase) || combined.Contains("blu", StringComparison.OrdinalIgnoreCase))
+            return (true, "#3b82f6");
+        if (combined.Contains("amber", StringComparison.OrdinalIgnoreCase) || combined.Contains("yel", StringComparison.OrdinalIgnoreCase))
+            return (true, "#f59e0b");
+        if (combined.Contains("white", StringComparison.OrdinalIgnoreCase) || combined.Contains("wht", StringComparison.OrdinalIgnoreCase))
+            return (true, "#f8fafc");
+        return (true, "#ff3b30");
     }
 
     /// <summary>
@@ -1054,7 +1126,8 @@ public static class SchematicCompiler
         string symBorder,
         string textMuted)
     {
-        var style = customPart?.SymbolStyle?.ToLowerInvariant() ?? comp.DeviceKindId switch
+        var (isLedDetected, detectedLedColor) = DetectLedStyle(comp, customPart);
+        var style = customPart?.SymbolStyle?.ToLowerInvariant() ?? (isLedDetected ? "led" : comp.DeviceKindId switch
         {
             "spice.resistor" => "resistor",
             "spice.capacitor" => "capacitor",
@@ -1077,7 +1150,7 @@ public static class SchematicCompiler
             "spice.vccs" => "vccs",
             "spice.subckt" => "ic_box",
             _ => "ic_box"
-        };
+        });
 
         if (customPart?.SymbolPrimitives is { Count: > 0 } primitives)
         {
@@ -1193,13 +1266,16 @@ public static class SchematicCompiler
                 sb.AppendLine($"      <line x1=\"10\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
                 break;
             case "led":
+            {
+                var lc = isLedDetected ? detectedLedColor : "#ef4444";
                 sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-10\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
-                sb.AppendLine("      <polygon points=\"-10,-11 -10,11 10,0\" fill=\"#1e293b\" stroke=\"#ef4444\" stroke-width=\"2\" />");
-                sb.AppendLine("      <line x1=\"10\" y1=\"-11\" x2=\"10\" y2=\"11\" stroke=\"#ef4444\" stroke-width=\"2.4\" />");
-                sb.AppendLine("      <line x1=\"0\" y1=\"-10\" x2=\"8\" y2=\"-19\" stroke=\"#fca5a5\" stroke-width=\"1.6\" />");
-                sb.AppendLine("      <line x1=\"7\" y1=\"-7\" x2=\"15\" y2=\"-16\" stroke=\"#fca5a5\" stroke-width=\"1.6\" />");
+                sb.AppendLine($"      <polygon points=\"-10,-11 -10,11 10,0\" fill=\"#1e293b\" stroke=\"{lc}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"10\" y1=\"-11\" x2=\"10\" y2=\"11\" stroke=\"{lc}\" stroke-width=\"2.4\" />");
+                sb.AppendLine($"      <line x1=\"0\" y1=\"-10\" x2=\"8\" y2=\"-19\" stroke=\"{lc}\" stroke-width=\"1.6\" />");
+                sb.AppendLine($"      <line x1=\"7\" y1=\"-7\" x2=\"15\" y2=\"-16\" stroke=\"{lc}\" stroke-width=\"1.6\" />");
                 sb.AppendLine($"      <line x1=\"10\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
                 break;
+            }
             case "schottky":
                 sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-10\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
                 sb.AppendLine("      <polygon points=\"-10,-11 -10,11 10,0\" fill=\"#1e293b\" stroke=\"#fb923c\" stroke-width=\"2\" />");
