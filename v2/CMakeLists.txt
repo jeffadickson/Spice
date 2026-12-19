@@ -137,6 +137,7 @@ add_library(spice_devices STATIC
     cpp/devices/semiconductor_devices.cpp
     cpp/devices/simd_device_banks.cpp
     cpp/devices/xspice_analog_devices.cpp
+    cpp/devices/vams_device.cpp
 )
 target_include_directories(spice_devices PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp>
@@ -383,6 +384,7 @@ if(SPICE_V2_BUILD_TESTS)
     )
     target_link_libraries(spice_v2_m3_tests PRIVATE
         spice_analysis
+        spice_parser
         spice_v2_warnings
     )
     add_dependencies(spice_v2_m3_tests test_osdi_diode)

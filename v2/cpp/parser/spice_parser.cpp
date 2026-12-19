@@ -878,6 +878,8 @@ struct ElaboratorState {
     std::unordered_map<std::string, std::vector<ModelDef>> binned_models;
     std::unordered_map<std::string, SubcktDef> subckts;
     std::vector<std::string> registered_osdi_libs;
+    /* Map lower-case module name -> (resolved file path, original module name) from .VA / .HDL directives. */
+    std::unordered_map<std::string, std::pair<std::string, std::string>> vams_modules;
     std::vector<std::string> pending_spef_files;
     ParseOptions parse_opts;
     std::vector<std::string> subckt_stack;
@@ -1158,7 +1160,8 @@ Diagnostic parse_param_assignments(
     std::size_t line_no,
     const std::vector<std::string>& tokens,
     std::size_t start_idx,
-    ParamMap& params) {
+    ParamMap& params,
+    const std::unordered_set<std::string>* locked_overrides = nullptr) {
     for (std::size_t i = start_idx; i < tokens.size(); ++i) {
         const std::string& tok = tokens[i];
         const std::size_t eq = tok.find('=');
@@ -1177,7 +1180,9 @@ Diagnostic parse_param_assignments(
         }
         double val = 0.0;
         if (auto d = eval_value(line_no, val_str, params, val); !d.ok()) return d;
-        params[key] = val;
+        if (locked_overrides == nullptr || !locked_overrides->contains(key)) {
+            params[key] = val;
+        }
     }
     return Diagnostic::success();
 }
@@ -1568,6 +1573,7 @@ struct SourceParasitics {
     int port_num{0};
     double port_z0_ohms{50.0};
     double m_mult{1.0};
+    std::vector<core::SourceTone> extra_tones{};
 };
 
 /* Parse V or I source specification tokens starting after p, n. */
@@ -1728,9 +1734,41 @@ Diagnostic parse_independent_source_tail(
             continue;
         }
 
-        /* Check waveform: PULSE(...), SIN(...), PWL(...), EXP(...), SFFM(...), AM(...), TRNOISE(...), TRRANDOM(...), PAT(...) */
         const std::size_t lp = tok.find('(');
         std::string wf_name = (lp == std::string::npos) ? low : to_lower(tok.substr(0, lp));
+        if (wf_name == "tone") {
+            std::string arg_str;
+            if (lp != std::string::npos) {
+                if (tok.back() != ')') {
+                    return line_err(line_no, StatusCode::InvalidArgument, "unterminated '(' in TONE");
+                }
+                arg_str = tok.substr(lp + 1u, tok.size() - lp - 2u);
+                ++i;
+            } else if (i + 1u < tokens.size() && !tokens[i + 1u].empty() && tokens[i + 1u].front() == '(') {
+                const std::string& grp = tokens[i + 1u];
+                if (grp.back() != ')') {
+                    return line_err(line_no, StatusCode::InvalidArgument, "unterminated '(' in TONE");
+                }
+                arg_str = grp.substr(1u, grp.size() - 2u);
+                i += 2u;
+            } else {
+                return line_err(line_no, StatusCode::InvalidArgument, "TONE requires (amp freq [phase_deg])");
+            }
+            const auto args = tokenize_spice_line(arg_str);
+            if (args.size() < 2u || args.size() > 3u) {
+                return line_err(line_no, StatusCode::InvalidArgument, "TONE requires 2 or 3 arguments: (amp freq [phase_deg])");
+            }
+            core::SourceTone tone{};
+            if (auto d = eval_value(line_no, args[0], params, tone.amp); !d.ok()) return d;
+            if (auto d = eval_value(line_no, args[1], params, tone.freq_hz); !d.ok()) return d;
+            if (args.size() >= 3u) {
+                if (auto d = eval_value(line_no, args[2], params, tone.phase_deg); !d.ok()) return d;
+            }
+            if (out_parasitics != nullptr) out_parasitics->extra_tones.push_back(tone);
+            continue;
+        }
+
+        /* Check waveform: PULSE(...), SIN(...), PWL(...), EXP(...), SFFM(...), AM(...), TRNOISE(...), TRRANDOM(...), PAT(...) */
         if (wf_name == "pulse" || wf_name == "sin" || wf_name == "pwl" || wf_name == "exp" ||
             wf_name == "sffm" || wf_name == "am" || wf_name == "trnoise" || wf_name == "trrandom" ||
             wf_name == "pat") {
@@ -4213,7 +4251,8 @@ Diagnostic elaborate_element_line(
                 dc,
                 ac,
                 std::move(wf),
-                sp.m_mult});
+                sp.m_mult,
+                std::move(sp.extra_tones)});
             return Diagnostic::success();
         }
         case 'I': {
@@ -4242,7 +4281,8 @@ Diagnostic elaborate_element_line(
                 dc,
                 ac,
                 std::move(wf),
-                sp.m_mult});
+                sp.m_mult,
+                std::move(sp.extra_tones)});
             return Diagnostic::success();
         }
         case 'G': {
@@ -5317,6 +5357,36 @@ Diagnostic elaborate_element_line(
                 return Diagnostic::success();
             }
 
+            /* 1b. Check .VA / .HDL Verilog-AMS modules. */
+            if (const auto vit = state.vams_modules.find(target_name); vit != state.vams_modules.end()) {
+                core::VamsInstanceSpec inst{};
+                inst.id = elem_id;
+                inst.file_path = vit->second.first;
+                inst.module_name = vit->second.second;
+                for (std::size_t i = 1u; i + 1u < split; ++i) {
+                    inst.ports.push_back(state.resolve_node(tokens[i], scope_prefix, port_map));
+                }
+                if (const auto vp = params.find("vcc"); vp != params.end() && vp->second > 0.0) {
+                    inst.vdd_volts = vp->second;
+                } else if (const auto vd = params.find("vdd"); vd != params.end() && vd->second > 0.0) {
+                    inst.vdd_volts = vd->second;
+                }
+                for (const auto& [k, v_str] : inst_kv) {
+                    double v = 0.0;
+                    const bool quoted = (v_str.size() >= 2u &&
+                                         ((v_str.front() == '"' && v_str.back() == '"') ||
+                                          (v_str.front() == '\'' && v_str.back() == '\'')));
+                    if (!quoted && eval_value(line.line_no, v_str, params, v).ok()) {
+                        inst.num_params.emplace_back(k, v);
+                        if (k == "vcc" || k == "vdd") inst.vdd_volts = v;
+                    } else {
+                        inst.str_params.emplace_back(k, unquote(v_str));
+                    }
+                }
+                state.circuit.elements.push_back(std::move(inst));
+                return Diagnostic::success();
+            }
+
             /* 2. Otherwise instantiate .SUBCKT hierarchically. */
             const auto sit = state.subckts.find(target_name);
             if (sit == state.subckts.end()) {
@@ -6235,6 +6305,18 @@ Diagnostic elaborate_lines(
     std::vector<LogicalLine> deferred_models;
     std::vector<IfFrame> if_stack;
 
+    std::unordered_set<std::string> locked_overrides;
+    if (scope_prefix.empty()) {
+        for (const auto& [ok, ov] : state.parse_opts.param_overrides) {
+            const std::string key = to_lower(ok);
+            locked_overrides.insert(key);
+            local_params[key] = ov;
+            state.global_params[key] = ov;
+        }
+    }
+    const std::unordered_set<std::string>* locked_ptr =
+        (scope_prefix.empty() && !locked_overrides.empty()) ? &locked_overrides : nullptr;
+
     auto is_active = [&]() -> bool {
         return if_stack.empty() || if_stack.back().cur_active;
     };
@@ -6328,15 +6410,11 @@ Diagnostic elaborate_lines(
                 continue;
             }
             if (cmd == ".param" || cmd == ".csparam" || cmd == ".global_param") {
-                if (auto d = parse_param_assignments(line.line_no, tokens, 1u, local_params); !d.ok()) {
+                if (auto d = parse_param_assignments(line.line_no, tokens, 1u, local_params, locked_ptr); !d.ok()) {
                     deferred_params.push_back(line);
                     continue;
                 }
                 if (scope_prefix.empty()) {
-                    /* Preserve explicit top-level parameter overrides (e.g., from .STEP PARAM). */
-                    for (const auto& [ok, ov] : state.parse_opts.param_overrides) {
-                        local_params[to_lower(ok)] = ov;
-                    }
                     for (const auto& [k, v] : local_params) state.global_params[k] = v;
                 }
                 continue;
@@ -6396,6 +6474,67 @@ Diagnostic elaborate_lines(
                     return line_err(line.line_no, StatusCode::InvalidArgument, ".OSDI requires library path");
                 }
                 state.registered_osdi_libs.push_back(state.resolve_osdi_path(unquote(tokens[1])));
+                continue;
+            }
+            if (cmd == ".va" || cmd == ".hdl") {
+                if (tokens.size() < 2u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, cmd + " requires Verilog-A/AMS file path");
+                }
+                const std::string resolved = state.resolve_osdi_path(unquote(tokens[1]));
+                std::string explicit_mod;
+                for (std::size_t i = 2u; i < tokens.size(); ++i) {
+                    const std::size_t eq = tokens[i].find('=');
+                    if (eq != std::string::npos && to_lower(tokens[i].substr(0, eq)) == "module") {
+                        explicit_mod = unquote(tokens[i].substr(eq + 1u));
+                    }
+                }
+                if (!explicit_mod.empty()) {
+                    state.vams_modules[to_lower(explicit_mod)] = {resolved, explicit_mod};
+                } else {
+                    std::ifstream ifs(resolved);
+                    if (!ifs) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "failed to open VAMS file '" + resolved + "'");
+                    }
+                    std::ostringstream oss;
+                    oss << ifs.rdbuf();
+                    const std::string raw = oss.str();
+                    std::string clean;
+                    clean.reserve(raw.size());
+                    for (std::size_t i = 0u; i < raw.size(); ++i) {
+                        if (raw[i] == '/' && i + 1u < raw.size() && raw[i + 1u] == '/') {
+                            while (i < raw.size() && raw[i] != '\n') ++i;
+                            clean.push_back('\n');
+                        } else if (raw[i] == '/' && i + 1u < raw.size() && raw[i + 1u] == '*') {
+                            i += 2u;
+                            while (i + 1u < raw.size() && !(raw[i] == '*' && raw[i + 1u] == '/')) ++i;
+                            ++i;
+                        } else {
+                            clean.push_back(raw[i]);
+                        }
+                    }
+                    std::size_t p = 0u;
+                    bool found_any = false;
+                    while (p < clean.size()) {
+                        while (p < clean.size() && !(std::isalpha(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
+                        const std::size_t s = p;
+                        while (p < clean.size() && (std::isalnum(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
+                        if (p > s && to_lower(clean.substr(s, p - s)) == "module") {
+                            while (p < clean.size() && std::isspace(static_cast<unsigned char>(clean[p]))) ++p;
+                            const std::size_t ms = p;
+                            while (p < clean.size() && (std::isalnum(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
+                            if (p > ms) {
+                                const std::string mname = clean.substr(ms, p - ms);
+                                state.vams_modules[to_lower(mname)] = {resolved, mname};
+                                found_any = true;
+                            }
+                        }
+                    }
+                    if (!found_any) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "no module found in VAMS file '" + resolved + "'");
+                    }
+                }
                 continue;
             }
             if (cmd == ".model") {
@@ -6583,13 +6722,10 @@ Diagnostic elaborate_lines(
         bool progressed = false;
         for (const auto& pline : deferred_params) {
             const auto ptoks = tokenize_spice_line(pline.text);
-            auto d = parse_param_assignments(pline.line_no, ptoks, 1u, local_params);
+            auto d = parse_param_assignments(pline.line_no, ptoks, 1u, local_params, locked_ptr);
             if (d.ok()) {
                 progressed = true;
                 if (scope_prefix.empty()) {
-                    for (const auto& [ok, ov] : state.parse_opts.param_overrides) {
-                        local_params[to_lower(ok)] = ov;
-                    }
                     for (const auto& [k, v] : local_params) state.global_params[k] = v;
                 }
             } else {
@@ -6863,10 +6999,24 @@ Diagnostic elaborate_lines(
             state.analyses.push_back(std::move(ns));
         } else if (cmd == ".sens") {
             if (tokens.size() < 2u) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".SENS requires v(out[,ref])");
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".SENS requires v(out[,ref]) [elem] [AC <sweep>]");
             }
             SensCommand sn{};
             if (auto d = parse_voltage_port_token(line.line_no, tokens[1], scope_prefix, port_map, state, sn.out_p, sn.out_n); !d.ok()) return d;
+            std::size_t si = 2u;
+            if (si < tokens.size() && to_lower(tokens[si]) != "ac") {
+                sn.target_element = scope_prefix.empty() ? tokens[si] : (scope_prefix + "." + tokens[si]);
+                ++si;
+            }
+            if (si < tokens.size() && to_lower(tokens[si]) == "ac") {
+                std::size_t next_i = 0u;
+                if (auto d = parse_freq_spec_tokens(line.line_no, tokens, si + 1u, sn.ac_frequencies_hz, next_i); !d.ok()) {
+                    return d;
+                }
+                if (next_i != tokens.size()) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".SENS AC unexpected trailing token '" + tokens[next_i] + "'");
+                }
+            }
             state.analyses.push_back(std::move(sn));
         } else if (cmd == ".dcmatch") {
             if (tokens.size() < 2u) {
@@ -7206,6 +7356,167 @@ Diagnostic elaborate_lines(
                 }
             }
             state.analyses.push_back(std::move(pn));
+        } else if (cmd == ".qpss") {
+            if (tokens.size() < 3u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".QPSS requires <f1_hz> <f2_hz> [HARMS=<n>|(h1,h2)]");
+            }
+            auto parse_int_pair = [&](const std::string& raw, int& out_a, int& out_b) -> bool {
+                std::string s = trim(raw);
+                if (s.size() >= 2u && s.front() == '(' && s.back() == ')') {
+                    s = trim(s.substr(1u, s.size() - 2u));
+                }
+                const std::size_t comma = s.find(',');
+                if (comma != std::string::npos) {
+                    double va = 0.0, vb = 0.0;
+                    if (!eval_value(line.line_no, trim(s.substr(0, comma)), local_params, va).ok() ||
+                        !eval_value(line.line_no, trim(s.substr(comma + 1u)), local_params, vb).ok()) {
+                        return false;
+                    }
+                    out_a = static_cast<int>(std::llround(va));
+                    out_b = static_cast<int>(std::llround(vb));
+                    return true;
+                }
+                double va = 0.0;
+                if (!eval_value(line.line_no, s, local_params, va).ok()) return false;
+                out_a = out_b = static_cast<int>(std::llround(va));
+                return true;
+            };
+            QpssCommand qp{};
+            if (auto d = eval_value(line.line_no, tokens[1], local_params, qp.f1_hz); !d.ok()) return d;
+            if (auto d = eval_value(line.line_no, tokens[2], local_params, qp.f2_hz); !d.ok()) return d;
+            for (std::size_t i = 3u; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq == std::string::npos) continue;
+                const std::string k = to_lower(tokens[i].substr(0, eq));
+                std::string vstr = tokens[i].substr(eq + 1u);
+                if (vstr.find('(') != std::string::npos && vstr.find(')') == std::string::npos) {
+                    while (i + 1u < tokens.size()) {
+                        vstr += tokens[++i];
+                        if (vstr.find(')') != std::string::npos) break;
+                    }
+                }
+                if (k == "harms" || k == "nharms") {
+                    int h1 = 1, h2 = 1;
+                    if (!parse_int_pair(vstr, h1, h2) || h1 < 0 || h2 < 0) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "invalid HARMS in .QPSS: '" + vstr + "'");
+                    }
+                    qp.harms1 = static_cast<std::size_t>(h1);
+                    qp.harms2 = static_cast<std::size_t>(h2);
+                }
+            }
+            state.analyses.push_back(std::move(qp));
+        } else if (cmd == ".qpac") {
+            QpacCommand qpac{};
+            std::size_t next_i = 1u;
+            const std::string t1_low = (tokens.size() >= 2u) ? to_lower(tokens[1]) : std::string{};
+            if (t1_low == "lin" || t1_low == "dec" || t1_low == "oct" || t1_low == "list") {
+                if (auto d = parse_freq_spec_tokens(line.line_no, tokens, 1u, qpac.frequencies_hz, next_i); !d.ok()) {
+                    return d;
+                }
+            }
+            auto parse_lat = [&](const std::string& raw, int& out_a, int& out_b) -> bool {
+                std::string s = trim(raw);
+                if (s.size() >= 2u && s.front() == '(' && s.back() == ')') {
+                    s = trim(s.substr(1u, s.size() - 2u));
+                }
+                const std::size_t comma = s.find(',');
+                if (comma != std::string::npos) {
+                    double va = 0.0, vb = 0.0;
+                    if (!eval_value(line.line_no, trim(s.substr(0, comma)), local_params, va).ok() ||
+                        !eval_value(line.line_no, trim(s.substr(comma + 1u)), local_params, vb).ok()) {
+                        return false;
+                    }
+                    out_a = static_cast<int>(std::llround(va));
+                    out_b = static_cast<int>(std::llround(vb));
+                    return true;
+                }
+                double va = 0.0;
+                if (!eval_value(line.line_no, s, local_params, va).ok()) return false;
+                out_a = out_b = static_cast<int>(std::llround(va));
+                return true;
+            };
+            for (std::size_t i = next_i; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq == std::string::npos) continue;
+                const std::string k = to_lower(tokens[i].substr(0, eq));
+                std::string vstr = tokens[i].substr(eq + 1u);
+                if (vstr.find('(') != std::string::npos && vstr.find(')') == std::string::npos) {
+                    while (i + 1u < tokens.size()) {
+                        vstr += tokens[++i];
+                        if (vstr.find(')') != std::string::npos) break;
+                    }
+                }
+                if (k == "input" || k == "src" || k == "source") qpac.input_source_id = vstr;
+                else if (k == "out" || k == "output") qpac.output_signal = to_lower(vstr);
+                else if (k == "outlattice") {
+                    if (!parse_lat(vstr, qpac.out_k1, qpac.out_k2)) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "invalid outlattice in .QPAC");
+                    }
+                }
+            }
+            state.analyses.push_back(std::move(qpac));
+        } else if (cmd == ".qpnoise") {
+            QpnoiseCommand qpn{};
+            std::size_t next_i = 1u;
+            const std::string t1_low = (tokens.size() >= 2u) ? to_lower(tokens[1]) : std::string{};
+            if (t1_low == "lin" || t1_low == "dec" || t1_low == "oct" || t1_low == "list") {
+                if (auto d = parse_freq_spec_tokens(line.line_no, tokens, 1u, qpn.frequencies_hz, next_i); !d.ok()) {
+                    return d;
+                }
+            }
+            auto parse_lat = [&](const std::string& raw, int& out_a, int& out_b) -> bool {
+                std::string s = trim(raw);
+                if (s.size() >= 2u && s.front() == '(' && s.back() == ')') {
+                    s = trim(s.substr(1u, s.size() - 2u));
+                }
+                const std::size_t comma = s.find(',');
+                if (comma != std::string::npos) {
+                    double va = 0.0, vb = 0.0;
+                    if (!eval_value(line.line_no, trim(s.substr(0, comma)), local_params, va).ok() ||
+                        !eval_value(line.line_no, trim(s.substr(comma + 1u)), local_params, vb).ok()) {
+                        return false;
+                    }
+                    out_a = static_cast<int>(std::llround(va));
+                    out_b = static_cast<int>(std::llround(vb));
+                    return true;
+                }
+                double va = 0.0;
+                if (!eval_value(line.line_no, s, local_params, va).ok()) return false;
+                out_a = out_b = static_cast<int>(std::llround(va));
+                return true;
+            };
+            for (std::size_t i = next_i; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq == std::string::npos) continue;
+                const std::string k = to_lower(tokens[i].substr(0, eq));
+                std::string vstr = tokens[i].substr(eq + 1u);
+                if (vstr.find('(') != std::string::npos && vstr.find(')') == std::string::npos) {
+                    while (i + 1u < tokens.size()) {
+                        vstr += tokens[++i];
+                        if (vstr.find(')') != std::string::npos) break;
+                    }
+                }
+                if (k == "out" || k == "output") {
+                    const std::string vlo = to_lower(vstr);
+                    if (vlo.rfind("v(", 0) == 0) {
+                        if (auto d = parse_voltage_port_token(line.line_no, vstr, scope_prefix, port_map, state, qpn.out_p, qpn.out_n); !d.ok()) return d;
+                    } else {
+                        qpn.out_p = state.resolve_node(vstr, scope_prefix, port_map);
+                        qpn.out_n = NodeId{0};
+                    }
+                } else if (k == "source" || k == "input" || k == "src") {
+                    qpn.input_source_id = vstr;
+                } else if (k == "outlattice") {
+                    if (!parse_lat(vstr, qpn.out_k1, qpn.out_k2)) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "invalid outlattice in .QPNOISE");
+                    }
+                } else if (k == "inlattice") {
+                    if (!parse_lat(vstr, qpn.in_k1, qpn.in_k2)) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "invalid inlattice in .QPNOISE");
+                    }
+                }
+            }
+            state.analyses.push_back(std::move(qpn));
         } else if (cmd == ".temp") {
             if (tokens.size() < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".TEMP requires temperature in Celsius");

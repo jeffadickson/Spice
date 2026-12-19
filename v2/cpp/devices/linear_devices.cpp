@@ -3,6 +3,7 @@
 #include "devices/semiconductor_devices.hpp"
 #include "devices/simd_device_banks.hpp"
 #include "devices/xspice_analog_devices.hpp"
+#include "devices/vams_device.hpp"
 #include "osdi/osdi_loader.hpp"
 
 #include <algorithm>
@@ -2585,11 +2586,13 @@ std::vector<double> CompiledPlan::collect_breakpoints(double t_start, double t_s
             if (i->transient_waveform.has_value()) {
                 core::collect_waveform_breakpoints(*i->transient_waveform, t_start, t_stop, pts);
             }
+        } else if (const auto* va = std::get_if<core::VamsInstanceSpec>(&elem)) {
+            collect_vams_breakpoints(*va, t_start, t_stop, pts);
         }
     }
     std::sort(pts.begin(), pts.end());
     std::vector<double> unique_pts;
-    const double merge_eps = 1.0e-12 * std::max(1.0, std::abs(t_stop - t_start));
+    const double merge_eps = 1.0e-12 * std::max(1.0e-12, std::abs(t_stop - t_start));
     for (double t : pts) {
         if (unique_pts.empty() || t - unique_pts.back() > merge_eps) {
             unique_pts.push_back(t);
@@ -2760,6 +2763,7 @@ Diagnostic compile_circuit(
     std::unordered_map<std::string, std::optional<UnknownId>> thyristor_latch_nodes;
     std::unordered_map<std::string, std::vector<UnknownId>> xspice_int_nodes;
     std::unordered_map<std::string, std::vector<UnknownId>> xspice_branch_nodes;
+    std::unordered_map<std::string, std::vector<UnknownId>> vams_branch_nodes;
     std::unordered_map<std::string, double> inductor_henries;
 
     auto alloc_internal_node = [&](const std::string& elem_id, const std::string& suffix) -> UnknownId {
@@ -2846,7 +2850,7 @@ Diagnostic compile_circuit(
         } else if (const auto* vm = std::get_if<core::VdmosSpec>(&elem)) {
             plan.has_nonlinear = true;
             ThreeIntNodes tin{};
-            if (vm->rd_ohms > 1.0e-6) tin.n0 = alloc_internal_node(vm->id, "di");
+            if (vm->rd_ohms > 0.0) tin.n0 = alloc_internal_node(vm->id, "di");
             if (vm->rg_ohms > 0.0) tin.n1 = alloc_internal_node(vm->id, "gi");
             if (vm->rs_ohms > 0.0) tin.n2 = alloc_internal_node(vm->id, "si");
             vdmos_int_nodes.emplace(vm->id, tin);
@@ -2887,6 +2891,8 @@ Diagnostic compile_circuit(
                 internals.push_back(alloc_internal_node(xa->id, "st" + std::to_string(k)));
             }
             xspice_int_nodes.emplace(xa->id, std::move(internals));
+        } else if (std::holds_alternative<core::VamsInstanceSpec>(elem)) {
+            plan.has_nonlinear = true;
         } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
             if (!ls->ctrl_expression.empty()) plan.has_nonlinear = true;
         } else if (std::holds_alternative<core::BehavioralSourceSpec>(elem) ||
@@ -2953,6 +2959,18 @@ Diagnostic compile_circuit(
                 branches.push_back(br);
             }
             xspice_branch_nodes.emplace(xa->id, std::move(branches));
+        } else if (const auto* va = std::get_if<core::VamsInstanceSpec>(&elem)) {
+            const std::size_t n_br = vams_device_branch_count(*va);
+            std::vector<UnknownId> branches;
+            branches.reserve(n_br);
+            for (std::size_t k = 0; k < n_br; ++k) {
+                const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+                const std::string br_name = (n_br == 1u) ? va->id : (va->id + ":" + std::to_string(k));
+                plan.branch_unknowns.emplace(br_name, br);
+                plan.signals.push_back(core::SignalDescriptor{"i(" + br_name + ")", "current", "A"});
+                branches.push_back(br);
+            }
+            vams_branch_nodes.emplace(va->id, std::move(branches));
         }
     }
 
@@ -3240,6 +3258,20 @@ Diagnostic compile_circuit(
             }
             if (xspice_analog_has_ac_override(*xa)) {
                 plan.xspice_ac_device_indices.push_back(plan.devices.size());
+            }
+            plan.devices.push_back(std::move(dev));
+        } else if (const auto* va = std::get_if<core::VamsInstanceSpec>(&elem)) {
+            std::vector<std::optional<UnknownId>> port_unks;
+            port_unks.reserve(va->ports.size());
+            for (NodeId nid : va->ports) {
+                port_unks.push_back(CompiledPlan::node_unknown(nid));
+            }
+            const auto br_it = vams_branch_nodes.find(va->id);
+            const std::span<const UnknownId> br_span =
+                (br_it != vams_branch_nodes.end()) ? std::span<const UnknownId>(br_it->second) : std::span<const UnknownId>{};
+            std::unique_ptr<Device> dev;
+            if (auto d = create_vams_device(*va, port_unks, br_span, coords, dev); !d.ok()) {
+                return d;
             }
             plan.devices.push_back(std::move(dev));
         }

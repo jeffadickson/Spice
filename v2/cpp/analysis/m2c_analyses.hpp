@@ -104,6 +104,37 @@ struct SensResult {
     const SensOptions& opts,
     SensResult& out_result);
 
+struct AcSensOptions {
+    core::NodeId out_p{0};
+    core::NodeId out_n{0};
+    std::string target_element; /* Empty = all supported elements */
+    std::vector<double> frequencies_hz;
+    AnalysisCommonOptions common{};
+};
+
+struct AcSensitivityEntry {
+    std::string element_id;
+    std::string parameter_name;
+    double nominal_value{0.0};
+    std::complex<double> d_out_d_param{0.0, 0.0};
+};
+
+struct AcSensPoint {
+    double frequency_hz{0.0};
+    std::complex<double> nominal_output{0.0, 0.0};
+    std::vector<AcSensitivityEntry> entries;
+};
+
+struct AcSensResult {
+    std::string backend_name;
+    std::vector<AcSensPoint> points;
+};
+
+[[nodiscard]] core::Diagnostic run_ac_sens(
+    devices::CompiledPlan& plan,
+    const AcSensOptions& opts,
+    AcSensResult& out_result);
+
 /* ----- 4. Multi-Port S-Parameters (.SP) & Touchstone v1.1 ----- */
 struct PortSpec {
     core::NodeId node_p{0};
@@ -150,6 +181,7 @@ struct FourierResult {
     double fundamental_hz{0.0};
     double dc_component{0.0};
     double thd_percent{0.0};
+    bool thd_defined{true};
     std::vector<FourierHarmonic> harmonics;
 };
 

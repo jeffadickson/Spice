@@ -1201,4 +1201,580 @@ Diagnostic run_autonomous_pss(
     return Diagnostic::success();
 }
 
+/* ==================== 7. Two-Tone Quasi-Periodic Steady-State (.QPSS/.QPAC/.QPNOISE) ==================== */
+namespace {
+
+struct TransientOverrideGuard {
+    devices::CompiledPlan& plan;
+    ~TransientOverrideGuard() {
+        for (const auto& elem : plan.circuit.elements) {
+            if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
+                (void)plan.set_transient_source_override(v->id, std::nullopt);
+            } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
+                (void)plan.set_transient_source_override(i->id, std::nullopt);
+            }
+        }
+    }
+};
+
+void apply_torus_source_overrides(
+    devices::CompiledPlan& plan,
+    double f1_hz,
+    double f2_hz,
+    double theta1,
+    double theta2) {
+    auto eval_tones = [&](double dc,
+                          const std::optional<core::Waveform>& wf,
+                          const std::vector<core::SourceTone>& extra_tones) -> double {
+        double val = dc;
+        if (wf.has_value()) {
+            if (const auto* s = std::get_if<core::SineWaveform>(&(*wf))) {
+                const double ph = s->phase_deg * std::numbers::pi / 180.0;
+                val = s->offset;
+                if (std::abs(s->freq_hz - f1_hz) <= 1.0e-6 * std::max(1.0, f1_hz)) {
+                    val += s->amplitude * std::sin(theta1 + ph);
+                } else if (std::abs(s->freq_hz - f2_hz) <= 1.0e-6 * std::max(1.0, f2_hz)) {
+                    val += s->amplitude * std::sin(theta2 + ph);
+                }
+            }
+        }
+        for (const auto& tone : extra_tones) {
+            const double ph = tone.phase_deg * std::numbers::pi / 180.0;
+            if (std::abs(tone.freq_hz - f1_hz) <= 1.0e-6 * std::max(1.0, f1_hz)) {
+                val += tone.amp * std::sin(theta1 + ph);
+            } else if (std::abs(tone.freq_hz - f2_hz) <= 1.0e-6 * std::max(1.0, f2_hz)) {
+                val += tone.amp * std::sin(theta2 + ph);
+            }
+        }
+        return val;
+    };
+
+    for (const auto& elem : plan.circuit.elements) {
+        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
+            if (v->transient_waveform.has_value() || !v->extra_tones.empty()) {
+                const double tv = eval_tones(v->dc_volts, v->transient_waveform, v->extra_tones);
+                (void)plan.set_transient_source_override(v->id, tv);
+            }
+        } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
+            if (i->transient_waveform.has_value() || !i->extra_tones.empty()) {
+                const double ti = eval_tones(i->dc_amps, i->transient_waveform, i->extra_tones);
+                (void)plan.set_transient_source_override(i->id, ti);
+            }
+        }
+    }
+}
+
+struct ConversionMatrix2DData {
+    std::size_t n{0};
+    std::size_t harms1{0};
+    std::size_t harms2{0};
+    std::size_t s1{0};
+    std::size_t s2{0};
+    std::size_t l_count{0}; /* s1 * s2 */
+    std::size_t dim{0};     /* n * l_count */
+    std::vector<Complex> y_conv;
+};
+
+Diagnostic build_2d_conversion_matrix(
+    devices::CompiledPlan& plan,
+    const QpssResult& qpss,
+    double small_signal_freq_hz,
+    double temperature_k,
+    ConversionMatrix2DData& out_cm) {
+    if (!qpss.converged || qpss.f1_hz <= 0.0 || qpss.f2_hz <= 0.0) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "quasi-periodic small-signal analysis requires a converged .QPSS operating point");
+    }
+    const std::size_t n = plan.unknown_count();
+    const std::size_t s1 = 2u * qpss.harms1 + 1u;
+    const std::size_t s2 = 2u * qpss.harms2 + 1u;
+    const std::size_t l_count = s1 * s2;
+    if (qpss.grid_samples.size() != l_count) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".QPSS grid_samples size does not match (2*H1+1)*(2*H2+1)");
+    }
+    const std::size_t dim = n * l_count;
+    if (dim > 1500u) {
+        return Diagnostic::error(StatusCode::ResourceExhausted, "2D conversion matrix budget exceeded (N*L > 1500)");
+    }
+    if (!std::isfinite(small_signal_freq_hz) || small_signal_freq_hz < 0.0) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "small_signal_freq_hz must be finite and >= 0");
+    }
+
+    TransientOverrideGuard guard{plan};
+    const std::size_t nnz = plan.pattern.nnz();
+    std::vector<std::vector<double>> g_t(l_count, std::vector<double>(nnz, 0.0));
+    std::vector<std::vector<double>> c_t(l_count, std::vector<double>(nnz, 0.0));
+    std::vector<double> f_tmp(n, 0.0), q_tmp(n, 0.0);
+    std::vector<double> th1_grid(l_count, 0.0), th2_grid(l_count, 0.0);
+
+    for (std::size_t m1 = 0; m1 < s1; ++m1) {
+        const double th1 = 2.0 * std::numbers::pi * static_cast<double>(m1) / static_cast<double>(s1);
+        for (std::size_t m2 = 0; m2 < s2; ++m2) {
+            const double th2 = 2.0 * std::numbers::pi * static_cast<double>(m2) / static_cast<double>(s2);
+            const std::size_t m = m1 * s2 + m2;
+            th1_grid[m] = th1;
+            th2_grid[m] = th2;
+            apply_torus_source_overrides(plan, qpss.f1_hz, qpss.f2_hz, th1, th2);
+            EvalContext ctx{0.0, temperature_k, AnalysisMode::Transient, qpss.grid_samples[m]};
+            StampTarget tgt{f_tmp, q_tmp, g_t[m], c_t[m]};
+            if (auto d = plan.evaluate_all(ctx, tgt); !d.ok()) return d;
+        }
+    }
+
+    const double inv_l = 1.0 / static_cast<double>(l_count);
+    std::vector<std::vector<Complex>> twiddle(l_count, std::vector<Complex>(l_count));
+    for (std::size_t r1 = 0; r1 < s1; ++r1) {
+        for (std::size_t r2 = 0; r2 < s2; ++r2) {
+            const std::size_t r = r1 * s2 + r2;
+            for (std::size_t m = 0; m < l_count; ++m) {
+                const double ang = -(static_cast<double>(r1) * th1_grid[m] + static_cast<double>(r2) * th2_grid[m]);
+                twiddle[r][m] = Complex{inv_l * std::cos(ang), inv_l * std::sin(ang)};
+            }
+        }
+    }
+
+    const double omega1 = 2.0 * std::numbers::pi * qpss.f1_hz;
+    const double omega2 = 2.0 * std::numbers::pi * qpss.f2_hz;
+    const double omegas = 2.0 * std::numbers::pi * small_signal_freq_hz;
+
+    out_cm.n = n;
+    out_cm.harms1 = qpss.harms1;
+    out_cm.harms2 = qpss.harms2;
+    out_cm.s1 = s1;
+    out_cm.s2 = s2;
+    out_cm.l_count = l_count;
+    out_cm.dim = dim;
+    out_cm.y_conv.assign(dim * dim, Complex{0.0, 0.0});
+
+    std::vector<Complex> g_hat(l_count);
+    std::vector<Complex> c_hat(l_count);
+    const int h1_int = static_cast<int>(qpss.harms1);
+    const int h2_int = static_cast<int>(qpss.harms2);
+    const int s1_int = static_cast<int>(s1);
+    const int s2_int = static_cast<int>(s2);
+
+    for (std::uint32_t col = 0; col < plan.unknown_count(); ++col) {
+        for (std::size_t slot = plan.pattern.col_ptr[col]; slot < plan.pattern.col_ptr[col + 1u]; ++slot) {
+            const std::uint32_t row = plan.pattern.row_idx[slot];
+            for (std::size_t r = 0; r < l_count; ++r) {
+                Complex gs{0.0, 0.0};
+                Complex cs{0.0, 0.0};
+                for (std::size_t m = 0; m < l_count; ++m) {
+                    gs += twiddle[r][m] * g_t[m][slot];
+                    cs += twiddle[r][m] * c_t[m][slot];
+                }
+                g_hat[r] = gs;
+                c_hat[r] = cs;
+            }
+            for (std::size_t idx1 = 0; idx1 < l_count; ++idx1) {
+                const int k1 = static_cast<int>(idx1 / s2) - h1_int;
+                const int k2 = static_cast<int>(idx1 % s2) - h2_int;
+                const double w_row = omegas + static_cast<double>(k1) * omega1 + static_cast<double>(k2) * omega2;
+                const std::size_t r_idx = static_cast<std::size_t>(row) * l_count + idx1;
+                for (std::size_t idx2 = 0; idx2 < l_count; ++idx2) {
+                    const int l1 = static_cast<int>(idx2 / s2) - h1_int;
+                    const int l2 = static_cast<int>(idx2 % s2) - h2_int;
+                    int d1 = (k1 - l1) % s1_int;
+                    int d2 = (k2 - l2) % s2_int;
+                    if (d1 < 0) d1 += s1_int;
+                    if (d2 < 0) d2 += s2_int;
+                    const std::size_t r = static_cast<std::size_t>(d1) * s2 + static_cast<std::size_t>(d2);
+                    const std::size_t c_idx = static_cast<std::size_t>(col) * l_count + idx2;
+                    out_cm.y_conv[r_idx * dim + c_idx] += g_hat[r] + Complex{0.0, w_row} * c_hat[r];
+                }
+            }
+        }
+    }
+    return Diagnostic::success();
+}
+
+}  // namespace
+
+Diagnostic run_qpss(
+    devices::CompiledPlan& plan,
+    const QpssOptions& opts,
+    QpssResult& out_result) {
+    if (!std::isfinite(opts.f1_hz) || opts.f1_hz <= 0.0 ||
+        !std::isfinite(opts.f2_hz) || opts.f2_hz <= 0.0) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".QPSS requires positive fundamental frequencies f1 and f2");
+    }
+    if (!plan.tline_device_indices.empty()) {
+        return Diagnostic::error(StatusCode::Unsupported, ".QPSS currently requires lumped/OSDI DAE devices");
+    }
+
+    const std::size_t n = plan.unknown_count();
+    const std::size_t s1 = 2u * opts.harms1 + 1u;
+    const std::size_t s2 = 2u * opts.harms2 + 1u;
+    const std::size_t l_count = s1 * s2;
+    const std::size_t n_qpss = n * l_count;
+    if (n_qpss > 1500u) {
+        return Diagnostic::error(StatusCode::ResourceExhausted, ".QPSS dense 2D Fourier-Newton budget exceeded (N*L > 1500)");
+    }
+
+    std::vector<double> th1_grid(l_count, 0.0), th2_grid(l_count, 0.0);
+    for (std::size_t m1 = 0; m1 < s1; ++m1) {
+        const double th1 = 2.0 * std::numbers::pi * static_cast<double>(m1) / static_cast<double>(s1);
+        for (std::size_t m2 = 0; m2 < s2; ++m2) {
+            const double th2 = 2.0 * std::numbers::pi * static_cast<double>(m2) / static_cast<double>(s2);
+            const std::size_t m = m1 * s2 + m2;
+            th1_grid[m] = th1;
+            th2_grid[m] = th2;
+        }
+    }
+
+    const int h1_int = static_cast<int>(opts.harms1);
+    const int h2_int = static_cast<int>(opts.harms2);
+    const double omega1 = 2.0 * std::numbers::pi * opts.f1_hz;
+    const double omega2 = 2.0 * std::numbers::pi * opts.f2_hz;
+
+    std::vector<double> gamma(l_count * l_count, 0.0);
+    std::vector<double> gamma_inv(l_count * l_count, 0.0);
+    std::vector<double> omega_gamma_inv(l_count * l_count, 0.0);
+    const double inv_l = 1.0 / static_cast<double>(l_count);
+    const double scale2 = 2.0 * inv_l;
+
+    for (std::size_t m = 0; m < l_count; ++m) {
+        gamma[m * l_count + 0u] = 1.0;
+        gamma_inv[0u * l_count + m] = inv_l;
+    }
+    std::size_t mode_idx = 1u;
+    for (int k1 = -h1_int; k1 <= h1_int; ++k1) {
+        for (int k2 = -h2_int; k2 <= h2_int; ++k2) {
+            if (!(k1 > 0 || (k1 == 0 && k2 > 0))) continue;
+            const std::size_t ic = mode_idx++;
+            const std::size_t is = mode_idx++;
+            const double wk = static_cast<double>(k1) * omega1 + static_cast<double>(k2) * omega2;
+            for (std::size_t m = 0; m < l_count; ++m) {
+                const double ang = static_cast<double>(k1) * th1_grid[m] + static_cast<double>(k2) * th2_grid[m];
+                const double c = std::cos(ang);
+                const double s = std::sin(ang);
+                gamma[m * l_count + ic] = c;
+                gamma[m * l_count + is] = s;
+                gamma_inv[ic * l_count + m] = scale2 * c;
+                gamma_inv[is * l_count + m] = scale2 * s;
+                omega_gamma_inv[ic * l_count + m] = +wk * scale2 * s;
+                omega_gamma_inv[is * l_count + m] = -wk * scale2 * c;
+            }
+        }
+    }
+
+    /* Seed DC mode from DC operating point. */
+    std::vector<double> x_hat(n_qpss, 0.0);
+    {
+        AnalysisCommonOptions op_opts = opts.common;
+        op_opts.enable_audits = false;
+        OpResult op{};
+        if (run_op(plan, op_opts, op).ok()) {
+            for (std::size_t i = 0; i < n; ++i) x_hat[i * l_count + 0u] = op.values[i];
+        }
+    }
+
+    TransientOverrideGuard guard{plan};
+    const std::size_t nnz = plan.pattern.nnz();
+    std::vector<std::vector<double>> x_t(l_count, std::vector<double>(n, 0.0));
+    std::vector<std::vector<double>> f_t(l_count, std::vector<double>(n, 0.0));
+    std::vector<std::vector<double>> q_t(l_count, std::vector<double>(n, 0.0));
+    std::vector<std::vector<double>> g_t(l_count, std::vector<double>(nnz, 0.0));
+    std::vector<std::vector<double>> c_t(l_count, std::vector<double>(nnz, 0.0));
+
+    auto eval_qpss_residual = [&](const std::vector<double>& xh, std::vector<double>& out_r) -> Diagnostic {
+        for (std::size_t m = 0; m < l_count; ++m) {
+            const std::span<const double> gamma_row(gamma.data() + m * l_count, l_count);
+            for (std::size_t i = 0; i < n; ++i) {
+                x_t[m][i] = simd::dot(gamma_row, std::span<const double>(xh.data() + i * l_count, l_count));
+            }
+            apply_torus_source_overrides(plan, opts.f1_hz, opts.f2_hz, th1_grid[m], th2_grid[m]);
+            EvalContext ctx{0.0, opts.common.temperature_k, AnalysisMode::Transient, x_t[m]};
+            StampTarget tgt{f_t[m], q_t[m], g_t[m], c_t[m]};
+            if (auto d = plan.evaluate_all(ctx, tgt); !d.ok()) return d;
+        }
+        out_r.assign(n_qpss, 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t k = 0; k < l_count; ++k) {
+                double val = 0.0;
+                for (std::size_t m = 0; m < l_count; ++m) {
+                    val += gamma_inv[k * l_count + m] * f_t[m][i] +
+                           omega_gamma_inv[k * l_count + m] * q_t[m][i];
+                }
+                out_r[i * l_count + k] = val;
+            }
+        }
+        return Diagnostic::success();
+    };
+
+    std::vector<double> residual(n_qpss, 0.0);
+    if (auto d = eval_qpss_residual(x_hat, residual); !d.ok()) return d;
+    double res_norm = inf_norm(residual);
+
+    std::vector<double> jac(n_qpss * n_qpss, 0.0);
+    std::vector<double> neg_res(n_qpss, 0.0);
+    std::vector<double> dx(n_qpss, 0.0);
+    std::vector<double> x_trial(n_qpss, 0.0);
+    std::vector<double> r_trial(n_qpss, 0.0);
+
+    bool converged = (res_norm <= opts.residual_tol);
+    std::size_t iter = 0;
+    while (!converged && iter < opts.max_iterations) {
+        ++iter;
+        std::fill(jac.begin(), jac.end(), 0.0);
+        for (std::uint32_t col = 0; col < plan.unknown_count(); ++col) {
+            for (std::size_t slot = plan.pattern.col_ptr[col]; slot < plan.pattern.col_ptr[col + 1u]; ++slot) {
+                const std::uint32_t row = plan.pattern.row_idx[slot];
+                for (std::size_t k1 = 0; k1 < l_count; ++k1) {
+                    const std::size_t r_idx = static_cast<std::size_t>(row) * l_count + k1;
+                    for (std::size_t k2 = 0; k2 < l_count; ++k2) {
+                        const std::size_t c_idx = static_cast<std::size_t>(col) * l_count + k2;
+                        double acc = 0.0;
+                        for (std::size_t m = 0; m < l_count; ++m) {
+                            acc += (gamma_inv[k1 * l_count + m] * g_t[m][slot] +
+                                    omega_gamma_inv[k1 * l_count + m] * c_t[m][slot]) *
+                                   gamma[m * l_count + k2];
+                        }
+                        jac[r_idx * n_qpss + c_idx] += acc;
+                    }
+                }
+            }
+        }
+        for (std::size_t i = 0; i < n_qpss; ++i) neg_res[i] = -residual[i];
+        if (!solve_dense_real(n_qpss, jac, neg_res, dx)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, ".QPSS 2D Fourier-Newton Jacobian is singular");
+        }
+        double step_scale = 1.0;
+        const double max_dx = inf_norm(dx);
+        if (max_dx > 0.5) step_scale = 0.5 / max_dx;
+        bool accepted = false;
+        double trial_norm = res_norm;
+        for (int ls = 0; ls < 12; ++ls) {
+            for (std::size_t i = 0; i < n_qpss; ++i) x_trial[i] = x_hat[i] + step_scale * dx[i];
+            if (eval_qpss_residual(x_trial, r_trial).ok()) {
+                trial_norm = inf_norm(r_trial);
+                if (trial_norm < res_norm || trial_norm <= opts.residual_tol) {
+                    accepted = true;
+                    break;
+                }
+            }
+            step_scale *= 0.5;
+        }
+        if (!accepted) {
+            for (std::size_t i = 0; i < n_qpss; ++i) x_trial[i] = x_hat[i] + step_scale * dx[i];
+            if (auto d = eval_qpss_residual(x_trial, r_trial); !d.ok()) return d;
+            trial_norm = inf_norm(r_trial);
+        }
+        x_hat.swap(x_trial);
+        residual.swap(r_trial);
+        res_norm = trial_norm;
+        if (res_norm <= opts.residual_tol && step_scale * max_dx <= opts.update_tol) {
+            converged = true;
+        }
+    }
+    if (!converged) {
+        return Diagnostic::error(StatusCode::NumericalFailure, ".QPSS failed to converge within max_iterations");
+    }
+
+    QpssResult res{};
+    res.converged = true;
+    res.iterations = iter;
+    res.f1_hz = opts.f1_hz;
+    res.f2_hz = opts.f2_hz;
+    res.harms1 = opts.harms1;
+    res.harms2 = opts.harms2;
+    res.final_residual_norm = res_norm;
+    res.lattice.reserve(l_count);
+    for (int k1 = -h1_int; k1 <= h1_int; ++k1) {
+        for (int k2 = -h2_int; k2 <= h2_int; ++k2) {
+            res.lattice.push_back(QpssLatticeIndex{k1, k2});
+        }
+    }
+    res.spectrum.assign(n, std::vector<Complex>(l_count, Complex{0.0, 0.0}));
+    for (std::size_t lat = 0; lat < l_count; ++lat) {
+        const int k1 = res.lattice[lat].k1;
+        const int k2 = res.lattice[lat].k2;
+        for (std::size_t m = 0; m < l_count; ++m) {
+            const double ang = -(static_cast<double>(k1) * th1_grid[m] + static_cast<double>(k2) * th2_grid[m]);
+            const Complex w{inv_l * std::cos(ang), inv_l * std::sin(ang)};
+            for (std::size_t u = 0; u < n; ++u) {
+                res.spectrum[u][lat] += w * x_t[m][u];
+            }
+        }
+    }
+    res.grid_samples = std::move(x_t);
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
+Diagnostic run_qpac(
+    devices::CompiledPlan& plan,
+    const QpssResult& qpss_op,
+    const QpacOptions& opts,
+    QpacResult& out_result) {
+    const int h1_int = static_cast<int>(qpss_op.harms1);
+    const int h2_int = static_cast<int>(qpss_op.harms2);
+    if (opts.in_k1 < -h1_int || opts.in_k1 > h1_int || opts.in_k2 < -h2_int || opts.in_k2 > h2_int) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".QPAC input lattice index out of range");
+    }
+    ConversionMatrix2DData cm{};
+    if (auto d = build_2d_conversion_matrix(plan, qpss_op, opts.small_signal_freq_hz, opts.common.temperature_k, cm); !d.ok()) {
+        return d;
+    }
+    const std::size_t in_idx =
+        static_cast<std::size_t>(opts.in_k1 + h1_int) * cm.s2 + static_cast<std::size_t>(opts.in_k2 + h2_int);
+    std::vector<Complex> rhs(cm.dim, Complex{0.0, 0.0});
+    bool found_src = false;
+    for (const auto& elem : plan.circuit.elements) {
+        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem); v && v->id == opts.input_source_id) {
+            const auto br = plan.branch_unknowns.at(v->id);
+            rhs[static_cast<std::size_t>(br.value) * cm.l_count + in_idx] = Complex{1.0, 0.0};
+            found_src = true;
+            break;
+        }
+        if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem); i && i->id == opts.input_source_id) {
+            if (auto u = devices::CompiledPlan::node_unknown(i->p)) {
+                rhs[static_cast<std::size_t>(u->value) * cm.l_count + in_idx] -= Complex{i->m_mult, 0.0};
+            }
+            if (auto u = devices::CompiledPlan::node_unknown(i->n)) {
+                rhs[static_cast<std::size_t>(u->value) * cm.l_count + in_idx] += Complex{i->m_mult, 0.0};
+            }
+            found_src = true;
+            break;
+        }
+    }
+    if (!found_src) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".QPAC unknown independent source '" + opts.input_source_id + "'");
+    }
+    std::vector<Complex> sol;
+    if (!solve_dense_complex(cm.dim, std::move(cm.y_conv), std::move(rhs), sol)) {
+        return Diagnostic::error(StatusCode::NumericalFailure, ".QPAC conversion matrix is singular");
+    }
+    QpacResult res{};
+    res.small_signal_freq_hz = opts.small_signal_freq_hz;
+    res.sidebands.reserve(cm.l_count);
+    for (std::size_t idx = 0; idx < cm.l_count; ++idx) {
+        const int k1 = static_cast<int>(idx / cm.s2) - h1_int;
+        const int k2 = static_cast<int>(idx % cm.s2) - h2_int;
+        QpacSideband sb{};
+        sb.k1 = k1;
+        sb.k2 = k2;
+        sb.frequency_hz = opts.small_signal_freq_hz + static_cast<double>(k1) * qpss_op.f1_hz + static_cast<double>(k2) * qpss_op.f2_hz;
+        sb.values.resize(cm.n);
+        for (std::size_t u = 0; u < cm.n; ++u) sb.values[u] = sol[u * cm.l_count + idx];
+        res.sidebands.push_back(std::move(sb));
+    }
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
+Diagnostic run_qpnoise(
+    devices::CompiledPlan& plan,
+    const QpssResult& qpss_op,
+    const QpnoiseOptions& opts,
+    QpnoiseResult& out_result) {
+    if (!std::isfinite(opts.temperature_k) || opts.temperature_k <= 0.0) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".QPNOISE temperature_k must be positive");
+    }
+    if (opts.out_p.value >= plan.circuit.nodes.size() || opts.out_n.value >= plan.circuit.nodes.size() ||
+        opts.out_p == opts.out_n) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "invalid .QPNOISE output port nodes");
+    }
+    const int h1_int = static_cast<int>(qpss_op.harms1);
+    const int h2_int = static_cast<int>(qpss_op.harms2);
+    if (opts.out_k1 < -h1_int || opts.out_k1 > h1_int || opts.out_k2 < -h2_int || opts.out_k2 > h2_int) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".QPNOISE outlattice index out of range");
+    }
+
+    ConversionMatrix2DData cm{};
+    if (auto d = build_2d_conversion_matrix(plan, qpss_op, opts.small_signal_freq_hz, opts.temperature_k, cm); !d.ok()) {
+        return d;
+    }
+
+    const std::size_t out_idx =
+        static_cast<std::size_t>(opts.out_k1 + h1_int) * cm.s2 + static_cast<std::size_t>(opts.out_k2 + h2_int);
+    std::vector<Complex> e_out(cm.dim, Complex{0.0, 0.0});
+    if (auto u = devices::CompiledPlan::node_unknown(opts.out_p)) {
+        e_out[static_cast<std::size_t>(u->value) * cm.l_count + out_idx] = Complex{1.0, 0.0};
+    }
+    if (auto u = devices::CompiledPlan::node_unknown(opts.out_n)) {
+        e_out[static_cast<std::size_t>(u->value) * cm.l_count + out_idx] = Complex{-1.0, 0.0};
+    }
+    std::vector<Complex> z;
+    if (!solve_dense_complex(cm.dim, transpose_dense_complex(cm.dim, cm.y_conv), std::move(e_out), z)) {
+        return Diagnostic::error(StatusCode::NumericalFailure, ".QPNOISE adjoint conversion matrix is singular");
+    }
+
+    auto z_node = [&](core::NodeId node, std::size_t sb_idx) noexcept -> Complex {
+        if (auto u = devices::CompiledPlan::node_unknown(node)) {
+            return z[static_cast<std::size_t>(u->value) * cm.l_count + sb_idx];
+        }
+        return {0.0, 0.0};
+    };
+
+    double total_psd = 0.0;
+    const double inv_l = 1.0 / static_cast<double>(cm.l_count);
+
+    for (const auto& elem : plan.circuit.elements) {
+        if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
+            const double r_noise = (r->ac_ohms > 0.0) ? r->ac_ohms : r->ohms;
+            if (r_noise <= 0.0 || r->noiseless) continue;
+            const double si = 4.0 * kBoltzmannRf * opts.temperature_k / r_noise;
+            double tf_sum = 0.0;
+            for (std::size_t idx = 0; idx < cm.l_count; ++idx) {
+                tf_sum += std::norm(z_node(r->p, idx) - z_node(r->n, idx));
+            }
+            total_psd += tf_sum * si;
+        } else if (const auto* d = std::get_if<core::DiodeSpec>(&elem)) {
+            if (d->noiseless) continue;
+            const double t_k = d->instance_temp_c.has_value()
+                                   ? std::max(50.0, *d->instance_temp_c + 273.15)
+                                   : opts.temperature_k;
+            const double tnom_k = d->tnom_c + 273.15;
+            const bool temp_changed = (std::abs(t_k - tnom_k) > 1.0e-9);
+            const double vt = (d->vt_explicit || !temp_changed)
+                                  ? d->vt_volts
+                                  : std::max(0.005, kBoltzmannRf * t_k / kElemChargeRf);
+            const double nvt = d->n_emission * vt;
+            const double scale = d->area * d->m_mult;
+            double is_t = d->is_amps;
+            if (temp_changed && is_t > 0.0) {
+                const double ratio = t_k / tnom_k;
+                const double vt_t = kBoltzmannRf * t_k / kElemChargeRf;
+                const double vt_nom = kBoltzmannRf * tnom_k / kElemChargeRf;
+                const double arg = std::clamp(
+                    (d->xti / d->n_emission) * std::log(ratio) +
+                        (d->eg_ev / vt_nom - d->eg_ev / vt_t) / d->n_emission,
+                    -60.0, 60.0);
+                is_t *= std::exp(arg);
+            }
+            double diode_psd = 0.0;
+            for (std::size_t m1 = 0; m1 < cm.s1; ++m1) {
+                const double th1 = 2.0 * std::numbers::pi * static_cast<double>(m1) / static_cast<double>(cm.s1);
+                for (std::size_t m2 = 0; m2 < cm.s2; ++m2) {
+                    const double th2 = 2.0 * std::numbers::pi * static_cast<double>(m2) / static_cast<double>(cm.s2);
+                    const std::size_t m = m1 * cm.s2 + m2;
+                    const double vd = node_val_rf(qpss_op.grid_samples[m], d->p) -
+                                      node_val_rf(qpss_op.grid_samples[m], d->n);
+                    const double id = scale * is_t * std::expm1(std::min(vd / nvt, 80.0));
+                    const double si_m = 2.0 * kElemChargeRf * std::abs(id);
+                    Complex h_m{0.0, 0.0};
+                    for (std::size_t idx = 0; idx < cm.l_count; ++idx) {
+                        const int k1 = static_cast<int>(idx / cm.s2) - h1_int;
+                        const int k2 = static_cast<int>(idx % cm.s2) - h2_int;
+                        const double ang = -(static_cast<double>(k1) * th1 + static_cast<double>(k2) * th2);
+                        h_m += (z_node(d->p, idx) - z_node(d->n, idx)) * Complex{std::cos(ang), std::sin(ang)};
+                    }
+                    diode_psd += inv_l * si_m * std::norm(h_m);
+                }
+            }
+            total_psd += diode_psd;
+        }
+    }
+
+    QpnoiseResult res{};
+    res.output_frequency_hz =
+        opts.small_signal_freq_hz +
+        static_cast<double>(opts.out_k1) * qpss_op.f1_hz +
+        static_cast<double>(opts.out_k2) * qpss_op.f2_hz;
+    res.total_psd_v2_per_hz = std::max(0.0, total_psd);
+    res.onoise_v_per_sqrt_hz = std::sqrt(res.total_psd_v2_per_hz);
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
 }  // namespace spice::analysis

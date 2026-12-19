@@ -468,7 +468,7 @@ Diagnostic run_transient(
     const double max_step =
         (opts.adaptive && opts.max_step_s > 0.0) ? opts.max_step_s : opts.step_s;
     const double min_step = std::min(opts.min_step_s, max_step);
-    const double eps = 1.0e-12 * std::max(1.0, opts.stop_s);
+    const double eps = 1.0e-9 * std::min(max_step, std::max(1.0e-15, opts.stop_s));
     std::vector<double> breakpoints = plan.collect_breakpoints(0.0, opts.stop_s);
 
     const std::uint32_t dim = plan.unknown_count();
@@ -536,6 +536,12 @@ Diagnostic run_transient(
         const bool target_is_bp = (bp_idx < breakpoints.size() && next_bp < opts.stop_s - eps);
 
         double h = std::clamp(h_desired, min_step, max_step);
+        if (opts.adaptive && target_is_bp) {
+            const double bp_rem = next_bp - t_prev;
+            if (bp_rem > 0.0 && bp_rem <= 2.0 * max_step) {
+                h = std::clamp(std::min(h, 0.25 * bp_rem), min_step, max_step);
+            }
+        }
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
         if (t_prev + h >= target_t - eps) {

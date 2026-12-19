@@ -156,6 +156,12 @@ struct InductorSpec {
     std::optional<double> ic_amps;
 };
 
+struct SourceTone {
+    double amp{0.0};
+    double freq_hz{0.0};
+    double phase_deg{0.0};
+};
+
 struct VoltageSourceSpec {
     std::string id;
     NodeId p;
@@ -164,6 +170,7 @@ struct VoltageSourceSpec {
     std::complex<double> ac_phasor{0.0, 0.0};
     std::optional<Waveform> transient_waveform;
     double m_mult{1.0};
+    std::vector<SourceTone> extra_tones{};
 };
 
 struct CurrentSourceSpec {
@@ -174,6 +181,7 @@ struct CurrentSourceSpec {
     std::complex<double> ac_phasor{0.0, 0.0};
     std::optional<Waveform> transient_waveform;
     double m_mult{1.0};
+    std::vector<SourceTone> extra_tones{};
 };
 
 struct VccsSpec {
@@ -686,6 +694,16 @@ struct XspiceAnalogSpec {
     std::vector<std::array<double, 3>> xfer_points;
 };
 
+struct VamsInstanceSpec {
+    std::string id;
+    std::string file_path;
+    std::string module_name;
+    std::vector<NodeId> ports;
+    std::vector<std::pair<std::string, double>> num_params;
+    std::vector<std::pair<std::string, std::string>> str_params;
+    double vdd_volts{1.0};
+};
+
 using ElementSpec = std::variant<
     ResistorSpec,
     CapacitorSpec,
@@ -712,7 +730,8 @@ using ElementSpec = std::variant<
     MesfetSpec,
     SaturableCoreSpec,
     OsdiInstanceSpec,
-    XspiceAnalogSpec>;
+    XspiceAnalogSpec,
+    VamsInstanceSpec>;
 
 struct SignalDescriptor {
     std::string id;        /* e.g. "v(out)" or "i(V1)" */

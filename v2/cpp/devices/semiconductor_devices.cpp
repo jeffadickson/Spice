@@ -1125,7 +1125,7 @@ public:
         spice_scale_vj_cjo(spec_.vj_volts, spec_.cjo_farads, spec_.m_grading, t_k, tnom_k, spec_.eg_ev, vj_t, cjo_t);
 
         /* Indices: 0=d, 1=g, 2=s, 3=di, 4=gi, 5=si */
-        const bool has_rd = (spec_.rd_ohms > 1.0e-6 && terms_[3].has_value());
+        const bool has_rd = (spec_.rd_ohms > 0.0 && terms_[3].has_value());
         const bool has_rg = (spec_.rg_ohms > 0.0 && terms_[4].has_value());
         const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[5].has_value());
 
@@ -1152,18 +1152,10 @@ public:
         const Dual6 s_diff = 0.5 * ((vov - vds) + d_sqrt((vov - vds) * (vov - vds) + 1.0e-6));
         const Dual6 vds_eff = s_vov - s_diff;
         const Dual6 mob_factor = 1.0 / (1.0 + spec_.theta_per_v * vov);
-        Dual6 ids_chan =
+        const Dual6 ids_chan =
             mult * kp_t * mob_factor * (vov * vds_eff - 0.5 * vds_eff * vds_eff) *
                 (1.0 + spec_.lambda_per_v * vds) +
             1.0e-12 * vds;
-        /* Optional quasi-saturation drift-region limiting (smoothly folds into channel without internal node cancellation). */
-        if (spec_.rq_ohms > 0.0 && spec_.vq_volts > 0.0) {
-            const double rq_eff = spec_.rq_ohms / mult;
-            const double i_crit = spec_.vq_volts / rq_eff + 1.0e-12;
-            const Dual6 ratio = ids_chan / i_crit;
-            const Dual6 denom = d_sqrt(1.0 + ratio * ratio);
-            ids_chan = ids_chan / denom;
-        }
 
         /* Antiparallel body diode (conducts source -> drain for N-channel, i.e. v_bd = vs_int - vd_int). */
         const Dual6 v_bd_raw = vs_int - vd_int;
@@ -1268,7 +1260,15 @@ public:
         q_terms[idx_s] = q_terms[idx_s] - q_gs + q_bd;
 
         if (has_rd) {
-            const Dual6 i_rd = (vd_ext - vd_int) / (spec_.rd_ohms / mult);
+            /* Match ngspice VDMOS quasi-saturation drain resistance (inserted only when RD > 0):
+             *   R_dr = RD/m + (RQ/m) * |V_d - V_s| / (|V_d - V_s| + VQ). */
+            Dual6 r_dr = Dual6::constant(spec_.rd_ohms / mult);
+            if (spec_.rq_ohms > 0.0 && spec_.vq_volts > 0.0) {
+                const Dual6 vds_ext = vd_ext - vs_ext;
+                const Dual6 vds_abs = d_sqrt(vds_ext * vds_ext + 1.0e-24);
+                r_dr = r_dr + (spec_.rq_ohms / mult) * (vds_abs / (vds_abs + spec_.vq_volts));
+            }
+            const Dual6 i_rd = (vd_ext - vd_int) / r_dr;
             f_terms[0] = f_terms[0] + i_rd;
             f_terms[3] = f_terms[3] - i_rd;
         }
@@ -1305,7 +1305,7 @@ public:
         const double mult = spec_.m_mult;
         const double sgn = spec_.is_pchan ? -1.0 : 1.0;
 
-        const bool has_rd = (spec_.rd_ohms > 1.0e-6 && terms_[3].has_value());
+        const bool has_rd = (spec_.rd_ohms > 0.0 && terms_[3].has_value());
         const bool has_rg = (spec_.rg_ohms > 0.0 && terms_[4].has_value());
         const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[5].has_value());
         const auto d_node = has_rd ? terms_[3] : terms_[0];

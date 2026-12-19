@@ -431,16 +431,26 @@ const std::string& element_id(const ElementSpec& e) noexcept {
 }
 
 double source_value_at(const VoltageSourceSpec& s, double time_s, bool is_transient) noexcept {
-    if (is_transient && s.transient_waveform.has_value()) {
-        return evaluate_waveform(*s.transient_waveform, time_s);
+    if (!is_transient) return s.dc_volts;
+    double val = s.transient_waveform.has_value()
+                     ? evaluate_waveform(*s.transient_waveform, time_s)
+                     : s.dc_volts;
+    for (const auto& tone : s.extra_tones) {
+        const double ph = tone.phase_deg * std::numbers::pi / 180.0;
+        val += tone.amp * std::sin(2.0 * std::numbers::pi * tone.freq_hz * time_s + ph);
     }
-    return s.dc_volts;
+    return val;
 }
 
 double source_value_at(const CurrentSourceSpec& s, double time_s, bool is_transient) noexcept {
-    const double base = (is_transient && s.transient_waveform.has_value())
-                            ? evaluate_waveform(*s.transient_waveform, time_s)
-                            : s.dc_amps;
+    if (!is_transient) return s.m_mult * s.dc_amps;
+    double base = s.transient_waveform.has_value()
+                      ? evaluate_waveform(*s.transient_waveform, time_s)
+                      : s.dc_amps;
+    for (const auto& tone : s.extra_tones) {
+        const double ph = tone.phase_deg * std::numbers::pi / 180.0;
+        base += tone.amp * std::sin(2.0 * std::numbers::pi * tone.freq_hz * time_s + ph);
+    }
     return s.m_mult * base;
 }
 
@@ -1015,6 +1025,30 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                             return Diagnostic::error(
                                 StatusCode::InvalidArgument, "nonfinite XSPICE XFER table entry", xa.id);
                         }
+                    }
+                    return Diagnostic::success();
+                },
+                [&](const VamsInstanceSpec& va) -> Diagnostic {
+                    if (va.file_path.empty() || va.module_name.empty()) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "VAMS instance requires non-empty file_path and module_name", va.id);
+                    }
+                    if (va.ports.empty()) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "VAMS instance requires at least one port", va.id);
+                    }
+                    for (NodeId t : va.ports) {
+                        if (auto x = check_node(t, va.id); !x.ok()) return x;
+                    }
+                    for (const auto& [pname, pval] : va.num_params) {
+                        if (pname.empty() || !std::isfinite(pval)) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "invalid VAMS numeric param '" + pname + "'", va.id);
+                        }
+                    }
+                    if (!std::isfinite(va.vdd_volts) || va.vdd_volts <= 0.0) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "VAMS vdd_volts must be finite and positive", va.id);
                     }
                     return Diagnostic::success();
                 }},

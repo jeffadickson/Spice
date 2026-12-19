@@ -544,6 +544,107 @@ Diagnostic run_sens(
     return Diagnostic::success();
 }
 
+Diagnostic run_ac_sens(
+    devices::CompiledPlan& plan,
+    const AcSensOptions& opts,
+    AcSensResult& out_result) {
+    if (opts.out_p.value >= plan.circuit.nodes.size() || opts.out_n.value >= plan.circuit.nodes.size() ||
+        opts.out_p == opts.out_n) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "invalid AC .SENS output port nodes");
+    }
+    if (opts.frequencies_hz.empty()) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "AC .SENS requires at least one frequency");
+    }
+
+    const std::uint32_t dim = plan.unknown_count();
+    std::vector<double> x_op(dim, 0.0), g_vals(plan.pattern.nnz(), 0.0), c_vals(plan.pattern.nnz(), 0.0);
+    if (plan.has_nonlinear) {
+        if (auto d = linearize_at_op(plan, opts.common, opts.common.temperature_k, x_op, g_vals, c_vals); !d.ok()) {
+            return d;
+        }
+    } else {
+        std::vector<double> f0(dim, 0.0), q0(dim, 0.0);
+        EvalContext ctx{0.0, opts.common.temperature_k, AnalysisMode::AcLinearize, x_op};
+        StampTarget target{f0, q0, g_vals, c_vals};
+        if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;
+    }
+
+    std::vector<Complex> rhs(dim);
+    plan.fill_ac_rhs(rhs);
+
+    std::vector<Complex> e_out(dim, Complex{0.0, 0.0});
+    if (auto u = devices::CompiledPlan::node_unknown(opts.out_p)) e_out[u->value] = {1.0, 0.0};
+    if (auto u = devices::CompiledPlan::node_unknown(opts.out_n)) e_out[u->value] = {-1.0, 0.0};
+
+    const TransposeMap tmap = build_csc_transpose(plan.pattern);
+    std::unique_ptr<linalg::ComplexLinearSolver> fwd_solver;
+    std::unique_ptr<linalg::ComplexLinearSolver> adj_solver;
+    if (auto d = linalg::create_complex_solver(opts.common.backend, fwd_solver); !d.ok()) return d;
+    if (auto d = linalg::create_complex_solver(opts.common.backend, adj_solver); !d.ok()) return d;
+    if (auto d = fwd_solver->analyze(plan.pattern); !d.ok()) return d;
+    if (auto d = adj_solver->analyze(tmap.pattern); !d.ok()) return d;
+
+    auto to_lower_id = [](std::string s) {
+        for (char& ch : s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return s;
+    };
+    const std::string filter_low = to_lower_id(opts.target_element);
+    auto match_elem = [&](const std::string& id) {
+        return filter_low.empty() || to_lower_id(id) == filter_low;
+    };
+
+    std::vector<Complex> a_vals(plan.pattern.nnz());
+    std::vector<Complex> a_T_vals(plan.pattern.nnz());
+    std::vector<Complex> x_ac(dim);
+    std::vector<Complex> lam(dim);
+
+    AcSensResult res{};
+    res.backend_name = fwd_solver->name();
+    res.points.reserve(opts.frequencies_hz.size());
+
+    for (double freq_hz : opts.frequencies_hz) {
+        if (!std::isfinite(freq_hz) || freq_hz < 0.0) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "AC .SENS frequencies must be finite and >= 0");
+        }
+        const double omega = 2.0 * std::numbers::pi * freq_hz;
+        for (std::size_t k = 0; k < a_vals.size(); ++k) {
+            a_vals[k] = Complex{g_vals[k], omega * c_vals[k]};
+        }
+        plan.overwrite_frequency_dependent_ac(omega, a_vals);
+        for (std::size_t k = 0; k < a_vals.size(); ++k) {
+            a_T_vals[tmap.src_to_dst[k]] = a_vals[k];
+        }
+        if (auto d = fwd_solver->factor(a_vals); !d.ok()) return d;
+        if (auto d = fwd_solver->solve(rhs, x_ac); !d.ok()) return d;
+        if (auto d = adj_solver->factor(a_T_vals); !d.ok()) return d;
+        if (auto d = adj_solver->solve(e_out, lam); !d.ok()) return d;
+
+        AcSensPoint pt{};
+        pt.frequency_hz = freq_hz;
+        pt.nominal_output = node_val_c(x_ac, opts.out_p) - node_val_c(x_ac, opts.out_n);
+
+        for (const auto& elem : plan.circuit.elements) {
+            if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
+                if (!match_elem(r->id)) continue;
+                const Complex vr = node_val_c(x_ac, r->p) - node_val_c(x_ac, r->n);
+                const Complex dlam = node_val_c(lam, r->p) - node_val_c(lam, r->n);
+                /* (G + jwC) x = b, dG/dR stamps -1/R^2 -> dV_out/dR = -lam^T (dA/dR) x = +dlam * vr / R^2. */
+                pt.entries.push_back(AcSensitivityEntry{r->id, "ohms", r->ohms, dlam * vr / (r->ohms * r->ohms)});
+            } else if (const auto* c = std::get_if<core::CapacitorSpec>(&elem)) {
+                if (!match_elem(c->id)) continue;
+                const Complex vc = node_val_c(x_ac, c->p) - node_val_c(x_ac, c->n);
+                const Complex dlam = node_val_c(lam, c->p) - node_val_c(lam, c->n);
+                /* d(jwC)/dC = jw -> dV_out/dC = -jw * dlam * vc. */
+                pt.entries.push_back(AcSensitivityEntry{c->id, "farads", c->farads, -Complex{0.0, omega} * dlam * vc});
+            }
+        }
+        res.points.push_back(std::move(pt));
+    }
+
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
 /* ==================== 4. .SP & Touchstone ==================== */
 Diagnostic run_sp(
     devices::CompiledPlan& plan,
@@ -781,7 +882,8 @@ Diagnostic compute_fourier(
         res.harmonics.push_back(
             FourierHarmonic{h, static_cast<double>(h) * fundamental_hz, mag, phase_deg, norm});
     }
-    res.thd_percent = (fund_mag > 1.0e-30) ? (100.0 * std::sqrt(harm_sq_sum) / fund_mag) : 0.0;
+    res.thd_defined = (fund_mag > 1.0e-12 * std::max(1.0, std::abs(res.dc_component)));
+    res.thd_percent = res.thd_defined ? (100.0 * std::sqrt(harm_sq_sum) / fund_mag) : 0.0;
 
     out_result = std::move(res);
     return Diagnostic::success();

@@ -132,6 +132,8 @@ public:
     [[nodiscard]] core::Diagnostic load_checkpoint_json(std::string_view json);
 
     [[nodiscard]] bool initialized() const noexcept { return initialized_; }
+    [[nodiscard]] bool has_complete_history() const noexcept { return has_complete_history_; }
+    [[nodiscard]] const std::vector<TransientSample>& history() const noexcept { return history_; }
     [[nodiscard]] double current_time_s() const noexcept { return t_prev_; }
     [[nodiscard]] std::size_t total_steps() const noexcept { return total_steps_; }
     [[nodiscard]] const devices::CompiledPlan& plan() const noexcept { return plan_; }
@@ -152,6 +154,8 @@ private:
     std::vector<double> f_prev_;
     std::vector<double> q_prev_;
     std::vector<double> q_prev2_;
+    std::vector<TransientSample> history_;
+    bool has_complete_history_{true};
     double t_prev_{0.0};
     double t_prev2_{0.0};
     double last_dt_{0.0};

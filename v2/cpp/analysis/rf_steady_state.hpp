@@ -176,4 +176,90 @@ struct AutonomousPssResult {
     const AutonomousPssOptions& opts,
     AutonomousPssResult& out_result);
 
+/* ----- 7. Two-Tone Quasi-Periodic Steady-State (.QPSS), .QPAC, and .QPNOISE ----- */
+struct QpssLatticeIndex {
+    int k1{0};
+    int k2{0};
+};
+
+struct QpssOptions {
+    double f1_hz{0.0};
+    double f2_hz{0.0};
+    std::size_t harms1{1}; /* k1 in [-harms1, +harms1] */
+    std::size_t harms2{1}; /* k2 in [-harms2, +harms2] */
+    std::size_t max_iterations{60};
+    double residual_tol{1.0e-9};
+    double update_tol{1.0e-9};
+    AnalysisCommonOptions common{};
+};
+
+struct QpssResult {
+    bool converged{false};
+    std::size_t iterations{0};
+    double f1_hz{0.0};
+    double f2_hz{0.0};
+    std::size_t harms1{0};
+    std::size_t harms2{0};
+    double final_residual_norm{0.0};
+    /* Lattice order: lat_idx = (k1 + H1) * (2*H2 + 1) + (k2 + H2). */
+    std::vector<QpssLatticeIndex> lattice;
+    /* Two-sided complex exponential coefficients X_{k1,k2} per unknown: spectrum[u][lat_idx]. */
+    std::vector<std::vector<std::complex<double>>> spectrum;
+    /* Steady-state time samples on the 2-torus (m1 * S2 + m2). */
+    std::vector<std::vector<double>> grid_samples;
+};
+
+[[nodiscard]] core::Diagnostic run_qpss(
+    devices::CompiledPlan& plan,
+    const QpssOptions& opts,
+    QpssResult& out_result);
+
+struct QpacOptions {
+    double small_signal_freq_hz{0.0};
+    std::string input_source_id;
+    int in_k1{0};
+    int in_k2{0};
+    AnalysisCommonOptions common{};
+};
+
+struct QpacSideband {
+    int k1{0};
+    int k2{0};
+    double frequency_hz{0.0};
+    std::vector<std::complex<double>> values;
+};
+
+struct QpacResult {
+    double small_signal_freq_hz{0.0};
+    std::vector<QpacSideband> sidebands;
+};
+
+[[nodiscard]] core::Diagnostic run_qpac(
+    devices::CompiledPlan& plan,
+    const QpssResult& qpss_op,
+    const QpacOptions& opts,
+    QpacResult& out_result);
+
+struct QpnoiseOptions {
+    double small_signal_freq_hz{0.0};
+    core::NodeId out_p{0};
+    core::NodeId out_n{0};
+    int out_k1{0};
+    int out_k2{0};
+    double temperature_k{300.15};
+    AnalysisCommonOptions common{};
+};
+
+struct QpnoiseResult {
+    double output_frequency_hz{0.0};
+    double onoise_v_per_sqrt_hz{0.0};
+    double total_psd_v2_per_hz{0.0};
+};
+
+[[nodiscard]] core::Diagnostic run_qpnoise(
+    devices::CompiledPlan& plan,
+    const QpssResult& qpss_op,
+    const QpnoiseOptions& opts,
+    QpnoiseResult& out_result);
+
 }  // namespace spice::analysis

@@ -459,6 +459,9 @@ Diagnostic LiveSession::initialize(const core::Circuit& circuit, const LiveSessi
         return d;
     }
     q_prev2_ = q_prev_;
+    history_.clear();
+    history_.push_back(TransientSample{t_prev_, x_prev_});
+    has_complete_history_ = true;
     initialized_ = true;
     return Diagnostic::success();
 }
@@ -712,7 +715,11 @@ Diagnostic LiveSession::step_chunk(
             force_be = false;
         }
 
-        chunk.samples.push_back(TransientSample{t_prev_, x_prev_});
+        TransientSample accepted_sample{t_prev_, x_prev_};
+        if (has_complete_history_ && history_.size() < 200'000u) {
+            history_.push_back(accepted_sample);
+        }
+        chunk.samples.push_back(std::move(accepted_sample));
     }
 
     chunk.current_time_s = t_prev_;
@@ -866,6 +873,16 @@ Diagnostic LiveSession::save_checkpoint_json(std::string& out_json) const {
     os << ",\n";
     os << "  \"q_prev2\": ";
     append_double_array(os, q_prev2_);
+    if (has_complete_history_ && !history_.empty()) {
+        os << ",\n  \"history\": [";
+        for (std::size_t i = 0; i < history_.size(); ++i) {
+            if (i > 0u) os << ',';
+            os << "{\"t\":" << history_[i].time_s << ",\"v\":";
+            append_double_array(os, history_[i].values);
+            os << '}';
+        }
+        os << ']';
+    }
     os << "\n}\n";
     out_json = os.str();
     return Diagnostic::success();
@@ -935,6 +952,50 @@ Diagnostic LiveSession::load_checkpoint_json(std::string_view json) {
         return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint contains zero matching circuit unknowns");
     }
 
+    /* Parse optional "history": [{"t":..., "v":[...]}, ...] array for continuous spectral post-processing. */
+    std::vector<TransientSample> restored_history;
+    bool complete_history = true;
+    const std::size_t hist_key = json.find("\"history\"");
+    if (hist_key != std::string_view::npos) {
+        std::size_t pos = json.find('[', hist_key + 9u);
+        if (pos == std::string_view::npos) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint malformed history array");
+        }
+        ++pos;
+        while (pos < json.size()) {
+            while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n' || json[pos] == ',')) {
+                ++pos;
+            }
+            if (pos >= json.size() || json[pos] == ']') break;
+            if (json[pos] != '{') {
+                return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint history entry must be an object");
+            }
+            const std::size_t obj_end = json.find('}', pos + 1u);
+            if (obj_end == std::string_view::npos) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "unterminated checkpoint history entry");
+            }
+            const std::string_view obj = json.substr(pos, obj_end - pos + 1u);
+            double ht = 0.0;
+            std::vector<double> hv;
+            if (!extract_json_number_field(obj, "t", ht) || !extract_json_double_array(obj, "v", hv) || hv.size() != n_ckpt) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "checkpoint history entry missing/mismatched t or v");
+            }
+            std::vector<double> nhv(dim, 0.0);
+            for (std::size_t i = 0; i < dim; ++i) {
+                if (auto it = ckpt_idx.find(cur_sigs[i]); it != ckpt_idx.end()) {
+                    nhv[i] = hv[it->second];
+                }
+            }
+            restored_history.push_back(TransientSample{ht, std::move(nhv)});
+            pos = obj_end + 1u;
+        }
+        if (restored_history.empty() && t_prev > 0.0) {
+            complete_history = false;
+        }
+    } else if (t_prev > 0.0) {
+        complete_history = false;
+    }
+
     t_prev_ = t_prev;
     t_prev2_ = t_prev2;
     last_dt_ = last_dt;
@@ -945,6 +1006,14 @@ Diagnostic LiveSession::load_checkpoint_json(std::string_view json) {
     f_prev_ = std::move(nf1);
     q_prev_ = std::move(nq1);
     q_prev2_ = std::move(nq2);
+    has_complete_history_ = complete_history;
+    if (complete_history) {
+        history_ = !restored_history.empty()
+                       ? std::move(restored_history)
+                       : std::vector<TransientSample>{TransientSample{t_prev_, x_prev_}};
+    } else {
+        history_.clear();
+    }
 
     // If topology matched only partially, re-evaluate F/Q cleanly at restored x_prev_ and restart multistep history.
     if (matched != dim) {

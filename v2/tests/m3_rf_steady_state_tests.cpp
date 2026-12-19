@@ -3,6 +3,7 @@
 #include "analysis/rf_steady_state.hpp"
 #include "core/circuit.hpp"
 #include "devices/linear_devices.hpp"
+#include "parser/spice_parser.hpp"
 
 #include <cmath>
 #include <complex>
@@ -527,6 +528,151 @@ TEST_CASE("Autonomous Oscillator .PSS locks onto Van der Pol LC tank limit cycle
         v_peak = std::max(v_peak, std::abs(s.values[idx_v]));
     }
     REQUIRE(v_peak > 1.0 && v_peak < 1.35);
+}
+
+TEST_CASE("M3 .QPSS/.QPAC/.QPNOISE two-tone RC filter, switch limiter, and noise equivalence", "[m3][qpss]") {
+    /* 1. Two-tone RC filter (qpair equivalence): exact two-sided complex spectrum at f1=1kHz and f2=sqrt(2)*1kHz. */
+    {
+        const std::string deck_txt =
+            "* two-tone qpss\n"
+            "V1 in 0 SIN(0 1 1k) TONE(0.5 1414.21356237)\n"
+            "R1 in out 1k\n"
+            "C1 out 0 1u\n"
+            ".qpss 1k 1414.21356237 HARMS=(3,3) SOLVER=DIRECT\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::QpssOptions opts{};
+        opts.f1_hz = 1000.0;
+        opts.f2_hz = 1414.21356237;
+        opts.harms1 = 3u;
+        opts.harms2 = 3u;
+        analysis::QpssResult qres;
+        REQUIRE(analysis::run_qpss(plan, opts, qres).ok());
+        REQUIRE(qres.converged);
+        REQUIRE(qres.lattice.size() == 49u);
+        const std::size_t idx_out = find_signal(plan, "v(out)");
+        REQUIRE(idx_out < plan.signals.size());
+        auto rc_h = [](double f) {
+            return std::complex<double>{1.0, 0.0} /
+                   std::complex<double>{1.0, 2.0 * std::numbers::pi * f * 1000.0 * 1.0e-6};
+        };
+        const std::size_t lat_10 = static_cast<std::size_t>(4 * 7 + 3); /* (1, 0) */
+        const std::size_t lat_01 = static_cast<std::size_t>(3 * 7 + 4); /* (0, 1) */
+        const std::complex<double> exp_10 = std::complex<double>{0.0, -0.5} * rc_h(1000.0);
+        const std::complex<double> exp_01 = std::complex<double>{0.0, -0.25} * rc_h(1414.21356237);
+        REQUIRE(std::abs(qres.spectrum[idx_out][lat_10] - exp_10) < 1.0e-7);
+        REQUIRE(std::abs(qres.spectrum[idx_out][lat_01] - exp_01) < 1.0e-7);
+
+        /* .QPAC baseband response matches linear RC filter at f_s = 10 Hz. */
+        analysis::QpacOptions qpac_opts{};
+        qpac_opts.small_signal_freq_hz = 10.0;
+        qpac_opts.input_source_id = "V1";
+        qpac_opts.in_k1 = 0;
+        qpac_opts.in_k2 = 0;
+        analysis::QpacResult qpac_res;
+        REQUIRE(analysis::run_qpac(plan, qres, qpac_opts, qpac_res).ok());
+        bool found_00 = false;
+        for (const auto& sb : qpac_res.sidebands) {
+            if (sb.k1 == 0 && sb.k2 == 0) {
+                REQUIRE(std::abs(sb.values[idx_out] - rc_h(10.0)) < 1.0e-7);
+                found_00 = true;
+            }
+        }
+        REQUIRE(found_00);
+    }
+
+    /* 2. Nonlinear current-limited switch in .QPSS converges cleanly to V(out)_DC = 0.95 V. */
+    {
+        const std::string deck_txt =
+            "* switch qpss\n"
+            "V1 in 0 SIN(1 0.1 1meg)\n"
+            "Vc c 0 3\n"
+            "R1 in out 1\n"
+            "S1 out 0 c 0 swm\n"
+            ".model swm SW(Ron=1 Roff=1k Vt=1 Ilimit=50m)\n"
+            ".qpss 1meg 1.4142135623730951meg harms=1\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::QpssOptions opts{};
+        opts.f1_hz = 1.0e6;
+        opts.f2_hz = 1.4142135623730951e6;
+        opts.harms1 = 1u;
+        opts.harms2 = 1u;
+        analysis::QpssResult qres;
+        REQUIRE(analysis::run_qpss(plan, opts, qres).ok());
+        const std::size_t idx_out = find_signal(plan, "v(out)");
+        const std::size_t lat_00 = 4u;
+        REQUIRE(approx(qres.spectrum[idx_out][lat_00].real(), 0.95, 1.0e-4));
+    }
+
+    /* 3. Silent diode + noiseless resistor .QPNOISE yields exact zero PSD. */
+    {
+        const std::string deck_txt =
+            "* silent qpss\n"
+            "V1 in 0 1\n"
+            "R1 in out 1k noiseless\n"
+            "D1 out 0 md\n"
+            ".model md D(is=1e-14 noiseless)\n"
+            ".qpss 1meg 1.4142135623730951meg harms=1\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::QpssOptions qopts{1.0e6, 1.4142135623730951e6, 1u, 1u};
+        analysis::QpssResult qres;
+        REQUIRE(analysis::run_qpss(plan, qopts, qres).ok());
+        analysis::QpnoiseOptions nopts{};
+        nopts.small_signal_freq_hz = 1000.0;
+        nopts.out_p = deck.circuit.get_or_add_node("out");
+        nopts.out_n = core::NodeId{0};
+        analysis::QpnoiseResult nres;
+        REQUIRE(analysis::run_qpnoise(plan, qres, nopts, nres).ok());
+        REQUIRE(nres.total_psd_v2_per_hz == 0.0);
+    }
+
+    /* 4. Linear divider .QPNOISE matches stationary .NOISE PSD^2 exactly (gshunt_qn contract). */
+    {
+        const std::string deck_txt =
+            "* divider qpnoise\n"
+            "V1 in 0 SIN(0 1 1meg) AC 1\n"
+            "R1 in out 1k\n"
+            "R2 out 0 1k\n"
+            ".option gshunt=1m\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        const core::NodeId n_out = deck.circuit.get_or_add_node("out");
+        analysis::QpssOptions qopts{1.0e6, 1.4142135623730951e6, 1u, 1u};
+        analysis::QpssResult qres;
+        REQUIRE(analysis::run_qpss(plan, qopts, qres).ok());
+        analysis::QpnoiseOptions qn_opts{};
+        qn_opts.small_signal_freq_hz = 1000.0;
+        qn_opts.out_p = n_out;
+        qn_opts.out_n = core::NodeId{0};
+        qn_opts.temperature_k = 300.15;
+        analysis::QpnoiseResult qn_res;
+        REQUIRE(analysis::run_qpnoise(plan, qres, qn_opts, qn_res).ok());
+
+        analysis::NoiseOptions ns_opts{};
+        ns_opts.out_p = n_out;
+        ns_opts.out_n = core::NodeId{0};
+        ns_opts.input_source_id = "V1";
+        ns_opts.frequencies_hz = {1000.0};
+        ns_opts.temperature_k = 300.15;
+        analysis::NoiseResult ns_res;
+        REQUIRE(analysis::run_noise(plan, ns_opts, ns_res).ok());
+        const double ref_psd = ns_res.points[0].onoise_v_per_sqrt_hz * ns_res.points[0].onoise_v_per_sqrt_hz;
+        REQUIRE(approx(qn_res.total_psd_v2_per_hz, ref_psd, 1.0e-25, 1.0e-6));
+    }
 }
 
 #if !defined(SPICE_V2_USE_CATCH2)

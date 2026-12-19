@@ -84,6 +84,8 @@ struct NoiseCommand {
 struct SensCommand {
     core::NodeId out_p{0};
     core::NodeId out_n{0};
+    std::string target_element;
+    std::vector<double> ac_frequencies_hz;
 };
 
 struct DcMatchCommand {
@@ -181,6 +183,32 @@ struct PnoiseCommand {
     std::string from_analysis; /* "", "hb", or "pss" */
 };
 
+struct QpssCommand {
+    double f1_hz{0.0};
+    double f2_hz{0.0};
+    std::size_t harms1{1};
+    std::size_t harms2{1};
+};
+
+struct QpacCommand {
+    std::vector<double> frequencies_hz;
+    std::string input_source_id;
+    std::string output_signal;
+    int out_k1{0};
+    int out_k2{0};
+};
+
+struct QpnoiseCommand {
+    std::vector<double> frequencies_hz;
+    core::NodeId out_p{0};
+    core::NodeId out_n{0};
+    std::string input_source_id;
+    int out_k1{0};
+    int out_k2{0};
+    int in_k1{0};
+    int in_k2{0};
+};
+
 using AnalysisCommand = std::variant<
     OpCommand,
     DcCommand,
@@ -201,7 +229,10 @@ using AnalysisCommand = std::variant<
     PssCommand,
     PacCommand,
     PxfCommand,
-    PnoiseCommand>;
+    PnoiseCommand,
+    QpssCommand,
+    QpacCommand,
+    QpnoiseCommand>;
 
 /* Declarative post-processing measurement:
  *   .MEAS TRAN|DC|AC|OP <name> MAX|MIN|AVG|RMS|INTEG|PP <sig> [FROM=<x0>] [TO=<x1>]

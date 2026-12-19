@@ -1,4 +1,5 @@
 #include "analysis/analyses.hpp"
+#include "analysis/live_session.hpp"
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
 #include "audit/physical_audit.hpp"
@@ -1482,6 +1483,455 @@ TEST_CASE("M2h: XSPICE analog code models (inductoric, int, memristor, delay, tl
         REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
         REQUIRE(near(ac.points[0].values[find_sig(plan, "v(out)")].real(), 0.5, 1.0e-9));
     }
+}
+
+TEST_CASE("M2h: stepped param expr, descending MEAS, valid JSON TF/FOUR, AC SENS, VDMOS RQ/VQ, checkpoint history, and inductoric adaptive gates") {
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+    /* 1. Stepped dependent .PARAM expression (param_expr contract: [1/3, 1/5, 1/7]). */
+    {
+        const std::string txt =
+            "* param expr\n"
+            ".param x=1k y={x*2}\n"
+            "V1 in 0 1\n"
+            "R1 in out {y}\n"
+            "R2 out 0 1k\n"
+            ".op\n"
+            ".end\n";
+        const double xs[3] = {1000.0, 2000.0, 3000.0};
+        const double exps[3] = {1.0 / 3.0, 1.0 / 5.0, 1.0 / 7.0};
+        for (int i = 0; i < 3; ++i) {
+            parser::ParseOptions popts{};
+            popts.param_overrides["x"] = xs[i];
+            parser::ParsedDeck deck;
+            REQUIRE(parser::parse_spice_deck(txt, deck, popts).ok());
+            devices::CompiledPlan plan;
+            REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+            analysis::OpResult op;
+            REQUIRE(analysis::run_op(plan, {}, op).ok());
+            REQUIRE(near(op.values[find_sig(plan, "v(out)")], exps[i], 1.0e-9));
+        }
+    }
+
+    /* 2. Complex AC adjoint sensitivity (rc_sens contract). */
+    {
+        const std::string txt =
+            "* rc_sens\n"
+            "V1 in 0 DC 1 AC 1\n"
+            "R1 in out 1k\n"
+            "C1 out 0 1u\n"
+            ".sens v(out) R1 AC LIN 3 10 1000\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        REQUIRE(deck.analyses.size() == 1u);
+        const auto* sn = std::get_if<parser::SensCommand>(&deck.analyses[0]);
+        REQUIRE(sn != nullptr);
+        analysis::AcSensOptions sopts{};
+        sopts.out_p = sn->out_p;
+        sopts.out_n = sn->out_n;
+        sopts.target_element = sn->target_element;
+        sopts.frequencies_hz = sn->ac_frequencies_hz;
+        analysis::AcSensResult sres;
+        REQUIRE(analysis::run_ac_sens(plan, sopts, sres).ok());
+        REQUIRE(sres.points.size() == 3u);
+        const std::complex<double> h1k =
+            std::complex<double>{1.0, 0.0} /
+            std::complex<double>{1.0, 2.0 * std::numbers::pi * 1000.0 * 1000.0 * 1.0e-6};
+        const std::complex<double> exp_sens = std::complex<double>{0.0, -2.0 * std::numbers::pi * 0.001} * h1k * h1k;
+        REQUIRE(std::abs(sres.points.back().entries[0].d_out_d_param - exp_sens) < 1.0e-10);
+    }
+
+    /* 3. Undefined .FOUR THD on constant DC waveform (meas_const contract). */
+    {
+        analysis::TransientResult tran{};
+        tran.samples.push_back(analysis::TransientSample{0.0, {1.0}});
+        tran.samples.push_back(analysis::TransientSample{1.0e-3, {1.0}});
+        tran.samples.push_back(analysis::TransientSample{2.0e-3, {1.0}});
+        analysis::FourierResult fres;
+        REQUIRE(analysis::compute_fourier(tran, 0u, 1000.0, 9u, fres).ok());
+        REQUIRE(near(fres.dc_component, 1.0, 1.0e-12));
+        REQUIRE(!fres.thd_defined);
+    }
+
+    /* 4. VDMOS RQ/VQ drain branch active strictly when RD > 0 (quasi vs quasird contract). */
+    {
+        auto run_vdmos_i = [](const char* extra_param) -> double {
+            const std::string txt =
+                std::string("* vdmos\nV1 d 0 dc 1\nV2 g 0 dc 4\nM1 d g 0 0 vd\n.model vd vdmos (vto=1 kp=1 rq=2 vq=1 ") +
+                extra_param + ")\n.op\n.end\n";
+            parser::ParsedDeck deck;
+            if (!parser::parse_spice_deck(txt, deck).ok()) return 0.0;
+            devices::CompiledPlan plan;
+            if (!devices::compile_circuit(deck.circuit, plan).ok()) return 0.0;
+            analysis::OpResult op;
+            if (!analysis::run_op(plan, {}, op).ok()) return 0.0;
+            return op.values[find_sig(plan, "i(V1)")];
+        };
+        REQUIRE(near(run_vdmos_i(""), -2.5, 1.0e-5));
+        REQUIRE(near(run_vdmos_i("rd=1n"), -0.7416573862, 1.0e-5));
+    }
+
+    /* 5. LiveSession checkpoint history preservation and legacy checkpoint incomplete-history detection (C45). */
+    {
+        const std::string txt =
+            "* fft dist\n"
+            "B1 in 0 V=sin(2*pi*1k*time)+0.1*sin(2*pi*3k*time)\n"
+            "R1 in 0 1k\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        analysis::LiveSession sess;
+        REQUIRE(sess.initialize(deck.circuit).ok());
+        analysis::LiveChunkResult c1;
+        REQUIRE(sess.step_chunk(1.0e-6, 1000u, c1).ok());
+        REQUIRE(sess.has_complete_history());
+        std::string ckpt;
+        REQUIRE(sess.save_checkpoint_json(ckpt).ok());
+        REQUIRE(ckpt.find("\"history\"") != std::string::npos);
+
+        analysis::LiveSession restored;
+        REQUIRE(restored.initialize(deck.circuit).ok());
+        REQUIRE(restored.load_checkpoint_json(ckpt).ok());
+        REQUIRE(restored.has_complete_history());
+        REQUIRE(restored.history().size() == 1001u);
+
+        /* Strip "history" to emulate a legacy checkpoint saved at t > 0. */
+        const std::size_t hpos = ckpt.find(",\n  \"history\"");
+        REQUIRE(hpos != std::string::npos);
+        const std::size_t bend = ckpt.rfind("\n}");
+        REQUIRE(bend != std::string::npos);
+        const std::string legacy_ckpt = ckpt.substr(0u, hpos) + ckpt.substr(bend);
+        analysis::LiveSession legacy;
+        REQUIRE(legacy.initialize(deck.circuit).ok());
+        REQUIRE(legacy.load_checkpoint_json(legacy_ckpt).ok());
+        REQUIRE(!legacy.has_complete_history());
+    }
+
+    /* 6. Descending DC .MEAS clipping (rc_dc) and valid JSON null rin (rc_tfv) via CLI. */
+    {
+        namespace fs = std::filesystem;
+        const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_m2h_gap_cli";
+        fs::create_directories(tmp_dir);
+        const fs::path dc_path = tmp_dir / "rc_dc.cir";
+        const fs::path dc_json = tmp_dir / "rc_dc.json";
+        {
+            std::ofstream ofs(dc_path);
+            ofs << "* rc_dc\nV1 in 0 DC 1\nR1 in out 1k\nC1 out 0 1u\n"
+                << ".dc V1 1 -1 -0.25\n"
+                << ".meas dc delta PARAM='1'\n"
+                << ".meas dc avg AVG V(out) FROM=0.8 TO=0.2\n"
+                << ".meas dc area INTEG V(out) FROM=0.8 TO=0.2\n.end\n";
+        }
+        REQUIRE(run_shell_cmd("\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + dc_path.string() +
+                              "\" --json \"" + dc_json.string() + "\"") == 0);
+        {
+            std::ifstream ifs(dc_json);
+            std::ostringstream oss;
+            oss << ifs.rdbuf();
+            const std::string j = oss.str();
+            REQUIRE(j.find("\"avg\": 0.5") != std::string::npos);
+            REQUIRE(j.find("\"area\": -0.3") != std::string::npos);
+        }
+
+        const fs::path tf_path = tmp_dir / "rc_tfv.cir";
+        const fs::path tf_json = tmp_dir / "rc_tfv.json";
+        {
+            std::ofstream ofs(tf_path);
+            ofs << "* rc_tfv\nV1 in 0 1\nR1 in out 1k\n.tf v(out) V1\n.end\n";
+        }
+        REQUIRE(run_shell_cmd("\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + tf_path.string() +
+                              "\" --json \"" + tf_json.string() + "\"") == 0);
+        {
+            std::ifstream ifs(tf_json);
+            std::ostringstream oss;
+            oss << ifs.rdbuf();
+            const std::string j = oss.str();
+            REQUIRE(j.find("\"rin\": null") != std::string::npos);
+            REQUIRE(j.find("inf") == std::string::npos);
+        }
+        std::error_code ec;
+        fs::remove_all(tmp_dir, ec);
+    }
+
+    /* 7. InductorIC adaptive transient passes all 3 RL relaxation gates. */
+    {
+        const std::string txt =
+            "* inductoric\n"
+            ".options reltol=1e-6 vntol=1e-9 abstol=1e-15\n"
+            "vin in 0 dc 0 pulse(0 1 100u 1u 1u 1 2)\n"
+            "rs in n 1k\n"
+            "a1 n 0 ind1\n"
+            ".model ind1 inductoric (l=10m ic=1m)\n"
+            ".tran 1u 200u 0 1u\n.end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions topts{};
+        topts.step_s = 1.0e-6;
+        topts.stop_s = 200.0e-6;
+        topts.max_step_s = 1.0e-6;
+        topts.adaptive = true;
+        topts.lte_reltol = 1.0e-6;
+        topts.lte_abstol = 1.0e-9;
+        topts.common.newton_options.reltol = 1.0e-6;
+        topts.common.newton_options.vabstol = 1.0e-9;
+        topts.common.newton_options.iabstol = 1.0e-15;
+        analysis::TransientResult tres;
+        const auto td = analysis::run_transient(plan, topts, tres);
+        if (!td.ok()) std::cerr << "inductoric adaptive err: " << td.message << "\n";
+        REQUIRE(td.ok());
+        const std::size_t idx_n = find_sig(plan, "v(n)");
+        double t_rise = -1.0;
+        double t_fall = -1.0;
+        double peak = 0.0;
+        for (std::size_t i = 1u; i < tres.samples.size(); ++i) {
+            const double t0 = tres.samples[i - 1u].time_s;
+            const double t1 = tres.samples[i].time_s;
+            const double v0 = tres.samples[i - 1u].values[idx_n];
+            const double v1 = tres.samples[i].values[idx_n];
+            if (t_rise < 0.0 && v0 < -0.5 && v1 >= -0.5) {
+                t_rise = t0 + (-0.5 - v0) / (v1 - v0) * (t1 - t0);
+            }
+            if (t_fall < 0.0 && v0 > 0.5 && v1 <= 0.5) {
+                t_fall = t0 + (0.5 - v0) / (v1 - v0) * (t1 - t0);
+            }
+            if (t1 >= 100.0e-6 && t1 <= 200.0e-6) {
+                peak = std::max(peak, std::abs(v1));
+            }
+        }
+        const double exp_rise = 10.0e-6 * std::log(2.0);
+        const double exp_peak = 10.0 * (1.0 - std::exp(-0.1));
+        const double exp_fall = 101.0e-6 + 10.0e-6 * std::log(exp_peak / 0.5);
+        REQUIRE(std::abs(t_rise - exp_rise) <= 108.0e-9);
+        REQUIRE(std::abs(t_fall - exp_fall) <= 57.0e-9);
+        REQUIRE(std::abs(peak - exp_peak) / exp_peak <= 4.4e-4);
+    }
+}
+
+TEST_CASE("M2h: clean-room Verilog-A/Verilog-AMS runtime (sizing, stratified NBA, cross touch, 10ps pulse, timer, include)") {
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+    namespace fs = std::filesystem;
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_m2h_vams";
+    fs::create_directories(tmp_dir / "include");
+    auto write_file = [&](const fs::path& p, const std::string& body) {
+        std::ofstream ofs(p);
+        ofs << body;
+    };
+    auto run_vams_last_yz = [&](const std::string& cir_name, const std::string& cir_body, double& out_y, double& out_z) -> bool {
+        const fs::path cp = tmp_dir / cir_name;
+        write_file(cp, cir_body);
+        parser::ParseOptions popts{};
+        popts.base_dir = tmp_dir.string();
+        parser::ParsedDeck deck;
+        if (!parser::parse_spice_deck(cir_body, deck, popts).ok()) return false;
+        devices::CompiledPlan plan;
+        if (!devices::compile_circuit(deck.circuit, plan).ok()) return false;
+        const auto* tr = std::get_if<parser::TranCommand>(&deck.analyses.front());
+        if (!tr) return false;
+        analysis::TransientOptions topts{};
+        topts.step_s = tr->step_s;
+        topts.stop_s = tr->stop_s;
+        topts.max_step_s = tr->max_step_s;
+        analysis::TransientResult tres;
+        if (!analysis::run_transient(plan, topts, tres).ok()) return false;
+        out_y = tres.samples.back().values[find_sig(plan, "v(y)")];
+        out_z = tres.samples.back().values[find_sig(plan, "v(z)")];
+        return true;
+    };
+
+    /* 1. 10 ps pulse charge via event vs direct read. */
+    write_file(tmp_dir / "charge.vams",
+               "`timescale 1ns/1ps\n"
+               "module charge(a,y,z);\n"
+               "inout a,y,z; electrical a,y,z;\n"
+               "reg k=0; real s=0;\n"
+               "initial begin #2 k=1; #0.010 k=0; end\n"
+               "analog begin\n"
+               "  @(k) s=k;\n"
+               "  I(y) <+ -s*1e-3;\n"
+               "  I(z) <+ -k*1e-3;\n"
+               "end\n"
+               "endmodule\n");
+    {
+        double vy = 0.0, vz = 0.0;
+        REQUIRE(run_vams_last_yz("charge.cir",
+                                 "* charge\n.va \"charge.vams\" module=charge\nX1 a y z charge\n"
+                                 "Va a 0 0\nRy y 0 1G\nCy y 0 1p\nRz z 0 1G\nCz z 0 1p\n.tran 0.5n 6n 0 0.5n\n.end\n",
+                                 vy, vz));
+        REQUIRE(near(vy, 0.01, 1.0e-5));
+        REQUIRE(near(vz, 0.01, 1.0e-5));
+    }
+
+    /* 2. IEEE 1364 context-determined case/comparison sizing (4'hf + 4'd1 == 5'd16). */
+    write_file(tmp_dir / "dcase.vams",
+               "`timescale 1ns/1ps\n"
+               "module dcase(a,y,z);\n"
+               "inout a,y,z; electrical a,y,z;\n"
+               "reg [3:0] data=4'hf; reg ybit=0, zbit=0;\n"
+               "initial begin\n"
+               "  #1;\n"
+               "  case (data + 4'd1)\n"
+               "    5'd16: ybit=1;\n"
+               "    default: ybit=0;\n"
+               "  endcase\n"
+               "  if ((data+4'd1)==5'd16) zbit=1;\n"
+               "end\n"
+               "analog begin V(y) <+ ybit; V(z) <+ zbit; end\n"
+               "endmodule\n");
+    {
+        double vy = 0.0, vz = 0.0;
+        REQUIRE(run_vams_last_yz("dcase.cir",
+                                 "* dcase\n.va \"dcase.vams\" module=dcase\nX1 a y z dcase\n"
+                                 "Va a 0 0\nR1 y 0 1k\nR2 z 0 1k\n.tran 0.1n 4n 0 0.1n\n.end\n",
+                                 vy, vz));
+        REQUIRE(near(vy, 1.0, 1.0e-9));
+        REQUIRE(near(vz, 1.0, 1.0e-9));
+    }
+
+    /* 3. Stratified #0 Inactive + event-NBA released before timed-NBA. */
+    write_file(tmp_dir / "dnba.vams",
+               "`timescale 1ns/1ps\n"
+               "module dnba(a,y,z);\n"
+               "inout a,y,z; electrical a,y,z;\n"
+               "reg trig=0, q=0, r=0;\n"
+               "initial begin\n"
+               "  #1;\n"
+               "  q <= #2 1;\n"
+               "  q <= @(posedge trig) 0;\n"
+               "  r <= #2 1;\n"
+               "  r <= #2 0;\n"
+               "  #2; #0 trig=1;\n"
+               "end\n"
+               "analog begin V(y) <+ q; V(z) <+ r; end\n"
+               "endmodule\n");
+    {
+        double vy = 0.0, vz = 0.0;
+        REQUIRE(run_vams_last_yz("dnba.cir",
+                                 "* dnba\n.va \"dnba.vams\" module=dnba\nX1 a y z dnba\n"
+                                 "Va a 0 0\nR1 y 0 1k\nR2 z 0 1k\n.tran 0.1n 4n 0 0.1n\n.end\n",
+                                 vy, vz));
+        REQUIRE(near(vy, 1.0, 1.0e-9));
+        REQUIRE(near(vz, 0.0, 1.0e-9));
+    }
+
+    /* 4. Zero-touch vs crossing semantics and one-shot timers (0, negative period). */
+    write_file(tmp_dir / "touch.va",
+               "module touch(a,y,z);\n"
+               "inout a,y,z; electrical a,y,z;\n"
+               "integer n=0; real t;\n"
+               "analog begin\n"
+               "  @(cross(V(a),1)) n=n+1;\n"
+               "  t=last_crossing(V(a),1);\n"
+               "  V(y) <+ t<0 ? -1 : 1e9*t;\n"
+               "  V(z) <+ n;\n"
+               "end\n"
+               "endmodule\n");
+    {
+        double vy = 0.0, vz = 0.0;
+        REQUIRE(run_vams_last_yz("touch.cir",
+                                 "* touch\n.va \"touch.va\" module=touch\nX1 a y z touch\n"
+                                 "Va a 0 PWL(0 -1 2n 0 4n -1)\nR1 y 0 1k\nR2 z 0 1k\n.tran 0.1n 4n 0 0.1n\n.end\n",
+                                 vy, vz));
+        REQUIRE(near(vy, -1.0, 1.0e-9));
+        REQUIRE(near(vz, 0.0, 1.0e-9));
+
+        REQUIRE(run_vams_last_yz("crossing.cir",
+                                 "* crossing\n.va \"touch.va\" module=touch\nX1 a y z touch\n"
+                                 "Va a 0 PWL(0 -1 2n 0 4n 1)\nR1 y 0 1k\nR2 z 0 1k\n.tran 0.1n 4n 0 0.1n\n.end\n",
+                                 vy, vz));
+        REQUIRE(near(vy, 2.0, 1.0e-6));
+        REQUIRE(near(vz, 1.0, 1.0e-9));
+    }
+
+    write_file(tmp_dir / "timerneg.va",
+               "module timer_probe(y,z);\n"
+               "inout y,z; electrical y,z;\n"
+               "integer a=0, b=0;\n"
+               "analog begin\n"
+               "  @(timer(2n,-1n)) a=a+1;\n"
+               "  @(timer(2n,0,20p)) b=b+1;\n"
+               "  V(y) <+ a; V(z) <+ b;\n"
+               "end\n"
+               "endmodule\n");
+    {
+        double vy = 0.0, vz = 0.0;
+        REQUIRE(run_vams_last_yz("timer.cir",
+                                 "* timer\n.va \"timerneg.va\" module=timer_probe\nX1 y z timer_probe\n"
+                                 "R1 y 0 1k\nR2 z 0 1k\n.tran 10p 4n 0 10p\n.end\n",
+                                 vy, vz));
+        REQUIRE(near(vy, 1.0, 1.0e-9));
+        REQUIRE(near(vz, 1.0, 1.0e-9));
+    }
+
+    /* 5. ANSI vector ports, `include search under include/, and continuous assign concatenation. */
+    write_file(tmp_dir / "include" / "wiring.vh", "assign q = {d[1:0], d[2]};\n");
+    write_file(tmp_dir / "rotate.v",
+               "module rotate(input [2:0] d, output [2:0] q);\n"
+               "  `include \"wiring.vh\"\n"
+               "endmodule\n");
+    {
+        const std::string rot_cir =
+            "* rotate\n.param vcc=1.8\n.hdl \"rotate.v\"\n"
+            "X1 d_2 d_1 d_0 q_2 q_1 q_0 rotate\n"
+            "V2 d_2 0 1.8\nV1 d_1 0 0\nV0 d_0 0 0\n"
+            "R2 q_2 0 1k\nR1 q_1 0 1k\nR0 q_0 0 1k\n.tran 100p 2n 0 100p\n.end\n";
+        parser::ParseOptions popts{};
+        popts.base_dir = tmp_dir.string();
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(rot_cir, deck, popts).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions topts{};
+        topts.step_s = 100.0e-12;
+        topts.stop_s = 2.0e-9;
+        analysis::TransientResult tres;
+        REQUIRE(analysis::run_transient(plan, topts, tres).ok());
+        const auto& last = tres.samples.back().values;
+        REQUIRE(near(last[find_sig(plan, "v(q_2)")], 0.0, 1.0e-9));
+        REQUIRE(near(last[find_sig(plan, "v(q_1)")], 0.0, 1.0e-9));
+        REQUIRE(near(last[find_sig(plan, "v(q_0)")], 1.8, 1.0e-9));
+    }
+
+    /* 6. Parameterized analog task probe ($abstime / $display flushed on commit). */
+    write_file(tmp_dir / "task_probe.va",
+               "module task_probe(a);\n"
+               "inout a; electrical a;\n"
+               "parameter integer operation = 0;\n"
+               "parameter integer timed = 0;\n"
+               "parameter string text = \"actual-text\";\n"
+               "analog begin\n"
+               "  V(a) <+ 0.75;\n"
+               "  @(initial_step or timer(1n)) if (timed == ($abstime > 0)) begin\n"
+               "    case (operation)\n"
+               "      0: $display(\"param=%s\", text);\n"
+               "      1: $stop;\n"
+               "    endcase\n"
+               "  end\n"
+               "end\n"
+               "endmodule\n");
+    {
+        const std::string tp_cir =
+            "* task_probe\n.hdl \"task_probe.va\"\nX1 a task_probe operation=0 timed=1\n"
+            "Ra a 0 1k\n.tran 100p 2n 0 100p\n.end\n";
+        parser::ParseOptions popts{};
+        popts.base_dir = tmp_dir.string();
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(tp_cir, deck, popts).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions topts{};
+        topts.step_s = 100.0e-12;
+        topts.stop_s = 2.0e-9;
+        analysis::TransientResult tres;
+        REQUIRE(analysis::run_transient(plan, topts, tres).ok());
+        REQUIRE(near(tres.samples.back().values[find_sig(plan, "v(a)")], 0.75, 1.0e-9));
+    }
+
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
 }
 
 #if !defined(SPICE_V2_USE_CATCH2)

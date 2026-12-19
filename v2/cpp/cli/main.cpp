@@ -53,6 +53,41 @@ std::string json_escape(const std::string& s) {
     return out;
 }
 
+std::string json_number(double v) {
+    if (!std::isfinite(v)) return "null";
+    std::ostringstream os;
+    os << std::setprecision(15) << v;
+    return os.str();
+}
+
+bool parse_spice_double(const std::string& raw, double& out_val) {
+    if (raw.empty()) return false;
+    char* endp = nullptr;
+    const double base = std::strtod(raw.c_str(), &endp);
+    if (endp == raw.c_str() || !std::isfinite(base)) return false;
+    std::string suffix = to_lower_str(endp);
+    double mult = 1.0;
+    if (suffix.empty()) mult = 1.0;
+    else if (suffix == "f") mult = 1.0e-15;
+    else if (suffix == "p") mult = 1.0e-12;
+    else if (suffix == "n") mult = 1.0e-9;
+    else if (suffix == "u") mult = 1.0e-6;
+    else if (suffix == "m") mult = 1.0e-3;
+    else if (suffix == "k") mult = 1.0e3;
+    else if (suffix == "meg") mult = 1.0e6;
+    else if (suffix == "g") mult = 1.0e9;
+    else if (suffix == "t") mult = 1.0e12;
+    else if (suffix == "s") mult = 1.0;
+    else if (suffix == "ms") mult = 1.0e-3;
+    else if (suffix == "us") mult = 1.0e-6;
+    else if (suffix == "ns") mult = 1.0e-9;
+    else if (suffix == "ps") mult = 1.0e-12;
+    else if (suffix == "fs") mult = 1.0e-15;
+    else return false;
+    out_val = base * mult;
+    return std::isfinite(out_val);
+}
+
 bool read_file(const std::string& path, std::string& out_content) {
     std::ifstream ifs(path);
     if (!ifs) return false;
@@ -131,7 +166,7 @@ void print_usage() {
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
-           "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
+           "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] [--tran-stop <time>] "
            "[--no-audit] [--method trap|be|bdf2] [--adaptive]\n";
 }
 
@@ -288,6 +323,7 @@ int main(int argc, char** argv) {
     std::string spef_in_path;
     std::string checkpoint_out_path;
     std::string resume_in_path;
+    std::optional<double> tran_stop_override;
     bool enable_audits = true;
     bool adaptive = false;
     std::string method_override;
@@ -315,6 +351,13 @@ int main(int argc, char** argv) {
             checkpoint_out_path = argv[++i];
         } else if (arg == "--resume" && i + 1 < argc) {
             resume_in_path = argv[++i];
+        } else if (arg == "--tran-stop" && i + 1 < argc) {
+            double stop_val = 0.0;
+            if (!parse_spice_double(argv[++i], stop_val) || stop_val <= 0.0) {
+                std::cerr << "error: invalid --tran-stop value\n";
+                return kExitUsage;
+            }
+            tran_stop_override = stop_val;
         } else if (arg == "--dialect" && i + 1 < argc) {
             const std::string dstr = to_lower_str(argv[++i]);
             if (dstr == "auto") dialect = spice::parser::Dialect::Auto;
@@ -437,16 +480,20 @@ int main(int argc, char** argv) {
     std::optional<spice::analysis::TransientResult> last_tran;
     std::optional<spice::analysis::HbResult> last_hb;
     std::optional<spice::analysis::PssResult> last_pss;
+    std::optional<spice::analysis::QpssResult> last_qpss;
     std::optional<spice::analysis::FftResult> last_fft;
     double last_fft_f0_hz = 0.0;
+    bool last_tran_complete_history = true;
 
-    /* Run post-processing directives (.FOUR/.FFT/.PAC/.PXF/.PNOISE) after primary analyses regardless of line order. */
+    /* Run post-processing directives (.FOUR/.FFT/.PAC/.PXF/.PNOISE/.QPAC/.QPNOISE) after primary analyses regardless of line order. */
     std::stable_partition(analyses.begin(), analyses.end(), [](const spice::parser::AnalysisCommand& c) {
         return !std::holds_alternative<spice::parser::FourCommand>(c) &&
                !std::holds_alternative<spice::parser::FftCommand>(c) &&
                !std::holds_alternative<spice::parser::PacCommand>(c) &&
                !std::holds_alternative<spice::parser::PxfCommand>(c) &&
-               !std::holds_alternative<spice::parser::PnoiseCommand>(c);
+               !std::holds_alternative<spice::parser::PnoiseCommand>(c) &&
+               !std::holds_alternative<spice::parser::QpacCommand>(c) &&
+               !std::holds_alternative<spice::parser::QpnoiseCommand>(c);
     });
 
     for (std::size_t aidx = 0; aidx < analyses.size(); ++aidx) {
@@ -632,7 +679,9 @@ int main(int argc, char** argv) {
             }
             last_ac = std::move(res);
         } else if (const auto* tr = std::get_if<spice::parser::TranCommand>(&acmd)) {
+            const double effective_stop = tran_stop_override.value_or(tr->stop_s);
             spice::analysis::TransientResult res;
+            last_tran_complete_history = true;
             if (!checkpoint_out_path.empty() || !resume_in_path.empty()) {
                 spice::analysis::LiveSessionOptions lopts{};
                 lopts.method = integration_method;
@@ -655,12 +704,17 @@ int main(int argc, char** argv) {
                         return kExitParseOrValidate;
                     }
                 }
-                const double dt = (tr->step_s > 0.0) ? tr->step_s : std::max(1.0e-9, tr->stop_s / 100.0);
-                const double remaining = tr->stop_s - sess.current_time_s();
+                const double dt = (tr->step_s > 0.0) ? tr->step_s : std::max(1.0e-9, effective_stop / 100.0);
+                const double remaining = effective_stop - sess.current_time_s();
                 const std::size_t n_steps = (remaining > 1.0e-15)
                     ? std::max<std::size_t>(1u, static_cast<std::size_t>(std::llround(remaining / dt)))
                     : 0u;
-                res.samples.push_back(spice::analysis::TransientSample{sess.current_time_s(), sess.current_state()});
+                last_tran_complete_history = sess.has_complete_history();
+                if (sess.has_complete_history()) {
+                    res.samples = sess.history();
+                } else {
+                    res.samples.push_back(spice::analysis::TransientSample{sess.current_time_s(), sess.current_state()});
+                }
                 if (n_steps > 0u) {
                     spice::analysis::LiveChunkResult chunk{};
                     if (const auto d = sess.step_chunk(remaining / static_cast<double>(n_steps), n_steps, chunk); !d.ok()) {
@@ -690,12 +744,16 @@ int main(int argc, char** argv) {
             } else {
                 spice::analysis::TransientOptions opts{};
                 opts.step_s = tr->step_s;
-                opts.stop_s = tr->stop_s;
+                opts.stop_s = effective_stop;
                 opts.max_step_s = tr->max_step_s;
                 opts.method = integration_method;
                 opts.startup = tr->uic ? spice::analysis::StartupMode::Uic
                                        : spice::analysis::StartupMode::OperatingPoint;
                 opts.adaptive = adaptive;
+                if (adaptive) {
+                    if (deck.options.reltol.has_value()) opts.lte_reltol = *deck.options.reltol;
+                    if (deck.options.vntol.has_value()) opts.lte_abstol = *deck.options.vntol;
+                }
                 opts.common = common;
                 const auto d = spice::analysis::run_transient(plan, opts, res);
                 if (!d.ok()) {
@@ -745,9 +803,9 @@ int main(int argc, char** argv) {
                 std::cerr << "TF error: " << d.message << "\n";
                 return kExitSolverError;
             }
-            json << "    {\"kind\": \"tf\", \"gain\": " << res.transfer_gain
-                 << ", \"rin\": " << res.input_resistance
-                 << ", \"rout\": " << res.output_resistance << "}";
+            json << "    {\"kind\": \"tf\", \"gain\": " << json_number(res.transfer_gain)
+                 << ", \"rin\": " << json_number(res.input_resistance)
+                 << ", \"rout\": " << json_number(res.output_resistance) << "}";
         } else if (const auto* ns = std::get_if<spice::parser::NoiseCommand>(&acmd)) {
             spice::analysis::NoiseOptions opts{};
             opts.out_p = ns->out_p;
@@ -765,17 +823,42 @@ int main(int argc, char** argv) {
                  << ", \"onoise_rms\": " << res.integrated_onoise_vrms
                  << ", \"inoise_rms\": " << res.integrated_inoise_vrms << "}";
         } else if (const auto* sn = std::get_if<spice::parser::SensCommand>(&acmd)) {
-            spice::analysis::SensOptions opts{};
-            opts.out_p = sn->out_p;
-            opts.out_n = sn->out_n;
-            opts.common = common;
-            spice::analysis::SensResult res;
-            if (auto d = spice::analysis::run_sens(plan, opts, res); !d.ok()) {
-                std::cerr << "SENS error: " << d.message << "\n";
-                return kExitSolverError;
+            if (!sn->ac_frequencies_hz.empty()) {
+                spice::analysis::AcSensOptions opts{};
+                opts.out_p = sn->out_p;
+                opts.out_n = sn->out_n;
+                opts.target_element = sn->target_element;
+                opts.frequencies_hz = sn->ac_frequencies_hz;
+                opts.common = common;
+                spice::analysis::AcSensResult res;
+                if (auto d = spice::analysis::run_ac_sens(plan, opts, res); !d.ok()) {
+                    std::cerr << "AC SENS error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                json << "    {\"kind\": \"ac_sens\", \"points\": " << res.points.size()
+                     << ", \"target\": \"" << json_escape(sn->target_element) << "\", \"values\": [";
+                for (std::size_t pi = 0; pi < res.points.size(); ++pi) {
+                    if (pi > 0u) json << ", ";
+                    const auto& pt = res.points[pi];
+                    const std::complex<double> val = pt.entries.empty() ? std::complex<double>{0.0, 0.0} : pt.entries.front().d_out_d_param;
+                    json << "{\"freq_hz\": " << pt.frequency_hz
+                         << ", \"re\": " << json_number(val.real())
+                         << ", \"im\": " << json_number(val.imag()) << "}";
+                }
+                json << "]}";
+            } else {
+                spice::analysis::SensOptions opts{};
+                opts.out_p = sn->out_p;
+                opts.out_n = sn->out_n;
+                opts.common = common;
+                spice::analysis::SensResult res;
+                if (auto d = spice::analysis::run_sens(plan, opts, res); !d.ok()) {
+                    std::cerr << "SENS error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                json << "    {\"kind\": \"sens\", \"nominal_v\": " << json_number(res.nominal_output_volts)
+                     << ", \"entries\": " << res.entries.size() << "}";
             }
-            json << "    {\"kind\": \"sens\", \"nominal_v\": " << res.nominal_output_volts
-                 << ", \"entries\": " << res.entries.size() << "}";
         } else if (const auto* dm = std::get_if<spice::parser::DcMatchCommand>(&acmd)) {
             spice::analysis::DcMatchOptions opts{};
             opts.out_p = dm->out_p;
@@ -885,8 +968,9 @@ int main(int argc, char** argv) {
                     return kExitParseOrValidate;
                 }
             }
-            json << "    {\"kind\": \"four\", \"dc\": " << res.dc_component
-                 << ", \"thd_percent\": " << res.thd_percent << "}";
+            json << "    {\"kind\": \"four\", \"dc\": " << json_number(res.dc_component)
+                 << ", \"thd_defined\": " << (res.thd_defined ? "true" : "false")
+                 << ", \"thd_percent\": " << (res.thd_defined ? json_number(res.thd_percent) : std::string("null")) << "}";
         } else if (const auto* disto = std::get_if<spice::parser::DistoCommand>(&acmd)) {
             spice::analysis::AcOptions opts{};
             opts.frequencies_hz = disto->frequencies_hz;
@@ -902,6 +986,11 @@ int main(int argc, char** argv) {
             if (!last_tran.has_value()) {
                 std::cerr << "FFT error: .FFT requires a .TRAN analysis in the deck\n";
                 return kExitParseOrValidate;
+            }
+            if (!last_tran_complete_history) {
+                json << "    {\"kind\": \"fft\", \"status\": \"incomplete-history\", \"bins\": 0}";
+                last_fft.reset();
+                continue;
             }
             const auto sig_idx = find_signal_index(plan, fft->signal_id);
             if (!sig_idx.has_value()) {
@@ -1169,6 +1258,108 @@ int main(int argc, char** argv) {
             }
             json << "    {\"kind\": \"pnoise\", \"onoise_v_per_sqrt_hz\": " << last_res.onoise_v_per_sqrt_hz
                  << ", \"total_psd_v2_per_hz\": " << last_res.total_psd_v2_per_hz
+                 << ", \"points\": " << freqs.size() << "}";
+        } else if (const auto* qp = std::get_if<spice::parser::QpssCommand>(&acmd)) {
+            spice::analysis::QpssOptions opts{};
+            opts.f1_hz = qp->f1_hz;
+            opts.f2_hz = qp->f2_hz;
+            opts.harms1 = qp->harms1;
+            opts.harms2 = qp->harms2;
+            opts.common = common;
+            spice::analysis::QpssResult res;
+            if (auto d = spice::analysis::run_qpss(plan, opts, res); !d.ok()) {
+                std::cerr << "QPSS error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"qpss\", \"f1_hz\": " << res.f1_hz
+                 << ", \"f2_hz\": " << res.f2_hz
+                 << ", \"harms1\": " << res.harms1
+                 << ", \"harms2\": " << res.harms2
+                 << ", \"lattice_size\": " << res.lattice.size()
+                 << ", \"iterations\": " << res.iterations << "}";
+            if (!csv_written && !csv_out_path.empty()) {
+                csv << "k1,k2,freq_hz";
+                for (const auto& sig : plan.signals) csv << "," << sig.id << "_re," << sig.id << "_im";
+                csv << "\n";
+                for (std::size_t li = 0; li < res.lattice.size(); ++li) {
+                    const int k1 = res.lattice[li].k1;
+                    const int k2 = res.lattice[li].k2;
+                    const double f = static_cast<double>(k1) * res.f1_hz + static_cast<double>(k2) * res.f2_hz;
+                    csv << k1 << "," << k2 << "," << f;
+                    for (std::size_t u = 0; u < plan.signals.size(); ++u) {
+                        const auto val = (u < res.spectrum.size() && li < res.spectrum[u].size())
+                                             ? res.spectrum[u][li]
+                                             : std::complex<double>{0.0, 0.0};
+                        csv << "," << val.real() << "," << val.imag();
+                    }
+                    csv << "\n";
+                }
+                csv_written = true;
+            }
+            last_qpss = std::move(res);
+        } else if (const auto* qpac = std::get_if<spice::parser::QpacCommand>(&acmd)) {
+            if (!last_qpss.has_value()) {
+                std::cerr << "QPAC error: .QPAC requires a preceding .QPSS analysis in the deck\n";
+                return kExitParseOrValidate;
+            }
+            std::vector<double> freqs = qpac->frequencies_hz;
+            if (freqs.empty()) freqs.push_back(0.0);
+            std::optional<std::size_t> out_sig_idx;
+            if (!qpac->output_signal.empty()) out_sig_idx = find_signal_index(plan, qpac->output_signal);
+            std::size_t last_sb = 0u;
+            std::complex<double> first_val{0.0, 0.0};
+            for (std::size_t fi = 0; fi < freqs.size(); ++fi) {
+                spice::analysis::QpacOptions opts{};
+                opts.small_signal_freq_hz = freqs[fi];
+                opts.input_source_id = qpac->input_source_id;
+                opts.common = common;
+                spice::analysis::QpacResult res;
+                if (auto d = spice::analysis::run_qpac(plan, *last_qpss, opts, res); !d.ok()) {
+                    std::cerr << "QPAC error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                last_sb = res.sidebands.size();
+                if (fi == 0u && out_sig_idx.has_value()) {
+                    for (const auto& sb : res.sidebands) {
+                        if (sb.k1 == qpac->out_k1 && sb.k2 == qpac->out_k2 && *out_sig_idx < sb.values.size()) {
+                            first_val = sb.values[*out_sig_idx];
+                            break;
+                        }
+                    }
+                }
+            }
+            json << "    {\"kind\": \"qpac\", \"sidebands\": " << last_sb << ", \"points\": " << freqs.size();
+            if (out_sig_idx.has_value()) {
+                json << ", \"out_re\": " << json_number(first_val.real())
+                     << ", \"out_im\": " << json_number(first_val.imag());
+            }
+            json << "}";
+        } else if (const auto* qpn = std::get_if<spice::parser::QpnoiseCommand>(&acmd)) {
+            if (!last_qpss.has_value()) {
+                std::cerr << "QPNOISE error: .QPNOISE requires a preceding .QPSS analysis in the deck\n";
+                return kExitParseOrValidate;
+            }
+            std::vector<double> freqs = qpn->frequencies_hz;
+            if (freqs.empty()) freqs.push_back(0.0);
+            spice::analysis::QpnoiseResult last_res{};
+            for (double f_hz : freqs) {
+                spice::analysis::QpnoiseOptions opts{};
+                opts.small_signal_freq_hz = f_hz;
+                opts.out_p = qpn->out_p;
+                opts.out_n = qpn->out_n;
+                opts.out_k1 = qpn->out_k1;
+                opts.out_k2 = qpn->out_k2;
+                opts.temperature_k = temp_k;
+                opts.common = common;
+                spice::analysis::QpnoiseResult res;
+                if (auto d = spice::analysis::run_qpnoise(plan, *last_qpss, opts, res); !d.ok()) {
+                    std::cerr << "QPNOISE error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                last_res = res;
+            }
+            json << "    {\"kind\": \"qpnoise\", \"onoise_v_per_sqrt_hz\": " << json_number(last_res.onoise_v_per_sqrt_hz)
+                 << ", \"total_psd_v2_per_hz\": " << json_number(last_res.total_psd_v2_per_hz)
                  << ", \"points\": " << freqs.size() << "}";
         }
     }
@@ -1547,13 +1738,63 @@ int main(int argc, char** argv) {
                     } else if ((m.func == "find" || m.func == "deriv") && m.at_x.has_value()) {
                         val = interp_or_deriv(raw_xs, raw_ys, *m.at_x, m.func == "deriv");
                     } else {
-                        /* Apply optional [FROM, TO] windowing. */
+                        /* Apply optional [FROM, TO] windowing with exact linear endpoint clipping
+                         * and signed direction (supporting descending DC sweeps like 1 -> -1). */
                         std::vector<double> xs, ys;
-                        for (std::size_t i = 0; i < raw_xs.size(); ++i) {
-                            if (m.from_x.has_value() && raw_xs[i] < *m.from_x) continue;
-                            if (m.to_x.has_value() && raw_xs[i] > *m.to_x) continue;
-                            xs.push_back(raw_xs[i]);
-                            ys.push_back(raw_ys[i]);
+                        if (raw_xs.size() == 1u) {
+                            xs = raw_xs;
+                            ys = raw_ys;
+                        } else if (raw_xs.size() >= 2u) {
+                            const bool asc_data = (raw_xs.back() >= raw_xs.front());
+                            const double data_lo = asc_data ? raw_xs.front() : raw_xs.back();
+                            const double data_hi = asc_data ? raw_xs.back() : raw_xs.front();
+                            double x0 = m.from_x.value_or(raw_xs.front());
+                            double x1 = m.to_x.value_or(raw_xs.back());
+                            x0 = std::clamp(x0, data_lo, data_hi);
+                            x1 = std::clamp(x1, data_lo, data_hi);
+                            auto interp_y = [&](double xq) -> double {
+                                for (std::size_t i = 1u; i < raw_xs.size(); ++i) {
+                                    const double xa = raw_xs[i - 1u];
+                                    const double xb = raw_xs[i];
+                                    const double seg_lo = std::min(xa, xb);
+                                    const double seg_hi = std::max(xa, xb);
+                                    if (xq >= seg_lo && xq <= seg_hi) {
+                                        const double dx = xb - xa;
+                                        const double t = (std::abs(dx) > 0.0) ? ((xq - xa) / dx) : 0.0;
+                                        return raw_ys[i - 1u] + t * (raw_ys[i] - raw_ys[i - 1u]);
+                                    }
+                                }
+                                return raw_ys.back();
+                            };
+                            if (!m.from_x.has_value() && !m.to_x.has_value()) {
+                                xs = raw_xs;
+                                ys = raw_ys;
+                            } else {
+                                const bool forward = (x1 >= x0);
+                                xs.push_back(x0);
+                                ys.push_back(interp_y(x0));
+                                std::vector<std::pair<double, double>> mid;
+                                const double win_lo = std::min(x0, x1);
+                                const double win_hi = std::max(x0, x1);
+                                for (std::size_t i = 0; i < raw_xs.size(); ++i) {
+                                    if (raw_xs[i] > win_lo && raw_xs[i] < win_hi) {
+                                        mid.emplace_back(raw_xs[i], raw_ys[i]);
+                                    }
+                                }
+                                std::sort(mid.begin(), mid.end(), [forward](const auto& a, const auto& b) {
+                                    return forward ? (a.first < b.first) : (a.first > b.first);
+                                });
+                                for (const auto& [mx, my] : mid) {
+                                    if (std::abs(mx - xs.back()) > 0.0) {
+                                        xs.push_back(mx);
+                                        ys.push_back(my);
+                                    }
+                                }
+                                if (std::abs(x1 - xs.back()) > 0.0) {
+                                    xs.push_back(x1);
+                                    ys.push_back(interp_y(x1));
+                                }
+                            }
                         }
                         if (!ys.empty()) {
                             if (m.func == "max") {
@@ -1575,7 +1816,7 @@ int main(int argc, char** argv) {
                                 if (m.func == "integ") {
                                     val = integ;
                                 } else if (m.func == "avg") {
-                                    if (span > 0.0) {
+                                    if (std::abs(span) > 0.0) {
                                         val = integ / span;
                                     } else {
                                         double sum = 0.0;
@@ -1583,7 +1824,7 @@ int main(int argc, char** argv) {
                                         val = sum / static_cast<double>(ys.size());
                                     }
                                 } else if (m.func == "rms") {
-                                    if (span > 0.0) {
+                                    if (std::abs(span) > 0.0) {
                                         val = std::sqrt(std::max(0.0, integ_sq / span));
                                     } else {
                                         double sum2 = 0.0;
