@@ -117,6 +117,7 @@ struct PzCommand {
     core::NodeId out_n{0};
     bool compute_poles{true};
     bool compute_zeros{true};
+    bool input_is_voltage{false};
 };
 
 struct FourCommand {
@@ -252,9 +253,11 @@ struct MeasCommand {
     std::optional<double> to_x;
     std::optional<double> td_x;      /* Optional TD=<delay> start threshold for WHEN/TRIG */
     std::optional<double> targ_td_x; /* Optional TD=<delay> start threshold for TARG */
+    std::optional<double> trig_at_x; /* Optional TRIG AT=<x> explicit trigger coordinate */
     /* WHEN / TRIG crossing criteria */
     std::string when_signal;        /* For FIND <signal> WHEN <when_signal>=<target_val> */
     std::optional<double> target_val;
+    bool when_has_rhs_expr{false};  /* True when WHEN RHS is a signal expression stored in targ_signal */
     std::string edge_mode{"cross"}; /* "cross", "rise", "fall" */
     int edge_occurrence{1};         /* 1-based; -1 = LAST */
     /* Optional TARG crossing criteria (for TRIG ... TARG ... delay/rise/fall time) */

@@ -62,6 +62,11 @@ std::string strip_inline_comment(const std::string& line) {
         else if (!in_quote && c == '{') in_brace = true;
         else if (!in_quote && c == '}') in_brace = false;
         else if (!in_quote && !in_brace && c == ';') return line.substr(0, i);
+        else if (!in_quote && !in_brace && c == '$' &&
+                 i > 0u && std::isspace(static_cast<unsigned char>(line[i - 1u])) &&
+                 (i + 1u >= line.size() || std::isspace(static_cast<unsigned char>(line[i + 1u])) || line[i + 1u] == '$')) {
+            return line.substr(0, i);
+        }
     }
     return line;
 }
@@ -390,6 +395,12 @@ private:
                 double rhs = 0.0;
                 if (!parse_add(rhs, err)) return false;
                 out = (out == rhs) ? 1.0 : 0.0;
+            } else if (pos_ < src_.size() && src_[pos_] == '=' &&
+                       (pos_ + 1u >= src_.size() || src_[pos_ + 1u] != '=')) {
+                ++pos_;
+                double rhs = 0.0;
+                if (!parse_add(rhs, err)) return false;
+                out = (out == rhs) ? 1.0 : 0.0;
             } else if (pos_ + 1u < src_.size() && src_[pos_] == '!' && src_[pos_ + 1u] == '=') {
                 pos_ += 2u;
                 double rhs = 0.0;
@@ -608,7 +619,7 @@ private:
                 out = std::acos(a[0]);
                 return true;
             }
-            if (fn == "atan") { out = std::atan(a[0]); return true; }
+            if (fn == "atan" || fn == "arctan") { out = std::atan(a[0]); return true; }
             if (fn == "exp") { out = std::exp(a[0]); return true; }
             if (fn == "log" || fn == "ln") {
                 if (a[0] <= 0.0) { err = "log domain error"; return false; }
@@ -634,13 +645,29 @@ private:
                 out = std::sqrt(a[0]);
                 return true;
             }
+            if (fn == "sqr") { out = a[0] * a[0]; return true; }
             if (fn == "abs") { out = std::abs(a[0]); return true; }
             if (fn == "sgn") { out = (a[0] > 0.0) ? 1.0 : ((a[0] < 0.0) ? -1.0 : 0.0); return true; }
-            if (fn == "u" || fn == "stp") { out = (a[0] > 0.0) ? 1.0 : 0.0; return true; }
+            if (fn == "u" || fn == "stp") { out = (a[0] > 0.0) ? 1.0 : ((a[0] < 0.0) ? 0.0 : 0.5); return true; }
+            if (fn == "u2") { out = std::clamp(a[0], 0.0, 1.0); return true; }
             if (fn == "uramp") { out = (a[0] > 0.0) ? a[0] : 0.0; return true; }
+            if (fn == "eq0") { out = (a[0] == 0.0) ? 1.0 : 0.0; return true; }
+            if (fn == "ne0") { out = (a[0] != 0.0) ? 1.0 : 0.0; return true; }
+            if (fn == "gt0") { out = (a[0] > 0.0) ? 1.0 : 0.0; return true; }
+            if (fn == "ge0") { out = (a[0] >= 0.0) ? 1.0 : 0.0; return true; }
+            if (fn == "lt0") { out = (a[0] < 0.0) ? 1.0 : 0.0; return true; }
+            if (fn == "le0") { out = (a[0] <= 0.0) ? 1.0 : 0.0; return true; }
             if (fn == "floor") { out = std::floor(a[0]); return true; }
             if (fn == "ceil") { out = std::ceil(a[0]); return true; }
-            if (fn == "round" || fn == "nint") { out = std::round(a[0]); return true; }
+            if (fn == "round") { out = std::round(a[0]); return true; }
+            if (fn == "nint") {
+                const double f = std::floor(a[0]);
+                const double frac = a[0] - f;
+                if (frac < 0.5) out = f;
+                else if (frac > 0.5) out = f + 1.0;
+                else out = (std::fmod(f, 2.0) == 0.0) ? f : (f + 1.0);
+                return true;
+            }
             if (fn == "int") { out = std::trunc(a[0]); return true; }
             if (fn == "min" || fn == "max") { out = a[0]; return true; }
         } else if (a.size() == 2u) {
@@ -662,7 +689,7 @@ private:
                 return true;
             }
         } else if (a.size() == 3u) {
-            if (fn == "if") { out = (a[0] != 0.0) ? a[1] : a[2]; return true; }
+            if (fn == "if" || fn == "ternary_fcn") { out = (a[0] != 0.0) ? a[1] : a[2]; return true; }
             if (fn == "limit" || fn == "clamp") {
                 const double lo = std::min(a[1], a[2]);
                 const double hi = std::max(a[1], a[2]);
@@ -757,6 +784,8 @@ struct CplModelParams {
 struct PassiveModelParams {
     double tc1{0.0};
     double tc2{0.0};
+    double tce{0.0};
+    bool has_tce{false};
     double tnom_c{27.0};
     double rsh{0.0};
     double defw{10e-6};
@@ -855,6 +884,7 @@ struct SubcktDef {
     std::vector<std::string> ports;
     std::vector<std::pair<std::string, std::string>> default_params;
     std::vector<LogicalLine> body;
+    std::string base_dir;
 };
 
 struct ElaboratorState {
@@ -1149,7 +1179,15 @@ struct ElaboratorState {
                 i = j;
                 continue;
             }
-            out.push_back(expr[i++]);
+            if (expr[i] == '{') {
+                out.push_back('(');
+                ++i;
+            } else if (expr[i] == '}') {
+                out.push_back(')');
+                ++i;
+            } else {
+                out.push_back(expr[i++]);
+            }
         }
         return out;
     }
@@ -1664,6 +1702,19 @@ Diagnostic parse_independent_source_tail(
         if (low == "dc") {
             if (i + 1u >= tokens.size()) {
                 return line_err(line_no, StatusCode::InvalidArgument, "DC keyword missing value");
+            }
+            const std::string nxt_full = to_lower(tokens[i + 1u]);
+            const std::size_t nlp = nxt_full.find('(');
+            const std::string nxt_name = (nlp == std::string::npos) ? nxt_full : nxt_full.substr(0u, nlp);
+            if (nxt_name == "pulse" || nxt_name == "sin" || nxt_name == "pwl" || nxt_name == "exp" ||
+                nxt_name == "sffm" || nxt_name == "am" || nxt_name == "trnoise" || nxt_name == "trrandom" ||
+                nxt_name == "pat" || nxt_name == "tone" || nxt_name == "ac" ||
+                nxt_name == "distof1" || nxt_name == "distof2" || nxt_name == "portnum" ||
+                nxt_name == "port" || nxt_name == "z0") {
+                out_dc = 0.0;
+                dc_set = true;
+                ++i;
+                continue;
             }
             if (auto d = eval_value(line_no, tokens[i + 1u], params, out_dc); !d.ok()) return d;
             dc_set = true;
@@ -2849,7 +2900,8 @@ Diagnostic parse_model_directive(
                 const std::string flag = to_lower(kv);
                 if (flag == "steplimit" || flag == "nosteplimit" || flag == "truncnr" ||
                     flag == "truncdontcut" || flag == "lininterp" || flag == "quadinterp" ||
-                    flag == "mixedinterp" || flag == "nocontrol" || flag == "all" ||
+                    flag == "mixedinterp" || flag == "nocontrol" || flag == "noprint" ||
+                    flag == "compactrel" || flag == "noinit" || flag == "all" ||
                     flag == "step" || flag == "dontcut" || flag == "trycompact" || flag == "compact") {
                     /* Accepted canonical SPICE3f5 LTRA control flag. */
                     continue;
@@ -3001,10 +3053,13 @@ Diagnostic parse_model_directive(
             else if (k == "narrow" || k == "dw" || k == "dwr") def.passive_params.narrow = v;
             else if (k == "cj" || k == "cox") def.passive_params.cj = v;
             else if (k == "cjsw" || k == "capsw") def.passive_params.cjsw = v;
-            else if ((def.kind == ModelDef::Kind::Resistor && k == "r") ||
+            else if ((def.kind == ModelDef::Kind::Resistor && (k == "r" || k == "resistance")) ||
                      (def.kind == ModelDef::Kind::Capacitor && k == "c") ||
                      (def.kind == ModelDef::Kind::Inductor && k == "l")) {
                 def.passive_params.default_value = v;
+            } else if (def.kind == ModelDef::Kind::Resistor && k == "tce") {
+                def.passive_params.tce = v;
+                def.passive_params.has_tce = true;
             } else if (k == "dl" || k == "dlr" || k == "defl" || k == "shrink" || k == "kf" || k == "af" ||
                      k == "di" || k == "thick" || k == "cap" || k == "rend" || k == "vc1" || k == "vc2" ||
                      k == "level" || k == "r" || k == "c" || k == "l" || k == "scale" || k == "m" ||
@@ -3113,6 +3168,12 @@ Diagnostic parse_model_directive(
         if (t == "xfer") return core::XspiceAnalogKind::Xfer;
         if (t == "adc") return core::XspiceAnalogKind::Adc;
         if (t == "dac") return core::XspiceAnalogKind::Dac;
+        if (t == "gain") return core::XspiceAnalogKind::Gain;
+        if (t == "summer") return core::XspiceAnalogKind::Summer;
+        if (t == "mult") return core::XspiceAnalogKind::Mult;
+        if (t == "divide") return core::XspiceAnalogKind::Divide;
+        if (t == "limit") return core::XspiceAnalogKind::Limit;
+        if (t == "pwl") return core::XspiceAnalogKind::Pwl;
         return std::nullopt;
     };
     if (const auto ak = xspice_analog_kind(type_low); ak.has_value()) {
@@ -3769,6 +3830,8 @@ Diagnostic elaborate_element_line(
             }
 
             double tc1 = mp.tc1, tc2 = mp.tc2, tnom_c = mp.tnom_c;
+            double tce = mp.tce;
+            bool has_tce = mp.has_tce;
             double temp_c = state.options.temperature_c;
             double mult = 1.0, scale = 1.0;
             double ac_ohms_raw = 0.0;
@@ -3806,6 +3869,7 @@ Diagnostic elaborate_element_line(
                 if (auto d = eval_value(line.line_no, vstr, params, v); !d.ok()) return d;
                 if (k == "tc1") tc1 = v;
                 else if (k == "tc2") tc2 = v;
+                else if (k == "tce") { tce = v; has_tce = true; }
                 else if (k == "tnom" || k == "tref") tnom_c = v;
                 else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
                 else if (k == "m" || k == "mult" || k == "mfactor") mult *= v;
@@ -3839,7 +3903,7 @@ Diagnostic elaborate_element_line(
                 return line_err(line.line_no, StatusCode::InvalidArgument, "resistor m and scale must be > 0");
             }
             const double dt = temp_c - tnom_c;
-            const double tfactor = 1.0 + tc1 * dt + tc2 * dt * dt;
+            const double tfactor = has_tce ? std::pow(1.01, tce * dt) : (1.0 + tc1 * dt + tc2 * dt * dt);
             if (tfactor <= 0.0) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "resistor temperature scaling produced non-positive resistance");
             }
@@ -5432,9 +5496,12 @@ Diagnostic elaborate_element_line(
                 child_params[k] = v;
             }
 
+            const std::string prev_base = state.parse_opts.base_dir;
+            if (!def.base_dir.empty()) state.parse_opts.base_dir = def.base_dir;
             state.subckt_stack.push_back(target_name);
             const auto d = elaborate_lines(def.body, elem_id, child_ports, child_params, state);
             state.subckt_stack.pop_back();
+            state.parse_opts.base_dir = prev_base;
             return d;
         }
         case 'O':
@@ -5803,6 +5870,14 @@ Diagnostic elaborate_element_line(
             std::vector<std::string> cur_vec;
             for (std::size_t idx = 1u; idx + 1u < tokens.size(); ++idx) {
                 std::string t = tokens[idx];
+                /* Strip XSPICE port-type prefix immediately preceding '[' (e.g. %v[, %vd[). */
+                if (!t.empty() && t.front() == '%') {
+                    const std::size_t lb = t.find('[');
+                    const std::size_t lp = t.find('(');
+                    if (lb != std::string::npos && (lp == std::string::npos || lb < lp)) {
+                        t.erase(0u, lb);
+                    }
+                }
                 if (t == "[") {
                     in_vec = true;
                     cur_vec.clear();
@@ -6002,10 +6077,30 @@ Diagnostic elaborate_element_line(
                 const double vmid = 0.5 * (xp.in_low_v + xp.in_high_v);
                 const double slope = std::max(0.05, 0.25 * std::abs(xp.in_high_v - xp.in_low_v));
                 for (std::size_t k = 0; k < ins.size(); ++k) {
-                    const NodeId nin = state.resolve_node(ins[k], scope_prefix, port_map);
+                    std::string in_v_expr;
+                    const std::string s_in = trim(ins[k]);
+                    if (!s_in.empty() && s_in.front() == '%') {
+                        const std::size_t lp = s_in.find('(');
+                        const std::size_t rp = s_in.rfind(')');
+                        if (lp != std::string::npos && rp != std::string::npos && rp > lp) {
+                            const auto inner = tokenize_spice_line(s_in.substr(lp + 1u, rp - lp - 1u));
+                            if (inner.size() >= 2u) {
+                                const NodeId np = state.resolve_node(inner[0], scope_prefix, port_map);
+                                const NodeId nn = state.resolve_node(inner[1], scope_prefix, port_map);
+                                in_v_expr = "(" + node_v_ref(np) + "-" + node_v_ref(nn) + ")";
+                            } else if (inner.size() == 1u) {
+                                const NodeId np = state.resolve_node(inner[0], scope_prefix, port_map);
+                                in_v_expr = node_v_ref(np);
+                            }
+                        }
+                    }
+                    if (in_v_expr.empty()) {
+                        const NodeId nin = state.resolve_node(s_in, scope_prefix, port_map);
+                        in_v_expr = node_v_ref(nin);
+                    }
                     const NodeId nout = state.resolve_node(outs[k], scope_prefix, port_map);
                     const std::string expr =
-                        "0.5*(1.0+tanh((" + node_v_ref(nin) + "-(" + fmt_num(vmid) + "))/" + fmt_num(slope) + "))";
+                        "0.5*(1.0+tanh((" + in_v_expr + "-(" + fmt_num(vmid) + "))/" + fmt_num(slope) + "))";
                     emit_buffered_b("adc" + std::to_string(k), nout, expr, 0.0);
                 }
                 return Diagnostic::success();
@@ -6198,7 +6293,9 @@ Diagnostic load_include_file(
     if (state.include_stack.size() >= state.parse_opts.max_include_depth) {
         return line_err(line_no, StatusCode::ResourceExhausted, ".INCLUDE/.LIB nesting depth exceeded");
     }
-    if (std::find(state.include_stack.begin(), state.include_stack.end(), norm) != state.include_stack.end()) {
+    const std::string stack_key =
+        lib_section.has_value() ? (norm + "#" + to_lower(*lib_section)) : norm;
+    if (std::find(state.include_stack.begin(), state.include_stack.end(), stack_key) != state.include_stack.end()) {
         return line_err(line_no, StatusCode::InvalidArgument, "cyclic .INCLUDE/.LIB of '" + norm + "'");
     }
     std::ifstream ifs(p);
@@ -6217,7 +6314,7 @@ Diagnostic load_include_file(
         bool found = false;
         for (const auto& l : inc_lines) {
             const auto toks = tokenize_spice_line(l.text);
-            if (!toks.empty() && to_lower(toks[0]) == ".lib" && toks.size() >= 2u) {
+            if (!toks.empty() && to_lower(toks[0]) == ".lib" && toks.size() == 2u) {
                 if (to_lower(toks[1]) == want) {
                     in_sec = true;
                     found = true;
@@ -6239,7 +6336,7 @@ Diagnostic load_include_file(
 
     const std::string prev_base = state.parse_opts.base_dir;
     state.parse_opts.base_dir = p.parent_path().string();
-    state.include_stack.push_back(norm);
+    state.include_stack.push_back(stack_key);
     const auto d = elaborate_lines(inc_lines, scope_prefix, port_map, local_params, state);
     state.include_stack.pop_back();
     state.parse_opts.base_dir = prev_base;
@@ -6328,12 +6425,16 @@ Diagnostic elaborate_lines(
 
         if (tokens[0][0] == '.') {
             const std::string cmd = to_lower(tokens[0]);
-            if (cmd == ".if") {
+            const bool is_if = (cmd == ".if" || cmd.rfind(".if(", 0) == 0);
+            const bool is_elseif = (cmd == ".elseif" || cmd == ".elif" ||
+                                    cmd.rfind(".elseif(", 0) == 0 || cmd.rfind(".elif(", 0) == 0);
+            if (is_if) {
                 const bool parent_on = is_active();
                 IfFrame fr{};
                 fr.parent_active = parent_on;
                 if (parent_on) {
-                    std::string expr = trim(line.text.substr(tokens[0].size()));
+                    const std::size_t cond_pos = 3u;
+                    std::string expr = trim(line.text.substr(cond_pos));
                     double cond = 0.0;
                     if (auto d = eval_value(line.line_no, expr, local_params, cond); !d.ok()) return d;
                     fr.cur_active = (cond != 0.0);
@@ -6342,7 +6443,7 @@ Diagnostic elaborate_lines(
                 if_stack.push_back(fr);
                 continue;
             }
-            if (cmd == ".elseif" || cmd == ".elif") {
+            if (is_elseif) {
                 if (if_stack.empty() || if_stack.back().saw_else) {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unexpected .ELSEIF without open .IF");
                 }
@@ -6350,7 +6451,9 @@ Diagnostic elaborate_lines(
                 if (!fr.parent_active || fr.branch_taken) {
                     fr.cur_active = false;
                 } else {
-                    std::string expr = trim(line.text.substr(tokens[0].size()));
+                    const std::size_t cond_pos =
+                        (cmd.rfind(".elseif", 0) == 0) ? 7u : 5u;
+                    std::string expr = trim(line.text.substr(cond_pos));
                     double cond = 0.0;
                     if (auto d = eval_value(line.line_no, expr, local_params, cond); !d.ok()) return d;
                     fr.cur_active = (cond != 0.0);
@@ -6547,6 +6650,7 @@ Diagnostic elaborate_lines(
                 }
                 SubcktDef def{};
                 def.name = to_lower(tokens[1]);
+                def.base_dir = state.parse_opts.base_dir;
                 bool in_params = false;
                 for (std::size_t i = 2u; i < tokens.size(); ++i) {
                     if (to_lower(tokens[i]) == "params:") {
@@ -6994,7 +7098,14 @@ Diagnostic elaborate_lines(
                 return d;
             }
             if (next_i != tokens.size()) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".NOISE unexpected trailing token '" + tokens[next_i] + "'");
+                double pts_summary = 0.0;
+                if (next_i + 1u == tokens.size() &&
+                    eval_value(line.line_no, tokens[next_i], local_params, pts_summary).ok() &&
+                    std::isfinite(pts_summary) && pts_summary >= 0.0) {
+                    ++next_i;
+                } else {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".NOISE unexpected trailing token '" + tokens[next_i] + "'");
+                }
             }
             state.analyses.push_back(std::move(ns));
         } else if (cmd == ".sens") {
@@ -7107,6 +7218,8 @@ Diagnostic elaborate_lines(
                 if (t == "pol") { pz.compute_poles = true; pz.compute_zeros = false; }
                 else if (t == "zer") { pz.compute_poles = false; pz.compute_zeros = true; }
                 else if (t == "pz") { pz.compute_poles = true; pz.compute_zeros = true; }
+                else if (t == "vol") { pz.input_is_voltage = true; }
+                else if (t == "cur") { pz.input_is_voltage = false; }
             }
             state.analyses.push_back(std::move(pz));
         } else if (cmd == ".disto") {
@@ -7557,7 +7670,7 @@ Diagnostic elaborate_lines(
                 if (cmd == ".ic") state.options.initial_conditions.emplace_back(np, val);
                 else state.options.nodesets.emplace_back(np, val);
             }
-        } else if (cmd == ".save" || cmd == ".probe" || cmd == ".print" || cmd == ".plot") {
+        } else if (cmd == ".save" || cmd == ".esave" || cmd == ".probe" || cmd == ".print" || cmd == ".plot") {
             for (std::size_t i = 1u; i < tokens.size(); ++i) {
                 state.options.saved_signals.push_back(to_lower(tokens[i]));
             }
@@ -7570,6 +7683,23 @@ Diagnostic elaborate_lines(
             mc.domain = to_lower(tokens[1]);
             mc.name = tokens[2];
             const std::string fn_tok = to_lower(tokens[3]);
+
+            auto unwrap_meas_expr = [](std::string s) -> std::string {
+                s = trim(s);
+                for (;;) {
+                    const std::string sl = to_lower(s);
+                    if (s.size() >= 2u && ((s.front() == '\'' && s.back() == '\'') ||
+                                           (s.front() == '"' && s.back() == '"') ||
+                                           (s.front() == '{' && s.back() == '}'))) {
+                        s = trim(s.substr(1u, s.size() - 2u));
+                    } else if (sl.size() > 5u && sl.rfind("par(", 0) == 0 && s.back() == ')') {
+                        s = trim(s.substr(4u, s.size() - 5u));
+                    } else {
+                        break;
+                    }
+                }
+                return s;
+            };
 
             auto parse_edge_mod = [&](const std::string& tok, std::string& mode, int& occ) -> bool {
                 const std::size_t eq = tok.find('=');
@@ -7607,19 +7737,32 @@ Diagnostic elaborate_lines(
                         pexpr += tokens[i];
                     }
                 }
-                mc.signal = strip_braces(unquote(pexpr));
+                mc.signal = unwrap_meas_expr(pexpr);
             } else if (fn_tok == "trig") {
                 mc.func = "trig_targ";
-                if (tokens.size() < 7u) {
-                    return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS TRIG requires signal, VAL, and TARG clause");
+                if (tokens.size() < 6u) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS TRIG requires signal/AT, VAL, and TARG clause");
                 }
-                mc.signal = to_lower(tokens[4]);
+                std::size_t trig_start = 5u;
+                const std::string t4_low = to_lower(tokens[4]);
+                if (t4_low.rfind("at=", 0) == 0) {
+                    double av = 0.0;
+                    if (auto d = eval_value(line.line_no, tokens[4].substr(3u), local_params, av); !d.ok()) return d;
+                    mc.trig_at_x = av;
+                } else if (t4_low == "at" && tokens.size() >= 7u && tokens[5] == "=") {
+                    double av = 0.0;
+                    if (auto d = eval_value(line.line_no, tokens[6], local_params, av); !d.ok()) return d;
+                    mc.trig_at_x = av;
+                    trig_start = 7u;
+                } else {
+                    mc.signal = to_lower(unwrap_meas_expr(tokens[4]));
+                }
                 bool in_targ = false;
-                for (std::size_t i = 5u; i < tokens.size(); ++i) {
+                for (std::size_t i = trig_start; i < tokens.size(); ++i) {
                     const std::string tl = to_lower(tokens[i]);
                     if (tl == "targ") {
                         in_targ = true;
-                        if (i + 1u < tokens.size()) mc.targ_signal = to_lower(tokens[++i]);
+                        if (i + 1u < tokens.size()) mc.targ_signal = to_lower(unwrap_meas_expr(tokens[++i]));
                         continue;
                     }
                     const std::size_t eq = tokens[i].find('=');
@@ -7631,6 +7774,10 @@ Diagnostic elaborate_lines(
                             if (auto d = eval_value(line.line_no, vstr, local_params, v); !d.ok()) return d;
                             if (!in_targ) mc.target_val = v;
                             else mc.targ_val = v;
+                        } else if (k == "at" && !in_targ) {
+                            double v = 0.0;
+                            if (auto d = eval_value(line.line_no, vstr, local_params, v); !d.ok()) return d;
+                            mc.trig_at_x = v;
                         } else if (k == "td") {
                             double v = 0.0;
                             if (auto d = eval_value(line.line_no, vstr, local_params, v); !d.ok()) return d;
@@ -7655,19 +7802,23 @@ Diagnostic elaborate_lines(
                 }
                 const std::size_t eq0 = tokens[4].find('=');
                 std::size_t opt_start = 5u;
+                std::string rhs_tok;
                 if (eq0 != std::string::npos) {
-                    mc.signal = to_lower(tokens[4].substr(0, eq0));
-                    double tv = 0.0;
-                    if (auto d = eval_value(line.line_no, tokens[4].substr(eq0 + 1u), local_params, tv); !d.ok()) return d;
-                    mc.target_val = tv;
+                    mc.signal = to_lower(unwrap_meas_expr(tokens[4].substr(0, eq0)));
+                    rhs_tok = tokens[4].substr(eq0 + 1u);
                 } else if (tokens.size() >= 7u && tokens[5] == "=") {
-                    mc.signal = to_lower(tokens[4]);
-                    double tv = 0.0;
-                    if (auto d = eval_value(line.line_no, tokens[6], local_params, tv); !d.ok()) return d;
-                    mc.target_val = tv;
+                    mc.signal = to_lower(unwrap_meas_expr(tokens[4]));
+                    rhs_tok = tokens[6];
                     opt_start = 7u;
                 } else {
                     return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS WHEN requires <signal>=<value>");
+                }
+                double tv = 0.0;
+                if (eval_value(line.line_no, rhs_tok, local_params, tv).ok()) {
+                    mc.target_val = tv;
+                } else {
+                    mc.targ_signal = to_lower(unwrap_meas_expr(rhs_tok));
+                    mc.when_has_rhs_expr = true;
                 }
                 for (std::size_t i = opt_start; i < tokens.size(); ++i) {
                     const std::size_t eq = tokens[i].find('=');
@@ -7706,7 +7857,7 @@ Diagnostic elaborate_lines(
                     if (!sig_expr.empty()) sig_expr.push_back(' ');
                     sig_expr += tokens[i++];
                 }
-                mc.signal = to_lower(strip_braces(unquote(sig_expr)));
+                mc.signal = to_lower(unwrap_meas_expr(sig_expr));
                 if (i < tokens.size() && to_lower(tokens[i]) == "when") {
                     mc.func = (fn_tok == "deriv") ? "deriv_when" : "find_when";
                     ++i;
@@ -7714,20 +7865,24 @@ Diagnostic elaborate_lines(
                         return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS FIND ... WHEN missing condition");
                     }
                     const std::size_t eq0 = tokens[i].find('=');
+                    std::string rhs_tok;
                     if (eq0 != std::string::npos) {
-                        mc.when_signal = to_lower(tokens[i].substr(0, eq0));
-                        double tv = 0.0;
-                        if (auto d = eval_value(line.line_no, tokens[i].substr(eq0 + 1u), local_params, tv); !d.ok()) return d;
-                        mc.target_val = tv;
+                        mc.when_signal = to_lower(unwrap_meas_expr(tokens[i].substr(0, eq0)));
+                        rhs_tok = tokens[i].substr(eq0 + 1u);
                         ++i;
                     } else if (i + 2u < tokens.size() && tokens[i + 1u] == "=") {
-                        mc.when_signal = to_lower(tokens[i]);
-                        double tv = 0.0;
-                        if (auto d = eval_value(line.line_no, tokens[i + 2u], local_params, tv); !d.ok()) return d;
-                        mc.target_val = tv;
+                        mc.when_signal = to_lower(unwrap_meas_expr(tokens[i]));
+                        rhs_tok = tokens[i + 2u];
                         i += 3u;
                     } else {
                         return line_err(line.line_no, StatusCode::InvalidArgument, ".MEAS FIND ... WHEN requires <signal>=<value>");
+                    }
+                    double tv = 0.0;
+                    if (eval_value(line.line_no, rhs_tok, local_params, tv).ok()) {
+                        mc.target_val = tv;
+                    } else {
+                        mc.targ_signal = to_lower(unwrap_meas_expr(rhs_tok));
+                        mc.when_has_rhs_expr = true;
                     }
                 }
                 for (; i < tokens.size(); ++i) {

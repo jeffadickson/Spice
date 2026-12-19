@@ -1026,6 +1026,28 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                                 StatusCode::InvalidArgument, "nonfinite XSPICE XFER table entry", xa.id);
                         }
                     }
+                    if (xa.kind == XspiceAnalogKind::Gain || xa.kind == XspiceAnalogKind::Summer ||
+                        xa.kind == XspiceAnalogKind::Mult || xa.kind == XspiceAnalogKind::Limit ||
+                        xa.kind == XspiceAnalogKind::Pwl) {
+                        if (xa.ports.size() < 2u) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "XSPICE analog block requires at least 2 ports", xa.id);
+                        }
+                    } else if (xa.kind == XspiceAnalogKind::Divide) {
+                        if (xa.ports.size() < 3u) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "XSPICE divide block requires at least 3 ports", xa.id);
+                        }
+                    }
+                    if (xa.kind == XspiceAnalogKind::Pwl) {
+                        const auto xit = xa.arr_params.find("x_array");
+                        const auto yit = xa.arr_params.find("y_array");
+                        if (xit == xa.arr_params.end() || yit == xa.arr_params.end() ||
+                            xit->second.size() < 2u || xit->second.size() != yit->second.size()) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "XSPICE pwl requires matching x_array/y_array (>=2)", xa.id);
+                        }
+                    }
                     return Diagnostic::success();
                 },
                 [&](const VamsInstanceSpec& va) -> Diagnostic {

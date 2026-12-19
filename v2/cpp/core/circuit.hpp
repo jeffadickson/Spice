@@ -678,6 +678,12 @@ enum class XspiceAnalogKind : std::uint8_t {
     Xfer,
     Adc,
     Dac,
+    Gain,
+    Summer,
+    Mult,
+    Divide,
+    Limit,
+    Pwl,
 };
 
 struct XspiceAnalogSpec {

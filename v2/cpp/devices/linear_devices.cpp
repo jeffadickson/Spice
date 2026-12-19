@@ -13,6 +13,7 @@
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace spice::devices {
@@ -2904,6 +2905,42 @@ Diagnostic compile_circuit(
     }
     plan.node_unknown_count = plan.signals.size();
 
+    auto to_lower_copy = [](std::string s) {
+        for (char& ch : s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return s;
+    };
+    std::unordered_set<std::string> branch_referenced_ids;
+    auto scan_branch_refs = [&](const std::string& expr) {
+        const std::size_t n = expr.size();
+        for (std::size_t i = 0; i < n; ++i) {
+            const bool prev_ident = (i > 0u) && (std::isalnum(static_cast<unsigned char>(expr[i - 1u])) ||
+                                                 expr[i - 1u] == '_' || expr[i - 1u] == '.');
+            if (!prev_ident && (expr[i] == 'i' || expr[i] == 'I')) {
+                std::size_t j = i + 1u;
+                while (j < n && std::isspace(static_cast<unsigned char>(expr[j]))) ++j;
+                if (j < n && expr[j] == '(') {
+                    const std::size_t close = expr.find(')', j + 1u);
+                    if (close != std::string::npos) {
+                        std::string ref = expr.substr(j + 1u, close - j - 1u);
+                        const std::size_t b = ref.find_first_not_of(" \t\r\n");
+                        const std::size_t e = ref.find_last_not_of(" \t\r\n");
+                        if (b != std::string::npos && e >= b) {
+                            branch_referenced_ids.insert(to_lower_copy(ref.substr(b, e - b + 1u)));
+                        }
+                        i = close;
+                    }
+                }
+            }
+        }
+    };
+    for (const auto& elem : circuit.elements) {
+        if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem)) {
+            scan_branch_refs(b->expression);
+        } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
+            scan_branch_refs(ls->ctrl_expression);
+        }
+    }
+
     double max_r_ohms = 0.0;
     for (const auto& elem : circuit.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
@@ -2911,6 +2948,9 @@ Diagnostic compile_circuit(
         }
     }
     auto use_branch_resistor = [&](const core::ResistorSpec& r) noexcept -> bool {
+        if (branch_referenced_ids.contains(to_lower_copy(r.id))) {
+            return true;
+        }
         const double ar = std::abs(r.ohms);
         if (circuit.zero_resistance_tol_ohms > 0.0 && ar <= circuit.zero_resistance_tol_ohms) {
             return true;
@@ -2918,7 +2958,12 @@ Diagnostic compile_circuit(
         return ar <= 1.0e-2 && (max_r_ohms / std::max(1.0e-30, ar)) > 1.0e11;
     };
 
-    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, Laplace E, B_v/Flux/L, and stiff branch R. */
+    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, Laplace E, B_v/Flux/L, and stiff/referenced branch R. */
+    std::unordered_map<std::string, UnknownId> branch_unknowns_lower;
+    auto record_branch = [&](const std::string& id, UnknownId br) {
+        plan.branch_unknowns.emplace(id, br);
+        branch_unknowns_lower.emplace(to_lower_copy(id), br);
+    };
     for (const auto& elem : circuit.elements) {
         bool has_branch = std::holds_alternative<core::VoltageSourceSpec>(elem) ||
                           std::holds_alternative<core::InductorSpec>(elem) ||
@@ -2938,14 +2983,14 @@ Diagnostic compile_circuit(
         if (has_branch) {
             const auto& id = core::element_id(elem);
             const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
-            plan.branch_unknowns.emplace(id, br);
+            record_branch(id, br);
             plan.signals.push_back(core::SignalDescriptor{"i(" + id + ")", "current", "A"});
         } else if (const auto* tl = std::get_if<core::TransmissionLineSpec>(&elem)) {
             const auto br1 = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
-            plan.branch_unknowns.emplace(tl->id + ":1", br1);
+            record_branch(tl->id + ":1", br1);
             plan.signals.push_back(core::SignalDescriptor{"i(" + tl->id + ":1)", "current", "A"});
             const auto br2 = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
-            plan.branch_unknowns.emplace(tl->id + ":2", br2);
+            record_branch(tl->id + ":2", br2);
             plan.signals.push_back(core::SignalDescriptor{"i(" + tl->id + ":2)", "current", "A"});
         } else if (const auto* xa = std::get_if<core::XspiceAnalogSpec>(&elem)) {
             const std::size_t n_br = xspice_analog_branch_count(*xa);
@@ -2954,7 +2999,7 @@ Diagnostic compile_circuit(
             for (std::size_t k = 0; k < n_br; ++k) {
                 const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
                 const std::string br_name = (n_br == 1u) ? xa->id : (xa->id + ":" + std::to_string(k));
-                plan.branch_unknowns.emplace(br_name, br);
+                record_branch(br_name, br);
                 plan.signals.push_back(core::SignalDescriptor{"i(" + br_name + ")", "current", "A"});
                 branches.push_back(br);
             }
@@ -2966,7 +3011,7 @@ Diagnostic compile_circuit(
             for (std::size_t k = 0; k < n_br; ++k) {
                 const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
                 const std::string br_name = (n_br == 1u) ? va->id : (va->id + ":" + std::to_string(k));
-                plan.branch_unknowns.emplace(br_name, br);
+                record_branch(br_name, br);
                 plan.signals.push_back(core::SignalDescriptor{"i(" + br_name + ")", "current", "A"});
                 branches.push_back(br);
             }
@@ -2997,8 +3042,13 @@ Diagnostic compile_circuit(
     };
     auto resolve_branch = [&](const std::string& name, std::uint32_t& out_u) -> bool {
         const auto it = plan.branch_unknowns.find(name);
-        if (it == plan.branch_unknowns.end()) return false;
-        out_u = it->second.value;
+        if (it != plan.branch_unknowns.end()) {
+            out_u = it->second.value;
+            return true;
+        }
+        const auto lit = branch_unknowns_lower.find(to_lower_copy(name));
+        if (lit == branch_unknowns_lower.end()) return false;
+        out_u = lit->second.value;
         return true;
     };
 

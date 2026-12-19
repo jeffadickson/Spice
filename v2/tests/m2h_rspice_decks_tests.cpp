@@ -1934,6 +1934,347 @@ TEST_CASE("M2h: clean-room Verilog-A/Verilog-AMS runtime (sizing, stratified NBA
     fs::remove_all(tmp_dir, ec);
 }
 
+TEST_CASE("M2h: ngspice/paranoia corpus fixes (expr_vm, i(R), .PZ port, nested .LIB, TCE, .MEAS, mosmem, 6 XSPICE blocks)") {
+    namespace fs = std::filesystem;
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+    auto write_file = [](const fs::path& p, const std::string& content) {
+        fs::create_directories(p.parent_path());
+        std::ofstream ofs(p);
+        ofs << content;
+    };
+
+    /* 1. expr_vm deep parens (>12 levels), ngspice math/logic functions, tie-to-even nint, u(0)=0.5, ternary truthiness, braces, and extrapolating pwl(). */
+    {
+        const std::string deck_txt = R"(Expr VM ngspice parity
+V1 x 0 DC 0.5
+Bdeep n_deep 0 V=((((((((((((((v(x)+1.0))))))))))))))
+Batan n_atan 0 V=arctan(0.3)
+Bsqr n_sqr 0 V=sqr(2.5)
+Bint n_int 0 V=int(-2.1)
+Bnint_p15 n_n15 0 V=nint(1.5)
+Bnint_p25 n_n25 0 V=nint(2.5)
+Bnint_m05 n_nm05 0 V=nint(-0.5)
+Bnint_m15 n_nm15 0 V=nint(-1.5)
+Bu0 n_u0 0 V=u(0)
+Bu2a n_u2a 0 V=u2(0.25)
+Bu2b n_u2b 0 V=u2(1.5)
+Bur n_ur 0 V=uramp(v(x)-0.2)
+Bcmp n_cmp 0 V=eq0(0)+ne0(2)+gt0(1)+ge0(0)+lt0(-1)+le0(0)
+Btern n_tern 0 V=ternary_fcn(0.1, 42, 43)
+Bsel n_sel 0 V=(-0.1 ? 42 : 43)
+Bbrace n_br 0 V={v(x) + {1.0 + v(x)}}
+Bpwl_lo n_plo 0 V=pwl(-100, -10, -8, 2, 4, 12, 9, 22, 19)
+Bpwl_hi n_phi 0 V=pwl(100, -10, -8, 2, 4, 12, 9, 22, 19)
+Bpwl_mid n_pmid 0 V=pwl(v(x), -10, -8, 2, 4, 12, 9, 22, 19)
+.op
+.end
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(n_deep)")], 1.5, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_atan)")], std::atan(0.3), 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_sqr)")], 6.25, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_int)")], -2.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_n15)")], 2.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_n25)")], 2.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_nm05)")], 0.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_nm15)")], -2.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_u0)")], 0.5, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_u2a)")], 0.25, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_u2b)")], 1.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_ur)")], 0.3, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_cmp)")], 6.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_tern)")], 42.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_sel)")], 42.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_br)")], 2.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_plo)")], -98.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_phi)")], 97.0, 1.0e-12));
+        REQUIRE(near(op.values[find_sig(plan, "v(n_pmid)")], 2.5, 1.0e-12));
+        verify_plan_jacobian_fd(plan, op.values, 0.0, 1.0e-6);
+    }
+
+    /* 2. Resistor branch current i(R) and case-insensitive i(X1.v1) inside subckt. */
+    {
+        const std::string deck_txt = R"(Branch current probe test
+R1 a 0 1k
+V1 a 0 DC 2
+Bsense s 0 V=1000*i(r1)
+.subckt probe in out
+V1 in mid DC 0
+Rload mid 0 2k
+Bout out 0 V=1000*i(v1)
+.ends
+X1 a p probe
+.op
+.end
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(s)")], 2.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(p)")], 1.0, 1.0e-9));
+    }
+
+    /* 3. .PZ 2-node CUR and VOL excitation (high-pass 1k/1k/1p). */
+    {
+        const std::string deck_cur = R"(PZ HPF CUR
+R1 1 0 1k
+R2 2 0 1k
+C1 1 2 1p
+.pz 1 0 2 0 cur pz
+.end
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_cur, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        const auto* pz_cmd = std::get_if<parser::PzCommand>(&deck.analyses[0]);
+        REQUIRE(pz_cmd != nullptr);
+        REQUIRE(!pz_cmd->input_is_voltage);
+        analysis::PzOptions opts{};
+        opts.in_p = pz_cmd->in_p;
+        opts.in_n = pz_cmd->in_n;
+        opts.out_p = pz_cmd->out_p;
+        opts.out_n = pz_cmd->out_n;
+        opts.input_is_voltage = pz_cmd->input_is_voltage;
+        analysis::PzResult res;
+        REQUIRE(analysis::run_pz(plan, opts, res).ok());
+        REQUIRE(res.poles_rad_per_s.size() == 1u);
+        REQUIRE(res.zeros_rad_per_s.size() == 1u);
+        REQUIRE(near(res.poles_rad_per_s[0].real(), -5.0e8, 1.0e3));
+        REQUIRE(near(res.zeros_rad_per_s[0].real(), 0.0, 1.0e-2));
+
+        const std::string deck_vol = R"(PZ HPF VOL
+R1 1 0 1k
+R2 2 0 1k
+C1 1 2 1p
+.pz 1 0 2 0 vol pz
+.end
+)";
+        parser::ParsedDeck dv;
+        REQUIRE(parser::parse_spice_deck(deck_vol, dv).ok());
+        devices::CompiledPlan pv;
+        REQUIRE(devices::compile_circuit(dv.circuit, pv).ok());
+        const auto* pzv = std::get_if<parser::PzCommand>(&dv.analyses[0]);
+        REQUIRE(pzv != nullptr && pzv->input_is_voltage);
+        analysis::PzOptions optv{};
+        optv.in_p = pzv->in_p;
+        optv.in_n = pzv->in_n;
+        optv.out_p = pzv->out_p;
+        optv.out_n = pzv->out_n;
+        optv.input_is_voltage = true;
+        analysis::PzResult rv;
+        REQUIRE(analysis::run_pz(pv, optv, rv).ok());
+        REQUIRE(rv.poles_rad_per_s.size() == 1u);
+        REQUIRE(near(rv.poles_rad_per_s[0].real(), -1.0e9, 1.0e3));
+    }
+
+    /* 4. Nested .LIB section inside .LIB and .SUBCKT (relative base_dir). */
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_m2h_corpus_fixes";
+    {
+        write_file(tmp_dir / "nested.lib",
+                   ".LIB SEC_A\n"
+                   ".subckt sub_a n1 n2\n"
+                   ".LIB 'extra_res.lib' SEC_R\n"
+                   "X1 n1 n2 sub_r\n"
+                   "R1 n1 n2 2k\n"
+                   ".ends\n"
+                   ".ENDL SEC_A\n");
+        write_file(tmp_dir / "extra_res.lib",
+                   ".LIB SEC_R\n"
+                   ".subckt sub_r n1 n2\n"
+                   "Rr n1 n2 2k\n"
+                   ".ends\n"
+                   ".ENDL SEC_R\n");
+        write_file(tmp_dir / "self.lib",
+                   ".LIB OUTER\n"
+                   ".subckt sub_outer n1 n2\n"
+                   ".LIB 'self.lib' INNER\n"
+                   "X1 n1 n2 sub_inner\n"
+                   "Ro n1 n2 4k\n"
+                   ".ends\n"
+                   ".ENDL OUTER\n"
+                   ".LIB INNER\n"
+                   ".subckt sub_inner n1 n2\n"
+                   "Ri n1 n2 4k\n"
+                   ".ends\n"
+                   ".ENDL INNER\n");
+        const std::string deck_txt =
+            "* Nested lib test\n"
+            ".LIB 'nested.lib' SEC_A\n"
+            ".LIB 'self.lib' OUTER\n"
+            "I1 1 0 -1m\nX1 1 0 sub_a\n"
+            "I2 2 0 -2m\nX2 2 0 sub_outer\n"
+            ".op\n.end\n";
+        parser::ParseOptions popts{};
+        popts.base_dir = tmp_dir.string();
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck, popts).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(1)")], 1.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(2)")], 4.0, 1.0e-9));
+    }
+
+    /* 5. .IF(...)/.ELSEIF(...) without space, single '=' equality, ' $ ' inline comment, resistor resistance/TCE, .NOISE trailing pts, DC TRNOISE, LTRA flags, .ESAVE. */
+    {
+        const std::string deck_txt = R"(Syntax parity
+.param sel = 2
+V1 1 0 DC 5
+.if(sel = 1)
+R1 1 0 100
+.elseif(sel = 2) $ chosen branch
+R1 1 0 myres
+.else
+R1 1 0 10k
+.endif
+.model myres r(resistance=2k tc1=2m tc2=30u tce=700m)
+.model lline ltra r=0 g=0 l=1n c=1p len=1 noprint compactrel noinit
+Vtr 2 0 DC TRNOISE(1m 1u 1.0 0.1m)
+Rtr 2 0 1k
+.esave v(1)
+.noise v(1) V1 dec 2 1k 10k 1
+.dc temp 10 100 90
+.end
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        const auto* dc = std::get_if<parser::DcCommand>(&deck.analyses[1]);
+        REQUIRE(dc != nullptr && dc->kind == parser::DcSweepKind::Temp);
+        auto eval_r_at_temp = [&](double temp_c, double& out_r) {
+            parser::ParseOptions popts{};
+            popts.temp_override_c = temp_c;
+            parser::ParsedDeck td;
+            REQUIRE(parser::parse_spice_deck(deck_txt, td, popts).ok());
+            devices::CompiledPlan tplan;
+            REQUIRE(devices::compile_circuit(td.circuit, tplan).ok());
+            analysis::OpResult op{};
+            REQUIRE(analysis::run_op(tplan, {}, op).ok());
+            out_r = -5.0 / op.values[find_sig(tplan, "i(V1)")];
+        };
+        const double r10_exp = 2000.0 * std::pow(1.01, 0.7 * (10.0 - 27.0));
+        const double r100_exp = 2000.0 * std::pow(1.01, 0.7 * (100.0 - 27.0));
+        double r10 = 0.0, r100 = 0.0;
+        eval_r_at_temp(10.0, r10);
+        eval_r_at_temp(100.0, r100);
+        REQUIRE(near(r10, r10_exp, 1.0e-9));
+        REQUIRE(near(r100, r100_exp, 1.0e-9));
+    }
+
+    /* 6. .MEAS TRIG AT=..., WHEN v(2)=v(1), MAX_AT, and par('...') via live CLI. */
+    {
+        const fs::path meas_path = tmp_dir / "meas_ext.cir";
+        const fs::path meas_json = tmp_dir / "meas_ext.json";
+        write_file(meas_path,
+                   "* meas_ext\n"
+                   "V1 1 0 SIN(0 1 1k)\nR1 1 0 10k\n"
+                   "V2 2 0 SIN(0 1.2 0.9k)\nR2 2 0 10k\n"
+                   ".tran 10u 5m\n"
+                   ".meas tran tdiff TRIG AT=1m TARG v(2) VAL=0.0 RISE=2\n"
+                   ".meas tran tcross WHEN v(1)=v(2) CROSS=1 FROM=0.1m\n"
+                   ".meas tran tymax MAX_AT v(2) FROM=2m TO=3m\n"
+                   ".meas tran vprod FIND par('v(2)*v(1)') AT=2.3m\n"
+                   ".end\n");
+        REQUIRE(run_shell_cmd("\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + meas_path.string() +
+                              "\" --json \"" + meas_json.string() + "\"") == 0);
+        std::ifstream ifs(meas_json);
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        const std::string j = oss.str();
+        REQUIRE(j.find("\"tdiff\":") != std::string::npos);
+        REQUIRE(j.find("\"tcross\":") != std::string::npos);
+        REQUIRE(j.find("\"tymax\":") != std::string::npos);
+        REQUIRE(j.find("\"vprod\":") != std::string::npos);
+    }
+
+    /* 7. mosmem Level-1 SRAM cell OP convergence matching ngspice-45.2 within 1 mV. */
+    {
+        const std::string mosmem_txt = R"(mosmem OP
+.opt abstol=1u
+vdd 9 0 dc 5
+vs 7 0 dc 2
+vw 1 0 dc 0
+vwb 2 0 dc 2
+m1 3 1 0 0 mod w=250u l=5u
+m2 4 2 0 0 mod w=250u l=5u
+m3 9 9 3 0 mod w=5u l=5u
+m4 9 9 4 0 mod w=5u l=5u
+m5 5 7 3 0 mod w=50u l=5u
+m6 6 7 4 0 mod w=50u l=5u
+m7 5 6 0 0 mod w=250u l=5u
+m8 6 5 0 0 mod w=250u l=5u
+m9 9 9 5 0 mod w=5u l=5u
+m10 9 9 6 0 mod w=5u l=5u
+m11 8 4 0 0 mod w=250u l=5u
+m12 9 9 8 0 mod w=5u l=5u
+.model mod nmos(vto=0.5 phi=0.7 kp=1.0e-6 gamma=1.83 lambda=0.115 level=1)
+.op
+.end
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(mosmem_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::AnalysisCommonOptions copts{};
+        copts.newton_options.iabstol = 1.0e-6;
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, copts, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(3)")], 2.668619, 1.0e-3));
+        REQUIRE(near(op.values[find_sig(plan, "v(4)")], 0.177782, 1.0e-3));
+        REQUIRE(near(op.values[find_sig(plan, "v(5)")], 2.668511, 1.0e-3));
+        REQUIRE(near(op.values[find_sig(plan, "v(6)")], 0.135199, 1.0e-3));
+        REQUIRE(near(op.values[find_sig(plan, "v(8)")], 2.668914, 1.0e-3));
+    }
+
+    /* 8. Six new XSPICE analog code models (gain, summer, mult, divide, limit %vd, pwl) + FD Jacobian. */
+    {
+        const std::string xs_txt = R"(XSPICE 6 core analog blocks
+V1 a 0 DC 1.5
+V2 b 0 DC 2.0
+V3 c 0 DC 0.5
+a_gain a og gain1
+.model gain1 gain(in_offset=0.5 gain=-2.0 out_offset=1.0)
+a_sum [a b] os sum1
+.model sum1 summer(in_offset=[0.0 0.5] in_gain=[1.0 2.0] out_gain=0.5 out_offset=-0.25)
+a_mul [a b] om mul1
+.model mul1 mult(in_offset=[0.0 0.0] in_gain=[1.0 0.5] out_gain=2.0 out_offset=0.5)
+a_div b c od div1
+.model div1 divide(num_offset=0.0 num_gain=1.0 den_offset=0.0 den_gain=1.0 den_lower_limit=0.1 den_domain=1e-6 out_gain=1.0 out_offset=0.0)
+a_lim %vd(b c) ol lim1
+.model lim1 limit(out_lower_limit=-1.0 out_upper_limit=1.0 limit_range=0.01 gain=2.0)
+a_pwl a op pwl1
+.model pwl1 pwl(x_array=[-1.0 0.0 1.0 2.0] y_array=[0.0 0.0 1.0 4.0] input_domain=0.01)
+.op
+.end
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(xs_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(og)")], -3.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(os)")], 3.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(om)")], 3.5, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(od)")], 4.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(ol)")], 1.0, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(op)")], 2.5, 1.0e-9));
+        verify_plan_jacobian_fd(plan, op.values, 0.0, 1.0e-6);
+    }
+
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

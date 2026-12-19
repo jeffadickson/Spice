@@ -279,6 +279,9 @@ struct StbResult {
 struct PzOptions {
     core::NodeId out_p{0};
     core::NodeId out_n{0};
+    std::optional<core::NodeId> in_p;
+    std::optional<core::NodeId> in_n;
+    bool input_is_voltage{false};
     std::string input_source_id;
     double shift_rad_per_s{1.0}; /* Real shift sigma for nonsingular (G + sigma*C) */
     AnalysisCommonOptions common{};

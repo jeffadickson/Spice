@@ -83,11 +83,13 @@ Diagnostic evaluate_residual_and_jacobian(
     std::size_t newton_iter,
     bool enable_limiting,
     bool is_line_search_probe,
-    NewtonScratch& s) {
+    NewtonScratch& s,
+    double ptc_gdiag = 0.0,
+    std::span<const double> ptc_x_prev = {}) {
     SPICE_CONTRACT_PRE(x.size() == plan.unknown_count());
     SPICE_CONTRACT_PRE(s.res.size() == plan.unknown_count());
     SPICE_CONTRACT_PRE(s.jac.size() == plan.pattern.nnz());
-    SPICE_CONTRACT_PRE(gmin >= 0.0);
+    SPICE_CONTRACT_PRE(gmin >= 0.0 && ptc_gdiag >= 0.0);
 
     EvalContext ctx{problem.time_s, problem.temperature_k, problem.mode, x,
                     newton_iter, enable_limiting, is_line_search_probe,
@@ -113,21 +115,27 @@ Diagnostic evaluate_residual_and_jacobian(
             return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite Newton residual");
         }
     }
+    if (ptc_gdiag > 0.0 && ptc_x_prev.size() == dim && plan.node_unknown_count > 0) {
+        for (std::size_t i = 0; i < plan.node_unknown_count; ++i) {
+            s.res[i] += ptc_gdiag * (x[i] - ptc_x_prev[i]);
+        }
+    }
 
     if (!simd::linear_combine2(s.jac, problem.f_scale, s.g, problem.alpha, s.c)) {
         return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite Newton Jacobian");
     }
-    if (gmin > 0.0) {
+    const double total_gdiag = gmin + ptc_gdiag;
+    if (total_gdiag > 0.0) {
         for (std::size_t i = 0; i < plan.node_diag_slots.size(); ++i) {
             if (plan.node_diag_slots[i].has_value()) {
-                s.jac[plan.node_diag_slots[i]->value] += gmin;
+                s.jac[plan.node_diag_slots[i]->value] += total_gdiag;
             }
         }
     }
     return Diagnostic::success();
 }
 
-/* Single damped Newton stage at fixed (gmin, source_scale). */
+/* Single damped Newton stage at fixed (gmin, source_scale, optional PTC term). */
 Diagnostic run_newton_stage(
     const devices::CompiledPlan& plan,
     linalg::RealLinearSolver& linear_solver,
@@ -136,18 +144,23 @@ Diagnostic run_newton_stage(
     double gmin,
     std::vector<double>& x,
     NewtonScratch& s,
-    NewtonReport& report) {
+    NewtonReport& report,
+    std::size_t max_iters_override = 0u,
+    double ptc_gdiag = 0.0,
+    std::span<const double> ptc_x_prev = {},
+    std::size_t* out_stage_iters = nullptr) {
     const std::uint32_t dim = plan.unknown_count();
     SPICE_CONTRACT_PRE(x.size() == dim);
-    SPICE_CONTRACT_PRE(opts.max_iterations > 0);
+    const std::size_t max_iters = (max_iters_override > 0u) ? max_iters_override : opts.max_iterations;
+    SPICE_CONTRACT_PRE(max_iters > 0);
 
     bool state_valid = false;
     double cached_res_norm = std::numeric_limits<double>::infinity();
 
-    for (std::size_t iter = 0; iter < opts.max_iterations; ++iter) {
+    for (std::size_t iter = 0; iter < max_iters; ++iter) {
         if (!state_valid) {
             if (auto d = evaluate_residual_and_jacobian(
-                    plan, problem, gmin, x, iter, plan.has_osdi, false, s);
+                    plan, problem, gmin, x, iter, plan.has_osdi, false, s, ptc_gdiag, ptc_x_prev);
                 !d.ok()) {
                 return d;
             }
@@ -175,6 +188,7 @@ Diagnostic run_newton_stage(
 
         const double upd_norm = scaled_update_norm(plan, x, s.dx, opts);
         ++report.iterations;
+        if (out_stage_iters != nullptr) ++(*out_stage_iters);
 
         /* Cap maximum node-voltage step size to avoid exponential overflow, then backtrack if needed. */
         double step_scale = 1.0;
@@ -195,34 +209,38 @@ Diagnostic run_newton_stage(
              * Newton step directly and force another iteration before testing convergence. */
             simd::axpy(x, step_scale, s.dx);
             if (auto d = evaluate_residual_and_jacobian(
-                    plan, problem, gmin, x, iter + 1u, false, true, s);
+                    plan, problem, gmin, x, iter + 1u, false, true, s, ptc_gdiag, ptc_x_prev);
                 !d.ok()) {
                 return d;
             }
             post_res_norm = scaled_residual_norm(plan, s.res, x, opts);
         } else {
-            /* Backtracking line search on scaled residual norm.
-             * Try the full Newton step (lambda=1.0) first so high-voltage rails (e.g. 100V-600V
-             * power IGBTs/VDMOS) jump directly in O(1) iterations; when accepted, reuse the
-             * freshly computed residual & Jacobian directly on the next iteration (eliminating
-             * 2 redundant full device/Jacobian evaluations per Newton iteration). */
+            /* Backtracking line search using fixed-weight scaled_residual_norm evaluated at the
+             * current iterate x so KCL and branch rows stay commensurately scaled while
+             * preserving strict descent phi'(0+) = -phi(0) < 0 along dx.
+             * Try lambda = 1.0, 0.5, ..., 2^-13 first, falling back to step_scale if needed. */
             bool accepted = false;
-            double best_cand_norm = std::numeric_limits<double>::infinity();
+            double best_cand_merit = std::numeric_limits<double>::infinity();
             std::vector<double> best_cand;
 
             auto try_lambda = [&](double lam) -> bool {
                 std::copy(x.begin(), x.end(), s.x_cand.begin());
                 simd::axpy(s.x_cand, lam, s.dx);
                 if (auto d = evaluate_residual_and_jacobian(
-                        plan, problem, gmin, s.x_cand, iter + 1u, false, true, s);
+                        plan, problem, gmin, s.x_cand, iter + 1u, false, true, s, ptc_gdiag, ptc_x_prev);
                     d.ok()) {
                     const double cand_norm = scaled_residual_norm(plan, s.res, s.x_cand, opts);
-                    if (std::isfinite(cand_norm)) {
-                        if (cand_norm < best_cand_norm) {
-                            best_cand_norm = cand_norm;
+                    const double cand_merit = scaled_residual_norm(plan, s.res, x, opts);
+                    if (std::isfinite(cand_norm) && std::isfinite(cand_merit)) {
+                        if (cand_merit < best_cand_merit) {
+                            best_cand_merit = cand_merit;
                             best_cand = s.x_cand;
                         }
-                        if (cand_norm <= res_norm * (1.0 - 1.0e-4 * lam) || cand_norm <= 1.0) {
+                        const bool armijo_ok = (cand_merit <= res_norm * (1.0 - 1.0e-4 * lam));
+                        const bool exact_ok = (res_norm == 0.0 && cand_merit == 0.0);
+                        const bool noise_floor_ok = (lam == 1.0 && cand_merit <= 1.0e-6 && cand_norm <= 1.0e-6);
+                        const bool converged_ok = (cand_norm <= 1.0 && upd_norm <= 1.0);
+                        if (armijo_ok || exact_ok || noise_floor_ok || converged_ok) {
                             x.swap(s.x_cand);
                             used_full_step = (lam == 1.0);
                             post_res_norm = cand_norm;
@@ -250,7 +268,7 @@ Diagnostic run_newton_stage(
                 if (!best_cand.empty()) {
                     x = std::move(best_cand);
                     if (auto d = evaluate_residual_and_jacobian(
-                            plan, problem, gmin, x, iter + 1u, false, true, s);
+                            plan, problem, gmin, x, iter + 1u, false, true, s, ptc_gdiag, ptc_x_prev);
                         !d.ok()) {
                         return d;
                     }
@@ -318,20 +336,38 @@ Diagnostic solve_newton(
         }
     }
 
-    /* Stage 2: Staged Gmin stepping ending with mandatory physical gmin = 0 solve (ARCH-EQ-002). */
+    auto ramp_gmin_to_zero = [&](double start_gmin, std::vector<double>& xg, std::size_t max_stage_iters) -> bool {
+        double g = start_gmin;
+        double factor = 0.1;
+        if (!run_newton_stage(plan, linear_solver, problem, opts, g, xg, scratch, out_report, max_stage_iters).ok()) {
+            return false;
+        }
+        std::size_t gmin_iters = 0u;
+        for (int step = 0; step < 60 && g > 1.0e-12; ++step) {
+            if (gmin_iters > 900u) return false;
+            const double g_next = std::max(1.0e-12, g * factor);
+            std::vector<double> xc = xg;
+            if (run_newton_stage(plan, linear_solver, problem, opts, g_next, xc, scratch, out_report,
+                                 max_stage_iters, 0.0, {}, &gmin_iters).ok()) {
+                xg = std::move(xc);
+                g = g_next;
+                factor = std::max(0.1, factor * factor);
+            } else {
+                factor = std::sqrt(factor);
+                if (factor > 0.5625) return false;
+            }
+        }
+        /* Mandatory exact physical gmin = 0 solve (ARCH-EQ-002). */
+        return run_newton_stage(plan, linear_solver, problem, opts, 0.0, xg, scratch, out_report,
+                                std::max<std::size_t>(opts.max_iterations, 60u)).ok();
+    };
+
+    /* Stage 2: Adaptive Gmin stepping (1e-2 -> 1e-12 -> mandatory physical gmin = 0). */
     if (opts.enable_gmin_stepping) {
         out_report.used_gmin_continuation = true;
         std::vector<double> xg = in_out_x;
-        const double gmin_schedule[] = {1.0e-3, 1.0e-6, 1.0e-9, 1.0e-12, 0.0};
-        bool stage_ok = true;
-        for (double gmin : gmin_schedule) {
-            if (auto d = run_newton_stage(plan, linear_solver, problem, opts, gmin, xg, scratch, out_report);
-                !d.ok()) {
-                stage_ok = false;
-                break;
-            }
-        }
-        if (stage_ok) {
+        const std::size_t gmin_stage_cap = std::min<std::size_t>(opts.max_iterations, 50u);
+        if (ramp_gmin_to_zero(1.0e-2, xg, gmin_stage_cap)) {
             in_out_x = std::move(xg);
             out_report.converged = true;
             out_report.final_gmin_siemens = 0.0;
@@ -339,40 +375,43 @@ Diagnostic solve_newton(
         }
     }
 
-    /* Stage 3: Adaptive source stepping from 0 -> 1.0, ending at exact source_scale = 1.0, gmin = 0.
-     * Safe whenever alpha == 0.0 (both .OP and t=0 transient operating-point startup). */
+    /* Stage 3: Adaptive source stepping from 0 -> 1.0 with per-attempt iteration budget,
+     * ending at exact source_scale = 1.0, gmin = 0 (ARCH-EQ-002). */
     if (opts.enable_source_stepping && problem.alpha == 0.0) {
         out_report.used_source_continuation = true;
         SourceScaleGuard guard{plan};
-        const double assist_gmins[] = {0.0, 1.0e-9, 1.0e-6};
+        const double assist_gmins[] = {0.0, 1.0e-9, 1.0e-6, 1.0e-3};
+        const std::size_t src_stage_cap = std::min<std::size_t>(opts.max_iterations, 50u);
         for (double gmin_assist : assist_gmins) {
-            if (out_report.iterations > 1200u) break;
+            std::size_t attempt_iters = 0u;
             std::vector<double> xs(dim, 0.0);
             plan.set_source_scale(0.0);
-            if (!run_newton_stage(plan, linear_solver, problem, opts, gmin_assist, xs, scratch, out_report).ok()) {
+            if (!run_newton_stage(plan, linear_solver, problem, opts, gmin_assist, xs, scratch, out_report,
+                                  src_stage_cap, 0.0, {}, &attempt_iters).ok()) {
                 continue;
             }
             double sc = 0.0;
             double dsc = 0.1;
             bool ramp_ok = true;
-            for (int step = 0; step < 48 && sc < 1.0 - 1.0e-12; ++step) {
-                if (out_report.iterations > 1200u) {
+            for (int step = 0; step < 64 && sc < 1.0 - 1.0e-12; ++step) {
+                if (attempt_iters > 800u) {
                     ramp_ok = false;
                     break;
                 }
                 const double sc_next = std::min(1.0, sc + dsc);
                 plan.set_source_scale(sc_next);
                 std::vector<double> xc = xs;
-                const std::size_t it_before = out_report.iterations;
-                if (run_newton_stage(plan, linear_solver, problem, opts, gmin_assist, xc, scratch, out_report).ok()) {
+                const std::size_t it_before = attempt_iters;
+                if (run_newton_stage(plan, linear_solver, problem, opts, gmin_assist, xc, scratch, out_report,
+                                     src_stage_cap, 0.0, {}, &attempt_iters).ok()) {
                     xs = std::move(xc);
                     sc = sc_next;
-                    if (out_report.iterations - it_before <= 8u) {
+                    if (attempt_iters - it_before <= 8u) {
                         dsc = std::min(0.25, dsc * 1.5);
                     }
                 } else {
                     dsc *= 0.5;
-                    if (dsc < 1.0e-3) {
+                    if (dsc < 1.0e-4) {
                         ramp_ok = false;
                         break;
                     }
@@ -382,19 +421,93 @@ Diagnostic solve_newton(
 
             /* Mandatory physical final solve at exact source_scale = 1.0, gmin = 0.0 (ARCH-EQ-002). */
             plan.set_source_scale(1.0);
-            bool polish_ok = true;
-            if (gmin_assist > 0.0) {
-                const double tail_gmins[] = {1.0e-9, 1.0e-12, 0.0};
-                for (double tg : tail_gmins) {
-                    if (tg >= gmin_assist) continue;
-                    if (!run_newton_stage(plan, linear_solver, problem, opts, tg, xs, scratch, out_report).ok()) {
-                        polish_ok = false;
-                        break;
-                    }
-                }
-            }
+            bool polish_ok = (gmin_assist == 0.0)
+                                 ? true
+                                 : ramp_gmin_to_zero(gmin_assist, xs, src_stage_cap);
             if (polish_ok) {
                 in_out_x = std::move(xs);
+                out_report.converged = true;
+                out_report.final_gmin_siemens = 0.0;
+                return Diagnostic::success();
+            }
+        }
+    }
+
+    /* Stage 4: Pseudo-Transient Continuation (PTC) for tough DC/OP circuits (alpha == 0.0).
+     * Relaxes F(x) + (1/dt)*(Q(x)-Q(x_prev)) + (c_pseudo/dt)*(x-x_prev)_nodes = 0 to steady state,
+     * then requires an exact physical Newton solve at alpha=0, gmin=0, c_pseudo=0 (ARCH-EQ-002). */
+    if (opts.enable_source_stepping && problem.alpha == 0.0 && plan.node_unknown_count > 0) {
+        constexpr double kPseudoCap = 1.0e-6;
+        std::vector<double> x_ptc(dim, 0.0);
+        plan.seed_grounded_voltage_sources(x_ptc, 1.0, is_tran_mode, problem.time_s);
+        std::vector<double> q_prev(dim, 0.0);
+        std::vector<double> ptc_hist(dim, 0.0);
+
+        NewtonProblem prob_init = problem;
+        prob_init.alpha = 0.0;
+        prob_init.history = {};
+        if (evaluate_residual_and_jacobian(
+                plan, prob_init, 0.0, x_ptc, 0, plan.has_osdi, true, scratch).ok()) {
+            q_prev = scratch.q;
+            double dt = 1.0e-9;
+            std::size_t ptc_iters = 0u;
+            std::size_t ptc_failures = 0u;
+            for (int step = 0; step < 120 && ptc_iters < 1000u && ptc_failures < 20u; ++step) {
+                const double inv_dt = 1.0 / dt;
+                for (std::uint32_t i = 0; i < dim; ++i) {
+                    ptc_hist[i] = -inv_dt * q_prev[i];
+                }
+                NewtonProblem prob_ptc = problem;
+                prob_ptc.alpha = inv_dt;
+                prob_ptc.history = ptc_hist;
+
+                std::vector<double> x_next = x_ptc;
+                const std::size_t it_before = ptc_iters;
+                const bool step_ok = run_newton_stage(
+                    plan, linear_solver, prob_ptc, opts, 0.0, x_next, scratch, out_report,
+                    35u, kPseudoCap * inv_dt, x_ptc, &ptc_iters).ok();
+                if (!step_ok) {
+                    ++ptc_failures;
+                    dt *= 0.25;
+                    if (dt < 1.0e-14) break;
+                    continue;
+                }
+
+                std::vector<double> dx_step(dim, 0.0);
+                for (std::uint32_t i = 0; i < dim; ++i) dx_step[i] = x_next[i] - x_ptc[i];
+                const double change_norm = scaled_update_norm(plan, x_ptc, dx_step, opts);
+
+                x_ptc.swap(x_next);
+                if (!evaluate_residual_and_jacobian(
+                        plan, prob_init, 0.0, x_ptc, 0, plan.has_osdi, true, scratch).ok()) {
+                    break;
+                }
+                q_prev = scratch.q;
+
+                if (dt >= 1.0e3 || (dt >= 1.0e-3 && change_norm < 1.0e-3)) {
+                    break;
+                }
+                if (dt >= 1.0 && change_norm < 1.0e-2) {
+                    std::vector<double> x_try = x_ptc;
+                    if (run_newton_stage(plan, linear_solver, problem, opts, 0.0, x_try, scratch, out_report,
+                                         std::max<std::size_t>(opts.max_iterations, 60u)).ok()) {
+                        plan.rollback_all_trials();
+                        in_out_x = std::move(x_try);
+                        out_report.converged = true;
+                        out_report.final_gmin_siemens = 0.0;
+                        return Diagnostic::success();
+                    }
+                }
+                if (ptc_iters - it_before <= 10u) {
+                    dt = std::min(1.0e6, dt * 2.0);
+                }
+            }
+
+            plan.rollback_all_trials();
+            /* Mandatory exact physical solve at alpha = 0, gmin = 0, c_pseudo = 0 (ARCH-EQ-002). */
+            if (run_newton_stage(plan, linear_solver, problem, opts, 0.0, x_ptc, scratch, out_report,
+                                 std::max<std::size_t>(opts.max_iterations, 80u)).ok()) {
+                in_out_x = std::move(x_ptc);
                 out_report.converged = true;
                 out_report.final_gmin_siemens = 0.0;
                 return Diagnostic::success();

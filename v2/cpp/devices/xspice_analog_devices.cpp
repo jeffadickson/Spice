@@ -1787,6 +1787,434 @@ private:
     std::optional<SlotId> s_out_br_, s_br_out_, s_br_rp_, s_br_rn_;
 };
 
+/* 19. Gain (in -> out, or %vd(in_p in_n) -> out) */
+class GainDevice final : public Device {
+public:
+    GainDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : br_(br),
+          in_offset_(get_num(spec, "in_offset", 0.0)),
+          gain_(get_num(spec, "gain", 1.0)),
+          out_offset_(get_num(spec, "out_offset", 0.0)) {
+        const std::size_t g0 = (!spec.port_group_sizes.empty()) ? spec.port_group_sizes[0] : 1u;
+        if (g0 >= 2u && p.size() >= 3u) {
+            in_p_ = p[0];
+            in_n_ = p[1];
+            out_ = p[2];
+        } else {
+            in_p_ = p[0];
+            out_ = p[1];
+        }
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, in_p_);
+        add_coord(coords, br_, in_n_);
+        desc_.kind_id = "xspice.gain";
+        desc_.display_name = "XSPICE Gain";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_opt(pat, br_, in_p_, s_br_inp_) && bind_opt(pat, br_, in_n_, s_br_inn_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing gain slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vin = node_v(ctx.x, in_p_) - node_v(ctx.x, in_n_);
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        const double target = out_offset_ + gain_ * (vin + in_offset_);
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - target) ||
+            !stamp_df(t, s_br_out_, 1.0) ||
+            !stamp_df(t, s_br_inp_, -gain_) ||
+            !stamp_df(t, s_br_inn_, gain_)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "gain stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_p_, in_n_, out_;
+    UnknownId br_;
+    double in_offset_{0.0}, gain_{1.0}, out_offset_{0.0};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_inp_, s_br_inn_;
+};
+
+/* 20. Summer ([in_0 .. in_{N-1}], out) */
+class SummerDevice final : public Device {
+public:
+    SummerDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : out_(p.back()), br_(br),
+          out_gain_(get_num(spec, "out_gain", 1.0)),
+          out_offset_(get_num(spec, "out_offset", 0.0)) {
+        const std::size_t nin = p.size() - 1u;
+        ins_.assign(p.begin(), p.begin() + static_cast<std::ptrdiff_t>(nin));
+        in_gains_.assign(nin, 1.0);
+        in_offsets_.assign(nin, 0.0);
+        if (const auto* ga = get_arr(spec, "in_gain")) {
+            for (std::size_t k = 0; k < std::min(nin, ga->size()); ++k) in_gains_[k] = (*ga)[k];
+        } else if (const auto it = spec.num_params.find("in_gain"); it != spec.num_params.end()) {
+            std::fill(in_gains_.begin(), in_gains_.end(), it->second);
+        }
+        if (const auto* oa = get_arr(spec, "in_offset")) {
+            for (std::size_t k = 0; k < std::min(nin, oa->size()); ++k) in_offsets_[k] = (*oa)[k];
+        } else if (const auto it = spec.num_params.find("in_offset"); it != spec.num_params.end()) {
+            std::fill(in_offsets_.begin(), in_offsets_.end(), it->second);
+        }
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        for (const auto& u : ins_) add_coord(coords, br_, u);
+        s_br_in_.resize(nin);
+        desc_.kind_id = "xspice.summer";
+        desc_.display_name = "XSPICE Summer";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        if (!bind_opt(pat, out_, br_, s_out_br_) || !bind_opt(pat, br_, out_, s_br_out_)) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "missing summer slot");
+        }
+        for (std::size_t k = 0; k < ins_.size(); ++k) {
+            if (!bind_opt(pat, br_, ins_[k], s_br_in_[k])) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing summer input slot");
+            }
+        }
+        return Diagnostic::success();
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        double sum = 0.0;
+        for (std::size_t k = 0; k < ins_.size(); ++k) {
+            sum += in_gains_[k] * (node_v(ctx.x, ins_[k]) + in_offsets_[k]);
+        }
+        const double target = out_offset_ + out_gain_ * sum;
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - target) || !stamp_df(t, s_br_out_, 1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "summer stamp failed");
+        }
+        for (std::size_t k = 0; k < ins_.size(); ++k) {
+            if (!stamp_df(t, s_br_in_[k], -out_gain_ * in_gains_[k])) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "summer jacobian failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> ins_;
+    std::optional<UnknownId> out_;
+    UnknownId br_;
+    std::vector<double> in_gains_, in_offsets_;
+    double out_gain_{1.0}, out_offset_{0.0};
+    std::optional<SlotId> s_out_br_, s_br_out_;
+    std::vector<std::optional<SlotId>> s_br_in_;
+};
+
+/* 21. Mult ([in_0 .. in_{N-1}], out) */
+class MultDevice final : public Device {
+public:
+    MultDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : out_(p.back()), br_(br),
+          out_gain_(get_num(spec, "out_gain", 1.0)),
+          out_offset_(get_num(spec, "out_offset", 0.0)) {
+        const std::size_t nin = p.size() - 1u;
+        ins_.assign(p.begin(), p.begin() + static_cast<std::ptrdiff_t>(nin));
+        in_gains_.assign(nin, 1.0);
+        in_offsets_.assign(nin, 0.0);
+        if (const auto* ga = get_arr(spec, "in_gain")) {
+            for (std::size_t k = 0; k < std::min(nin, ga->size()); ++k) in_gains_[k] = (*ga)[k];
+        } else if (const auto it = spec.num_params.find("in_gain"); it != spec.num_params.end()) {
+            std::fill(in_gains_.begin(), in_gains_.end(), it->second);
+        }
+        if (const auto* oa = get_arr(spec, "in_offset")) {
+            for (std::size_t k = 0; k < std::min(nin, oa->size()); ++k) in_offsets_[k] = (*oa)[k];
+        } else if (const auto it = spec.num_params.find("in_offset"); it != spec.num_params.end()) {
+            std::fill(in_offsets_.begin(), in_offsets_.end(), it->second);
+        }
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        for (const auto& u : ins_) add_coord(coords, br_, u);
+        s_br_in_.resize(nin);
+        desc_.kind_id = "xspice.mult";
+        desc_.display_name = "XSPICE Multiplier";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        if (!bind_opt(pat, out_, br_, s_out_br_) || !bind_opt(pat, br_, out_, s_br_out_)) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "missing mult slot");
+        }
+        for (std::size_t k = 0; k < ins_.size(); ++k) {
+            if (!bind_opt(pat, br_, ins_[k], s_br_in_[k])) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing mult input slot");
+            }
+        }
+        return Diagnostic::success();
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const std::size_t nin = ins_.size();
+        std::vector<double> factors(nin, 1.0);
+        double prod = 1.0;
+        for (std::size_t k = 0; k < nin; ++k) {
+            factors[k] = in_gains_[k] * (node_v(ctx.x, ins_[k]) + in_offsets_[k]);
+            prod *= factors[k];
+        }
+        const double target = out_offset_ + out_gain_ * prod;
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - target) || !stamp_df(t, s_br_out_, 1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "mult stamp failed");
+        }
+        for (std::size_t k = 0; k < nin; ++k) {
+            double other = 1.0;
+            for (std::size_t j = 0; j < nin; ++j) {
+                if (j != k) other *= factors[j];
+            }
+            if (!stamp_df(t, s_br_in_[k], -out_gain_ * in_gains_[k] * other)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "mult jacobian failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> ins_;
+    std::optional<UnknownId> out_;
+    UnknownId br_;
+    std::vector<double> in_gains_, in_offsets_;
+    double out_gain_{1.0}, out_offset_{0.0};
+    std::optional<SlotId> s_out_br_, s_br_out_;
+    std::vector<std::optional<SlotId>> s_br_in_;
+};
+
+/* 22. Divide (num, den, out) with XSPICE smooth denominator lower-limit clamping */
+class DivideDevice final : public Device {
+public:
+    DivideDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : num_(p[0]), den_(p[1]), out_(p[2]), br_(br),
+          num_offset_(get_num(spec, "num_offset", 0.0)),
+          num_gain_(get_num(spec, "num_gain", 1.0)),
+          den_offset_(get_num(spec, "den_offset", 0.0)),
+          den_gain_(get_num(spec, "den_gain", 1.0)),
+          den_lower_limit_(std::max(1.0e-12, get_num(spec, "den_lower_limit", 1.0e-10))),
+          den_domain_(std::max(0.0, get_num(spec, "den_domain", 1.0e-10))),
+          fraction_(get_bool(spec, "fraction", false)),
+          out_gain_(get_num(spec, "out_gain", 1.0)),
+          out_offset_(get_num(spec, "out_offset", 0.0)) {
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, num_);
+        add_coord(coords, br_, den_);
+        desc_.kind_id = "xspice.divide";
+        desc_.display_name = "XSPICE Divider";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_opt(pat, br_, num_, s_br_num_) && bind_opt(pat, br_, den_, s_br_den_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing divide slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double nval = num_gain_ * (node_v(ctx.x, num_) + num_offset_);
+        const double draw = den_gain_ * (node_v(ctx.x, den_) + den_offset_);
+        const double d_lim = den_lower_limit_;
+        const double d_dom = fraction_ ? (den_domain_ * d_lim) : den_domain_;
+        /* Smooth sign-preserving clamp: |d| >= d_lim with C^1 quadratic transition over d_dom. */
+        const double sgn = (draw >= 0.0) ? 1.0 : -1.0;
+        const double ad = std::abs(draw);
+        double a_eff = d_lim;
+        double da_dad = 0.0;
+        double d_eff = sgn * d_lim;
+        double ddeff_ddraw = 0.0;
+        if (d_dom <= 0.0) {
+            if (ad >= d_lim) {
+                d_eff = draw;
+                ddeff_ddraw = 1.0;
+            } else {
+                d_eff = sgn * d_lim;
+                ddeff_ddraw = 0.0;
+            }
+        } else {
+            double unused_dc = 0.0;
+            smooth_lower_corner(ad, d_lim, d_dom, a_eff, da_dad, unused_dc);
+            d_eff = sgn * a_eff;
+            ddeff_ddraw = da_dad;
+        }
+        const double target = out_offset_ + out_gain_ * (nval / d_eff);
+        const double dy_dnum = out_gain_ * num_gain_ / d_eff;
+        const double dy_dden = -out_gain_ * nval * (den_gain_ * ddeff_ddraw) / (d_eff * d_eff);
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - target) || !stamp_df(t, s_br_out_, 1.0) ||
+            !stamp_df(t, s_br_num_, -dy_dnum) || !stamp_df(t, s_br_den_, -dy_dden)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "divide stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> num_, den_, out_;
+    UnknownId br_;
+    double num_offset_{0.0}, num_gain_{1.0};
+    double den_offset_{0.0}, den_gain_{1.0}, den_lower_limit_{1.0e-10}, den_domain_{1.0e-10};
+    bool fraction_{false};
+    double out_gain_{1.0}, out_offset_{0.0};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_num_, s_br_den_;
+};
+
+/* 23. Limit (in or %vd(in_p in_n), out) with C^1 smooth upper/lower saturation */
+class LimitDevice final : public Device {
+public:
+    LimitDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : br_(br),
+          in_offset_(get_num(spec, "in_offset", 0.0)),
+          gain_(get_num(spec, "gain", 1.0)),
+          out_lo_(get_num(spec, "out_lower_limit", 0.0)),
+          out_hi_(get_num(spec, "out_upper_limit", 1.0)),
+          limit_range_(std::max(0.0, get_num(spec, "limit_range", 1.0e-6))),
+          fraction_(get_bool(spec, "fraction", false)) {
+        const std::size_t g0 = (!spec.port_group_sizes.empty()) ? spec.port_group_sizes[0] : 1u;
+        if (g0 >= 2u && p.size() >= 3u) {
+            in_p_ = p[0];
+            in_n_ = p[1];
+            out_ = p[2];
+        } else {
+            in_p_ = p[0];
+            out_ = p[1];
+        }
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, in_p_);
+        add_coord(coords, br_, in_n_);
+        desc_.kind_id = "xspice.limit";
+        desc_.display_name = "XSPICE Limiter";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_opt(pat, br_, in_p_, s_br_inp_) && bind_opt(pat, br_, in_n_, s_br_inn_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing limit slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vin = node_v(ctx.x, in_p_) - node_v(ctx.x, in_n_);
+        const double u = gain_ * (vin + in_offset_);
+        const double span = std::max(0.0, out_hi_ - out_lo_);
+        const double d = fraction_ ? (limit_range_ * span) : limit_range_;
+        const double d_eff = (span > 0.0) ? std::min(d, 0.5 * span) : 0.0;
+        double y1 = u, dy1 = 1.0, dc1 = 0.0;
+        smooth_lower_corner(u, out_lo_, d_eff, y1, dy1, dc1);
+        double y2 = y1, dy2 = 1.0, dc2 = 0.0;
+        smooth_upper_corner(y1, out_hi_, d_eff, y2, dy2, dc2);
+        const double dy_dvin = gain_ * dy2 * dy1;
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - y2) || !stamp_df(t, s_br_out_, 1.0) ||
+            !stamp_df(t, s_br_inp_, -dy_dvin) || !stamp_df(t, s_br_inn_, dy_dvin)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "limit stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_p_, in_n_, out_;
+    UnknownId br_;
+    double in_offset_{0.0}, gain_{1.0}, out_lo_{0.0}, out_hi_{1.0}, limit_range_{1.0e-6};
+    bool fraction_{false};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_inp_, s_br_inn_;
+};
+
+/* 24. Pwl (in, out) smooth piecewise-linear transfer reusing smooth_relu corners */
+class PwlDevice final : public Device {
+public:
+    PwlDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : in_(p[0]), out_(p[1]), br_(br),
+          domain_(std::max(0.0, get_num(spec, "input_domain", 0.0))),
+          fraction_(get_bool(spec, "fraction", false)) {
+        if (const auto* xa = get_arr(spec, "x_array")) x_ = *xa;
+        if (const auto* ya = get_arr(spec, "y_array")) y_ = *ya;
+        const std::size_t n = std::min(x_.size(), y_.size());
+        slopes_.assign((n > 1u) ? (n - 1u) : 0u, 0.0);
+        for (std::size_t k = 0; k + 1u < n; ++k) {
+            const double dx = x_[k + 1u] - x_[k];
+            slopes_[k] = (std::abs(dx) > 0.0) ? ((y_[k + 1u] - y_[k]) / dx) : 0.0;
+        }
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, in_);
+        desc_.kind_id = "xspice.pwl";
+        desc_.display_name = "XSPICE PWL";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_opt(pat, br_, in_, s_br_in_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing pwl slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double xv = node_v(ctx.x, in_);
+        const std::size_t n = std::min(x_.size(), y_.size());
+        double val = 0.0;
+        double slope = 0.0;
+        if (n == 1u) {
+            val = y_[0];
+        } else if (n >= 2u) {
+            auto knot_d = [&](std::size_t k) noexcept -> double {
+                if (!fraction_) return domain_;
+                const double dl = (k > 0u) ? (x_[k] - x_[k - 1u]) : (x_[1] - x_[0]);
+                const double dr = (k + 1u < n) ? (x_[k + 1u] - x_[k]) : (x_[n - 1u] - x_[n - 2u]);
+                return domain_ * std::min(dl, dr);
+            };
+            auto d_smooth_relu = [](double u, double d) noexcept -> double {
+                if (d <= 0.0) return (u > 0.0) ? 1.0 : 0.0;
+                if (u <= -d) return 0.0;
+                if (u >= d) return 1.0;
+                return (u + d) / (2.0 * d);
+            };
+            val = y_.front() + slopes_.front() * (xv - x_.front());
+            slope = slopes_.front();
+            for (std::size_t k = 1u; k + 1u < n; ++k) {
+                const double ds = slopes_[k] - slopes_[k - 1u];
+                const double kd = knot_d(k);
+                val += ds * smooth_relu(xv - x_[k], kd);
+                slope += ds * d_smooth_relu(xv - x_[k], kd);
+            }
+        }
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - val) || !stamp_df(t, s_br_out_, 1.0) ||
+            !stamp_df(t, s_br_in_, -slope)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "pwl stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, out_;
+    UnknownId br_;
+    std::vector<double> x_, y_, slopes_;
+    double domain_{0.0};
+    bool fraction_{false};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_in_;
+};
+
 }  // namespace
 
 std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexcept {
@@ -1801,6 +2229,12 @@ std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexc
         case XspiceAnalogKind::Delay:
         case XspiceAnalogKind::Xfer:
         case XspiceAnalogKind::Dac:
+        case XspiceAnalogKind::Gain:
+        case XspiceAnalogKind::Summer:
+        case XspiceAnalogKind::Mult:
+        case XspiceAnalogKind::Divide:
+        case XspiceAnalogKind::Limit:
+        case XspiceAnalogKind::Pwl:
             return 1u;
         case XspiceAnalogKind::Tline:
             return 2u;
@@ -1873,6 +2307,18 @@ std::unique_ptr<dae::Device> create_xspice_analog_device(
             return std::make_unique<AdcDevice>(port_unks, branch_unks, spec, out_coords);
         case XspiceAnalogKind::Dac:
             return std::make_unique<DacDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Gain:
+            return std::make_unique<GainDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Summer:
+            return std::make_unique<SummerDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Mult:
+            return std::make_unique<MultDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Divide:
+            return std::make_unique<DivideDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Limit:
+            return std::make_unique<LimitDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Pwl:
+            return std::make_unique<PwlDevice>(port_unks, branch_unks[0], spec, out_coords);
     }
     return nullptr;
 }

@@ -917,6 +917,9 @@ int main(int argc, char** argv) {
             spice::analysis::PzOptions opts{};
             opts.out_p = pz->out_p;
             opts.out_n = pz->out_n;
+            opts.in_p = pz->in_p;
+            opts.in_n = pz->in_n;
+            opts.input_is_voltage = pz->input_is_voltage;
             opts.input_source_id = find_pz_input_source(deck.circuit, pz->in_p, pz->in_n);
             opts.common = common;
             spice::analysis::PzResult res;
@@ -1705,22 +1708,28 @@ int main(int argc, char** argv) {
                 }
             } else if (m.func == "trig_targ") {
                 std::vector<double> xs1, ys1, xs2, ys2;
-                if (m.target_val.has_value() && m.targ_val.has_value() &&
-                    extract_series(m.domain, m.signal, xs1, ys1) &&
-                    extract_series(m.domain, m.targ_signal, xs2, ys2)) {
-                    const auto t1 = find_crossing(
-                        xs1, ys1, *m.target_val, m.edge_mode, m.edge_occurrence, merge_min_x(m.from_x, m.td_x), m.to_x);
+                if (m.targ_val.has_value() && extract_series(m.domain, m.targ_signal, xs2, ys2)) {
+                    std::optional<double> t1 = m.trig_at_x;
+                    if (!t1.has_value() && m.target_val.has_value() && extract_series(m.domain, m.signal, xs1, ys1)) {
+                        t1 = find_crossing(
+                            xs1, ys1, *m.target_val, m.edge_mode, m.edge_occurrence,
+                            merge_min_x(m.from_x, m.td_x), m.to_x);
+                    }
                     const auto t2 = find_crossing(
                         xs2, ys2, *m.targ_val, m.targ_edge_mode, m.targ_edge_occurrence,
                         merge_min_x(m.from_x, m.targ_td_x), m.to_x);
                     if (t1.has_value() && t2.has_value()) val = *t2 - *t1;
                 }
-            } else if ((m.func == "find_when" || m.func == "deriv_when") && m.target_val.has_value()) {
+            } else if ((m.func == "find_when" || m.func == "deriv_when") && (m.target_val.has_value() || m.when_has_rhs_expr)) {
                 std::vector<double> c_xs, c_ys, t_xs, t_ys;
-                if (extract_series(m.domain, m.when_signal, c_xs, c_ys) &&
+                const std::string cond_expr = m.when_has_rhs_expr
+                                                  ? ("(" + m.when_signal + ")-(" + m.targ_signal + ")")
+                                                  : m.when_signal;
+                const double target = m.when_has_rhs_expr ? 0.0 : *m.target_val;
+                if (extract_series(m.domain, cond_expr, c_xs, c_ys) &&
                     extract_series(m.domain, m.signal, t_xs, t_ys)) {
                     const auto x_cross = find_crossing(
-                        c_xs, c_ys, *m.target_val, m.edge_mode, m.edge_occurrence, merge_min_x(m.from_x, m.td_x), m.to_x);
+                        c_xs, c_ys, target, m.edge_mode, m.edge_occurrence, merge_min_x(m.from_x, m.td_x), m.to_x);
                     if (x_cross.has_value()) {
                         val = interp_or_deriv(t_xs, t_ys, *x_cross, m.func == "deriv_when");
                     }
@@ -1730,10 +1739,14 @@ int main(int argc, char** argv) {
                 if (eval_real_expr_at(m.signal, last_op->values, 0.0, op_v)) val = op_v;
             } else if (m.domain != "fft") {
                 std::vector<double> raw_xs, raw_ys;
-                if (extract_series(m.domain, m.signal, raw_xs, raw_ys)) {
-                    if (m.func == "when" && m.target_val.has_value()) {
+                const std::string eval_sig = (m.func == "when" && m.when_has_rhs_expr)
+                                                 ? ("(" + m.signal + ")-(" + m.targ_signal + ")")
+                                                 : m.signal;
+                if (extract_series(m.domain, eval_sig, raw_xs, raw_ys)) {
+                    if (m.func == "when" && (m.target_val.has_value() || m.when_has_rhs_expr)) {
+                        const double target = m.when_has_rhs_expr ? 0.0 : *m.target_val;
                         val = find_crossing(
-                            raw_xs, raw_ys, *m.target_val, m.edge_mode, m.edge_occurrence,
+                            raw_xs, raw_ys, target, m.edge_mode, m.edge_occurrence,
                             merge_min_x(m.from_x, m.td_x), m.to_x);
                     } else if ((m.func == "find" || m.func == "deriv") && m.at_x.has_value()) {
                         val = interp_or_deriv(raw_xs, raw_ys, *m.at_x, m.func == "deriv");
@@ -1799,8 +1812,14 @@ int main(int argc, char** argv) {
                         if (!ys.empty()) {
                             if (m.func == "max") {
                                 val = *std::max_element(ys.begin(), ys.end());
+                            } else if (m.func == "max_at") {
+                                const auto it = std::max_element(ys.begin(), ys.end());
+                                val = xs[static_cast<std::size_t>(it - ys.begin())];
                             } else if (m.func == "min") {
                                 val = *std::min_element(ys.begin(), ys.end());
+                            } else if (m.func == "min_at") {
+                                const auto it = std::min_element(ys.begin(), ys.end());
+                                val = xs[static_cast<std::size_t>(it - ys.begin())];
                             } else if (m.func == "pp") {
                                 const auto [mn, mx] = std::minmax_element(ys.begin(), ys.end());
                                 val = *mx - *mn;

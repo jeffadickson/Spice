@@ -16,9 +16,17 @@ using core::Diagnostic;
 using core::StatusCode;
 using core::UnknownId;
 
-constexpr std::size_t kMaxExprDepth = 64u;
-constexpr std::size_t kMaxInstructions = 4096u;
+constexpr std::size_t kMaxExprDepth = 128u;
+constexpr std::size_t kMaxInstructions = 8192u;
 constexpr std::size_t kMaxTablePoints = 1024u;
+
+double round_half_to_even(double x) noexcept {
+    const double f = std::floor(x);
+    const double frac = x - f;
+    if (frac < 0.5) return f;
+    if (frac > 0.5) return f + 1.0;
+    return (std::fmod(f, 2.0) == 0.0) ? f : (f + 1.0);
+}
 
 std::string to_lower_ascii(std::string_view sv) {
     std::string out(sv.size(), '\0');
@@ -89,7 +97,7 @@ public:
         const CompiledExpr::ResolveBranchFn& resolve_branch,
         std::vector<CompiledExpr::Instruction>& code,
         std::vector<UnknownId>& refs,
-        std::vector<std::vector<std::pair<double, double>>>& tables)
+        std::vector<CompiledExpr::TableData>& tables)
         : src_(src),
           resolve_node_(resolve_node),
           resolve_branch_(resolve_branch),
@@ -145,7 +153,7 @@ private:
         if (depth > kMaxExprDepth) {
             return Diagnostic::error(StatusCode::ResourceExhausted, "expression nesting too deep");
         }
-        if (auto d = parse_or(depth + 1); !d.ok()) return d;
+        if (auto d = parse_or(depth); !d.ok()) return d;
         skip_ws();
         if (peek() == '?') {
             ++pos_;
@@ -162,12 +170,12 @@ private:
     }
 
     Diagnostic parse_or(std::size_t depth) {
-        if (auto d = parse_and(depth + 1); !d.ok()) return d;
+        if (auto d = parse_and(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
             if (peek() == '|' && peek(1) == '|') {
                 pos_ += 2u;
-                if (auto d = parse_and(depth + 1); !d.ok()) return d;
+                if (auto d = parse_and(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Or, 0, 0.0}); !d.ok()) return d;
             } else {
                 break;
@@ -177,12 +185,12 @@ private:
     }
 
     Diagnostic parse_and(std::size_t depth) {
-        if (auto d = parse_equality(depth + 1); !d.ok()) return d;
+        if (auto d = parse_equality(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
             if (peek() == '&' && peek(1) == '&') {
                 pos_ += 2u;
-                if (auto d = parse_equality(depth + 1); !d.ok()) return d;
+                if (auto d = parse_equality(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::And, 0, 0.0}); !d.ok()) return d;
             } else {
                 break;
@@ -192,16 +200,16 @@ private:
     }
 
     Diagnostic parse_equality(std::size_t depth) {
-        if (auto d = parse_relational(depth + 1); !d.ok()) return d;
+        if (auto d = parse_relational(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
             if (peek() == '=' && peek(1) == '=') {
                 pos_ += 2u;
-                if (auto d = parse_relational(depth + 1); !d.ok()) return d;
+                if (auto d = parse_relational(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Eq, 0, 0.0}); !d.ok()) return d;
             } else if (peek() == '!' && peek(1) == '=') {
                 pos_ += 2u;
-                if (auto d = parse_relational(depth + 1); !d.ok()) return d;
+                if (auto d = parse_relational(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Ne, 0, 0.0}); !d.ok()) return d;
             } else {
                 break;
@@ -211,24 +219,24 @@ private:
     }
 
     Diagnostic parse_relational(std::size_t depth) {
-        if (auto d = parse_add_sub(depth + 1); !d.ok()) return d;
+        if (auto d = parse_add_sub(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
             if (peek() == '<' && peek(1) == '=') {
                 pos_ += 2u;
-                if (auto d = parse_add_sub(depth + 1); !d.ok()) return d;
+                if (auto d = parse_add_sub(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Le, 0, 0.0}); !d.ok()) return d;
             } else if (peek() == '>' && peek(1) == '=') {
                 pos_ += 2u;
-                if (auto d = parse_add_sub(depth + 1); !d.ok()) return d;
+                if (auto d = parse_add_sub(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Ge, 0, 0.0}); !d.ok()) return d;
             } else if (peek() == '<') {
                 ++pos_;
-                if (auto d = parse_add_sub(depth + 1); !d.ok()) return d;
+                if (auto d = parse_add_sub(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Lt, 0, 0.0}); !d.ok()) return d;
             } else if (peek() == '>') {
                 ++pos_;
-                if (auto d = parse_add_sub(depth + 1); !d.ok()) return d;
+                if (auto d = parse_add_sub(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Gt, 0, 0.0}); !d.ok()) return d;
             } else {
                 break;
@@ -238,16 +246,13 @@ private:
     }
 
     Diagnostic parse_add_sub(std::size_t depth) {
-        if (depth > kMaxExprDepth) {
-            return Diagnostic::error(StatusCode::ResourceExhausted, "expression nesting too deep");
-        }
-        if (auto d = parse_mul_div(depth + 1); !d.ok()) return d;
+        if (auto d = parse_mul_div(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
             const char ch = peek();
             if (ch == '+' || ch == '-') {
                 ++pos_;
-                if (auto d = parse_mul_div(depth + 1); !d.ok()) return d;
+                if (auto d = parse_mul_div(depth); !d.ok()) return d;
                 if (auto d = emit({ch == '+' ? CompiledExpr::Op::Add : CompiledExpr::Op::Sub, 0, 0.0});
                     !d.ok()) {
                     return d;
@@ -260,13 +265,13 @@ private:
     }
 
     Diagnostic parse_mul_div(std::size_t depth) {
-        if (auto d = parse_unary(depth + 1); !d.ok()) return d;
+        if (auto d = parse_unary(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
             const char ch = peek();
             if ((ch == '*' && peek(1) != '*') || ch == '/') {
                 ++pos_;
-                if (auto d = parse_unary(depth + 1); !d.ok()) return d;
+                if (auto d = parse_unary(depth); !d.ok()) return d;
                 if (auto d = emit({ch == '*' ? CompiledExpr::Op::Mul : CompiledExpr::Op::Div, 0, 0.0});
                     !d.ok()) {
                     return d;
@@ -297,11 +302,11 @@ private:
             if (auto d = parse_unary(depth + 1); !d.ok()) return d;
             return emit({CompiledExpr::Op::Not, 0, 0.0});
         }
-        return parse_power(depth + 1);
+        return parse_power(depth);
     }
 
     Diagnostic parse_power(std::size_t depth) {
-        if (auto d = parse_primary(depth + 1); !d.ok()) return d;
+        if (auto d = parse_primary(depth); !d.ok()) return d;
         skip_ws();
         if (peek() == '^') {
             ++pos_;
@@ -366,9 +371,6 @@ private:
     }
 
     Diagnostic parse_primary(std::size_t depth) {
-        if (depth > kMaxExprDepth) {
-            return Diagnostic::error(StatusCode::ResourceExhausted, "expression nesting too deep");
-        }
         skip_ws();
         if (eof()) {
             return Diagnostic::error(StatusCode::InvalidArgument, "unexpected end of expression");
@@ -395,8 +397,8 @@ private:
         return Diagnostic::error(StatusCode::InvalidArgument, "unexpected character in expression");
     }
 
-    Diagnostic parse_table_call(std::size_t depth) {
-        /* TABLE(x_expr, x0, y0, x1, y1, ...) */
+    Diagnostic parse_table_call(std::size_t depth, bool extrapolate) {
+        /* TABLE(x_expr, x0, y0, x1, y1, ...) or PWL(x_expr, x0, y0, x1, y1, ...) */
         if (auto d = parse_ternary(depth + 1); !d.ok()) return d;
         std::vector<std::pair<double, double>> pts;
         while (true) {
@@ -437,15 +439,15 @@ private:
             pts.emplace_back(xk, yk);
         }
         if (pts.empty()) {
-            return Diagnostic::error(StatusCode::InvalidArgument, "TABLE requires at least one (x, y) point");
+            return Diagnostic::error(StatusCode::InvalidArgument, "TABLE/PWL requires at least one (x, y) point");
         }
         for (std::size_t i = 1; i < pts.size(); ++i) {
             if (pts[i].first < pts[i - 1].first) {
-                return Diagnostic::error(StatusCode::InvalidArgument, "TABLE x-coordinates must be non-decreasing");
+                return Diagnostic::error(StatusCode::InvalidArgument, "TABLE/PWL x-coordinates must be non-decreasing");
             }
         }
         const auto tidx = static_cast<std::uint32_t>(tables_.size());
-        tables_.push_back(std::move(pts));
+        tables_.push_back(CompiledExpr::TableData{std::move(pts), extrapolate});
         return emit({CompiledExpr::Op::Table, tidx, 0.0});
     }
 
@@ -525,7 +527,10 @@ private:
         }
 
         if (lower == "table") {
-            return parse_table_call(depth);
+            return parse_table_call(depth, false);
+        }
+        if (lower == "pwl") {
+            return parse_table_call(depth, true);
         }
 
         /* Unary math functions */
@@ -554,7 +559,7 @@ private:
             ++pos_;
             return emit({op, 0, 0.0});
         };
-        /* Ternary functions: if(c, a, b), limit(x, lo, hi) */
+        /* Ternary functions: if(c, a, b), ternary_fcn(c, a, b), limit(x, lo, hi) */
         auto parse_ternary_fn = [&](CompiledExpr::Op op) -> Diagnostic {
             if (auto d = parse_ternary(depth + 1); !d.ok()) return d;
             skip_ws();
@@ -582,7 +587,7 @@ private:
         if (lower == "tan") return parse_unary_fn(CompiledExpr::Op::Tan);
         if (lower == "asin") return parse_unary_fn(CompiledExpr::Op::Asin);
         if (lower == "acos") return parse_unary_fn(CompiledExpr::Op::Acos);
-        if (lower == "atan") return parse_unary_fn(CompiledExpr::Op::Atan);
+        if (lower == "atan" || lower == "arctan") return parse_unary_fn(CompiledExpr::Op::Atan);
         if (lower == "sinh") return parse_unary_fn(CompiledExpr::Op::Sinh);
         if (lower == "cosh") return parse_unary_fn(CompiledExpr::Op::Cosh);
         if (lower == "tanh") return parse_unary_fn(CompiledExpr::Op::Tanh);
@@ -594,13 +599,23 @@ private:
         if (lower == "log10") return parse_unary_fn(CompiledExpr::Op::Log10);
         if (lower == "db") return parse_unary_fn(CompiledExpr::Op::Db);
         if (lower == "sqrt") return parse_unary_fn(CompiledExpr::Op::Sqrt);
+        if (lower == "sqr") return parse_unary_fn(CompiledExpr::Op::Sqr);
         if (lower == "abs") return parse_unary_fn(CompiledExpr::Op::Abs);
         if (lower == "sgn") return parse_unary_fn(CompiledExpr::Op::Sgn);
         if (lower == "u" || lower == "stp" || lower == "step") return parse_unary_fn(CompiledExpr::Op::Step);
+        if (lower == "u2") return parse_unary_fn(CompiledExpr::Op::U2);
         if (lower == "uramp") return parse_unary_fn(CompiledExpr::Op::Uramp);
+        if (lower == "eq0") return parse_unary_fn(CompiledExpr::Op::Eq0);
+        if (lower == "ne0") return parse_unary_fn(CompiledExpr::Op::Ne0);
+        if (lower == "gt0") return parse_unary_fn(CompiledExpr::Op::Gt0);
+        if (lower == "ge0") return parse_unary_fn(CompiledExpr::Op::Ge0);
+        if (lower == "lt0") return parse_unary_fn(CompiledExpr::Op::Lt0);
+        if (lower == "le0") return parse_unary_fn(CompiledExpr::Op::Le0);
         if (lower == "floor") return parse_unary_fn(CompiledExpr::Op::Floor);
         if (lower == "ceil") return parse_unary_fn(CompiledExpr::Op::Ceil);
-        if (lower == "round" || lower == "nint" || lower == "int") return parse_unary_fn(CompiledExpr::Op::Round);
+        if (lower == "int") return parse_unary_fn(CompiledExpr::Op::Trunc);
+        if (lower == "nint") return parse_unary_fn(CompiledExpr::Op::Nint);
+        if (lower == "round") return parse_unary_fn(CompiledExpr::Op::Round);
         if (lower == "pow") return parse_binary_fn(CompiledExpr::Op::Pow);
         if (lower == "pwr") return parse_binary_fn(CompiledExpr::Op::Pwr);
         if (lower == "pwrs") return parse_binary_fn(CompiledExpr::Op::Pwrs);
@@ -608,7 +623,7 @@ private:
         if (lower == "hypot") return parse_binary_fn(CompiledExpr::Op::Hypot);
         if (lower == "min") return parse_binary_fn(CompiledExpr::Op::Min);
         if (lower == "max") return parse_binary_fn(CompiledExpr::Op::Max);
-        if (lower == "if") return parse_ternary_fn(CompiledExpr::Op::Select);
+        if (lower == "if" || lower == "ternary_fcn") return parse_ternary_fn(CompiledExpr::Op::Select);
         if (lower == "limit" || lower == "clamp") return parse_ternary_fn(CompiledExpr::Op::Limit);
 
         return Diagnostic::error(StatusCode::InvalidArgument, "unsupported function: " + raw);
@@ -620,7 +635,7 @@ private:
     const CompiledExpr::ResolveBranchFn& resolve_branch_;
     std::vector<CompiledExpr::Instruction>& code_;
     std::vector<UnknownId>& refs_;
-    std::vector<std::vector<std::pair<double, double>>>& tables_;
+    std::vector<CompiledExpr::TableData>& tables_;
 };
 
 }  // namespace
@@ -827,7 +842,7 @@ Diagnostic CompiledExpr::evaluate(
                 Jet tval = std::move(stack.back());
                 stack.pop_back();
                 auto& cond = stack.back();
-                cond = (cond.val > 0.5) ? std::move(tval) : std::move(fval);
+                cond = (cond.val != 0.0) ? std::move(tval) : std::move(fval);
                 break;
             }
             case Op::Sin: {
@@ -1014,7 +1029,7 @@ Diagnostic CompiledExpr::evaluate(
             }
             case Op::Step: {
                 auto& a = stack.back();
-                a.val = (a.val > 0.0) ? 1.0 : 0.0;
+                a.val = (a.val > 0.0) ? 1.0 : ((a.val < 0.0) ? 0.0 : 0.5);
                 std::fill(a.d.begin(), a.d.end(), 0.0);
                 break;
             }
@@ -1026,6 +1041,60 @@ Diagnostic CompiledExpr::evaluate(
                 }
                 break;
             }
+            case Op::Sqr: {
+                auto& a = stack.back();
+                const double slope = 2.0 * a.val;
+                a.val *= a.val;
+                for (double& dk : a.d) dk *= slope;
+                break;
+            }
+            case Op::U2: {
+                auto& a = stack.back();
+                if (a.val <= 0.0) {
+                    a.val = 0.0;
+                    std::fill(a.d.begin(), a.d.end(), 0.0);
+                } else if (a.val >= 1.0) {
+                    a.val = 1.0;
+                    std::fill(a.d.begin(), a.d.end(), 0.0);
+                }
+                break;
+            }
+            case Op::Eq0: {
+                auto& a = stack.back();
+                a.val = (a.val == 0.0) ? 1.0 : 0.0;
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
+            case Op::Ne0: {
+                auto& a = stack.back();
+                a.val = (a.val != 0.0) ? 1.0 : 0.0;
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
+            case Op::Gt0: {
+                auto& a = stack.back();
+                a.val = (a.val > 0.0) ? 1.0 : 0.0;
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
+            case Op::Ge0: {
+                auto& a = stack.back();
+                a.val = (a.val >= 0.0) ? 1.0 : 0.0;
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
+            case Op::Lt0: {
+                auto& a = stack.back();
+                a.val = (a.val < 0.0) ? 1.0 : 0.0;
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
+            case Op::Le0: {
+                auto& a = stack.back();
+                a.val = (a.val <= 0.0) ? 1.0 : 0.0;
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
             case Op::Floor: {
                 auto& a = stack.back();
                 a.val = std::floor(a.val);
@@ -1035,6 +1104,18 @@ Diagnostic CompiledExpr::evaluate(
             case Op::Ceil: {
                 auto& a = stack.back();
                 a.val = std::ceil(a.val);
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
+            case Op::Trunc: {
+                auto& a = stack.back();
+                a.val = std::trunc(a.val);
+                std::fill(a.d.begin(), a.d.end(), 0.0);
+                break;
+            }
+            case Op::Nint: {
+                auto& a = stack.back();
+                a.val = round_half_to_even(a.val);
                 std::fill(a.d.begin(), a.d.end(), 0.0);
                 break;
             }
@@ -1093,13 +1174,33 @@ Diagnostic CompiledExpr::evaluate(
             }
             case Op::Table: {
                 auto& xv = stack.back();
-                const auto& pts = tables_[ins.operand];
+                const auto& tdata = tables_[ins.operand];
+                const auto& pts = tdata.points;
                 if (xv.val <= pts.front().first) {
-                    xv.val = pts.front().second;
-                    std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                    if (tdata.extrapolate && pts.size() >= 2u && pts[1].first > pts[0].first) {
+                        const double slope = (pts[1].second - pts[0].second) / (pts[1].first - pts[0].first);
+                        xv.val = pts[0].second + slope * (xv.val - pts[0].first);
+                        for (double& dk : xv.d) dk *= slope;
+                    } else {
+                        xv.val = pts.front().second;
+                        std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                    }
                 } else if (xv.val >= pts.back().first) {
-                    xv.val = pts.back().second;
-                    std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                    if (tdata.extrapolate && pts.size() >= 2u) {
+                        const std::size_t m = pts.size();
+                        const double dx = pts[m - 1u].first - pts[m - 2u].first;
+                        if (dx > 0.0) {
+                            const double slope = (pts[m - 1u].second - pts[m - 2u].second) / dx;
+                            xv.val = pts[m - 1u].second + slope * (xv.val - pts[m - 1u].first);
+                            for (double& dk : xv.d) dk *= slope;
+                        } else {
+                            xv.val = pts.back().second;
+                            std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                        }
+                    } else {
+                        xv.val = pts.back().second;
+                        std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                    }
                 } else {
                     for (std::size_t i = 1; i < pts.size(); ++i) {
                         if (xv.val <= pts[i].first) {

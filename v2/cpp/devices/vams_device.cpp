@@ -152,6 +152,15 @@ Diagnostic preprocess_vams_file(
                     const std::filesystem::path alt = dir / "include" / rel;
                     if (std::filesystem::exists(alt, ec)) inc = alt;
                 }
+                if (!std::filesystem::exists(inc, ec)) {
+                    const std::string base = to_lower_str(std::filesystem::path(rel).filename().string());
+                    if (base == "disciplines.vams" || base == "discipline.h") {
+                        continue; /* Built-in electrical/voltage/current disciplines are predeclared. */
+                    }
+                    if (base == "constants.vams" || base == "constants.h") {
+                        continue; /* Built-in physical constants are predeclared in EvalEnv. */
+                    }
+                }
                 std::string inc_text;
                 double inc_ts = out_time_unit_s;
                 if (auto d = preprocess_vams_file(inc, inc_text, inc_ts, depth + 1); !d.ok()) {

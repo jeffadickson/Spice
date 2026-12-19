@@ -1408,8 +1408,22 @@ Diagnostic run_pz(
     bool is_vsrc = false;
     std::optional<UnknownId> vsrc_br;
     NodeId in_p{0}, in_n{0};
-    if (auto d = build_source_unit_rhs(plan, opts.input_source_id, b_in, is_vsrc, vsrc_br, in_p, in_n);
-        !d.ok()) {
+    const bool use_node_port =
+        opts.input_source_id.empty() && opts.in_p.has_value() && opts.in_n.has_value() &&
+        *opts.in_p != *opts.in_n;
+    if (use_node_port) {
+        if (opts.in_p->value >= plan.circuit.nodes.size() ||
+            opts.in_n->value >= plan.circuit.nodes.size()) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "invalid .PZ input port nodes");
+        }
+        b_in.assign(plan.unknown_count(), 0.0);
+        if (auto u = devices::CompiledPlan::node_unknown(*opts.in_p)) b_in[u->value] += 1.0;
+        if (auto u = devices::CompiledPlan::node_unknown(*opts.in_n)) b_in[u->value] -= 1.0;
+        in_p = *opts.in_p;
+        in_n = *opts.in_n;
+        is_vsrc = opts.input_is_voltage;
+    } else if (auto d = build_source_unit_rhs(plan, opts.input_source_id, b_in, is_vsrc, vsrc_br, in_p, in_n);
+               !d.ok()) {
         return d;
     }
 
@@ -1427,14 +1441,41 @@ Diagnostic run_pz(
     const double candidate_shifts[4] = {opts.shift_rad_per_s, 1.0, 1.0e3, -1.0e3};
     double sigma_p = 0.0;
     std::vector<double> m_poles;
+    std::size_t pole_dim = n;
     bool inverted_p = false;
-    for (double sig : candidate_shifts) {
-        std::vector<double> g_sig(n * n);
-        for (std::size_t i = 0; i < n * n; ++i) g_sig[i] = g_dense[i] + sig * c_dense[i];
-        if (dense_lu_invert_multiply(n, std::move(g_sig), c_dense, m_poles)) {
-            sigma_p = sig;
-            inverted_p = true;
-            break;
+    if (use_node_port && opts.input_is_voltage) {
+        const std::size_t np1 = n + 1u;
+        pole_dim = np1;
+        std::vector<double> e_p(np1 * np1, 0.0);
+        for (std::size_t r = 0; r < n; ++r) {
+            for (std::size_t c = 0; c < n; ++c) {
+                e_p[r * np1 + c] = c_dense[r * n + c];
+            }
+        }
+        for (double sig : candidate_shifts) {
+            std::vector<double> k_p(np1 * np1, 0.0);
+            for (std::size_t r = 0; r < n; ++r) {
+                for (std::size_t c = 0; c < n; ++c) {
+                    k_p[r * np1 + c] = g_dense[r * n + c] + sig * c_dense[r * n + c];
+                }
+                k_p[r * np1 + n] = b_in[r];
+                k_p[n * np1 + r] = b_in[r];
+            }
+            if (dense_lu_invert_multiply(np1, std::move(k_p), e_p, m_poles)) {
+                sigma_p = sig;
+                inverted_p = true;
+                break;
+            }
+        }
+    } else {
+        for (double sig : candidate_shifts) {
+            std::vector<double> g_sig(n * n);
+            for (std::size_t i = 0; i < n * n; ++i) g_sig[i] = g_dense[i] + sig * c_dense[i];
+            if (dense_lu_invert_multiply(n, std::move(g_sig), c_dense, m_poles)) {
+                sigma_p = sig;
+                inverted_p = true;
+                break;
+            }
         }
     }
     if (!inverted_p) {
@@ -1442,7 +1483,7 @@ Diagnostic run_pz(
     }
 
     PzResult res{};
-    for (const Complex& mu : real_matrix_eigenvalues(n, std::move(m_poles))) {
+    for (const Complex& mu : real_matrix_eigenvalues(pole_dim, std::move(m_poles))) {
         if (std::abs(mu) > 1.0e-12) {
             res.poles_rad_per_s.push_back(Complex{sigma_p, 0.0} - Complex{1.0, 0.0} / mu);
         }

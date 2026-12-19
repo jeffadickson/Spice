@@ -86,7 +86,17 @@ public:
         Uramp,
         Floor,
         Ceil,
+        Trunc,
+        Nint,
         Round,
+        Sqr,
+        U2,
+        Eq0,
+        Ne0,
+        Gt0,
+        Ge0,
+        Lt0,
+        Le0,
         Hypot,
         Min,
         Max,
@@ -98,6 +108,11 @@ public:
         Op op{Op::PushConst};
         std::uint32_t operand{0};
         double imm{0.0};
+    };
+
+    struct TableData {
+        std::vector<std::pair<double, double>> points;
+        bool extrapolate{false};
     };
 
     using ResolveNodeFn = std::function<bool(const std::string& node_name, std::int32_t& out_unknown_or_neg1_for_gnd)>;
@@ -123,7 +138,7 @@ public:
 private:
     std::vector<Instruction> code_;
     std::vector<core::UnknownId> referenced_unknowns_;
-    std::vector<std::vector<std::pair<double, double>>> tables_;
+    std::vector<TableData> tables_;
 };
 
 }  // namespace spice::devices
