@@ -616,7 +616,8 @@ bool is_simd_diode_eligible(const core::DiodeSpec& spec) noexcept {
            spec.isr_amps <= 0.0 &&
            spec.bv_volts <= 0.0 &&
            spec.ikf_amps <= 0.0 &&
-           spec.ip_amps <= 0.0;
+           spec.ip_amps <= 0.0 &&
+           !spec.instance_temp_c.has_value();
 }
 
 bool is_simd_mosfet_l1_eligible(const core::MosfetSpec& spec) noexcept {

@@ -118,8 +118,20 @@ Diagnostic build_source_unit_rhs(
     out_p = NodeId{0};
     out_n = NodeId{0};
 
+    auto eq_ci = [](const std::string& a, const std::string& b) noexcept -> bool {
+        if (a.size() != b.size()) return false;
+        for (std::size_t k = 0; k < a.size(); ++k) {
+            auto ca = static_cast<unsigned char>(a[k]);
+            auto cb = static_cast<unsigned char>(b[k]);
+            if (ca >= 'A' && ca <= 'Z') ca = static_cast<unsigned char>(ca + ('a' - 'A'));
+            if (cb >= 'A' && cb <= 'Z') cb = static_cast<unsigned char>(cb + ('a' - 'A'));
+            if (ca != cb) return false;
+        }
+        return true;
+    };
+
     for (const auto& elem : plan.circuit.elements) {
-        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem); v != nullptr && v->id == source_id) {
+        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem); v != nullptr && eq_ci(v->id, source_id)) {
             const auto br = plan.branch_unknowns.at(v->id);
             out_rhs[br.value] = 1.0;
             out_is_voltage = true;
@@ -128,9 +140,9 @@ Diagnostic build_source_unit_rhs(
             out_n = v->n;
             return Diagnostic::success();
         }
-        if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem); i != nullptr && i->id == source_id) {
-            if (auto u = devices::CompiledPlan::node_unknown(i->p)) out_rhs[u->value] -= 1.0;
-            if (auto u = devices::CompiledPlan::node_unknown(i->n)) out_rhs[u->value] += 1.0;
+        if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem); i != nullptr && eq_ci(i->id, source_id)) {
+            if (auto u = devices::CompiledPlan::node_unknown(i->p)) out_rhs[u->value] -= i->m_mult;
+            if (auto u = devices::CompiledPlan::node_unknown(i->n)) out_rhs[u->value] += i->m_mult;
             out_is_voltage = false;
             out_p = i->p;
             out_n = i->n;
@@ -326,18 +338,22 @@ Diagnostic run_noise(
                 total_psd += out_psd;
                 pt.contributions.push_back(DeviceNoiseContribution{r->id, "thermal", out_psd});
             } else if (const auto* d = std::get_if<core::DiodeSpec>(&elem)) {
+                if (d->noiseless) continue;
+                const double t_k = d->instance_temp_c.has_value()
+                                       ? std::max(50.0, *d->instance_temp_c + 273.15)
+                                       : opts.temperature_k;
                 const double scale = d->area * d->m_mult;
                 const double vd = node_val(x_op, d->p) - node_val(x_op, d->n);
                 const double tnom_k = d->tnom_c + 273.15;
-                const bool temp_changed = (std::abs(opts.temperature_k - tnom_k) > 1.0e-9);
+                const bool temp_changed = (std::abs(t_k - tnom_k) > 1.0e-9);
                 const double vt = (d->vt_explicit || !temp_changed)
                                       ? d->vt_volts
-                                      : std::max(0.005, kBoltzmann * opts.temperature_k / kElemCharge);
+                                      : std::max(0.005, kBoltzmann * t_k / kElemCharge);
                 const double nvt = d->n_emission * vt;
                 double is_t = d->is_amps;
                 if (temp_changed && is_t > 0.0) {
-                    const double ratio = opts.temperature_k / tnom_k;
-                    const double vt_t = kBoltzmann * opts.temperature_k / kElemCharge;
+                    const double ratio = t_k / tnom_k;
+                    const double vt_t = kBoltzmann * t_k / kElemCharge;
                     const double vt_nom = kBoltzmann * tnom_k / kElemCharge;
                     const double arg = std::clamp(
                         (d->xti / d->n_emission) * std::log(ratio) +
@@ -359,7 +375,7 @@ Diagnostic run_noise(
                 }
                 if (d->rs_ohms > 0.0) {
                     const double rs_eff = d->rs_ohms / scale;
-                    const double si_rs = 4.0 * kBoltzmann * opts.temperature_k / rs_eff;
+                    const double si_rs = 4.0 * kBoltzmann * t_k / rs_eff;
                     const double rs_psd = std::norm(tf) * si_rs;
                     total_psd += rs_psd;
                     pt.contributions.push_back(DeviceNoiseContribution{d->id, "thermal_rs", rs_psd});

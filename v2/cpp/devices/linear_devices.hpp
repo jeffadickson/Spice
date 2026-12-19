@@ -50,10 +50,13 @@ struct CompiledPlan {
     /* Collect sorted unique source breakpoints strictly inside (t_start, t_stop). */
     [[nodiscard]] std::vector<double> collect_breakpoints(double t_start, double t_stop) const;
 
-    /* Override a single DC voltage/current source value temporarily during a DC sweep. */
+    /* Override a single DC voltage/current source or resistor value temporarily during a DC sweep. */
     [[nodiscard]] core::Diagnostic set_dc_source_override(
         const std::string& source_id,
         std::optional<double> value);
+
+    /* True when sweeping target_id modifies the Jacobian matrix (e.g. a resistor sweep .DC R1 ...). */
+    [[nodiscard]] bool dc_sweep_modifies_jacobian(const std::string& target_id) const noexcept;
 
     /* Override a single independent voltage/current source value during transient co-simulation (e.g. D2A connect). */
     [[nodiscard]] core::Diagnostic set_transient_source_override(
@@ -82,10 +85,14 @@ struct CompiledPlan {
 
     /* Indices into `devices` for independent sources (used by DC sweeps and continuation). */
     std::unordered_map<std::string, std::size_t> source_device_indices;
+    /* Indices into `devices` for resistors (used by DC resistance sweeps like .DC R1 ...). */
+    std::unordered_map<std::string, std::size_t> resistor_device_indices;
     /* Indices into `devices` for lossless transmission lines. */
     std::vector<std::size_t> tline_device_indices;
     /* Indices into `devices` for frequency-domain LAPLACE/FREQ behavioral sources. */
     std::vector<std::size_t> laplace_device_indices;
+    /* Indices into `devices` for frequency-dependent XSPICE analog code models (tline, cpline, xfer, delay, inductoric). */
+    std::vector<std::size_t> xspice_ac_device_indices;
 };
 
 /* Compile a Circuit into a pre-bound CompiledPlan with validated CSC sparsity. */

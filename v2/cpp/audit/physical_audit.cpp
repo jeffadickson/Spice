@@ -124,7 +124,16 @@ AuditReport audit_dc(
 
     for (const auto& elem : ckt.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
-            const double i = (node_v(x, r->p) - node_v(x, r->n)) / r->ohms;
+            double i = 0.0;
+            if (const auto br_it = plan.branch_unknowns.find(r->id); br_it != plan.branch_unknowns.end()) {
+                i = x[br_it->second.value];
+                const double actual_v = node_v(x, r->p) - node_v(x, r->n);
+                const double target_v = i * r->ohms;
+                max_v_err = std::max(max_v_err, std::abs(actual_v - target_v));
+                max_v_scale = std::max(max_v_scale, std::abs(actual_v) + std::abs(target_v));
+            } else {
+                i = (node_v(x, r->p) - node_v(x, r->n)) / r->ohms;
+            }
             accum_branch(r->p, r->n, i);
         } else if (std::holds_alternative<core::CapacitorSpec>(elem)) {
             /* Ideal DC capacitor carries zero steady-state current. */
@@ -143,7 +152,7 @@ AuditReport audit_dc(
             max_v_err = std::max(max_v_err, std::abs((vp - vn) - v->dc_volts));
             max_v_scale = std::max(max_v_scale, std::abs(vp) + std::abs(vn) + std::abs(v->dc_volts));
         } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
-            accum_branch(i->p, i->n, i->dc_amps);
+            accum_branch(i->p, i->n, i->dc_amps * i->m_mult);
         } else if (const auto* g = std::get_if<core::VccsSpec>(&elem)) {
             const double i_g = g->siemens * (node_v(x, g->cp) - node_v(x, g->cn));
             accum_branch(g->p, g->n, i_g);
@@ -231,7 +240,16 @@ AuditReport audit_ac(
     for (const auto& elem : ckt.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
             const double r_ac = (r->ac_ohms > 0.0) ? r->ac_ohms : r->ohms;
-            accum_branch(r->p, r->n, (node_vc(x, r->p) - node_vc(x, r->n)) / r_ac);
+            if (const auto br_it = plan.branch_unknowns.find(r->id); br_it != plan.branch_unknowns.end()) {
+                const Complex i_r = x[br_it->second.value];
+                const Complex actual_v = node_vc(x, r->p) - node_vc(x, r->n);
+                const Complex target_v = r_ac * i_r;
+                max_v_err = std::max(max_v_err, std::abs(actual_v - target_v));
+                max_v_scale = std::max(max_v_scale, std::abs(actual_v) + std::abs(target_v));
+                accum_branch(r->p, r->n, i_r);
+            } else {
+                accum_branch(r->p, r->n, (node_vc(x, r->p) - node_vc(x, r->n)) / r_ac);
+            }
         } else if (const auto* c = std::get_if<core::CapacitorSpec>(&elem)) {
             accum_branch(c->p, c->n, jw * c->farads * (node_vc(x, c->p) - node_vc(x, c->n)));
         } else if (const auto* l = std::get_if<core::InductorSpec>(&elem)) {
@@ -248,7 +266,7 @@ AuditReport audit_ac(
             max_v_err = std::max(max_v_err, std::abs(v_actual - v->ac_phasor));
             max_v_scale = std::max(max_v_scale, std::abs(v_actual) + std::abs(v->ac_phasor));
         } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
-            accum_branch(i->p, i->n, i->ac_phasor);
+            accum_branch(i->p, i->n, i->ac_phasor * i->m_mult);
         } else if (const auto* g = std::get_if<core::VccsSpec>(&elem)) {
             accum_branch(g->p, g->n, g->siemens * (node_vc(x, g->cp) - node_vc(x, g->cn)));
         } else if (const auto* e = std::get_if<core::VcvsSpec>(&elem)) {
@@ -337,7 +355,14 @@ AuditReport audit_transient_step(
     for (const auto& elem : ckt.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
             const double v_curr = node_v(curr_x, r->p) - node_v(curr_x, r->n);
-            const double i_curr = v_curr / r->ohms;
+            const auto br_it = plan.branch_unknowns.find(r->id);
+            const bool has_br = (br_it != plan.branch_unknowns.end());
+            const double i_curr = has_br ? curr_x[br_it->second.value] : (v_curr / r->ohms);
+            if (has_br) {
+                const double target_v = i_curr * r->ohms;
+                max_v_err = std::max(max_v_err, std::abs(v_curr - target_v));
+                max_v_scale = std::max(max_v_scale, std::abs(v_curr) + std::abs(target_v));
+            }
             if (method == TransientAuditMethod::BackwardEuler) {
                 accum_kcl(r->p, r->n, i_curr);
                 const double e = v_curr * i_curr * h;
@@ -345,7 +370,8 @@ AuditReport audit_transient_step(
                 energy_scale += std::abs(e);
             } else {
                 const double v_prev = node_v(prev_x, r->p) - node_v(prev_x, r->n);
-                const double i_avg = 0.5 * (v_curr + v_prev) / r->ohms;
+                const double i_prev = has_br ? prev_x[br_it->second.value] : (v_prev / r->ohms);
+                const double i_avg = 0.5 * (i_curr + i_prev);
                 accum_kcl(r->p, r->n, i_avg);
                 const double e = 0.5 * (v_curr + v_prev) * i_avg * h;
                 energy_balance += e;

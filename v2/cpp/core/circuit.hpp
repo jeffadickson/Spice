@@ -2,6 +2,7 @@
 
 #include "core/types.hpp"
 
+#include <array>
 #include <complex>
 #include <cstdint>
 #include <optional>
@@ -162,6 +163,7 @@ struct VoltageSourceSpec {
     double dc_volts{0.0};
     std::complex<double> ac_phasor{0.0, 0.0};
     std::optional<Waveform> transient_waveform;
+    double m_mult{1.0};
 };
 
 struct CurrentSourceSpec {
@@ -171,6 +173,7 @@ struct CurrentSourceSpec {
     double dc_amps{0.0};
     std::complex<double> ac_phasor{0.0, 0.0};
     std::optional<Waveform> transient_waveform;
+    double m_mult{1.0};
 };
 
 struct VccsSpec {
@@ -258,6 +261,8 @@ struct DiodeSpec {
     double iv_amps{0.0};          /* Valley excess current I_v (A) */
     double vv_volts{0.35};        /* Valley voltage V_v (V) */
     double vex_volts{0.06};       /* Excess current exponential scale V_ex (V) */
+    bool noiseless{false};        /* Suppresses shot/flicker/thermal_rs noise in .NOISE/.PNOISE */
+    std::optional<double> instance_temp_c; /* Optional per-instance TEMP= override (C) */
 };
 
 /* Compiled behavioral voltage (B_v), current (B_i), charge (Q={expr}), capacitance (C={expr}),
@@ -275,9 +280,9 @@ struct BehavioralSourceSpec {
     bool is_ddt{false};         /* true: V=ddt(expr) or I=ddt(expr) exact MNA reactive derivative */
 };
 
-/* Voltage-controlled switch (S element): supports both smooth C-infinity log-conductance
- * transition (vh < 0 or hysteresis=false) and transactional two-state hysteresis (hysteresis=true)
- * with PSpice VSWITCH VON/VOFF polarity support. */
+/* Voltage-controlled switch (S element): supports smooth C-infinity tanh log-conductance,
+ * cubic Hermite generic SWITCH(ON/OFF) law, optional Ilimit tanh current limiting, and
+ * transactional two-state hysteresis (hysteresis=true) with PSpice VSWITCH VON/VOFF polarity. */
 struct SwitchSpec {
     std::string id;
     NodeId p;
@@ -288,9 +293,12 @@ struct SwitchSpec {
     double vh_volts{0.1};    /* Transition / hysteresis half-width (> 0) */
     double ron_ohms{1.0};    /* On-state resistance (> 0) */
     double roff_ohms{1.0e9}; /* Off-state resistance (> 0) */
+    double ilimit_amps{0.0}; /* Optional current limit (> 0): i = ilimit * tanh(g*vd/ilimit) */
+    bool is_generic_switch{false}; /* True for .MODEL ... SWITCH cubic Hermite log-conductance law */
     bool hysteresis{false};  /* True: commit/rollback hysteretic latch at vt +/- vh */
     bool initial_on{false};  /* Initial latch state for hysteretic switch (IC=ON) */
     bool invert{false};      /* True for normally-closed VSWITCH (VON < VOFF) */
+    std::string control_expression; /* Optional CONTROL={expr} parsed onto helper node */
 };
 
 /* Current-controlled switch (W element): controlled by branch current of a named source. */
@@ -412,6 +420,11 @@ struct VdmosSpec {
     double kptc{0.0};              /* Mobility tempco exponent: KP(T) = KP * (T/Tnom)^(-kptc) */
     double eg_ev{1.11};
     double xti{3.0};
+    std::optional<double> instance_temp_c; /* Optional per-instance TEMP= override (C) */
+    double rq_ohms{0.0};                   /* Quasi-saturation drift resistance (Ohm) */
+    double vq_volts{0.0};                  /* Quasi-saturation critical voltage (V) */
+    double tox_m{0.0};                     /* Optional gate oxide thickness metadata (m; never overrides explicit cgs) */
+    bool noiseless{false};                 /* Suppresses thermal/flicker noise in .NOISE/.PNOISE */
 };
 
 /* Native Gummel-Poon BJT primitive (Q element, NPN or PNP) with parasitic RC/RB/RE
@@ -637,6 +650,42 @@ struct OsdiInstanceSpec {
     std::vector<std::string> candidate_library_paths;
 };
 
+/* Native clean-room XSPICE analog code-model primitive (A element). */
+enum class XspiceAnalogKind : std::uint8_t {
+    Potentiometer = 0,
+    Pswitch,
+    Climit,
+    Ilimit,
+    Sidiode,
+    Spice2Poly,
+    MultiInputPwl,
+    Hyst,
+    Pwlts,
+    InductorIc,
+    Int,
+    Memristor,
+    Delay,
+    Tline,
+    Cpline,
+    Xfer,
+    Adc,
+    Dac,
+};
+
+struct XspiceAnalogSpec {
+    std::string id;
+    XspiceAnalogKind kind{XspiceAnalogKind::Potentiometer};
+    std::vector<NodeId> ports;               /* Flat node IDs in instance port order */
+    std::vector<std::size_t> port_group_sizes; /* Length of each scalar or [vec] port group */
+    std::vector<bool> port_is_null;          /* Parallel to ports; true if netlist token was null */
+    std::unordered_map<std::string, double> num_params;
+    std::unordered_map<std::string, bool> bool_params;
+    std::unordered_map<std::string, std::string> str_params;
+    std::unordered_map<std::string, std::vector<double>> arr_params;
+    /* Pre-loaded complex frequency-response table (freq_hz, re, im) for XFER (inline or Touchstone .s1p). */
+    std::vector<std::array<double, 3>> xfer_points;
+};
+
 using ElementSpec = std::variant<
     ResistorSpec,
     CapacitorSpec,
@@ -662,7 +711,8 @@ using ElementSpec = std::variant<
     ThyristorSpec,
     MesfetSpec,
     SaturableCoreSpec,
-    OsdiInstanceSpec>;
+    OsdiInstanceSpec,
+    XspiceAnalogSpec>;
 
 struct SignalDescriptor {
     std::string id;        /* e.g. "v(out)" or "i(V1)" */
@@ -679,6 +729,8 @@ struct Circuit {
     std::vector<std::string> nodes{"0"};
     std::vector<ElementSpec> elements;
     std::unordered_map<std::string, NodeId> node_index_{{"0", NodeId{0}}};
+    double zero_resistance_tol_ohms{0.0}; /* Branch-stamp resistors <= this resistance (Ohm) */
+    double gshunt_siemens{0.0};           /* Recorded .OPTION GSHUNT (not permanently stamped in KCL) */
 
     /* Helper: find or append a node name and return its NodeId in O(1) amortized time. */
     [[nodiscard]] NodeId get_or_add_node(const std::string& node_name);

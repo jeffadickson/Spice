@@ -438,10 +438,10 @@ double source_value_at(const VoltageSourceSpec& s, double time_s, bool is_transi
 }
 
 double source_value_at(const CurrentSourceSpec& s, double time_s, bool is_transient) noexcept {
-    if (is_transient && s.transient_waveform.has_value()) {
-        return evaluate_waveform(*s.transient_waveform, time_s);
-    }
-    return s.dc_amps;
+    const double base = (is_transient && s.transient_waveform.has_value())
+                            ? evaluate_waveform(*s.transient_waveform, time_s)
+                            : s.dc_amps;
+    return s.m_mult * base;
 }
 
 Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
@@ -547,7 +547,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                 [&](const VoltageSourceSpec& v) -> Diagnostic {
                     if (auto x = check_node(v.p, v.id); !x.ok()) return x;
                     if (auto x = check_node(v.n, v.id); !x.ok()) return x;
-                    if (v.p == v.n || !std::isfinite(v.dc_volts) || !is_finite_complex(v.ac_phasor)) {
+                    if (v.p == v.n || !std::isfinite(v.dc_volts) || !is_finite_complex(v.ac_phasor) ||
+                        !std::isfinite(v.m_mult) || v.m_mult <= 0.0) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid voltage source", v.id);
                     }
@@ -559,7 +560,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                 [&](const CurrentSourceSpec& i) -> Diagnostic {
                     if (auto x = check_node(i.p, i.id); !x.ok()) return x;
                     if (auto x = check_node(i.n, i.id); !x.ok()) return x;
-                    if (i.p == i.n || !std::isfinite(i.dc_amps) || !is_finite_complex(i.ac_phasor)) {
+                    if (i.p == i.n || !std::isfinite(i.dc_amps) || !is_finite_complex(i.ac_phasor) ||
+                        !std::isfinite(i.m_mult) || i.m_mult <= 0.0) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid current source", i.id);
                     }
@@ -707,7 +709,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (s.p == s.n || !std::isfinite(s.vt_volts) ||
                         !std::isfinite(s.vh_volts) || s.vh_volts <= 0.0 ||
                         !std::isfinite(s.ron_ohms) || s.ron_ohms <= 0.0 ||
-                        !std::isfinite(s.roff_ohms) || s.roff_ohms <= 0.0) {
+                        !std::isfinite(s.roff_ohms) || s.roff_ohms <= 0.0 ||
+                        !std::isfinite(s.ilimit_amps) || s.ilimit_amps < 0.0) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid switch parameters or terminals", s.id);
                     }
@@ -784,6 +787,9 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(m.rs_ohms) || m.rs_ohms < 0.0 ||
                         !std::isfinite(m.rg_ohms) || m.rg_ohms < 0.0 ||
                         !std::isfinite(m.rb_ohms) || m.rb_ohms < 0.0 ||
+                        !std::isfinite(m.rq_ohms) || m.rq_ohms < 0.0 ||
+                        !std::isfinite(m.vq_volts) || m.vq_volts < 0.0 ||
+                        !std::isfinite(m.tox_m) || m.tox_m < 0.0 ||
                         !std::isfinite(m.cgs_farads) || m.cgs_farads < 0.0 ||
                         !std::isfinite(m.cgdmax_farads) || m.cgdmax_farads < 0.0 ||
                         !std::isfinite(m.cgdmin_farads) || m.cgdmin_farads < 0.0 ||
@@ -974,6 +980,40 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         if (pname.empty() || !std::isfinite(pval)) {
                             return Diagnostic::error(
                                 StatusCode::InvalidArgument, "invalid OSDI instance param", o.id);
+                        }
+                    }
+                    return Diagnostic::success();
+                },
+                [&](const XspiceAnalogSpec& xa) -> Diagnostic {
+                    if (xa.ports.empty()) {
+                        return Diagnostic::error(
+                            StatusCode::InvalidArgument, "XSPICE analog instance requires at least one port", xa.id);
+                    }
+                    for (NodeId t : xa.ports) {
+                        if (auto x = check_node(t, xa.id); !x.ok()) return x;
+                    }
+                    for (const auto& [pname, pval] : xa.num_params) {
+                        if (pname.empty() || !std::isfinite(pval)) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "invalid XSPICE numeric param '" + pname + "'", xa.id);
+                        }
+                    }
+                    for (const auto& [pname, arr] : xa.arr_params) {
+                        if (pname.empty()) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "empty XSPICE array param name", xa.id);
+                        }
+                        for (double v : arr) {
+                            if (!std::isfinite(v)) {
+                                return Diagnostic::error(
+                                    StatusCode::InvalidArgument, "nonfinite XSPICE array param '" + pname + "'", xa.id);
+                            }
+                        }
+                    }
+                    for (const auto& pt : xa.xfer_points) {
+                        if (!std::isfinite(pt[0]) || !std::isfinite(pt[1]) || !std::isfinite(pt[2])) {
+                            return Diagnostic::error(
+                                StatusCode::InvalidArgument, "nonfinite XSPICE XFER table entry", xa.id);
                         }
                     }
                     return Diagnostic::success();

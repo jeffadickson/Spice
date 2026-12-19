@@ -2,6 +2,7 @@
 #include "devices/expr_vm.hpp"
 #include "devices/semiconductor_devices.hpp"
 #include "devices/simd_device_banks.hpp"
+#include "devices/xspice_analog_devices.hpp"
 #include "osdi/osdi_loader.hpp"
 
 #include <algorithm>
@@ -80,15 +81,25 @@ public:
         double /*time_s*/) const noexcept {}
 };
 
+/* Base helper for resistors supporting DC resistance sweeps (.DC R1 ...) and branch-stamped stiff resistors. */
+class OverridableResistorDevice : public Device {
+public:
+    virtual Diagnostic set_dc_resistance_override(std::optional<double> ohms) noexcept = 0;
+};
+
 /* 1. Resistor: F_p = G*(v_p - v_n), F_n = -F_p, Q = 0 (supports ngspice dual DC/AC resistance) */
-class ResistorDevice final : public Device {
+class ResistorDevice final : public OverridableResistorDevice {
 public:
     ResistorDevice(
         std::optional<UnknownId> p,
         std::optional<UnknownId> n,
         double ohms,
         double ac_ohms = 0.0)
-        : p_(p), n_(n), g_dc_(1.0 / ohms), g_ac_(ac_ohms > 0.0 ? (1.0 / ac_ohms) : (1.0 / ohms)) {
+        : p_(p),
+          n_(n),
+          g_dc_nom_(1.0 / ohms),
+          g_dc_(1.0 / ohms),
+          g_ac_(ac_ohms > 0.0 ? (1.0 / ac_ohms) : (1.0 / ohms)) {
         desc_.kind_id = "spice.resistor";
         desc_.display_name = "Resistor";
         desc_.pins = {{"p", "positive"}, {"n", "negative"}};
@@ -123,15 +134,117 @@ public:
         return Diagnostic::success();
     }
 
+    Diagnostic set_dc_resistance_override(std::optional<double> ohms) noexcept override {
+        if (!ohms.has_value()) {
+            g_dc_ = g_dc_nom_;
+            return Diagnostic::success();
+        }
+        if (!std::isfinite(*ohms) || *ohms <= 0.0) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "DC sweep resistor value must be positive");
+        }
+        g_dc_ = 1.0 / (*ohms);
+        return Diagnostic::success();
+    }
+
     void commit_trial() noexcept override {}
     void rollback_trial() noexcept override {}
 
 private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_;
+    double g_dc_nom_;
     double g_dc_;
     double g_ac_;
     std::optional<SlotId> pp_, pn_, np_, nn_;
+};
+
+/*
+ * 1b. Branch-stamped Resistor for extreme dynamic ranges (e.g. 1 nOhm or 1 mOhm between 100 MOhm / 1 TOhm):
+ *     KCL:    F_p += i_r,  F_n -= i_r
+ *     Branch: F_br = (v_p - v_n) - R * i_r = 0
+ * Avoids IEEE-754 cancellation when R -> 0 compared to conductance G = 1/R -> infinity.
+ */
+class BranchResistorDevice final : public OverridableResistorDevice {
+public:
+    BranchResistorDevice(
+        std::optional<UnknownId> p,
+        std::optional<UnknownId> n,
+        UnknownId br,
+        double ohms,
+        double ac_ohms = 0.0)
+        : p_(p),
+          n_(n),
+          br_(br),
+          r_dc_nom_(ohms),
+          r_dc_(ohms),
+          r_ac_(ac_ohms > 0.0 ? ac_ohms : ohms) {
+        desc_.kind_id = "spice.resistor.branch";
+        desc_.display_name = "Branch-Stamped Resistor";
+        desc_.pins = {{"p", "positive"}, {"n", "negative"}};
+    }
+
+    static void record_stencil(
+        CoordList& coords,
+        std::optional<UnknownId> p,
+        std::optional<UnknownId> n,
+        UnknownId br) {
+        add_if_present(coords, p, br);
+        add_if_present(coords, n, br);
+        add_if_present(coords, br, p);
+        add_if_present(coords, br, n);
+        coords.emplace_back(br.value, br.value);
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        SlotId bb{};
+        if (!bind_optional(pat, p_, br_, p_br_) || !bind_optional(pat, n_, br_, n_br_) ||
+            !bind_optional(pat, br_, p_, br_p_) || !bind_optional(pat, br_, n_, br_n_) ||
+            !pat.find_slot(br_.value, br_.value, bb)) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "missing branch resistor CSC slot");
+        }
+        br_br_ = bb;
+        return Diagnostic::success();
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double r = (ctx.mode == dae::AnalysisMode::AcLinearize) ? r_ac_ : r_dc_;
+        const double i_r = ctx.x[br_.value];
+        const double v = node_voltage(ctx.x, p_) - node_voltage(ctx.x, n_);
+        if (!stamp_f_opt(t, p_, i_r) || !stamp_f_opt(t, n_, -i_r) ||
+            !t.add_f(br_, v - r * i_r) ||
+            !stamp_df_opt(t, p_br_, 1.0) || !stamp_df_opt(t, n_br_, -1.0) ||
+            !stamp_df_opt(t, br_p_, 1.0) || !stamp_df_opt(t, br_n_, -1.0) ||
+            !stamp_df_opt(t, br_br_, -r)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "branch resistor stamp failed");
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic set_dc_resistance_override(std::optional<double> ohms) noexcept override {
+        if (!ohms.has_value()) {
+            r_dc_ = r_dc_nom_;
+            return Diagnostic::success();
+        }
+        if (!std::isfinite(*ohms) || *ohms <= 0.0) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "DC sweep resistor value must be positive");
+        }
+        r_dc_ = *ohms;
+        return Diagnostic::success();
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> p_, n_;
+    UnknownId br_;
+    double r_dc_nom_;
+    double r_dc_;
+    double r_ac_;
+    std::optional<SlotId> p_br_, n_br_, br_p_, br_n_, br_br_;
 };
 
 /* 2. Capacitor: F = 0, Q_p = C*(v_p - v_n), Q_n = -Q_p */
@@ -361,9 +474,9 @@ public:
         const bool is_tran = (ctx.mode == AnalysisMode::Transient);
         double raw_isrc = 0.0;
         if (is_tran && tran_override_.has_value()) {
-            raw_isrc = *tran_override_;
+            raw_isrc = spec_.m_mult * (*tran_override_);
         } else if (!is_tran && dc_override_.has_value()) {
-            raw_isrc = *dc_override_;
+            raw_isrc = spec_.m_mult * (*dc_override_);
         } else {
             raw_isrc = core::source_value_at(spec_, ctx.time_s, is_tran);
         }
@@ -729,7 +842,9 @@ public:
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
         constexpr double kBoltzQ = 8.617333262e-5;
-        const double t_k = std::max(50.0, ctx.temperature_k);
+        const double t_k = spec_.instance_temp_c.has_value()
+                               ? std::max(50.0, *spec_.instance_temp_c + 273.15)
+                               : std::max(50.0, ctx.temperature_k);
         const double tnom_k = spec_.tnom_c + 273.15;
         const double dt = t_k - tnom_k;
         const bool temp_changed = (std::abs(dt) > 1.0e-9);
@@ -1716,6 +1831,8 @@ public:
           vh_(spec.vh_volts),
           ln_gon_(std::log(1.0 / spec.ron_ohms)),
           ln_goff_(std::log(1.0 / spec.roff_ohms)),
+          ilimit_(spec.ilimit_amps),
+          is_generic_switch_(spec.is_generic_switch),
           hysteresis_(spec.hysteresis),
           initial_on_(spec.initial_on),
           invert_(spec.invert),
@@ -1764,10 +1881,25 @@ public:
         double sigma = 0.0;
         double dsigma_dvc = 0.0;
         if (!hysteresis_) {
-            const double u = std::clamp((vc - vt_eff) / vh_, -30.0, 30.0);
-            const double th = std::tanh(u);
-            sigma = 0.5 * (1.0 + th);
-            dsigma_dvc = pol * 0.5 * (1.0 - th * th) / vh_;
+            if (is_generic_switch_) {
+                /* Cubic Hermite log-conductance interpolation across [vt - vh, vt + vh]. */
+                const double u = (vc - vt_eff) / vh_;
+                if (u <= -1.0) {
+                    sigma = 0.0;
+                    dsigma_dvc = 0.0;
+                } else if (u >= 1.0) {
+                    sigma = 1.0;
+                    dsigma_dvc = 0.0;
+                } else {
+                    sigma = 0.5 + 0.75 * u - 0.25 * u * u * u;
+                    dsigma_dvc = pol * (0.75 - 0.75 * u * u) / vh_;
+                }
+            } else {
+                const double u = std::clamp((vc - vt_eff) / vh_, -30.0, 30.0);
+                const double th = std::tanh(u);
+                sigma = 0.5 * (1.0 + th);
+                dsigma_dvc = pol * 0.5 * (1.0 - th * th) / vh_;
+            }
         } else {
             /* Committed two-state hysteresis: switches ON at vt + vh, OFF at vt - vh. */
             const double thresh = accepted_on_ ? (vt_eff - vh_) : (vt_eff + vh_);
@@ -1786,13 +1918,23 @@ public:
         }
 
         const double g = std::exp((1.0 - sigma) * ln_goff_ + sigma * ln_gon_);
-        const double i = g * vd;
         const double dg_dvc = g * (ln_gon_ - ln_goff_) * dsigma_dvc;
-        const double di_dvc = vd * dg_dvc;
+        double i = g * vd;
+        double di_dvd = g;
+        double di_dvc = vd * dg_dvc;
+        if (ilimit_ > 0.0) {
+            const double w_raw = i / ilimit_;
+            const double w = std::clamp(w_raw, -30.0, 30.0);
+            const double tw = std::tanh(w);
+            const double sec2 = (std::abs(w_raw) > 30.0) ? 0.0 : (1.0 - tw * tw);
+            i = ilimit_ * tw;
+            di_dvd = g * sec2;
+            di_dvc = vd * dg_dvc * sec2;
+        }
 
         if (!stamp_f_opt(t, p_, i) || !stamp_f_opt(t, n_, -i) ||
-            !stamp_df_opt(t, pp_, g) || !stamp_df_opt(t, pn_, -g) ||
-            !stamp_df_opt(t, np_, -g) || !stamp_df_opt(t, nn_, g) ||
+            !stamp_df_opt(t, pp_, di_dvd) || !stamp_df_opt(t, pn_, -di_dvd) ||
+            !stamp_df_opt(t, np_, -di_dvd) || !stamp_df_opt(t, nn_, di_dvd) ||
             !stamp_df_opt(t, pcp_, di_dvc) || !stamp_df_opt(t, pcn_, -di_dvc) ||
             !stamp_df_opt(t, ncp_, -di_dvc) || !stamp_df_opt(t, ncn_, di_dvc)) {
             return Diagnostic::error(StatusCode::NumericalFailure, "switch stamp failed");
@@ -1811,6 +1953,8 @@ private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_, cp_, cn_;
     double vt_, vh_, ln_gon_, ln_goff_;
+    double ilimit_{0.0};
+    bool is_generic_switch_{false};
     bool hysteresis_{false};
     bool initial_on_{false};
     bool invert_{false};
@@ -2424,8 +2568,8 @@ void CompiledPlan::fill_ac_rhs(std::span<std::complex<double>> rhs) const noexce
                 rhs[it->second.value] += v->ac_phasor;
             }
         } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
-            if (auto p = node_unknown(i->p)) rhs[p->value] -= i->ac_phasor;
-            if (auto n = node_unknown(i->n)) rhs[n->value] += i->ac_phasor;
+            if (auto p = node_unknown(i->p)) rhs[p->value] -= i->m_mult * i->ac_phasor;
+            if (auto n = node_unknown(i->n)) rhs[n->value] += i->m_mult * i->ac_phasor;
         }
     }
 }
@@ -2480,13 +2624,26 @@ auto find_source_device_ci(
 
 }  // namespace
 
+bool CompiledPlan::dc_sweep_modifies_jacobian(const std::string& target_id) const noexcept {
+    return find_source_device_ci(source_device_indices, target_id) == source_device_indices.end() &&
+           find_source_device_ci(resistor_device_indices, target_id) != resistor_device_indices.end();
+}
+
 Diagnostic CompiledPlan::set_dc_source_override(
     const std::string& source_id,
     std::optional<double> value) {
     const auto it = find_source_device_ci(source_device_indices, source_id);
     if (it == source_device_indices.end()) {
+        const auto rit = find_source_device_ci(resistor_device_indices, source_id);
+        if (rit != resistor_device_indices.end()) {
+            auto* res = dynamic_cast<OverridableResistorDevice*>(devices[rit->second].get());
+            if (res == nullptr) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "element is not an overridable resistor", source_id);
+            }
+            return res->set_dc_resistance_override(value);
+        }
         return Diagnostic::error(
-            StatusCode::InvalidArgument, "unknown independent source for DC sweep", source_id);
+            StatusCode::InvalidArgument, "unknown independent source or resistor for DC sweep", source_id);
     }
     auto* src = dynamic_cast<OverridableSourceDevice*>(devices[it->second].get());
     if (src == nullptr) {
@@ -2560,6 +2717,9 @@ void CompiledPlan::overwrite_frequency_dependent_ac(
             lp->overwrite_ac_matrix(omega, a_vals, slot_remap);
         }
     }
+    for (std::size_t idx : xspice_ac_device_indices) {
+        overwrite_xspice_analog_ac_matrix(*devices[idx], omega, a_vals, slot_remap);
+    }
 }
 
 Diagnostic compile_circuit(
@@ -2598,6 +2758,8 @@ Diagnostic compile_circuit(
     std::unordered_map<std::string, ThreeIntNodes> jfet_int_nodes;
     std::unordered_map<std::string, std::optional<UnknownId>> igbt_q_nodes;
     std::unordered_map<std::string, std::optional<UnknownId>> thyristor_latch_nodes;
+    std::unordered_map<std::string, std::vector<UnknownId>> xspice_int_nodes;
+    std::unordered_map<std::string, std::vector<UnknownId>> xspice_branch_nodes;
     std::unordered_map<std::string, double> inductor_henries;
 
     auto alloc_internal_node = [&](const std::string& elem_id, const std::string& suffix) -> UnknownId {
@@ -2684,7 +2846,7 @@ Diagnostic compile_circuit(
         } else if (const auto* vm = std::get_if<core::VdmosSpec>(&elem)) {
             plan.has_nonlinear = true;
             ThreeIntNodes tin{};
-            if (vm->rd_ohms > 0.0) tin.n0 = alloc_internal_node(vm->id, "di");
+            if (vm->rd_ohms > 1.0e-6) tin.n0 = alloc_internal_node(vm->id, "di");
             if (vm->rg_ohms > 0.0) tin.n1 = alloc_internal_node(vm->id, "gi");
             if (vm->rs_ohms > 0.0) tin.n2 = alloc_internal_node(vm->id, "si");
             vdmos_int_nodes.emplace(vm->id, tin);
@@ -2716,6 +2878,15 @@ Diagnostic compile_circuit(
         } else if (const auto* th = std::get_if<core::ThyristorSpec>(&elem)) {
             plan.has_nonlinear = true;
             thyristor_latch_nodes.emplace(th->id, alloc_internal_node(th->id, "latch"));
+        } else if (const auto* xa = std::get_if<core::XspiceAnalogSpec>(&elem)) {
+            plan.has_nonlinear = true;
+            const std::size_t n_int = xspice_analog_internal_node_count(*xa);
+            std::vector<UnknownId> internals;
+            internals.reserve(n_int);
+            for (std::size_t k = 0; k < n_int; ++k) {
+                internals.push_back(alloc_internal_node(xa->id, "st" + std::to_string(k)));
+            }
+            xspice_int_nodes.emplace(xa->id, std::move(internals));
         } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
             if (!ls->ctrl_expression.empty()) plan.has_nonlinear = true;
         } else if (std::holds_alternative<core::BehavioralSourceSpec>(elem) ||
@@ -2727,13 +2898,30 @@ Diagnostic compile_circuit(
     }
     plan.node_unknown_count = plan.signals.size();
 
-    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, Laplace E, and B_v/Flux/L. */
+    double max_r_ohms = 0.0;
+    for (const auto& elem : circuit.elements) {
+        if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
+            max_r_ohms = std::max(max_r_ohms, std::abs(r->ohms));
+        }
+    }
+    auto use_branch_resistor = [&](const core::ResistorSpec& r) noexcept -> bool {
+        const double ar = std::abs(r.ohms);
+        if (circuit.zero_resistance_tol_ohms > 0.0 && ar <= circuit.zero_resistance_tol_ohms) {
+            return true;
+        }
+        return ar <= 1.0e-2 && (max_r_ohms / std::max(1.0e-30, ar)) > 1.0e11;
+    };
+
+    /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, Laplace E, B_v/Flux/L, and stiff branch R. */
     for (const auto& elem : circuit.elements) {
         bool has_branch = std::holds_alternative<core::VoltageSourceSpec>(elem) ||
                           std::holds_alternative<core::InductorSpec>(elem) ||
                           std::holds_alternative<core::SaturableCoreSpec>(elem) ||
                           std::holds_alternative<core::VcvsSpec>(elem) ||
                           std::holds_alternative<core::CcvsSpec>(elem);
+        if (const auto* r = std::get_if<core::ResistorSpec>(&elem); r != nullptr && use_branch_resistor(*r)) {
+            has_branch = true;
+        }
         if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem);
             b != nullptr && (b->is_voltage || b->is_flux || b->is_inductance)) {
             has_branch = true;
@@ -2753,6 +2941,18 @@ Diagnostic compile_circuit(
             const auto br2 = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
             plan.branch_unknowns.emplace(tl->id + ":2", br2);
             plan.signals.push_back(core::SignalDescriptor{"i(" + tl->id + ":2)", "current", "A"});
+        } else if (const auto* xa = std::get_if<core::XspiceAnalogSpec>(&elem)) {
+            const std::size_t n_br = xspice_analog_branch_count(*xa);
+            std::vector<UnknownId> branches;
+            branches.reserve(n_br);
+            for (std::size_t k = 0; k < n_br; ++k) {
+                const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+                const std::string br_name = (n_br == 1u) ? xa->id : (xa->id + ":" + std::to_string(k));
+                plan.branch_unknowns.emplace(br_name, br);
+                plan.signals.push_back(core::SignalDescriptor{"i(" + br_name + ")", "current", "A"});
+                branches.push_back(br);
+            }
+            xspice_branch_nodes.emplace(xa->id, std::move(branches));
         }
     }
 
@@ -2791,8 +2991,15 @@ Diagnostic compile_circuit(
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(r->p);
             auto n = CompiledPlan::node_unknown(r->n);
-            ResistorDevice::record_stencil(coords, p, n);
-            plan.devices.push_back(std::make_unique<ResistorDevice>(p, n, r->ohms, r->ac_ohms));
+            plan.resistor_device_indices.emplace(r->id, plan.devices.size());
+            if (use_branch_resistor(*r)) {
+                auto br = plan.branch_unknowns.at(r->id);
+                BranchResistorDevice::record_stencil(coords, p, n, br);
+                plan.devices.push_back(std::make_unique<BranchResistorDevice>(p, n, br, r->ohms, r->ac_ohms));
+            } else {
+                ResistorDevice::record_stencil(coords, p, n);
+                plan.devices.push_back(std::make_unique<ResistorDevice>(p, n, r->ohms, r->ac_ohms));
+            }
         } else if (const auto* c = std::get_if<core::CapacitorSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(c->p);
             auto n = CompiledPlan::node_unknown(c->n);
@@ -3013,6 +3220,26 @@ Diagnostic compile_circuit(
                     std::move(osdi_prepared.at(o->id)), term_unks, int_unks, coords, dev);
                 !d.ok()) {
                 return d;
+            }
+            plan.devices.push_back(std::move(dev));
+        } else if (const auto* xa = std::get_if<core::XspiceAnalogSpec>(&elem)) {
+            std::vector<std::optional<UnknownId>> port_unks;
+            port_unks.reserve(xa->ports.size());
+            for (NodeId nid : xa->ports) {
+                port_unks.push_back(CompiledPlan::node_unknown(nid));
+            }
+            const auto br_it = xspice_branch_nodes.find(xa->id);
+            const auto int_it = xspice_int_nodes.find(xa->id);
+            const std::span<const UnknownId> br_span =
+                (br_it != xspice_branch_nodes.end()) ? std::span<const UnknownId>(br_it->second) : std::span<const UnknownId>{};
+            const std::span<const UnknownId> int_span =
+                (int_it != xspice_int_nodes.end()) ? std::span<const UnknownId>(int_it->second) : std::span<const UnknownId>{};
+            auto dev = create_xspice_analog_device(*xa, port_unks, br_span, int_span, coords);
+            if (!dev) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "unsupported XSPICE analog model kind", xa->id);
+            }
+            if (xspice_analog_has_ac_override(*xa)) {
+                plan.xspice_ac_device_indices.push_back(plan.devices.size());
             }
             plan.devices.push_back(std::move(dev));
         }

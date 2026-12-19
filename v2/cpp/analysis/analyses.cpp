@@ -43,7 +43,8 @@ bool plan_supports_dc_audit(const devices::CompiledPlan& plan, double temperatur
                    std::holds_alternative<core::ThyristorSpec>(e) ||
                    std::holds_alternative<core::MesfetSpec>(e) ||
                    std::holds_alternative<core::SaturableCoreSpec>(e) ||
-                   std::holds_alternative<core::OsdiInstanceSpec>(e)) {
+                   std::holds_alternative<core::OsdiInstanceSpec>(e) ||
+                   std::holds_alternative<core::XspiceAnalogSpec>(e)) {
             return false;
         }
     }
@@ -318,6 +319,7 @@ Diagnostic run_dc_sweep(
                 !d.ok()) {
                 return d;
             }
+            plan.commit_all_trials();
             res.worst_backward_error = std::max(res.worst_backward_error, nrep.worst_backward_error);
             res.points.push_back(DcSweepPoint{v, x_guess});
         }
@@ -330,10 +332,14 @@ Diagnostic run_dc_sweep(
         if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;
         if (auto d = solver->factor(g_vals); !d.ok()) return d;
 
+        const bool sweeps_matrix = plan.dc_sweep_modifies_jacobian(opts.source_id);
         std::vector<double> rhs(dim);
         for (double v : sweep_vals) {
             if (auto d = plan.set_dc_source_override(opts.source_id, v); !d.ok()) return d;
             if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;
+            if (sweeps_matrix) {
+                if (auto d = solver->factor(g_vals); !d.ok()) return d;
+            }
             for (std::uint32_t i = 0; i < dim; ++i) rhs[i] = -f0[i];
 
             std::vector<double> x(dim, 0.0);

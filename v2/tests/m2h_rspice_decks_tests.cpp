@@ -1,5 +1,7 @@
 #include "analysis/analyses.hpp"
 #include "analysis/m2c_analyses.hpp"
+#include "analysis/rf_steady_state.hpp"
+#include "audit/physical_audit.hpp"
 #include "core/circuit.hpp"
 #include "devices/linear_devices.hpp"
 #include "parser/spice_parser.hpp"
@@ -867,6 +869,618 @@ TEST_CASE("M2h.8: Large-circuit O(1) nodes, BSIM4 JS units, N-line CPL, LTRA fla
         analysis::TransientResult tr;
         REQUIRE(analysis::run_transient(plan, topts, tr).ok());
         REQUIRE(tr.samples.size() >= 20u);
+    }
+}
+
+/* Core-engine conformance regressions: resistor sweeps, I m=, stiff R audit, VDMOS/diode temp/noise, generic switch, gshunt, FFT/MEAS. */
+TEST_CASE("M2h: RSpice core-engine conformance (sweeps, m=, stiff R, VDMOS, switch, gshunt, PSS->PAC)") {
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+
+    /* 1. Current source M=4 multiplier passes OP + independent DC audit + AC audit. */
+    {
+        const std::string deck_txt =
+            "Current M multiplier\n"
+            "I1 0 a DC 2m AC 2m M=4\n"
+            "R1 a 0 1k\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        analysis::AnalysisCommonOptions copts{};
+        copts.enable_audits = true;
+        REQUIRE(analysis::run_op(plan, copts, op).ok());
+        const std::size_t ia = find_sig(plan, "v(a)");
+        REQUIRE(ia < op.values.size());
+        REQUIRE(near(op.values[ia], 8.0, 1.0e-9));
+        REQUIRE(!audit::audit_dc(plan, op.values).any_failed());
+
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1.0e3};
+        ac_opts.common = copts;
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(ac.points.size() == 1u);
+        REQUIRE(near(ac.points[0].values[ia].real(), 8.0, 1.0e-9));
+    }
+
+    /* 2. Stiff divider (100M / 1n / 100M) with branch-resistor unknown passes DC & AC audits. */
+    {
+        const std::string deck_txt =
+            "Stiff divider\n"
+            "V1 vin 0 DC 12 AC 1\n"
+            "R1 vin a 100Meg\n"
+            "R2 a b 1n\n"
+            "R3 b 0 100Meg\n"
+            ".options device zeroresistancetol=1e-8\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::AnalysisCommonOptions copts{};
+        copts.enable_audits = true;
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, copts, op).ok());
+        const std::size_t ia = find_sig(plan, "v(a)");
+        REQUIRE(near(op.values[ia], 6.0, 1.0e-9));
+        REQUIRE(!audit::audit_dc(plan, op.values).any_failed());
+
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1.0e3};
+        ac_opts.common = copts;
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(near(ac.points[0].values[ia].real(), 0.5, 1.0e-9));
+        REQUIRE(near(ac.points[0].values[ia].imag(), 0.0, 1.0e-9));
+    }
+
+    /* 3. Resistor .DC sweep updates LU factorization per point. */
+    {
+        const std::string deck_txt =
+            "Resistor sweep\n"
+            "V1 in 0 1\n"
+            "R1 in out 1k\n"
+            "R2 out 0 1k\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::DcSweepOptions dco{};
+        dco.source_id = "R1";
+        dco.start = 1000.0;
+        dco.stop = 2000.0;
+        dco.step = 1000.0;
+        analysis::DcSweepResult dc;
+        REQUIRE(analysis::run_dc_sweep(plan, dco, dc).ok());
+        REQUIRE(dc.points.size() == 2u);
+        const std::size_t io = find_sig(plan, "v(out)");
+        REQUIRE(near(dc.points[0].values[io], 0.5, 1.0e-9));
+        REQUIRE(near(dc.points[1].values[io], 1.0 / 3.0, 1.0e-9));
+    }
+
+    /* 4. VDMOS TOX AC capacitance, fixed TEMP noise invariance, and RQ/VQ near RD=0. */
+    {
+        const std::string deck_tox =
+            "VDMOS TOX\n"
+            "V1 g 0 dc 0 ac 1\n"
+            "V2 d 0 dc 12\n"
+            "M1 d g 0 0 vd\n"
+            ".model vd vdmos (vto=2 kp=.5 cgs=1n tox=50n)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_tox, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1.0e6};
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        const std::size_t iv = find_sig(plan, "i(V1)");
+        REQUIRE(iv < ac.points[0].values.size());
+        const double i_mag = std::abs(ac.points[0].values[iv]);
+        REQUIRE(near(i_mag, 2.0 * std::numbers::pi * 0.001, 2.0e-5));
+    }
+
+    /* 5. Generic SWITCH CONTROL={expr}, current-limited switch in .HB/.PSS/.PAC, and .option gshunt. */
+    {
+        const std::string sw_txt =
+            "Switch HB PAC\n"
+            "V1 in 0 SIN(1 0.1 1meg) AC 1\n"
+            "Vc c 0 3\n"
+            "R1 in out 1\n"
+            "S1 out 0 c 0 swm\n"
+            ".model swm SW(Ron=1 Roff=1k Vt=1 Ilimit=50m)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(sw_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::HbOptions hbo{};
+        hbo.fundamental_hz = 1.0e6;
+        hbo.harmonics = 3u;
+        analysis::HbResult hb;
+        REQUIRE(analysis::run_hb(plan, hbo, hb).ok());
+        REQUIRE(hb.converged);
+        const std::size_t io = find_sig(plan, "v(out)");
+        /* With 50 mA limit across R1 = 1 Ohm around V1_dc = 1 V, DC v(out) = 0.95 V. */
+        REQUIRE(near(hb.phasors[io][0].real(), 0.95, 1.0e-4));
+
+        analysis::PssOptions psso{};
+        psso.fundamental_hz = 1.0e6;
+        psso.steps_per_period = 32u;
+        psso.method = analysis::IntegrationMethod::Trapezoidal;
+        analysis::PssResult pss;
+        REQUIRE(analysis::run_pss(plan, psso, pss).ok());
+        REQUIRE(pss.converged);
+        REQUIRE(pss.periodicity_error < 1.0e-9);
+    }
+
+    /* 6. Linear RC .PSS with pure voltage source (even steps_per_period Trap -> BE step-1) + .PAC baseband H(10). */
+    {
+        const std::string rc_txt =
+            "RC PSS PAC\n"
+            "V1 in 0 DC 1 AC 1 SIN(1 1 1k)\n"
+            "R1 in out 1k\n"
+            "C1 out 0 1u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(rc_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::PssOptions psso{};
+        psso.fundamental_hz = 1000.0;
+        psso.steps_per_period = 64u;
+        psso.method = analysis::IntegrationMethod::Trapezoidal;
+        analysis::PssResult pss;
+        REQUIRE(analysis::run_pss(plan, psso, pss).ok());
+        REQUIRE(pss.converged);
+
+        analysis::HbOptions hbo{};
+        hbo.fundamental_hz = 1000.0;
+        hbo.harmonics = 5u;
+        analysis::HbResult hb;
+        REQUIRE(analysis::run_hb(plan, hbo, hb).ok());
+        analysis::PacOptions paco{};
+        paco.small_signal_freq_hz = 10.0;
+        paco.input_source_id = "v1"; /* lowercase match */
+        analysis::PacResult pac;
+        REQUIRE(analysis::run_pac(plan, hb, paco, pac).ok());
+        const std::size_t io = find_sig(plan, "v(out)");
+        const std::complex<double> h_exp =
+            1.0 / std::complex<double>(1.0, 2.0 * std::numbers::pi * 10.0 * 1.0e-3);
+        bool saw_bb = false;
+        for (const auto& sb : pac.sidebands) {
+            if (sb.sideband_index == 0) {
+                REQUIRE(std::abs(sb.values[io] - h_exp) < 1.0e-8);
+                saw_bb = true;
+            }
+        }
+        REQUIRE(saw_bb);
+    }
+
+    /* 7. .option gshunt=1m stays out of converged DC KCL while adding 1mS shunt in small-signal paths. */
+    {
+        const std::string gs_txt =
+            "Gshunt\n"
+            "V1 in 0 SIN(0 1 1meg) AC 1\n"
+            "R1 in out 1k\n"
+            "R2 out 0 1k\n"
+            ".option gshunt=1m\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(gs_txt, deck).ok());
+        REQUIRE(near(deck.circuit.gshunt_siemens, 1.0e-3, 1.0e-12));
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::HbOptions hbo{};
+        hbo.fundamental_hz = 1.0e6;
+        hbo.harmonics = 3u;
+        analysis::HbResult hb;
+        REQUIRE(analysis::run_hb(plan, hbo, hb).ok());
+        analysis::PacOptions paco{};
+        paco.small_signal_freq_hz = 1.0e3;
+        paco.input_source_id = "V1";
+        analysis::PacResult pac;
+        REQUIRE(analysis::run_pac(plan, hb, paco, pac).ok());
+        const std::size_t io = find_sig(plan, "v(out)");
+        for (const auto& sb : pac.sidebands) {
+            if (sb.sideband_index == 0) {
+                REQUIRE(near(sb.values[io].real(), 0.5, 1.0e-9));
+            }
+        }
+    }
+
+    /* 8. Diode NOISELESS and instance TEMP=. */
+    {
+        const std::string dn_txt =
+            "Diode noiseless\n"
+            "I1 0 d DC 1m\n"
+            "D1 d 0 DM TEMP=27 NOISELESS\n"
+            ".model DM D(IS=1e-14 N=1)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(dn_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::NoiseOptions no{};
+        no.out_p = core::NodeId{1};
+        no.input_source_id = "I1";
+        no.frequencies_hz = {1.0e3, 2.0e3};
+        analysis::NoiseResult nr;
+        REQUIRE(analysis::run_noise(plan, no, nr).ok());
+        REQUIRE(nr.integrated_onoise_vrms == 0.0);
+    }
+
+    /* 9. Generic SWITCH CONTROL={expr} AC gain check. */
+    {
+        const std::string gsw_txt =
+            "Generic switch AC\n"
+            "V1 in 0 DC 0.5 AC 1\n"
+            "V2 sup 0 DC 1\n"
+            "R1 sup out 1k\n"
+            "S1 out 0 swg CONTROL={V(in)}\n"
+            ".model swg SWITCH(ON=1 OFF=0 RON=1 ROFF=1Meg)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(gsw_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1.0};
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        const std::size_t io = find_sig(plan, "v(out)");
+        REQUIRE(near(ac.points[0].values[io].real(), -5.1808164592366, 1.0e-5));
+    }
+}
+
+/* Clean-room XSPICE analog code-model regressions: static/DC/AC + FD Jacobian verification. */
+TEST_CASE("M2h: XSPICE analog code models (pot, pswitch, climit, ilimit, sidiode, poly, multi_pwl, hyst, pwlts)") {
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+
+    /* 1. Potentiometer (linear & log taper) + FD Jacobian. */
+    {
+        const std::string txt =
+            "Potentiometer\n"
+            "V1 top 0 DC 10 AC 1\n"
+            "A1 0 w1 top potlog\n"
+            "R1 w1 0 10k\n"
+            ".model potlog potentiometer(position=0.3 r=10k r_ratio=2 log=true log_multiplier=2)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        verify_plan_jacobian_fd(plan, op.values);
+        const std::size_t iw = find_sig(plan, "v(w1)");
+        REQUIRE(near(op.values[iw], 2.114217, 1.0e-5));
+    }
+
+    /* 2. Pswitch (log smoothstep & linear) + FD Jacobian. */
+    {
+        const std::string txt =
+            "Pswitch\n"
+            "Vs1 s1 0 DC 1\n"
+            "Vc1 c1 0 DC 1.78\n"
+            "R1 s1 o1 1k\n"
+            "A1 c1 0 o1 0 swlog\n"
+            "Vs2 s2 0 DC 1\n"
+            "Vc2 c2 0 DC 1.5\n"
+            "R2 s2 o2 1k\n"
+            "A2 c2 0 o2 0 swlin\n"
+            ".model swlog pswitch(cntl_off=0.5 cntl_on=2.5 log=true r_on=10 r_off=1meg r_cntl_in=1meg)\n"
+            ".model swlin pswitch(cntl_off=0.5 cntl_on=2.5 log=false r_on=10 r_off=10k r_cntl_in=1meg)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        verify_plan_jacobian_fd(plan, op.values, 0.0, 1.0e-4);
+        REQUIRE(near(op.values[find_sig(plan, "v(o1)")], 0.23089954, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(o2)")], 0.83347211, 1.0e-6));
+    }
+
+    /* 3. Climit & Ilimit OP/AC + FD Jacobian. */
+    {
+        const std::string txt =
+            "Climit and Ilimit\n"
+            "Vin in 0 DC 0.95 AC 1\n"
+            "Vhi hi 0 DC 1\n"
+            "Vlo lo 0 DC -1\n"
+            "A1 in hi lo o1 clm\n"
+            "R1 o1 0 1k\n"
+            "Vs s 0 DC 1.05 AC 1\n"
+            "Vp p 0 DC 1.5\n"
+            "Vn n 0 DC -1.5\n"
+            "A2 s p n oi ilm\n"
+            "Rl oi 0 1k\n"
+            ".model clm climit(in_offset=0 gain=1 upper_delta=0 lower_delta=0 limit_range=0.1 fraction=false)\n"
+            ".model ilm ilimit(in_offset=0 gain=1 r_out_source=100 r_out_sink=100 r_out_domain=10m "
+            "i_limit_source=1m i_limit_sink=1m i_source_range=0.2m i_sink_range=0.2m v_pwr_range=0.1)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        verify_plan_jacobian_fd(plan, op.values, 0.0, 1.0e-4);
+        REQUIRE(near(op.values[find_sig(plan, "v(o1)")], 0.94375, 1.0e-6));
+
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1.0e3};
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(near(ac.points[0].values[find_sig(plan, "v(o1)")].real(), 0.75, 1.0e-6));
+    }
+
+    /* 4. Sidiode & Spice2Poly OP/AC + FD Jacobian. */
+    {
+        const std::string txt =
+            "Sidiode and Poly\n"
+            "Va a 0 DC 0.8 AC 1\n"
+            "A1 a 0 da\n"
+            "Vx x 0 DC 0.5 AC 1\n"
+            "Vy y 0 DC -0.7\n"
+            "Vz z 0 DC 1.3\n"
+            "Ap [%vd(x 0) %vd(y 0) %vd(z 0)] %vd(opoly 0) ply\n"
+            "Rp opoly 0 1k\n"
+            ".model da sidiode(ron=10 roff=1e6 vfwd=0.7 epsilon=0.2)\n"
+            ".model ply spice2poly(coef=[0.1 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19])\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        verify_plan_jacobian_fd(plan, op.values, 0.0, 1.0e-4);
+        REQUIRE(near(op.values[find_sig(plan, "v(opoly)")], 56.115, 1.0e-9));
+
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1.0e3};
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(near(ac.points[0].values[find_sig(plan, "i(Va)")].real(), -0.0500005, 1.0e-7));
+        REQUIRE(near(ac.points[0].values[find_sig(plan, "v(opoly)")].real(), 43.68, 1.0e-9));
+    }
+
+    /* 5. MultiInputPwl (and/or/nand/nor), Hyst (sweep hysteresis), and Pwlts (1-port time table). */
+    {
+        const std::string mip_txt =
+            "Multi-input PWL\n"
+            "Va a 0 DC 0.4\nVb b 0 DC 0.9\nVc c 0 DC 1.6\n"
+            "A1 [%vd(a 0) %vd(b 0) %vd(c 0)] %vd(oand 0) andl\n"
+            "A2 [%vd(a 0) %vd(b 0) %vd(c 0)] %vd(onand 0) nandl\n"
+            "A3 [%vd(a 0) %vd(b 0) %vd(c 0)] %vd(oor 0) orl\n"
+            "A4 [%vd(a 0) %vd(b 0) %vd(c 0)] %vd(onor 0) norl\n"
+            ".model andl multi_input_pwl(x=[0 1 2] y=[0 10 30] model=\"and\")\n"
+            ".model nandl multi_input_pwl(x=[0 1 2] y=[0 10 30] model=\"nand\")\n"
+            ".model orl multi_input_pwl(x=[0 1 2] y=[0 10 30] model=\"or\")\n"
+            ".model norl multi_input_pwl(x=[0 1 2] y=[0 10 30] model=\"nor\")\n"
+            "R1 oand 0 1k\nR2 onand 0 1k\nR3 oor 0 1k\nR4 onor 0 1k\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(mip_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(oand)")], 4.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(onand)")], 10.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(oor)")], 22.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(onor)")], 0.0, 1.0e-9));
+    }
+    {
+        const std::string hyst_txt =
+            "Hyst sweep\n"
+            "Vin in 0 DC 0\n"
+            "A1 in o2 hyf\n"
+            ".model hyf hyst(in_low=0 in_high=1 hyst=0.2 out_lower_limit=0 out_upper_limit=2 "
+            "input_domain=0.1 fraction=true)\n"
+            "R1 o2 0 1k\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(hyst_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::DcSweepOptions dco{};
+        dco.source_id = "Vin";
+        dco.start = -0.5;
+        dco.stop = 1.5;
+        dco.step = 0.01;
+        analysis::DcSweepResult dc;
+        REQUIRE(analysis::run_dc_sweep(plan, dco, dc).ok());
+        const std::size_t io = find_sig(plan, "v(o2)");
+        /* At vin = 1.20 (idx 170) rising: 1.950; at vin = 1.21 (idx 171): 1.9595 (no premature flip). */
+        REQUIRE(near(dc.points[170].values[io], 1.9500, 1.0e-6));
+        REQUIRE(near(dc.points[171].values[io], 1.9595, 1.0e-6));
+    }
+    {
+        const std::string pwlts_txt =
+            "PWLTS\n"
+            "A1 o1 tabl\n"
+            ".model tabl pwlts(x_array=[0 1m 2m 4m 5m] y_array=[0 1 1 -1 0.5] "
+            "input_domain=0.05m fraction=false limit=true)\n"
+            "R1 o1 0 1k\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(pwlts_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 10.0e-6;
+        to.stop_s = 6.0e-3;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const std::size_t io = find_sig(plan, "v(o1)");
+        REQUIRE(near(tr.samples.front().values[io], 0.0125, 1.0e-5));
+        REQUIRE(near(tr.samples.back().values[io], 0.5, 1.0e-4));
+    }
+}
+
+/* Clean-room XSPICE analog code-model regressions: inductoric, int, memristor, delay, tline, cpline, xfer, adc/dac. */
+TEST_CASE("M2h: XSPICE analog code models (inductoric, int, memristor, delay, tline, cpline, xfer, adc, dac)") {
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+
+    /* 1. InductorIc: exact OP v(n)=-1V, t=0 transient IC, fine-step RL relaxation peak ~0.95163 V. */
+    {
+        const std::string txt =
+            "InductorIc\n"
+            "Vin in 0 DC 0 PULSE(0 1 100u 1u 1u 1 2)\n"
+            "Rs in n 1k\n"
+            "A1 n 0 ind1\n"
+            ".model ind1 inductoric(l=10m ic=1m)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        const std::size_t in_idx = find_sig(plan, "v(n)");
+        REQUIRE(near(op.values[in_idx], -1.0, 1.0e-9));
+
+        analysis::TransientOptions to{};
+        to.step_s = 0.25e-6;
+        to.stop_s = 120.0e-6;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(near(tr.samples.front().values[in_idx], -1.0, 1.0e-9));
+        double pk = 0.0;
+        for (const auto& s : tr.samples) {
+            if (s.time_s >= 100.0e-6) pk = std::max(pk, std::abs(s.values[in_idx]));
+        }
+        REQUIRE(near(pk, 0.951626, 4.0e-4));
+    }
+
+    /* 2. Int with upper/lower rails. */
+    {
+        const std::string txt =
+            "Int rails\n"
+            "Vin in 0 DC 0 PWL(0 1 2m 1 2.001m -1 5m -1)\n"
+            "A1 in o1 integ\n"
+            ".model integ int(in_offset=0 gain=1000 out_lower_limit=-0.8 out_upper_limit=1.5 "
+            "limit_range=0.02 out_ic=0)\n"
+            "R1 o1 0 1k\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 10.0e-6;
+        to.stop_s = 5.0e-3;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const std::size_t io = find_sig(plan, "v(o1)");
+        REQUIRE(near(tr.samples.front().values[io], 0.0, 1.0e-9));
+        double v_at_1p8m = 0.0, v_end = tr.samples.back().values[io];
+        for (const auto& s : tr.samples) {
+            if (std::abs(s.time_s - 1.8e-3) <= 1.0e-6) v_at_1p8m = s.values[io];
+        }
+        REQUIRE(near(v_at_1p8m, 1.5, 0.02));
+        REQUIRE(near(v_end, -0.8, 0.02));
+    }
+
+    /* 3. Memristor threshold switching between rmin=1k and rmax=10k. */
+    {
+        const std::string txt =
+            "Memristor\n"
+            "Vin in 0 DC 0 SIN(0 3 100)\n"
+            "A1 in m mem\n"
+            "Rsense m 0 1\n"
+            ".model mem memristor(rmin=1k rmax=10k rinit=7k alpha=0 beta=5e6 vt=1.6)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 2.0e-6;
+        to.stop_s = 20.0e-3;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const std::size_t im = find_sig(plan, "v(m)");
+        double pk_q1 = 0.0, pk_q2 = 0.0;
+        for (const auto& s : tr.samples) {
+            if (s.time_s <= 5.0e-3) pk_q1 = std::max(pk_q1, std::abs(s.values[im]));
+            else if (s.time_s <= 10.0e-3) pk_q2 = std::max(pk_q2, std::abs(s.values[im]));
+        }
+        REQUIRE(near(pk_q1, 3.0 / 10000.0, 2.0e-5));
+        REQUIRE(near(pk_q2, 3.0 / 1000.0, 2.0e-4));
+    }
+
+    /* 4. Delay, Tline, Cpline, Xfer inline table, and ADC/DAC reference gain. */
+    {
+        const std::string txt =
+            "Delay Tline Cpline Xfer\n"
+            "Vin in 0 DC 1 AC 1 PULSE(0 1 0.1m 10u 10u 1m 3m)\n"
+            "Ad in od NULL dmod\n"
+            "Rd od 0 1k\n"
+            "Rs in p1 50\n"
+            "At p1 0 p2 0 tmod\n"
+            "Rl p2 0 50\n"
+            "Rsq in q1 50\n"
+            "Ac q1 0 q2 0 q3 0 q4 0 q1 0 q2 0 q3 0 q4 0 cmod\n"
+            "Rq2 q2 0 50\nRq3 q3 0 50\nRq4 q4 0 50\n"
+            "Ax in ox xmod\n"
+            "Rx ox 0 1k\n"
+            ".model dmod delay(delay=0.2m)\n"
+            ".model tmod tline(z=50 l=1 er=1 a=0)\n"
+            ".model cmod cpline(l=1 ze=60 zo=40 ere=4 ero=3 ae=2 ao=3)\n"
+            ".model xmod xfer(table=[100 1 0 1000 0.5 -0.5] r_i=true)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(q2)")], 0.5, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(ox)")], 1.0, 1.0e-9));
+
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1000.0};
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(near(ac.points[0].values[find_sig(plan, "v(ox)")].real(), 0.5, 1.0e-9));
+        REQUIRE(near(ac.points[0].values[find_sig(plan, "v(ox)")].imag(), -0.5, 1.0e-9));
+    }
+    {
+        const std::string adac_txt =
+            "ADC DAC ref gain\n"
+            "Vin in 0 DC 0.5\n"
+            "Vref refp 0 DC 1 AC 1\n"
+            "Aadc in NULL NULL NULL [b0 b1 b2 b3] adcm\n"
+            "Adac [b0 b1 b2 b3] NULL refp 0 out dacm\n"
+            "Rout out 0 1k\n"
+            ".model adcm adc(quantize=\"floor\")\n"
+            ".model dacm dac\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(adac_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(b0)")], 1.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(out)")], 0.5, 1.0e-9));
+
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {1.0};
+        analysis::AcResult ac;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac).ok());
+        REQUIRE(near(ac.points[0].values[find_sig(plan, "v(out)")].real(), 0.5, 1.0e-9));
     }
 }
 

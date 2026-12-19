@@ -326,7 +326,6 @@ Diagnostic run_pss(
     const double period = 1.0 / opts.fundamental_hz;
     const double h = period / static_cast<double>(opts.steps_per_period);
     const bool use_trap = (opts.method == IntegrationMethod::Trapezoidal);
-    const double alpha = use_trap ? (2.0 / h) : (1.0 / h);
 
     std::unique_ptr<linalg::RealLinearSolver> lin_solver;
     if (auto d = linalg::create_real_solver(opts.common.backend, lin_solver); !d.ok()) return d;
@@ -375,18 +374,23 @@ Diagnostic run_pss(
 
         std::vector<double> x_curr(n, 0.0);
         for (std::size_t step = 1u; step <= opts.steps_per_period; ++step) {
+            /* Use one Backward Euler startup step when shooting with Trapezoidal rule so
+             * algebraic variables (e.g. pure voltage source nodes/branches) are projected
+             * onto S_1 = 0 rather than oscillating with eigenvalue (-1)^N = +1 on even N. */
+            const bool step_trap = use_trap && (step > 1u);
+            const double step_alpha = step_trap ? (2.0 / h) : (1.0 / h);
             const double t_curr = static_cast<double>(step) * h;
-            if (use_trap) {
-                for (std::size_t i = 0; i < n; ++i) history[i] = f_prev[i] - alpha * q_prev[i];
+            if (step_trap) {
+                for (std::size_t i = 0; i < n; ++i) history[i] = f_prev[i] - step_alpha * q_prev[i];
             } else {
-                for (std::size_t i = 0; i < n; ++i) history[i] = -alpha * q_prev[i];
+                for (std::size_t i = 0; i < n; ++i) history[i] = -step_alpha * q_prev[i];
             }
 
             x_curr = x_prev;
             solver::NewtonProblem prob{};
             prob.time_s = t_curr;
             prob.mode = AnalysisMode::Transient;
-            prob.alpha = alpha;
+            prob.alpha = step_alpha;
             prob.history = history;
 
             solver::NewtonReport nrep{};
@@ -406,14 +410,14 @@ Diagnostic run_pss(
 
             if (compute_monodromy) {
                 /* Exact tangent propagation: (G_k + alpha C_k) S_k = (alpha C_{k-1} [- G_{k-1}]) S_{k-1}. */
-                for (std::size_t k = 0; k < nnz; ++k) j_step[k] = g_curr[k] + alpha * c_curr[k];
+                for (std::size_t k = 0; k < nnz; ++k) j_step[k] = g_curr[k] + step_alpha * c_curr[k];
                 if (auto d = lin_solver->factor(j_step); !d.ok()) return d;
 
                 std::vector<double> rhs_mat(nnz, 0.0);
-                if (use_trap) {
-                    for (std::size_t k = 0; k < nnz; ++k) rhs_mat[k] = alpha * c_prev[k] - g_prev[k];
+                if (step_trap) {
+                    for (std::size_t k = 0; k < nnz; ++k) rhs_mat[k] = step_alpha * c_prev[k] - g_prev[k];
                 } else {
-                    for (std::size_t k = 0; k < nnz; ++k) rhs_mat[k] = alpha * c_prev[k];
+                    for (std::size_t k = 0; k < nnz; ++k) rhs_mat[k] = step_alpha * c_prev[k];
                 }
 
                 for (std::size_t c = 0; c < n; ++c) {
@@ -695,22 +699,34 @@ Diagnostic run_pac(
         return d;
     }
 
+    auto eq_ci = [](const std::string& a, const std::string& b) noexcept -> bool {
+        if (a.size() != b.size()) return false;
+        for (std::size_t k = 0; k < a.size(); ++k) {
+            auto ca = static_cast<unsigned char>(a[k]);
+            auto cb = static_cast<unsigned char>(b[k]);
+            if (ca >= 'A' && ca <= 'Z') ca = static_cast<unsigned char>(ca + ('a' - 'A'));
+            if (cb >= 'A' && cb <= 'Z') cb = static_cast<unsigned char>(cb + ('a' - 'A'));
+            if (ca != cb) return false;
+        }
+        return true;
+    };
+
     std::vector<Complex> rhs(cm.dim, Complex{0.0, 0.0});
     const std::size_t idx0 = cm.h_max; /* sideband k = 0 (at f_s) */
     bool found_src = false;
     for (const auto& elem : plan.circuit.elements) {
-        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem); v != nullptr && v->id == opts.input_source_id) {
+        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem); v != nullptr && eq_ci(v->id, opts.input_source_id)) {
             const auto br = plan.branch_unknowns.at(v->id);
             rhs[static_cast<std::size_t>(br.value) * cm.s_count + idx0] = Complex{1.0, 0.0};
             found_src = true;
             break;
         }
-        if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem); i != nullptr && i->id == opts.input_source_id) {
+        if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem); i != nullptr && eq_ci(i->id, opts.input_source_id)) {
             if (auto u = devices::CompiledPlan::node_unknown(i->p)) {
-                rhs[static_cast<std::size_t>(u->value) * cm.s_count + idx0] -= Complex{1.0, 0.0};
+                rhs[static_cast<std::size_t>(u->value) * cm.s_count + idx0] -= Complex{i->m_mult, 0.0};
             }
             if (auto u = devices::CompiledPlan::node_unknown(i->n)) {
-                rhs[static_cast<std::size_t>(u->value) * cm.s_count + idx0] += Complex{1.0, 0.0};
+                rhs[static_cast<std::size_t>(u->value) * cm.s_count + idx0] += Complex{i->m_mult, 0.0};
             }
             found_src = true;
             break;
@@ -869,8 +885,9 @@ Diagnostic run_pnoise(
 
     for (const auto& elem : plan.circuit.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
-            if (r->ohms <= 0.0) continue;
-            const double si = 4.0 * kBoltzmannRf * opts.temperature_k / r->ohms;
+            const double r_noise = (r->ac_ohms > 0.0) ? r->ac_ohms : r->ohms;
+            if (r_noise <= 0.0 || r->noiseless) continue;
+            const double si = 4.0 * kBoltzmannRf * opts.temperature_k / r_noise;
             double tf_sum = 0.0;
             for (std::size_t idx = 0; idx < cm.s_count; ++idx) {
                 const Complex tf = z_node(r->p, idx) - z_node(r->n, idx);
@@ -878,17 +895,38 @@ Diagnostic run_pnoise(
             }
             total_psd += tf_sum * si;
         } else if (const auto* d = std::get_if<core::DiodeSpec>(&elem)) {
+            if (d->noiseless) continue;
             /*
              * Exact cyclostationary shot-noise Parseval identity over the HB time grid:
              *   S_v,out = (1/S) * sum_m (2*q*|I_d(t_m)|) * |sum_{k=-H..+H} (Z_{p,k} - Z_{n,k}) * exp(-j*k*theta_m)|^2.
              * Guaranteed non-negative and reduces identically to stationary .NOISE when I_d(t) is constant.
              */
-            const double nvt = d->n_emission * d->vt_volts;
+            const double t_k = d->instance_temp_c.has_value()
+                                   ? std::max(50.0, *d->instance_temp_c + 273.15)
+                                   : opts.temperature_k;
+            const double tnom_k = d->tnom_c + 273.15;
+            const bool temp_changed = (std::abs(t_k - tnom_k) > 1.0e-9);
+            const double vt = (d->vt_explicit || !temp_changed)
+                                  ? d->vt_volts
+                                  : std::max(0.005, kBoltzmannRf * t_k / kElemChargeRf);
+            const double nvt = d->n_emission * vt;
+            const double scale = d->area * d->m_mult;
+            double is_t = d->is_amps;
+            if (temp_changed && is_t > 0.0) {
+                const double ratio = t_k / tnom_k;
+                const double vt_t = kBoltzmannRf * t_k / kElemChargeRf;
+                const double vt_nom = kBoltzmannRf * tnom_k / kElemChargeRf;
+                const double arg = std::clamp(
+                    (d->xti / d->n_emission) * std::log(ratio) +
+                        (d->eg_ev / vt_nom - d->eg_ev / vt_t) / d->n_emission,
+                    -60.0, 60.0);
+                is_t *= std::exp(arg);
+            }
             double diode_psd = 0.0;
             for (std::size_t m = 0; m < cm.s_count; ++m) {
                 const double vd = node_val_rf(hb_operating_point.waveform[m].values, d->p) -
                                   node_val_rf(hb_operating_point.waveform[m].values, d->n);
-                const double id = d->is_amps * std::expm1(std::min(vd / nvt, 80.0));
+                const double id = scale * is_t * std::expm1(std::min(vd / nvt, 80.0));
                 const double si_m = 2.0 * kElemChargeRf * std::abs(id);
 
                 const double theta_m = 2.0 * std::numbers::pi * static_cast<double>(m) * inv_s;

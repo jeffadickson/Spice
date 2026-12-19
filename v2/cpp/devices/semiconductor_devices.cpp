@@ -1105,7 +1105,9 @@ public:
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
         const double sgn = spec_.is_pchan ? -1.0 : 1.0;
-        const double t_k = std::max(50.0, ctx.temperature_k);
+        const double t_k = spec_.instance_temp_c.has_value()
+                               ? std::max(50.0, *spec_.instance_temp_c + 273.15)
+                               : std::max(50.0, ctx.temperature_k);
         const double tnom_k = spec_.tnom_c + 273.15;
         const double dt = t_k - tnom_k;
         const double vt = std::max(0.005, kBoltzmannQ * t_k);
@@ -1123,7 +1125,7 @@ public:
         spice_scale_vj_cjo(spec_.vj_volts, spec_.cjo_farads, spec_.m_grading, t_k, tnom_k, spec_.eg_ev, vj_t, cjo_t);
 
         /* Indices: 0=d, 1=g, 2=s, 3=di, 4=gi, 5=si */
-        const bool has_rd = (spec_.rd_ohms > 0.0 && terms_[3].has_value());
+        const bool has_rd = (spec_.rd_ohms > 1.0e-6 && terms_[3].has_value());
         const bool has_rg = (spec_.rg_ohms > 0.0 && terms_[4].has_value());
         const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[5].has_value());
 
@@ -1150,10 +1152,18 @@ public:
         const Dual6 s_diff = 0.5 * ((vov - vds) + d_sqrt((vov - vds) * (vov - vds) + 1.0e-6));
         const Dual6 vds_eff = s_vov - s_diff;
         const Dual6 mob_factor = 1.0 / (1.0 + spec_.theta_per_v * vov);
-        const Dual6 ids_chan =
+        Dual6 ids_chan =
             mult * kp_t * mob_factor * (vov * vds_eff - 0.5 * vds_eff * vds_eff) *
                 (1.0 + spec_.lambda_per_v * vds) +
             1.0e-12 * vds;
+        /* Optional quasi-saturation drift-region limiting (smoothly folds into channel without internal node cancellation). */
+        if (spec_.rq_ohms > 0.0 && spec_.vq_volts > 0.0) {
+            const double rq_eff = spec_.rq_ohms / mult;
+            const double i_crit = spec_.vq_volts / rq_eff + 1.0e-12;
+            const Dual6 ratio = ids_chan / i_crit;
+            const Dual6 denom = d_sqrt(1.0 + ratio * ratio);
+            ids_chan = ids_chan / denom;
+        }
 
         /* Antiparallel body diode (conducts source -> drain for N-channel, i.e. v_bd = vs_int - vd_int). */
         const Dual6 v_bd_raw = vs_int - vd_int;
@@ -1278,6 +1288,62 @@ public:
             q_terms[i] = sgn * q_terms[i];
         }
         return stamp_terminal_duals<6>(target, terms_, slots_, f_terms, q_terms);
+    }
+
+    void evaluate_noise(
+        double /*freq_hz*/,
+        double temperature_k,
+        std::span<const double> x_op,
+        std::vector<dae::NoiseSourceContribution>& out_sources) const override {
+        if (spec_.noiseless) return;
+        constexpr double kBoltzmannJ = 1.380649e-23;
+        const double t_k = spec_.instance_temp_c.has_value()
+                               ? std::max(50.0, *spec_.instance_temp_c + 273.15)
+                               : std::max(50.0, temperature_k);
+        const double tnom_k = spec_.tnom_c + 273.15;
+        const double dt = t_k - tnom_k;
+        const double mult = spec_.m_mult;
+        const double sgn = spec_.is_pchan ? -1.0 : 1.0;
+
+        const bool has_rd = (spec_.rd_ohms > 1.0e-6 && terms_[3].has_value());
+        const bool has_rg = (spec_.rg_ohms > 0.0 && terms_[4].has_value());
+        const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[5].has_value());
+        const auto d_node = has_rd ? terms_[3] : terms_[0];
+        const auto g_node = has_rg ? terms_[4] : terms_[1];
+        const auto s_node = has_rs ? terms_[5] : terms_[2];
+
+        const double vd_v = sgn * node_v(x_op, d_node);
+        const double vg_v = sgn * node_v(x_op, g_node);
+        const double vs_v = sgn * node_v(x_op, s_node);
+        const double vgs = vg_v - std::min(vd_v, vs_v);
+        const double vds = std::abs(vd_v - vs_v);
+
+        const double vto_mag = std::max(0.05, std::abs(spec_.vto_volts) + spec_.vtotc_v_per_k * dt);
+        const double kp_t =
+            (std::abs(spec_.kptc) > 0.0 && std::abs(dt) > 1.0e-9)
+                ? spec_.kp_a_per_v2 * std::pow(t_k / tnom_k, -spec_.kptc)
+                : spec_.kp_a_per_v2;
+        const double vov = std::max(0.0, vgs - vto_mag);
+        const double vds_eff = std::min(vov, vds);
+        const double mob = 1.0 / (1.0 + spec_.theta_per_v * vov);
+        const double gm = mult * kp_t * mob * vds_eff * (1.0 + spec_.lambda_per_v * vds);
+
+        const double s_ch = (8.0 / 3.0) * kBoltzmannJ * t_k * std::max(0.0, gm);
+        if (s_ch > 0.0) {
+            out_sources.push_back(dae::NoiseSourceContribution{spec_.id, "id_thermal", d_node, s_node, s_ch});
+        }
+        if (has_rd) {
+            out_sources.push_back(dae::NoiseSourceContribution{
+                spec_.id, "rd_thermal", terms_[0], terms_[3], 4.0 * kBoltzmannJ * t_k / (spec_.rd_ohms / mult)});
+        }
+        if (has_rg) {
+            out_sources.push_back(dae::NoiseSourceContribution{
+                spec_.id, "rg_thermal", terms_[1], terms_[4], 4.0 * kBoltzmannJ * t_k / (spec_.rg_ohms / mult)});
+        }
+        if (has_rs) {
+            out_sources.push_back(dae::NoiseSourceContribution{
+                spec_.id, "rs_thermal", terms_[2], terms_[5], 4.0 * kBoltzmannJ * t_k / (spec_.rs_ohms / mult)});
+        }
     }
 
     void commit_trial() noexcept override {}

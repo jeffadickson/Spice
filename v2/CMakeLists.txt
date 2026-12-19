@@ -136,6 +136,7 @@ add_library(spice_devices STATIC
     cpp/devices/linear_devices.cpp
     cpp/devices/semiconductor_devices.cpp
     cpp/devices/simd_device_banks.cpp
+    cpp/devices/xspice_analog_devices.cpp
 )
 target_include_directories(spice_devices PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp>

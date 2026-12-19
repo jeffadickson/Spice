@@ -436,6 +436,9 @@ int main(int argc, char** argv) {
     std::optional<spice::analysis::AcResult> last_ac;
     std::optional<spice::analysis::TransientResult> last_tran;
     std::optional<spice::analysis::HbResult> last_hb;
+    std::optional<spice::analysis::PssResult> last_pss;
+    std::optional<spice::analysis::FftResult> last_fft;
+    double last_fft_f0_hz = 0.0;
 
     /* Run post-processing directives (.FOUR/.FFT/.PAC/.PXF/.PNOISE) after primary analyses regardless of line order. */
     std::stable_partition(analyses.begin(), analyses.end(), [](const spice::parser::AnalysisCommand& c) {
@@ -537,6 +540,7 @@ int main(int argc, char** argv) {
                     std::cerr << "DC error: secondary sweep step cannot be zero\n";
                     return kExitParseOrValidate;
                 }
+                spice::analysis::DcSweepResult combined{};
                 for (double v2 = dc->start2; (dir2 > 0.0 ? v2 <= dc->stop2 + 1e-12 : v2 >= dc->stop2 - 1e-12); v2 += s2) {
                     if (auto d = plan.set_dc_source_override(*dc->source2_id, v2); !d.ok()) {
                         std::cerr << "DC error: " << d.message << "\n";
@@ -555,10 +559,26 @@ int main(int argc, char** argv) {
                         std::cerr << "DC error: " << d.message << "\n";
                         return kExitSolverError;
                     }
-                    total_points += res.points.size();
-                    last_dc = std::move(res);
+                    combined.backend_name = res.backend_name;
+                    combined.worst_backward_error = std::max(combined.worst_backward_error, res.worst_backward_error);
+                    for (auto& pt : res.points) {
+                        combined.points.push_back(std::move(pt));
+                    }
                 }
                 (void)plan.set_dc_source_override(*dc->source2_id, std::nullopt);
+                total_points = combined.points.size();
+                if (!csv_written && !csv_out_path.empty()) {
+                    csv << "sweep";
+                    for (const auto& sig : plan.signals) csv << "," << sig.id;
+                    csv << "\n";
+                    for (const auto& pt : combined.points) {
+                        csv << pt.sweep_value;
+                        for (double v : pt.values) csv << "," << v;
+                        csv << "\n";
+                    }
+                    csv_written = true;
+                }
+                last_dc = std::move(combined);
             } else {
                 spice::analysis::DcSweepOptions opts{};
                 opts.source_id = dc->source_id;
@@ -888,12 +908,26 @@ int main(int argc, char** argv) {
                 std::cerr << "FFT error: unknown signal '" << fft->signal_id << "'\n";
                 return kExitParseOrValidate;
             }
+            spice::analysis::TransientResult tran_slice;
+            const spice::analysis::TransientResult* tran_src = &(*last_tran);
+            if (fft->start_s.has_value() || fft->stop_s.has_value()) {
+                tran_slice.backend_name = last_tran->backend_name;
+                for (const auto& s : last_tran->samples) {
+                    if (fft->start_s.has_value() && s.time_s < *fft->start_s) continue;
+                    if (fft->stop_s.has_value() && s.time_s > *fft->stop_s) continue;
+                    tran_slice.samples.push_back(s);
+                }
+                tran_src = &tran_slice;
+            }
+            const bool use_hann = (fft->window != "rect" && fft->window != "rectangular");
             spice::analysis::FftResult res;
-            if (auto d = spice::analysis::compute_fft(*last_tran, *sig_idx, fft->n_points, true, res); !d.ok()) {
+            if (auto d = spice::analysis::compute_fft(*tran_src, *sig_idx, fft->n_points, use_hann, res); !d.ok()) {
                 std::cerr << "FFT error: " << d.message << "\n";
                 return kExitSolverError;
             }
             json << "    {\"kind\": \"fft\", \"bins\": " << res.frequencies_hz.size() << "}";
+            last_fft_f0_hz = fft->fundamental_hz;
+            last_fft = std::move(res);
         } else if (const auto* mc = std::get_if<spice::parser::McCommand>(&acmd)) {
             spice::analysis::MonteCarloOptions opts{};
             opts.trials = mc->runs;
@@ -940,21 +974,103 @@ int main(int argc, char** argv) {
             json << "    {\"kind\": \"pss\", \"fundamental_hz\": " << res.fundamental_hz
                  << ", \"iterations\": " << res.shooting_iterations
                  << ", \"periodicity_error\": " << res.periodicity_error << "}";
+            last_pss = std::move(res);
         } else if (const auto* pac = std::get_if<spice::parser::PacCommand>(&acmd)) {
-            if (!last_hb.has_value()) {
-                std::cerr << "PAC error: .PAC requires a preceding .HB analysis in the deck\n";
+            auto pss_to_hb_result = [](const spice::analysis::PssResult& pss_res) -> spice::analysis::HbResult {
+                const std::size_t n_unk = pss_res.waveform.empty() ? 0u : pss_res.waveform.front().values.size();
+                const std::size_t max_h_budget =
+                    (n_unk > 0u) ? ((1400u / n_unk > 1u) ? ((1400u / n_unk - 1u) / 2u) : 1u) : 1u;
+                const std::size_t raw_h =
+                    (pss_res.waveform.size() >= 3u) ? ((pss_res.waveform.size() - 1u) / 2u) : 1u;
+                const std::size_t h_use =
+                    std::max<std::size_t>(1u, std::min<std::size_t>({7u, raw_h, max_h_budget}));
+                const std::size_t s_cnt = 2u * h_use + 1u;
+                spice::analysis::HbResult hb_op{};
+                hb_op.converged = pss_res.converged;
+                hb_op.fundamental_hz = pss_res.fundamental_hz;
+                hb_op.harmonics = h_use;
+                hb_op.waveform.reserve(s_cnt);
+                const double period_s = (pss_res.fundamental_hz > 0.0) ? (1.0 / pss_res.fundamental_hz) : 0.0;
+                for (std::size_t m = 0; m < s_cnt; ++m) {
+                    const double t_m = period_s * static_cast<double>(m) / static_cast<double>(s_cnt);
+                    spice::analysis::TransientSample samp{};
+                    samp.time_s = t_m;
+                    samp.values.assign(n_unk, 0.0);
+                    if (!pss_res.waveform.empty()) {
+                        auto it = std::lower_bound(
+                            pss_res.waveform.begin(), pss_res.waveform.end(), t_m,
+                            [](const spice::analysis::TransientSample& a, double v) { return a.time_s < v; });
+                        if (it == pss_res.waveform.begin()) {
+                            samp.values = pss_res.waveform.front().values;
+                        } else if (it == pss_res.waveform.end()) {
+                            samp.values = pss_res.waveform.back().values;
+                        } else {
+                            const auto& s1 = *it;
+                            const auto& s0 = *(it - 1);
+                            const double dt = s1.time_s - s0.time_s;
+                            const double alpha = (dt > 0.0) ? std::clamp((t_m - s0.time_s) / dt, 0.0, 1.0) : 0.0;
+                            for (std::size_t k = 0; k < n_unk; ++k) {
+                                samp.values[k] = s0.values[k] + alpha * (s1.values[k] - s0.values[k]);
+                            }
+                        }
+                    }
+                    hb_op.waveform.push_back(std::move(samp));
+                }
+                return hb_op;
+            };
+            spice::analysis::HbResult pss_hb_storage{};
+            const spice::analysis::HbResult* hb_op = nullptr;
+            if (pac->from_analysis == "pss") {
+                if (last_pss.has_value()) {
+                    pss_hb_storage = pss_to_hb_result(*last_pss);
+                    hb_op = &pss_hb_storage;
+                }
+            } else if (last_hb.has_value()) {
+                hb_op = &(*last_hb);
+            } else if (last_pss.has_value()) {
+                pss_hb_storage = pss_to_hb_result(*last_pss);
+                hb_op = &pss_hb_storage;
+            }
+            if (hb_op == nullptr) {
+                std::cerr << "PAC error: .PAC requires a preceding .HB or .PSS analysis in the deck\n";
                 return kExitParseOrValidate;
             }
-            spice::analysis::PacOptions opts{};
-            opts.small_signal_freq_hz = pac->small_signal_freq_hz;
-            opts.input_source_id = pac->input_source_id;
-            opts.common = common;
-            spice::analysis::PacResult res;
-            if (auto d = spice::analysis::run_pac(plan, *last_hb, opts, res); !d.ok()) {
-                std::cerr << "PAC error: " << d.message << "\n";
-                return kExitSolverError;
+            std::vector<double> freqs = pac->frequencies_hz;
+            if (freqs.empty()) freqs.push_back(pac->small_signal_freq_hz);
+            std::optional<std::size_t> out_sig_idx;
+            if (!pac->output_signal.empty()) {
+                out_sig_idx = find_signal_index(plan, pac->output_signal);
             }
-            json << "    {\"kind\": \"pac\", \"sidebands\": " << res.sidebands.size() << "}";
+            std::size_t last_sb_count = 0u;
+            std::complex<double> first_bb{0.0, 0.0};
+            for (std::size_t fi = 0; fi < freqs.size(); ++fi) {
+                spice::analysis::PacOptions opts{};
+                opts.small_signal_freq_hz = freqs[fi];
+                opts.input_source_id = pac->input_source_id;
+                opts.common = common;
+                spice::analysis::PacResult res;
+                if (auto d = spice::analysis::run_pac(plan, *hb_op, opts, res); !d.ok()) {
+                    std::cerr << "PAC error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                last_sb_count = res.sidebands.size();
+                if (fi == 0u && out_sig_idx.has_value()) {
+                    const std::size_t target_idx = out_sig_idx.value_or(0u);
+                    for (const auto& sb : res.sidebands) {
+                        if (sb.sideband_index == 0 && target_idx < sb.values.size()) {
+                            first_bb = sb.values[target_idx];
+                            break;
+                        }
+                    }
+                }
+            }
+            json << "    {\"kind\": \"pac\", \"sidebands\": " << last_sb_count
+                 << ", \"points\": " << freqs.size();
+            if (out_sig_idx.has_value()) {
+                json << ", \"baseband_re\": " << first_bb.real()
+                     << ", \"baseband_im\": " << first_bb.imag();
+            }
+            json << "}";
         } else if (const auto* pxf = std::get_if<spice::parser::PxfCommand>(&acmd)) {
             if (!last_hb.has_value()) {
                 std::cerr << "PXF error: .PXF requires a preceding .HB analysis in the deck\n";
@@ -974,23 +1090,86 @@ int main(int argc, char** argv) {
             json << "    {\"kind\": \"pxf\", \"output_freq_hz\": " << res.output_frequency_hz
                  << ", \"transfers\": " << res.transfers.size() << "}";
         } else if (const auto* pn = std::get_if<spice::parser::PnoiseCommand>(&acmd)) {
-            if (!last_hb.has_value()) {
-                std::cerr << "PNOISE error: .PNOISE requires a preceding .HB analysis in the deck\n";
+            auto pss_to_hb_result = [](const spice::analysis::PssResult& pss_res) -> spice::analysis::HbResult {
+                const std::size_t n_unk = pss_res.waveform.empty() ? 0u : pss_res.waveform.front().values.size();
+                const std::size_t max_h_budget =
+                    (n_unk > 0u) ? ((1400u / n_unk > 1u) ? ((1400u / n_unk - 1u) / 2u) : 1u) : 1u;
+                const std::size_t raw_h =
+                    (pss_res.waveform.size() >= 3u) ? ((pss_res.waveform.size() - 1u) / 2u) : 1u;
+                const std::size_t h_use =
+                    std::max<std::size_t>(1u, std::min<std::size_t>({7u, raw_h, max_h_budget}));
+                const std::size_t s_cnt = 2u * h_use + 1u;
+                spice::analysis::HbResult hb_op{};
+                hb_op.converged = pss_res.converged;
+                hb_op.fundamental_hz = pss_res.fundamental_hz;
+                hb_op.harmonics = h_use;
+                hb_op.waveform.reserve(s_cnt);
+                const double period_s = (pss_res.fundamental_hz > 0.0) ? (1.0 / pss_res.fundamental_hz) : 0.0;
+                for (std::size_t m = 0; m < s_cnt; ++m) {
+                    const double t_m = period_s * static_cast<double>(m) / static_cast<double>(s_cnt);
+                    spice::analysis::TransientSample samp{};
+                    samp.time_s = t_m;
+                    samp.values.assign(n_unk, 0.0);
+                    if (!pss_res.waveform.empty()) {
+                        auto it = std::lower_bound(
+                            pss_res.waveform.begin(), pss_res.waveform.end(), t_m,
+                            [](const spice::analysis::TransientSample& a, double v) { return a.time_s < v; });
+                        if (it == pss_res.waveform.begin()) {
+                            samp.values = pss_res.waveform.front().values;
+                        } else if (it == pss_res.waveform.end()) {
+                            samp.values = pss_res.waveform.back().values;
+                        } else {
+                            const auto& s1 = *it;
+                            const auto& s0 = *(it - 1);
+                            const double dt = s1.time_s - s0.time_s;
+                            const double alpha = (dt > 0.0) ? std::clamp((t_m - s0.time_s) / dt, 0.0, 1.0) : 0.0;
+                            for (std::size_t k = 0; k < n_unk; ++k) {
+                                samp.values[k] = s0.values[k] + alpha * (s1.values[k] - s0.values[k]);
+                            }
+                        }
+                    }
+                    hb_op.waveform.push_back(std::move(samp));
+                }
+                return hb_op;
+            };
+            spice::analysis::HbResult pss_hb_storage{};
+            const spice::analysis::HbResult* hb_op = nullptr;
+            if (pn->from_analysis == "pss") {
+                if (last_pss.has_value()) {
+                    pss_hb_storage = pss_to_hb_result(*last_pss);
+                    hb_op = &pss_hb_storage;
+                }
+            } else if (last_hb.has_value()) {
+                hb_op = &(*last_hb);
+            } else if (last_pss.has_value()) {
+                pss_hb_storage = pss_to_hb_result(*last_pss);
+                hb_op = &pss_hb_storage;
+            }
+            if (hb_op == nullptr) {
+                std::cerr << "PNOISE error: .PNOISE requires a preceding .HB or .PSS analysis in the deck\n";
                 return kExitParseOrValidate;
             }
-            spice::analysis::PnoiseOptions opts{};
-            opts.small_signal_freq_hz = pn->small_signal_freq_hz;
-            opts.out_p = pn->out_p;
-            opts.out_n = pn->out_n;
-            opts.output_sideband = pn->output_sideband;
-            opts.temperature_k = temp_k;
-            opts.common = common;
-            spice::analysis::PnoiseResult res;
-            if (auto d = spice::analysis::run_pnoise(plan, *last_hb, opts, res); !d.ok()) {
-                std::cerr << "PNOISE error: " << d.message << "\n";
-                return kExitSolverError;
+            std::vector<double> freqs = pn->frequencies_hz;
+            if (freqs.empty()) freqs.push_back(pn->small_signal_freq_hz);
+            spice::analysis::PnoiseResult last_res{};
+            for (double f_hz : freqs) {
+                spice::analysis::PnoiseOptions opts{};
+                opts.small_signal_freq_hz = f_hz;
+                opts.out_p = pn->out_p;
+                opts.out_n = pn->out_n;
+                opts.output_sideband = pn->output_sideband;
+                opts.temperature_k = temp_k;
+                opts.common = common;
+                spice::analysis::PnoiseResult res;
+                if (auto d = spice::analysis::run_pnoise(plan, *hb_op, opts, res); !d.ok()) {
+                    std::cerr << "PNOISE error: " << d.message << "\n";
+                    return kExitSolverError;
+                }
+                last_res = res;
             }
-            json << "    {\"kind\": \"pnoise\", \"onoise_v_per_sqrt_hz\": " << res.onoise_v_per_sqrt_hz << "}";
+            json << "    {\"kind\": \"pnoise\", \"onoise_v_per_sqrt_hz\": " << last_res.onoise_v_per_sqrt_hz
+                 << ", \"total_psd_v2_per_hz\": " << last_res.total_psd_v2_per_hz
+                 << ", \"points\": " << freqs.size() << "}";
         }
     }
 
@@ -1097,6 +1276,65 @@ int main(int argc, char** argv) {
             }
 
             const auto direct_idx = find_signal_index(plan, sig_name);
+            if (!direct_idx.has_value()) {
+                const std::string slow = to_lower_str(sig_name);
+                if (slow.size() > 3u && slow.rfind("i(", 0) == 0 && slow.back() == ')') {
+                    const std::string target_id = slow.substr(2u, slow.size() - 3u);
+                    auto node_val_at = [&](const std::vector<double>& vals, spice::core::NodeId nid) -> double {
+                        if (nid.is_ground()) return 0.0;
+                        const std::size_t u = static_cast<std::size_t>(nid.value - 1u);
+                        return (u < vals.size()) ? vals[u] : 0.0;
+                    };
+                    for (const auto& elem : plan.circuit.elements) {
+                        if (const auto* r = std::get_if<spice::core::ResistorSpec>(&elem);
+                            r != nullptr && to_lower_str(r->id) == target_id && r->ohms != 0.0) {
+                            if (domain == "tran" && last_tran.has_value()) {
+                                xs.reserve(last_tran->samples.size());
+                                ys.reserve(last_tran->samples.size());
+                                for (const auto& s : last_tran->samples) {
+                                    xs.push_back(s.time_s);
+                                    ys.push_back((node_val_at(s.values, r->p) - node_val_at(s.values, r->n)) / r->ohms);
+                                }
+                                return !xs.empty();
+                            }
+                            if (domain == "dc" && last_dc.has_value()) {
+                                xs.reserve(last_dc->points.size());
+                                ys.reserve(last_dc->points.size());
+                                for (const auto& p : last_dc->points) {
+                                    xs.push_back(p.sweep_value);
+                                    ys.push_back((node_val_at(p.values, r->p) - node_val_at(p.values, r->n)) / r->ohms);
+                                }
+                                return !xs.empty();
+                            }
+                        } else if (const auto* c = std::get_if<spice::core::CapacitorSpec>(&elem);
+                                   c != nullptr && to_lower_str(c->id) == target_id) {
+                            if (domain == "tran" && last_tran.has_value() && !last_tran->samples.empty()) {
+                                const std::size_t m = last_tran->samples.size();
+                                xs.resize(m);
+                                ys.assign(m, 0.0);
+                                std::vector<double> vc(m, 0.0);
+                                for (std::size_t k = 0; k < m; ++k) {
+                                    xs[k] = last_tran->samples[k].time_s;
+                                    vc[k] = node_val_at(last_tran->samples[k].values, c->p) -
+                                            node_val_at(last_tran->samples[k].values, c->n);
+                                }
+                                /* Charge-conserving nodal derivative: trapezoidal integral equals C*(v_end - v_start) exactly. */
+                                if (m >= 2u) {
+                                    const double dt0 = xs[1] - xs[0];
+                                    ys[0] = (dt0 > 0.0) ? (c->farads * (vc[1] - vc[0]) / dt0) : 0.0;
+                                    for (std::size_t k = 1u; k + 1u < m; ++k) {
+                                        const double span = xs[k + 1u] - xs[k - 1u];
+                                        ys[k] = (span > 0.0) ? (c->farads * (vc[k + 1u] - vc[k - 1u]) / span) : 0.0;
+                                    }
+                                    const double dte = xs[m - 1u] - xs[m - 2u];
+                                    ys[m - 1u] = (dte > 0.0) ? (c->farads * (vc[m - 1u] - vc[m - 2u]) / dte) : 0.0;
+                                }
+                                return !xs.empty();
+                            }
+                        }
+                    }
+                }
+            }
             spice::devices::CompiledExpr ce;
             const bool use_expr = !direct_idx.has_value();
             if (use_expr) {
@@ -1224,6 +1462,56 @@ int main(int argc, char** argv) {
 
             if (m.func == "param") {
                 val = eval_param_expr(m.signal);
+            } else if (m.domain == "fft" && last_fft.has_value() && last_fft->magnitude.size() > 1u) {
+                const auto& mag = last_fft->magnitude;
+                const auto& freqs = last_fft->frequencies_hz;
+                const std::size_t n_bins = mag.size();
+                std::size_t k_fund = 1u;
+                if (last_fft_f0_hz > 0.0) {
+                    double best_df = std::abs(freqs[1] - last_fft_f0_hz);
+                    for (std::size_t k = 2u; k < n_bins; ++k) {
+                        const double df = std::abs(freqs[k] - last_fft_f0_hz);
+                        if (df < best_df) {
+                            best_df = df;
+                            k_fund = k;
+                        }
+                    }
+                } else {
+                    for (std::size_t k = 2u; k < n_bins; ++k) {
+                        if (mag[k] > mag[k_fund]) k_fund = k;
+                    }
+                }
+                const double p_fund = mag[k_fund] * mag[k_fund];
+                if (p_fund >= 1.0e-30) {
+                    double p_harm = 0.0;
+                    double p_noise = 0.0;
+                    double max_spur = 0.0;
+                    std::vector<bool> is_harm(n_bins, false);
+                    for (std::size_t h = 2u; h <= 10u; ++h) {
+                        const std::size_t kh = h * k_fund;
+                        if (kh >= n_bins) break;
+                        is_harm[kh] = true;
+                        p_harm += mag[kh] * mag[kh];
+                    }
+                    for (std::size_t k = 1u; k < n_bins; ++k) {
+                        if (k == k_fund) continue;
+                        max_spur = std::max(max_spur, mag[k]);
+                        if (!is_harm[k]) p_noise += mag[k] * mag[k];
+                    }
+                    const double p_dist_noise = p_harm + p_noise;
+                    const double sndr = 10.0 * std::log10(p_fund / std::max(p_dist_noise, 1.0e-300));
+                    if (m.func == "thd") {
+                        val = 10.0 * std::log10(std::max(p_harm, 1.0e-300) / p_fund);
+                    } else if (m.func == "sndr") {
+                        val = sndr;
+                    } else if (m.func == "enob") {
+                        val = (sndr - 1.76) / 6.02;
+                    } else if (m.func == "sfdr") {
+                        val = 20.0 * std::log10(mag[k_fund] / std::max(max_spur, 1.0e-150));
+                    } else if (m.func == "snr") {
+                        val = 10.0 * std::log10(p_fund / std::max(p_noise, 1.0e-300));
+                    }
+                }
             } else if (m.func == "trig_targ") {
                 std::vector<double> xs1, ys1, xs2, ys2;
                 if (m.target_val.has_value() && m.targ_val.has_value() &&
@@ -1249,7 +1537,7 @@ int main(int argc, char** argv) {
             } else if (m.domain == "op" && last_op.has_value()) {
                 double op_v = 0.0;
                 if (eval_real_expr_at(m.signal, last_op->values, 0.0, op_v)) val = op_v;
-            } else {
+            } else if (m.domain != "fft") {
                 std::vector<double> raw_xs, raw_ys;
                 if (extract_series(m.domain, m.signal, raw_xs, raw_ys)) {
                     if (m.func == "when" && m.target_val.has_value()) {

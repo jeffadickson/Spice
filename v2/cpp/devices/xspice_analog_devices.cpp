@@ -1,0 +1,1890 @@
+#include "devices/xspice_analog_devices.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <numbers>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace spice::devices {
+
+namespace {
+
+using core::Diagnostic;
+using core::SlotId;
+using core::StatusCode;
+using core::UnknownId;
+using core::XspiceAnalogKind;
+using core::XspiceAnalogSpec;
+using core::CscPattern;
+using dae::AnalysisMode;
+using dae::Device;
+using dae::DeviceDescriptor;
+using dae::EvalContext;
+using dae::StampTarget;
+
+using CoordList = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
+
+constexpr double kSpeedOfLightMps = 299792458.0;
+constexpr double kDbToNeper = 0.057564627324851146; /* ln(10) / 40 */
+
+double node_v(std::span<const double> x, std::optional<UnknownId> u) noexcept {
+    return u.has_value() ? x[u->value] : 0.0;
+}
+
+void add_coord(CoordList& coords, std::optional<UnknownId> r, std::optional<UnknownId> c) {
+    if (r.has_value() && c.has_value()) {
+        coords.emplace_back(r->value, c->value);
+    }
+}
+
+void add_coord(CoordList& coords, std::optional<UnknownId> r, UnknownId c) {
+    if (r.has_value()) coords.emplace_back(r->value, c.value);
+}
+
+void add_coord(CoordList& coords, UnknownId r, std::optional<UnknownId> c) {
+    if (c.has_value()) coords.emplace_back(r.value, c->value);
+}
+
+void add_coord(CoordList& coords, UnknownId r, UnknownId c) {
+    coords.emplace_back(r.value, c.value);
+}
+
+bool bind_opt(const CscPattern& pat, std::optional<UnknownId> r, std::optional<UnknownId> c, std::optional<SlotId>& out) {
+    out.reset();
+    if (!r.has_value() || !c.has_value()) return true;
+    SlotId s{};
+    if (!pat.find_slot(r->value, c->value, s)) return false;
+    out = s;
+    return true;
+}
+
+bool bind_rc(const CscPattern& pat, UnknownId r, UnknownId c, std::optional<SlotId>& out) {
+    out.reset();
+    SlotId s{};
+    if (!pat.find_slot(r.value, c.value, s)) return false;
+    out = s;
+    return true;
+}
+
+bool stamp_f(StampTarget& t, std::optional<UnknownId> r, double v) noexcept {
+    return !r.has_value() || t.add_f(*r, v);
+}
+
+bool stamp_df(StampTarget& t, std::optional<SlotId> s, double v) noexcept {
+    return !s.has_value() || t.add_df(*s, v);
+}
+
+double get_num(const XspiceAnalogSpec& spec, const char* key, double fallback) noexcept {
+    const auto it = spec.num_params.find(key);
+    return (it != spec.num_params.end()) ? it->second : fallback;
+}
+
+bool get_bool(const XspiceAnalogSpec& spec, const char* key, bool fallback) noexcept {
+    const auto it = spec.bool_params.find(key);
+    return (it != spec.bool_params.end()) ? it->second : fallback;
+}
+
+std::string get_str(const XspiceAnalogSpec& spec, const char* key, const char* fallback) {
+    const auto it = spec.str_params.find(key);
+    return (it != spec.str_params.end()) ? it->second : std::string(fallback);
+}
+
+const std::vector<double>* get_arr(const XspiceAnalogSpec& spec, const char* key) noexcept {
+    const auto it = spec.arr_params.find(key);
+    return (it != spec.arr_params.end()) ? &it->second : nullptr;
+}
+
+/* Smooth quadratic corner approximating min(x, x_c) over [x_c - d, x_c + d]. */
+void smooth_upper_corner(double x, double x_c, double d, double& y, double& dy_dx, double& dy_dxc) noexcept {
+    if (d <= 0.0) {
+        if (x <= x_c) {
+            y = x; dy_dx = 1.0; dy_dxc = 0.0;
+        } else {
+            y = x_c; dy_dx = 0.0; dy_dxc = 1.0;
+        }
+        return;
+    }
+    if (x <= x_c - d) {
+        y = x; dy_dx = 1.0; dy_dxc = 0.0;
+    } else if (x >= x_c + d) {
+        y = x_c; dy_dx = 0.0; dy_dxc = 1.0;
+    } else {
+        const double t = x - (x_c - d);
+        y = x - (t * t) / (4.0 * d);
+        const double u = t / (2.0 * d);
+        dy_dx = 1.0 - u;
+        dy_dxc = u;
+    }
+}
+
+/* Smooth quadratic corner approximating max(x, x_c) over [x_c - d, x_c + d]. */
+void smooth_lower_corner(double x, double x_c, double d, double& y, double& dy_dx, double& dy_dxc) noexcept {
+    if (d <= 0.0) {
+        if (x >= x_c) {
+            y = x; dy_dx = 1.0; dy_dxc = 0.0;
+        } else {
+            y = x_c; dy_dx = 0.0; dy_dxc = 1.0;
+        }
+        return;
+    }
+    if (x >= x_c + d) {
+        y = x; dy_dx = 1.0; dy_dxc = 0.0;
+    } else if (x <= x_c - d) {
+        y = x_c; dy_dx = 0.0; dy_dxc = 1.0;
+    } else {
+        const double t = (x_c + d) - x;
+        y = x + (t * t) / (4.0 * d);
+        const double u = t / (2.0 * d);
+        dy_dx = 1.0 - u;
+        dy_dxc = u;
+    }
+}
+
+/* Smooth quadratic ramp from 0 at u<=0 to 1 at u>=1 (matches XSPICE smooth transition). */
+double smooth_step_quad(double u) noexcept {
+    if (u <= 0.0) return 0.0;
+    if (u >= 1.0) return 1.0;
+    if (u <= 0.5) return 2.0 * u * u;
+    const double v = 1.0 - u;
+    return 1.0 - 2.0 * v * v;
+}
+
+/* Smooth ReLU (slope 0 -> 1 over [-d, +d]) for PWL corner rounding. */
+double smooth_relu(double u, double d) noexcept {
+    if (d <= 0.0) return (u > 0.0) ? u : 0.0;
+    if (u <= -d) return 0.0;
+    if (u >= d) return u;
+    const double t = u + d;
+    return (t * t) / (4.0 * d);
+}
+
+void write_ac_slot(
+    std::span<std::complex<double>> a_vals,
+    std::span<const std::size_t> slot_remap,
+    std::optional<SlotId> s,
+    std::complex<double> val) noexcept {
+    if (!s.has_value()) return;
+    const std::size_t idx = slot_remap.empty() ? s->value : slot_remap[s->value];
+    if (idx < a_vals.size()) a_vals[idx] = val;
+}
+
+/* Base class for XSPICE models requiring frequency-dependent complex AC matrix stamping. */
+class XspiceAcOverridableDevice : public Device {
+public:
+    virtual void overwrite_ac_matrix(
+        double omega,
+        std::span<std::complex<double>> a_vals,
+        std::span<const std::size_t> slot_remap) const noexcept = 0;
+};
+
+/* Helper for linear interpolation over committed transient samples. */
+template <std::size_t N>
+struct TimeHistSample {
+    double t{0.0};
+    std::array<double, N> v{};
+};
+
+template <std::size_t N>
+std::array<double, N> sample_history_linear(
+    const std::vector<TimeHistSample<N>>& hist,
+    double target_t) noexcept {
+    if (hist.empty()) return {};
+    if (target_t <= hist.front().t) return hist.front().v;
+    if (target_t >= hist.back().t) return hist.back().v;
+    auto it = std::lower_bound(
+        hist.begin(), hist.end(), target_t,
+        [](const TimeHistSample<N>& s, double t) { return s.t < t; });
+    if (it == hist.begin()) return hist.front().v;
+    if (it == hist.end()) return hist.back().v;
+    const auto& s1 = *it;
+    const auto& s0 = *(it - 1);
+    const double dt = s1.t - s0.t;
+    const double a = (dt > 0.0) ? std::clamp((target_t - s0.t) / dt, 0.0, 1.0) : 0.0;
+    std::array<double, N> out{};
+    for (std::size_t k = 0; k < N; ++k) out[k] = s0.v[k] + a * (s1.v[k] - s0.v[k]);
+    return out;
+}
+
+/* Record dense Jacobian block over a small list of optional unknowns. */
+template <std::size_t K>
+void record_block(CoordList& coords, const std::array<std::optional<UnknownId>, K>& u) {
+    for (std::size_t r = 0; r < K; ++r) {
+        for (std::size_t c = 0; c < K; ++c) add_coord(coords, u[r], u[c]);
+    }
+}
+
+template <std::size_t K>
+bool bind_block(
+    const CscPattern& pat,
+    const std::array<std::optional<UnknownId>, K>& u,
+    std::array<std::array<std::optional<SlotId>, K>, K>& s) {
+    for (std::size_t r = 0; r < K; ++r) {
+        for (std::size_t c = 0; c < K; ++c) {
+            if (!bind_opt(pat, u[r], u[c], s[r][c])) return false;
+        }
+    }
+    return true;
+}
+
+/* 1. Potentiometer (bot, wiper, top) */
+class PotentiometerDevice final : public Device {
+public:
+    PotentiometerDevice(std::span<const std::optional<UnknownId>> p, const XspiceAnalogSpec& spec, CoordList& coords)
+        : u_{p[0], p[1], p[2]} {
+        const double r = std::max(1.0e-6, get_num(spec, "r", 10000.0));
+        const double pos = std::clamp(get_num(spec, "position", 0.5), 0.0, 1.0);
+        const bool is_log = get_bool(spec, "log", false);
+        const double lm = get_num(spec, "log_multiplier", 10.0);
+        const double frac = is_log ? std::clamp(std::pow(10.0, -lm * pos), 0.0, 1.0) : pos;
+        g_bot_ = 1.0 / std::max(1.0e-6, frac * r);
+        g_top_ = 1.0 / std::max(1.0e-6, (1.0 - frac) * r);
+        record_block<3>(coords, u_);
+        desc_.kind_id = "xspice.potentiometer";
+        desc_.display_name = "XSPICE Potentiometer";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return bind_block<3>(pat, u_, s_) ? Diagnostic::success()
+                                          : Diagnostic::error(StatusCode::InvalidArgument, "missing potentiometer slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vb = node_v(ctx.x, u_[0]);
+        const double vw = node_v(ctx.x, u_[1]);
+        const double vt = node_v(ctx.x, u_[2]);
+        const double ib = g_bot_ * (vw - vb);
+        const double it = g_top_ * (vt - vw);
+        if (!stamp_f(t, u_[0], -ib) || !stamp_f(t, u_[1], ib - it) || !stamp_f(t, u_[2], it) ||
+            !stamp_df(t, s_[0][0], g_bot_) || !stamp_df(t, s_[0][1], -g_bot_) ||
+            !stamp_df(t, s_[1][0], -g_bot_) || !stamp_df(t, s_[1][1], g_bot_ + g_top_) || !stamp_df(t, s_[1][2], -g_top_) ||
+            !stamp_df(t, s_[2][1], -g_top_) || !stamp_df(t, s_[2][2], g_top_)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "potentiometer stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 3> u_;
+    std::array<std::array<std::optional<SlotId>, 3>, 3> s_{};
+    double g_bot_{0.0}, g_top_{0.0};
+};
+
+/* 2. Pswitch (cp, cn, p, n) */
+class PswitchDevice final : public Device {
+public:
+    PswitchDevice(std::span<const std::optional<UnknownId>> p, const XspiceAnalogSpec& spec, CoordList& coords)
+        : u_{p[0], p[1], p[2], p[3]},
+          cntl_off_(get_num(spec, "cntl_off", 0.0)),
+          cntl_on_(get_num(spec, "cntl_on", 1.0)),
+          r_on_(std::max(1.0e-9, get_num(spec, "r_on", 1.0))),
+          r_off_(std::max(1.0e-9, get_num(spec, "r_off", 1.0e6))),
+          g_cntl_(get_num(spec, "r_cntl_in", 1.0e9) > 0.0 ? (1.0 / get_num(spec, "r_cntl_in", 1.0e9)) : 0.0),
+          is_log_(get_bool(spec, "log", false)) {
+        record_block<4>(coords, u_);
+        desc_.kind_id = "xspice.pswitch";
+        desc_.display_name = "XSPICE Controlled Switch";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return bind_block<4>(pat, u_, s_) ? Diagnostic::success()
+                                          : Diagnostic::error(StatusCode::InvalidArgument, "missing pswitch slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vc = node_v(ctx.x, u_[0]) - node_v(ctx.x, u_[1]);
+        const double vd = node_v(ctx.x, u_[2]) - node_v(ctx.x, u_[3]);
+        const double i_in = g_cntl_ * vc;
+
+        const double span = cntl_on_ - cntl_off_;
+        double u = 0.0;
+        double du_dvc = 0.0;
+        if (std::abs(span) < 1.0e-12) {
+            u = (vc >= cntl_on_) ? 1.0 : 0.0;
+        } else {
+            const double u_raw = (vc - cntl_off_) / span;
+            u = std::clamp(u_raw, 0.0, 1.0);
+            if (u_raw > 0.0 && u_raw < 1.0) du_dvc = 1.0 / span;
+        }
+
+        double r = r_off_;
+        double dr_dvc = 0.0;
+        if (is_log_) {
+            const double s = u * u * (3.0 - 2.0 * u);
+            const double ds_dvc = 6.0 * u * (1.0 - u) * du_dvc;
+            const double l0 = std::log(r_off_);
+            const double l1 = std::log(r_on_);
+            r = std::exp(l0 + s * (l1 - l0));
+            dr_dvc = r * (l1 - l0) * ds_dvc;
+        } else {
+            r = r_off_ + u * (r_on_ - r_off_);
+            dr_dvc = (r_on_ - r_off_) * du_dvc;
+        }
+        const double g = 1.0 / r;
+        const double i = g * vd;
+        const double di_dvc = -vd * g * g * dr_dvc;
+
+        if (!stamp_f(t, u_[0], i_in) || !stamp_f(t, u_[1], -i_in) ||
+            !stamp_f(t, u_[2], i) || !stamp_f(t, u_[3], -i) ||
+            !stamp_df(t, s_[0][0], g_cntl_) || !stamp_df(t, s_[0][1], -g_cntl_) ||
+            !stamp_df(t, s_[1][0], -g_cntl_) || !stamp_df(t, s_[1][1], g_cntl_) ||
+            !stamp_df(t, s_[2][2], g) || !stamp_df(t, s_[2][3], -g) ||
+            !stamp_df(t, s_[3][2], -g) || !stamp_df(t, s_[3][3], g) ||
+            !stamp_df(t, s_[2][0], di_dvc) || !stamp_df(t, s_[2][1], -di_dvc) ||
+            !stamp_df(t, s_[3][0], -di_dvc) || !stamp_df(t, s_[3][1], di_dvc)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "pswitch stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 4> u_;
+    std::array<std::array<std::optional<SlotId>, 4>, 4> s_{};
+    double cntl_off_{0.0}, cntl_on_{1.0}, r_on_{1.0}, r_off_{1.0e6}, g_cntl_{1.0e-9};
+    bool is_log_{false};
+};
+
+/* 3. Climit (in, hi, lo, out; 1 branch unknown) */
+class ClimitDevice final : public Device {
+public:
+    ClimitDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : u_{p[0], p[1], p[2], p[3], br},
+          in_offset_(get_num(spec, "in_offset", 0.0)),
+          gain_(get_num(spec, "gain", 1.0)),
+          upper_delta_(get_num(spec, "upper_delta", 0.0)),
+          lower_delta_(get_num(spec, "lower_delta", 0.0)),
+          limit_range_(get_num(spec, "limit_range", 1.0e-6)),
+          fraction_(get_bool(spec, "fraction", false)) {
+        add_coord(coords, u_[3], br);
+        for (std::size_t c = 0; c < 4u; ++c) add_coord(coords, br, u_[c]);
+        desc_.kind_id = "xspice.climit";
+        desc_.display_name = "XSPICE Controlled Limiter";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = bind_opt(pat, u_[3], u_[4], s_out_br_);
+        for (std::size_t c = 0; c < 4u; ++c) ok = ok && bind_opt(pat, u_[4], u_[c], s_br_[c]);
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing climit slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double v_in = node_v(ctx.x, u_[0]);
+        const double v_hi = node_v(ctx.x, u_[1]);
+        const double v_lo = node_v(ctx.x, u_[2]);
+        const double v_out = node_v(ctx.x, u_[3]);
+        const double i_br = ctx.x[u_[4]->value];
+
+        const double x = gain_ * (v_in + in_offset_);
+        const double u_lim = v_hi - upper_delta_;
+        const double l_lim = v_lo + lower_delta_;
+        const double d = std::max(1.0e-12, fraction_ ? (limit_range_ * (u_lim - l_lim)) : limit_range_);
+
+        double y1 = 0.0, dy1_dx = 0.0, dy1_du = 0.0;
+        smooth_upper_corner(x, u_lim, d, y1, dy1_dx, dy1_du);
+        double y = 0.0, dy_dy1 = 0.0, dy_dl = 0.0;
+        smooth_lower_corner(y1, l_lim, d, y, dy_dy1, dy_dl);
+
+        const double dy_din = dy_dy1 * dy1_dx * gain_;
+        const double dy_dhi = dy_dy1 * dy1_du;
+        const double dy_dlo = dy_dl;
+
+        if (!stamp_f(t, u_[3], i_br) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(*u_[4], v_out - y) ||
+            !stamp_df(t, s_br_[0], -dy_din) || !stamp_df(t, s_br_[1], -dy_dhi) ||
+            !stamp_df(t, s_br_[2], -dy_dlo) || !stamp_df(t, s_br_[3], 1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "climit stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 5> u_;
+    std::optional<SlotId> s_out_br_;
+    std::array<std::optional<SlotId>, 4> s_br_{};
+    double in_offset_{0.0}, gain_{1.0}, upper_delta_{0.0}, lower_delta_{0.0}, limit_range_{1.0e-6};
+    bool fraction_{false};
+};
+
+/* 4. Ilimit (in, pos, neg, out; KCL current-limited output with supply currents) */
+class IlimitDevice final : public Device {
+public:
+    IlimitDevice(std::span<const std::optional<UnknownId>> p, const XspiceAnalogSpec& spec, CoordList& coords)
+        : u_{p[0], p[1], p[2], p[3]},
+          in_offset_(get_num(spec, "in_offset", 0.0)),
+          gain_(get_num(spec, "gain", 1.0)),
+          r_out_source_(std::max(1.0e-6, get_num(spec, "r_out_source", 1.0))),
+          r_out_sink_(std::max(1.0e-6, get_num(spec, "r_out_sink", 1.0))),
+          i_limit_source_(std::max(1.0e-12, get_num(spec, "i_limit_source", 1.0))),
+          i_limit_sink_(std::max(1.0e-12, get_num(spec, "i_limit_sink", 1.0))),
+          v_pwr_range_(std::max(1.0e-9, get_num(spec, "v_pwr_range", 1.0e-6))),
+          i_source_range_(std::max(1.0e-12, get_num(spec, "i_source_range", 1.0e-6))),
+          i_sink_range_(std::max(1.0e-12, get_num(spec, "i_sink_range", 1.0e-6))),
+          r_out_domain_(std::max(1.0e-9, get_num(spec, "r_out_domain", 1.0e-6))) {
+        record_block<4>(coords, u_);
+        desc_.kind_id = "xspice.ilimit";
+        desc_.display_name = "XSPICE Current Limiter";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return bind_block<4>(pat, u_, s_) ? Diagnostic::success()
+                                          : Diagnostic::error(StatusCode::InvalidArgument, "missing ilimit slot");
+    }
+    void eval_currents(const std::array<double, 4>& v, std::array<double, 4>& f) const noexcept {
+        double v_eq = gain_ * (v[0] + in_offset_);
+        double dummy1 = 0.0, dummy2 = 0.0;
+        smooth_upper_corner(v_eq, v[1], v_pwr_range_, v_eq, dummy1, dummy2);
+        smooth_lower_corner(v_eq, v[2], v_pwr_range_, v_eq, dummy1, dummy2);
+
+        const double dv = v_eq - v[3];
+        const double u_r = (dv + r_out_domain_) / (2.0 * r_out_domain_);
+        const double r_out = r_out_sink_ + (r_out_source_ - r_out_sink_) * smooth_step_quad(u_r);
+        double i_out = dv / r_out;
+        smooth_upper_corner(i_out, i_limit_source_, i_source_range_, i_out, dummy1, dummy2);
+        smooth_lower_corner(i_out, -i_limit_sink_, i_sink_range_, i_out, dummy1, dummy2);
+
+        auto supply_split = [](double val, double d_rng) noexcept -> double {
+            if (val <= 0.0) return 0.0;
+            if (val >= 2.0 * d_rng) return val;
+            return (val * val) / (4.0 * d_rng);
+        };
+        const double i_pos = supply_split(i_out, i_source_range_);
+        const double i_neg = supply_split(-i_out, i_sink_range_);
+        f[0] = 0.0;
+        f[1] = i_pos;   /* current drawn from pos supply node */
+        f[2] = -i_neg;  /* current returned into neg supply node */
+        f[3] = -i_out;  /* current driven out into output node */
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        std::array<double, 4> v{
+            node_v(ctx.x, u_[0]), node_v(ctx.x, u_[1]), node_v(ctx.x, u_[2]), node_v(ctx.x, u_[3])};
+        std::array<double, 4> f0{};
+        eval_currents(v, f0);
+        for (std::size_t r = 0; r < 4u; ++r) {
+            if (!stamp_f(t, u_[r], f0[r])) return Diagnostic::error(StatusCode::NumericalFailure, "ilimit f stamp failed");
+        }
+        constexpr double h = 1.0e-7;
+        for (std::size_t c = 0; c < 4u; ++c) {
+            if (!u_[c].has_value()) continue;
+            auto vp = v; vp[c] += h;
+            auto vm = v; vm[c] -= h;
+            std::array<double, 4> fp{}, fm{};
+            eval_currents(vp, fp);
+            eval_currents(vm, fm);
+            for (std::size_t r = 0; r < 4u; ++r) {
+                const double df = (fp[r] - fm[r]) / (2.0 * h);
+                if (!stamp_df(t, s_[r][c], df)) return Diagnostic::error(StatusCode::NumericalFailure, "ilimit J stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 4> u_;
+    std::array<std::array<std::optional<SlotId>, 4>, 4> s_{};
+    double in_offset_{0.0}, gain_{1.0};
+    double r_out_source_{1.0}, r_out_sink_{1.0};
+    double i_limit_source_{1.0}, i_limit_sink_{1.0};
+    double v_pwr_range_{1.0e-6}, i_source_range_{1.0e-6}, i_sink_range_{1.0e-6}, r_out_domain_{1.0e-6};
+};
+
+/* 5. Sidiode (p, n) */
+class SidiodeDevice final : public Device {
+public:
+    SidiodeDevice(std::span<const std::optional<UnknownId>> p, const XspiceAnalogSpec& spec, CoordList& coords)
+        : u_{p[0], p[1]},
+          g_on_(1.0 / std::max(1.0e-9, get_num(spec, "ron", 1.0))),
+          g_off_(1.0 / std::max(1.0e-9, get_num(spec, "roff", 1.0e6))),
+          g_rev_(1.0 / std::max(1.0e-9, get_num(spec, "rrev", get_num(spec, "ron", 1.0)))),
+          vfwd_(get_num(spec, "vfwd", 0.0)),
+          vrev_(get_num(spec, "vrev", 1.0e30)),
+          ilimit_(get_num(spec, "ilimit", 0.0)),
+          revilimit_(get_num(spec, "revilimit", 0.0)),
+          eps_(std::max(0.0, get_num(spec, "epsilon", 0.0))),
+          reveps_(std::max(0.0, get_num(spec, "revepsilon", 0.0))) {
+        record_block<2>(coords, u_);
+        desc_.kind_id = "xspice.sidiode";
+        desc_.display_name = "XSPICE Simple Diode";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return bind_block<2>(pat, u_, s_) ? Diagnostic::success()
+                                          : Diagnostic::error(StatusCode::InvalidArgument, "missing sidiode slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double v = node_v(ctx.x, u_[0]) - node_v(ctx.x, u_[1]);
+        double i = 0.0;
+        double g = g_off_;
+        if (v >= vfwd_) {
+            if (eps_ > 0.0 && v < vfwd_ + eps_) {
+                const double dv = v - vfwd_;
+                const double slope = (g_on_ - g_off_) / eps_;
+                i = g_off_ * v + 0.5 * slope * dv * dv;
+                g = g_off_ + slope * dv;
+            } else if (ilimit_ > 0.0) {
+                const double v_knee = vfwd_ + eps_;
+                const double i_d = g_off_ * v_knee + 0.5 * (g_on_ - g_off_) * eps_;
+                const double b2 = g_on_ / ilimit_;
+                const double arg = b2 * (v - v_knee);
+                const double ac = std::clamp(arg, -30.0, 30.0);
+                const double th = std::tanh(ac);
+                const double sec2 = (std::abs(arg) > 30.0) ? 0.0 : (1.0 - th * th);
+                i = i_d + (ilimit_ - i_d) * th;
+                g = (ilimit_ - i_d) * b2 * sec2;
+            } else {
+                i = g_off_ * vfwd_ + g_on_ * (v - vfwd_);
+                g = g_on_;
+            }
+        } else if (v <= -vrev_) {
+            const double vn = -v;
+            if (reveps_ > 0.0 && vn < vrev_ + reveps_) {
+                const double dv = vn - vrev_;
+                const double slope = (g_rev_ - g_off_) / reveps_;
+                i = -(g_off_ * vn + 0.5 * slope * dv * dv);
+                g = g_off_ + slope * dv;
+            } else if (revilimit_ > 0.0) {
+                const double v_knee = vrev_ + reveps_;
+                const double i_rd = g_off_ * v_knee + 0.5 * (g_rev_ - g_off_) * reveps_;
+                const double b2 = g_rev_ / revilimit_;
+                const double arg = b2 * (vn - v_knee);
+                const double ac = std::clamp(arg, -30.0, 30.0);
+                const double th = std::tanh(ac);
+                const double sec2 = (std::abs(arg) > 30.0) ? 0.0 : (1.0 - th * th);
+                i = -(i_rd + (revilimit_ - i_rd) * th);
+                g = (revilimit_ - i_rd) * b2 * sec2;
+            } else {
+                i = -(g_off_ * vrev_ + g_rev_ * (vn - vrev_));
+                g = g_rev_;
+            }
+        } else {
+            i = g_off_ * v;
+            g = g_off_;
+        }
+        if (!stamp_f(t, u_[0], i) || !stamp_f(t, u_[1], -i) ||
+            !stamp_df(t, s_[0][0], g) || !stamp_df(t, s_[0][1], -g) ||
+            !stamp_df(t, s_[1][0], -g) || !stamp_df(t, s_[1][1], g)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "sidiode stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 2> u_;
+    std::array<std::array<std::optional<SlotId>, 2>, 2> s_{};
+    double g_on_, g_off_, g_rev_, vfwd_, vrev_, ilimit_, revilimit_, eps_, reveps_;
+};
+
+/* 6. Spice2Poly (in_0_p, in_0_n, ..., out_p, out_n; 1 branch unknown) */
+class Spice2PolyDevice final : public Device {
+public:
+    Spice2PolyDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : out_p_(p[p.size() - 2u]), out_n_(p[p.size() - 1u]), br_(br), m_(get_num(spec, "m", 1.0)) {
+        const std::size_t n_in = (p.size() >= 2u) ? ((p.size() - 2u) / 2u) : 0u;
+        in_p_.reserve(n_in);
+        in_n_.reserve(n_in);
+        for (std::size_t k = 0; k < n_in; ++k) {
+            in_p_.push_back(p[2u * k]);
+            in_n_.push_back(p[2u * k + 1u]);
+            add_coord(coords, br_, in_p_.back());
+            add_coord(coords, br_, in_n_.back());
+        }
+        if (const auto* c = get_arr(spec, "coef")) coef_ = *c;
+        build_exponents(n_in);
+        add_coord(coords, out_p_, br_);
+        add_coord(coords, out_n_, br_);
+        add_coord(coords, br_, out_p_);
+        add_coord(coords, br_, out_n_);
+        desc_.kind_id = "xspice.spice2poly";
+        desc_.display_name = "XSPICE SPICE2POLY";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = bind_opt(pat, out_p_, br_, s_op_br_) && bind_opt(pat, out_n_, br_, s_on_br_) &&
+                  bind_opt(pat, br_, out_p_, s_br_op_) && bind_opt(pat, br_, out_n_, s_br_on_);
+        s_br_ip_.resize(in_p_.size());
+        s_br_in_.resize(in_n_.size());
+        for (std::size_t k = 0; k < in_p_.size(); ++k) {
+            ok = ok && bind_opt(pat, br_, in_p_[k], s_br_ip_[k]) && bind_opt(pat, br_, in_n_[k], s_br_in_[k]);
+        }
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing spice2poly slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const std::size_t n_in = in_p_.size();
+        std::vector<double> x(n_in, 0.0);
+        for (std::size_t k = 0; k < n_in; ++k) x[k] = node_v(ctx.x, in_p_[k]) - node_v(ctx.x, in_n_[k]);
+
+        double val = 0.0;
+        std::vector<double> grad(n_in, 0.0);
+        for (std::size_t ti = 0; ti < coef_.size() && ti < terms_.size(); ++ti) {
+            const double c = m_ * coef_[ti];
+            const auto& term = terms_[ti];
+            double prod = 1.0;
+            for (std::size_t idx : term) prod *= x[idx];
+            val += c * prod;
+            for (std::size_t pos = 0; pos < term.size(); ++pos) {
+                double p_other = 1.0;
+                for (std::size_t q = 0; q < term.size(); ++q) {
+                    if (q != pos) p_other *= x[term[q]];
+                }
+                grad[term[pos]] += c * p_other;
+            }
+        }
+        const double i_br = ctx.x[br_.value];
+        const double v_out = node_v(ctx.x, out_p_) - node_v(ctx.x, out_n_);
+        if (!stamp_f(t, out_p_, i_br) || !stamp_f(t, out_n_, -i_br) ||
+            !stamp_df(t, s_op_br_, 1.0) || !stamp_df(t, s_on_br_, -1.0) ||
+            !t.add_f(br_, v_out - val) ||
+            !stamp_df(t, s_br_op_, 1.0) || !stamp_df(t, s_br_on_, -1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "spice2poly stamp failed");
+        }
+        for (std::size_t k = 0; k < n_in; ++k) {
+            if (!stamp_df(t, s_br_ip_[k], -grad[k]) || !stamp_df(t, s_br_in_[k], grad[k])) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "spice2poly grad stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    void build_exponents(std::size_t n_in) {
+        terms_.clear();
+        terms_.push_back({}); /* degree 0 */
+        if (n_in == 0u) return;
+        std::vector<std::size_t> cur;
+        auto gen = [&](auto&& self, std::size_t rem, std::size_t start_var) -> void {
+            if (rem == 0u) {
+                terms_.push_back(cur);
+                return;
+            }
+            for (std::size_t v = start_var; v < n_in; ++v) {
+                cur.push_back(v);
+                self(self, rem - 1u, v);
+                cur.pop_back();
+            }
+        };
+        for (std::size_t deg = 1u; terms_.size() < coef_.size() && deg <= 12u; ++deg) {
+            gen(gen, deg, 0u);
+        }
+    }
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> in_p_, in_n_;
+    std::optional<UnknownId> out_p_, out_n_;
+    UnknownId br_;
+    double m_{1.0};
+    std::vector<double> coef_;
+    std::vector<std::vector<std::size_t>> terms_;
+    std::optional<SlotId> s_op_br_, s_on_br_, s_br_op_, s_br_on_;
+    std::vector<std::optional<SlotId>> s_br_ip_, s_br_in_;
+};
+
+/* 7. MultiInputPwl (in_0_p, in_0_n, ..., out_p, out_n; 1 branch unknown) */
+class MultiInputPwlDevice final : public Device {
+public:
+    MultiInputPwlDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : out_p_(p[p.size() - 2u]), out_n_(p[p.size() - 1u]), br_(br), mode_(get_str(spec, "model", "and")) {
+        const std::size_t n_in = (p.size() >= 2u) ? ((p.size() - 2u) / 2u) : 0u;
+        for (std::size_t k = 0; k < n_in; ++k) {
+            in_p_.push_back(p[2u * k]);
+            in_n_.push_back(p[2u * k + 1u]);
+            add_coord(coords, br_, in_p_.back());
+            add_coord(coords, br_, in_n_.back());
+        }
+        if (const auto* xa = get_arr(spec, "x")) x_ = *xa;
+        if (const auto* ya = get_arr(spec, "y")) y_ = *ya;
+        add_coord(coords, out_p_, br_);
+        add_coord(coords, out_n_, br_);
+        add_coord(coords, br_, out_p_);
+        add_coord(coords, br_, out_n_);
+        desc_.kind_id = "xspice.multi_input_pwl";
+        desc_.display_name = "XSPICE Multi-Input PWL";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = bind_opt(pat, out_p_, br_, s_op_br_) && bind_opt(pat, out_n_, br_, s_on_br_) &&
+                  bind_opt(pat, br_, out_p_, s_br_op_) && bind_opt(pat, br_, out_n_, s_br_on_);
+        s_br_ip_.resize(in_p_.size());
+        s_br_in_.resize(in_n_.size());
+        for (std::size_t k = 0; k < in_p_.size(); ++k) {
+            ok = ok && bind_opt(pat, br_, in_p_[k], s_br_ip_[k]) && bind_opt(pat, br_, in_n_[k], s_br_in_[k]);
+        }
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing multi_input_pwl slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const std::size_t n_in = in_p_.size();
+        std::size_t sel = 0u;
+        double x_ctrl = (n_in > 0u) ? (node_v(ctx.x, in_p_[0]) - node_v(ctx.x, in_n_[0])) : 0.0;
+        const bool want_max = (mode_ == "or" || mode_ == "nor");
+        const bool invert = (mode_ == "nand" || mode_ == "nor");
+        for (std::size_t k = 1u; k < n_in; ++k) {
+            const double vk = node_v(ctx.x, in_p_[k]) - node_v(ctx.x, in_n_[k]);
+            if (want_max ? (vk > x_ctrl) : (vk < x_ctrl)) {
+                x_ctrl = vk;
+                sel = k;
+            }
+        }
+        double y_out = 0.0;
+        double slope = 0.0;
+        if (!x_.empty() && x_.size() == y_.size()) {
+            const std::size_t n = x_.size();
+            if (invert) {
+                /* Match ngspice multi_input_pwl reverse table step lookup for NAND/NOR. */
+                if (x_ctrl <= x_.front()) {
+                    y_out = y_.back();
+                } else if (x_ctrl >= x_.back()) {
+                    y_out = y_.front();
+                } else {
+                    std::size_t seg = 0u;
+                    while (seg + 1u < n && x_ctrl >= x_[seg + 1u]) ++seg;
+                    const std::size_t rev_idx = (n >= 2u + seg) ? (n - 2u - seg) : 0u;
+                    y_out = y_[rev_idx];
+                }
+            } else {
+                if (x_ctrl <= x_.front()) {
+                    y_out = y_.front();
+                } else if (x_ctrl >= x_.back()) {
+                    y_out = y_.back();
+                } else {
+                    std::size_t seg = 0u;
+                    while (seg + 1u < n && x_ctrl >= x_[seg + 1u]) ++seg;
+                    const double dx = x_[seg + 1u] - x_[seg];
+                    slope = (std::abs(dx) > 0.0) ? ((y_[seg + 1u] - y_[seg]) / dx) : 0.0;
+                    y_out = y_[seg] + slope * (x_ctrl - x_[seg]);
+                }
+            }
+        }
+        const double i_br = ctx.x[br_.value];
+        const double v_out = node_v(ctx.x, out_p_) - node_v(ctx.x, out_n_);
+        if (!stamp_f(t, out_p_, i_br) || !stamp_f(t, out_n_, -i_br) ||
+            !stamp_df(t, s_op_br_, 1.0) || !stamp_df(t, s_on_br_, -1.0) ||
+            !t.add_f(br_, v_out - y_out) ||
+            !stamp_df(t, s_br_op_, 1.0) || !stamp_df(t, s_br_on_, -1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "multi_input_pwl stamp failed");
+        }
+        if (n_in > 0u && slope != 0.0) {
+            if (!stamp_df(t, s_br_ip_[sel], -slope) || !stamp_df(t, s_br_in_[sel], slope)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "multi_input_pwl slope stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> in_p_, in_n_;
+    std::optional<UnknownId> out_p_, out_n_;
+    UnknownId br_;
+    std::string mode_;
+    std::vector<double> x_, y_;
+    std::optional<SlotId> s_op_br_, s_on_br_, s_br_op_, s_br_on_;
+    std::vector<std::optional<SlotId>> s_br_ip_, s_br_in_;
+};
+
+/* 8. Hyst (in, out; 1 branch unknown with transactional branch hysteresis) */
+class HystDevice final : public Device {
+public:
+    HystDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : in_(p[0]), out_(p[1]), br_(br),
+          in_low_(get_num(spec, "in_low", 0.0)),
+          in_high_(get_num(spec, "in_high", 1.0)),
+          hyst_(std::max(0.0, get_num(spec, "hyst", 0.0))),
+          out_lo_(get_num(spec, "out_lower_limit", 0.0)),
+          out_hi_(get_num(spec, "out_upper_limit", 1.0)),
+          domain_(std::max(1.0e-12, get_bool(spec, "fraction", false)
+                                        ? get_num(spec, "input_domain", 0.01) * std::max(1.0e-12, in_high_ - in_low_)
+                                        : get_num(spec, "input_domain", 0.01))) {
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, in_);
+        add_coord(coords, br_, out_);
+        desc_.kind_id = "xspice.hyst";
+        desc_.display_name = "XSPICE Hysteresis";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, in_, s_br_in_) &&
+                bind_opt(pat, br_, out_, s_br_out_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing hyst slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vin = node_v(ctx.x, in_);
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+
+        bool rising = accepted_rising_;
+        if (!initialized_) {
+            rising = (vin <= 0.5 * (in_low_ + in_high_));
+        }
+        const double tl = rising ? (in_low_ + hyst_) : (in_low_ - hyst_);
+        const double th = rising ? (in_high_ + hyst_) : (in_high_ - hyst_);
+        const double span = std::max(1.0e-12, th - tl);
+        const double slope = (out_hi_ - out_lo_) / span;
+        const double d = domain_;
+        const double y_lin = out_lo_ + slope * (vin - tl);
+        /* Apply smooth quadratic corners at lower (tl -> out_lo_) and upper (th -> out_hi_) knees. */
+        double y1 = 0.0, d1 = 0.0, dc1 = 0.0;
+        double y = 0.0, d2 = 0.0, dc2 = 0.0;
+        const double dy_k = slope * d;
+        smooth_lower_corner(y_lin, out_lo_, dy_k, y1, d1, dc1);
+        smooth_upper_corner(y1, out_hi_, dy_k, y, d2, dc2);
+        const double dy_dvin = d2 * d1 * slope;
+
+        trial_rising_ = rising;
+        trial_init_ = true;
+        if (vin >= in_high_ + hyst_ + d) trial_rising_ = false;
+        else if (vin <= in_low_ - hyst_ - d) trial_rising_ = true;
+
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - y) ||
+            !stamp_df(t, s_br_out_, 1.0) || !stamp_df(t, s_br_in_, -dy_dvin)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "hyst stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        accepted_rising_ = trial_rising_;
+        initialized_ = trial_init_;
+    }
+    void rollback_trial() noexcept override {
+        trial_rising_ = accepted_rising_;
+        trial_init_ = initialized_;
+    }
+    void reset_history() noexcept override {
+        initialized_ = false;
+        trial_init_ = false;
+        accepted_rising_ = true;
+        trial_rising_ = true;
+    }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, out_;
+    UnknownId br_;
+    double in_low_, in_high_, hyst_, out_lo_, out_hi_, domain_;
+    bool initialized_{false}, trial_init_{false};
+    bool accepted_rising_{true}, trial_rising_{true};
+    std::optional<SlotId> s_out_br_, s_br_in_, s_br_out_;
+};
+
+/* 9. Pwlts (out; 1 branch unknown time-indexed smoothed PWL source) */
+class PwltsDevice final : public Device {
+public:
+    PwltsDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : out_(p[0]), br_(br),
+          domain_(std::max(0.0, get_num(spec, "input_domain", 0.0))),
+          fraction_(get_bool(spec, "fraction", false)),
+          limit_(get_bool(spec, "limit", false)) {
+        if (const auto* xa = get_arr(spec, "x_array")) x_ = *xa;
+        if (const auto* ya = get_arr(spec, "y_array")) y_ = *ya;
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        desc_.kind_id = "xspice.pwlts";
+        desc_.display_name = "XSPICE Time-Indexed PWL";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing pwlts slot");
+    }
+    double eval_at(double t) const noexcept {
+        if (x_.empty() || x_.size() != y_.size()) return 0.0;
+        const std::size_t n = x_.size();
+        if (n == 1u) return y_[0];
+        std::vector<double> slopes(n - 1u, 0.0);
+        for (std::size_t k = 0; k + 1u < n; ++k) {
+            const double dx = x_[k + 1u] - x_[k];
+            slopes[k] = (std::abs(dx) > 0.0) ? ((y_[k + 1u] - y_[k]) / dx) : 0.0;
+        }
+        auto knot_d = [&](std::size_t k) noexcept -> double {
+            if (!fraction_) return domain_;
+            const double dl = (k > 0u) ? (x_[k] - x_[k - 1u]) : (x_[1] - x_[0]);
+            const double dr = (k + 1u < n) ? (x_[k + 1u] - x_[k]) : (x_[n - 1u] - x_[n - 2u]);
+            return domain_ * std::min(dl, dr);
+        };
+        const double m0 = limit_ ? 0.0 : slopes.front();
+        double val = y_.front() + m0 * (t - x_.front());
+        if (limit_) {
+            val += (slopes.front() - 0.0) * smooth_relu(t - x_.front(), knot_d(0u));
+        }
+        for (std::size_t k = 1u; k + 1u < n; ++k) {
+            val += (slopes[k] - slopes[k - 1u]) * smooth_relu(t - x_[k], knot_d(k));
+        }
+        if (limit_) {
+            val += (0.0 - slopes.back()) * smooth_relu(t - x_.back(), knot_d(n - 1u));
+        }
+        return val;
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double y = eval_at(ctx.time_s);
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - y) || !stamp_df(t, s_br_out_, 1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "pwlts stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> out_;
+    UnknownId br_;
+    double domain_{0.0};
+    bool fraction_{false}, limit_{false};
+    std::vector<double> x_, y_;
+    std::optional<SlotId> s_out_br_, s_br_out_;
+};
+
+/* 10. InductorIc (p, n; 1 branch unknown with OP current IC and AC j*omega*L) */
+class InductorIcDevice final : public XspiceAcOverridableDevice {
+public:
+    InductorIcDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : p_(p[0]), n_(p[1]), br_(br),
+          l_(std::max(1.0e-18, get_num(spec, "l", 1.0e-6))),
+          ic_(get_num(spec, "ic", 0.0)) {
+        add_coord(coords, p_, br_);
+        add_coord(coords, n_, br_);
+        add_coord(coords, br_, p_);
+        add_coord(coords, br_, n_);
+        coords.emplace_back(br_.value, br_.value);
+        desc_.kind_id = "xspice.inductoric";
+        desc_.display_name = "XSPICE Inductor with IC";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, p_, br_, s_p_br_) && bind_opt(pat, n_, br_, s_n_br_) &&
+                bind_opt(pat, br_, p_, s_br_p_) && bind_opt(pat, br_, n_, s_br_n_) &&
+                bind_rc(pat, br_, br_, s_br_br_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing inductoric slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double i_l = ctx.x[br_.value];
+        const double v = node_v(ctx.x, p_) - node_v(ctx.x, n_);
+        if (!stamp_f(t, p_, i_l) || !stamp_f(t, n_, -i_l) ||
+            !stamp_df(t, s_p_br_, 1.0) || !stamp_df(t, s_n_br_, -1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "inductoric KCL stamp failed");
+        }
+        if (ctx.mode == AnalysisMode::Transient) {
+            if (!t.add_q(br_, -l_ * i_l) || !t.add_dq(*s_br_br_, -l_)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "inductoric flux stamp failed");
+            }
+            if (ctx.is_dc_op) {
+                if (!t.add_f(br_, i_l - ic_) || !stamp_df(t, s_br_br_, 1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "inductoric OP stamp failed");
+                }
+            } else {
+                if (!t.add_f(br_, v) || !stamp_df(t, s_br_p_, 1.0) || !stamp_df(t, s_br_n_, -1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "inductoric tran stamp failed");
+                }
+            }
+        } else if (ctx.mode == AnalysisMode::AcLinearize) {
+            if (!t.add_f(br_, v) || !t.add_q(br_, -l_ * i_l) ||
+                !stamp_df(t, s_br_p_, 1.0) || !stamp_df(t, s_br_n_, -1.0) ||
+                !t.add_dq(*s_br_br_, -l_)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "inductoric ac stamp failed");
+            }
+        } else {
+            /* OP/DC forces initial current ic_ identically. */
+            if (!t.add_f(br_, i_l - ic_) || !stamp_df(t, s_br_br_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "inductoric OP stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void overwrite_ac_matrix(
+        double omega,
+        std::span<std::complex<double>> a_vals,
+        std::span<const std::size_t> slot_remap) const noexcept override {
+        write_ac_slot(a_vals, slot_remap, s_br_p_, {1.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_br_n_, {-1.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_br_br_, {0.0, -omega * l_});
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> p_, n_;
+    UnknownId br_;
+    double l_, ic_;
+    std::optional<SlotId> s_p_br_, s_n_br_, s_br_p_, s_br_n_, s_br_br_;
+};
+
+/* 11. Int (in, out; 1 branch unknown + 1 internal state node with smooth rail clamping) */
+class IntDevice final : public Device {
+public:
+    IntDevice(
+        std::span<const std::optional<UnknownId>> p,
+        UnknownId br,
+        UnknownId st,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : in_(p[0]), out_(p[1]), br_(br), st_(st),
+          in_offset_(get_num(spec, "in_offset", 0.0)),
+          gain_(get_num(spec, "gain", 1.0)),
+          out_lo_(get_num(spec, "out_lower_limit", -1.0e30)),
+          out_hi_(get_num(spec, "out_upper_limit", 1.0e30)),
+          limit_range_(std::max(1.0e-9, get_num(spec, "limit_range", 1.0e-6))),
+          out_ic_(get_num(spec, "out_ic", 0.0)) {
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, st_);
+        coords.emplace_back(st_.value, st_.value);
+        add_coord(coords, st_, in_);
+        desc_.kind_id = "xspice.int";
+        desc_.display_name = "XSPICE Integrator";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_rc(pat, br_, st_, s_br_st_) && bind_rc(pat, st_, st_, s_st_st_) &&
+                bind_opt(pat, st_, in_, s_st_in_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing int slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vin = node_v(ctx.x, in_);
+        const double vout = node_v(ctx.x, out_);
+        const double y = ctx.x[st_.value];
+        const double ibr = ctx.x[br_.value];
+
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - y) || !stamp_df(t, s_br_out_, 1.0) || !stamp_df(t, s_br_st_, -1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "int output stamp failed");
+        }
+        if (ctx.mode == AnalysisMode::Transient) {
+            if (!t.add_q(st_, y) || !t.add_dq(*s_st_st_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "int charge stamp failed");
+            }
+            if (ctx.is_dc_op) {
+                if (!t.add_f(st_, y - out_ic_) || !stamp_df(t, s_st_st_, 1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "int OP stamp failed");
+                }
+            } else {
+                const double u_drive = gain_ * (vin + in_offset_);
+                double clamp_s = 1.0;
+                double dclamp_dy = 0.0;
+                if (u_drive > 0.0) {
+                    const double r = (out_hi_ - y) / limit_range_;
+                    clamp_s = std::clamp(r, 0.0, 1.0);
+                    if (r > 0.0 && r < 1.0) dclamp_dy = -1.0 / limit_range_;
+                } else if (u_drive < 0.0) {
+                    const double r = (y - out_lo_) / limit_range_;
+                    clamp_s = std::clamp(r, 0.0, 1.0);
+                    if (r > 0.0 && r < 1.0) dclamp_dy = 1.0 / limit_range_;
+                }
+                const double f_st = -clamp_s * u_drive;
+                if (!t.add_f(st_, f_st) ||
+                    !stamp_df(t, s_st_st_, -dclamp_dy * u_drive) ||
+                    !stamp_df(t, s_st_in_, -clamp_s * gain_)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "int state stamp failed");
+                }
+            }
+        } else {
+            if (!t.add_f(st_, y - out_ic_) || !stamp_df(t, s_st_st_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "int OP stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, out_;
+    UnknownId br_, st_;
+    double in_offset_, gain_, out_lo_, out_hi_, limit_range_, out_ic_;
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_st_, s_st_st_, s_st_in_;
+};
+
+/* 12. Memristor (p, n; 1 internal resistance state node) */
+class MemristorDevice final : public Device {
+public:
+    MemristorDevice(
+        std::span<const std::optional<UnknownId>> p,
+        UnknownId r_st,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : p_(p[0]), n_(p[1]), st_(r_st),
+          rmin_(std::max(1.0e-3, get_num(spec, "rmin", 1000.0))),
+          rmax_(std::max(rmin_ + 1.0, get_num(spec, "rmax", 10000.0))),
+          rinit_(std::clamp(get_num(spec, "rinit", 5000.0), rmin_, rmax_)),
+          alpha_(get_num(spec, "alpha", 0.0)),
+          beta_(get_num(spec, "beta", 0.0)),
+          vt_(std::max(0.0, get_num(spec, "vt", 0.0))) {
+        add_coord(coords, p_, p_); add_coord(coords, p_, n_); add_coord(coords, p_, st_);
+        add_coord(coords, n_, p_); add_coord(coords, n_, n_); add_coord(coords, n_, st_);
+        add_coord(coords, st_, p_); add_coord(coords, st_, n_); coords.emplace_back(st_.value, st_.value);
+        desc_.kind_id = "xspice.memristor";
+        desc_.display_name = "XSPICE Threshold Memristor";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, p_, p_, s_pp_) && bind_opt(pat, p_, n_, s_pn_) && bind_opt(pat, p_, st_, s_ps_) &&
+                bind_opt(pat, n_, p_, s_np_) && bind_opt(pat, n_, n_, s_nn_) && bind_opt(pat, n_, st_, s_ns_) &&
+                bind_opt(pat, st_, p_, s_sp_) && bind_opt(pat, st_, n_, s_sn_) && bind_rc(pat, st_, st_, s_ss_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing memristor slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double v = node_v(ctx.x, p_) - node_v(ctx.x, n_);
+        const double r_raw = ctx.x[st_.value];
+        const double r_eff = std::clamp(r_raw, rmin_, rmax_);
+        const double g = 1.0 / r_eff;
+        const double i = g * v;
+        const double di_dr = (r_raw > rmin_ && r_raw < rmax_) ? (-i * g) : 0.0;
+
+        if (!stamp_f(t, p_, i) || !stamp_f(t, n_, -i) ||
+            !stamp_df(t, s_pp_, g) || !stamp_df(t, s_pn_, -g) || !stamp_df(t, s_ps_, di_dr) ||
+            !stamp_df(t, s_np_, -g) || !stamp_df(t, s_nn_, g) || !stamp_df(t, s_ns_, -di_dr)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "memristor I stamp failed");
+        }
+        if (ctx.mode == AnalysisMode::Transient) {
+            if (!t.add_q(st_, r_raw) || !t.add_dq(*s_ss_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "memristor charge stamp failed");
+            }
+            if (ctx.is_dc_op) {
+                if (!t.add_f(st_, r_raw - rinit_) || !stamp_df(t, s_ss_, 1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "memristor OP stamp failed");
+                }
+            } else {
+                double rate = alpha_ * v;
+                double drate_dv = alpha_;
+                if (v > vt_) {
+                    rate += beta_ * (v - vt_);
+                    drate_dv += beta_;
+                } else if (v < -vt_) {
+                    rate += beta_ * (v + vt_);
+                    drate_dv += beta_;
+                }
+                const double dr_win = std::max(1.0e-3, 1.0e-3 * (rmax_ - rmin_));
+                double win = 1.0;
+                double dwin_dr = 0.0;
+                if (rate > 0.0) {
+                    const double u = (rmax_ - r_raw) / dr_win;
+                    win = std::clamp(u, 0.0, 1.0);
+                    if (u > 0.0 && u < 1.0) dwin_dr = -1.0 / dr_win;
+                } else if (rate < 0.0) {
+                    const double u = (r_raw - rmin_) / dr_win;
+                    win = std::clamp(u, 0.0, 1.0);
+                    if (u > 0.0 && u < 1.0) dwin_dr = 1.0 / dr_win;
+                }
+                if (!t.add_f(st_, -win * rate) ||
+                    !stamp_df(t, s_sp_, -win * drate_dv) || !stamp_df(t, s_sn_, win * drate_dv) ||
+                    !stamp_df(t, s_ss_, -dwin_dr * rate)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "memristor state stamp failed");
+                }
+            }
+        } else {
+            if (!t.add_f(st_, r_raw - rinit_) || !stamp_df(t, s_ss_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "memristor OP stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> p_, n_;
+    UnknownId st_;
+    double rmin_, rmax_, rinit_, alpha_, beta_, vt_;
+    std::optional<SlotId> s_pp_, s_pn_, s_ps_, s_np_, s_nn_, s_ns_, s_sp_, s_sn_, s_ss_;
+};
+
+/* 13. Delay (in, out, cntl; 1 branch unknown with linear history interpolation and exp(-j*w*tau) AC) */
+class DelayDevice final : public XspiceAcOverridableDevice {
+public:
+    DelayDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : in_(p[0]), out_(p[1]), cntl_(p.size() > 2u && !spec.port_is_null[2] ? p[2] : std::nullopt), br_(br),
+          has_cnt_(get_bool(spec, "has_delay_cnt", false)),
+          delay_(std::max(0.0, get_num(spec, "delay", 0.0))),
+          delmin_(std::max(0.0, get_num(spec, "delmin", 0.0))),
+          delmax_(std::max(delmin_, get_num(spec, "delmax", delay_))) {
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, in_);
+        add_coord(coords, br_, cntl_);
+        desc_.kind_id = "xspice.delay";
+        desc_.display_name = "XSPICE Analog Delay";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_opt(pat, br_, in_, s_br_in_) && bind_opt(pat, br_, cntl_, s_br_cntl_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing delay slot");
+    }
+    double active_delay(double v_cntl) const noexcept {
+        return has_cnt_ ? std::clamp(delmin_ + v_cntl * (delmax_ - delmin_), delmin_, delmax_) : delay_;
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vin = node_v(ctx.x, in_);
+        const double vout = node_v(ctx.x, out_);
+        const double vcntl = node_v(ctx.x, cntl_);
+        const double ibr = ctx.x[br_.value];
+        const double tau = active_delay(vcntl);
+        last_tau_ = tau;
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "delay KCL stamp failed");
+        }
+        if (ctx.mode == AnalysisMode::Transient) {
+            double v_del = vin;
+            double dv_dvin = 1.0;
+            if (tau > 0.0 && !hist_.empty()) {
+                const double t_src = ctx.time_s - tau;
+                if (t_src < ctx.time_s - 1.0e-18) {
+                    v_del = sample_history_linear<1>(hist_, t_src).front();
+                    dv_dvin = 0.0;
+                }
+            }
+            trial_ = TimeHistSample<1>{ctx.time_s, {vin}};
+            has_trial_ = true;
+            if (!t.add_f(br_, vout - v_del) || !stamp_df(t, s_br_out_, 1.0) || !stamp_df(t, s_br_in_, -dv_dvin)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "delay tran stamp failed");
+            }
+        } else {
+            if (!t.add_f(br_, vout - vin) || !stamp_df(t, s_br_out_, 1.0) || !stamp_df(t, s_br_in_, -1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "delay OP stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void overwrite_ac_matrix(
+        double omega,
+        std::span<std::complex<double>> a_vals,
+        std::span<const std::size_t> slot_remap) const noexcept override {
+        const double ang = -omega * last_tau_;
+        write_ac_slot(a_vals, slot_remap, s_br_out_, {1.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_br_in_, {-std::cos(ang), -std::sin(ang)});
+    }
+    void commit_trial() noexcept override {
+        if (!has_trial_) return;
+        if (!hist_.empty() && std::abs(trial_.t - hist_.back().t) <= 1.0e-18) hist_.back() = trial_;
+        else if (hist_.empty() || trial_.t > hist_.back().t) hist_.push_back(trial_);
+        has_trial_ = false;
+    }
+    void rollback_trial() noexcept override { has_trial_ = false; }
+    void reset_history() noexcept override { hist_.clear(); has_trial_ = false; }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, out_, cntl_;
+    UnknownId br_;
+    bool has_cnt_{false};
+    double delay_{0.0}, delmin_{0.0}, delmax_{0.0}, last_tau_{0.0};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_in_, s_br_cntl_;
+    std::vector<TimeHistSample<1>> hist_;
+    TimeHistSample<1> trial_{};
+    bool has_trial_{false};
+};
+
+/* 14. Tline (p1, n1, p2, n2; 2 branch unknowns, exact lossy/lossless ABCD in DC/AC, Bergeron in TRAN) */
+class XspiceTlineDevice final : public XspiceAcOverridableDevice {
+public:
+    XspiceTlineDevice(
+        std::span<const std::optional<UnknownId>> p,
+        UnknownId br1,
+        UnknownId br2,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : p1_(p[0]), n1_(p[1]), p2_(p[2]), n2_(p[3]), br1_(br1), br2_(br2),
+          z0_(std::max(1.0e-6, get_num(spec, "z", 50.0))) {
+        const double len = std::max(0.0, get_num(spec, "l", 1.0));
+        alpha_l_ = get_num(spec, "a", 0.0) * kDbToNeper * len;
+        tau_ = len * std::sqrt(std::max(1.0, get_num(spec, "er", 1.0))) / kSpeedOfLightMps;
+        k_att_ = std::exp(-alpha_l_);
+        add_coord(coords, p1_, br1_); add_coord(coords, n1_, br1_);
+        add_coord(coords, p2_, br2_); add_coord(coords, n2_, br2_);
+        for (UnknownId r : {br1_, br2_}) {
+            add_coord(coords, r, p1_); add_coord(coords, r, n1_);
+            add_coord(coords, r, p2_); add_coord(coords, r, n2_);
+            coords.emplace_back(r.value, r.value);
+            coords.emplace_back(r.value, (r.value == br1_.value) ? br2_.value : br1_.value);
+        }
+        desc_.kind_id = "xspice.tline";
+        desc_.display_name = "XSPICE Transmission Line";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = bind_opt(pat, p1_, br1_, s_p1_b1_) && bind_opt(pat, n1_, br1_, s_n1_b1_) &&
+                  bind_opt(pat, p2_, br2_, s_p2_b2_) && bind_opt(pat, n2_, br2_, s_n2_b2_) &&
+                  bind_opt(pat, br1_, p1_, s_b1_p1_) && bind_opt(pat, br1_, n1_, s_b1_n1_) &&
+                  bind_opt(pat, br1_, p2_, s_b1_p2_) && bind_opt(pat, br1_, n2_, s_b1_n2_) &&
+                  bind_rc(pat, br1_, br1_, s_b1_b1_) && bind_rc(pat, br1_, br2_, s_b1_b2_) &&
+                  bind_opt(pat, br2_, p1_, s_b2_p1_) && bind_opt(pat, br2_, n1_, s_b2_n1_) &&
+                  bind_opt(pat, br2_, p2_, s_b2_p2_) && bind_opt(pat, br2_, n2_, s_b2_n2_) &&
+                  bind_rc(pat, br2_, br1_, s_b2_b1_) && bind_rc(pat, br2_, br2_, s_b2_b2_);
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing xspice tline slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double v1 = node_v(ctx.x, p1_) - node_v(ctx.x, n1_);
+        const double v2 = node_v(ctx.x, p2_) - node_v(ctx.x, n2_);
+        const double i1 = ctx.x[br1_.value];
+        const double i2 = ctx.x[br2_.value];
+        if (!stamp_f(t, p1_, i1) || !stamp_f(t, n1_, -i1) ||
+            !stamp_f(t, p2_, i2) || !stamp_f(t, n2_, -i2) ||
+            !stamp_df(t, s_p1_b1_, 1.0) || !stamp_df(t, s_n1_b1_, -1.0) ||
+            !stamp_df(t, s_p2_b2_, 1.0) || !stamp_df(t, s_n2_b2_, -1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "xspice tline KCL stamp failed");
+        }
+        if (ctx.mode == AnalysisMode::Transient && tau_ > 0.0) {
+            const auto d = sample_history_linear<4>(hist_, ctx.time_s - tau_);
+            const double wave1_rhs = (ctx.time_s - tau_ >= 0.0) ? (k_att_ * (d[2] + z0_ * d[3])) : 0.0;
+            const double wave2_rhs = (ctx.time_s - tau_ >= 0.0) ? (k_att_ * (d[0] + z0_ * d[1])) : 0.0;
+            trial_ = TimeHistSample<4>{ctx.time_s, {v1, i1, v2, i2}};
+            has_trial_ = true;
+            if (!t.add_f(br1_, v1 - z0_ * i1 - wave1_rhs) || !t.add_f(br2_, v2 - z0_ * i2 - wave2_rhs) ||
+                !stamp_df(t, s_b1_p1_, 1.0) || !stamp_df(t, s_b1_n1_, -1.0) || !stamp_df(t, s_b1_b1_, -z0_) ||
+                !stamp_df(t, s_b2_p2_, 1.0) || !stamp_df(t, s_b2_n2_, -1.0) || !stamp_df(t, s_b2_b2_, -z0_)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "xspice tline tran stamp failed");
+            }
+        } else {
+            const double ch = std::cosh(alpha_l_);
+            const double sh = std::sinh(alpha_l_);
+            /* Passive sign convention: I2 enters port 2, so leaving current is -I2. */
+            if (!t.add_f(br1_, v1 - ch * v2 + z0_ * sh * i2) ||
+                !t.add_f(br2_, z0_ * i1 - sh * v2 + z0_ * ch * i2) ||
+                !stamp_df(t, s_b1_p1_, 1.0) || !stamp_df(t, s_b1_n1_, -1.0) ||
+                !stamp_df(t, s_b1_p2_, -ch) || !stamp_df(t, s_b1_n2_, ch) ||
+                !stamp_df(t, s_b1_b2_, z0_ * sh) ||
+                !stamp_df(t, s_b2_b1_, z0_) ||
+                !stamp_df(t, s_b2_p2_, -sh) || !stamp_df(t, s_b2_n2_, sh) ||
+                !stamp_df(t, s_b2_b2_, z0_ * ch)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "xspice tline DC stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void overwrite_ac_matrix(
+        double omega,
+        std::span<std::complex<double>> a_vals,
+        std::span<const std::size_t> slot_remap) const noexcept override {
+        const std::complex<double> gl{alpha_l_, omega * tau_};
+        const std::complex<double> ch = std::cosh(gl);
+        const std::complex<double> sh = std::sinh(gl);
+        write_ac_slot(a_vals, slot_remap, s_b1_p1_, {1.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_b1_n1_, {-1.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_b1_p2_, -ch);
+        write_ac_slot(a_vals, slot_remap, s_b1_n2_, ch);
+        write_ac_slot(a_vals, slot_remap, s_b1_b1_, {0.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_b1_b2_, z0_ * sh);
+        write_ac_slot(a_vals, slot_remap, s_b2_p1_, {0.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_b2_n1_, {0.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_b2_p2_, -sh);
+        write_ac_slot(a_vals, slot_remap, s_b2_n2_, sh);
+        write_ac_slot(a_vals, slot_remap, s_b2_b1_, {z0_, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_b2_b2_, z0_ * ch);
+    }
+    void commit_trial() noexcept override {
+        if (!has_trial_) return;
+        if (!hist_.empty() && std::abs(trial_.t - hist_.back().t) <= 1.0e-18) hist_.back() = trial_;
+        else if (hist_.empty() || trial_.t > hist_.back().t) hist_.push_back(trial_);
+        has_trial_ = false;
+    }
+    void rollback_trial() noexcept override { has_trial_ = false; }
+    void reset_history() noexcept override { hist_.clear(); has_trial_ = false; }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> p1_, n1_, p2_, n2_;
+    UnknownId br1_, br2_;
+    double z0_, alpha_l_{0.0}, tau_{0.0}, k_att_{1.0};
+    std::optional<SlotId> s_p1_b1_, s_n1_b1_, s_p2_b2_, s_n2_b2_;
+    std::optional<SlotId> s_b1_p1_, s_b1_n1_, s_b1_p2_, s_b1_n2_, s_b1_b1_, s_b1_b2_;
+    std::optional<SlotId> s_b2_p1_, s_b2_n1_, s_b2_p2_, s_b2_n2_, s_b2_b1_, s_b2_b2_;
+    std::vector<TimeHistSample<4>> hist_;
+    TimeHistSample<4> trial_{};
+    bool has_trial_{false};
+};
+
+/* 15. Cpline (p1,n1,p2,n2,p3,n3,p4,n4; 4 branch unknowns, exact even/odd modal ABCD & Bergeron) */
+class XspiceCplineDevice final : public XspiceAcOverridableDevice {
+public:
+    XspiceCplineDevice(
+        std::span<const std::optional<UnknownId>> p,
+        std::span<const UnknownId> brs,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : u_{p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]},
+          br_{brs[0], brs[1], brs[2], brs[3]},
+          ze_(std::max(1.0e-6, get_num(spec, "ze", 60.0))),
+          zo_(std::max(1.0e-6, get_num(spec, "zo", 40.0))) {
+        const double len = std::max(0.0, get_num(spec, "l", 1.0));
+        ae_ = get_num(spec, "ae", 0.0) * kDbToNeper * len;
+        ao_ = get_num(spec, "ao", 0.0) * kDbToNeper * len;
+        te_ = len * std::sqrt(std::max(1.0, get_num(spec, "ere", 1.0))) / kSpeedOfLightMps;
+        to_ = len * std::sqrt(std::max(1.0, get_num(spec, "ero", 1.0))) / kSpeedOfLightMps;
+        ke_ = std::exp(-ae_);
+        ko_ = std::exp(-ao_);
+        for (std::size_t k = 0; k < 4u; ++k) {
+            add_coord(coords, u_[2u * k], br_[k]);
+            add_coord(coords, u_[2u * k + 1u], br_[k]);
+            for (std::size_t j = 0; j < 8u; ++j) add_coord(coords, br_[k], u_[j]);
+            for (std::size_t j = 0; j < 4u; ++j) coords.emplace_back(br_[k].value, br_[j].value);
+        }
+        desc_.kind_id = "xspice.cpline";
+        desc_.display_name = "XSPICE Coupled Line";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = true;
+        for (std::size_t k = 0; k < 4u; ++k) {
+            ok = ok && bind_opt(pat, u_[2u * k], br_[k], s_p_br_[k]) &&
+                 bind_opt(pat, u_[2u * k + 1u], br_[k], s_n_br_[k]);
+            for (std::size_t j = 0; j < 8u; ++j) ok = ok && bind_opt(pat, br_[k], u_[j], s_br_u_[k][j]);
+            for (std::size_t j = 0; j < 4u; ++j) ok = ok && bind_rc(pat, br_[k], br_[j], s_br_b_[k][j]);
+        }
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing cpline slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        std::array<double, 4> v{};
+        std::array<double, 4> i{};
+        for (std::size_t k = 0; k < 4u; ++k) {
+            v[k] = node_v(ctx.x, u_[2u * k]) - node_v(ctx.x, u_[2u * k + 1u]);
+            i[k] = ctx.x[br_[k].value];
+            if (!stamp_f(t, u_[2u * k], i[k]) || !stamp_f(t, u_[2u * k + 1u], -i[k]) ||
+                !stamp_df(t, s_p_br_[k], 1.0) || !stamp_df(t, s_n_br_[k], -1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "cpline KCL stamp failed");
+            }
+        }
+        const double ve1 = 0.5 * (v[0] + v[3]), ve2 = 0.5 * (v[1] + v[2]);
+        const double ie1 = 0.5 * (i[0] + i[3]), ie2 = 0.5 * (i[1] + i[2]);
+        const double vo1 = 0.5 * (v[0] - v[3]), vo2 = 0.5 * (v[1] - v[2]);
+        const double io1 = 0.5 * (i[0] - i[3]), io2 = 0.5 * (i[1] - i[2]);
+
+        auto stamp_v = [&](std::size_t row, std::size_t port, double c) {
+            return stamp_df(t, s_br_u_[row][2u * port], c) && stamp_df(t, s_br_u_[row][2u * port + 1u], -c);
+        };
+        if (ctx.mode == AnalysisMode::Transient && te_ > 0.0 && to_ > 0.0) {
+            const auto de = sample_history_linear<8>(hist_, ctx.time_s - te_);
+            const auto d_o = sample_history_linear<8>(hist_, ctx.time_s - to_);
+            const double we1 = (ctx.time_s - te_ >= 0.0) ? (ke_ * (de[1] + ze_ * de[5])) : 0.0;
+            const double we2 = (ctx.time_s - te_ >= 0.0) ? (ke_ * (de[0] + ze_ * de[4])) : 0.0;
+            const double wo1 = (ctx.time_s - to_ >= 0.0) ? (ko_ * (d_o[3] + zo_ * d_o[7])) : 0.0;
+            const double wo2 = (ctx.time_s - to_ >= 0.0) ? (ko_ * (d_o[2] + zo_ * d_o[6])) : 0.0;
+            trial_ = TimeHistSample<8>{ctx.time_s, {ve1, ve2, vo1, vo2, ie1, ie2, io1, io2}};
+            has_trial_ = true;
+            if (!t.add_f(br_[0], ve1 - ze_ * ie1 - we1) || !t.add_f(br_[1], ve2 - ze_ * ie2 - we2) ||
+                !t.add_f(br_[2], vo1 - zo_ * io1 - wo1) || !t.add_f(br_[3], vo2 - zo_ * io2 - wo2) ||
+                !stamp_v(0, 0, 0.5) || !stamp_v(0, 3, 0.5) || !stamp_df(t, s_br_b_[0][0], -0.5 * ze_) || !stamp_df(t, s_br_b_[0][3], -0.5 * ze_) ||
+                !stamp_v(1, 1, 0.5) || !stamp_v(1, 2, 0.5) || !stamp_df(t, s_br_b_[1][1], -0.5 * ze_) || !stamp_df(t, s_br_b_[1][2], -0.5 * ze_) ||
+                !stamp_v(2, 0, 0.5) || !stamp_v(2, 3, -0.5) || !stamp_df(t, s_br_b_[2][0], -0.5 * zo_) || !stamp_df(t, s_br_b_[2][3], 0.5 * zo_) ||
+                !stamp_v(3, 1, 0.5) || !stamp_v(3, 2, -0.5) || !stamp_df(t, s_br_b_[3][1], -0.5 * zo_) || !stamp_df(t, s_br_b_[3][2], 0.5 * zo_)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "cpline tran stamp failed");
+            }
+        } else {
+            /* Match ngspice cpline DC/OP lossless through behavior; AC retains ae_/ao_. */
+            const double che = 1.0, she = 0.0;
+            const double cho = 1.0, sho = 0.0;
+            if (!t.add_f(br_[0], ve1 - che * ve2 + ze_ * she * ie2) ||
+                !t.add_f(br_[1], ze_ * ie1 - she * ve2 + ze_ * che * ie2) ||
+                !t.add_f(br_[2], vo1 - cho * vo2 + zo_ * sho * io2) ||
+                !t.add_f(br_[3], zo_ * io1 - sho * vo2 + zo_ * cho * io2) ||
+                !stamp_v(0, 0, 0.5) || !stamp_v(0, 3, 0.5) || !stamp_v(0, 1, -0.5 * che) || !stamp_v(0, 2, -0.5 * che) ||
+                !stamp_df(t, s_br_b_[0][1], 0.5 * ze_ * she) || !stamp_df(t, s_br_b_[0][2], 0.5 * ze_ * she) ||
+                !stamp_v(1, 1, -0.5 * she) || !stamp_v(1, 2, -0.5 * she) ||
+                !stamp_df(t, s_br_b_[1][0], 0.5 * ze_) || !stamp_df(t, s_br_b_[1][3], 0.5 * ze_) ||
+                !stamp_df(t, s_br_b_[1][1], 0.5 * ze_ * che) || !stamp_df(t, s_br_b_[1][2], 0.5 * ze_ * che) ||
+                !stamp_v(2, 0, 0.5) || !stamp_v(2, 3, -0.5) || !stamp_v(2, 1, -0.5 * cho) || !stamp_v(2, 2, 0.5 * cho) ||
+                !stamp_df(t, s_br_b_[2][1], 0.5 * zo_ * sho) || !stamp_df(t, s_br_b_[2][2], -0.5 * zo_ * sho) ||
+                !stamp_v(3, 1, -0.5 * sho) || !stamp_v(3, 2, 0.5 * sho) ||
+                !stamp_df(t, s_br_b_[3][0], 0.5 * zo_) || !stamp_df(t, s_br_b_[3][3], -0.5 * zo_) ||
+                !stamp_df(t, s_br_b_[3][1], 0.5 * zo_ * cho) || !stamp_df(t, s_br_b_[3][2], -0.5 * zo_ * cho)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "cpline DC stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void overwrite_ac_matrix(
+        double omega,
+        std::span<std::complex<double>> a_vals,
+        std::span<const std::size_t> slot_remap) const noexcept override {
+        for (std::size_t r = 0; r < 4u; ++r) {
+            for (std::size_t j = 0; j < 8u; ++j) write_ac_slot(a_vals, slot_remap, s_br_u_[r][j], {0.0, 0.0});
+            for (std::size_t j = 0; j < 4u; ++j) write_ac_slot(a_vals, slot_remap, s_br_b_[r][j], {0.0, 0.0});
+        }
+        auto set_v = [&](std::size_t row, std::size_t port, std::complex<double> c) {
+            write_ac_slot(a_vals, slot_remap, s_br_u_[row][2u * port], c);
+            write_ac_slot(a_vals, slot_remap, s_br_u_[row][2u * port + 1u], -c);
+        };
+        const std::complex<double> gle{ae_, omega * te_};
+        const std::complex<double> che = std::cosh(gle), she = std::sinh(gle);
+        const std::complex<double> glo{ao_, omega * to_};
+        const std::complex<double> cho = std::cosh(glo), sho = std::sinh(glo);
+        set_v(0, 0, 0.5); set_v(0, 3, 0.5); set_v(0, 1, -0.5 * che); set_v(0, 2, -0.5 * che);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[0][1], 0.5 * ze_ * she);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[0][2], 0.5 * ze_ * she);
+        set_v(1, 1, -0.5 * she); set_v(1, 2, -0.5 * she);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[1][0], 0.5 * ze_);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[1][3], 0.5 * ze_);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[1][1], 0.5 * ze_ * che);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[1][2], 0.5 * ze_ * che);
+        set_v(2, 0, 0.5); set_v(2, 3, -0.5); set_v(2, 1, -0.5 * cho); set_v(2, 2, 0.5 * cho);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[2][1], 0.5 * zo_ * sho);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[2][2], -0.5 * zo_ * sho);
+        set_v(3, 1, -0.5 * sho); set_v(3, 2, 0.5 * sho);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[3][0], 0.5 * zo_);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[3][3], -0.5 * zo_);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[3][1], 0.5 * zo_ * cho);
+        write_ac_slot(a_vals, slot_remap, s_br_b_[3][2], -0.5 * zo_ * cho);
+    }
+    void commit_trial() noexcept override {
+        if (!has_trial_) return;
+        if (!hist_.empty() && std::abs(trial_.t - hist_.back().t) <= 1.0e-18) hist_.back() = trial_;
+        else if (hist_.empty() || trial_.t > hist_.back().t) hist_.push_back(trial_);
+        has_trial_ = false;
+    }
+    void rollback_trial() noexcept override { has_trial_ = false; }
+    void reset_history() noexcept override { hist_.clear(); has_trial_ = false; }
+private:
+    DeviceDescriptor desc_;
+    std::array<std::optional<UnknownId>, 8> u_;
+    std::array<UnknownId, 4> br_;
+    double ze_, zo_, ae_{0.0}, ao_{0.0}, te_{0.0}, to_{0.0}, ke_{1.0}, ko_{1.0};
+    std::array<std::optional<SlotId>, 4> s_p_br_{}, s_n_br_{};
+    std::array<std::array<std::optional<SlotId>, 8>, 4> s_br_u_{};
+    std::array<std::array<std::optional<SlotId>, 4>, 4> s_br_b_{};
+    std::vector<TimeHistSample<8>> hist_;
+    TimeHistSample<8> trial_{};
+    bool has_trial_{false};
+};
+
+/* 16. Xfer (in, out; 1 branch unknown with inline or Touchstone .s1p complex interpolation) */
+class XferDevice final : public XspiceAcOverridableDevice {
+public:
+    XferDevice(std::span<const std::optional<UnknownId>> p, UnknownId br, const XspiceAnalogSpec& spec, CoordList& coords)
+        : in_(p[0]), out_(p[1]), br_(br), pts_(spec.xfer_points) {
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, in_);
+        desc_.kind_id = "xspice.xfer";
+        desc_.display_name = "XSPICE Transfer Table";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_opt(pat, br_, in_, s_br_in_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing xfer slot");
+    }
+    std::complex<double> eval_h(double freq_hz) const noexcept {
+        if (pts_.empty()) return {1.0, 0.0};
+        if (freq_hz <= pts_.front()[0]) return {pts_.front()[1], pts_.front()[2]};
+        if (freq_hz >= pts_.back()[0]) return {pts_.back()[1], pts_.back()[2]};
+        for (std::size_t k = 0; k + 1u < pts_.size(); ++k) {
+            if (freq_hz >= pts_[k][0] && freq_hz <= pts_[k + 1u][0]) {
+                const double df = pts_[k + 1u][0] - pts_[k][0];
+                const double a = (df > 0.0) ? ((freq_hz - pts_[k][0]) / df) : 0.0;
+                return {pts_[k][1] + a * (pts_[k + 1u][1] - pts_[k][1]),
+                        pts_[k][2] + a * (pts_[k + 1u][2] - pts_[k][2])};
+            }
+        }
+        return {pts_.back()[1], pts_.back()[2]};
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double h0 = pts_.empty() ? 1.0 : pts_.front()[1];
+        const double vin = node_v(ctx.x, in_);
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - h0 * vin) ||
+            !stamp_df(t, s_br_out_, 1.0) || !stamp_df(t, s_br_in_, -h0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "xfer stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void overwrite_ac_matrix(
+        double omega,
+        std::span<std::complex<double>> a_vals,
+        std::span<const std::size_t> slot_remap) const noexcept override {
+        const double f_hz = omega / (2.0 * std::numbers::pi);
+        const std::complex<double> h = eval_h(f_hz);
+        write_ac_slot(a_vals, slot_remap, s_br_out_, {1.0, 0.0});
+        write_ac_slot(a_vals, slot_remap, s_br_in_, -h);
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, out_;
+    UnknownId br_;
+    std::vector<std::array<double, 3>> pts_;
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_in_;
+};
+
+/* 17. Adc (in, clk, refp, refn, [b0..b_{N-1}], ...; N branch unknowns, MSB-first) */
+class AdcDevice final : public Device {
+public:
+    AdcDevice(
+        std::span<const std::optional<UnknownId>> p,
+        std::span<const UnknownId> brs,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : brs_(brs.begin(), brs.end()), quantize_(get_str(spec, "quantize", "floor")) {
+        auto group_start = [&](std::size_t g) noexcept -> std::size_t {
+            std::size_t off = 0u;
+            for (std::size_t i = 0; i < g && i < spec.port_group_sizes.size(); ++i) off += spec.port_group_sizes[i];
+            return off;
+        };
+        auto opt_port = [&](std::size_t g) noexcept -> std::optional<UnknownId> {
+            if (g >= spec.port_group_sizes.size() || spec.port_group_sizes[g] == 0u) return std::nullopt;
+            const std::size_t off = group_start(g);
+            return (off < p.size() && !spec.port_is_null[off]) ? p[off] : std::nullopt;
+        };
+        in_ = opt_port(0);
+        refp_ = opt_port(2);
+        refn_ = opt_port(3);
+        if (spec.port_group_sizes.size() > 4u) {
+            const std::size_t b0 = group_start(4);
+            const std::size_t nb = spec.port_group_sizes[4];
+            for (std::size_t k = 0; k < nb && b0 + k < p.size(); ++k) {
+                bits_.push_back(p[b0 + k]);
+            }
+        }
+        for (std::size_t k = 0; k < bits_.size() && k < brs_.size(); ++k) {
+            add_coord(coords, bits_[k], brs_[k]);
+            add_coord(coords, brs_[k], bits_[k]);
+        }
+        desc_.kind_id = "xspice.adc";
+        desc_.display_name = "XSPICE Behavioral ADC";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        const std::size_t n = std::min(bits_.size(), brs_.size());
+        s_bit_br_.resize(n);
+        s_br_bit_.resize(n);
+        bool ok = true;
+        for (std::size_t k = 0; k < n; ++k) {
+            ok = ok && bind_opt(pat, bits_[k], brs_[k], s_bit_br_[k]) && bind_opt(pat, brs_[k], bits_[k], s_br_bit_[k]);
+        }
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing adc slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const std::size_t n = std::min(bits_.size(), brs_.size());
+        const double vin = node_v(ctx.x, in_);
+        const double vp = refp_.has_value() ? node_v(ctx.x, refp_) : 1.0;
+        const double vn = refn_.has_value() ? node_v(ctx.x, refn_) : 0.0;
+        const double span = std::max(1.0e-12, vp - vn);
+        const long long levels = 1LL << std::min<std::size_t>(n, 30u);
+        const double scaled = ((vin - vn) / span) * static_cast<double>(levels);
+        long long code = (quantize_ == "round") ? static_cast<long long>(std::llround(scaled))
+                                                : static_cast<long long>(std::floor(scaled + 1.0e-12));
+        code = std::clamp<long long>(code, 0LL, levels - 1LL);
+        for (std::size_t k = 0; k < n; ++k) {
+            const double bv = ((code >> (n - 1u - k)) & 1LL) ? 1.0 : 0.0;
+            const double ibr = ctx.x[brs_[k].value];
+            const double vb = node_v(ctx.x, bits_[k]);
+            if (!stamp_f(t, bits_[k], ibr) || !stamp_df(t, s_bit_br_[k], 1.0) ||
+                !t.add_f(brs_[k], vb - bv) || !stamp_df(t, s_br_bit_[k], 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "adc stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, refp_, refn_;
+    std::vector<std::optional<UnknownId>> bits_;
+    std::vector<UnknownId> brs_;
+    std::string quantize_;
+    std::vector<std::optional<SlotId>> s_bit_br_, s_br_bit_;
+};
+
+/* 18. Dac ([b0..b_{N-1}], en, refp, refn, out; 1 branch unknown, MSB-first with exact refp/refn gain) */
+class DacDevice final : public Device {
+public:
+    DacDevice(
+        std::span<const std::optional<UnknownId>> p,
+        UnknownId br,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : br_(br) {
+        auto group_start = [&](std::size_t g) noexcept -> std::size_t {
+            std::size_t off = 0u;
+            for (std::size_t i = 0; i < g && i < spec.port_group_sizes.size(); ++i) off += spec.port_group_sizes[i];
+            return off;
+        };
+        auto opt_port = [&](std::size_t g) noexcept -> std::optional<UnknownId> {
+            if (g >= spec.port_group_sizes.size() || spec.port_group_sizes[g] == 0u) return std::nullopt;
+            const std::size_t off = group_start(g);
+            return (off < p.size() && !spec.port_is_null[off]) ? p[off] : std::nullopt;
+        };
+        if (!spec.port_group_sizes.empty()) {
+            const std::size_t nb = spec.port_group_sizes[0];
+            for (std::size_t k = 0; k < nb && k < p.size(); ++k) bits_.push_back(p[k]);
+        }
+        en_ = opt_port(1);
+        refp_ = opt_port(2);
+        refn_ = opt_port(3);
+        out_ = opt_port(4);
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        add_coord(coords, br_, refp_);
+        add_coord(coords, br_, refn_);
+        desc_.kind_id = "xspice.dac";
+        desc_.display_name = "XSPICE Behavioral DAC";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_) &&
+                bind_opt(pat, br_, refp_, s_br_rp_) && bind_opt(pat, br_, refn_, s_br_rn_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing dac slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        double w = accepted_w_;
+        const bool enabled = !en_.has_value() || (node_v(ctx.x, en_) >= 0.5);
+        if (enabled || !initialized_) {
+            w = 0.0;
+            for (std::size_t k = 0; k < bits_.size(); ++k) {
+                if (node_v(ctx.x, bits_[k]) >= 0.5) {
+                    w += std::ldexp(1.0, -static_cast<int>(k + 1u));
+                }
+            }
+        }
+        trial_w_ = w;
+        trial_init_ = true;
+        const double vp = refp_.has_value() ? node_v(ctx.x, refp_) : 1.0;
+        const double vn = refn_.has_value() ? node_v(ctx.x, refn_) : 0.0;
+        const double v_target = vn + w * (vp - vn);
+        const double v_out = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, v_out - v_target) ||
+            !stamp_df(t, s_br_out_, 1.0) || !stamp_df(t, s_br_rp_, -w) || !stamp_df(t, s_br_rn_, -(1.0 - w))) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "dac stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override { accepted_w_ = trial_w_; initialized_ = trial_init_; }
+    void rollback_trial() noexcept override { trial_w_ = accepted_w_; trial_init_ = initialized_; }
+    void reset_history() noexcept override { accepted_w_ = 0.0; trial_w_ = 0.0; initialized_ = false; trial_init_ = false; }
+private:
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> bits_;
+    std::optional<UnknownId> en_, refp_, refn_, out_;
+    UnknownId br_;
+    double accepted_w_{0.0}, trial_w_{0.0};
+    bool initialized_{false}, trial_init_{false};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_rp_, s_br_rn_;
+};
+
+}  // namespace
+
+std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexcept {
+    switch (spec.kind) {
+        case XspiceAnalogKind::Climit:
+        case XspiceAnalogKind::Spice2Poly:
+        case XspiceAnalogKind::MultiInputPwl:
+        case XspiceAnalogKind::Hyst:
+        case XspiceAnalogKind::Pwlts:
+        case XspiceAnalogKind::InductorIc:
+        case XspiceAnalogKind::Int:
+        case XspiceAnalogKind::Delay:
+        case XspiceAnalogKind::Xfer:
+        case XspiceAnalogKind::Dac:
+            return 1u;
+        case XspiceAnalogKind::Tline:
+            return 2u;
+        case XspiceAnalogKind::Cpline:
+            return 4u;
+        case XspiceAnalogKind::Adc:
+            return (spec.port_group_sizes.size() > 4u) ? spec.port_group_sizes[4] : 0u;
+        case XspiceAnalogKind::Potentiometer:
+        case XspiceAnalogKind::Pswitch:
+        case XspiceAnalogKind::Ilimit:
+        case XspiceAnalogKind::Sidiode:
+        case XspiceAnalogKind::Memristor:
+            return 0u;
+    }
+    return 0u;
+}
+
+std::size_t xspice_analog_internal_node_count(const core::XspiceAnalogSpec& spec) noexcept {
+    return (spec.kind == XspiceAnalogKind::Int || spec.kind == XspiceAnalogKind::Memristor) ? 1u : 0u;
+}
+
+bool xspice_analog_has_ac_override(const core::XspiceAnalogSpec& spec) noexcept {
+    return spec.kind == XspiceAnalogKind::InductorIc ||
+           spec.kind == XspiceAnalogKind::Delay ||
+           spec.kind == XspiceAnalogKind::Tline ||
+           spec.kind == XspiceAnalogKind::Cpline ||
+           spec.kind == XspiceAnalogKind::Xfer;
+}
+
+std::unique_ptr<dae::Device> create_xspice_analog_device(
+    const core::XspiceAnalogSpec& spec,
+    std::span<const std::optional<core::UnknownId>> port_unks,
+    std::span<const core::UnknownId> branch_unks,
+    std::span<const core::UnknownId> internal_unks,
+    std::vector<std::pair<std::uint32_t, std::uint32_t>>& out_coords) {
+    switch (spec.kind) {
+        case XspiceAnalogKind::Potentiometer:
+            return std::make_unique<PotentiometerDevice>(port_unks, spec, out_coords);
+        case XspiceAnalogKind::Pswitch:
+            return std::make_unique<PswitchDevice>(port_unks, spec, out_coords);
+        case XspiceAnalogKind::Climit:
+            return std::make_unique<ClimitDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Ilimit:
+            return std::make_unique<IlimitDevice>(port_unks, spec, out_coords);
+        case XspiceAnalogKind::Sidiode:
+            return std::make_unique<SidiodeDevice>(port_unks, spec, out_coords);
+        case XspiceAnalogKind::Spice2Poly:
+            return std::make_unique<Spice2PolyDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::MultiInputPwl:
+            return std::make_unique<MultiInputPwlDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Hyst:
+            return std::make_unique<HystDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Pwlts:
+            return std::make_unique<PwltsDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::InductorIc:
+            return std::make_unique<InductorIcDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Int:
+            return std::make_unique<IntDevice>(port_unks, branch_unks[0], internal_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Memristor:
+            return std::make_unique<MemristorDevice>(port_unks, internal_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Delay:
+            return std::make_unique<DelayDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Tline:
+            return std::make_unique<XspiceTlineDevice>(port_unks, branch_unks[0], branch_unks[1], spec, out_coords);
+        case XspiceAnalogKind::Cpline:
+            return std::make_unique<XspiceCplineDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::Xfer:
+            return std::make_unique<XferDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::Adc:
+            return std::make_unique<AdcDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::Dac:
+            return std::make_unique<DacDevice>(port_unks, branch_unks[0], spec, out_coords);
+    }
+    return nullptr;
+}
+
+void overwrite_xspice_analog_ac_matrix(
+    const dae::Device& dev,
+    double omega,
+    std::span<std::complex<double>> a_vals,
+    std::span<const std::size_t> slot_remap) noexcept {
+    if (const auto* ac_dev = dynamic_cast<const XspiceAcOverridableDevice*>(&dev)) {
+        ac_dev->overwrite_ac_matrix(omega, a_vals, slot_remap);
+    }
+}
+
+}  // namespace spice::devices

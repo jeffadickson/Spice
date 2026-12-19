@@ -132,6 +132,11 @@ struct DistoCommand {
 struct FftCommand {
     std::string signal_id;
     std::size_t n_points{1024};
+    std::string format{"norm"};
+    std::string window{"hann"};
+    double fundamental_hz{0.0};
+    std::optional<double> start_s;
+    std::optional<double> stop_s;
 };
 
 struct McCommand {
@@ -152,7 +157,10 @@ struct PssCommand {
 
 struct PacCommand {
     double small_signal_freq_hz{0.0};
+    std::vector<double> frequencies_hz;
     std::string input_source_id;
+    std::string output_signal;
+    std::string from_analysis; /* "", "hb", or "pss" */
 };
 
 struct PxfCommand {
@@ -164,9 +172,13 @@ struct PxfCommand {
 
 struct PnoiseCommand {
     double small_signal_freq_hz{0.0};
+    std::vector<double> frequencies_hz;
     core::NodeId out_p{0};
     core::NodeId out_n{0};
+    std::string input_source_id;
     int output_sideband{0};
+    int max_sideband{0};
+    std::string from_analysis; /* "", "hb", or "pss" */
 };
 
 using AnalysisCommand = std::variant<
@@ -197,11 +209,12 @@ using AnalysisCommand = std::variant<
  *   .MEAS TRAN|DC|AC    <name> WHEN <sig>=<val> [RISE=<n>|FALL=<n>|CROSS=<n>|LAST]
  *   .MEAS TRAN|DC|AC    <name> TRIG <sig1> VAL=<v1> [RISE=|FALL=|CROSS=] TARG <sig2> VAL=<v2> [RISE=|FALL=|CROSS=]
  *   .MEAS TRAN|DC|AC|OP <name> PARAM='<expr>'
+ *   .MEAS FFT           <name> THD|SNDR|ENOB|SFDR|SNR <sig>
  */
 struct MeasCommand {
-    std::string domain;   /* "tran", "dc", "ac", "op" */
+    std::string domain;   /* "tran", "dc", "ac", "op", "fft" */
     std::string name;     /* Measurement identifier */
-    std::string func;     /* "max", "min", "avg", "rms", "integ", "pp", "find", "find_when", "deriv", "when", "trig_targ", "param" */
+    std::string func;     /* "max", "min", "avg", "rms", "integ", "pp", "find", "find_when", "deriv", "when", "trig_targ", "param", "thd", "sndr", "enob", "sfdr", "snr" */
     std::string signal;   /* Primary signal/expression e.g. "v(out)", "db(v(out))", "v(a)-v(b)", or param expr */
     std::optional<double> at_x;
     std::optional<double> from_x;
@@ -233,6 +246,8 @@ struct DeckOptions {
     double temperature_c{27.0};
     double tnom_c{27.0}; /* Nominal model reference temperature (.OPTION TNOM=...) */
     double scale{1.0};   /* Global geometry scale factor (.OPTION SCALE=1e-6 for SKY130/GF180) */
+    double zero_resistance_tol_ohms{0.0}; /* Branch-stamped resistor threshold (.OPTIONS device zeroresistancetol=...) */
+    double gshunt_siemens{0.0};           /* Recorded .OPTION GSHUNT (not permanently stamped in converged KCL) */
     std::vector<std::pair<core::NodeId, double>> initial_conditions; /* .IC V(...) */
     std::vector<std::pair<std::string, double>> initial_currents;    /* .IC I(L...) */
     std::vector<std::pair<core::NodeId, double>> nodesets;           /* .NODESET */
