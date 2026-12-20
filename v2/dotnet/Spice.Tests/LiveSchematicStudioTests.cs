@@ -342,4 +342,127 @@ public sealed class LiveSchematicStudioTests
             Assert.Contains("<svg", alj.RootElement.GetProperty("svg").GetString(), StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public async Task InteractiveToggleSwitchPotentiometerAndLiveSpectrum_VerifiedInNativeCpp26Engine()
+    {
+        static SchematicDocument BuildTogglePotDoc(bool swClosed, double wiper) => new(
+            SchemaVersion: "2.1",
+            Name: "toggle_pot_live_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "Interactive Switch + Potentiometer",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double> { ["dc_volts"] = 10.0 }),
+                    new PlacedComponent("SW1", "spice.toggle", 180, 100, 0,
+                        new Dictionary<string, double> { ["closed"] = swClosed ? 1.0 : 0.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("POT1", "spice.pot", 300, 100, 0,
+                        new Dictionary<string, double> { ["ohms"] = 1000.0, ["wiper"] = wiper }),
+                    new PlacedComponent("C1", "spice.capacitor", 420, 180, 90,
+                        new Dictionary<string, double> { ["farads"] = 1e-6, ["ic_volts"] = 0.0 })
+                ],
+                [
+                    new WireNet("vin", [new PinRef("V1", "p"), new PinRef("SW1", "p")], false),
+                    new WireNet("sw_out", [new PinRef("SW1", "n"), new PinRef("POT1", "p")], false),
+                    new WireNet("out", [new PinRef("POT1", "w"), new PinRef("C1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("POT1", "n"), new PinRef("C1", "n")], true)
+                ]));
+
+        // 1. Verify SVG attributes & symbols for spice.toggle, spice.pot, and SOA smoke wisps.
+        var docOn80 = BuildTogglePotDoc(swClosed: true, wiper: 0.80);
+        string svgOn = SchematicCompiler.ExportSvg(docOn80);
+        Assert.Contains("data-toggle-closed=\"true\"", svgOn, StringComparison.Ordinal);
+        Assert.Contains("data-pot-wiper=\"0.8000\"", svgOn, StringComparison.Ordinal);
+        Assert.Contains("spice-toggle-blade", svgOn, StringComparison.Ordinal);
+        Assert.Contains("spice-pot-knob", svgOn, StringComparison.Ordinal);
+        Assert.Contains("spice-smoke-group", svgOn, StringComparison.Ordinal);
+
+        // 2. Verify live C++26 hot-swap toggling SW1 ON -> OFF and sweeping POT1 wiper 80% -> 20%!
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl) };
+
+        // Start live session with SW1 closed and POT1 at 80% -> steady v(out) approaches 8.0 V.
+        var startResp = await http.PostAsJsonAsync("/api/live/start", new { document = docOn80 }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
+        string sid;
+        using (var sj = JsonDocument.Parse(await startResp.Content.ReadAsStringAsync()))
+        {
+            sid = sj.RootElement.GetProperty("session_id").GetString()!;
+        }
+
+        double vOut80;
+        var st1 = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 1e-4, steps = 40, document = docOn80 }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, st1.StatusCode);
+        using (var j1 = JsonDocument.Parse(await st1.Content.ReadAsStringAsync()))
+        {
+            vOut80 = j1.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+            // Aggregated telemetry should include SW1 and POT1.
+            var comps = j1.RootElement.GetProperty("live_telemetry").GetProperty("components");
+            Assert.True(comps.TryGetProperty("SW1", out _));
+            Assert.True(comps.TryGetProperty("POT1", out _));
+        }
+        Assert.True(Math.Abs(vOut80 - 8.0) < 0.05, $"Expected v(out) ~ 8.0 V at 80% wiper, got {vOut80:F4} V");
+
+        // Hot-swap POT1 wiper to 20% -> steady v(out) approaches 2.0 V.
+        var docOn20 = BuildTogglePotDoc(swClosed: true, wiper: 0.20);
+        var ed1 = await http.PostAsJsonAsync("/api/live/edit", new { sessionId = sid, document = docOn20 }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, ed1.StatusCode);
+        double vOut20;
+        var st2 = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 1e-4, steps = 40, document = docOn20 }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, st2.StatusCode);
+        using (var j2 = JsonDocument.Parse(await st2.Content.ReadAsStringAsync()))
+        {
+            vOut20 = j2.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+        }
+        Assert.True(Math.Abs(vOut20 - 2.0) < 0.05, $"Expected v(out) ~ 2.0 V at 20% wiper, got {vOut20:F4} V");
+
+        // Hot-swap SW1 OPEN -> capacitor discharges through lower leg of POT1 toward 0 V!
+        var docOff = BuildTogglePotDoc(swClosed: false, wiper: 0.20);
+        var ed2 = await http.PostAsJsonAsync("/api/live/edit", new { sessionId = sid, document = docOff }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, ed2.StatusCode);
+        double vOutOff;
+        var st3 = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 1e-4, steps = 40, document = docOff }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, st3.StatusCode);
+        using (var j3 = JsonDocument.Parse(await st3.Content.ReadAsStringAsync()))
+        {
+            vOutOff = j3.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+        }
+        Assert.True(vOutOff < 0.05, $"Expected v(out) -> 0 V when SW1 OPEN, got {vOutOff:F4} V");
+
+        await http.PostAsJsonAsync("/api/live/stop", new { sessionId = sid }, JsonOpts);
+
+        // 3. Verify POST /api/live/spectrum on a 1 kHz sine + 10% 3rd-harmonic distortion signal.
+        int n = 256;
+        double fs = 32_000.0; // 32 kHz -> 1 kHz lands exactly on bin 8, 3 kHz on bin 24!
+        double[] axis = new double[n];
+        double[] values = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            double t = i / fs;
+            axis[i] = t;
+            values[i] = 1.5 + 2.0 * Math.Sin(2.0 * Math.PI * 1000.0 * t) + 0.2 * Math.Sin(2.0 * Math.PI * 3000.0 * t);
+        }
+        var specResp = await http.PostAsJsonAsync("/api/live/spectrum", new { axis, values }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, specResp.StatusCode);
+        using (var spj = JsonDocument.Parse(await specResp.Content.ReadAsStringAsync()))
+        {
+            double f0 = spj.RootElement.GetProperty("fundamental_hz").GetDouble();
+            double thd = spj.RootElement.GetProperty("thd_pct").GetDouble();
+            double dc = spj.RootElement.GetProperty("dc_offset_v").GetDouble();
+            Assert.InRange(f0, 950.0, 1050.0);
+            Assert.InRange(thd, 8.5, 11.5); // Exact theoretical THD = 0.2/2.0 = 10.0%
+            Assert.InRange(dc, 1.4, 1.6);
+        }
+
+        // 4. Verify embedded HTML UI has Wave 2 DMM, Trigger Lock, Live FFT, Fault Lab, and interactive presets.
+        string html = await http.GetStringAsync("/");
+        Assert.Contains("id=\"dmm-hud\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"btn-live-trig\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"btn-live-fft\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"sel-live-fault\"", html, StringComparison.Ordinal);
+        Assert.Contains("switch_dimmer", html, StringComparison.Ordinal);
+        Assert.Contains("lc_tank_sw", html, StringComparison.Ordinal);
+    }
 }

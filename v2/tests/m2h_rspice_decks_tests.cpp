@@ -2271,6 +2271,140 @@ a_pwl a op pwl1
         verify_plan_jacobian_fd(plan, op.values, 0.0, 1.0e-6);
     }
 
+    /* 9. Xyce corpus wave: .SENS keyword parsing (zero phantom nodes), lazy subckt ports,
+     *    MOSFET LEVEL=9 (BSIM3v3.2) & LEVEL=18 (VDMOS), shorted C, K+CORE, .AC DATA=,
+     *    .SAMPLING/.LIN, single &/|, $G_CLK, case-insensitive F/H, and .IC inside .SUBCKT. */
+    {
+        /* 9a. Xyce .SENS objfunc/objvars + lazy unused subckt port (no singular phantom node). */
+        const std::string sens_txt = R"(Xyce SENS and unused subckt port
+.global_param res=2
+V1 1 0 AC 1 DC 1
+R1 1 2 1
+R2 2 0 0.5
+X1 2 unused_pin sub_unused
+.subckt sub_unused p1 p_unused
+Rsub p1 0 1k
+.ic v(p1)=0.3
+.ends
+.SENS objfunc={res*I(V1)} param=R1:R
+.SENS objvars=2 param=R1:R
+.sampling useExpr=true
+.lin sparcalc=0
+.ac dec 2 10 100
+.end
+)";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(sens_txt, deck).ok());
+        /* Only ground + nodes 1, 2 (unused_pin & objfunc=... must NOT register phantom nodes). */
+        REQUIRE(deck.circuit.nodes.size() == 3u);
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(2)")] > 0.3 && op.values[find_sig(plan, "v(2)")] < 0.35);
+
+        /* 9b. Xyce MOSFET LEVEL=9 (BSIM3v3.2) + LEVEL=18 (Power VDMOS) + shorted subckt C + K+CORE. */
+        const std::string xyce_dev_txt = R"(Xyce LEVEL 9 18 shorted C K CORE
+.model n9 nmos level=9 version=3.2.2 vth0=0.5 tox=1e-8 u0=400
+.model v18 nmos level=18 vto=3.0 uo=230 tox=50n rd=0.1 rs=0.01 cv=1 cve=1 sigma0=0 vmax=4e4 delta=5 m=3
+.model nlcore core level=1 gap=0.01 path=1.0 area=0.01
+.subckt cblock a b
+Cshort b 0 1p
+Rblk a b 1k
+.ends
+Vdd vdd 0 5
+Vg g 0 4
+M1 d9 g 0 0 n9 w=10u l=1u
+Rd9 vdd d9 1k
+M2 d18 g 0 0 v18 w=0.2 l=2.5u
+Rd18 vdd d18 10
+X1 d9 0 cblock
+L1 d9 0 1m
+L2 sec 0 2m
+Rsec sec 0 1k
+K1 l1 l2 1 nlcore
+.op
+.end
+)";
+        parser::ParsedDeck dev_deck;
+        REQUIRE(parser::parse_spice_deck(xyce_dev_txt, dev_deck).ok());
+        devices::CompiledPlan dev_plan;
+        REQUIRE(devices::compile_circuit(dev_deck.circuit, dev_plan).ok());
+        analysis::OpResult dev_op;
+        REQUIRE(analysis::run_op(dev_plan, {}, dev_op).ok());
+        REQUIRE(std::isfinite(dev_op.values[find_sig(dev_plan, "v(d9)")]));
+        REQUIRE(dev_op.values[find_sig(dev_plan, "v(d18)")] < 4.5);
+
+        /* 9c. Single & / | + $G_CLK + case-insensitive F/H on BV1 + .AC DATA=table. */
+        const std::string expr_txt = R"(Xyce single ampersand global node case FH AC data
+Vclk $G_CLK 0 0.5
+Rclk $G_CLK 0 100
+BV1 b1 0 V={IF(((V($G_CLK) < 0.8) & (V($G_CLK) > 0.1)), 2.0, 0.0)}
+Rb1 b1 0 100
+FL1 fout 0 bv1 2.0
+Rfout fout 0 50
+.data ftab
++ freq
++ 100
++ 1000
++ 10000
+.enddata
+.ac data=ftab
+.end
+)";
+        parser::ParsedDeck ex_deck;
+        REQUIRE(parser::parse_spice_deck(expr_txt, ex_deck).ok());
+        devices::CompiledPlan ex_plan;
+        REQUIRE(devices::compile_circuit(ex_deck.circuit, ex_plan).ok());
+        analysis::OpResult ex_op;
+        REQUIRE(analysis::run_op(ex_plan, {}, ex_op).ok());
+        REQUIRE(near(ex_op.values[find_sig(ex_plan, "v(b1)")], 2.0, 1.0e-6));
+        /* I(BV1) = -2/100 = -0.02 A (source current), FL1 = 2 * I(BV1) = -0.04 A -> V(fout) = +2.0 V. */
+        REQUIRE(near(std::abs(ex_op.values[find_sig(ex_plan, "v(fout)")]), 2.0, 1.0e-5));
+    }
+
+    /* 10. Native XSPICE d_dff, d_fdiv, and d_osc mixed-signal transient blocks. */
+    {
+        const std::string xdig_txt = R"(XSPICE d_osc d_fdiv d_dff chain
+.param divisor=2
+Vcntl vc 0 DC 1.0
+Vrst rst 0 DC 0
+aosc vc clk oscm
+.model oscm d_osc(cntl_array=[0.0 1.0 2.0] freq_array=[500k 1Meg 1.5Meg] duty_cycle=0.5 init_phase=0.0)
+adiv clk clk2 fdivm
+.model fdivm d_fdiv(div_factor='divisor' high_cycles='divisor/2' i_count=0)
+adff qn clk null rst q qn dffm
+.model dffm d_dff(clk_delay=1n set_delay=1n reset_delay=1n ic=0)
+.tran 50n 3u
+.end
+)";
+        parser::ParsedDeck xd_deck;
+        REQUIRE(parser::parse_spice_deck(xdig_txt, xd_deck).ok());
+        devices::CompiledPlan xd_plan;
+        REQUIRE(devices::compile_circuit(xd_deck.circuit, xd_plan).ok());
+        analysis::TransientOptions topts{};
+        topts.step_s = 50.0e-9;
+        topts.stop_s = 3.0e-6;
+        analysis::TransientResult tres;
+        REQUIRE(analysis::run_transient(xd_plan, topts, tres).ok());
+        REQUIRE(tres.samples.size() > 20u);
+        const std::size_t iclk = find_sig(xd_plan, "v(clk)");
+        const std::size_t iq = find_sig(xd_plan, "v(q)");
+        const std::size_t iqn = find_sig(xd_plan, "v(qn)");
+        const std::size_t iclk2 = find_sig(xd_plan, "v(clk2)");
+        int clk_rises = 0, q_toggles = 0, div_rises = 0;
+        for (std::size_t i = 1u; i < tres.samples.size(); ++i) {
+            if (tres.samples[i - 1u].values[iclk] <= 0.5 && tres.samples[i].values[iclk] > 0.5) ++clk_rises;
+            if (tres.samples[i - 1u].values[iclk2] <= 0.5 && tres.samples[i].values[iclk2] > 0.5) ++div_rises;
+            if ((tres.samples[i - 1u].values[iq] > 0.5) != (tres.samples[i].values[iq] > 0.5)) ++q_toggles;
+            /* Q and Qn remain complementary throughout transient. */
+            REQUIRE(near(tres.samples[i].values[iq] + tres.samples[i].values[iqn], 1.0, 1.0e-6));
+        }
+        REQUIRE(clk_rises >= 2);
+        REQUIRE(q_toggles >= 2);
+        REQUIRE(div_rises >= 1);
+    }
+
     std::error_code ec;
     fs::remove_all(tmp_dir, ec);
 }

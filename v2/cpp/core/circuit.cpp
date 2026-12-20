@@ -467,6 +467,13 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
         }
     }
 
+    auto lower_ascii = [](std::string_view sv) {
+        std::string out(sv);
+        for (char& ch : out) {
+            if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
+        }
+        return out;
+    };
     std::set<std::string> seen_ids;
     std::set<std::string> branch_source_ids;
     std::set<std::string> inductor_ids;
@@ -477,8 +484,9 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
             return Diagnostic::error(
                 StatusCode::InvalidArgument, "element IDs must be nonempty and unique", id);
         }
+        const std::string id_low = lower_ascii(id);
         if (std::holds_alternative<InductorSpec>(e)) {
-            inductor_ids.insert(id);
+            inductor_ids.insert(id_low);
         }
         if (std::holds_alternative<VoltageSourceSpec>(e) ||
             std::holds_alternative<InductorSpec>(e) ||
@@ -486,14 +494,14 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
             std::holds_alternative<VcvsSpec>(e) ||
             std::holds_alternative<CcvsSpec>(e)) {
             ++branch_count;
-            branch_source_ids.insert(id);
+            branch_source_ids.insert(id_low);
         } else if (const auto* b = std::get_if<BehavioralSourceSpec>(&e);
                    b != nullptr && (b->is_voltage || b->is_flux || b->is_inductance)) {
             ++branch_count;
-            branch_source_ids.insert(id);
+            branch_source_ids.insert(id_low);
         } else if (const auto* ls = std::get_if<LaplaceSourceSpec>(&e); ls != nullptr && ls->is_voltage) {
             ++branch_count;
-            branch_source_ids.insert(id);
+            branch_source_ids.insert(id_low);
         } else if (std::holds_alternative<TransmissionLineSpec>(e)) {
             branch_count += 2u;
         }
@@ -604,7 +612,7 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(f.p, f.id); !x.ok()) return x;
                     if (auto x = check_node(f.n, f.id); !x.ok()) return x;
                     if (f.p == f.n || !std::isfinite(f.gain) ||
-                        !branch_source_ids.contains(f.control_source_id)) {
+                        !branch_source_ids.contains(lower_ascii(f.control_source_id))) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid CCCS or unknown control branch", f.id);
                     }
@@ -614,16 +622,18 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(h.p, h.id); !x.ok()) return x;
                     if (auto x = check_node(h.n, h.id); !x.ok()) return x;
                     if (h.p == h.n || !std::isfinite(h.ohms) ||
-                        !branch_source_ids.contains(h.control_source_id)) {
+                        !branch_source_ids.contains(lower_ascii(h.control_source_id))) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid CCVS or unknown control branch", h.id);
                     }
                     return Diagnostic::success();
                 },
                 [&](const MutualInductanceSpec& k) -> Diagnostic {
-                    if (k.inductor1_id == k.inductor2_id ||
-                        !inductor_ids.contains(k.inductor1_id) ||
-                        !inductor_ids.contains(k.inductor2_id) ||
+                    const std::string l1 = lower_ascii(k.inductor1_id);
+                    const std::string l2 = lower_ascii(k.inductor2_id);
+                    if (l1 == l2 ||
+                        !inductor_ids.contains(l1) ||
+                        !inductor_ids.contains(l2) ||
                         !std::isfinite(k.coupling_k) || std::abs(k.coupling_k) >= 1.0) {
                         return Diagnostic::error(
                             StatusCode::InvalidArgument, "invalid mutual inductance K (|k| must be < 1)", k.id);
@@ -729,7 +739,7 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                 [&](const CurrentSwitchSpec& w) -> Diagnostic {
                     if (auto x = check_node(w.p, w.id); !x.ok()) return x;
                     if (auto x = check_node(w.n, w.id); !x.ok()) return x;
-                    if (w.p == w.n || !branch_source_ids.contains(w.control_source_id) ||
+                    if (w.p == w.n || !branch_source_ids.contains(lower_ascii(w.control_source_id)) ||
                         !std::isfinite(w.it_amps) ||
                         !std::isfinite(w.ih_amps) || w.ih_amps <= 0.0 ||
                         !std::isfinite(w.ron_ohms) || w.ron_ohms <= 0.0 ||

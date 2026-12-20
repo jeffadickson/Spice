@@ -3115,21 +3115,40 @@ Diagnostic compile_circuit(
         } else if (const auto* f = std::get_if<core::CccsSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(f->p);
             auto n = CompiledPlan::node_unknown(f->n);
-            auto ctrl = plan.branch_unknowns.at(f->control_source_id);
+            std::uint32_t ctrl_u = 0u;
+            if (!resolve_branch(f->control_source_id, ctrl_u)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "unknown CCCS control branch", f->id);
+            }
+            const UnknownId ctrl{ctrl_u};
             CccsDevice::record_stencil(coords, p, n, ctrl);
             plan.devices.push_back(std::make_unique<CccsDevice>(p, n, ctrl, f->gain));
         } else if (const auto* h = std::get_if<core::CcvsSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(h->p);
             auto n = CompiledPlan::node_unknown(h->n);
             auto br = plan.branch_unknowns.at(h->id);
-            auto ctrl = plan.branch_unknowns.at(h->control_source_id);
+            std::uint32_t ctrl_u = 0u;
+            if (!resolve_branch(h->control_source_id, ctrl_u)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "unknown CCVS control branch", h->id);
+            }
+            const UnknownId ctrl{ctrl_u};
             CcvsDevice::record_stencil(coords, p, n, br, ctrl);
             plan.devices.push_back(std::make_unique<CcvsDevice>(p, n, br, ctrl, h->ohms));
         } else if (const auto* k = std::get_if<core::MutualInductanceSpec>(&elem)) {
+            auto find_ind_h = [&](const std::string& id) -> double {
+                if (const auto it = inductor_henries.find(id); it != inductor_henries.end()) return it->second;
+                const std::string low = to_lower_copy(id);
+                for (const auto& [k_id, hv] : inductor_henries) {
+                    if (to_lower_copy(k_id) == low) return hv;
+                }
+                return 0.0;
+            };
             const double m_val =
-                k->coupling_k * std::sqrt(inductor_henries.at(k->inductor1_id) * inductor_henries.at(k->inductor2_id));
-            const auto br1 = plan.branch_unknowns.at(k->inductor1_id);
-            const auto br2 = plan.branch_unknowns.at(k->inductor2_id);
+                k->coupling_k * std::sqrt(find_ind_h(k->inductor1_id) * find_ind_h(k->inductor2_id));
+            std::uint32_t br1_u = 0u, br2_u = 0u;
+            if (!resolve_branch(k->inductor1_id, br1_u) || !resolve_branch(k->inductor2_id, br2_u)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "unknown mutual inductance branch", k->id);
+            }
+            const UnknownId br1{br1_u}, br2{br2_u};
             MutualInductanceDevice::record_stencil(coords, br1, br2);
             plan.devices.push_back(std::make_unique<MutualInductanceDevice>(br1, br2, m_val));
         } else if (const auto* d_spec = std::get_if<core::DiodeSpec>(&elem)) {
@@ -3207,7 +3226,11 @@ Diagnostic compile_circuit(
         } else if (const auto* csw = std::get_if<core::CurrentSwitchSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(csw->p);
             auto n = CompiledPlan::node_unknown(csw->n);
-            auto ctrl = plan.branch_unknowns.at(csw->control_source_id);
+            std::uint32_t ctrl_u = 0u;
+            if (!resolve_branch(csw->control_source_id, ctrl_u)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "unknown current switch control branch", csw->id);
+            }
+            const UnknownId ctrl{ctrl_u};
             CurrentSwitchDevice::record_stencil(coords, p, n, ctrl);
             plan.devices.push_back(std::make_unique<CurrentSwitchDevice>(p, n, ctrl, *csw));
         } else if (const auto* tl = std::get_if<core::TransmissionLineSpec>(&elem)) {

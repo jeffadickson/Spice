@@ -173,8 +173,8 @@ private:
         if (auto d = parse_and(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
-            if (peek() == '|' && peek(1) == '|') {
-                pos_ += 2u;
+            if (peek() == '|') {
+                pos_ += (peek(1) == '|') ? 2u : 1u;
                 if (auto d = parse_and(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::Or, 0, 0.0}); !d.ok()) return d;
             } else {
@@ -188,8 +188,8 @@ private:
         if (auto d = parse_equality(depth); !d.ok()) return d;
         while (true) {
             skip_ws();
-            if (peek() == '&' && peek(1) == '&') {
-                pos_ += 2u;
+            if (peek() == '&') {
+                pos_ += (peek(1) == '&') ? 2u : 1u;
                 if (auto d = parse_equality(depth); !d.ok()) return d;
                 if (auto d = emit({CompiledExpr::Op::And, 0, 0.0}); !d.ok()) return d;
             } else {
@@ -326,7 +326,7 @@ private:
         const std::size_t start = pos_;
         while (!eof()) {
             const unsigned char c = static_cast<unsigned char>(src_[pos_]);
-            if (std::isalnum(c) || c == '_' || c == '.' || c == ':') {
+            if (std::isalnum(c) || c == '_' || c == '.' || c == ':' || c == '$') {
                 ++pos_;
             } else {
                 break;

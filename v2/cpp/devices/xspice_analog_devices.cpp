@@ -2215,6 +2215,319 @@ private:
     std::optional<SlotId> s_out_br_, s_br_out_, s_br_in_;
 };
 
+/* 25. DDff (d_dff: data clk set reset out nout; 2 branch unknowns for out/nout) */
+class DDffDevice final : public Device {
+public:
+    DDffDevice(std::span<const std::optional<UnknownId>> p,
+               std::span<const UnknownId> brs,
+               const XspiceAnalogSpec& spec,
+               CoordList& coords)
+        : data_(p.size() > 0u ? p[0] : std::nullopt),
+          clk_(p.size() > 1u ? p[1] : std::nullopt),
+          set_(p.size() > 2u ? p[2] : std::nullopt),
+          reset_(p.size() > 3u ? p[3] : std::nullopt),
+          out_(p.size() > 4u ? p[4] : std::nullopt),
+          nout_(p.size() > 5u ? p[5] : std::nullopt),
+          br_out_(brs[0]),
+          br_nout_(brs[1]),
+          set_null_(spec.port_is_null.size() > 2u && spec.port_is_null[2]),
+          reset_null_(spec.port_is_null.size() > 3u && spec.port_is_null[3]),
+          out_null_(spec.port_is_null.size() > 4u && spec.port_is_null[4]),
+          nout_null_(spec.port_is_null.size() > 5u && spec.port_is_null[5]),
+          ic_q_((std::llround(get_num(spec, "ic", 0.0)) == 1LL) ? 1.0 : 0.0),
+          accepted_q_(ic_q_),
+          trial_q_(ic_q_) {
+        if (!out_null_ && out_.has_value()) {
+            add_coord(coords, out_, br_out_);
+            add_coord(coords, br_out_, out_);
+        } else {
+            add_coord(coords, br_out_, br_out_);
+        }
+        if (!nout_null_ && nout_.has_value()) {
+            add_coord(coords, nout_, br_nout_);
+            add_coord(coords, br_nout_, nout_);
+        } else {
+            add_coord(coords, br_nout_, br_nout_);
+        }
+        desc_.kind_id = "xspice.d_dff";
+        desc_.display_name = "XSPICE D Flip-Flop";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = true;
+        if (!out_null_ && out_.has_value()) {
+            ok = ok && bind_opt(pat, out_, br_out_, s_out_br_) && bind_opt(pat, br_out_, out_, s_br_out_);
+        } else {
+            ok = ok && bind_opt(pat, br_out_, br_out_, s_br_out_dummy_);
+        }
+        if (!nout_null_ && nout_.has_value()) {
+            ok = ok && bind_opt(pat, nout_, br_nout_, s_nout_br_) && bind_opt(pat, br_nout_, nout_, s_br_nout_);
+        } else {
+            ok = ok && bind_opt(pat, br_nout_, br_nout_, s_br_nout_dummy_);
+        }
+        return ok ? Diagnostic::success()
+                  : Diagnostic::error(StatusCode::InvalidArgument, "missing d_dff slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double v_data = node_v(ctx.x, data_);
+        const double v_clk = node_v(ctx.x, clk_);
+        const double v_set = set_null_ ? 0.0 : node_v(ctx.x, set_);
+        const double v_rst = reset_null_ ? 0.0 : node_v(ctx.x, reset_);
+
+        double q = accepted_q_;
+        if (!set_null_ && v_set > 0.5) {
+            q = 1.0;
+        } else if (!reset_null_ && v_rst > 0.5) {
+            q = 0.0;
+        } else if (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && clk_initialized_ && v_clk > 0.5 && accepted_clk_ <= 0.5) {
+            q = (accepted_data_ > 0.5) ? 1.0 : 0.0;
+        }
+        trial_q_ = q;
+        trial_clk_ = v_clk;
+        trial_data_ = v_data;
+        trial_clk_init_ = true;
+
+        if (!out_null_ && out_.has_value()) {
+            const double vout = node_v(ctx.x, out_);
+            const double ibr = ctx.x[br_out_.value];
+            if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+                !t.add_f(br_out_, vout - q) || !stamp_df(t, s_br_out_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dff out stamp failed");
+            }
+        } else {
+            const double ibr = ctx.x[br_out_.value];
+            if (!t.add_f(br_out_, ibr) || !stamp_df(t, s_br_out_dummy_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dff dummy out stamp failed");
+            }
+        }
+        if (!nout_null_ && nout_.has_value()) {
+            const double vnout = node_v(ctx.x, nout_);
+            const double ibr = ctx.x[br_nout_.value];
+            if (!stamp_f(t, nout_, ibr) || !stamp_df(t, s_nout_br_, 1.0) ||
+                !t.add_f(br_nout_, vnout - (1.0 - q)) || !stamp_df(t, s_br_nout_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dff nout stamp failed");
+            }
+        } else {
+            const double ibr = ctx.x[br_nout_.value];
+            if (!t.add_f(br_nout_, ibr) || !stamp_df(t, s_br_nout_dummy_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dff dummy nout stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        accepted_q_ = trial_q_;
+        accepted_clk_ = trial_clk_;
+        accepted_data_ = trial_data_;
+        clk_initialized_ = trial_clk_init_;
+    }
+    void rollback_trial() noexcept override {
+        trial_q_ = accepted_q_;
+        trial_clk_ = accepted_clk_;
+        trial_data_ = accepted_data_;
+        trial_clk_init_ = clk_initialized_;
+    }
+    void reset_history() noexcept override {
+        accepted_q_ = ic_q_;
+        trial_q_ = ic_q_;
+        accepted_clk_ = 0.0;
+        trial_clk_ = 0.0;
+        accepted_data_ = 0.0;
+        trial_data_ = 0.0;
+        clk_initialized_ = false;
+        trial_clk_init_ = false;
+    }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> data_, clk_, set_, reset_, out_, nout_;
+    UnknownId br_out_, br_nout_;
+    bool set_null_, reset_null_, out_null_, nout_null_;
+    double ic_q_;
+    double accepted_q_{0.0}, trial_q_{0.0};
+    double accepted_clk_{0.0}, trial_clk_{0.0};
+    double accepted_data_{0.0}, trial_data_{0.0};
+    bool clk_initialized_{false}, trial_clk_init_{false};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_out_dummy_;
+    std::optional<SlotId> s_nout_br_, s_br_nout_, s_br_nout_dummy_;
+};
+
+/* 26. DFdiv (d_fdiv: freq_in freq_out; 1 branch unknown) */
+class DFdivDevice final : public Device {
+public:
+    DFdivDevice(std::span<const std::optional<UnknownId>> p,
+                UnknownId br,
+                const XspiceAnalogSpec& spec,
+                CoordList& coords)
+        : in_(p.size() > 0u ? p[0] : std::nullopt),
+          out_(p.size() > 1u ? p[1] : std::nullopt),
+          br_(br),
+          div_factor_(std::max(1LL, std::llround(get_num(spec, "div_factor", 2.0)))),
+          high_cycles_(std::clamp(std::llround(get_num(spec, "high_cycles", 1.0)), 1LL, div_factor_)),
+          i_count_(((std::llround(get_num(spec, "i_count", 0.0)) % div_factor_) + div_factor_) % div_factor_),
+          accepted_count_(i_count_),
+          trial_count_(i_count_) {
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        desc_.kind_id = "xspice.d_fdiv";
+        desc_.display_name = "XSPICE Digital Frequency Divider";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing d_fdiv slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vin = node_v(ctx.x, in_);
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+
+        long long cnt = accepted_count_;
+        if (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && in_initialized_ && vin > 0.5 && accepted_in_ <= 0.5) {
+            cnt = (accepted_count_ + 1LL) % div_factor_;
+        }
+        trial_count_ = cnt;
+        trial_in_ = vin;
+        trial_in_init_ = true;
+        const double q = (cnt < high_cycles_) ? 1.0 : 0.0;
+
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - q) || !stamp_df(t, s_br_out_, 1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "d_fdiv stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        accepted_count_ = trial_count_;
+        accepted_in_ = trial_in_;
+        in_initialized_ = trial_in_init_;
+    }
+    void rollback_trial() noexcept override {
+        trial_count_ = accepted_count_;
+        trial_in_ = accepted_in_;
+        trial_in_init_ = in_initialized_;
+    }
+    void reset_history() noexcept override {
+        accepted_count_ = i_count_;
+        trial_count_ = i_count_;
+        accepted_in_ = 0.0;
+        trial_in_ = 0.0;
+        in_initialized_ = false;
+        trial_in_init_ = false;
+    }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, out_;
+    UnknownId br_;
+    long long div_factor_, high_cycles_, i_count_;
+    long long accepted_count_{0}, trial_count_{0};
+    double accepted_in_{0.0}, trial_in_{0.0};
+    bool in_initialized_{false}, trial_in_init_{false};
+    std::optional<SlotId> s_out_br_, s_br_out_;
+};
+
+/* 27. DOsc (d_osc: cntl_in out; 1 branch unknown phase-integrating VCO) */
+class DOscDevice final : public Device {
+public:
+    DOscDevice(std::span<const std::optional<UnknownId>> p,
+               UnknownId br,
+               const XspiceAnalogSpec& spec,
+               CoordList& coords)
+        : in_(p.size() > 0u ? p[0] : std::nullopt),
+          out_(p.size() > 1u ? p[1] : std::nullopt),
+          br_(br),
+          duty_(std::clamp(get_num(spec, "duty_cycle", 0.5), 1.0e-4, 1.0 - 1.0e-4)),
+          init_phase_(std::fmod(std::fmod(get_num(spec, "init_phase", 0.0) / 360.0, 1.0) + 1.0, 1.0)),
+          accepted_phase_(init_phase_),
+          trial_phase_(init_phase_) {
+        if (const auto it = spec.arr_params.find("cntl_array"); it != spec.arr_params.end()) {
+            cntl_ = it->second;
+        }
+        if (const auto it = spec.arr_params.find("freq_array"); it != spec.arr_params.end()) {
+            freq_ = it->second;
+        }
+        add_coord(coords, out_, br_);
+        add_coord(coords, br_, out_);
+        desc_.kind_id = "xspice.d_osc";
+        desc_.display_name = "XSPICE Controlled Digital Oscillator";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        return (bind_opt(pat, out_, br_, s_out_br_) && bind_opt(pat, br_, out_, s_br_out_))
+                   ? Diagnostic::success()
+                   : Diagnostic::error(StatusCode::InvalidArgument, "missing d_osc slot");
+    }
+    double eval_freq_hz(double vc) const noexcept {
+        const std::size_t n = std::min(cntl_.size(), freq_.size());
+        if (n == 0u) return 1.0e6;
+        if (n == 1u) return std::max(0.0, freq_[0]);
+        std::size_t seg = 0u;
+        if (vc <= cntl_.front()) {
+            seg = 0u;
+        } else if (vc >= cntl_.back()) {
+            seg = n - 2u;
+        } else {
+            for (std::size_t i = 0u; i + 1u < n; ++i) {
+                if (vc <= cntl_[i + 1u]) {
+                    seg = i;
+                    break;
+                }
+            }
+        }
+        const double dx = cntl_[seg + 1u] - cntl_[seg];
+        const double t = (std::abs(dx) > 1.0e-30) ? ((vc - cntl_[seg]) / dx) : 0.0;
+        const double f = freq_[seg] + t * (freq_[seg + 1u] - freq_[seg]);
+        return std::max(0.0, f);
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double vc = node_v(ctx.x, in_);
+        const double vout = node_v(ctx.x, out_);
+        const double ibr = ctx.x[br_.value];
+
+        double phase = accepted_phase_;
+        if (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op) {
+            const double dt = std::max(0.0, ctx.time_s - accepted_time_);
+            const double f_hz = eval_freq_hz(vc);
+            phase = std::fmod(accepted_phase_ + f_hz * dt, 1.0);
+            if (phase < 0.0) phase += 1.0;
+            trial_time_ = ctx.time_s;
+        } else {
+            trial_time_ = 0.0;
+        }
+        trial_phase_ = phase;
+        const double q = (phase < duty_) ? 1.0 : 0.0;
+
+        if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+            !t.add_f(br_, vout - q) || !stamp_df(t, s_br_out_, 1.0)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "d_osc stamp failed");
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        accepted_phase_ = trial_phase_;
+        accepted_time_ = trial_time_;
+    }
+    void rollback_trial() noexcept override {
+        trial_phase_ = accepted_phase_;
+        trial_time_ = accepted_time_;
+    }
+    void reset_history() noexcept override {
+        accepted_phase_ = init_phase_;
+        trial_phase_ = init_phase_;
+        accepted_time_ = 0.0;
+        trial_time_ = 0.0;
+    }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_, out_;
+    UnknownId br_;
+    std::vector<double> cntl_, freq_;
+    double duty_, init_phase_;
+    double accepted_phase_{0.0}, trial_phase_{0.0};
+    double accepted_time_{0.0}, trial_time_{0.0};
+    std::optional<SlotId> s_out_br_, s_br_out_;
+};
+
 }  // namespace
 
 std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexcept {
@@ -2235,8 +2548,11 @@ std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexc
         case XspiceAnalogKind::Divide:
         case XspiceAnalogKind::Limit:
         case XspiceAnalogKind::Pwl:
+        case XspiceAnalogKind::DFdiv:
+        case XspiceAnalogKind::DOsc:
             return 1u;
         case XspiceAnalogKind::Tline:
+        case XspiceAnalogKind::DDff:
             return 2u;
         case XspiceAnalogKind::Cpline:
             return 4u;
@@ -2319,6 +2635,12 @@ std::unique_ptr<dae::Device> create_xspice_analog_device(
             return std::make_unique<LimitDevice>(port_unks, branch_unks[0], spec, out_coords);
         case XspiceAnalogKind::Pwl:
             return std::make_unique<PwlDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::DDff:
+            return std::make_unique<DDffDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::DFdiv:
+            return std::make_unique<DFdivDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::DOsc:
+            return std::make_unique<DOscDevice>(port_unks, branch_unks[0], spec, out_coords);
     }
     return nullptr;
 }

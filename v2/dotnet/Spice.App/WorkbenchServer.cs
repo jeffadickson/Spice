@@ -2106,6 +2106,108 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 return;
             }
 
+            if (method == "POST" && path == "/api/live/spectrum")
+            {
+                var req = await ReadJsonAsync<LiveSpectrumRequest>(ctx.Request);
+                if (req?.Axis is null || req.Values is null || req.Axis.Length < 8 || req.Values.Length != req.Axis.Length)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "spectrum requires axis and values arrays of equal length >= 8" });
+                    return;
+                }
+                int nRaw = req.Values.Length;
+                int n = 1;
+                while ((n << 1) <= nRaw && n < 1024) n <<= 1;
+                int offset = nRaw - n;
+                double tSpan = req.Axis[nRaw - 1] - req.Axis[offset];
+                if (!double.IsFinite(tSpan) || tSpan <= 0.0)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "non-monotonic or zero time span" });
+                    return;
+                }
+                double fs = (n - 1) / tSpan;
+                // Remove DC mean and apply Hann window (coherent gain = 0.5)
+                double mean = 0.0;
+                for (int i = 0; i < n; i++) mean += req.Values[offset + i];
+                mean /= n;
+
+                double[] windowed = new double[n];
+                for (int i = 0; i < n; i++)
+                {
+                    double w = 0.5 * (1.0 - Math.Cos(2.0 * Math.PI * i / (n - 1)));
+                    windowed[i] = (req.Values[offset + i] - mean) * w;
+                }
+
+                int half = n / 2;
+                double[] freqs = new double[half];
+                double[] magLin = new double[half];
+                double[] magDb = new double[half];
+                int fundBin = 1;
+                double fundMag = 0.0;
+                double scale = 4.0 / n; // 2/N single-sided * 2 (Hann coherent gain)
+
+                for (int k = 0; k < half; k++)
+                {
+                    double re = 0.0, im = 0.0;
+                    double angStep = -2.0 * Math.PI * k / n;
+                    for (int i = 0; i < n; i++)
+                    {
+                        double ang = angStep * i;
+                        re += windowed[i] * Math.Cos(ang);
+                        im += windowed[i] * Math.Sin(ang);
+                    }
+                    double m = Math.Sqrt(re * re + im * im) * (k == 0 ? (2.0 / n) : scale);
+                    freqs[k] = k * fs / n;
+                    magLin[k] = m;
+                    magDb[k] = 20.0 * Math.Log10(Math.Max(m, 1e-12));
+                    if (k >= 1 && m > fundMag)
+                    {
+                        fundMag = m;
+                        fundBin = k;
+                    }
+                }
+
+                // Compute THD% across harmonics 2..8 around fundamental bin
+                var harmonics = new List<object>();
+                double harmSqSum = 0.0;
+                for (int h = 1; h <= 8; h++)
+                {
+                    int target = fundBin * h;
+                    if (target >= half) break;
+                    int lo = Math.Max(1, target - 1);
+                    int hi = Math.Min(half - 1, target + 1);
+                    double peak = 0.0;
+                    int bestBin = target;
+                    for (int b = lo; b <= hi; b++)
+                    {
+                        if (magLin[b] > peak) { peak = magLin[b]; bestBin = b; }
+                    }
+                    if (h >= 2) harmSqSum += peak * peak;
+                    harmonics.Add(new
+                    {
+                        order = h,
+                        freq_hz = freqs[bestBin],
+                        mag_v = peak,
+                        mag_db = 20.0 * Math.Log10(Math.Max(peak, 1e-12))
+                    });
+                }
+                double thdPct = fundMag > 1e-9 ? (Math.Sqrt(harmSqSum) / fundMag) * 100.0 : 0.0;
+
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    sample_count = n,
+                    sample_rate_hz = fs,
+                    dc_offset_v = mean,
+                    fundamental_hz = freqs[fundBin],
+                    fundamental_v = fundMag,
+                    fundamental_db = magDb[fundBin],
+                    thd_pct = Math.Round(thdPct, 3),
+                    freqs_hz = freqs,
+                    mag_db = magDb,
+                    harmonics
+                });
+                return;
+            }
+
             if (method == "POST" && path == "/api/report/html")
             {
                 var req = await ReadJsonAsync<HtmlReportRequest>(ctx.Request);
@@ -2809,6 +2911,10 @@ public sealed class WorkbenchServer : IAsyncDisposable
         string? SessionId = null,
         SchematicDocument? Document = null);
 
+    private sealed record LiveSpectrumRequest(
+        double[]? Axis = null,
+        double[]? Values = null);
+
     private sealed record SchematicAutoLayoutRequest(
         SchematicDocument? Document = null,
         string? Netlist = null,
@@ -2934,6 +3040,54 @@ public sealed class WorkbenchServer : IAsyncDisposable
                     led_luminance = ledLum,
                     overstressed = item.Overstressed
                 };
+            }
+
+            // Map synthesized interactive switch/potentiometer resistor telemetry back to schematic component IDs
+            foreach (var (cid, pc) in compMeta)
+            {
+                if (components.ContainsKey(cid)) continue;
+                if (string.Equals(pc.DeviceKindId, "spice.toggle", StringComparison.OrdinalIgnoreCase))
+                {
+                    var sw = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__sw_{cid}", StringComparison.OrdinalIgnoreCase));
+                    if (sw is not null)
+                    {
+                        components[cid] = new
+                        {
+                            voltage_v = sw.VoltageV,
+                            current_a = sw.CurrentA,
+                            power_w = sw.PowerW,
+                            energy_j = 0.0,
+                            temp_c = Math.Clamp(25.0 + Math.Abs(sw.PowerW) * 65.0, 25.0, 300.0),
+                            led_luminance = 0.0,
+                            overstressed = sw.Overstressed
+                        };
+                    }
+                }
+                else if (string.Equals(pc.DeviceKindId, "spice.pot", StringComparison.OrdinalIgnoreCase))
+                {
+                    var pa = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__pota_{cid}", StringComparison.OrdinalIgnoreCase));
+                    var pb = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__potb_{cid}", StringComparison.OrdinalIgnoreCase));
+                    if (pa is not null || pb is not null)
+                    {
+                        double pw = (pa?.PowerW ?? 0.0) + (pb?.PowerW ?? 0.0);
+                        double ia = Math.Abs(pa?.CurrentA ?? 0.0) >= Math.Abs(pb?.CurrentA ?? 0.0)
+                            ? (pa?.CurrentA ?? 0.0)
+                            : (pb?.CurrentA ?? 0.0);
+                        components[cid] = new
+                        {
+                            voltage_v = (pa?.VoltageV ?? 0.0) + (pb?.VoltageV ?? 0.0),
+                            current_a = ia,
+                            power_w = pw,
+                            energy_j = 0.0,
+                            temp_c = Math.Clamp(25.0 + Math.Abs(pw) * 65.0, 25.0, 300.0),
+                            led_luminance = 0.0,
+                            overstressed = (pa?.Overstressed ?? false) || (pb?.Overstressed ?? false)
+                        };
+                    }
+                }
             }
         }
 

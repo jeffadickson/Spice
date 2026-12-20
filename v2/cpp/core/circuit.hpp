@@ -684,6 +684,9 @@ enum class XspiceAnalogKind : std::uint8_t {
     Divide,
     Limit,
     Pwl,
+    DDff,
+    DFdiv,
+    DOsc,
 };
 
 struct XspiceAnalogSpec {

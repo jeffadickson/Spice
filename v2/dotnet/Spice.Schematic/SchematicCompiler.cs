@@ -863,6 +863,16 @@ public static class SchematicCompiler
             if (!string.IsNullOrEmpty(bypassMode)) extraAttrs.Append($" data-bypass=\"{EscapeXml(bypassMode)}\"");
             if (isOverstressed) extraAttrs.Append(" data-overstressed=\"true\"");
             if (isLed) extraAttrs.Append($" data-is-led=\"true\" data-led-color=\"{EscapeXml(ledColor)}\"");
+            if (comp.DeviceKindId == "spice.toggle")
+            {
+                bool closed = comp.Parameters.GetValueOrDefault("closed", 1.0) >= 0.5;
+                extraAttrs.Append($" data-toggle-closed=\"{(closed ? "true" : "false")}\"");
+            }
+            if (comp.DeviceKindId == "spice.pot")
+            {
+                double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99);
+                extraAttrs.Append(FormattableString.Invariant($" data-pot-wiper=\"{wiper:F4}\""));
+            }
             if (!string.IsNullOrEmpty(reactiveKind))
             {
                 extraAttrs.Append(FormattableString.Invariant(
@@ -950,6 +960,14 @@ public static class SchematicCompiler
             sb.AppendLine("    <g class=\"spice-thermal-badge\" pointer-events=\"none\" opacity=\"0\">");
             sb.AppendLine("      <rect x=\"14\" y=\"-33\" width=\"38\" height=\"13\" rx=\"3\" fill=\"#431407\" stroke=\"#f97316\" stroke-width=\"1\" />");
             sb.AppendLine("      <text x=\"33\" y=\"-23.8\" text-anchor=\"middle\" fill=\"#fed7aa\" font-family=\"monospace\" font-size=\"8.5\" font-weight=\"bold\">25°C</text>");
+            sb.AppendLine("    </g>");
+
+            // Animated SOA thermal overstress ("magic smoke") wisps shown when component exceeds SOA
+            sb.AppendLine($"    <g class=\"spice-smoke-group\" pointer-events=\"none\" opacity=\"{(isOverstressed ? "0.92" : "0")}\">");
+            sb.AppendLine("      <circle class=\"spice-smoke-puff p1\" cx=\"-6\" cy=\"-24\" r=\"5\" fill=\"#94a3b8\" />");
+            sb.AppendLine("      <circle class=\"spice-smoke-puff p2\" cx=\"5\" cy=\"-30\" r=\"6.5\" fill=\"#cbd5e1\" />");
+            sb.AppendLine("      <circle class=\"spice-smoke-puff p3\" cx=\"-1\" cy=\"-37\" r=\"8\" fill=\"#64748b\" />");
+            sb.AppendLine("      <text x=\"0\" y=\"-42\" text-anchor=\"middle\" fill=\"#fca5a5\" font-family=\"monospace\" font-size=\"8.5\" font-weight=\"bold\">SOA!</text>");
             sb.AppendLine("    </g>");
 
             // Visual Bypass pill badge (OPEN / SHORT)
@@ -1075,6 +1093,7 @@ public static class SchematicCompiler
             "spice.triac" => [("mt2", 20, -20), ("g", -40, 0), ("mt1", 20, 20)],
             "spice.jfet" or "spice.vdmos" or "spice.mesfet" => [("d", 20, -20), ("g", -40, 0), ("s", 20, 20)],
             "spice.vcvs" or "spice.vccs" or "spice.switch" => [("p", 40, -20), ("n", 40, 20), ("cp", -40, -20), ("cn", -40, 20)],
+            "spice.pot" => [("p", -36, 0), ("n", 36, 0), ("w", 0, -24)],
             _ => [("p", -36, 0), ("n", 36, 0)]
         };
     }
@@ -1101,6 +1120,16 @@ public static class SchematicCompiler
 
     private static string FormatPrimaryParameter(PlacedComponent comp)
     {
+        if (comp.DeviceKindId == "spice.toggle")
+        {
+            return comp.Parameters.GetValueOrDefault("closed", 1.0) >= 0.5 ? "ON (Closed)" : "OFF (Open)";
+        }
+        if (comp.DeviceKindId == "spice.pot")
+        {
+            double ohms = comp.Parameters.GetValueOrDefault("ohms", 10_000.0);
+            double wiperPct = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99) * 100.0;
+            return $"{FormatEngineering(ohms, "Ω")} · {wiperPct:F0}%";
+        }
         if (comp.Parameters.TryGetValue("ohms", out var r)) return FormatEngineering(r, "Ω");
         if (comp.Parameters.TryGetValue("farads", out var c)) return FormatEngineering(c, "F");
         if (comp.Parameters.TryGetValue("henries", out var l)) return FormatEngineering(l, "H");
@@ -1144,6 +1173,8 @@ public static class SchematicCompiler
             "spice.scr" => "scr",
             "spice.triac" => "triac",
             "spice.switch" => "switch",
+            "spice.toggle" => "toggle",
+            "spice.pot" => "pot",
             "spice.cswitch" => "cswitch",
             "spice.core" => "core",
             "spice.vcvs" => "vcvs",
@@ -1362,6 +1393,34 @@ public static class SchematicCompiler
                 sb.AppendLine("      <line x1=\"12\" y1=\"12\" x2=\"2\" y2=\"-10\" stroke=\"#a78bfa\" stroke-width=\"2.2\" />");
                 sb.AppendLine($"      <text x=\"-12\" y=\"4\" text-anchor=\"middle\" fill=\"#c4b5fd\" font-family=\"monospace\" font-size=\"9\">SW</text>");
                 break;
+            case "toggle":
+            {
+                bool isClosed = comp.Parameters.GetValueOrDefault("closed", 1.0) >= 0.5;
+                string swCol = isClosed ? "#22c55e" : "#f59e0b";
+                double bladeY = isClosed ? 0.0 : -13.0;
+                sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-14\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"14\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <circle cx=\"-14\" cy=\"0\" r=\"3.2\" fill=\"{swCol}\" stroke=\"#0f172a\" stroke-width=\"1\" />");
+                sb.AppendLine($"      <circle cx=\"14\" cy=\"0\" r=\"3.2\" fill=\"{(isClosed ? swCol : "#475569")}\" stroke=\"#0f172a\" stroke-width=\"1\" />");
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <line class=\"spice-toggle-blade\" x1=\"-14\" y1=\"0\" x2=\"13\" y2=\"{bladeY:F1}\" stroke=\"{swCol}\" stroke-width=\"3\" stroke-linecap=\"round\" />"));
+                sb.AppendLine($"      <rect x=\"-12\" y=\"6\" width=\"24\" height=\"11\" rx=\"3\" fill=\"{(isClosed ? "#052e16" : "#451a03")}\" stroke=\"{swCol}\" stroke-width=\"0.9\" />");
+                sb.AppendLine($"      <text class=\"spice-toggle-label\" x=\"0\" y=\"14\" text-anchor=\"middle\" fill=\"{swCol}\" font-family=\"monospace\" font-size=\"7.5\" font-weight=\"bold\">{(isClosed ? "ON" : "OFF")}</text>");
+                break;
+            }
+            case "pot":
+            {
+                double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99);
+                double wx = -18.0 + 36.0 * (1.0 - wiper);
+                sb.AppendLine($"      <polyline points=\"-36,0 -22,0 -18,-8 -10,8 -2,-8 6,8 14,-8 20,0 36,0\" fill=\"none\" stroke=\"{symStroke}\" stroke-width=\"2\" stroke-linejoin=\"round\" />");
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <line class=\"spice-pot-stem\" x1=\"0\" y1=\"-24\" x2=\"{wx:F1}\" y2=\"-13\" stroke=\"#38bdf8\" stroke-width=\"1.8\" />"));
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <polygon class=\"spice-pot-arrow\" points=\"{wx:F1},-7 {wx - 4.5:F1},-14 {wx + 4.5:F1},-14\" fill=\"#38bdf8\" />"));
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <circle class=\"spice-pot-knob\" cx=\"{wx:F1}\" cy=\"-15\" r=\"3.2\" fill=\"#e0f2fe\" stroke=\"#0284c7\" stroke-width=\"1.1\" />"));
+                break;
+            }
             case "cswitch":
                 sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-12\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
                 sb.AppendLine($"      <line x1=\"12\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
@@ -1449,7 +1508,8 @@ public static class SchematicCompiler
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "duplicate_instance", $"Duplicate component '{comp.InstanceId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
             }
-            if (!reg.TryGet(comp.DeviceKindId, out _))
+            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot";
+            if (!isInteractiveMacro && !reg.TryGet(comp.DeviceKindId, out _))
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "unknown_device_kind", $"Component '{comp.InstanceId}' uses unknown device kind '{comp.DeviceKindId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
             }
@@ -1517,13 +1577,24 @@ public static class SchematicCompiler
         // Verify every required pin on every placed component is connected and no voltage source is shorted.
         foreach (var comp in sheet.Components)
         {
-            if (!reg.TryGet(comp.DeviceKindId, out var desc) || desc is null) continue;
-            var customPart = ResolveCustomPart(document, comp, library);
-
-            var expectedPinNames = customPart is { Pins.Count: > 0 } &&
+            IReadOnlyList<string> expectedPinNames;
+            if (comp.DeviceKindId == "spice.toggle")
+            {
+                expectedPinNames = ["p", "n"];
+            }
+            else if (comp.DeviceKindId == "spice.pot")
+            {
+                expectedPinNames = ["p", "n", "w"];
+            }
+            else
+            {
+                if (!reg.TryGet(comp.DeviceKindId, out var desc) || desc is null) continue;
+                var customPart = ResolveCustomPart(document, comp, library);
+                expectedPinNames = customPart is { Pins.Count: > 0 } &&
                                    comp.DeviceKindId is "spice.subckt" or "spice.osdi"
-                ? customPart.Pins.Select(p => p.Name).ToList()
-                : desc.Pins.Select(p => p.Name).ToList();
+                    ? customPart.Pins.Select(p => p.Name).ToList()
+                    : desc.Pins.Select(p => p.Name).ToList();
+            }
 
             var pins = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var pinName in expectedPinNames)
@@ -1657,6 +1728,48 @@ public static class SchematicCompiler
                         },
                         Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = 1e-6 }));
                 }
+                continue;
+            }
+
+            if (comp.DeviceKindId == "spice.toggle")
+            {
+                bool closed = comp.Parameters.GetValueOrDefault("closed", 1.0) >= 0.5;
+                double rOn = comp.Parameters.GetValueOrDefault("ron_ohms", 1e-3);
+                double rOff = comp.Parameters.GetValueOrDefault("roff_ohms", 1e12);
+                double ohms = closed ? Math.Max(1e-6, rOn) : Math.Max(1e6, rOff);
+                var pair = ResolvePrimaryBypassPinPair(conns);
+                if (pair is not null)
+                {
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"R__sw_{resolvedId}",
+                        KindId: "spice.resistor",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal)
+                        {
+                            ["p"] = pair.Value.NetA,
+                            ["n"] = pair.Value.NetB
+                        },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = ohms }));
+                }
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.pot")
+            {
+                double totalOhms = Math.Max(1.0, comp.Parameters.GetValueOrDefault("ohms", 10_000.0));
+                double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.005, 0.995);
+                string netP = conns.GetValueOrDefault("p", "0");
+                string netN = conns.GetValueOrDefault("n", "0");
+                string netW = conns.GetValueOrDefault("w", $"__pot_w_{resolvedId}");
+                nodes.Add(netW);
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"R__pota_{resolvedId}",
+                    KindId: "spice.resistor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netP, ["n"] = netW },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = totalOhms * (1.0 - wiper) }));
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"R__potb_{resolvedId}",
+                    KindId: "spice.resistor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netW, ["n"] = netN },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = totalOhms * wiper }));
                 continue;
             }
 

@@ -358,8 +358,8 @@ private:
         if (!parse_and(out, err)) return false;
         for (;;) {
             skip_ws();
-            if (pos_ + 1u < src_.size() && src_[pos_] == '|' && src_[pos_ + 1u] == '|') {
-                pos_ += 2u;
+            if (pos_ < src_.size() && src_[pos_] == '|') {
+                pos_ += (pos_ + 1u < src_.size() && src_[pos_ + 1u] == '|') ? 2u : 1u;
                 double rhs = 0.0;
                 if (!parse_and(rhs, err)) return false;
                 out = ((out != 0.0) || (rhs != 0.0)) ? 1.0 : 0.0;
@@ -374,8 +374,8 @@ private:
         if (!parse_cmp(out, err)) return false;
         for (;;) {
             skip_ws();
-            if (pos_ + 1u < src_.size() && src_[pos_] == '&' && src_[pos_ + 1u] == '&') {
-                pos_ += 2u;
+            if (pos_ < src_.size() && src_[pos_] == '&') {
+                pos_ += (pos_ + 1u < src_.size() && src_[pos_ + 1u] == '&') ? 2u : 1u;
                 double rhs = 0.0;
                 if (!parse_cmp(rhs, err)) return false;
                 out = ((out != 0.0) && (rhs != 0.0)) ? 1.0 : 0.0;
@@ -877,7 +877,10 @@ struct ModelDef {
     double wmin_m{0.0};
     double wmax_m{1.0e9};
     bool has_bin_bounds{false};
+    bool vdmos_is_level18{false};
 };
+
+using PortMap = std::unordered_map<std::string, std::string>;
 
 struct SubcktDef {
     std::string name;
@@ -981,21 +984,29 @@ struct ElaboratorState {
         return best;
     }
 
-    NodeId resolve_node(
+    std::string resolve_node_name(
         const std::string& raw_node,
         const std::string& scope_prefix,
-        const std::unordered_map<std::string, NodeId>& port_map) {
+        const PortMap& port_map) const {
         const std::string low = to_lower(raw_node);
-        if (low == "0" || low == "gnd") return NodeId{0};
+        if (low == "0" || low == "gnd") return "0";
         if (global_nodes.find(low) != global_nodes.end()) {
-            return circuit.get_or_add_node(low);
+            return low;
         }
         if (!port_map.empty()) {
             const auto it = port_map.find(low);
             if (it != port_map.end()) return it->second;
         }
-        const std::string scoped = scope_prefix.empty() ? low : (scope_prefix + "." + low);
-        return circuit.get_or_add_node(scoped);
+        return scope_prefix.empty() ? low : (scope_prefix + "." + low);
+    }
+
+    NodeId resolve_node(
+        const std::string& raw_node,
+        const std::string& scope_prefix,
+        const PortMap& port_map) {
+        const std::string resolved = resolve_node_name(raw_node, scope_prefix, port_map);
+        if (resolved == "0") return NodeId{0};
+        return circuit.get_or_add_node(resolved);
     }
 
     static std::string scoped_id(const std::string& raw_id, const std::string& scope_prefix) {
@@ -1112,7 +1123,7 @@ struct ElaboratorState {
     std::string rewrite_behavioral_expr(
         const std::string& raw_expr,
         const std::string& scope_prefix,
-        const std::unordered_map<std::string, NodeId>& port_map,
+        const PortMap& port_map,
         const ParamMap* params = nullptr) {
         const std::string expr = expand_user_funcs_in_expr(raw_expr);
         std::string out;
@@ -2274,8 +2285,80 @@ Diagnostic parse_model_directive(
                 }
             }
         }
-        if (prescan_level == 8) prescan_level = 49;
+        if (prescan_level == 8 || prescan_level == 9) prescan_level = 49;
         if (prescan_level == 14) prescan_level = 54;
+        if (prescan_level == 18) {
+            /* Xyce LEVEL=18 Power VDMOS: route to native VdmosSpec with Xyce parameter aliases. */
+            ModelDef vdef{};
+            vdef.kind = ModelDef::Kind::Vdmos;
+            vdef.vdmos_is_level18 = true;
+            vdef.vdmos_template.is_pchan = (type_low == "pmos");
+            vdef.vdmos_template.vto_volts = vdef.vdmos_template.is_pchan ? -3.0 : 3.0;
+            bool vkp_explicit = false;
+            double v_u0 = 0.0;
+            bool vu0_explicit = false;
+            for (const auto& kv : kv_tokens) {
+                const std::size_t eq = kv.find('=');
+                if (eq == std::string::npos) {
+                    const std::string low = to_lower(kv);
+                    if (low == "noiseless") { vdef.vdmos_template.noiseless = true; continue; }
+                    return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL " + type_tok);
+                }
+                const std::string k = to_lower(kv.substr(0, eq));
+                double v = 0.0;
+                if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
+                if (k == "level") { continue; }
+                else if (k == "vto" || k == "vt0" || k == "vth0") vdef.vdmos_template.vto_volts = v;
+                else if (k == "kp") { vdef.vdmos_template.kp_a_per_v2 = v; vkp_explicit = true; }
+                else if (k == "u0" || k == "uo") { v_u0 = (v > 1.0) ? (v * 1.0e-4) : v; vu0_explicit = true; }
+                else if (k == "tox") vdef.vdmos_template.tox_m = std::max(0.0, v);
+                else if (k == "lambda") vdef.vdmos_template.lambda_per_v = v;
+                else if (k == "theta") vdef.vdmos_template.theta_per_v = v;
+                else if (k == "rd") vdef.vdmos_template.rd_ohms = std::max(0.0, v);
+                else if (k == "rs") vdef.vdmos_template.rs_ohms = std::max(0.0, v);
+                else if (k == "rg") vdef.vdmos_template.rg_ohms = std::max(0.0, v);
+                else if (k == "rb") vdef.vdmos_template.rb_ohms = std::max(0.0, v);
+                else if (k == "rq") vdef.vdmos_template.rq_ohms = std::max(0.0, v);
+                else if (k == "vq") vdef.vdmos_template.vq_volts = std::max(0.0, v);
+                else if (k == "cgs" || k == "cgso") vdef.vdmos_template.cgs_farads = std::max(0.0, v);
+                else if (k == "cgdmax" || k == "cgdo") vdef.vdmos_template.cgdmax_farads = std::max(0.0, v);
+                else if (k == "cgdmin") vdef.vdmos_template.cgdmin_farads = std::max(0.0, v);
+                else if (k == "a") vdef.vdmos_template.a_cgd = v;
+                else if (k == "cjo" || k == "cj0" || k == "cj") vdef.vdmos_template.cjo_farads = std::max(0.0, v);
+                else if (k == "vj" || k == "pb") vdef.vdmos_template.vj_volts = std::max(0.1, v);
+                else if (k == "m" || k == "mj") vdef.vdmos_template.m_grading = std::clamp(v, 0.05, 0.95);
+                else if (k == "fc") vdef.vdmos_template.fc = std::clamp(v, 0.05, 0.95);
+                else if (k == "is") vdef.vdmos_template.is_amps = std::max(1.0e-18, v);
+                else if (k == "n") vdef.vdmos_template.n_emission = std::max(0.1, v);
+                else if (k == "tt") vdef.vdmos_template.tt_s = std::max(0.0, v);
+                else if (k == "bv") vdef.vdmos_template.bv_volts = std::abs(v);
+                else if (k == "ibv") vdef.vdmos_template.ibv_amps = std::abs(v);
+                else if (k == "tnom" || k == "tref") vdef.vdmos_template.tnom_c = v;
+                else if (k == "vtotc" || k == "tcvth" || k == "tcv") vdef.vdmos_template.vtotc_v_per_k = v;
+                else if (k == "kptc" || k == "mu") vdef.vdmos_template.kptc = v;
+                else if (k == "eg") vdef.vdmos_template.eg_ev = v;
+                else if (k == "xti") vdef.vdmos_template.xti = v;
+                else if (k == "noiseless") vdef.vdmos_template.noiseless = (v != 0.0);
+                else if (k == "cv" || k == "cve" || k == "sigma0" || k == "vmax" || k == "delta" ||
+                         k == "phi" || k == "gamma" || k == "w" || k == "l" || k == "ld" || k == "wd" ||
+                         k == "nsub" || k == "nss" || k == "tpg" || k == "cgbo" || k == "cjsw" ||
+                         k == "mjsw" || k == "js" || k == "cbd" || k == "cbs" || k == "rsh" ||
+                         k == "kf" || k == "af" || k == "kappa" || k == "eta" || k == "nfs" ||
+                         k == "xj" || k == "uexp" || k == "ucrit" || k == "neff" || k == "mfactor" ||
+                         k == "rds" || k == "subshift" || k == "ksubthres" || k == "ksub") {
+                    /* Accepted Xyce LEVEL=18 VDMOS physical/parasitic parameters. */
+                } else {
+                    return line_err(line_no, StatusCode::InvalidArgument,
+                                    "unsupported VDMOS LEVEL=18 .MODEL parameter '" + k + "'");
+                }
+            }
+            if (!vkp_explicit && vu0_explicit && vdef.vdmos_template.tox_m > 0.0) {
+                constexpr double kEpsOx = 3.9 * 8.854187817e-12;
+                vdef.vdmos_template.kp_a_per_v2 = std::max(1.0e-9, v_u0 * kEpsOx / vdef.vdmos_template.tox_m);
+            }
+            state.register_model(model_name, std::move(vdef));
+            return Diagnostic::success();
+        }
         const bool is_bsim_foundry = (prescan_level == 49 || prescan_level == 54);
         const bool is_l123 = (prescan_level == 1 || prescan_level == 2 || prescan_level == 3);
         for (const auto& kv : kv_tokens) {
@@ -2292,7 +2375,7 @@ Diagnostic parse_model_directive(
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "level") {
                 int lvl = static_cast<int>(std::llround(v));
-                if (lvl == 8) lvl = 49;
+                if (lvl == 8 || lvl == 9) lvl = 49;
                 if (lvl == 14) lvl = 54;
                 if (lvl != 1 && lvl != 2 && lvl != 3 && lvl != 49 && lvl != 54) {
                     return line_err(
@@ -2300,7 +2383,7 @@ Diagnostic parse_model_directive(
                         StatusCode::Unsupported,
                         "unsupported MOSFET LEVEL=" + std::to_string(lvl) +
                             " in .MODEL '" + model_name +
-                            "' (supported native levels: 1, 2, 3, 8/49 BSIM3v3, 14/54 BSIM4; or use .OSDI)");
+                            "' (supported native levels: 1, 2, 3, 8/9/49 BSIM3v3, 14/54 BSIM4, 18 VDMOS; or use .OSDI)");
                 }
                 def.mosfet_template.level = lvl;
             } else if (k == "vto" || k == "vt0" || k == "vth0") {
@@ -2833,10 +2916,14 @@ Diagnostic parse_model_directive(
             else if (k == "gap") def.core_template.gap_m = v;
             else if (k == "rw" || k == "rs") def.core_template.r_winding_ohms = v;
             else if (k == "lleak") def.core_template.l_leak_henries = v;
-            else if (k == "bs") bs = v;
+            else if (k == "bs" || k == "b_sat") bs = v;
             else if (k == "br") br = v;
-            else if (k == "hc") hc = v;
-            else {
+            else if (k == "hc" || k == "h_c") hc = v;
+            else if (k == "level" || k == "pack" || k == "p" || k == "r" || k == "f" || k == "mc" ||
+                     k == "tc1" || k == "tc2" || k == "tnom" || k == "tref" || k == "temp" || k == "dtemp" ||
+                     k == "bh_scale" || k == "bh_shift" || k == "cl" || k == "gam" || k == "const_k") {
+                /* Accepted Xyce Jiles-Atherton / nonlinear CORE model qualifier. */
+            } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
                     "unsupported CORE .MODEL parameter '" + k + "'");
@@ -3174,6 +3261,9 @@ Diagnostic parse_model_directive(
         if (t == "divide") return core::XspiceAnalogKind::Divide;
         if (t == "limit") return core::XspiceAnalogKind::Limit;
         if (t == "pwl") return core::XspiceAnalogKind::Pwl;
+        if (t == "d_dff") return core::XspiceAnalogKind::DDff;
+        if (t == "d_fdiv") return core::XspiceAnalogKind::DFdiv;
+        if (t == "d_osc") return core::XspiceAnalogKind::DOsc;
         return std::nullopt;
     };
     if (const auto ak = xspice_analog_kind(type_low); ak.has_value()) {
@@ -3202,6 +3292,14 @@ Diagnostic parse_model_directive(
                     arr.push_back(ev);
                 }
                 def.xspice_params.arr_params[k] = std::move(arr);
+            } else if (raw.size() >= 2u && raw.front() == '\'' && raw.back() == '\'' &&
+                       k != "file" && k != "simulation" && k != "sim_args") {
+                double v = 0.0;
+                if (eval_value(line_no, raw, params, v).ok()) {
+                    def.xspice_params.num_params[k] = v;
+                } else {
+                    def.xspice_params.str_params[k] = to_lower(raw.substr(1u, raw.size() - 2u));
+                }
             } else if (raw.size() >= 2u &&
                        ((raw.front() == '"' && raw.back() == '"') || (raw.front() == '\'' && raw.back() == '\''))) {
                 const std::string s = raw.substr(1u, raw.size() - 2u);
@@ -3224,7 +3322,7 @@ Diagnostic parse_model_directive(
 Diagnostic elaborate_lines(
     const std::vector<LogicalLine>& lines,
     const std::string& scope_prefix,
-    const std::unordered_map<std::string, NodeId>& port_map,
+    const PortMap& port_map,
     ParamMap& local_params,
     ElaboratorState& state);
 
@@ -3286,7 +3384,7 @@ Diagnostic try_elaborate_behavioral_controlled_source(
     std::size_t line_no,
     const std::vector<std::string>& tokens,
     const std::string& scope_prefix,
-    const std::unordered_map<std::string, NodeId>& port_map,
+    const PortMap& port_map,
     const ParamMap& params,
     ElaboratorState& state,
     bool& handled) {
@@ -3635,7 +3733,7 @@ Diagnostic elaborate_element_line(
     const LogicalLine& line,
     const std::vector<std::string>& tokens,
     const std::string& scope_prefix,
-    const std::unordered_map<std::string, NodeId>& port_map,
+    const PortMap& port_map,
     const ParamMap& params,
     ElaboratorState& state) {
     const std::string& raw_name = tokens[0];
@@ -4051,6 +4149,10 @@ Diagnostic elaborate_element_line(
             }
             const double dt = temp_c - tnom_c;
             const double eff_f = f * scale * (1.0 + tc1 * dt + tc2 * dt * dt) * mult;
+            /* Shorted 2-terminal capacitor (p == n, e.g. grounded subcircuit port): identically 0 A. */
+            if (np.value == nn.value && std::isfinite(eff_f) && eff_f > 0.0) {
+                return Diagnostic::success();
+            }
             NodeId cap_p = np;
             if (rpar > 0.0) {
                 state.circuit.elements.push_back(core::ResistorSpec{elem_id + "__rpar", np, nn, rpar / mult});
@@ -4247,10 +4349,23 @@ Diagnostic elaborate_element_line(
         }
         case 'K': {
             if (auto d = req_tokens(4u, "Mutual inductance"); !d.ok()) return d;
-            /* Support both standard 2-winding `K1 L1 L2 k` and multi-winding `K1 L1 L2 L3 ... k`. */
+            /* Support standard `K1 L1 L2 [L3 ...] k` and Xyce/PSpice nonlinear core `K1 L1 L2 [L3 ...] k <core_model>`. */
+            std::size_t k_idx = tokens.size() - 1u;
+            bool has_core_model = false;
+            if (tokens.size() >= 5u) {
+                const auto cmit = state.models.find(to_lower(tokens.back()));
+                if (cmit != state.models.end() && cmit->second.kind == ModelDef::Kind::Core) {
+                    has_core_model = true;
+                    k_idx = tokens.size() - 2u;
+                }
+            }
             double k = 0.0;
-            if (auto d = eval_value(line.line_no, tokens.back(), params, k); !d.ok()) return d;
-            const std::size_t n_ind = tokens.size() - 2u; /* tokens[1 .. tokens.size()-2] */
+            if (auto d = eval_value(line.line_no, tokens[k_idx], params, k); !d.ok()) return d;
+            if (has_core_model && std::abs(k) >= 1.0) {
+                /* Nonlinear magnetic core decks in Xyce commonly specify unity coupling k=1.0; clamp strictly inside (-1, 1) for nonsingular MNA. */
+                k = std::copysign(0.9999, k);
+            }
+            const std::size_t n_ind = k_idx - 1u; /* tokens[1 .. k_idx-1] */
             if (n_ind == 2u) {
                 state.circuit.elements.push_back(core::MutualInductanceSpec{
                     elem_id,
@@ -4478,12 +4593,12 @@ Diagnostic elaborate_element_line(
                     const std::string k = to_lower(tokens[i].substr(0, eq));
                     double v = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
-                    if (k == "area") spec.area = v;
+                    if (k == "area" || k == "ab") spec.area = v;
                     else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
                     else if (k == "temp") spec.instance_temp_c = v;
                     else if (k == "noiseless") spec.noiseless = (v != 0.0);
-                    else if (k == "dtemp" || k == "ic" || k == "pj" || k == "l" || k == "w") {
-                        /* Accepted canonical SPICE3f5/ngspice diode instance option. */
+                    else if (k == "dtemp" || k == "ic" || k == "pj" || k == "l" || k == "w" || k == "ls" || k == "lg") {
+                        /* Accepted canonical SPICE3f5/ngspice/JUNCAP diode instance option. */
                     } else {
                         return line_err(line.line_no, StatusCode::InvalidArgument,
                                         "unsupported diode instance parameter '" + k + "'");
@@ -4906,6 +5021,9 @@ Diagnostic elaborate_element_line(
                 spec.d = nd;
                 spec.g = ng;
                 spec.s = ns;
+                double v_w = w_explicit ? inst_w_m : state.options.defw.value_or(1.0e-6);
+                double v_l = l_explicit ? inst_l_m : state.options.defl.value_or(1.0e-6);
+                bool has_wl = w_explicit || l_explicit;
                 for (std::size_t i = model_idx + 1u; i < tokens.size(); ++i) {
                     const std::string low = to_lower(tokens[i]);
                     if (low == "off" || low == "on") continue;
@@ -4921,15 +5039,21 @@ Diagnostic elaborate_element_line(
                         double v = 0.0;
                         if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                         if (k == "m" || k == "area" || k == "mult" || k == "mfactor") spec.m_mult *= v;
+                        else if (k == "w") { v_w = v * state.options.scale; has_wl = true; }
+                        else if (k == "l") { v_l = v * state.options.scale; has_wl = true; }
                         else if (k == "temp") spec.instance_temp_c = v;
                         else if (k == "noiseless") spec.noiseless = (v != 0.0);
-                        else if (k == "dtemp" || k == "ic") {
-                            /* Accepted canonical ngspice/LTspice VDMOS instance option. */
+                        else if (k == "dtemp" || k == "ic" || k == "ad" || k == "as" || k == "pd" || k == "ps" ||
+                                 k == "nrd" || k == "nrs" || k == "nf") {
+                            /* Accepted canonical ngspice/LTspice/Xyce VDMOS instance option. */
                         } else {
                             return line_err(line.line_no, StatusCode::InvalidArgument,
                                             "unsupported VDMOS instance parameter '" + k + "'");
                         }
                     }
+                }
+                if (mdef->vdmos_is_level18 && has_wl && v_w > 0.0 && v_l > 0.0) {
+                    spec.kp_a_per_v2 *= (v_w / v_l);
                 }
                 state.circuit.elements.push_back(std::move(spec));
                 return Diagnostic::success();
@@ -5471,9 +5595,9 @@ Diagnostic elaborate_element_line(
                 return line_err(line.line_no, StatusCode::InvalidArgument, "cyclic .SUBCKT instantiation of '" + def.name + "'");
             }
 
-            std::unordered_map<std::string, NodeId> child_ports;
+            PortMap child_ports;
             for (std::size_t i = 0; i < def.ports.size(); ++i) {
-                child_ports[def.ports[i]] = state.resolve_node(tokens[1u + i], scope_prefix, port_map);
+                child_ports[def.ports[i]] = state.resolve_node_name(tokens[1u + i], scope_prefix, port_map);
             }
 
             ParamMap child_params = params;
@@ -6230,7 +6354,7 @@ Diagnostic parse_voltage_port_token(
     std::size_t line_no,
     const std::string& tok,
     const std::string& scope_prefix,
-    const std::unordered_map<std::string, NodeId>& port_map,
+    const PortMap& port_map,
     ElaboratorState& state,
     NodeId& out_p,
     NodeId& out_n) {
@@ -6281,7 +6405,7 @@ Diagnostic load_include_file(
     const std::string& raw_path,
     const std::optional<std::string>& lib_section,
     const std::string& scope_prefix,
-    const std::unordered_map<std::string, NodeId>& port_map,
+    const PortMap& port_map,
     ParamMap& local_params,
     ElaboratorState& state) {
     namespace fs = std::filesystem;
@@ -6392,7 +6516,7 @@ Diagnostic parse_func_directive(
 Diagnostic elaborate_lines(
     const std::vector<LogicalLine>& lines,
     const std::string& scope_prefix,
-    const std::unordered_map<std::string, NodeId>& port_map,
+    const PortMap& port_map,
     ParamMap& local_params,
     ElaboratorState& state) {
     /* First pass in scope: process .IF/.ELSEIF/.ELSE/.ENDIF, .FUNC, .INCLUDE, .LIB, .GLOBAL, .PARAM, .OSDI, .MODEL, and .SUBCKT. */
@@ -6936,7 +7060,8 @@ Diagnostic elaborate_lines(
         const auto raw_tokens = tokenize_spice_line(line.text);
         if (raw_tokens.empty()) continue;
         const std::string cmd = to_lower(raw_tokens[0]);
-        if (!scope_prefix.empty()) {
+        if (!scope_prefix.empty() && cmd != ".ic" && cmd != ".nodeset" &&
+            cmd != ".options" && cmd != ".option" && cmd != ".opt") {
             return line_err(line.line_no, StatusCode::InvalidArgument, "analysis/control directive '" + cmd + "' not allowed inside .SUBCKT");
         }
         std::vector<std::string> tokens;
@@ -7039,14 +7164,45 @@ Diagnostic elaborate_lines(
             state.analyses.push_back(std::move(dc));
         } else if (cmd == ".ac") {
             AcCommand ac{};
-            std::size_t next_i = 0u;
-            if (auto d = parse_freq_spec_tokens(line.line_no, tokens, 1u, ac.frequencies_hz, next_i); !d.ok()) {
-                return d;
+            if (tokens.size() == 1u && !data_ref.empty()) {
+                const std::string dlow = to_lower(data_ref);
+                const DataTableSpec* found = nullptr;
+                for (const auto& dt : state.data_tables) {
+                    if (to_lower(dt.name) == dlow) {
+                        found = &dt;
+                        break;
+                    }
+                }
+                if (found != nullptr && !found->rows.empty()) {
+                    std::size_t fcol = 0u;
+                    for (std::size_t ci = 0u; ci < found->param_names.size(); ++ci) {
+                        const std::string cn = to_lower(found->param_names[ci]);
+                        if (cn == "freq" || cn == "frequency" || cn == "f") {
+                            fcol = ci;
+                            break;
+                        }
+                    }
+                    for (const auto& row : found->rows) {
+                        if (fcol < row.size() && std::isfinite(row[fcol]) && row[fcol] > 0.0) {
+                            ac.frequencies_hz.push_back(row[fcol]);
+                        }
+                    }
+                }
+                if (ac.frequencies_hz.empty()) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument,
+                                    ".AC DATA='" + data_ref + "' has no positive frequency rows");
+                }
+                state.analyses.push_back(std::move(ac));
+            } else {
+                std::size_t next_i = 0u;
+                if (auto d = parse_freq_spec_tokens(line.line_no, tokens, 1u, ac.frequencies_hz, next_i); !d.ok()) {
+                    return d;
+                }
+                if (next_i != tokens.size()) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument, ".AC requires <LIN|DEC|OCT> <n> <fstart> <fstop> or LIST <f1...>");
+                }
+                state.analyses.push_back(std::move(ac));
             }
-            if (next_i != tokens.size()) {
-                return line_err(line.line_no, StatusCode::InvalidArgument, ".AC requires <LIN|DEC|OCT> <n> <fstart> <fstop> or LIST <f1...>");
-            }
-            state.analyses.push_back(std::move(ac));
         } else if (cmd == ".tran") {
             if (tokens.size() < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".TRAN requires <tstop> or <tstep> <tstop> [tstart [tmax]] [UIC]");
@@ -7112,23 +7268,96 @@ Diagnostic elaborate_lines(
             if (tokens.size() < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".SENS requires v(out[,ref]) [elem] [AC <sweep>]");
             }
-            SensCommand sn{};
-            if (auto d = parse_voltage_port_token(line.line_no, tokens[1], scope_prefix, port_map, state, sn.out_p, sn.out_n); !d.ok()) return d;
-            std::size_t si = 2u;
-            if (si < tokens.size() && to_lower(tokens[si]) != "ac") {
-                sn.target_element = scope_prefix.empty() ? tokens[si] : (scope_prefix + "." + tokens[si]);
-                ++si;
-            }
-            if (si < tokens.size() && to_lower(tokens[si]) == "ac") {
-                std::size_t next_i = 0u;
-                if (auto d = parse_freq_spec_tokens(line.line_no, tokens, si + 1u, sn.ac_frequencies_hz, next_i); !d.ok()) {
-                    return d;
-                }
-                if (next_i != tokens.size()) {
-                    return line_err(line.line_no, StatusCode::InvalidArgument, ".SENS AC unexpected trailing token '" + tokens[next_i] + "'");
+            /* Detect Xyce keyword .SENS syntax: .SENS objvars=... objfunc={...} param=R1:R,... */
+            bool is_xyce_kw_sens = false;
+            for (std::size_t ti = 1u; ti < tokens.size(); ++ti) {
+                const std::size_t eq = tokens[ti].find('=');
+                if (eq != std::string::npos) {
+                    const std::string k = to_lower(tokens[ti].substr(0, eq));
+                    if (k == "objvars" || k == "objfunc" || k == "param" ||
+                        k == "acobjfunc" || k == "sensdevname") {
+                        is_xyce_kw_sens = true;
+                        break;
+                    }
                 }
             }
-            state.analyses.push_back(std::move(sn));
+            if (is_xyce_kw_sens) {
+                SensCommand sn{};
+                bool has_node_obj = false;
+                for (std::size_t ti = 1u; ti < tokens.size(); ++ti) {
+                    const std::size_t eq = tokens[ti].find('=');
+                    if (eq == std::string::npos) continue;
+                    const std::string k = to_lower(tokens[ti].substr(0, eq));
+                    const std::string raw_v = trim(tokens[ti].substr(eq + 1u));
+                    if (k == "objvars" && !raw_v.empty() && !has_node_obj) {
+                        const std::size_t comma = raw_v.find(',');
+                        const std::string first_obj = trim(comma == std::string::npos ? raw_v : raw_v.substr(0, comma));
+                        if (!first_obj.empty()) {
+                            const std::string resolved = state.resolve_node_name(first_obj, scope_prefix, port_map);
+                            /* Only bind to an already-existing circuit node to avoid phantom unconnected nodes. */
+                            for (std::size_t ni = 1u; ni < state.circuit.nodes.size(); ++ni) {
+                                if (state.circuit.nodes[ni] == resolved) {
+                                    sn.out_p = NodeId{static_cast<std::uint32_t>(ni)};
+                                    sn.out_n = NodeId{0};
+                                    has_node_obj = true;
+                                    break;
+                                }
+                            }
+                        }
+                    } else if ((k == "objfunc" || k == "acobjfunc") && !raw_v.empty() && !has_node_obj) {
+                        /* Look for a V(node) reference inside an expression like {V(2)} without creating new nodes. */
+                        const std::string low_v = to_lower(raw_v);
+                        const std::size_t vpos = low_v.find("v(");
+                        if (vpos != std::string::npos) {
+                            const std::size_t rpos = low_v.find(')', vpos + 2u);
+                            if (rpos != std::string::npos) {
+                                std::string inner = trim(raw_v.substr(vpos + 2u, rpos - (vpos + 2u)));
+                                const std::size_t cm = inner.find(',');
+                                if (cm != std::string::npos) inner = trim(inner.substr(0, cm));
+                                const std::string resolved = state.resolve_node_name(inner, scope_prefix, port_map);
+                                for (std::size_t ni = 1u; ni < state.circuit.nodes.size(); ++ni) {
+                                    if (state.circuit.nodes[ni] == resolved) {
+                                        sn.out_p = NodeId{static_cast<std::uint32_t>(ni)};
+                                        sn.out_n = NodeId{0};
+                                        has_node_obj = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    } else if (k == "param" && !raw_v.empty() && sn.target_element.empty()) {
+                        const std::size_t comma = raw_v.find(',');
+                        std::string first_p = trim(comma == std::string::npos ? raw_v : raw_v.substr(0, comma));
+                        const std::size_t colon = first_p.find(':');
+                        if (colon != std::string::npos) first_p = first_p.substr(0, colon);
+                        if (!first_p.empty()) {
+                            sn.target_element = scope_prefix.empty() ? first_p : (scope_prefix + "." + first_p);
+                        }
+                    }
+                }
+                /* Push SensCommand only when a real voltage objective node was resolved (otherwise companion .DC/.AC/.TRAN drives the deck). */
+                if (has_node_obj && sn.out_p != sn.out_n) {
+                    state.analyses.push_back(std::move(sn));
+                }
+            } else {
+                SensCommand sn{};
+                if (auto d = parse_voltage_port_token(line.line_no, tokens[1], scope_prefix, port_map, state, sn.out_p, sn.out_n); !d.ok()) return d;
+                std::size_t si = 2u;
+                if (si < tokens.size() && to_lower(tokens[si]) != "ac") {
+                    sn.target_element = scope_prefix.empty() ? tokens[si] : (scope_prefix + "." + tokens[si]);
+                    ++si;
+                }
+                if (si < tokens.size() && to_lower(tokens[si]) == "ac") {
+                    std::size_t next_i = 0u;
+                    if (auto d = parse_freq_spec_tokens(line.line_no, tokens, si + 1u, sn.ac_frequencies_hz, next_i); !d.ok()) {
+                        return d;
+                    }
+                    if (next_i != tokens.size()) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, ".SENS AC unexpected trailing token '" + tokens[next_i] + "'");
+                    }
+                }
+                state.analyses.push_back(std::move(sn));
+            }
         } else if (cmd == ".dcmatch") {
             if (tokens.size() < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".DCMATCH requires v(out[,ref]) [sigma=<val>]");
@@ -8052,8 +8281,9 @@ Diagnostic elaborate_lines(
                 if (!t.empty()) state.circuit.name = unquote(t);
             }
         } else if (cmd == ".width" || cmd == ".protect" || cmd == ".unprotect" ||
-                   cmd == ".noop" || cmd == ".nprint" || cmd == ".prot" || cmd == ".unprot") {
-            /* Standard HSPICE/PSpice/RSpice formatting and encryption-section markers. */
+                   cmd == ".noop" || cmd == ".nprint" || cmd == ".prot" || cmd == ".unprot" ||
+                   cmd == ".sampling" || cmd == ".embeddedsampling" || cmd == ".lin") {
+            /* Standard HSPICE/PSpice/Xyce/RSpice formatting, sampling, and RF linear-network modifiers. */
         } else {
             return line_err(line.line_no, StatusCode::Unsupported, "unsupported SPICE directive '" + tokens[0] + "'");
         }
@@ -8634,7 +8864,7 @@ Diagnostic parse_spice_deck(
         state.circuit.name = deck_title.empty() ? "unnamed_deck" : deck_title;
 
         ActiveFuncsGuard func_guard(&state.user_funcs);
-        std::unordered_map<std::string, NodeId> empty_ports;
+        PortMap empty_ports;
         ParamMap root_params = state.global_params;
         if (auto d = elaborate_lines(deck_lines, "", empty_ports, root_params, state); !d.ok()) {
             return d;
