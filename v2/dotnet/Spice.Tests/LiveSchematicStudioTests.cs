@@ -608,4 +608,170 @@ public sealed class LiveSchematicStudioTests
             Assert.Contains(token, html, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public async Task Wave4_SpdtSwitch_LiveBodeAnalyzer_AndUiHooks_ExecuteOnRealCpp26Engine()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(30) };
+
+        // 1. Interactive spice.spdt ERC, SVG, netlist, and real C++26 live hot-swap throw A vs throw B + SW1 telemetry.
+        SchematicDocument BuildSpdtDoc(double throwVal) => new(
+            SchemaVersion: "2.1",
+            Name: "spdt_charge_pump_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "SPDT Tank Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double> { ["dc_volts"] = 9.0, ["ac_mag"] = 1.0 }),
+                    new PlacedComponent("R1", "spice.resistor", 180, 100, 0,
+                        new Dictionary<string, double> { ["ohms"] = 100.0 }),
+                    new PlacedComponent("SW1", "spice.spdt", 300, 140, 0,
+                        new Dictionary<string, double> { ["throw"] = throwVal, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("C1", "spice.capacitor", 240, 220, 90,
+                        new Dictionary<string, double> { ["farads"] = 22e-6, ["ic_volts"] = 0.0 }),
+                    new PlacedComponent("R2", "spice.resistor", 420, 160, 0,
+                        new Dictionary<string, double> { ["ohms"] = 220.0 }),
+                    new PlacedComponent("D1", "spice.diode", 520, 220, 90,
+                        new Dictionary<string, double> { ["is_amps"] = 1e-18, ["n_emission"] = 2.0 },
+                        ModelName: "LED_RED",
+                        LibraryPartId: "foundation.diode.led_red")
+                ],
+                [
+                    new WireNet("vin", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("chg", [new PinRef("R1", "n"), new PinRef("SW1", "a")], false),
+                    new WireNet("tank", [new PinRef("SW1", "c"), new PinRef("C1", "p")], false),
+                    new WireNet("led_a", [new PinRef("SW1", "b"), new PinRef("R2", "p")], false),
+                    new WireNet("led_d", [new PinRef("R2", "n"), new PinRef("D1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("C1", "n"), new PinRef("D1", "n")], true)
+                ]));
+
+        var docA = BuildSpdtDoc(0.0);
+        var docB = BuildSpdtDoc(1.0);
+        Assert.True(SchematicCompiler.CompileToIr(docA).Succeeded);
+        Assert.Contains("data-spdt-throw=\"a\"", SchematicCompiler.ExportSvg(docA), StringComparison.Ordinal);
+        Assert.Contains("data-spdt-throw=\"b\"", SchematicCompiler.ExportSvg(docB), StringComparison.Ordinal);
+        string netA = SchematicCompiler.ExportSpiceNetlist(docA, AnalysisKind.OperatingPoint);
+        Assert.Contains("R__spdt_a_", netA, StringComparison.Ordinal);
+        Assert.Contains("R__spdt_b_", netA, StringComparison.Ordinal);
+
+        var startResp = await http.PostAsJsonAsync("/api/live/start", new { document = docA }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
+        string sid;
+        using (var sj = JsonDocument.Parse(await startResp.Content.ReadAsStringAsync()))
+        {
+            sid = sj.RootElement.GetProperty("session_id").GetString()!;
+        }
+
+        double vTankA;
+        var stA = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 1e-3, steps = 25, document = docA }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, stA.StatusCode);
+        using (var jA = JsonDocument.Parse(await stA.Content.ReadAsStringAsync()))
+        {
+            vTankA = jA.RootElement.GetProperty("latest_signals").GetProperty("v(tank)").GetDouble();
+            Assert.True(jA.RootElement.GetProperty("live_telemetry").GetProperty("components").TryGetProperty("SW1", out _));
+        }
+        Assert.True(vTankA > 8.5, $"Throw A should charge tank near 9V, got {vTankA}");
+
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/api/live/edit", new { sessionId = sid, document = docB }, JsonOpts)).StatusCode);
+        double vTankB;
+        double vLedB;
+        var stB = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 5e-4, steps = 20, document = docB }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, stB.StatusCode);
+        using (var jB = JsonDocument.Parse(await stB.Content.ReadAsStringAsync()))
+        {
+            var sigs = jB.RootElement.GetProperty("latest_signals");
+            vTankB = sigs.GetProperty("v(tank)").GetDouble();
+            vLedB = sigs.GetProperty("v(led_d)").GetDouble();
+        }
+        Assert.True(vTankB < vTankA - 1.0 && vLedB > 0.5, $"Throw B should discharge tank into LED: vTank={vTankB}, vLed={vLedB}");
+        await http.PostAsJsonAsync("/api/live/stop", new { sessionId = sid }, JsonOpts);
+
+        // 2. Real C++26 POST /api/schematic/bode-live on RLC resonant filter (f0 ~= 1591.5 Hz for 10mH/1uF).
+        SchematicDocument BuildRlcDoc(double capF) => new(
+            SchemaVersion: "2.1",
+            Name: "rlc_bode_live_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "RLC Bode Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double> { ["dc_volts"] = 0.0, ["ac_mag"] = 1.0 }),
+                    new PlacedComponent("R1", "spice.resistor", 180, 100, 0,
+                        new Dictionary<string, double> { ["ohms"] = 25.0 }),
+                    new PlacedComponent("L1", "spice.inductor", 300, 100, 0,
+                        new Dictionary<string, double> { ["henries"] = 10e-3 }),
+                    new PlacedComponent("C1", "spice.capacitor", 400, 180, 90,
+                        new Dictionary<string, double> { ["farads"] = capF, ["ic_volts"] = 0.0 }),
+                    new PlacedComponent("R2", "spice.resistor", 500, 180, 90,
+                        new Dictionary<string, double> { ["ohms"] = 1000.0 })
+                ],
+                [
+                    new WireNet("in", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("n1", [new PinRef("R1", "n"), new PinRef("L1", "p")], false),
+                    new WireNet("out", [new PinRef("L1", "n"), new PinRef("C1", "p"), new PinRef("R2", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("C1", "n"), new PinRef("R2", "n")], true)
+                ]));
+
+        var bResp1 = await http.PostAsJsonAsync("/api/schematic/bode-live", new
+        {
+            document = BuildRlcDoc(1e-6),
+            signal = "v(out)",
+            fStart = 100.0,
+            fStop = 100000.0,
+            pointsPerDec = 32
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, bResp1.StatusCode);
+        double peakF1;
+        using (var bj1 = JsonDocument.Parse(await bResp1.Content.ReadAsStringAsync()))
+        {
+            Assert.True(bj1.RootElement.GetProperty("ok").GetBoolean());
+            Assert.True(bj1.RootElement.GetProperty("frequencies_hz").GetArrayLength() >= 40);
+            Assert.True(bj1.RootElement.GetProperty("mag_db").GetArrayLength() >= 40);
+            Assert.True(bj1.RootElement.GetProperty("phase_deg").GetArrayLength() >= 40);
+            var m1 = bj1.RootElement.GetProperty("metrics");
+            peakF1 = m1.GetProperty("peak_freq_hz").GetDouble();
+            double fc1 = m1.GetProperty("cutoff_3db_hz").GetDouble();
+            Assert.InRange(peakF1, 1200.0, 2000.0);
+            Assert.True(double.IsFinite(fc1) && fc1 > peakF1);
+        }
+
+        // Quadrupling C1 (1uF -> 4uF) must halve the resonant peak frequency (~796 Hz).
+        var bResp2 = await http.PostAsJsonAsync("/api/schematic/bode-live", new
+        {
+            document = BuildRlcDoc(4e-6),
+            signal = "v(out)",
+            fStart = 100.0,
+            fStop = 100000.0,
+            pointsPerDec = 32
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, bResp2.StatusCode);
+        using (var bj2 = JsonDocument.Parse(await bResp2.Content.ReadAsStringAsync()))
+        {
+            double peakF2 = bj2.RootElement.GetProperty("metrics").GetProperty("peak_freq_hz").GetDouble();
+            Assert.InRange(peakF2, 550.0, 1000.0);
+            Assert.True(peakF2 < peakF1 * 0.65, $"Expected 4x capacitance to shift resonance ~2x lower: {peakF2} vs {peakF1}");
+        }
+
+        // 3. Verify embedded UI includes all Wave 4 elements.
+        string html = await http.GetStringAsync("/");
+        foreach (string token in new[]
+        {
+            "spice.spdt",
+            "spdt_charge_pump",
+            "active_bode_rlc",
+            "/api/schematic/bode-live",
+            "btn-live-bode",
+            "bode-kpi-bar",
+            "btn-scope-cursors",
+            "cursor-readout-bar",
+            "btn-dmm-mode-i",
+            "btn-dmm-mode-p"
+        })
+        {
+            Assert.Contains(token, html, StringComparison.Ordinal);
+        }
+    }
 }

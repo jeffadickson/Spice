@@ -366,6 +366,7 @@ public:
         : terms_{d, g, s, b, di, si}, spec_(std::move(spec)) {
         desc_.kind_id = (spec_.level == 54)   ? "spice.mosfet.bsim4"
                         : (spec_.level == 49) ? "spice.mosfet.bsim3"
+                        : (spec_.level == 6)  ? "spice.mosfet.level6"
                         : (spec_.level == 3)  ? "spice.mosfet.level3"
                         : (spec_.level == 2)  ? "spice.mosfet.level2"
                                               : "spice.mosfet.level1";
@@ -537,6 +538,60 @@ public:
                 clm = 1.0 / l_ratio;
             }
             ids_chan = beta_eff * (vov_pos - 0.5 * one_p_fb * vds_eff) * vds_eff * clm + 1.0e-12 * vds;
+
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx). */
+            const double c_ox_tot = mult * cox * w * l;
+            const Dual6 q_inv = c_ox_tot * vov_pos;
+            const Dual6 sat_ratio = vds_eff / (vdsat + 1.0e-3);
+            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
+            const Dual6 s_part = 1.0 - d_part;
+            qd_int = -d_part * q_inv;
+            qs_int = -s_part * q_inv;
+            qb_int = -0.15 * c_ox_tot * (vg - vb);
+            qg_int = -(qd_int + qs_int + qb_int);
+        } else if (spec_.level == 6) {
+            /*
+             * Sakurai-Newton alpha-power MOSFET Level 6 model (SPICE3f5):
+             *   Id_sat = KC * (W/L) * Vov^NC
+             *   Vdsat  = KV * Vov^NV
+             *   Id     = Id_sat * (u * (2 - u)) * (1 + (LAMBDA0 - LAMBDA1 * Vbs) * Vds)
+             * where u = min(Vds, Vdsat) / Vdsat (smooth hyperbola for C1 derivatives).
+             */
+            auto d_pow_pos = [](const Dual6& x, double p) -> Dual6 {
+                const double xv = std::max(1.0e-12, x.v);
+                const double val = std::exp(p * std::log(xv));
+                const double dval = p * val / xv;
+                Dual6 r{};
+                r.v = val;
+                for (std::size_t i = 0; i < 6u; ++i) r.d[i] = dval * x.d[i];
+                return r;
+            };
+            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const Dual6 sqrt_phi_vbs = d_sqrt(phi_m_vbs);
+            const Dual6 vth = vth0_mag +
+                              spec_.gamma_v12 * (sqrt_phi_vbs - std::sqrt(spec_.phi_volts)) +
+                              spec_.gamma1_l6 * (phi_m_vbs - spec_.phi_volts) -
+                              spec_.sigma_l6 * vds;
+            const Dual6 vov = vgs - vth;
+            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 2.0e-3);
+
+            constexpr double kVovPad = 1.0e-4;
+            const Dual6 vov_p = vov_pos + kVovPad;
+            const Dual6 vdsat = std::max(1.0e-6, spec_.kv_l6) * d_pow_pos(vov_p, spec_.nv_l6);
+
+            constexpr double kVdsDelta = 1.0e-3;
+            const Dual6 vds_diff = vdsat - vds - kVdsDelta;
+            const Dual6 vds_eff =
+                vdsat - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vdsat));
+            const Dual6 u_lin = vds_eff / (vdsat + kVovPad);
+            const Dual6 k_lin = u_lin * (2.0 - u_lin);
+
+            const double pad_pow = std::pow(kVovPad, spec_.nc_l6);
+            const Dual6 id_sat =
+                mult * spec_.kc_l6 * (w / l) * (d_pow_pos(vov_p, spec_.nc_l6) - pad_pow);
+            const Dual6 clm = d_smooth_floor(
+                1.0 + (spec_.lambda0_l6 - spec_.lambda1_l6 * vbs) * vds, 0.1, 0.02);
+            ids_chan = id_sat * k_lin * clm + 1.0e-12 * vds;
 
             /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx). */
             const double c_ox_tot = mult * cox * w * l;

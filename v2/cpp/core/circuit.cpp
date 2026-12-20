@@ -66,7 +66,7 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
             [&](const SineWaveform& w) -> Diagnostic {
                 if (!std::isfinite(w.offset) || !std::isfinite(w.amplitude) || !std::isfinite(w.freq_hz) ||
                     !std::isfinite(w.delay_s) || !std::isfinite(w.damping_per_s) ||
-                    !std::isfinite(w.phase_deg) || w.freq_hz < 0.0 || w.delay_s < 0.0) {
+                    !std::isfinite(w.phase_deg) || w.freq_hz < 0.0) {
                     return Diagnostic::error(
                         StatusCode::InvalidArgument, "invalid SIN waveform parameters", subject);
                 }
@@ -767,11 +767,12 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                     if (auto x = check_node(m.g, m.id); !x.ok()) return x;
                     if (auto x = check_node(m.s, m.id); !x.ok()) return x;
                     if (auto x = check_node(m.b, m.id); !x.ok()) return x;
-                    if (m.level != 1 && m.level != 2 && m.level != 3 && m.level != 49 && m.level != 54) {
+                    if (m.level != 1 && m.level != 2 && m.level != 3 && m.level != 6 &&
+                        m.level != 49 && m.level != 54) {
                         return Diagnostic::error(
                             StatusCode::Unsupported,
                             "unsupported native MOSFET LEVEL=" + std::to_string(m.level) +
-                                " (supported built-in levels: 1, 2, 3, 49/BSIM3v3, 54/BSIM4; or load via .OSDI)",
+                                " (supported built-in levels: 1, 2, 3, 6, 49/BSIM3v3, 54/BSIM4; or load via .OSDI)",
                             m.id);
                     }
                     if (!std::isfinite(m.w_m) || m.w_m <= 0.0 || !std::isfinite(m.l_m) || m.l_m <= 0.0 ||

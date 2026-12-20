@@ -382,6 +382,16 @@ struct MosfetSpec {
     double wd_m{0.0};           /* Width narrowing reducing effective W (m) */
     double rd_ohms{0.0};        /* Drain ohmic resistance (Ohm) */
     double rs_ohms{0.0};        /* Source ohmic resistance (Ohm) */
+    /* Level-6 (Sakurai-Newton alpha-power) parameters */
+    double kc_l6{5.0e-5};       /* Saturation current factor KC (A/V^NC) */
+    double nc_l6{1.0};          /* Velocity saturation index NC */
+    double kv_l6{2.0};          /* Saturation voltage factor KV */
+    double nv_l6{0.5};          /* Saturation voltage index NV */
+    double lambda0_l6{0.0};     /* Base channel-length modulation (1/V) */
+    double lambda1_l6{0.0};     /* Body-bias channel-length modulation (1/V^2) */
+    double sigma_l6{0.0};       /* DIBL threshold shift factor */
+    double gamma1_l6{0.0};      /* Linear body-effect coefficient */
+    double ncx_l6{1.0};         /* Linear-region current index NCX */
     /* Overlap & junction capacitances and bulk diodes */
     double cgso_f_per_m{2.0e-10};
     double cgdo_f_per_m{2.0e-10};

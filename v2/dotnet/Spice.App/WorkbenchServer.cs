@@ -2579,6 +2579,167 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 return;
             }
 
+            if (method == "POST" && path == "/api/schematic/bode-live")
+            {
+                var req = await ReadJsonAsync<SchematicBodeLiveRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "bode-live requires document" });
+                    return;
+                }
+
+                double fStart = req.FStart ?? 10.0;
+                double fStop = req.FStop ?? 1e6;
+                if (!double.IsFinite(fStart) || fStart <= 0.0) fStart = 10.0;
+                if (!double.IsFinite(fStop) || fStop <= fStart) fStop = Math.Max(fStart * 100.0, 1e6);
+                fStart = Math.Clamp(fStart, 1e-3, 1e9);
+                fStop = Math.Clamp(fStop, fStart * 10.0, 1e11);
+                int ptsPerDec = Math.Clamp(req.PointsPerDec ?? 24, 5, 100);
+
+                string net = SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.Ac, library: _library);
+                if (!System.Text.RegularExpressions.Regex.IsMatch(
+                        net,
+                        @"^[VvIi]\S*\s+[^\r\n]*\b[Aa][Cc]\b",
+                        System.Text.RegularExpressions.RegexOptions.Multiline))
+                {
+                    var lines = net.Split('\n');
+                    for (int li = 0; li < lines.Length; li++)
+                    {
+                        string trimmed = lines[li].TrimStart();
+                        if (trimmed.Length > 1 && (trimmed[0] == 'V' || trimmed[0] == 'v' || trimmed[0] == 'I' || trimmed[0] == 'i'))
+                        {
+                            lines[li] = lines[li].TrimEnd('\r') + " AC 1";
+                            break;
+                        }
+                    }
+                    net = string.Join('\n', lines);
+                }
+
+                var numOpts = new Dictionary<string, double>
+                {
+                    ["f_start_hz"] = fStart,
+                    ["f_stop_hz"] = fStop,
+                    ["points_per_decade"] = ptsPerDec,
+                    ["z0_ohms"] = 50.0
+                };
+                var sim = await _backend.RunSpiceDeckAsync(
+                    "bode_live",
+                    net,
+                    AnalysisKind.Ac,
+                    new SpiceDeckExecutionOptions(NumericOptions: numOpts),
+                    ct);
+                var ds = _waveforms.Store(sim);
+                var view = WaveformSessionEngine.SliceViewport(ds, maxBuckets: 2048);
+
+                if (view.Axis.Length == 0 || view.Series.Count == 0)
+                {
+                    await WriteJsonAsync(ctx.Response, 422, new
+                    {
+                        ok = false,
+                        error = sim.ErrorMessage ?? "AC sweep produced no frequency-response samples"
+                    });
+                    return;
+                }
+
+                string sig = !string.IsNullOrWhiteSpace(req.Signal)
+                    ? (view.Series.Keys.FirstOrDefault(k => string.Equals(k, req.Signal, StringComparison.OrdinalIgnoreCase))
+                       ?? view.Series.Keys.First())
+                    : (view.Series.Keys.FirstOrDefault(k => string.Equals(k, "v(out)", StringComparison.OrdinalIgnoreCase))
+                       ?? view.Series.Keys.FirstOrDefault(k => k.StartsWith("v(", StringComparison.OrdinalIgnoreCase))
+                       ?? view.Series.Keys.First());
+
+                double[] freqs = view.Axis;
+                double[] magLin = view.Series[sig];
+                double[] phaseDeg = (view.PhaseDeg is not null && view.PhaseDeg.TryGetValue(sig, out var pd)) ? pd : new double[freqs.Length];
+                var magDb = new double[magLin.Length];
+                for (int i = 0; i < magLin.Length; i++)
+                {
+                    magDb[i] = 20.0 * Math.Log10(Math.Max(1e-15, magLin[i]));
+                }
+
+                double dcGainDb = magDb.Length > 0 ? magDb[0] : 0.0;
+                double peakGainDb = double.NegativeInfinity;
+                double peakFreqHz = freqs.Length > 0 ? freqs[0] : fStart;
+                for (int i = 0; i < magDb.Length && i < freqs.Length; i++)
+                {
+                    if (magDb[i] > peakGainDb)
+                    {
+                        peakGainDb = magDb[i];
+                        peakFreqHz = freqs[i];
+                    }
+                }
+
+                static double? InterpolateLogCrossing(double[] fx, double[] y, double target, bool fallingOnly, int startIdx = 0)
+                {
+                    int n = Math.Min(fx.Length, y.Length);
+                    for (int i = Math.Max(1, startIdx); i < n; i++)
+                    {
+                        double y0 = y[i - 1], y1 = y[i];
+                        bool hit = fallingOnly
+                            ? (y0 >= target && y1 <= target && y0 != y1)
+                            : ((y0 <= target && y1 >= target) || (y0 >= target && y1 <= target)) && y0 != y1;
+                        if (hit && fx[i - 1] > 0.0 && fx[i] > 0.0)
+                        {
+                            double t = (target - y0) / (y1 - y0);
+                            double lx = Math.Log10(fx[i - 1]) + t * (Math.Log10(fx[i]) - Math.Log10(fx[i - 1]));
+                            return Math.Pow(10.0, lx);
+                        }
+                    }
+                    return null;
+                }
+
+                static double InterpolateAtFreqLog(double[] fx, double[] y, double targetF)
+                {
+                    int n = Math.Min(fx.Length, y.Length);
+                    if (n == 0) return 0.0;
+                    if (targetF <= fx[0]) return y[0];
+                    if (targetF >= fx[n - 1]) return y[n - 1];
+                    double lt = Math.Log10(Math.Max(1e-30, targetF));
+                    for (int i = 1; i < n; i++)
+                    {
+                        if (targetF <= fx[i])
+                        {
+                            double l0 = Math.Log10(Math.Max(1e-30, fx[i - 1]));
+                            double l1 = Math.Log10(Math.Max(1e-30, fx[i]));
+                            double a = (l1 > l0) ? (lt - l0) / (l1 - l0) : 0.0;
+                            return y[i - 1] + a * (y[i] - y[i - 1]);
+                        }
+                    }
+                    return y[n - 1];
+                }
+
+                double refGainDb = (peakGainDb > dcGainDb + 3.0) ? peakGainDb : dcGainDb;
+                double? cutoff3dbHz = InterpolateLogCrossing(freqs, magDb, refGainDb - 3.0, fallingOnly: true);
+                double? unityGainHz = InterpolateLogCrossing(freqs, magDb, 0.0, fallingOnly: true);
+                double? phaseMarginDeg = unityGainHz.HasValue
+                    ? (180.0 + InterpolateAtFreqLog(freqs, phaseDeg, unityGainHz.Value))
+                    : null;
+                double? neg180Hz = InterpolateLogCrossing(freqs, phaseDeg, -180.0, fallingOnly: true);
+                double? gainMarginDb = neg180Hz.HasValue
+                    ? (-InterpolateAtFreqLog(freqs, magDb, neg180Hz.Value))
+                    : null;
+
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    ok = true,
+                    signal = sig,
+                    frequencies_hz = freqs,
+                    mag_db = magDb,
+                    phase_deg = phaseDeg,
+                    metrics = new
+                    {
+                        dc_gain_db = dcGainDb,
+                        peak_gain_db = peakGainDb,
+                        peak_freq_hz = peakFreqHz,
+                        cutoff_3db_hz = cutoff3dbHz,
+                        unity_gain_hz = unityGainHz,
+                        phase_margin_deg = phaseMarginDeg,
+                        gain_margin_db = gainMarginDb
+                    }
+                });
+                return;
+            }
+
             if (method == "POST" && path == "/api/schematic/preflight")
             {
                 var req = await ReadJsonAsync<PreflightHttpRequest>(ctx.Request);
@@ -3244,6 +3405,29 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         };
                     }
                 }
+                else if (string.Equals(pc.DeviceKindId, "spice.spdt", StringComparison.OrdinalIgnoreCase))
+                {
+                    var ta = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__spdt_a_{cid}", StringComparison.OrdinalIgnoreCase));
+                    var tb = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__spdt_b_{cid}", StringComparison.OrdinalIgnoreCase));
+                    if (ta is not null || tb is not null)
+                    {
+                        bool throwB = pc.Parameters.GetValueOrDefault("throw", 0.0) >= 0.5;
+                        var active = throwB ? (tb ?? ta) : (ta ?? tb);
+                        double pw = (ta?.PowerW ?? 0.0) + (tb?.PowerW ?? 0.0);
+                        components[cid] = new
+                        {
+                            voltage_v = active?.VoltageV ?? 0.0,
+                            current_a = active?.CurrentA ?? 0.0,
+                            power_w = pw,
+                            energy_j = 0.0,
+                            temp_c = Math.Clamp(25.0 + Math.Abs(pw) * 65.0, 25.0, 300.0),
+                            led_luminance = 0.0,
+                            overstressed = (ta?.Overstressed ?? false) || (tb?.Overstressed ?? false)
+                        };
+                    }
+                }
             }
         }
 
@@ -3379,4 +3563,11 @@ public sealed class WorkbenchServer : IAsyncDisposable
         bool? CheckLive = null,
         bool? CheckNgspice = null,
         int? MaxCircuits = null);
+
+    private sealed record SchematicBodeLiveRequest(
+        SchematicDocument? Document = null,
+        string? Signal = null,
+        double? FStart = null,
+        double? FStop = null,
+        int? PointsPerDec = null);
 }

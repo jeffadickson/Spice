@@ -2654,6 +2654,251 @@ TEST_CASE("Wave 3: Pass-1 include splicing, DC v-param, Xyce TIMEINT/NOOP/DIG/co
     fs::remove_all(tmp_dir, rm_ec);
 }
 
+TEST_CASE("Wave 4: TRAN UIC/NOOP LTRA, zero-ohm R, MOS6 Sakurai-Newton, BSIM3SOI 5-terminal, single-L K core, YDELAY, missing EOL paren, table/VT, MESA, PSpice OPTIONAL/UGATE, adc_bridge %vd") {
+    namespace fs = std::filesystem;
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_wave4_test";
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
+    fs::create_directories(tmp_dir, ec);
+
+    auto find_sig = [](const devices::CompiledPlan& plan, const std::string& want) -> std::size_t {
+        std::string wlow = want;
+        std::transform(wlow.begin(), wlow.end(), wlow.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        for (std::size_t i = 0u; i < plan.node_unknown_count; ++i) {
+            std::string nlow = plan.circuit.nodes[i + 1u];
+            std::transform(nlow.begin(), nlow.end(), nlow.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if ("v(" + nlow + ")" == wlow) return i;
+        }
+        return static_cast<std::size_t>(-1);
+    };
+    auto write_file = [](const fs::path& p, const std::string& content) {
+        std::ofstream ofs(p);
+        ofs << content;
+    };
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+
+    /* 1. UIC capacitor IC=5.0 exactness + LTRA shunt-cap NOOP/UIC singularity fallback. */
+    {
+        const std::string ic_txt =
+            "UIC exact capacitor IC\n"
+            "V1 1 0 0\n"
+            "R1 1 2 1k\n"
+            "C1 2 0 1u IC=5\n"
+            ".tran 10u 100u uic\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(ic_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 10.0e-6;
+        to.stop_s = 100.0e-6;
+        to.startup = analysis::StartupMode::Uic;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(near(tr.samples.front().values[find_sig(plan, "v(2)")], 5.0, 1.0e-12));
+
+        const std::string ltra_txt =
+            "LTRA RC with NOOP/UIC\n"
+            "V1 1 0 PULSE(0 1 1n 1n 1n 20n 40n)\n"
+            "O1 1 0 2 0 rcline\n"
+            "Rload 2 0 10\n"
+            ".model rcline LTRA r=0.05 g=0 l=0 c=20pF len=100\n"
+            ".tran 0.5n 40n 0 0.5n noop\n"
+            ".end\n";
+        parser::ParsedDeck ldeck;
+        REQUIRE(parser::parse_spice_deck(ltra_txt, ldeck).ok());
+        devices::CompiledPlan lplan;
+        REQUIRE(devices::compile_circuit(ldeck.circuit, lplan).ok());
+        analysis::TransientOptions lto{};
+        lto.step_s = 0.5e-9;
+        lto.stop_s = 40.0e-9;
+        lto.startup = analysis::StartupMode::Uic;
+        analysis::TransientResult ltr;
+        REQUIRE(analysis::run_transient(lplan, lto, ltr).ok());
+        REQUIRE(ltr.samples.size() > 10u);
+    }
+
+    /* 2. Zero-ohm resistor R=0 (standard & R={expr}) as ideal 0 V jumper. */
+    {
+        const std::string txt =
+            "Zero-ohm resistor jumper\n"
+            "V1 a 0 5\n"
+            "Rshort a b 0 M=2.5\n"
+            "Rshort2 b c R={0}\n"
+            "Rload c 0 1k\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(b)")], 5.0, 1.0e-9));
+        REQUIRE(near(op.values[find_sig(plan, "v(c)")], 5.0, 1.0e-9));
+    }
+
+    /* 3. Native Sakurai-Newton MOSFET LEVEL=6 CMOS inverter DC transfer curve. */
+    {
+        const std::string txt =
+            "MOS6 inverter\n"
+            "Vdd vdd 0 5\n"
+            "Vin in 0 0\n"
+            "Mp out in vdd vdd P6 W=10u L=1u\n"
+            "Mn out in 0 0 N6 W=5u L=1u\n"
+            ".model N6 NMOS LEVEL=6 KC=4e-5 NC=1.2 KV=0.9 NV=0.87 LAMBDA0=0.013 LAMBDA1=0.004 VT0=0.7 GAMMA=0.6 PHI=1\n"
+            ".model P6 PMOS LEVEL=6 KC=1e-5 NC=1.5 KV=0.9 NV=0.88 LAMBDA0=0.018 LAMBDA1=0.008 VT0=-0.7 GAMMA=0.8 PHI=1\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(out)")] > 4.5);
+    }
+
+    /* 4. 5-terminal BSIM3SOI (LEVEL=10) + BSIM1 (LEVEL=4) micron TOX & negative ETA. */
+    {
+        const std::string txt =
+            "BSIM3SOI 5-terminal and BSIM1\n"
+            "Vdd vdd 0 1.8\n"
+            "Vin in 0 1.8\n"
+            "Rpu vdd out 10k\n"
+            "Msoi out in 0 e 0 NSOI W=4u L=0.15u debug=0 rbody=1\n"
+            "Rpu2 vdd out2 10k\n"
+            "Mb1 out2 in 0 0 NB1 W=40u L=10u\n"
+            ".model NSOI NMOS (LEVEL=10 vth0=0.4 tox=4e-9 tsi=9e-8 tbox=5e-7 soimod=1 shmod=1 tt=1e-12 ngidl=1.2)\n"
+            ".model NB1 NMOS (LEVEL=4 vfb=-0.9 phi=0.8 tox=0.03 eta=-1e-3 u0=0.04 k1=1.0 k2=0.1 temp=27)\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(out)")] < 0.6);
+        REQUIRE(op.values[find_sig(plan, "v(out2)")] < 1.2);
+    }
+
+    /* 5. Single-inductor saturable core K1 L1 1 <core_model>. */
+    {
+        const std::string txt =
+            "Single-winding saturable core\n"
+            "V1 1 0 SIN(0 5 100)\n"
+            "R1 1 2 10\n"
+            "Lp1 2 0 10\n"
+            "K1 Lp1 1 mycore\n"
+            ".model mycore CORE ms=1e6 a=100 k=50 c=0.2 area=1e-4 path=0.05\n"
+            ".tran 200u 2m\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        bool found_core = false;
+        for (const auto& el : deck.circuit.elements) {
+            if (std::holds_alternative<core::SaturableCoreSpec>(el)) found_core = true;
+        }
+        REQUIRE(found_core);
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 200.0e-6;
+        to.stop_s = 2.0e-3;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(tr.samples.size() > 5u);
+    }
+
+    /* 6. Xyce YDELAY <inst> <out+> <out-> <in+> <in-> TD=<delay>. */
+    {
+        const std::string txt =
+            "Xyce YDELAY test\n"
+            "Vin 1 0 PULSE(0 5 0 0.1n 0.1n 5n 25n)\n"
+            "R0 1 0 1\n"
+            "YDELAY dly1 2 0 1 0 TD=10n\n"
+            "R1 2 0 1\n"
+            ".tran 0.5n 25n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 25.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const std::size_t i_out = find_sig(plan, "v(2)");
+        double v_at_12n = 0.0;
+        for (const auto& s : tr.samples) {
+            if (s.time_s >= 11.8e-9 && s.time_s <= 12.5e-9) { v_at_12n = s.values[i_out]; break; }
+        }
+        REQUIRE(v_at_12n > 4.0);
+    }
+
+    /* 7. Missing EOL ')', negative SIN TD, table()/pwl() + built-in {VT}, MESA astar/td/flo,
+     *    .TRAN NOISEFMAX=/NOISESEED=, .DC RESTART=YES, and .ASSERT. */
+    {
+        const std::string txt =
+            "Wave 4 syntax bundle\n"
+            ".param rtbl={table(0.5, 0, 100, 1, 300)}\n"
+            ".param vth_t={vt}\n"
+            "V1 1 0 SIN(0 1 100k -2.5u 0.0 -90.0\n"
+            "R1 1 2 {rtbl}\n"
+            "R2 2 0 {1000*vth_t}\n"
+            "Z1 2 1 0 mesmod l=1u w=20u ts=300 td=300\n"
+            ".model mesmod nmf(level=3 astar=0 rdi=2 rsi=2 flo=1\n"
+            ".tran 1u 5u NOISEFMAX=100meg NOISESEED=1\n"
+            ".assert v(1) 0 2\n"
+            ".dc V1 0 1 0.5 RESTART=YES\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+    }
+
+    /* 8. PSpice .SUBCKT OPTIONAL: + UGATE + and(2) + $G_DPWR_3V/$G_DGND_3V + adc_bridge [%vd a b]. */
+    write_file(tmp_dir / "w4_opt.txt", "0\n");
+    {
+        const std::string txt =
+            "PSpice OPTIONAL UGATE and adc_bridge %vd\n"
+            ".subckt MYAND 1a 1b 1y\n"
+            "+ optional: DPWR_3V=$G_DPWR_3V DGND_3V=$G_DGND_3V\n"
+            "+ params: MNTYMXDLY=0 IO_LEVEL=0\n"
+            "U1 and(2) DPWR_3V DGND_3V 1a 1b 1y DLY_A IO_LV MNTYMXDLY={MNTYMXDLY} IO_LEVEL={IO_LEVEL}\n"
+            ".model DLY_A ugate (tplhTY=2ns tphlTY=2ns)\n"
+            ".ends MYAND\n"
+            "Va a 0 3.3\n"
+            "Vb b 0 3.3\n"
+            "X1 a b y MYAND\n"
+            "Ry y 0 100k\n"
+            "Vref ref 0 1.0\n"
+            "acmp [%vd a ref] [over] cmpmod\n"
+            "Rover over 0 10k\n"
+            ".model cmpmod adc_bridge(in_low=-0.01 in_high=0.01)\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(y)")] > 2.5);
+        REQUIRE(op.values[find_sig(plan, "v(over)")] > 0.9);
+    }
+
+    std::error_code rm_ec;
+    fs::remove_all(tmp_dir, rm_ec);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

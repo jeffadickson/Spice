@@ -121,45 +121,90 @@ Diagnostic compute_transient_startup(
         return Diagnostic::success();
     }
 
-    /* UIC startup (ARCH-EQ-003): replace C with voltage source at ic_volts (default 0)
-     * and L/SaturableCore with current source at ic_amps (default 0), evaluate independent sources at t=0. */
-    core::Circuit uic_ckt{};
-    uic_ckt.name = plan.circuit.name + "_uic_t0";
-    uic_ckt.nodes = plan.circuit.nodes;
-
-    for (const auto& elem : plan.circuit.elements) {
-        if (const auto* c = std::get_if<core::CapacitorSpec>(&elem)) {
-            uic_ckt.elements.push_back(core::VoltageSourceSpec{
-                "__uic_c_" + c->id, c->p, c->n, c->ic_volts.value_or(0.0), {0.0, 0.0}, std::nullopt});
-        } else if (const auto* l = std::get_if<core::InductorSpec>(&elem)) {
-            uic_ckt.elements.push_back(core::CurrentSourceSpec{
-                "__uic_l_" + l->id, l->p, l->n, l->ic_amps.value_or(0.0), {0.0, 0.0}, std::nullopt});
-        } else if (const auto* sc = std::get_if<core::SaturableCoreSpec>(&elem)) {
-            uic_ckt.elements.push_back(core::CurrentSourceSpec{
-                "__uic_sc_" + sc->id, sc->p, sc->n, sc->ic_amps.value_or(0.0), {0.0, 0.0}, std::nullopt});
-        } else if (std::holds_alternative<core::MutualInductanceSpec>(elem)) {
-            /* Mutual inductance contributes only to dQ/dt, zero in t=0 algebraic UIC network. */
-        } else if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
-            uic_ckt.elements.push_back(core::VoltageSourceSpec{
-                v->id, v->p, v->n, core::source_value_at(*v, 0.0, true), {0.0, 0.0}, std::nullopt});
-        } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
-            uic_ckt.elements.push_back(core::CurrentSourceSpec{
-                i->id, i->p, i->n, core::source_value_at(*i, 0.0, true), {0.0, 0.0}, std::nullopt});
-        } else {
-            uic_ckt.elements.push_back(elem);
+    /* UIC startup (ARCH-EQ-003): replace C with ideal voltage source at ic_volts (default 0)
+     * for machine-precision t=0 accuracy, and L/SaturableCore with current sources at ic_amps
+     * (default 0). If capacitors in parallel with voltage sources (e.g. LTRA shunt caps) or
+     * isolated inductor nodes make that algebraic network singular, retry with stiff Norton
+     * capacitor clamps and 1e12 Ohm gmin-to-ground anchors. */
+    auto build_uic_circuit = [&](bool use_norton_caps, bool add_gmin) {
+        core::Circuit ckt{};
+        ckt.name = plan.circuit.name + "_uic_t0";
+        ckt.nodes = plan.circuit.nodes;
+        for (const auto& elem : plan.circuit.elements) {
+            if (const auto* c = std::get_if<core::CapacitorSpec>(&elem)) {
+                if (c->p.value == c->n.value) continue;
+                if (use_norton_caps) {
+                    if (c->ic_volts.has_value()) {
+                        constexpr double kUicCapR = 1.0e-6;
+                        ckt.elements.push_back(core::ResistorSpec{
+                            "__uic_cr_" + c->id, c->p, c->n, kUicCapR});
+                        /* CurrentSourceDevice stamps F_p = +I, F_n = -I; inject n->p for +ic_volts. */
+                        ckt.elements.push_back(core::CurrentSourceSpec{
+                            "__uic_ci_" + c->id, c->n, c->p, (*c->ic_volts) / kUicCapR, {0.0, 0.0}, std::nullopt});
+                    } else {
+                        ckt.elements.push_back(core::ResistorSpec{
+                            "__uic_cr_" + c->id, c->p, c->n, 1.0e-3});
+                    }
+                } else {
+                    ckt.elements.push_back(core::VoltageSourceSpec{
+                        "__uic_c_" + c->id, c->p, c->n, c->ic_volts.value_or(0.0), {0.0, 0.0}, std::nullopt});
+                }
+            } else if (const auto* l = std::get_if<core::InductorSpec>(&elem)) {
+                ckt.elements.push_back(core::CurrentSourceSpec{
+                    "__uic_l_" + l->id, l->p, l->n, l->ic_amps.value_or(0.0), {0.0, 0.0}, std::nullopt});
+            } else if (const auto* sc = std::get_if<core::SaturableCoreSpec>(&elem)) {
+                ckt.elements.push_back(core::CurrentSourceSpec{
+                    "__uic_sc_" + sc->id, sc->p, sc->n, sc->ic_amps.value_or(0.0), {0.0, 0.0}, std::nullopt});
+            } else if (std::holds_alternative<core::MutualInductanceSpec>(elem)) {
+                /* Mutual inductance contributes only to dQ/dt, zero in t=0 algebraic UIC network. */
+            } else if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
+                ckt.elements.push_back(core::VoltageSourceSpec{
+                    v->id, v->p, v->n, core::source_value_at(*v, 0.0, true), {0.0, 0.0}, std::nullopt});
+            } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
+                ckt.elements.push_back(core::CurrentSourceSpec{
+                    i->id, i->p, i->n, core::source_value_at(*i, 0.0, true), {0.0, 0.0}, std::nullopt});
+            } else {
+                ckt.elements.push_back(elem);
+            }
         }
-    }
-
-    devices::CompiledPlan uic_plan{};
-    if (auto d = devices::compile_circuit(uic_ckt, uic_plan, std::max<std::uint64_t>(dim * 2u, 1024u));
-        !d.ok()) {
-        return d;
-    }
+        if (add_gmin) {
+            for (std::size_t nid = 1u; nid < ckt.nodes.size(); ++nid) {
+                ckt.elements.push_back(core::ResistorSpec{
+                    "__uic_gmin_" + std::to_string(nid),
+                    core::NodeId{static_cast<std::uint32_t>(nid)},
+                    core::NodeId{0u},
+                    1.0e12});
+            }
+        }
+        return ckt;
+    };
 
     AnalysisCommonOptions uic_opts = common;
     uic_opts.enable_audits = false;
+    devices::CompiledPlan uic_plan{};
     OpResult uic_op{};
-    if (auto d = run_op(uic_plan, uic_opts, uic_op); !d.ok()) return d;
+
+    auto try_uic = [&](bool use_norton_caps, bool add_gmin) -> Diagnostic {
+        core::Circuit ckt = build_uic_circuit(use_norton_caps, add_gmin);
+        devices::CompiledPlan p{};
+        const std::uint64_t budget =
+            std::max<std::uint64_t>((dim + (add_gmin ? ckt.nodes.size() : 0u)) * 2u, 1024u);
+        if (auto d = devices::compile_circuit(ckt, p, budget); !d.ok()) return d;
+        OpResult op{};
+        if (auto d = run_op(p, uic_opts, op); !d.ok()) return d;
+        uic_plan = std::move(p);
+        uic_op = std::move(op);
+        return Diagnostic::success();
+    };
+
+    Diagnostic uic_diag = try_uic(false, false);
+    if (!uic_diag.ok()) {
+        uic_diag = try_uic(true, false);
+    }
+    if (!uic_diag.ok()) {
+        uic_diag = try_uic(true, true);
+    }
+    if (!uic_diag.ok()) return uic_diag;
 
     out_x0.assign(dim, 0.0);
     for (std::size_t i = 0; i < plan.node_unknown_count && i < uic_op.values.size(); ++i) {

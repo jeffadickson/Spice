@@ -873,6 +873,11 @@ public static class SchematicCompiler
                 bool pressed = comp.Parameters.GetValueOrDefault("pressed", 0.0) >= 0.5;
                 extraAttrs.Append($" data-btn-pressed=\"{(pressed ? "true" : "false")}\"");
             }
+            if (comp.DeviceKindId == "spice.spdt")
+            {
+                bool throwB = comp.Parameters.GetValueOrDefault("throw", 0.0) >= 0.5;
+                extraAttrs.Append($" data-spdt-throw=\"{(throwB ? "b" : "a")}\"");
+            }
             if (comp.DeviceKindId == "spice.pot")
             {
                 double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99);
@@ -1099,6 +1104,7 @@ public static class SchematicCompiler
             "spice.jfet" or "spice.vdmos" or "spice.mesfet" => [("d", 20, -20), ("g", -40, 0), ("s", 20, 20)],
             "spice.vcvs" or "spice.vccs" or "spice.switch" => [("p", 40, -20), ("n", 40, 20), ("cp", -40, -20), ("cn", -40, 20)],
             "spice.pot" => [("p", -36, 0), ("n", 36, 0), ("w", 0, -24)],
+            "spice.spdt" => [("c", -40, 0), ("a", 40, -20), ("b", 40, 20)],
             _ => [("p", -36, 0), ("n", 36, 0)]
         };
     }
@@ -1132,6 +1138,10 @@ public static class SchematicCompiler
         if (comp.DeviceKindId == "spice.button")
         {
             return comp.Parameters.GetValueOrDefault("pressed", 0.0) >= 0.5 ? "PUSHED (ON)" : "HOLD (Open)";
+        }
+        if (comp.DeviceKindId == "spice.spdt")
+        {
+            return comp.Parameters.GetValueOrDefault("throw", 0.0) >= 0.5 ? "Throw B" : "Throw A";
         }
         if (comp.DeviceKindId == "spice.pot")
         {
@@ -1185,6 +1195,7 @@ public static class SchematicCompiler
             "spice.toggle" => "toggle",
             "spice.button" => "button",
             "spice.pot" => "pot",
+            "spice.spdt" => "spdt",
             "spice.cswitch" => "cswitch",
             "spice.core" => "core",
             "spice.vcvs" => "vcvs",
@@ -1451,6 +1462,25 @@ public static class SchematicCompiler
                     $"      <circle class=\"spice-pot-knob\" cx=\"{wx:F1}\" cy=\"-15\" r=\"3.2\" fill=\"#e0f2fe\" stroke=\"#0284c7\" stroke-width=\"1.1\" />"));
                 break;
             }
+            case "spdt":
+            {
+                bool throwB = comp.Parameters.GetValueOrDefault("throw", 0.0) >= 0.5;
+                double bladeY = throwB ? 18.0 : -18.0;
+                string actCol = throwB ? "#f59e0b" : "#38bdf8";
+                sb.AppendLine($"      <line x1=\"-40\" y1=\"0\" x2=\"-14\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"14\" y1=\"-20\" x2=\"40\" y2=\"-20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"14\" y1=\"20\" x2=\"40\" y2=\"20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <circle cx=\"14\" cy=\"{(throwB ? 20.0 : -20.0):F0}\" r=\"6.2\" fill=\"{actCol}\" fill-opacity=\"0.24\" stroke=\"none\" />"));
+                sb.AppendLine($"      <circle cx=\"-14\" cy=\"0\" r=\"3.1\" fill=\"{actCol}\" stroke=\"#0f172a\" stroke-width=\"1\" />");
+                sb.AppendLine($"      <circle cx=\"14\" cy=\"-20\" r=\"3.1\" fill=\"{(throwB ? "#334155" : "#38bdf8")}\" stroke=\"#0f172a\" stroke-width=\"1\" />");
+                sb.AppendLine($"      <circle cx=\"14\" cy=\"20\" r=\"3.1\" fill=\"{(throwB ? "#f59e0b" : "#334155")}\" stroke=\"#0f172a\" stroke-width=\"1\" />");
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <line class=\"spice-spdt-blade\" x1=\"-14\" y1=\"0\" x2=\"14\" y2=\"{bladeY:F0}\" stroke=\"{actCol}\" stroke-width=\"3\" stroke-linecap=\"round\" />"));
+                sb.AppendLine($"      <text x=\"25\" y=\"-12\" text-anchor=\"middle\" fill=\"{(throwB ? textMuted : "#38bdf8")}\" font-family=\"monospace\" font-size=\"7.5\" font-weight=\"bold\">A</text>");
+                sb.AppendLine($"      <text x=\"25\" y=\"16\" text-anchor=\"middle\" fill=\"{(throwB ? "#f59e0b" : textMuted)}\" font-family=\"monospace\" font-size=\"7.5\" font-weight=\"bold\">B</text>");
+                break;
+            }
             case "cswitch":
                 sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-12\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
                 sb.AppendLine($"      <line x1=\"12\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
@@ -1538,7 +1568,7 @@ public static class SchematicCompiler
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "duplicate_instance", $"Duplicate component '{comp.InstanceId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
             }
-            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot" or "spice.button";
+            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot" or "spice.button" or "spice.spdt";
             if (!isInteractiveMacro && !reg.TryGet(comp.DeviceKindId, out _))
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "unknown_device_kind", $"Component '{comp.InstanceId}' uses unknown device kind '{comp.DeviceKindId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
@@ -1615,6 +1645,10 @@ public static class SchematicCompiler
             else if (comp.DeviceKindId == "spice.pot")
             {
                 expectedPinNames = ["p", "n", "w"];
+            }
+            else if (comp.DeviceKindId == "spice.spdt")
+            {
+                expectedPinNames = ["c", "a", "b"];
             }
             else
             {
@@ -1821,6 +1855,26 @@ public static class SchematicCompiler
                     KindId: "spice.resistor",
                     PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netW, ["n"] = netN },
                     Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = totalOhms * wiper }));
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.spdt")
+            {
+                bool throwB = comp.Parameters.GetValueOrDefault("throw", 0.0) >= 0.5;
+                double rOn = Math.Max(1e-6, comp.Parameters.GetValueOrDefault("ron_ohms", 1e-3));
+                double rOff = Math.Max(1e3, comp.Parameters.GetValueOrDefault("roff_ohms", 1e12));
+                string netC = conns.GetValueOrDefault("c", "0");
+                string netA = conns.GetValueOrDefault("a", "0");
+                string netB = conns.GetValueOrDefault("b", "0");
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"R__spdt_a_{resolvedId}",
+                    KindId: "spice.resistor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netC, ["n"] = netA },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = throwB ? rOff : rOn }));
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"R__spdt_b_{resolvedId}",
+                    KindId: "spice.resistor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netC, ["n"] = netB },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = throwB ? rOn : rOff }));
                 continue;
             }
 
