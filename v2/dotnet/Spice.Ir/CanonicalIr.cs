@@ -27,7 +27,8 @@ public sealed record DeviceInstanceIr(
     IReadOnlyDictionary<string, double> Parameters,
     string? ModelName = null,
     IReadOnlyList<string>? PinOrder = null,
-    string? ControlSourceId = null);
+    string? ControlSourceId = null,
+    string? BehavioralExpression = null);
 
 public sealed record ModelDefinitionIr(
     string Name,

@@ -1056,4 +1056,189 @@ public sealed class LiveSchematicStudioTests
             Assert.Contains(token, html, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public async Task Wave6_Fuse_LogicGates_PoleZeroMap_And_MonteCarlo_ExecuteOnRealCpp26Engine()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(45) };
+
+        // 1. spice.fuse: intact carries current & trips > rating; blown opens circuit (~0 V).
+        SchematicDocument BuildFuseDoc(double blown, double loadOhms) => new(
+            SchemaVersion: "2.1",
+            Name: "fuse_overcurrent_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "Fuse Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 160, 90, new Dictionary<string, double> { ["dc_volts"] = 12.0 }),
+                    new PlacedComponent("F1", "spice.fuse", 200, 80, 0, new Dictionary<string, double> { ["i_rating_amps"] = 0.1, ["r_cold_ohms"] = 0.2, ["blown"] = blown }),
+                    new PlacedComponent("R1", "spice.resistor", 320, 160, 90, new Dictionary<string, double> { ["ohms"] = loadOhms })
+                ],
+                [
+                    new WireNet("vin", [new PinRef("V1", "p"), new PinRef("F1", "p")], false),
+                    new WireNet("out", [new PinRef("F1", "n"), new PinRef("R1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("R1", "n")], true)
+                ]));
+
+        var fuseOk = await http.PostAsJsonAsync("/api/schematic/simulate", new { document = BuildFuseDoc(0.0, 200.0), analysis = "op" }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, fuseOk.StatusCode);
+        using (var fj = JsonDocument.Parse(await fuseOk.Content.ReadAsStringAsync()))
+        {
+            Assert.True(fj.RootElement.GetProperty("erc_ok").GetBoolean());
+            double vOut = fj.RootElement.GetProperty("op_voltages").GetProperty("out").GetDouble();
+            Assert.InRange(vOut, 11.8, 12.1);
+            var fTel = fj.RootElement.GetProperty("live_telemetry").GetProperty("components").GetProperty("F1");
+            Assert.False(fTel.GetProperty("blown").GetBoolean());
+        }
+
+        var fuseOver = await http.PostAsJsonAsync("/api/schematic/simulate", new { document = BuildFuseDoc(0.0, 40.0), analysis = "op" }, JsonOpts);
+        using (var foj = JsonDocument.Parse(await fuseOver.Content.ReadAsStringAsync()))
+        {
+            Assert.True(foj.RootElement.GetProperty("live_telemetry").GetProperty("components").GetProperty("F1").GetProperty("blown").GetBoolean());
+        }
+
+        var fuseBlown = await http.PostAsJsonAsync("/api/schematic/simulate", new { document = BuildFuseDoc(1.0, 200.0), analysis = "op" }, JsonOpts);
+        using (var fbj = JsonDocument.Parse(await fuseBlown.Content.ReadAsStringAsync()))
+        {
+            double vOut = fbj.RootElement.GetProperty("op_voltages").GetProperty("out").GetDouble();
+            Assert.True(Math.Abs(vOut) < 0.01, $"Blown fuse should block current, got v(out)={vOut}");
+        }
+
+        // 2. spice.logic_in + spice.gate (AND/XOR/NOT) + spice.logic_probe truth verification on real C++26 engine.
+        async Task<int> EvalGateAsync(int gType, int a, int b)
+        {
+            var doc = new SchematicDocument(
+                SchemaVersion: "2.1",
+                Name: "logic_gate_test",
+                RootSheet: new SchematicSheet(
+                    "root",
+                    "Logic Gate Test",
+                    [
+                        new PlacedComponent("INA", "spice.logic_in", 80, 100, 0, new Dictionary<string, double> { ["state"] = a, ["v_high"] = 5.0 }),
+                        new PlacedComponent("INB", "spice.logic_in", 80, 180, 0, new Dictionary<string, double> { ["state"] = b, ["v_high"] = 5.0 }),
+                        new PlacedComponent("U1", "spice.gate", 240, 140, 0, new Dictionary<string, double> { ["gate_type"] = gType, ["vdd"] = 5.0, ["v_th"] = 2.5 }),
+                        new PlacedComponent("P1", "spice.logic_probe", 380, 140, 0, new Dictionary<string, double> { ["v_th"] = 2.5, ["r_in_ohms"] = 1e7 }),
+                        new PlacedComponent("Rref", "spice.resistor", 160, 240, 90, new Dictionary<string, double> { ["ohms"] = 1e7 })
+                    ],
+                    [
+                        new WireNet("a", [new PinRef("INA", "out"), new PinRef("U1", "a"), new PinRef("Rref", "p")], false),
+                        new WireNet("b", [new PinRef("INB", "out"), new PinRef("U1", "b")], false),
+                        new WireNet("out", [new PinRef("U1", "y"), new PinRef("P1", "in")], false),
+                        new WireNet("GND", [new PinRef("Rref", "n")], true)
+                    ]));
+            var resp = await http.PostAsJsonAsync("/api/schematic/simulate", new { document = doc, analysis = "op" }, JsonOpts);
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            using var j = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            Assert.True(j.RootElement.GetProperty("erc_ok").GetBoolean());
+            return j.RootElement.GetProperty("live_telemetry").GetProperty("components").GetProperty("P1").GetProperty("logic").GetInt32();
+        }
+        Assert.Equal(1, await EvalGateAsync(0, 1, 1)); // AND
+        Assert.Equal(0, await EvalGateAsync(0, 1, 0));
+        Assert.Equal(1, await EvalGateAsync(4, 1, 0)); // XOR
+        Assert.Equal(0, await EvalGateAsync(4, 1, 1));
+        Assert.Equal(0, await EvalGateAsync(6, 1, 0)); // NOT
+        Assert.Equal(1, await EvalGateAsync(6, 0, 0));
+
+        // 3. pz_rlc_stability .PZ pole-zero analysis returns LHP poles.
+        var rlcDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "pz_rlc_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "PZ RLC Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 160, 90, new Dictionary<string, double> { ["dc_volts"] = 0.0, ["ac_mag"] = 1.0 }),
+                    new PlacedComponent("R1", "spice.resistor", 180, 80, 0, new Dictionary<string, double> { ["ohms"] = 100.0 }),
+                    new PlacedComponent("L1", "spice.inductor", 300, 80, 0, new Dictionary<string, double> { ["henries"] = 1e-3 }),
+                    new PlacedComponent("C1", "spice.capacitor", 400, 160, 90, new Dictionary<string, double> { ["farads"] = 1e-6 }),
+                    new PlacedComponent("RL", "spice.resistor", 500, 160, 90, new Dictionary<string, double> { ["ohms"] = 1000.0 })
+                ],
+                [
+                    new WireNet("in", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("mid", [new PinRef("R1", "n"), new PinRef("L1", "p")], false),
+                    new WireNet("out", [new PinRef("L1", "n"), new PinRef("C1", "p"), new PinRef("RL", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("C1", "n"), new PinRef("RL", "n")], true)
+                ]));
+        var pzResp = await http.PostAsJsonAsync("/api/schematic/simulate", new { document = rlcDoc, analysis = "pz" }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, pzResp.StatusCode);
+        using (var pzJ = JsonDocument.Parse(await pzResp.Content.ReadAsStringAsync()))
+        {
+            var pzr = pzJ.RootElement.GetProperty("pz_result");
+            Assert.True(pzr.GetProperty("poles").GetArrayLength() >= 1);
+            Assert.True(pzr.GetProperty("stable").GetBoolean());
+        }
+
+        // 4. POST /api/schematic/monte-carlo determinism, non-zero spread, 10-bin histogram, yield/Cp/Cpk.
+        var divDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "mc_divider_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "MC Divider",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 160, 90, new Dictionary<string, double> { ["dc_volts"] = 10.0 }),
+                    new PlacedComponent("R1", "spice.resistor", 200, 80, 0, new Dictionary<string, double> { ["ohms"] = 1000.0 }),
+                    new PlacedComponent("R2", "spice.resistor", 320, 160, 90, new Dictionary<string, double> { ["ohms"] = 1000.0 })
+                ],
+                [
+                    new WireNet("vin", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("out", [new PinRef("R1", "n"), new PinRef("R2", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("R2", "n")], true)
+                ]));
+        var mc1 = await http.PostAsJsonAsync("/api/schematic/monte-carlo", new
+        {
+            document = divDoc, analysisMode = "op", signal = "v(out)", metric = "final",
+            runs = 15, tolerancePct = 5.0, seed = 123, lowerSpec = 4.7, upperSpec = 5.3
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, mc1.StatusCode);
+        double mean1, sd1;
+        using (var mj1 = JsonDocument.Parse(await mc1.Content.ReadAsStringAsync()))
+        {
+            Assert.True(mj1.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal(15, mj1.RootElement.GetProperty("runs").GetInt32());
+            Assert.Equal(10, mj1.RootElement.GetProperty("bins").GetArrayLength());
+            mean1 = mj1.RootElement.GetProperty("mean").GetDouble();
+            sd1 = mj1.RootElement.GetProperty("std_dev").GetDouble();
+            Assert.InRange(mean1, 4.7, 5.3);
+            Assert.True(sd1 > 0.01);
+            var vals = mj1.RootElement.GetProperty("values");
+            Assert.True(vals[vals.GetArrayLength() - 1].GetDouble() > 0.0);
+            Assert.True(mj1.RootElement.GetProperty("yield_pct").GetDouble() >= 0.0);
+            Assert.True(double.IsFinite(mj1.RootElement.GetProperty("cp").GetDouble()));
+            Assert.True(double.IsFinite(mj1.RootElement.GetProperty("cpk").GetDouble()));
+        }
+        var mc2 = await http.PostAsJsonAsync("/api/schematic/monte-carlo", new
+        {
+            document = divDoc, analysisMode = "op", signal = "v(out)", metric = "final",
+            runs = 15, tolerancePct = 5.0, seed = 123, lowerSpec = 4.7, upperSpec = 5.3
+        }, JsonOpts);
+        using (var mj2 = JsonDocument.Parse(await mc2.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(mean1, mj2.RootElement.GetProperty("mean").GetDouble(), 12);
+            Assert.Equal(sd1, mj2.RootElement.GetProperty("std_dev").GetDouble(), 12);
+        }
+
+        // 5. Verify embedded UI includes all Wave 6 hooks.
+        string html = await http.GetStringAsync("/");
+        foreach (string token in new[]
+        {
+            "spice.fuse",
+            "spice.logic_in",
+            "spice.logic_probe",
+            "spice.gate",
+            "fuse_overcurrent_lab",
+            "digital_logic_bench",
+            "pz_rlc_stability",
+            "drawPoleZeroMap",
+            "drawNoiseHudOverlay",
+            "btn-monte-carlo",
+            "mc-studio-bar",
+            "/api/schematic/monte-carlo"
+        })
+        {
+            Assert.Contains(token, html, StringComparison.Ordinal);
+        }
+    }
 }

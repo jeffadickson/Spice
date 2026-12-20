@@ -387,6 +387,13 @@ public sealed class DeviceRegistry
             ],
             "sym.core"),
         new DeviceDescriptor(
+            "spice.behavioral", "Behavioral Source (B)",
+            [new PinDescriptor("p", "passive"), new PinDescriptor("n", "passive")],
+            [
+                new ParameterDescriptor("mode", "", DefaultValue: 0.0)
+            ],
+            "sym.behavioral"),
+        new DeviceDescriptor(
             "spice.subckt", "Custom Subcircuit / Macro (.SUBCKT)",
             [],
             [],

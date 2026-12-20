@@ -16,9 +16,11 @@ namespace spice::devices {
 /*
  * Native clean-room XSPICE analog code-model device factory (A elements).
  *
- * Covers the 18 reference analog models:
+ * Covers the native analog & mixed-signal models:
  *   Potentiometer, Pswitch, Climit, Ilimit, Sidiode, Spice2Poly, MultiInputPwl,
- *   Hyst, Pwlts, InductorIc, Int, Memristor, Delay, Tline, Cpline, Xfer, Adc, Dac.
+ *   Hyst, Pwlts, InductorIc, Int, Memristor, Delay, Tline, Cpline, Xfer, Adc, Dac,
+ *   Gain, Summer, Mult, Divide, Limit, Pwl, DDff, DFdiv, DOsc, DJkff, DDlatch,
+ *   FileSource, DSource, DState, DRam, DVcd, Table2d, Table3d.
  *
  * All devices satisfy universal DAE contracts with commit/rollback trial state and
  * reset_history() isolation across repeated analyses. Frequency-dependent linear

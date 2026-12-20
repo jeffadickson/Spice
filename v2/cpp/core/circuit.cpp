@@ -129,7 +129,7 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
             },
             [&](const TrNoiseWaveform& w) -> Diagnostic {
                 if (!std::isfinite(w.na_rms) || !std::isfinite(w.nt_s) || !std::isfinite(w.nalpha) ||
-                    !std::isfinite(w.namp) || w.na_rms < 0.0 || w.nt_s <= 0.0 || w.nalpha < 0.0 || w.namp < 0.0) {
+                    !std::isfinite(w.namp) || w.na_rms < 0.0 || w.nt_s < 0.0 || w.nalpha < 0.0 || w.namp < 0.0) {
                     return Diagnostic::error(
                         StatusCode::InvalidArgument, "invalid TRNOISE waveform parameters", subject);
                 }
@@ -785,8 +785,8 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(m.vmax_m_per_s) || m.vmax_m_per_s < 0.0 ||
                         !std::isfinite(m.kappa) || m.kappa < 0.0 ||
                         !std::isfinite(m.eta_l3) || m.eta_l3 < 0.0 ||
-                        !std::isfinite(m.ld_m) || m.ld_m < 0.0 ||
-                        !std::isfinite(m.wd_m) || m.wd_m < 0.0 ||
+                        !std::isfinite(m.ld_m) ||
+                        !std::isfinite(m.wd_m) ||
                         !std::isfinite(m.rd_ohms) || m.rd_ohms < 0.0 ||
                         !std::isfinite(m.rs_ohms) || m.rs_ohms < 0.0) {
                         return Diagnostic::error(

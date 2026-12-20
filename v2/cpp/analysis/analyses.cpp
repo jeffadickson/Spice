@@ -761,9 +761,9 @@ Diagnostic run_transient(
             return d;
         }
 
-        if (opts.common.enable_audits && can_audit_tran) {
+        if (opts.common.enable_audits && can_audit_tran && !use_bdf2_step) {
             const auto audit_method =
-                (opts.method == IntegrationMethod::BackwardEuler)
+                use_be_step
                     ? audit::TransientAuditMethod::BackwardEuler
                     : audit::TransientAuditMethod::Trapezoidal;
             auto step_audit = audit::audit_transient_step(

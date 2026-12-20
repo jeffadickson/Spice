@@ -448,7 +448,7 @@ struct Expr {
 };
 
 struct EventAtom {
-    enum class Kind { InitialStep, Timer, Cross, SignalEdge, VarChange };
+    enum class Kind { InitialStep, Timer, Cross, AbsDelta, SignalEdge, VarChange };
     Kind kind{Kind::InitialStep};
     std::string name;
     bool posedge{false};
@@ -457,6 +457,7 @@ struct EventAtom {
     std::unique_ptr<Expr> arg1;
     std::unique_ptr<Expr> arg2;
     int cross_site_id{-1};
+    int absdelta_site_id{-1};
 };
 
 struct Stmt {
@@ -473,7 +474,8 @@ struct Stmt {
         While,
         Forever,
         EventCtrl,
-        SysTask
+        SysTask,
+        TaskCall
     };
     Kind kind{Kind::Block};
     std::string lhs;
@@ -500,6 +502,12 @@ struct Stmt {
     std::string task_name;
 };
 
+struct TaskDef {
+    std::string name;
+    std::vector<std::string> param_names;
+    std::unique_ptr<Stmt> body;
+};
+
 struct PortDecl {
     std::string name;
     int msb{0};
@@ -517,6 +525,9 @@ struct VarDecl {
     enum class Type { Integer, Real, Reg, Wire, ParamInt, ParamReal, ParamStr };
     Type type{Type::Real};
     std::uint32_t width{32u};
+    bool is_array{false};
+    int arr_lo{0};
+    int arr_hi{0};
     std::unique_ptr<Expr> init_expr;
     std::string init_str;
 };
@@ -558,6 +569,7 @@ struct VamsModuleDef {
     std::vector<std::string> internal_elec;
     std::unordered_map<std::string, VarDecl> vars;
     std::vector<std::string> var_order;
+    std::unordered_map<std::string, TaskDef> tasks;
     std::vector<AssignStmt> assigns;
     std::vector<std::unique_ptr<Stmt>> initials;
     std::vector<std::unique_ptr<Stmt>> always_blocks;
@@ -565,6 +577,7 @@ struct VamsModuleDef {
     std::vector<CrossSiteDef> cross_sites;
     std::vector<TimerSiteDef> timer_sites;
     std::size_t analog_op_count{0u};
+    std::size_t absdelta_count{0u};
     bool has_periodic_always{false};
     /* Branch slot definitions: either electrical V(p,n) contribution or digital/wreal output bit. */
     struct BranchDef {
@@ -806,6 +819,15 @@ private:
                         VarDecl vd{};
                         vd.name = advance().text;
                         vd.width = width;
+                        if (cur().text == "[") {
+                            int r0 = 0, r1 = 0;
+                            if (!parse_range(r0, r1)) {
+                                return Diagnostic::error(StatusCode::InvalidArgument, "invalid array range in VAMS var decl");
+                            }
+                            vd.is_array = true;
+                            vd.arr_lo = std::min(r0, r1);
+                            vd.arr_hi = std::max(r0, r1);
+                        }
                         if (kw == "integer") vd.type = VarDecl::Type::Integer;
                         else if (kw == "real") vd.type = VarDecl::Type::Real;
                         else if (kw == "reg") vd.type = VarDecl::Type::Reg;
@@ -907,6 +929,125 @@ private:
                     std::unique_ptr<Stmt> st;
                     if (auto d = parse_stmt(mod, st, true); !d.ok()) return d;
                     mod.analogs.push_back(std::move(st));
+                    continue;
+                }
+                if (kw == "task") {
+                    advance();
+                    eat_kw("automatic");
+                    if (cur().kind != TokKind::Ident) {
+                        return Diagnostic::error(StatusCode::InvalidArgument, "expected task name in VAMS");
+                    }
+                    TaskDef td{};
+                    td.name = advance().text;
+                    auto ensure_task_var = [&](const std::string& pname, std::uint32_t w, VarDecl::Type t) {
+                        const std::string pkey = to_lower_str(pname);
+                        if (!mod.vars.contains(pkey)) {
+                            VarDecl vd{};
+                            vd.name = pname;
+                            vd.type = t;
+                            vd.width = w;
+                            mod.var_order.push_back(pkey);
+                            mod.vars[pkey] = std::move(vd);
+                        }
+                    };
+                    if (eat("(")) {
+                        std::uint32_t cur_w = 32u;
+                        VarDecl::Type cur_t = VarDecl::Type::Reg;
+                        while (!at_eof() && cur().text != ")") {
+                            if (eat_kw("input") || eat_kw("output") || eat_kw("inout")) {
+                                cur_t = VarDecl::Type::Reg;
+                                cur_w = 1u;
+                                continue;
+                            }
+                            if (eat_kw("reg")) { cur_t = VarDecl::Type::Reg; cur_w = 1u; continue; }
+                            if (eat_kw("integer")) { cur_t = VarDecl::Type::Integer; cur_w = 32u; continue; }
+                            if (eat_kw("real")) { cur_t = VarDecl::Type::Real; cur_w = 64u; continue; }
+                            if (cur().text == "[") {
+                                int msb = 0, lsb = 0;
+                                if (!parse_range(msb, lsb)) {
+                                    return Diagnostic::error(StatusCode::InvalidArgument, "invalid task arg range");
+                                }
+                                cur_w = static_cast<std::uint32_t>(std::abs(msb - lsb) + 1);
+                                continue;
+                            }
+                            if (cur().kind == TokKind::Ident) {
+                                const std::string pn = advance().text;
+                                td.param_names.push_back(pn);
+                                ensure_task_var(pn, cur_w, cur_t);
+                            }
+                            if (!eat(",")) break;
+                        }
+                        if (auto d = expect(")"); !d.ok()) return d;
+                    }
+                    if (auto d = expect(";"); !d.ok()) return d;
+                    while (!at_eof() && cur().kind == TokKind::Ident) {
+                        const std::string pkw = to_lower_str(cur().text);
+                        if (pkw != "input" && pkw != "output" && pkw != "inout" &&
+                            pkw != "reg" && pkw != "integer" && pkw != "real") break;
+                        advance();
+                        VarDecl::Type vt = (pkw == "real") ? VarDecl::Type::Real
+                                         : (pkw == "integer") ? VarDecl::Type::Integer
+                                         : VarDecl::Type::Reg;
+                        std::uint32_t vw = (vt == VarDecl::Type::Real) ? 64u : (vt == VarDecl::Type::Integer ? 32u : 1u);
+                        if (pkw == "input" || pkw == "output" || pkw == "inout") {
+                            if (eat_kw("reg")) vt = VarDecl::Type::Reg;
+                            else if (eat_kw("integer")) { vt = VarDecl::Type::Integer; vw = 32u; }
+                            else if (eat_kw("real")) { vt = VarDecl::Type::Real; vw = 64u; }
+                        }
+                        if (cur().text == "[") {
+                            int msb = 0, lsb = 0;
+                            if (!parse_range(msb, lsb)) {
+                                return Diagnostic::error(StatusCode::InvalidArgument, "invalid task local range");
+                            }
+                            vw = static_cast<std::uint32_t>(std::abs(msb - lsb) + 1);
+                        }
+                        while (!at_eof() && cur().text != ";") {
+                            if (cur().kind == TokKind::Ident) {
+                                const std::string vn = advance().text;
+                                if (pkw == "input" || pkw == "output" || pkw == "inout") {
+                                    td.param_names.push_back(vn);
+                                }
+                                ensure_task_var(vn, vw, vt);
+                            }
+                            if (!eat(",")) break;
+                        }
+                        if (auto d = expect(";"); !d.ok()) return d;
+                    }
+                    auto blk = std::make_unique<Stmt>();
+                    blk->kind = Stmt::Kind::Block;
+                    while (!at_eof() && !(cur().kind == TokKind::Ident && to_lower_str(cur().text) == "endtask")) {
+                        std::unique_ptr<Stmt> tst;
+                        if (auto d = parse_stmt(mod, tst, false); !d.ok()) return d;
+                        blk->body.push_back(std::move(tst));
+                    }
+                    if (auto d = expect("endtask"); !d.ok()) return d;
+                    td.body = std::move(blk);
+                    mod.tasks[to_lower_str(td.name)] = std::move(td);
+                    continue;
+                }
+                if (peek().kind == TokKind::Ident || peek().text == "#") {
+                    /* Hierarchical module instantiation stub (e.g. `ldo xldo(vin, vout, ...);`). */
+                    advance();
+                    if (eat("#")) {
+                        if (eat("(")) {
+                            int depth = 1;
+                            while (!at_eof() && depth > 0) {
+                                const std::string t = advance().text;
+                                if (t == "(") ++depth;
+                                else if (t == ")") --depth;
+                            }
+                        }
+                    }
+                    if (cur().kind == TokKind::Ident) advance();
+                    if (eat("(")) {
+                        int depth = 1;
+                        while (!at_eof() && depth > 0) {
+                            const std::string t = advance().text;
+                            if (t == "(") ++depth;
+                            else if (t == ")") --depth;
+                        }
+                    }
+                    if (auto d = expect(";"); !d.ok()) return d;
                     continue;
                 }
             }
@@ -1170,6 +1311,23 @@ private:
                                 ev.cross_site_id = static_cast<int>(mod.cross_sites.size());
                                 mod.cross_sites.push_back(CrossSiteDef{std::move(cloned), dir});
                             }
+                        } else if (ename == "absdelta") {
+                            advance();
+                            if (auto d = expect("("); !d.ok()) return d;
+                            ev.kind = EventAtom::Kind::AbsDelta;
+                            if (auto d = parse_expr(ev.arg0); !d.ok()) return d;
+                            if (auto d = expect(","); !d.ok()) return d;
+                            if (auto d = parse_expr(ev.arg1); !d.ok()) return d;
+                            if (eat(",")) {
+                                std::unique_ptr<Expr> ttol_e;
+                                if (auto d = parse_expr(ttol_e); !d.ok()) return d;
+                                if (eat(",")) {
+                                    std::unique_ptr<Expr> etol_e;
+                                    if (auto d = parse_expr(etol_e); !d.ok()) return d;
+                                }
+                            }
+                            if (auto d = expect(")"); !d.ok()) return d;
+                            ev.absdelta_site_id = static_cast<int>(mod.absdelta_count++);
                         } else if (ename == "posedge" || ename == "negedge") {
                             advance();
                             ev.kind = EventAtom::Kind::SignalEdge;
@@ -1303,6 +1461,22 @@ private:
         if (cur().kind == TokKind::Ident) {
             auto st = std::make_unique<Stmt>();
             st->lhs = advance().text;
+            if (cur().text == ";" || cur().text == "(") {
+                st->kind = Stmt::Kind::TaskCall;
+                st->task_name = st->lhs;
+                if (eat("(")) {
+                    while (!at_eof() && cur().text != ")") {
+                        std::unique_ptr<Expr> ae;
+                        if (auto d = parse_expr(ae); !d.ok()) return d;
+                        st->task_args.push_back(std::move(ae));
+                        if (!eat(",")) break;
+                    }
+                    if (auto d = expect(")"); !d.ok()) return d;
+                }
+                if (auto d = expect(";"); !d.ok()) return d;
+                out_st = std::move(st);
+                return Diagnostic::success();
+            }
             if (eat("[")) {
                 if (auto d = parse_expr(st->lhs_bit_expr); !d.ok()) return d;
                 if (auto d = expect("]"); !d.ok()) return d;
@@ -1816,8 +1990,20 @@ struct EvalEnv {
                 return out;
             }
             case Expr::Kind::BitSelect: {
-                const std::uint64_t base = read_var_or_port(e->text);
                 const int b = e->args.empty() ? 0 : static_cast<int>(std::llround(eval(e->args[0].get()).as_double()));
+                const std::string low = to_lower_str(e->text);
+                if (mod != nullptr) {
+                    if (auto vit = mod->vars.find(low); vit != mod->vars.end() && vit->second.is_array) {
+                        const std::string ekey = low + "[" + std::to_string(b) + "]";
+                        if (auto eit = vars.find(ekey); eit != vars.end()) {
+                            return eit->second;
+                        }
+                        out.is_real = (vit->second.type == VarDecl::Type::Real || vit->second.type == VarDecl::Type::ParamReal);
+                        out.width = out.is_real ? 64u : vit->second.width;
+                        return out;
+                    }
+                }
+                const std::uint64_t base = read_var_or_port(e->text);
                 out.width = 1u;
                 out.uval = (b >= 0 && b < 64) ? ((base >> static_cast<unsigned>(b)) & std::uint64_t{1}) : 0u;
                 out.rval = static_cast<double>(out.uval);
@@ -2321,12 +2507,17 @@ std::vector<DigitalSnapshot> presimulate_initials(
         } else if (st->lhs_bit_expr) {
             const std::string low = to_lower_str(st->lhs);
             const int bidx = static_cast<int>(std::llround(env.eval(st->lhs_bit_expr.get()).as_double()));
-            Val cur_v = env.vars.contains(low) ? env.vars[low] : Val{};
-            if (bidx >= 0 && bidx < 64) {
-                const std::uint64_t m = std::uint64_t{1} << static_cast<unsigned>(bidx);
-                if (rhs.as_bool()) cur_v.uval |= m; else cur_v.uval &= ~m;
-                cur_v.rval = static_cast<double>(cur_v.uval);
-                assign_var(st->lhs, cur_v);
+            const auto vit = mod.vars.find(low);
+            if (vit != mod.vars.end() && vit->second.is_array) {
+                assign_var(low + "[" + std::to_string(bidx) + "]", rhs);
+            } else {
+                Val cur_v = env.vars.contains(low) ? env.vars[low] : Val{};
+                if (bidx >= 0 && bidx < 64) {
+                    const std::uint64_t m = std::uint64_t{1} << static_cast<unsigned>(bidx);
+                    if (rhs.as_bool()) cur_v.uval |= m; else cur_v.uval &= ~m;
+                    cur_v.rval = static_cast<double>(cur_v.uval);
+                    assign_var(st->lhs, cur_v);
+                }
             }
         } else {
             assign_var(st->lhs, rhs);
@@ -2446,6 +2637,17 @@ std::vector<DigitalSnapshot> presimulate_initials(
                     }
                 }
                 if (matched) stk.push_back(Frame{{matched}, 0u, nullptr});
+                break;
+            }
+            case Stmt::Kind::TaskCall: {
+                const auto tit = mod.tasks.find(to_lower_str(st->task_name));
+                if (tit != mod.tasks.end() && tit->second.body) {
+                    const auto& td = tit->second;
+                    for (std::size_t ai = 0u; ai < td.param_names.size() && ai < st->task_args.size(); ++ai) {
+                        assign_var(td.param_names[ai], env.eval(st->task_args[ai].get()));
+                    }
+                    stk.push_back(Frame{{td.body.get()}, 0u, nullptr});
+                }
                 break;
             }
             default:
@@ -2573,6 +2775,16 @@ std::unordered_map<std::string, Val> build_initial_vars(
                 v.uval = mask_width(ev.uval, v.width);
             }
             v.rval = static_cast<double>(v.uval);
+        }
+        if (vd.is_array) {
+            const int lo = vd.arr_lo;
+            const int hi = vd.arr_hi;
+            const int count = std::min(4096, std::max(0, hi - lo + 1));
+            for (int idx = 0; idx < count; ++idx) {
+                const std::string elem_key = key + "[" + std::to_string(lo + idx) + "]";
+                vars[elem_key] = v;
+                env.vars[elem_key] = v;
+            }
         }
         vars[key] = v;
         env.vars[key] = v;
@@ -2710,30 +2922,40 @@ public:
         if (next.op_states.size() != mod_->analog_op_count) {
             next.op_states.assign(mod_->analog_op_count, AnalogOpState{});
         }
+        if (next.absdelta_init.size() != mod_->absdelta_count) {
+            next.absdelta_last.assign(mod_->absdelta_count, 0.0);
+            next.absdelta_init.assign(mod_->absdelta_count, false);
+        }
 
         /* Overlay pre-simulated digital initial-block / periodic always# state at ctx.time_s. */
-        const auto& snap_prev = snapshot_at(committed_.last_time);
-        const auto& snap_curr = snapshot_at(ctx.time_s);
+        const std::size_t idx_prev = snapshot_index_at(committed_.last_time);
+        const std::size_t idx_curr = snapshot_index_at(ctx.time_s);
+        static const DigitalSnapshot kEmptySnap{};
+        const auto& snap_prev = timeline_.empty() ? kEmptySnap : timeline_[idx_prev];
+        const auto& snap_curr = timeline_.empty() ? kEmptySnap : timeline_[idx_curr];
         std::unordered_set<std::string> digital_changed;
         for (const auto& [k, v] : snap_curr.vars) {
-            const auto& vd = mod_->vars.at(k);
+            const auto vit = mod_->vars.find(k);
             const bool is_dig_or_periodic =
-                vd.type == VarDecl::Type::Reg || vd.type == VarDecl::Type::Wire ||
-                (mod_->has_periodic_always && (vd.type == VarDecl::Type::Integer || vd.type == VarDecl::Type::Real));
+                vit != mod_->vars.end() &&
+                (vit->second.type == VarDecl::Type::Reg || vit->second.type == VarDecl::Type::Wire ||
+                 (mod_->has_periodic_always &&
+                  (vit->second.type == VarDecl::Type::Integer || vit->second.type == VarDecl::Type::Real)));
             bool changed_in_timeline = false;
             if (ctx.time_s > committed_.last_time) {
                 auto it_old = snap_prev.vars.find(k);
-                if (it_old == snap_prev.vars.end() || it_old->second.uval != v.uval ||
-                    (v.is_real && it_old->second.rval != v.rval)) {
+                const std::uint64_t old_u = (it_old != snap_prev.vars.end()) ? it_old->second.uval : 0u;
+                const double old_r = (it_old != snap_prev.vars.end()) ? it_old->second.rval : 0.0;
+                if (it_old == snap_prev.vars.end() || old_u != v.uval || (v.is_real && old_r != v.rval)) {
                     changed_in_timeline = true;
-                }
-                for (const auto& sn : timeline_) {
-                    if (sn.time_s > committed_.last_time + 1.0e-18 && sn.time_s <= ctx.time_s + 1.0e-18) {
+                } else if (!timeline_.empty() && idx_curr > idx_prev) {
+                    for (std::size_t si = idx_prev + 1u; si <= idx_curr; ++si) {
+                        const auto& sn = timeline_[si];
                         auto it_s = sn.vars.find(k);
                         if (it_s != sn.vars.end() &&
-                            (it_s->second.uval != (it_old != snap_prev.vars.end() ? it_old->second.uval : 0u) ||
-                             (v.is_real && it_s->second.rval != (it_old != snap_prev.vars.end() ? it_old->second.rval : 0.0)))) {
+                            (it_s->second.uval != old_u || (v.is_real && it_s->second.rval != old_r))) {
                             changed_in_timeline = true;
+                            break;
                         }
                     }
                 }
@@ -2828,6 +3050,17 @@ public:
                                             if (ev.negedge && negedge_sigs.contains(en)) hit = true;
                                         } else if (ev.kind == EventAtom::Kind::VarChange) {
                                             if (anychange_sigs.contains(en)) hit = true;
+                                        } else if (ev.kind == EventAtom::Kind::AbsDelta && ev.absdelta_site_id >= 0 &&
+                                                   static_cast<std::size_t>(ev.absdelta_site_id) < next.absdelta_init.size() &&
+                                                   ev.arg0 && ev.arg1) {
+                                            const std::size_t aid = static_cast<std::size_t>(ev.absdelta_site_id);
+                                            const double cur_v = env.eval(ev.arg0.get()).as_double();
+                                            const double tol = std::max(1.0e-12, env.eval(ev.arg1.get()).as_double());
+                                            if (!next.absdelta_init[aid] || std::abs(cur_v - next.absdelta_last[aid]) >= tol) {
+                                                hit = true;
+                                                next.absdelta_last[aid] = cur_v;
+                                                next.absdelta_init[aid] = true;
+                                            }
                                         }
                                     }
                                 }
@@ -2852,13 +3085,19 @@ public:
                             } else if (st->lhs_bit_expr) {
                                 const std::string lk = to_lower_str(st->lhs);
                                 const int bidx = static_cast<int>(std::llround(env.eval(st->lhs_bit_expr.get()).as_double()));
-                                Val cur_v = env.vars.contains(lk) ? env.vars[lk] : Val{};
-                                if (bidx >= 0 && bidx < 64) {
-                                    const std::uint64_t mask = std::uint64_t{1} << static_cast<unsigned>(bidx);
-                                    if (rhs.as_bool()) cur_v.uval |= mask; else cur_v.uval &= ~mask;
-                                    cur_v.rval = static_cast<double>(cur_v.uval);
-                                    assign_var_in_env(env, lk, cur_v);
+                                const auto vit = mod_->vars.find(lk);
+                                if (vit != mod_->vars.end() && vit->second.is_array) {
+                                    assign_var_in_env(env, lk + "[" + std::to_string(bidx) + "]", rhs);
                                     next_any.insert(lk);
+                                } else {
+                                    Val cur_v = env.vars.contains(lk) ? env.vars[lk] : Val{};
+                                    if (bidx >= 0 && bidx < 64) {
+                                        const std::uint64_t mask = std::uint64_t{1} << static_cast<unsigned>(bidx);
+                                        if (rhs.as_bool()) cur_v.uval |= mask; else cur_v.uval &= ~mask;
+                                        cur_v.rval = static_cast<double>(cur_v.uval);
+                                        assign_var_in_env(env, lk, cur_v);
+                                        next_any.insert(lk);
+                                    }
                                 }
                             } else {
                                 const std::string lk = to_lower_str(st->lhs);
@@ -2926,6 +3165,17 @@ public:
                         case Stmt::Kind::While: {
                             while (loop_budget-- > 0 && (!st->expr || env.eval(st->expr.get()).as_bool())) {
                                 for (const auto& c : st->body) self(self, c.get(), false, loop_budget);
+                            }
+                            break;
+                        }
+                        case Stmt::Kind::TaskCall: {
+                            const auto tit = mod_->tasks.find(to_lower_str(st->task_name));
+                            if (tit != mod_->tasks.end() && tit->second.body) {
+                                const auto& td = tit->second;
+                                for (std::size_t ai = 0u; ai < td.param_names.size() && ai < st->task_args.size(); ++ai) {
+                                    assign_var_in_env(env, to_lower_str(td.param_names[ai]), env.eval(st->task_args[ai].get()));
+                                }
+                                self(self, td.body.get(), false, loop_budget);
                             }
                             break;
                         }
@@ -3125,8 +3375,21 @@ public:
                                      timer_fired(static_cast<std::size_t>(ev.cross_site_id))) fired = true;
                             else if (ev.kind == EventAtom::Kind::Cross && ev.cross_site_id >= 0 &&
                                      cross_fired[static_cast<std::size_t>(ev.cross_site_id)]) fired = true;
-                            else if (ev.kind == EventAtom::Kind::VarChange &&
-                                     digital_changed.contains(to_lower_str(ev.name))) fired = true;
+                            else if (ev.kind == EventAtom::Kind::AbsDelta && ev.absdelta_site_id >= 0 &&
+                                     static_cast<std::size_t>(ev.absdelta_site_id) < next.absdelta_init.size() &&
+                                     is_tran && ev.arg0 && ev.arg1) {
+                                const std::size_t aid = static_cast<std::size_t>(ev.absdelta_site_id);
+                                const double cur_v = env.eval(ev.arg0.get()).as_double();
+                                const double tol = std::max(1.0e-12, env.eval(ev.arg1.get()).as_double());
+                                if (!next.absdelta_init[aid] || std::abs(cur_v - next.absdelta_last[aid]) >= tol) {
+                                    fired = true;
+                                    if (emit_tasks) {
+                                        next.absdelta_last[aid] = cur_v;
+                                        next.absdelta_init[aid] = true;
+                                    }
+                                }
+                            } else if (ev.kind == EventAtom::Kind::VarChange &&
+                                       digital_changed.contains(to_lower_str(ev.name))) fired = true;
                         }
                         if (fired) {
                             for (const auto& c : st->body) self(self, c.get(), loop_budget);
@@ -3136,6 +3399,14 @@ public:
                     case Stmt::Kind::AssignBlocking: {
                         const std::string low = to_lower_str(st->lhs);
                         const Val rhs = env.eval(st->expr.get());
+                        if (st->lhs_bit_expr) {
+                            const auto vit = mod_->vars.find(low);
+                            if (vit != mod_->vars.end() && vit->second.is_array) {
+                                const int idx = static_cast<int>(std::llround(env.eval(st->lhs_bit_expr.get()).as_double()));
+                                assign_var_in_env(env, low + "[" + std::to_string(idx) + "]", rhs);
+                                break;
+                            }
+                        }
                         assign_var_in_env(env, low, rhs);
                         break;
                     }
@@ -3336,6 +3607,8 @@ public:
         committed_.cross_states.assign(mod_->cross_sites.size(), CrossState{});
         committed_.internal_elec_v.assign(mod_->internal_elec.size(), 0.0);
         committed_.op_states.assign(mod_->analog_op_count, AnalogOpState{});
+        committed_.absdelta_last.assign(mod_->absdelta_count, 0.0);
+        committed_.absdelta_init.assign(mod_->absdelta_count, false);
         committed_.prev_port_bits.clear();
         committed_.pending_nbas.clear();
         committed_.last_time = -1.0;
@@ -3363,6 +3636,8 @@ private:
         std::vector<CrossState> cross_states;
         std::vector<double> internal_elec_v;
         std::vector<AnalogOpState> op_states;
+        std::vector<double> absdelta_last;
+        std::vector<bool> absdelta_init;
         std::unordered_map<std::string, bool> prev_port_bits;
         std::vector<PendingNba> pending_nbas;
         double last_time{-1.0};
@@ -3388,17 +3663,22 @@ private:
         }
     }
 
+    std::size_t snapshot_index_at(double t) const noexcept {
+        if (timeline_.empty()) return 0u;
+        const double key = t + 1.0e-18;
+        const auto it = std::upper_bound(
+            timeline_.begin(), timeline_.end(), key,
+            [](double tv, const DigitalSnapshot& sn) { return tv < sn.time_s; });
+        if (it == timeline_.begin()) return 0u;
+        return static_cast<std::size_t>(std::distance(timeline_.begin(), it) - 1);
+    }
+
     const DigitalSnapshot& snapshot_at(double t) const noexcept {
         if (timeline_.empty()) {
             static const DigitalSnapshot kEmpty{};
             return kEmpty;
         }
-        const DigitalSnapshot* best = &timeline_.front();
-        for (const auto& sn : timeline_) {
-            if (sn.time_s <= t + 1.0e-18) best = &sn;
-            else break;
-        }
-        return *best;
+        return timeline_[snapshot_index_at(t)];
     }
 
     DeviceDescriptor desc_;

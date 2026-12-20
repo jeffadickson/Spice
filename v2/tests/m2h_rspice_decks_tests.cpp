@@ -3108,6 +3108,240 @@ TEST_CASE("Wave 5: VBIC BJT, HFET, JFET Level-2, BSIM3SOI, JUNCAP200, SINE, and 
     fs::remove_all(tmp_dir, rm_ec);
 }
 
+TEST_CASE("Wave 6: audits, TRNOISE RTS, TABLE exprs, compact models, Xyce Y/U, XSPICE, and VAMS") {
+    namespace fs = std::filesystem;
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_wave6_test";
+    std::error_code mk_ec;
+    fs::create_directories(tmp_dir, mk_ec);
+    auto write_file = [](const fs::path& p, const std::string& content) {
+        std::ofstream ofs(p);
+        ofs << content;
+    };
+
+    /* 1. Transient audit BE-retry/BDF2 compatibility, negative MOSFET LD/WD, RTS-only TRNOISE,
+     *    comma-split TC=0,0, .MODEL R(resistivity=...), and constant-expr TABLE(time,...). */
+    {
+        const std::string deck_txt =
+            "Wave 6 core fixes\n"
+            ".param TD=1n TR=2n\n"
+            "Btab ntab 0 V=TABLE(time, 0, 0, (TD+TR), 3.0, 10n, 3.0)\n"
+            "Rtab ntab 0 1k\n"
+            "Vsrc vin 0 5.0\n"
+            "Rtc vin mid 1k TC=0,0\n"
+            ".model rbulk R(resistivity=10.0 temp=27)\n"
+            "Rres mid 0 rbulk L=2u a=1e-9\n"
+            "Vrt nrts 0 TRNOISE(0 1n 0 0 1m 1u 1u)\n"
+            "Rrts nrts 0 1k\n"
+            "Vds vd 0 2.0\n"
+            "Vgs vg 0 2.0\n"
+            "M1 vd vg 0 0 mn W=10u L=1u\n"
+            ".model mn NMOS(LEVEL=1 VTO=0.7 KP=1e-4 LD=-0.05u WD=-0.02u)\n"
+            "C1 mid 0 1p\n"
+            ".tran 0.5n 6n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 6.0e-9;
+        to.common.enable_audits = true;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(ntab)")] - 3.0) < 1.0e-6);
+    }
+
+    /* 2. VBIC 1.3, HICUM L2, BSIM6, PSP103, BSIMCMG, VDMOS thermal, Xyce YADC/YDAC, and U JKFF/TFF. */
+    {
+        const std::string deck_txt =
+            "Wave 6 compact models & Xyce\n"
+            "Vcc vcc 0 3.3\n"
+            "Vin vin 0 0.75\n"
+            "Rc vcc c1 1k\n"
+            "Q1 c1 vin 0 qvbic\n"
+            ".model qvbic NPN(LEVEL=11 IS=1e-16 IBEI=1e-18 RCX=10 RCI=60 RBX=10 RBI=40 RE=2 GMIN=0.0 sw_noise=1)\n"
+            "Rc2 vcc c2 1k\n"
+            "Q2 c2 vin 0 qhic\n"
+            ".model qhic NPN(LEVEL=234 version=2.34 c10=1e-16 ibeis=1e-18 rbi0=50 rci0=20 rcx=10 re=2 cjci0=1e-14 cjs0=1e-14 mcf=1.05)\n"
+            "Rd1 vcc d1 1k\n"
+            "M1 d1 vin 0 0 mbsim6 W=1u L=0.1u\n"
+            ".model mbsim6 NMOS(LEVEL=77 vfb=-0.5 toxe=2n u0=300 psat=1.0)\n"
+            "Rd2 vcc d2 1k\n"
+            "M2 d2 vin 0 0 mpsp W=1u L=0.1u\n"
+            ".model mpsp NMOS(LEVEL=103 vfbo=-0.5 toxo=2e-9 mueo=0.03)\n"
+            "Rd3 vcc d3 1k\n"
+            "M3 d3 vin 0 0 mcmg L=20n nfin=2 hfin=40n tfin=10n\n"
+            ".model mcmg NMOS(LEVEL=111 eot=1e-9 u0=0.025 phig=4.5)\n"
+            "Rd4 vcc d4 100\n"
+            "M4 d4 vin 0 tj mvd thermal\n"
+            ".model mvd VDMOS(vto=0.5 kp=0.1 rd=1 rs=1)\n"
+            "Rth tj 0 10\n"
+            "Vadc ain 0 1.6\n"
+            "YADC adc1 ain 0 adcm R=1T\n"
+            "YDAC dac1 dout 0 dacm\n"
+            "Rda dout 0 10k\n"
+            "Vclk clk 0 PULSE(0 1 1n 0.1n 0.1n 2n 4n)\n"
+            "Vhi hi 0 1\n"
+            "Vlo lo 0 0\n"
+            "U1 JKFF hi lo hi hi clk hi lo qjk nqjk uff\n"
+            "U2 TFF hi lo hi clk qtff nqtff uff\n"
+            ".model uff DIG(delay=1n)\n"
+            "Rjk qjk 0 10k\n"
+            "Rtff qtff 0 10k\n"
+            ".tran 0.5n 10n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(c1)")]));
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(c2)")]));
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(d1)")]));
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(d2)")]));
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(d3)")]));
+    }
+
+    /* 3. Clean-room XSPICE d_state, d_ram, bidi_bridge, d_to_real, d_pullup/d_pulldown, d_vcd, table2d. */
+    const fs::path fsm_path = tmp_dir / "w6_state.in";
+    write_file(fsm_path,
+        "0 0s 0s 0 -> 1\n"
+        "        1 -> 1\n"
+        "1 0s 1s 0 -> 0\n"
+        "        1 -> 2\n"
+        "2 1s 0s 0 -> 1\n"
+        "        1 -> 3\n"
+        "3 1s 1s 0 -> 2\n"
+        "        1 -> 0\n");
+    const fs::path vcd_path = tmp_dir / "w6_stim.vcd";
+    write_file(vcd_path,
+        "$timescale 1ns $end\n"
+        "$scope module tb $end\n"
+        "$var wire 1 ! sig $end\n"
+        "$upscope $end\n"
+        "$enddefinitions $end\n"
+        "#0\n0!\n#3\n1!\n");
+    const fs::path tab_path = tmp_dir / "w6_tab2d.table";
+    write_file(tab_path,
+        "2\n2\n"
+        "0 2\n"
+        "0 4\n"
+        "0 2\n"
+        "4 6\n");
+    {
+        const std::string deck_txt =
+            "Wave 6 XSPICE\n"
+            "Vup up 0 1\n"
+            "Vrst rst 0 0\n"
+            "Vclk clk 0 PULSE(0 1 2n 0.1n 0.1n 2n 4n)\n"
+            "Afsm [up] clk rst [s1 s0] fsm1\n"
+            ".model fsm1 d_state(state_file=\"" + fsm_path.string() + "\" reset_state=0)\n"
+            "Avcd [vsig] vcd1\n"
+            ".model vcd1 d_vcd(file=\"" + vcd_path.string() + "\" signals=\"sig\")\n"
+            "Vwe we 0 PULSE(0 1 1n 0.1n 0.1n 2n 10n)\n"
+            "Vcs cs 0 1\n"
+            "Va0 a0 0 0\n"
+            "Vd0 d0 0 1\n"
+            "Aram [d0] [o0] [a0] we [cs] ram1\n"
+            ".model ram1 d_ram(select_value=1 ic=0)\n"
+            "Abidi [an1] [dg1] bmod\n"
+            ".model bmod bidi_bridge(r_out=50)\n"
+            "Vdg dg1 0 1\n"
+            "Ran an1 0 1k\n"
+            "Ad2r dg1 rval d2rm\n"
+            ".model d2rm d_to_real(gain=3.0 offset=0.5)\n"
+            "Rrval rval 0 10k\n"
+            "Apu pu_n pum\n"
+            ".model pum d_pullup(load=1p)\n"
+            "Apd pd_n pdm\n"
+            ".model pdm d_pulldown(load=1p)\n"
+            "Vx x 0 1.0\n"
+            "Vy y 0 2.0\n"
+            "Atab x y %id(t0 0) tabm\n"
+            ".model tabm table2d(offset=0.0 gain=1.0 file=\"" + tab_path.string() + "\")\n"
+            "Rtab t0 0 1\n"
+            ".tran 0.5n 8n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 8.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(rval)")] - 3.5) < 0.05);
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(vsig)")] > 0.8);
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(o0)")] > 0.8);
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(pu_n)")] - 3.3) < 0.1);
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(pd_n)")]) < 0.1);
+        /* At (x=1, y=2) midpoint of [0,2]x[0,4] with corners (0,2,4,6), interpolated i = 3.0 -> v(t0) = -3.0V. */
+        REQUIRE(std::abs(std::abs(tr.samples.back().values[find_sig(plan, "v(t0)")]) - 3.0) < 0.05);
+        /* After 2 rising edges on clk (2n, 6n) with up=1, FSM reaches state 2 (s1=1, s0=0). */
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(s1)")] > 0.8);
+    }
+
+    /* 4. VAMS arrays, task with #delay, absdelta(), .verilog directive, and hierarchical instantiation stub. */
+    const fs::path v6_path = tmp_dir / "w6_ams.vams";
+    write_file(v6_path,
+        "`timescale 1ns/1ps\n"
+        "module w6_ams(vin, vout, ov);\n"
+        "  input vin; electrical vin;\n"
+        "  output vout; wreal vout;\n"
+        "  output ov; reg ov;\n"
+        "  real vk [0:3];\n"
+        "  real y;\n"
+        "  stub_sub u0 (vin, vout);\n"
+        "  task set_slot;\n"
+        "    input integer idx;\n"
+        "    input real val;\n"
+        "    begin\n"
+        "      #2 vk[idx] = val;\n"
+        "    end\n"
+        "  endtask\n"
+        "  assign vout = y;\n"
+        "  initial begin\n"
+        "    y = 0.0; ov = 1'b0;\n"
+        "    set_slot(2, 1.75);\n"
+        "    y = vk[2];\n"
+        "  end\n"
+        "  always @(absdelta(V(vin), 0.2)) begin\n"
+        "    ov = (V(vin) > 1.0) ? 1'b1 : 1'b0;\n"
+        "  end\n"
+        "endmodule\n");
+    {
+        const std::string deck_txt =
+            "Wave 6 VAMS\n"
+            ".verilog \"" + v6_path.string() + "\"\n"
+            "Vin vin 0 PWL(0 0.0 5n 2.0)\n"
+            "X1 vin vout ov w6_ams vdd=1.0\n"
+            "Rv vout 0 10k\n"
+            "Ro ov 0 10k\n"
+            ".tran 0.5n 8n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 8.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(vout)")] - 1.75) < 0.05);
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(ov)")] > 0.8);
+    }
+
+    std::error_code rm_ec;
+    fs::remove_all(tmp_dir, rm_ec);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

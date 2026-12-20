@@ -887,6 +887,26 @@ public static class SchematicCompiler
             {
                 extraAttrs.Append(" data-sevenseg=\"true\"");
             }
+            if (comp.DeviceKindId == "spice.fuse")
+            {
+                bool blown = comp.Parameters.GetValueOrDefault("blown", 0.0) >= 0.5;
+                double iRat = comp.Parameters.GetValueOrDefault("i_rating_amps", 0.05);
+                extraAttrs.Append(FormattableString.Invariant($" data-fuse-blown=\"{(blown ? "true" : "false")}\" data-fuse-rating=\"{iRat:G4}\""));
+            }
+            if (comp.DeviceKindId == "spice.logic_in")
+            {
+                bool hi = comp.Parameters.GetValueOrDefault("state", 0.0) >= 0.5;
+                extraAttrs.Append($" data-logic-state=\"{(hi ? "1" : "0")}\"");
+            }
+            if (comp.DeviceKindId == "spice.logic_probe")
+            {
+                extraAttrs.Append(" data-logic-probe=\"true\"");
+            }
+            if (comp.DeviceKindId == "spice.gate")
+            {
+                int gt = (int)Math.Round(comp.Parameters.GetValueOrDefault("gate_type", 0.0));
+                extraAttrs.Append(FormattableString.Invariant($" data-gate-type=\"{gt}\""));
+            }
             if (comp.DeviceKindId == "spice.pot")
             {
                 double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99);
@@ -1116,6 +1136,10 @@ public static class SchematicCompiler
             "spice.spdt" => [("c", -40, 0), ("a", 40, -20), ("b", 40, 20)],
             "spice.relay" => [("cp", -40, -20), ("cn", -40, 20), ("c", 40, 0), ("no", 40, -20), ("nc", 40, 20)],
             "spice.sevenseg" => [("a", -40, -30), ("b", -40, -20), ("c", -40, -10), ("d", -40, 0), ("e", -40, 10), ("f", -40, 20), ("g", -40, 30), ("com", 40, 0)],
+            "spice.fuse" => [("p", -30, 0), ("n", 30, 0)],
+            "spice.logic_in" => [("out", 30, 0)],
+            "spice.logic_probe" => [("in", -30, 0)],
+            "spice.gate" => [("a", -40, -15), ("b", -40, 15), ("y", 40, 0)],
             _ => [("p", -36, 0), ("n", 36, 0)]
         };
     }
@@ -1163,6 +1187,27 @@ public static class SchematicCompiler
         if (comp.DeviceKindId == "spice.sevenseg")
         {
             return "7-Seg LED";
+        }
+        if (comp.DeviceKindId == "spice.fuse")
+        {
+            bool blown = comp.Parameters.GetValueOrDefault("blown", 0.0) >= 0.5;
+            double ir = comp.Parameters.GetValueOrDefault("i_rating_amps", 0.05);
+            return $"Fuse {FormatEngineering(ir, "A")} · {(blown ? "BLOWN" : "OK")}";
+        }
+        if (comp.DeviceKindId == "spice.logic_in")
+        {
+            bool hi = comp.Parameters.GetValueOrDefault("state", 0.0) >= 0.5;
+            double vh = comp.Parameters.GetValueOrDefault("v_high", 5.0);
+            return hi ? $"Logic 1 ({FormatEngineering(vh, "V")})" : "Logic 0 (0V)";
+        }
+        if (comp.DeviceKindId == "spice.logic_probe")
+        {
+            return "Logic Probe";
+        }
+        if (comp.DeviceKindId == "spice.gate")
+        {
+            int gt = (int)Math.Round(comp.Parameters.GetValueOrDefault("gate_type", 0.0));
+            return gt switch { 1 => "OR", 2 => "NAND", 3 => "NOR", 4 => "XOR", 5 => "XNOR", 6 => "NOT", _ => "AND" };
         }
         if (comp.DeviceKindId == "spice.pot")
         {
@@ -1219,6 +1264,10 @@ public static class SchematicCompiler
             "spice.spdt" => "spdt",
             "spice.relay" => "relay",
             "spice.sevenseg" => "sevenseg",
+            "spice.fuse" => "fuse",
+            "spice.logic_in" => "logic_in",
+            "spice.logic_probe" => "logic_probe",
+            "spice.gate" => "gate",
             "spice.cswitch" => "cswitch",
             "spice.core" => "core",
             "spice.vcvs" => "vcvs",
@@ -1549,6 +1598,48 @@ public static class SchematicCompiler
                 sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"g\" points=\"-7,-1.5 9,-1.5 12,1.5 9,4.5 -7,4.5 -10,1.5\" fill=\"#1e293b\" />");
                 break;
             }
+            case "fuse":
+            {
+                bool blown = comp.Parameters.GetValueOrDefault("blown", 0.0) >= 0.5;
+                sb.AppendLine($"      <line x1=\"-30\" y1=\"0\" x2=\"-16\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"16\" y1=\"0\" x2=\"30\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine("      <rect class=\"spice-fuse-body\" x=\"-16\" y=\"-9\" width=\"32\" height=\"18\" rx=\"3\" fill=\"#0f172a\" stroke=\"#94a3b8\" stroke-width=\"1.6\" />");
+                sb.AppendLine($"      <path class=\"spice-fuse-filament\" d=\"M -14 0 C -8 -9, -2 -9, 0 0 C 2 9, 8 9, 14 0\" fill=\"none\" stroke=\"{(blown ? "#ef4444" : "#fbbf24")}\" stroke-width=\"2\" stroke-dasharray=\"{(blown ? "4 5" : "none")}\" />");
+                sb.AppendLine($"      <text class=\"spice-fuse-badge\" x=\"0\" y=\"-13\" text-anchor=\"middle\" fill=\"{(blown ? "#ef4444" : "#fbbf24")}\" font-family=\"monospace\" font-size=\"7\" font-weight=\"bold\">{(blown ? "BLOWN" : "FUSE")}</text>");
+                break;
+            }
+            case "logic_in":
+            {
+                bool hi = comp.Parameters.GetValueOrDefault("state", 0.0) >= 0.5;
+                string col = hi ? "#22c55e" : "#475569";
+                sb.AppendLine($"      <line x1=\"14\" y1=\"0\" x2=\"30\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <rect class=\"spice-logic-in-box\" x=\"-18\" y=\"-14\" width=\"32\" height=\"28\" rx=\"5\" fill=\"#0f172a\" stroke=\"{col}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <text class=\"spice-logic-in-badge\" x=\"-2\" y=\"5\" text-anchor=\"middle\" fill=\"{(hi ? "#4ade80" : "#94a3b8")}\" font-family=\"monospace\" font-size=\"15\" font-weight=\"bold\">{(hi ? "1" : "0")}</text>");
+                break;
+            }
+            case "logic_probe":
+            {
+                sb.AppendLine($"      <line x1=\"-30\" y1=\"0\" x2=\"-14\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine("      <circle class=\"spice-logic-probe-halo\" cx=\"2\" cy=\"0\" r=\"16\" fill=\"#22c55e\" opacity=\"0\" />");
+                sb.AppendLine("      <circle class=\"spice-logic-probe-led\" cx=\"2\" cy=\"0\" r=\"13\" fill=\"#1e293b\" stroke=\"#64748b\" stroke-width=\"2\" />");
+                sb.AppendLine("      <text class=\"spice-logic-probe-txt\" x=\"2\" y=\"5\" text-anchor=\"middle\" fill=\"#cbd5e1\" font-family=\"monospace\" font-size=\"13\" font-weight=\"bold\">?</text>");
+                break;
+            }
+            case "gate":
+            {
+                int gt = (int)Math.Round(comp.Parameters.GetValueOrDefault("gate_type", 0.0));
+                string gName = gt switch { 1 => "OR", 2 => "NAND", 3 => "NOR", 4 => "XOR", 5 => "XNOR", 6 => "NOT", _ => "AND" };
+                sb.AppendLine($"      <line x1=\"-40\" y1=\"-15\" x2=\"-22\" y2=\"-15\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine($"      <line x1=\"-40\" y1=\"15\" x2=\"-22\" y2=\"15\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine($"      <line x1=\"24\" y1=\"0\" x2=\"40\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine("      <rect class=\"spice-gate-body\" x=\"-22\" y=\"-22\" width=\"46\" height=\"44\" rx=\"6\" fill=\"#0f172a\" stroke=\"#38bdf8\" stroke-width=\"2\" />");
+                if (gt is 2 or 3 or 5 or 6)
+                {
+                    sb.AppendLine("      <circle cx=\"27\" cy=\"0\" r=\"3.2\" fill=\"#0f172a\" stroke=\"#38bdf8\" stroke-width=\"1.6\" />");
+                }
+                sb.AppendLine($"      <text class=\"spice-gate-label\" x=\"1\" y=\"4\" text-anchor=\"middle\" fill=\"#7dd3fc\" font-family=\"monospace\" font-size=\"11\" font-weight=\"bold\">{gName}</text>");
+                break;
+            }
             case "cswitch":
                 sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-12\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
                 sb.AppendLine($"      <line x1=\"12\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
@@ -1636,7 +1727,7 @@ public static class SchematicCompiler
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "duplicate_instance", $"Duplicate component '{comp.InstanceId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
             }
-            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot" or "spice.button" or "spice.spdt" or "spice.relay" or "spice.sevenseg";
+            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot" or "spice.button" or "spice.spdt" or "spice.relay" or "spice.sevenseg" or "spice.fuse" or "spice.logic_in" or "spice.logic_probe" or "spice.gate";
             if (!isInteractiveMacro && !reg.TryGet(comp.DeviceKindId, out _))
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "unknown_device_kind", $"Component '{comp.InstanceId}' uses unknown device kind '{comp.DeviceKindId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
@@ -1725,6 +1816,22 @@ public static class SchematicCompiler
             else if (comp.DeviceKindId == "spice.sevenseg")
             {
                 expectedPinNames = ["a", "b", "c", "d", "e", "f", "g", "com"];
+            }
+            else if (comp.DeviceKindId == "spice.fuse")
+            {
+                expectedPinNames = ["p", "n"];
+            }
+            else if (comp.DeviceKindId == "spice.logic_in")
+            {
+                expectedPinNames = ["out"];
+            }
+            else if (comp.DeviceKindId == "spice.logic_probe")
+            {
+                expectedPinNames = ["in"];
+            }
+            else if (comp.DeviceKindId == "spice.gate")
+            {
+                expectedPinNames = ["a", "b", "y"];
             }
             else
             {
@@ -2026,6 +2133,88 @@ public static class SchematicCompiler
                         Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["is_amps"] = isA, ["n_emission"] = nEm },
                         ModelName: ledModel));
                 }
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.fuse")
+            {
+                bool blown = comp.Parameters.GetValueOrDefault("blown", 0.0) >= 0.5;
+                double rCold = Math.Max(1e-3, comp.Parameters.GetValueOrDefault("r_cold_ohms", 0.2));
+                string netP = conns.GetValueOrDefault("p", "0");
+                string netN = conns.GetValueOrDefault("n", "0");
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"R__fuse_{resolvedId}",
+                    KindId: "spice.resistor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netP, ["n"] = netN },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = blown ? 1e9 : rCold }));
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.logic_in")
+            {
+                bool stateHi = comp.Parameters.GetValueOrDefault("state", 0.0) >= 0.5;
+                double vHigh = Math.Max(0.1, comp.Parameters.GetValueOrDefault("v_high", 5.0));
+                string netOut = conns.GetValueOrDefault("out", "0");
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"V__lin_{resolvedId}",
+                    KindId: "spice.vsrc",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netOut, ["n"] = "0" },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["dc_volts"] = stateHi ? vHigh : 0.0 }));
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.logic_probe")
+            {
+                double rIn = Math.Max(1e3, comp.Parameters.GetValueOrDefault("r_in_ohms", 10e6));
+                string netIn = conns.GetValueOrDefault("in", "0");
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"R__lprb_{resolvedId}",
+                    KindId: "spice.resistor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netIn, ["n"] = "0" },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = rIn }));
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.gate")
+            {
+                int gType = (int)Math.Round(comp.Parameters.GetValueOrDefault("gate_type", 0.0));
+                double vdd = Math.Max(0.5, comp.Parameters.GetValueOrDefault("vdd", 5.0));
+                double vTh = comp.Parameters.GetValueOrDefault("v_th", 0.5 * vdd);
+                string netA = conns.GetValueOrDefault("a", "0");
+                string netB = conns.GetValueOrDefault("b", "0");
+                string netY = conns.GetValueOrDefault("y", "0");
+                static string VRef(string n) => string.Equals(n, "0", StringComparison.Ordinal) ? "0" : $"v({n})";
+                string sa = FormattableString.Invariant($"(0.5*(1+tanh(20*({VRef(netA)}-{vTh:G9}))))");
+                string sb = FormattableString.Invariant($"(0.5*(1+tanh(20*({VRef(netB)}-{vTh:G9}))))");
+                string logicExpr = gType switch
+                {
+                    1 => $"({sa}+{sb}-{sa}*{sb})",
+                    2 => $"(1-{sa}*{sb})",
+                    3 => $"(1-({sa}+{sb}-{sa}*{sb}))",
+                    4 => $"({sa}+{sb}-2*{sa}*{sb})",
+                    5 => $"(1-({sa}+{sb}-2*{sa}*{sb}))",
+                    6 => $"(1-{sa})",
+                    _ => $"({sa}*{sb})"
+                };
+                string fullExpr = FormattableString.Invariant($"{vdd:G9}*{logicExpr}");
+                if (!string.Equals(netA, "0", StringComparison.Ordinal))
+                {
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"R__gate_a_{resolvedId}",
+                        KindId: "spice.resistor",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netA, ["n"] = "0" },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = 1e7 }));
+                }
+                if (!string.Equals(netB, "0", StringComparison.Ordinal))
+                {
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"R__gate_b_{resolvedId}",
+                        KindId: "spice.resistor",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netB, ["n"] = "0" },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = 1e7 }));
+                }
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"B__gate_{resolvedId}",
+                    KindId: "spice.behavioral",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netY, ["n"] = "0" },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["mode"] = 0.0 },
+                    BehavioralExpression: fullExpr));
                 continue;
             }
 

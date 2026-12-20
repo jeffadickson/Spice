@@ -701,6 +701,13 @@ enum class XspiceAnalogKind : std::uint8_t {
     DDlatch,
     FileSource,
     DSource,
+    DState,
+    DRam,
+    BidiBridge,
+    DToReal,
+    DVcd,
+    Table2d,
+    Table3d,
 };
 
 struct XspiceAnalogSpec {
@@ -715,8 +722,13 @@ struct XspiceAnalogSpec {
     std::unordered_map<std::string, std::vector<double>> arr_params;
     /* Pre-loaded complex frequency-response table (freq_hz, re, im) for XFER (inline or Touchstone .s1p). */
     std::vector<std::array<double, 3>> xfer_points;
-    /* Pre-loaded time/value rows for FILESOURCE and D_SOURCE ([time_s, ch0, ch1, ...]). */
+    /* Pre-loaded time/value rows for FILESOURCE, D_SOURCE, and D_VCD ([time_s, ch0, ch1, ...]). */
     std::vector<std::vector<double>> table_rows;
+    /* Pre-loaded non-empty state-transition table lines for D_STATE. */
+    std::vector<std::string> state_lines;
+    /* Pre-loaded axes and row-major sample values for TABLE2D / TABLE3D. */
+    std::vector<std::vector<double>> grid_axes;
+    std::vector<double> grid_values;
 };
 
 struct VamsInstanceSpec {

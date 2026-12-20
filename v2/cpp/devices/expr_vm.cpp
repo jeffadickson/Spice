@@ -370,6 +370,94 @@ private:
         return Diagnostic::success();
     }
 
+    Diagnostic parse_const_factor(double& out_val, std::size_t depth) {
+        if (depth > kMaxExprDepth) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "constant expression nesting too deep");
+        }
+        skip_ws();
+        if (peek() == '+') {
+            ++pos_;
+            return parse_const_factor(out_val, depth + 1u);
+        }
+        if (peek() == '-') {
+            ++pos_;
+            double inner = 0.0;
+            if (auto d = parse_const_factor(inner, depth + 1u); !d.ok()) return d;
+            out_val = -inner;
+            return Diagnostic::success();
+        }
+        if (peek() == '(') {
+            ++pos_;
+            if (auto d = parse_const_add(out_val, depth + 1u); !d.ok()) return d;
+            skip_ws();
+            if (peek() != ')') {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing ')' in constant expression");
+            }
+            ++pos_;
+            return Diagnostic::success();
+        }
+        return parse_const_number(out_val);
+    }
+
+    Diagnostic parse_const_mul(double& out_val, std::size_t depth) {
+        if (auto d = parse_const_factor(out_val, depth); !d.ok()) return d;
+        while (true) {
+            skip_ws();
+            const char op = peek();
+            if (op != '*' && op != '/') break;
+            ++pos_;
+            double rhs = 0.0;
+            if (auto d = parse_const_factor(rhs, depth + 1u); !d.ok()) return d;
+            if (op == '*') {
+                out_val *= rhs;
+            } else {
+                if (rhs == 0.0) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "division by zero in constant expression");
+                }
+                out_val /= rhs;
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic parse_const_add(double& out_val, std::size_t depth) {
+        if (auto d = parse_const_mul(out_val, depth); !d.ok()) return d;
+        while (true) {
+            skip_ws();
+            const char op = peek();
+            if (op != '+' && op != '-') break;
+            ++pos_;
+            double rhs = 0.0;
+            if (auto d = parse_const_mul(rhs, depth + 1u); !d.ok()) return d;
+            out_val = (op == '+') ? (out_val + rhs) : (out_val - rhs);
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic parse_const_expr(double& out_val) {
+        if (auto d = parse_const_add(out_val, 0u); !d.ok()) return d;
+        if (!std::isfinite(out_val)) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "non-finite constant expression");
+        }
+        return Diagnostic::success();
+    }
+
+    bool paren_is_pair_at_pos() const {
+        if (peek() != '(') return false;
+        int depth = 0;
+        for (std::size_t i = pos_; i < src_.size(); ++i) {
+            const char c = src_[i];
+            if (c == '(') ++depth;
+            else if (c == ')') {
+                --depth;
+                if (depth == 0) return false;
+            } else if (c == ',' && depth == 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     Diagnostic parse_primary(std::size_t depth) {
         skip_ws();
         if (eof()) {
@@ -416,16 +504,16 @@ private:
                 break;
             }
             bool paired = false;
-            if (peek() == '(') {
+            if (paren_is_pair_at_pos()) {
                 paired = true;
                 ++pos_;
             }
             double xk = 0.0;
-            if (auto d = parse_const_number(xk); !d.ok()) return d;
+            if (auto d = parse_const_expr(xk); !d.ok()) return d;
             skip_ws();
             if (peek() == ',') ++pos_;
             double yk = 0.0;
-            if (auto d = parse_const_number(yk); !d.ok()) return d;
+            if (auto d = parse_const_expr(yk); !d.ok()) return d;
             skip_ws();
             if (paired) {
                 if (peek() != ')') {

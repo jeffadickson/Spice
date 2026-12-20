@@ -6,12 +6,14 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <memory>
 #include <numbers>
 #include <optional>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -3103,6 +3105,618 @@ private:
     std::vector<std::optional<SlotId>> s_out_br_, s_br_out_, s_br_dummy_;
 };
 
+/* 32. DState (d_state: [in...] clk reset [out...]; clean-room FSM from state_file) */
+class DStateDevice final : public Device {
+public:
+    struct Transition {
+        std::vector<std::int8_t> in_mask; /* -1 wildcard, 0 low, 1 high */
+        int next_state{0};
+    };
+    struct StateDef {
+        std::vector<double> outputs;
+        std::vector<Transition> trans;
+    };
+
+    DStateDevice(std::span<const std::optional<UnknownId>> p,
+                 std::span<const UnknownId> brs,
+                 const XspiceAnalogSpec& spec,
+                 CoordList& coords)
+        : brs_(brs.begin(), brs.end()),
+          reset_state_(static_cast<int>(std::llround(get_num(spec, "reset_state", 0.0)))),
+          accepted_state_(reset_state_),
+          trial_state_(reset_state_) {
+        auto group_start = [&](std::size_t g) noexcept -> std::size_t {
+            std::size_t off = 0u;
+            for (std::size_t i = 0u; i < g && i < spec.port_group_sizes.size(); ++i) off += spec.port_group_sizes[i];
+            return off;
+        };
+        if (!spec.port_group_sizes.empty()) {
+            const std::size_t nin = spec.port_group_sizes[0];
+            for (std::size_t i = 0u; i < nin && i < p.size(); ++i) ins_.push_back(p[i]);
+        }
+        if (spec.port_group_sizes.size() > 1u && spec.port_group_sizes[1] > 0u) {
+            const std::size_t off = group_start(1u);
+            if (off < p.size() && (off >= spec.port_is_null.size() || !spec.port_is_null[off])) clk_ = p[off];
+        }
+        if (spec.port_group_sizes.size() > 2u && spec.port_group_sizes[2] > 0u) {
+            const std::size_t off = group_start(2u);
+            if (off < p.size() && (off >= spec.port_is_null.size() || !spec.port_is_null[off])) reset_ = p[off];
+        }
+        if (spec.port_group_sizes.size() > 3u) {
+            const std::size_t off = group_start(3u);
+            const std::size_t nout = spec.port_group_sizes[3];
+            for (std::size_t i = 0u; i < nout && off + i < p.size(); ++i) {
+                outs_.push_back(p[off + i]);
+                const bool is_null = (off + i < spec.port_is_null.size() && spec.port_is_null[off + i]) || !p[off + i].has_value();
+                out_null_.push_back(is_null);
+            }
+        }
+        parse_state_table(spec.state_lines);
+        accepted_in_.assign(ins_.size(), 0.0);
+        trial_in_.assign(ins_.size(), 0.0);
+        for (const auto& u : ins_) add_coord(coords, u, u);
+        add_coord(coords, clk_, clk_);
+        add_coord(coords, reset_, reset_);
+        for (std::size_t k = 0u; k < outs_.size() && k < brs_.size(); ++k) {
+            if (!out_null_[k]) {
+                add_coord(coords, outs_[k], brs_[k]);
+                add_coord(coords, brs_[k], outs_[k]);
+            }
+            add_coord(coords, brs_[k], brs_[k]);
+        }
+        desc_.kind_id = "xspice.d_state";
+        desc_.display_name = "XSPICE Digital State Machine";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = true;
+        s_in_diag_.resize(ins_.size());
+        for (std::size_t i = 0u; i < ins_.size(); ++i) ok = ok && bind_opt(pat, ins_[i], ins_[i], s_in_diag_[i]);
+        ok = ok && bind_opt(pat, clk_, clk_, s_clk_diag_) && bind_opt(pat, reset_, reset_, s_rst_diag_);
+        const std::size_t n = std::min(outs_.size(), brs_.size());
+        s_out_br_.resize(n);
+        s_br_out_.resize(n);
+        s_br_diag_.resize(n);
+        for (std::size_t k = 0u; k < n; ++k) {
+            if (!out_null_[k]) {
+                ok = ok && bind_opt(pat, outs_[k], brs_[k], s_out_br_[k]) &&
+                     bind_opt(pat, brs_[k], outs_[k], s_br_out_[k]);
+            }
+            ok = ok && bind_opt(pat, brs_[k], brs_[k], s_br_diag_[k]);
+        }
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing d_state slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        constexpr double kGin = 1.0e-12;
+        constexpr double kRout = 1.0e-3;
+        for (std::size_t i = 0u; i < ins_.size(); ++i) {
+            const double vi = node_v(ctx.x, ins_[i]);
+            trial_in_[i] = vi;
+            if (!stamp_f(t, ins_[i], kGin * vi) || !stamp_df(t, s_in_diag_[i], kGin)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_state input stamp failed");
+            }
+        }
+        const double v_clk = node_v(ctx.x, clk_);
+        const double v_rst = node_v(ctx.x, reset_);
+        if (!stamp_f(t, clk_, kGin * v_clk) || !stamp_df(t, s_clk_diag_, kGin) ||
+            !stamp_f(t, reset_, kGin * v_rst) || !stamp_df(t, s_rst_diag_, kGin)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "d_state ctrl stamp failed");
+        }
+
+        int st = accepted_state_;
+        if (reset_.has_value() && v_rst > 0.5) {
+            st = reset_state_;
+        } else if (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op &&
+                   clk_initialized_ && v_clk > 0.5 && accepted_clk_ <= 0.5) {
+            if (auto it = states_.find(accepted_state_); it != states_.end()) {
+                for (const auto& tr : it->second.trans) {
+                    bool match = true;
+                    for (std::size_t i = 0u; i < tr.in_mask.size() && i < accepted_in_.size(); ++i) {
+                        if (tr.in_mask[i] < 0) continue;
+                        const int bit = (accepted_in_[i] > 0.5) ? 1 : 0;
+                        if (bit != tr.in_mask[i]) { match = false; break; }
+                    }
+                    if (match) { st = tr.next_state; break; }
+                }
+            }
+        }
+        trial_state_ = st;
+        trial_clk_ = v_clk;
+        trial_clk_init_ = true;
+
+        const auto sit = states_.find(st);
+        const std::size_t n = std::min(outs_.size(), brs_.size());
+        for (std::size_t k = 0u; k < n; ++k) {
+            const double ibr = ctx.x[brs_[k].value];
+            if (out_null_[k]) {
+                if (!t.add_f(brs_[k], ibr) || !stamp_df(t, s_br_diag_[k], 1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "d_state dummy stamp failed");
+                }
+                continue;
+            }
+            const double q = (sit != states_.end() && k < sit->second.outputs.size()) ? sit->second.outputs[k] : 0.0;
+            const double vo = node_v(ctx.x, outs_[k]);
+            if (!stamp_f(t, outs_[k], ibr) || !stamp_df(t, s_out_br_[k], 1.0) ||
+                !t.add_f(brs_[k], vo - q - kRout * ibr) || !stamp_df(t, s_br_out_[k], 1.0) ||
+                !stamp_df(t, s_br_diag_[k], -kRout)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_state out stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        accepted_state_ = trial_state_;
+        accepted_clk_ = trial_clk_;
+        accepted_in_ = trial_in_;
+        clk_initialized_ = trial_clk_init_;
+    }
+    void rollback_trial() noexcept override {
+        trial_state_ = accepted_state_;
+        trial_clk_ = accepted_clk_;
+        trial_in_ = accepted_in_;
+        trial_clk_init_ = clk_initialized_;
+    }
+    void reset_history() noexcept override {
+        accepted_state_ = reset_state_;
+        trial_state_ = reset_state_;
+        accepted_clk_ = 0.0;
+        trial_clk_ = 0.0;
+        std::fill(accepted_in_.begin(), accepted_in_.end(), 0.0);
+        std::fill(trial_in_.begin(), trial_in_.end(), 0.0);
+        clk_initialized_ = false;
+        trial_clk_init_ = false;
+    }
+private:
+    static std::vector<std::string> split_ws(const std::string& line) {
+        std::vector<std::string> toks;
+        std::size_t i = 0u;
+        while (i < line.size()) {
+            while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '\r')) ++i;
+            if (i >= line.size()) break;
+            if (line[i] == '-' && i + 1u < line.size() && line[i + 1u] == '>') {
+                toks.emplace_back("->");
+                i += 2u;
+                continue;
+            }
+            const std::size_t s = i;
+            while (i < line.size() && line[i] != ' ' && line[i] != '\t' && line[i] != '\r') {
+                if (line[i] == '-' && i + 1u < line.size() && line[i + 1u] == '>') break;
+                ++i;
+            }
+            toks.push_back(line.substr(s, i - s));
+        }
+        return toks;
+    }
+    void parse_state_table(const std::vector<std::string>& lines) {
+        const std::size_t nin = ins_.size();
+        const std::size_t nout = outs_.size();
+        int cur_state = reset_state_;
+        for (const auto& ln : lines) {
+            const auto toks = split_ws(ln);
+            if (toks.empty()) continue;
+            std::size_t arrow = toks.size();
+            for (std::size_t i = 0u; i < toks.size(); ++i) {
+                if (toks[i] == "->") { arrow = i; break; }
+            }
+            if (arrow + 1u >= toks.size()) continue;
+            const int next_st = std::atoi(toks[arrow + 1u].c_str());
+            std::size_t in_start = 0u;
+            if (arrow >= 1u + nout + nin) {
+                cur_state = std::atoi(toks[0].c_str());
+                auto& sd = states_[cur_state];
+                if (sd.outputs.size() < nout) sd.outputs.resize(nout, 0.0);
+                for (std::size_t k = 0u; k < nout; ++k) {
+                    const char ch = toks[1u + k].empty() ? '0' : toks[1u + k][0];
+                    sd.outputs[k] = (ch == '1') ? 1.0 : ((ch == '0') ? 0.0 : 0.5);
+                }
+                in_start = 1u + nout;
+            } else if (arrow >= nin) {
+                in_start = arrow - nin;
+            } else {
+                continue;
+            }
+            Transition tr{};
+            tr.next_state = next_st;
+            tr.in_mask.reserve(nin);
+            for (std::size_t i = 0u; i < nin; ++i) {
+                const char ch = (in_start + i < arrow && !toks[in_start + i].empty()) ? toks[in_start + i][0] : 'x';
+                if (ch == '1') tr.in_mask.push_back(1);
+                else if (ch == '0') tr.in_mask.push_back(0);
+                else tr.in_mask.push_back(-1);
+            }
+            states_[cur_state].trans.push_back(std::move(tr));
+        }
+    }
+
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> ins_, outs_;
+    std::vector<bool> out_null_;
+    std::optional<UnknownId> clk_, reset_;
+    std::vector<UnknownId> brs_;
+    std::unordered_map<int, StateDef> states_;
+    int reset_state_{0}, accepted_state_{0}, trial_state_{0};
+    double accepted_clk_{0.0}, trial_clk_{0.0};
+    std::vector<double> accepted_in_, trial_in_;
+    bool clk_initialized_{false}, trial_clk_init_{false};
+    std::vector<std::optional<SlotId>> s_in_diag_, s_out_br_, s_br_out_, s_br_diag_;
+    std::optional<SlotId> s_clk_diag_, s_rst_diag_;
+};
+
+/* 33. DRam (d_ram: [din...] [dout...] [addr...] we [cs...]; clean-room SRAM with transactional rollback) */
+class DRamDevice final : public Device {
+public:
+    DRamDevice(std::span<const std::optional<UnknownId>> p,
+               std::span<const UnknownId> brs,
+               const XspiceAnalogSpec& spec,
+               CoordList& coords)
+        : brs_(brs.begin(), brs.end()),
+          select_value_(static_cast<std::size_t>(std::max<long long>(0LL, std::llround(get_num(spec, "select_value", 1.0))))),
+          ic_val_([] (double ic) noexcept -> double {
+              const long long iv = std::llround(ic);
+              if (iv == 0LL) return 0.0;
+              if (iv == 1LL) return 1.0;
+              return 0.5;
+          }(get_num(spec, "ic", 2.0))) {
+        auto group_start = [&](std::size_t g) noexcept -> std::size_t {
+            std::size_t off = 0u;
+            for (std::size_t i = 0u; i < g && i < spec.port_group_sizes.size(); ++i) off += spec.port_group_sizes[i];
+            return off;
+        };
+        if (!spec.port_group_sizes.empty()) {
+            const std::size_t w = spec.port_group_sizes[0];
+            for (std::size_t i = 0u; i < w && i < p.size(); ++i) din_.push_back(p[i]);
+        }
+        if (spec.port_group_sizes.size() > 1u) {
+            const std::size_t off = group_start(1u);
+            const std::size_t w = spec.port_group_sizes[1];
+            for (std::size_t i = 0u; i < w && off + i < p.size(); ++i) {
+                dout_.push_back(p[off + i]);
+                const bool is_null = (off + i < spec.port_is_null.size() && spec.port_is_null[off + i]) || !p[off + i].has_value();
+                out_null_.push_back(is_null);
+            }
+        }
+        if (spec.port_group_sizes.size() > 2u) {
+            const std::size_t off = group_start(2u);
+            const std::size_t a = spec.port_group_sizes[2];
+            for (std::size_t i = 0u; i < a && off + i < p.size(); ++i) addr_.push_back(p[off + i]);
+        }
+        if (spec.port_group_sizes.size() > 3u && spec.port_group_sizes[3] > 0u) {
+            const std::size_t off = group_start(3u);
+            if (off < p.size() && (off >= spec.port_is_null.size() || !spec.port_is_null[off])) we_ = p[off];
+        }
+        if (spec.port_group_sizes.size() > 4u) {
+            const std::size_t off = group_start(4u);
+            const std::size_t c = spec.port_group_sizes[4];
+            for (std::size_t i = 0u; i < c && off + i < p.size(); ++i) cs_.push_back(p[off + i]);
+        }
+        word_bits_ = std::max<std::size_t>(1u, dout_.size());
+        const std::size_t n_words = std::size_t{1} << std::min<std::size_t>(addr_.size(), 14u);
+        mem_.assign(n_words * word_bits_, ic_val_);
+        trial_word_.assign(word_bits_, ic_val_);
+
+        for (const auto& u : din_) add_coord(coords, u, u);
+        for (const auto& u : addr_) add_coord(coords, u, u);
+        for (const auto& u : cs_) add_coord(coords, u, u);
+        add_coord(coords, we_, we_);
+        for (std::size_t k = 0u; k < dout_.size() && k < brs_.size(); ++k) {
+            if (!out_null_[k]) {
+                add_coord(coords, dout_[k], brs_[k]);
+                add_coord(coords, brs_[k], dout_[k]);
+            }
+            add_coord(coords, brs_[k], brs_[k]);
+        }
+        desc_.kind_id = "xspice.d_ram";
+        desc_.display_name = "XSPICE Digital RAM";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = true;
+        s_din_diag_.resize(din_.size());
+        for (std::size_t i = 0u; i < din_.size(); ++i) ok = ok && bind_opt(pat, din_[i], din_[i], s_din_diag_[i]);
+        s_addr_diag_.resize(addr_.size());
+        for (std::size_t i = 0u; i < addr_.size(); ++i) ok = ok && bind_opt(pat, addr_[i], addr_[i], s_addr_diag_[i]);
+        s_cs_diag_.resize(cs_.size());
+        for (std::size_t i = 0u; i < cs_.size(); ++i) ok = ok && bind_opt(pat, cs_[i], cs_[i], s_cs_diag_[i]);
+        ok = ok && bind_opt(pat, we_, we_, s_we_diag_);
+        const std::size_t n = std::min(dout_.size(), brs_.size());
+        s_out_br_.resize(n);
+        s_br_out_.resize(n);
+        s_br_diag_.resize(n);
+        for (std::size_t k = 0u; k < n; ++k) {
+            if (!out_null_[k]) {
+                ok = ok && bind_opt(pat, dout_[k], brs_[k], s_out_br_[k]) &&
+                     bind_opt(pat, brs_[k], dout_[k], s_br_out_[k]);
+            }
+            ok = ok && bind_opt(pat, brs_[k], brs_[k], s_br_diag_[k]);
+        }
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing d_ram slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        constexpr double kGin = 1.0e-12;
+        constexpr double kRout = 1.0e-3;
+        std::size_t a_idx = 0u;
+        for (std::size_t i = 0u; i < addr_.size(); ++i) {
+            const double va = node_v(ctx.x, addr_[i]);
+            if (i < 14u && va > 0.5) a_idx |= (std::size_t{1} << i);
+            if (!stamp_f(t, addr_[i], kGin * va) || !stamp_df(t, s_addr_diag_[i], kGin)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_ram addr stamp failed");
+            }
+        }
+        const std::size_t n_words = mem_.size() / word_bits_;
+        if (n_words > 0u) a_idx %= n_words;
+        std::size_t cs_val = cs_.empty() ? select_value_ : 0u;
+        for (std::size_t i = 0u; i < cs_.size(); ++i) {
+            const double vc = node_v(ctx.x, cs_[i]);
+            if (i < 16u && vc > 0.5) cs_val |= (std::size_t{1} << i);
+            if (!stamp_f(t, cs_[i], kGin * vc) || !stamp_df(t, s_cs_diag_[i], kGin)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_ram cs stamp failed");
+            }
+        }
+        const double v_we = node_v(ctx.x, we_);
+        if (!stamp_f(t, we_, kGin * v_we) || !stamp_df(t, s_we_diag_, kGin)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "d_ram we stamp failed");
+        }
+        const bool selected = (cs_val == select_value_);
+        const bool write_en = selected && we_.has_value() && v_we > 0.5;
+        trial_dirty_ = false;
+        trial_addr_ = a_idx;
+        for (std::size_t i = 0u; i < din_.size(); ++i) {
+            const double vd = node_v(ctx.x, din_[i]);
+            if (!stamp_f(t, din_[i], kGin * vd) || !stamp_df(t, s_din_diag_[i], kGin)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_ram din stamp failed");
+            }
+            if (i < word_bits_) {
+                trial_word_[i] = (vd > 0.5) ? 1.0 : 0.0;
+            }
+        }
+        if (write_en && ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op) {
+            trial_dirty_ = true;
+        }
+        const std::size_t n = std::min(dout_.size(), brs_.size());
+        for (std::size_t k = 0u; k < n; ++k) {
+            const double ibr = ctx.x[brs_[k].value];
+            if (out_null_[k]) {
+                if (!t.add_f(brs_[k], ibr) || !stamp_df(t, s_br_diag_[k], 1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "d_ram dummy stamp failed");
+                }
+                continue;
+            }
+            double q = 0.5;
+            if (selected) {
+                q = trial_dirty_ ? trial_word_[k] : mem_[a_idx * word_bits_ + k];
+            }
+            const double vo = node_v(ctx.x, dout_[k]);
+            if (!stamp_f(t, dout_[k], ibr) || !stamp_df(t, s_out_br_[k], 1.0) ||
+                !t.add_f(brs_[k], vo - q - kRout * ibr) || !stamp_df(t, s_br_out_[k], 1.0) ||
+                !stamp_df(t, s_br_diag_[k], -kRout)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_ram out stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        if (!trial_dirty_) return;
+        const std::size_t base = trial_addr_ * word_bits_;
+        for (std::size_t k = 0u; k < word_bits_ && base + k < mem_.size(); ++k) {
+            mem_[base + k] = trial_word_[k];
+        }
+        trial_dirty_ = false;
+    }
+    void rollback_trial() noexcept override { trial_dirty_ = false; }
+    void reset_history() noexcept override {
+        std::fill(mem_.begin(), mem_.end(), ic_val_);
+        trial_dirty_ = false;
+    }
+private:
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> din_, dout_, addr_, cs_;
+    std::vector<bool> out_null_;
+    std::optional<UnknownId> we_;
+    std::vector<UnknownId> brs_;
+    std::size_t select_value_{1u}, word_bits_{1u}, trial_addr_{0u};
+    double ic_val_{0.5};
+    std::vector<double> mem_, trial_word_;
+    bool trial_dirty_{false};
+    std::vector<std::optional<SlotId>> s_din_diag_, s_addr_diag_, s_cs_diag_, s_out_br_, s_br_out_, s_br_diag_;
+    std::optional<SlotId> s_we_diag_;
+};
+
+/* 34. TableNd (table2d / table3d: bilinear/trilinear interpolation with analytical derivatives) */
+class TableNdDevice final : public Device {
+public:
+    TableNdDevice(std::span<const std::optional<UnknownId>> p,
+                  std::span<const UnknownId> brs,
+                  const XspiceAnalogSpec& spec,
+                  CoordList& coords)
+        : ndims_(spec.kind == XspiceAnalogKind::Table3d ? 3u : 2u),
+          out_is_current_(get_bool(spec, "__out_is_current", false)),
+          offset_(get_num(spec, "offset", 0.0)),
+          gain_(get_num(spec, "gain", 1.0)),
+          axes_(spec.grid_axes),
+          vals_(spec.grid_values) {
+        std::size_t off = 0u;
+        for (std::size_t d = 0u; d < ndims_; ++d) {
+            const std::size_t gsz = (d < spec.port_group_sizes.size()) ? spec.port_group_sizes[d] : 1u;
+            in_p_[d] = (off < p.size()) ? p[off] : std::nullopt;
+            in_n_[d] = (gsz >= 2u && off + 1u < p.size()) ? p[off + 1u] : std::nullopt;
+            off += gsz;
+        }
+        const std::size_t ogsz = (ndims_ < spec.port_group_sizes.size()) ? spec.port_group_sizes[ndims_] : 1u;
+        out_p_ = (off < p.size()) ? p[off] : std::nullopt;
+        out_n_ = (ogsz >= 2u && off + 1u < p.size()) ? p[off + 1u] : std::nullopt;
+        if (!out_is_current_ && !brs.empty()) br_ = brs[0];
+
+        for (std::size_t d = 0u; d < ndims_; ++d) {
+            add_coord(coords, in_p_[d], in_p_[d]);
+            add_coord(coords, in_n_[d], in_n_[d]);
+        }
+        if (out_is_current_) {
+            add_coord(coords, out_p_, out_p_);
+            add_coord(coords, out_n_, out_n_);
+            for (std::size_t d = 0u; d < ndims_; ++d) {
+                add_coord(coords, out_p_, in_p_[d]);
+                add_coord(coords, out_p_, in_n_[d]);
+                add_coord(coords, out_n_, in_p_[d]);
+                add_coord(coords, out_n_, in_n_[d]);
+            }
+        } else if (br_.has_value()) {
+            add_coord(coords, out_p_, *br_);
+            add_coord(coords, out_n_, *br_);
+            add_coord(coords, *br_, out_p_);
+            add_coord(coords, *br_, out_n_);
+            for (std::size_t d = 0u; d < ndims_; ++d) {
+                add_coord(coords, *br_, in_p_[d]);
+                add_coord(coords, *br_, in_n_[d]);
+            }
+        }
+        desc_.kind_id = (ndims_ == 3u) ? "xspice.table3d" : "xspice.table2d";
+        desc_.display_name = (ndims_ == 3u) ? "XSPICE 3D Table" : "XSPICE 2D Table";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = true;
+        for (std::size_t d = 0u; d < ndims_; ++d) {
+            ok = ok && bind_opt(pat, in_p_[d], in_p_[d], s_inp_diag_[d]) &&
+                 bind_opt(pat, in_n_[d], in_n_[d], s_inn_diag_[d]);
+        }
+        if (out_is_current_) {
+            ok = ok && bind_opt(pat, out_p_, out_p_, s_op_diag_) && bind_opt(pat, out_n_, out_n_, s_on_diag_);
+            for (std::size_t d = 0u; d < ndims_; ++d) {
+                ok = ok && bind_opt(pat, out_p_, in_p_[d], s_op_ip_[d]) &&
+                     bind_opt(pat, out_p_, in_n_[d], s_op_in_[d]) &&
+                     bind_opt(pat, out_n_, in_p_[d], s_on_ip_[d]) &&
+                     bind_opt(pat, out_n_, in_n_[d], s_on_in_[d]);
+            }
+        } else if (br_.has_value()) {
+            ok = ok && bind_opt(pat, out_p_, *br_, s_op_br_) && bind_opt(pat, out_n_, *br_, s_on_br_) &&
+                 bind_opt(pat, *br_, out_p_, s_br_op_) && bind_opt(pat, *br_, out_n_, s_br_on_);
+            for (std::size_t d = 0u; d < ndims_; ++d) {
+                ok = ok && bind_opt(pat, *br_, in_p_[d], s_br_ip_[d]) &&
+                     bind_opt(pat, *br_, in_n_[d], s_br_in_[d]);
+            }
+        }
+        return ok ? Diagnostic::success() : Diagnostic::error(StatusCode::InvalidArgument, "missing table slot");
+    }
+    void eval_table(const std::array<double, 3>& x, double& out_y, std::array<double, 3>& grad) const noexcept {
+        out_y = 0.0;
+        grad = {0.0, 0.0, 0.0};
+        if (axes_.size() < ndims_ || vals_.empty()) return;
+        const std::size_t nx = axes_[0].size();
+        const std::size_t ny = axes_[1].size();
+        const std::size_t nz = (ndims_ == 3u) ? axes_[2].size() : 1u;
+        if (nx == 0u || ny == 0u || nz == 0u || vals_.size() < nx * ny * nz) return;
+
+        auto locate = [](const std::vector<double>& ax, double xv, std::size_t& i0, std::size_t& i1, double& t, double& dt_dx) noexcept {
+            const std::size_t n = ax.size();
+            if (n <= 1u || xv <= ax.front()) { i0 = i1 = 0u; t = 0.0; dt_dx = 0.0; return; }
+            if (xv >= ax.back()) { i0 = i1 = n - 1u; t = 0.0; dt_dx = 0.0; return; }
+            auto it = std::upper_bound(ax.begin(), ax.end(), xv);
+            i1 = static_cast<std::size_t>(std::distance(ax.begin(), it));
+            i0 = (i1 > 0u) ? (i1 - 1u) : 0u;
+            const double span = ax[i1] - ax[i0];
+            if (std::abs(span) <= 1.0e-30) { t = 0.0; dt_dx = 0.0; return; }
+            t = (xv - ax[i0]) / span;
+            dt_dx = 1.0 / span;
+        };
+        auto cell = [&](std::size_t ix, std::size_t iy, std::size_t iz) noexcept -> double {
+            return vals_[(iz * ny + iy) * nx + ix];
+        };
+
+        std::size_t x0 = 0u, x1 = 0u, y0 = 0u, y1 = 0u, z0 = 0u, z1 = 0u;
+        double tx = 0.0, dtx = 0.0, ty = 0.0, dty = 0.0, tz = 0.0, dtz = 0.0;
+        locate(axes_[0], x[0], x0, x1, tx, dtx);
+        locate(axes_[1], x[1], y0, y1, ty, dty);
+        if (ndims_ == 3u) locate(axes_[2], x[2], z0, z1, tz, dtz);
+
+        const double c000 = cell(x0, y0, z0), c100 = cell(x1, y0, z0);
+        const double c010 = cell(x0, y1, z0), c110 = cell(x1, y1, z0);
+        const double c00 = c000 + tx * (c100 - c000);
+        const double c10 = c010 + tx * (c110 - c010);
+        const double v0 = c00 + ty * (c10 - c00);
+        const double dv0_dx = ((c100 - c000) + ty * ((c110 - c010) - (c100 - c000))) * dtx;
+        const double dv0_dy = (c10 - c00) * dty;
+        if (ndims_ == 2u) {
+            out_y = v0;
+            grad[0] = dv0_dx;
+            grad[1] = dv0_dy;
+            return;
+        }
+        const double c001 = cell(x0, y0, z1), c101 = cell(x1, y0, z1);
+        const double c011 = cell(x0, y1, z1), c111 = cell(x1, y1, z1);
+        const double c01 = c001 + tx * (c101 - c001);
+        const double c11 = c011 + tx * (c111 - c011);
+        const double v1 = c01 + ty * (c11 - c01);
+        const double dv1_dx = ((c101 - c001) + ty * ((c111 - c011) - (c101 - c001))) * dtx;
+        const double dv1_dy = (c11 - c01) * dty;
+        out_y = v0 + tz * (v1 - v0);
+        grad[0] = dv0_dx + tz * (dv1_dx - dv0_dx);
+        grad[1] = dv0_dy + tz * (dv1_dy - dv0_dy);
+        grad[2] = (v1 - v0) * dtz;
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        constexpr double kGin = 1.0e-12;
+        std::array<double, 3> x{0.0, 0.0, 0.0};
+        for (std::size_t d = 0u; d < ndims_; ++d) {
+            const double vp = node_v(ctx.x, in_p_[d]);
+            const double vn = node_v(ctx.x, in_n_[d]);
+            x[d] = vp - vn;
+            if (!stamp_f(t, in_p_[d], kGin * vp) || !stamp_df(t, s_inp_diag_[d], kGin) ||
+                !stamp_f(t, in_n_[d], kGin * vn) || !stamp_df(t, s_inn_diag_[d], kGin)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "table input shunt stamp failed");
+            }
+        }
+        double y_raw = 0.0;
+        std::array<double, 3> grad{};
+        eval_table(x, y_raw, grad);
+        const double y = offset_ + gain_ * y_raw;
+        if (out_is_current_) {
+            const double vop = node_v(ctx.x, out_p_);
+            const double von = node_v(ctx.x, out_n_);
+            if (!stamp_f(t, out_p_, y + kGin * vop) || !stamp_df(t, s_op_diag_, kGin) ||
+                !stamp_f(t, out_n_, -y + kGin * von) || !stamp_df(t, s_on_diag_, kGin)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "table current stamp failed");
+            }
+            for (std::size_t d = 0u; d < ndims_; ++d) {
+                const double g = gain_ * grad[d];
+                if (!stamp_df(t, s_op_ip_[d], g) || !stamp_df(t, s_op_in_[d], -g) ||
+                    !stamp_df(t, s_on_ip_[d], -g) || !stamp_df(t, s_on_in_[d], g)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "table current jac stamp failed");
+                }
+            }
+        } else if (br_.has_value()) {
+            const double ibr = ctx.x[br_->value];
+            const double vout = node_v(ctx.x, out_p_) - node_v(ctx.x, out_n_);
+            if (!stamp_f(t, out_p_, ibr) || !stamp_f(t, out_n_, -ibr) ||
+                !stamp_df(t, s_op_br_, 1.0) || !stamp_df(t, s_on_br_, -1.0) ||
+                !t.add_f(*br_, vout - y) ||
+                !stamp_df(t, s_br_op_, 1.0) || !stamp_df(t, s_br_on_, -1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "table voltage stamp failed");
+            }
+            for (std::size_t d = 0u; d < ndims_; ++d) {
+                const double g = gain_ * grad[d];
+                if (!stamp_df(t, s_br_ip_[d], -g) || !stamp_df(t, s_br_in_[d], g)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "table voltage jac stamp failed");
+                }
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::size_t ndims_{2u};
+    bool out_is_current_{false};
+    double offset_{0.0}, gain_{1.0};
+    std::vector<std::vector<double>> axes_;
+    std::vector<double> vals_;
+    std::array<std::optional<UnknownId>, 3> in_p_{}, in_n_{};
+    std::optional<UnknownId> out_p_, out_n_, br_;
+    std::array<std::optional<SlotId>, 3> s_inp_diag_{}, s_inn_diag_{};
+    std::optional<SlotId> s_op_diag_, s_on_diag_, s_op_br_, s_on_br_, s_br_op_, s_br_on_;
+    std::array<std::optional<SlotId>, 3> s_op_ip_{}, s_op_in_{}, s_on_ip_{}, s_on_in_{}, s_br_ip_{}, s_br_in_{};
+};
+
 }  // namespace
 
 std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexcept {
@@ -3141,12 +3755,22 @@ std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexc
             return is_diff ? (spec.ports.size() / 2u) : spec.ports.size();
         }
         case XspiceAnalogKind::DSource:
+        case XspiceAnalogKind::DVcd:
             return spec.ports.size();
+        case XspiceAnalogKind::DState:
+            return (spec.port_group_sizes.size() > 3u) ? spec.port_group_sizes[3] : 0u;
+        case XspiceAnalogKind::DRam:
+            return (spec.port_group_sizes.size() > 1u) ? spec.port_group_sizes[1] : 0u;
+        case XspiceAnalogKind::Table2d:
+        case XspiceAnalogKind::Table3d:
+            return get_bool(spec, "__out_is_current", false) ? 0u : 1u;
         case XspiceAnalogKind::Potentiometer:
         case XspiceAnalogKind::Pswitch:
         case XspiceAnalogKind::Ilimit:
         case XspiceAnalogKind::Sidiode:
         case XspiceAnalogKind::Memristor:
+        case XspiceAnalogKind::BidiBridge:
+        case XspiceAnalogKind::DToReal:
             return 0u;
     }
     return 0u;
@@ -3232,7 +3856,18 @@ std::unique_ptr<dae::Device> create_xspice_analog_device(
         case XspiceAnalogKind::FileSource:
             return std::make_unique<FileSourceDevice>(port_unks, branch_unks, spec, out_coords);
         case XspiceAnalogKind::DSource:
+        case XspiceAnalogKind::DVcd:
             return std::make_unique<DSourceDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::DState:
+            return std::make_unique<DStateDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::DRam:
+            return std::make_unique<DRamDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::Table2d:
+        case XspiceAnalogKind::Table3d:
+            return std::make_unique<TableNdDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::BidiBridge:
+        case XspiceAnalogKind::DToReal:
+            return nullptr;
     }
     return nullptr;
 }

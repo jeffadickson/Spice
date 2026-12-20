@@ -852,6 +852,7 @@ struct PassiveModelParams {
     bool has_tce{false};
     double tnom_c{27.0};
     double rsh{0.0};
+    double resistivity{0.0};
     double defw{10e-6};
     double narrow{0.0};
     double cj{0.0};    /* Area capacitance (F/m^2) for .MODEL C */
@@ -2454,7 +2455,12 @@ Diagnostic parse_model_directive(
             prescan_level == 10 || prescan_level == 55 || prescan_level == 56 || prescan_level == 57) {
             prescan_level = 49;
         }
-        if (prescan_level == 14) prescan_level = 54;
+        const bool is_mapped_compact =
+            (prescan_level == 44 || prescan_level == 70 || prescan_level == 77 ||
+             prescan_level == 102 || prescan_level == 103 || prescan_level == 107 ||
+             prescan_level == 110 || prescan_level == 111 || prescan_level == 301 ||
+             prescan_level == 70450);
+        if (prescan_level == 14 || is_mapped_compact) prescan_level = 54;
         if (prescan_level == 18) {
             /* Xyce LEVEL=18 Power VDMOS: route to native VdmosSpec with Xyce parameter aliases. */
             ModelDef vdef{};
@@ -2547,14 +2553,17 @@ Diagnostic parse_model_directive(
                     lvl == 10 || lvl == 55 || lvl == 56 || lvl == 57) {
                     lvl = 49;
                 }
-                if (lvl == 14) lvl = 54;
+                if (lvl == 14 || lvl == 44 || lvl == 70 || lvl == 77 || lvl == 102 || lvl == 103 ||
+                    lvl == 107 || lvl == 110 || lvl == 111 || lvl == 301 || lvl == 70450) {
+                    lvl = 54;
+                }
                 if (lvl != 1 && lvl != 2 && lvl != 3 && lvl != 6 && lvl != 49 && lvl != 54) {
                     return line_err(
                         line_no,
                         StatusCode::Unsupported,
                         "unsupported MOSFET LEVEL=" + std::to_string(lvl) +
                             " in .MODEL '" + model_name +
-                            "' (supported native levels: 1, 2, 3, 6, 4/5/8/9/10/49/55-57 BSIM/BSIM3SOI, 14/54 BSIM4, 18 VDMOS; or use .OSDI)");
+                            "' (supported native levels: 1, 2, 3, 6, 4/5/8/9/10/49/55-57 BSIM/BSIM3SOI, 14/54 BSIM4, 18 VDMOS, mapped 44/70/77/102/103/107/110/111/301/70450; or use .OSDI)");
                 }
                 def.mosfet_template.level = lvl;
             } else if (k == "vto" || k == "vt0" || k == "vth0") {
@@ -2603,9 +2612,9 @@ Diagnostic parse_model_directive(
                 def.mosfet_template.rd_ohms = v;
             } else if (k == "rs") {
                 def.mosfet_template.rs_ohms = v;
-            } else if (k == "tox" || k == "toxe") {
+            } else if (k == "tox" || k == "toxe" || (is_mapped_compact && (k == "toxo" || k == "eot" || k == "toxg"))) {
                 def.mosfet_template.tox_m = (is_bsim_foundry && v > 1.0e-4) ? (v * 1.0e-6) : v;
-            } else if (k == "u0" || k == "uo") {
+            } else if (k == "u0" || k == "uo" || (is_mapped_compact && (k == "mueo" || k == "mue"))) {
                 /* Standard SPICE BSIM/MOS decks specify U0 in cm^2/(V*s) (e.g. 450); accept SI <= 1.0 too. */
                 def.mosfet_template.u0_m2_per_vs = (v > 1.0) ? (v * 1.0e-4) : v;
                 u0_explicit = true;
@@ -2804,6 +2813,92 @@ Diagnostic parse_model_directive(
                 return false;
             }()) {
                 /* Accepted canonical BSIM1/2/3v3/3SOI/4.5 foundry parameter. */
+            } else if (is_mapped_compact && [&]() -> bool {
+                /* Mapped compact MOSFET models (BSIM6/PSP102/PSP103/BSIMCMG/EKV3/B4SOI).
+                 * Approximation maps into built-in BSIM4; use .OSDI for exact foundry model evaluation. */
+                static const std::unordered_set<std::string_view> kMappedCompactParams = {
+                    /* Common / BSIM6 (77) */
+                    "type", "devtype", "gmin", "version", "sa", "sb", "sd", "covmod", "cfrcoeff",
+                    "etamob", "etaqm", "qm0", "qmfactor", "pqm", "ngcon", "nc0sub", "dvtshift",
+                    "rnoic", "tnoic", "jtweff", "k2l", "k2lexp", "k2w", "k2wexp", "kt1exp",
+                    "kuo", "kvtho", "laigc", "lat", "llong", "lpsat", "lua1", "lute",
+                    "agidll", "agidlw", "agisll", "agislw", "aigcl", "aigcw", "aigdl", "aigdw",
+                    "aigsl", "aigsw", "alpha0l", "alpha0lexp", "atl", "cdscbl", "cdscblexp",
+                    "cdscdl", "cdscdlexp", "cgidl", "cgisl", "deltal", "deltalexp", "etabexp",
+                    "eul", "eulexp", "euw", "euwexp", "euwl", "fproutl", "fproutlexp", "igt", "iit",
+                    "ndepcv", "ndepcvl1", "ndepcvl2", "ndepcvlexp1", "ndepcvlexp2",
+                    "ndepcvw", "ndepcvwexp", "ndepcvwl", "ndepcvwlexp",
+                    "ndepl1", "ndepl2", "ndeplexp1", "ndeplexp2", "ndepw", "ndepwexp", "ndepwl", "ndepwlexp",
+                    "nfactorl", "nfactorlexp", "nfactorw", "nfactorwexp", "nfactorwl",
+                    "pclmcv", "pclmcvl", "pclmcvlexp", "pclmg", "pclmgcv", "pclml", "pclmlexp",
+                    "pdiblc", "pdiblcl", "pdiblclexp", "pigcdl", "ppsat", "pptwg",
+                    "prwbl", "prwblexp", "psat", "psatb", "psatl", "psatlexp", "psatx",
+                    "ptwg", "ptwgl", "ptwglexp", "ptwgt", "ptwgtl", "rbpd0", "rbpdl", "rbpdnf", "rbpdw",
+                    "rbps0", "rbpsl", "rbpsnf", "rbpsw", "rdswl", "rdswlexp", "rdwl", "rdwlexp",
+                    "rswl", "rswlexp", "tdelta", "u0l", "u0lexp", "ua1l", "ual", "ualexp", "uaw", "uawexp", "uawl",
+                    "ucl", "uclexp", "ucw", "ucwexp", "ud1l", "udl", "udlexp", "utel",
+                    "vfbcvl", "vfbcvlexp", "vfbcvw", "vfbcvwexp", "vfbcvwl", "vfbcvwlexp",
+                    "vsatcv", "vsatcvl", "vsatcvlexp", "vsatcvw", "vsatcvwexp",
+                    "vsatl", "vsatlexp", "vsatw", "vsatwexp", "wdvtp0", "wdvtp1", "wpsat", "wptwg", "wwide",
+                    /* BSIMCMG (107/110/111) */
+                    "bulkmod", "cfd", "cfs", "cgbl", "cgeomod", "coremod", "deltavsat", "deltaw", "deltawcv",
+                    "dlbin", "eotacc", "eotbox", "epsrsp", "fpitch", "hfin", "iimod", "k1rsce", "ksativ",
+                    "lcdscd", "lcdscdr", "mexp", "nbody", "rshd", "rshs", "sdterm", "tfin", "tgidl", "tmexp",
+                    "toxg", "up", "utl", "vasat", "vasatcv", "vsat1",
+                    /* B4SOI (70/70450) */
+                    "alphagb1", "alphagb2", "betagb1", "betagb2", "cigsd", "gidlmod", "toxqm", "w0flk",
+                    /* PSP102/PSP103 (102/103) */
+                    "a1l", "a1o", "a1w", "a2o", "a3l", "a3o", "a3w", "a4l", "a4o", "a4w",
+                    "agidldw", "agidlw", "alp1l1", "alp1l2", "alp1lexp", "alp1w",
+                    "alp2l1", "alp2l2", "alp2lexp", "alp2w", "alpl", "alplexp", "alpw",
+                    "axl", "axo", "betw1", "betw2", "bgidldo", "bgidlo",
+                    "cbbtbot", "cbbtbotd", "cbbtgat", "cbbtgatd", "cbbtsti", "cbbtstid",
+                    "cfbo", "cfl", "cflexp", "cfrdw", "cfrw", "cfw", "cgbovl", "cgidldo", "cgidlo", "chibo",
+                    "cjorbot", "cjorbotd", "cjorgat", "cjorgatd", "cjorsti", "cjorstid",
+                    "csl", "cslexp", "cslw", "cso", "csrhbot", "csrhbotd", "csrhgat", "csrhgatd", "csrhsti", "csrhstid",
+                    "csw", "ctatbot", "ctatbotd", "ctatgat", "ctatgatd", "ctatsti", "ctatstid",
+                    "ctl", "ctlexp", "ctlw", "cto", "ctw",
+                    "delvtacl", "delvtaclexp", "delvtaclw", "delvtaco", "delvtacw",
+                    "dlq", "dlsil", "dnsubo", "dphibl", "dphiblexp", "dphiblw", "dphibo", "dphibw",
+                    "dta", "dvsbnudo", "dwq", "epsroxo",
+                    "facneffacl", "facneffaclw", "facneffaco", "facneffacw",
+                    "fbbtrbot", "fbbtrbotd", "fbbtrgat", "fbbtrgatd", "fbbtrsti", "fbbtrstid",
+                    "fbet1", "fbet1w", "fbet2", "fetao", "fjunq", "fjunqd", "fnto", "fol1", "fol2",
+                    "gc2o", "gc3o", "gcoo", "gfacnudl", "gfacnudlexp", "gfacnudlw", "gfacnudo", "gfacnudw",
+                    "idsatrbot", "idsatrbotd", "idsatrgat", "idsatrgatd", "idsatrsti", "idsatrstid",
+                    "iginvlw", "igovdw", "igovw", "imax", "lap", "lov", "lovd",
+                    "lp1", "lp1w", "lp2", "lpck", "lpckw", "lvarl", "lvaro", "lvarw",
+                    "mefftatbot", "mefftatbotd", "mefftatgat", "mefftatgatd", "mefftatsti", "mefftatstid",
+                    "mueo", "muew", "nfalw", "nfblw", "nfclw", "novdo", "novo", "npck", "npckw",
+                    "npl", "npo", "nslpo", "nsubo", "nsubw",
+                    "pbot", "pbotd", "pbrbot", "pbrbotd", "pbrgat", "pbrgatd", "pbrsti", "pbrstid",
+                    "pgat", "pgatd", "phigbot", "phigbotd", "phiggat", "phiggatd", "phigsti", "phigstid",
+                    "psti", "pstid", "qmc", "rbulko", "rgo", "rint", "rjundo", "rjunso",
+                    "rsbo", "rsgo", "rsw1", "rsw2", "rvpoly", "rwello",
+                    "sta2o", "stbetl", "stbetlw", "stbeto", "stbetw", "stbgidldo", "stbgidlo", "stcso",
+                    "stfbbtbot", "stfbbtbotd", "stfbbtgat", "stfbbtgatd", "stfbbtsti", "stfbbtstid",
+                    "stigo", "stmueo", "strso", "stthemuo",
+                    "stthesatl", "stthesatlw", "stthesato", "stthesatw",
+                    "stvfbl", "stvfblw", "stvfbo", "stvfbw", "stxcoro",
+                    "swgeo", "swgidl", "swigate", "swimpact", "swjunasym", "swjuncap", "swjunexp",
+                    "themuo", "thesatbo", "thesatgo", "thesatl", "thesatlexp", "thesatlw", "thesato", "thesatw",
+                    "toxo", "toxovdo", "toxovo", "tr", "trj", "uo",
+                    "vbirbot", "vbirbotd", "vbirgat", "vbirgatd", "vbirsti", "vbirstid",
+                    "vbrbot", "vbrbotd", "vbrgat", "vbrgatd", "vbrsti", "vbrstid",
+                    "vfbl", "vfblw", "vfbo", "vfbw", "vjunref", "vjunrefd", "vnsubo", "vpo", "vsbnudo",
+                    "wbet", "wot", "wseg", "wsegp", "wvarl", "wvaro", "wvarw",
+                    "xcorl", "xcorlw", "xcoro", "xcorw",
+                    "xjungat", "xjungatd", "xjunsti", "xjunstid",
+                    /* EKV (44/301) common keys */
+                    "cox", "xk", "if0", "ispec", "q0", "theta", "ucrit", "lambda", "vp", "gamma", "phi", "vto"
+                };
+                if (kMappedCompactParams.find(k) != kMappedCompactParams.end()) return true;
+                if (k.size() > 2u && (k[0] == 'l' || k[0] == 'w' || k[0] == 'p')) {
+                    if (kMappedCompactParams.find(std::string_view(k).substr(1u)) != kMappedCompactParams.end()) return true;
+                }
+                return false;
+            }()) {
+                /* Accepted mapped compact-model parameter. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -2825,28 +2920,73 @@ Diagnostic parse_model_directive(
         ModelDef def{};
         def.kind = ModelDef::Kind::Bjt;
         def.bjt_template.is_pnp = (type_low == "pnp");
+        int prescan_level = 1;
+        for (const auto& kv : kv_tokens) {
+            const std::size_t eq = kv.find('=');
+            if (eq != std::string::npos && to_lower(kv.substr(0, eq)) == "level") {
+                double lv = 1.0;
+                if (eval_value(line_no, kv.substr(eq + 1u), params, lv).ok()) {
+                    prescan_level = static_cast<int>(std::llround(lv));
+                }
+            }
+        }
+        const bool is_vbic = (prescan_level == 4 || prescan_level == 9 || prescan_level == 11 ||
+                              prescan_level == 12 || prescan_level == 13);
+        const bool is_hicum_mextram = (prescan_level == 230 || prescan_level == 231 ||
+                                       prescan_level == 232 || prescan_level == 234 ||
+                                       prescan_level == 504);
+        bool has_is = false;
+        bool has_ibei = false;
         bool has_bf = false;
         bool has_br = false;
         bool has_rc = false;
         bool has_rb = false;
+        bool has_cje = false;
+        bool has_cjc = false;
+        bool has_cjs = false;
+        bool has_tf = false;
+        bool has_nf = false;
         double ibei = 0.0;
+        double ibeis = 0.0;
         double ibci = 0.0;
+        double c10_val = 0.0;
+        double is_s_val = 0.0;
         double rcx = 0.0;
         double rci = 0.0;
+        double rbi0_val = 0.0;
+        double rci0_val = 0.0;
         double rbx = 0.0;
         double rbi = 0.0;
+        double rbc_val = 0.0;
+        double rbv_val = 0.0;
+        double rcc_val = 0.0;
+        double rcv_val = 0.0;
+        double cjei0_val = 0.0;
+        double cjep0_val = 0.0;
+        double cjci0_val = 0.0;
+        double cjcx0_val = 0.0;
+        double cjs0_val = 0.0;
+        double mcf_val = 0.0;
+        double mbei_val = 0.0;
+        double t0_val = 0.0;
+        double taub_val = 0.0;
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
             if (eq == std::string::npos) {
                 return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL " + type_tok);
             }
             const std::string k = to_lower(kv.substr(0, eq));
+            if ((k == "version" || k == "vers") && (is_vbic || is_hicum_mextram)) {
+                continue; /* Accept dotted compact-model version tags like version=2.34. */
+            }
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
-            if (k == "is") def.bjt_template.is_amps = v;
+            if (k == "is") { def.bjt_template.is_amps = v; has_is = true; }
+            else if (k == "c10") c10_val = v;
+            else if (k == "is_s") is_s_val = v;
             else if (k == "bf") { def.bjt_template.bf = v; has_bf = true; }
             else if (k == "br") { def.bjt_template.br = v; has_br = true; }
-            else if (k == "nf") def.bjt_template.nf = v;
+            else if (k == "nf") { def.bjt_template.nf = v; has_nf = true; }
             else if (k == "nr") def.bjt_template.nr = v;
             else if (k == "vaf" || k == "va" || k == "vef") def.bjt_template.vaf_volts = v;
             else if (k == "var" || k == "ver") def.bjt_template.var_volts = v;
@@ -2856,32 +2996,48 @@ Diagnostic parse_model_directive(
             else if (k == "ne" || k == "nen") def.bjt_template.ne = v;
             else if (k == "isc" || k == "ibcn") def.bjt_template.isc_amps = v;
             else if (k == "nc" || k == "ncn") def.bjt_template.nc = v;
-            else if (k == "ibei") ibei = v;
+            else if (k == "ibei") { ibei = v; has_ibei = true; }
+            else if (k == "ibeis") ibeis = v;
             else if (k == "ibci") ibci = v;
             else if (k == "rb") { def.bjt_template.rb_ohms = v; has_rb = true; }
             else if (k == "rbx") rbx = v;
             else if (k == "rbi") rbi = v;
+            else if (k == "rbi0") rbi0_val = v;
+            else if (k == "rbc") rbc_val = v;
+            else if (k == "rbv") rbv_val = v;
             else if (k == "rbm") def.bjt_template.rbm_ohms = v;
             else if (k == "irb") def.bjt_template.irb_amps = v;
             else if (k == "rc") { def.bjt_template.rc_ohms = v; has_rc = true; }
             else if (k == "rcx") rcx = v;
             else if (k == "rci") rci = v;
+            else if (k == "rci0") rci0_val = v;
+            else if (k == "rcc") rcc_val = v;
+            else if (k == "rcv") rcv_val = v;
             else if (k == "re") def.bjt_template.re_ohms = v;
-            else if (k == "cje") def.bjt_template.cje_farads = v;
-            else if (k == "vje" || k == "pe") def.bjt_template.vje_volts = v;
-            else if (k == "mje" || k == "me") def.bjt_template.mje = v;
-            else if (k == "tf") def.bjt_template.tf_s = v;
+            else if (k == "cje") { def.bjt_template.cje_farads = v; has_cje = true; }
+            else if (k == "cjei0") cjei0_val = v;
+            else if (k == "cjep0") cjep0_val = v;
+            else if (k == "vje" || k == "pe" || (is_hicum_mextram && (k == "vdei" || k == "vde"))) def.bjt_template.vje_volts = v;
+            else if (k == "mje" || k == "me" || (is_hicum_mextram && k == "zei")) def.bjt_template.mje = v;
+            else if (k == "tf") { def.bjt_template.tf_s = v; has_tf = true; }
+            else if (k == "t0") t0_val = v;
+            else if (k == "taub") taub_val = v;
             else if (k == "xtf") def.bjt_template.xtf = v;
             else if (k == "vtf") def.bjt_template.vtf_volts = v;
             else if (k == "itf") def.bjt_template.itf_amps = v;
             else if (k == "ptf") { /* Excess phase at fT (deg); accepted canonical Gummel-Poon parameter. */ }
-            else if (k == "cjc") def.bjt_template.cjc_farads = v;
-            else if (k == "vjc" || k == "pc") def.bjt_template.vjc_volts = v;
-            else if (k == "mjc" || k == "mc") def.bjt_template.mjc = v;
+            else if (k == "cjc") { def.bjt_template.cjc_farads = v; has_cjc = true; }
+            else if (k == "cjci0") cjci0_val = v;
+            else if (k == "cjcx0") cjcx0_val = v;
+            else if (k == "vjc" || k == "pc" || (is_hicum_mextram && (k == "vdci" || k == "vdc"))) def.bjt_template.vjc_volts = v;
+            else if (k == "mjc" || k == "mc" || (is_hicum_mextram && k == "zci")) def.bjt_template.mjc = v;
             else if (k == "xcjc") def.bjt_template.xcjc = v;
-            else if (k == "cjs" || k == "ccs" || k == "cjcp") def.bjt_template.cjs_farads = v;
-            else if (k == "vjs" || k == "ps") def.bjt_template.vjs_volts = v;
-            else if (k == "mjs" || k == "ms") def.bjt_template.mjs = v;
+            else if (k == "cjs" || k == "ccs" || k == "cjcp") { def.bjt_template.cjs_farads = v; has_cjs = true; }
+            else if (k == "cjs0") cjs0_val = v;
+            else if (k == "vjs" || k == "ps" || (is_hicum_mextram && k == "vds")) def.bjt_template.vjs_volts = v;
+            else if (k == "mjs" || k == "ms" || (is_hicum_mextram && k == "zs")) def.bjt_template.mjs = v;
+            else if (k == "mcf") mcf_val = v;
+            else if (k == "mbei") mbei_val = v;
             else if (k == "tr") def.bjt_template.tr_s = v;
             else if (k == "fc") def.bjt_template.fc = v;
             else if (k == "eg") def.bjt_template.eg_ev = v;
@@ -2892,10 +3048,11 @@ Diagnostic parse_model_directive(
             else if (k == "af" || k == "afn") def.bjt_template.af = v;
             else if (k == "level") {
                 const int lvl = static_cast<int>(std::llround(v));
-                if (lvl != 1 && lvl != 2 && lvl != 4 && lvl != 9 && lvl != 11 && lvl != 12) {
+                if (lvl != 1 && lvl != 2 && lvl != 4 && lvl != 9 && lvl != 11 && lvl != 12 && lvl != 13 &&
+                    lvl != 230 && lvl != 231 && lvl != 232 && lvl != 234 && lvl != 504) {
                     return line_err(
                         line_no, StatusCode::InvalidArgument,
-                        "unsupported BJT .MODEL level (supported built-in: LEVEL=1/2 Gummel-Poon, 4/9/11/12 VBIC mapping; use OSDI for others)");
+                        "unsupported BJT .MODEL level (supported built-in: LEVEL=1/2 Gummel-Poon, 4/9/11/12/13 VBIC mapping, 230/231/232/234/504 HICUM/MEXTRAM mapping; use OSDI for others)");
                 }
             }
             else if (k == "iss" || k == "ns" || k == "nkf" || k == "nk" || k == "csub" ||
@@ -2913,7 +3070,7 @@ Diagnostic parse_model_directive(
                      k == "tmjs1" || k == "tmjs2" || k == "tlev" || k == "tlevc" ||
                      k == "vceo" || k == "icrating" || k == "vbe_max" || k == "vbc_max" ||
                      k == "vce_max" || k == "ic_max" || k == "pd_max" || k == "rth0" || k == "cth0" ||
-                     /* Canonical VBIC (LEVEL=4/9/11/12) parameters */
+                     /* Canonical VBIC (LEVEL=4/9/11/12/13) parameters */
                      k == "rbp" || k == "rs" || k == "rth" || k == "cth" ||
                      k == "ibeip" || k == "ibenp" || k == "ibcip" || k == "ibcnp" ||
                      k == "isp" || k == "isrr" || k == "wsp" || k == "wbe" ||
@@ -2931,6 +3088,38 @@ Diagnostic parse_model_directive(
                      k == "tnf" || k == "tavc" || k == "vrt" || k == "art" ||
                      k == "selft" || k == "vers" || k == "vrev" || k == "temp" || k == "dtemp") {
                 /* Accepted canonical SPICE3f5/ngspice Gummel-Poon and VBIC auxiliary/temp/SOA parameter. */
+            } else if (is_vbic && (k == "gmin" || k == "sw_noise" || k == "sw_et" || k == "cmin" ||
+                                   k == "imax" || k == "minr" || k == "scale" || k == "version" ||
+                                   k == "type" || k == "selft")) {
+                /* Accepted VBIC 1.3 (LEVEL=11/12/13) control/convergence parameters. */
+            } else if (is_hicum_mextram && [&]() -> bool {
+                static const std::unordered_set<std::string_view> kHicumMextramParams = {
+                    /* HICUM L0/L2 (LEVEL=230/231/232/234) */
+                    "abet", "acbar", "ahc", "ahjei", "ajei", "ajep", "alb", "alces", "alfav", "alit",
+                    "alqav", "alqf", "alrth", "alt0", "alvs", "c10", "cbcpar", "cbepar", "cfbe",
+                    "cjci0", "cjcx0", "cjei0", "cjep0", "cjs0", "csu", "delck", "dt", "dt0h",
+                    "f1vg", "f2vg", "favl", "fbcpar", "fbepar", "fcrbi", "fdqr0", "fgeo", "flcomp",
+                    "flcono", "flnqs", "flsh", "fqi", "fthc", "gtfe", "hf0", "hfc", "hfe", "hjci",
+                    "hjei", "ibcis", "ibcxs", "ibeis", "ibeps", "ibets", "icbar", "ich", "ireis",
+                    "ireps", "iscs", "itss", "kt0", "latb", "latl", "mbci", "mbcx", "mbei", "mbep",
+                    "mcf", "mrei", "mrep", "msc", "msf", "qavl", "qp0", "rbi0", "rci0", "rhjei",
+                    "rsu", "t0", "tbhrec", "tbvl", "tef0", "thcs", "tsf", "tunode", "vcbar", "vces",
+                    "vdci", "vdcx", "vdei", "vdep", "vds", "vgb", "vgc", "vge", "vgs", "vlim", "vpt",
+                    "vptci", "vptcx", "vpts", "zci", "zcx", "zei", "zep", "zetabet", "zetaci",
+                    "zetact", "zetacx", "zetahjei", "zetarbi", "zetarbx", "zetarcx", "zetare",
+                    "zetarth", "zetavgbe", "zs",
+                    /* MEXTRAM (LEVEL=504) */
+                    "ab", "ac", "acbl", "ae", "aepi", "aex", "aqbo", "as", "asub", "avgeb", "axi",
+                    "bri", "dais", "deg", "dta", "dvgbf", "dvgbr", "dvgte", "exavl", "exmod",
+                    "exphi", "exsub", "ibf", "ibr", "icss", "ihc", "ik", "iks", "izeb", "kavl",
+                    "mlf", "mtau", "mult", "nzeb", "rbc", "rbv", "rcbli", "rcblx", "rcc", "rcv",
+                    "scrcv", "sfh", "taub", "taue", "taur", "tepi", "tvgeb", "vavl", "vdc", "vde",
+                    "vgj", "vgzeb", "vlr", "wavl", "xcje", "xext", "xibi", "xp", "xrec",
+                    "gmin", "sw_et", "sw_noise", "scale", "type", "cmin", "imax", "minr"
+                };
+                return kHicumMextramParams.find(k) != kHicumMextramParams.end();
+            }()) {
+                /* Accepted HICUM/MEXTRAM mapped-approximation foundry parameter (use OSDI for exact model). */
             }
             else {
                 return line_err(
@@ -2938,17 +3127,35 @@ Diagnostic parse_model_directive(
                     "unsupported BJT .MODEL parameter '" + k + "'");
             }
         }
+        if (!has_is) {
+            if (c10_val > 0.0) def.bjt_template.is_amps = c10_val;
+            else if (is_s_val > 0.0) def.bjt_template.is_amps = is_s_val;
+        }
+        if (!has_ibei && ibeis > 0.0) ibei = ibeis;
+        if (!has_nf && is_hicum_mextram) {
+            const double nf_map = (mcf_val > 0.0) ? mcf_val : mbei_val;
+            if (nf_map > 0.0) def.bjt_template.nf = std::max(0.5, nf_map);
+        }
+        if (!has_cje && (cjei0_val + cjep0_val) > 0.0) def.bjt_template.cje_farads = cjei0_val + cjep0_val;
+        if (!has_cjc && (cjci0_val + cjcx0_val) > 0.0) def.bjt_template.cjc_farads = cjci0_val + cjcx0_val;
+        if (!has_cjs && cjs0_val > 0.0) def.bjt_template.cjs_farads = cjs0_val;
+        if (!has_tf && (t0_val > 0.0 || taub_val > 0.0)) def.bjt_template.tf_s = (t0_val > 0.0) ? t0_val : taub_val;
         if (!has_bf && ibei > 0.0 && def.bjt_template.is_amps > 0.0) {
-            def.bjt_template.bf = std::clamp(def.bjt_template.is_amps / ibei, 1.0, 1.0e5);
+            const double ratio = def.bjt_template.is_amps / ibei;
+            def.bjt_template.bf = is_hicum_mextram
+                                      ? std::clamp(ratio, 10.0, 500.0)
+                                      : std::clamp(ratio, 1.0, 1.0e5);
         }
         if (!has_br && ibci > 0.0 && def.bjt_template.is_amps > 0.0) {
             def.bjt_template.br = std::clamp(def.bjt_template.is_amps / ibci, 0.1, 1.0e4);
         }
-        if (!has_rc && (rcx + rci) > 0.0) {
-            def.bjt_template.rc_ohms = rcx + rci;
+        if (!has_rc) {
+            const double rc_sum = rcx + ((rci > 0.0) ? rci : rci0_val) + rcc_val + rcv_val;
+            if (rc_sum > 0.0) def.bjt_template.rc_ohms = rc_sum;
         }
-        if (!has_rb && (rbx + rbi) > 0.0) {
-            def.bjt_template.rb_ohms = rbx + rbi;
+        if (!has_rb) {
+            const double rb_sum = rbx + ((rbi > 0.0) ? rbi : rbi0_val) + rbc_val + rbv_val;
+            if (rb_sum > 0.0) def.bjt_template.rb_ohms = rb_sum;
         }
         def.bjt_template.bf = std::max(def.bjt_template.bf, 1.0e-3);
         def.bjt_template.is_amps = std::max(def.bjt_template.is_amps, 1.0e-30);
@@ -3446,6 +3653,7 @@ Diagnostic parse_model_directive(
             else if (k == "rsh") def.passive_params.rsh = v;
             else if (k == "defw") def.passive_params.defw = v;
             else if (k == "narrow" || k == "dw" || k == "dwr") def.passive_params.narrow = v;
+            else if (def.kind == ModelDef::Kind::Resistor && k == "resistivity") def.passive_params.resistivity = v;
             else if (k == "cj" || k == "cox") def.passive_params.cj = v;
             else if (k == "cjsw" || k == "capsw") def.passive_params.cjsw = v;
             else if ((def.kind == ModelDef::Kind::Resistor && (k == "r" || k == "resistance")) ||
@@ -3459,6 +3667,7 @@ Diagnostic parse_model_directive(
                      k == "di" || k == "thick" || k == "cap" || k == "rend" || k == "vc1" || k == "vc2" ||
                      k == "level" || k == "r" || k == "c" || k == "l" || k == "scale" || k == "m" ||
                      k == "noise" || k == "noisy" || k == "ef" || k == "wf" || k == "lf" || k == "tce" ||
+                     k == "temp" || k == "dtemp" || k == "resistivity" ||
                      k == "bv_max" || k == "v_max" || k == "i_max" || k == "p_max" || k == "rth0" || k == "cth0" ||
                      k == "c0" || k == "c1" || k == "c2" || k == "l0" || k == "l1" || k == "l2") {
                 /* Accept standard SPICE3f5/ngspice/foundry passive .MODEL attributes. */
@@ -3504,7 +3713,8 @@ Diagnostic parse_model_directive(
 
     if (type_low == "d_nand" || type_low == "d_and" || type_low == "d_or" || type_low == "d_nor" ||
         type_low == "d_xor" || type_low == "d_xnor" || type_low == "d_inverter" || type_low == "d_buffer" ||
-        type_low == "adc_bridge" || type_low == "dac_bridge") {
+        type_low == "adc_bridge" || type_low == "dac_bridge" || type_low == "bidi_bridge" ||
+        type_low == "d_to_real" || type_low == "d_pullup" || type_low == "d_pulldown") {
         ModelDef def{};
         def.kind = ModelDef::Kind::Xspice;
         def.xspice_params.model_type = type_low;
@@ -3524,7 +3734,7 @@ Diagnostic parse_model_directive(
             if (auto d = eval_value(line_no, v_raw, params, v); !d.ok()) return d;
             if (k == "rise_delay" || k == "delay") def.xspice_params.rise_delay_s = std::max(0.0, v);
             else if (k == "fall_delay") def.xspice_params.fall_delay_s = std::max(0.0, v);
-            else if (k == "input_load") def.xspice_params.input_load_f = std::max(0.0, v);
+            else if (k == "input_load" || k == "load") def.xspice_params.input_load_f = std::max(0.0, v);
             else if (k == "in_low") def.xspice_params.in_low_v = v;
             else if (k == "in_high") def.xspice_params.in_high_v = v;
             else if (k == "out_low") def.xspice_params.out_low_v = v;
@@ -3532,8 +3742,11 @@ Diagnostic parse_model_directive(
             else if (k == "out_undef") def.xspice_params.out_undef_v = v;
             else if (k == "t_rise" || k == "rise_time") def.xspice_params.t_rise_s = std::max(0.0, v);
             else if (k == "t_fall" || k == "fall_time") def.xspice_params.t_fall_s = std::max(0.0, v);
-            else if (k == "r_out" || k == "r_load" || k == "inertial_delay" || k == "in_offset" || k == "gain") {
-                /* Accepted optional XSPICE bridge/gate parameters. */
+            else if (k == "r_out" || k == "r_load" || k == "gain" || k == "offset") {
+                def.xspice_params.num_params[k] = v;
+            } else if (k == "inertial_delay" || k == "in_offset" || k == "drive_low" || k == "drive_high" ||
+                       k == "zero" || k == "one" || k == "direction" || k == "v_high" || k == "v_low") {
+                /* Accepted optional XSPICE bridge/gate/pull parameters. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -3576,6 +3789,11 @@ Diagnostic parse_model_directive(
         if (t == "d_dlatch") return core::XspiceAnalogKind::DDlatch;
         if (t == "filesource") return core::XspiceAnalogKind::FileSource;
         if (t == "d_source") return core::XspiceAnalogKind::DSource;
+        if (t == "d_state") return core::XspiceAnalogKind::DState;
+        if (t == "d_ram") return core::XspiceAnalogKind::DRam;
+        if (t == "d_vcd") return core::XspiceAnalogKind::DVcd;
+        if (t == "table2d") return core::XspiceAnalogKind::Table2d;
+        if (t == "table3d") return core::XspiceAnalogKind::Table3d;
         return std::nullopt;
     };
     if (const auto ak = xspice_analog_kind(type_low); ak.has_value()) {
@@ -3605,7 +3823,8 @@ Diagnostic parse_model_directive(
                 }
                 def.xspice_params.arr_params[k] = std::move(arr);
             } else if (raw.size() >= 2u && raw.front() == '\'' && raw.back() == '\'' &&
-                       k != "file" && k != "input_file" && k != "simulation" && k != "sim_args") {
+                       k != "file" && k != "input_file" && k != "state_file" && k != "signals" &&
+                       k != "simulation" && k != "sim_args") {
                 double v = 0.0;
                 if (eval_value(line_no, raw, params, v).ok()) {
                     def.xspice_params.num_params[k] = v;
@@ -3615,7 +3834,8 @@ Diagnostic parse_model_directive(
             } else if (raw.size() >= 2u &&
                        ((raw.front() == '"' && raw.back() == '"') || (raw.front() == '\'' && raw.back() == '\''))) {
                 const std::string s = raw.substr(1u, raw.size() - 2u);
-                def.xspice_params.str_params[k] = (k == "file" || k == "input_file") ? s : to_lower(s);
+                def.xspice_params.str_params[k] =
+                    (k == "file" || k == "input_file" || k == "state_file" || k == "signals") ? s : to_lower(s);
             } else if (rlow == "true" || rlow == "false") {
                 def.xspice_params.bool_params[k] = (rlow == "true");
             } else {
@@ -4398,7 +4618,7 @@ Diagnostic elaborate_element_line(
             double temp_c = state.options.temperature_c;
             double mult = 1.0, scale = 1.0;
             double ac_ohms_raw = 0.0;
-            double geom_l = 0.0, geom_w = mp.defw;
+            double geom_l = 0.0, geom_w = mp.defw, geom_a = 0.0;
             bool geom_w_set = false;
             bool noiseless = false;
             for (std::size_t i = opt_idx; i < tokens.size(); ++i) {
@@ -4422,6 +4642,13 @@ Diagnostic elaborate_element_line(
                     const std::size_t comma = vstr.find(',');
                     if (comma == std::string::npos) {
                         if (auto d = eval_value(line.line_no, vstr, params, tc1); !d.ok()) return d;
+                        if (i + 1u < tokens.size() && tokens[i + 1u].find('=') == std::string::npos) {
+                            double tc2_v = 0.0;
+                            if (eval_value(line.line_no, tokens[i + 1u], params, tc2_v).ok()) {
+                                tc2 = tc2_v;
+                                ++i;
+                            }
+                        }
                     } else {
                         if (auto d = eval_value(line.line_no, vstr.substr(0, comma), params, tc1); !d.ok()) return d;
                         if (auto d = eval_value(line.line_no, vstr.substr(comma + 1u), params, tc2); !d.ok()) return d;
@@ -4439,6 +4666,7 @@ Diagnostic elaborate_element_line(
                 else if (k == "scale") scale = v;
                 else if (k == "l") geom_l = v * state.options.scale;
                 else if (k == "w") { geom_w = v * state.options.scale; geom_w_set = true; }
+                else if (k == "a" || k == "area") geom_a = v;
                 else if (k == "r") { ohms = v; has_ohms = true; }
                 else if (k == "noisy" || k == "noise") { noiseless = (v == 0.0); }
                 else if (k == "ac") {
@@ -4454,7 +4682,9 @@ Diagnostic elaborate_element_line(
             }
             (void)geom_w_set;
             if (!has_ohms) {
-                if (has_model && mp.rsh > 0.0 && geom_l > 0.0 && (geom_w - mp.narrow) > 0.0) {
+                if (has_model && mp.resistivity > 0.0 && geom_l > 0.0 && geom_a > 0.0) {
+                    ohms = mp.resistivity * geom_l / geom_a;
+                } else if (has_model && mp.rsh > 0.0 && geom_l > 0.0 && (geom_w - mp.narrow) > 0.0) {
                     ohms = mp.rsh * geom_l / (geom_w - mp.narrow);
                 } else if (has_model && mp.default_value.has_value()) {
                     ohms = *mp.default_value;
@@ -4591,8 +4821,17 @@ Diagnostic elaborate_element_line(
                 double v = 0.0;
                 if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                 if (k == "ic") ic = v;
-                else if (k == "tc1" || k == "tc") tc1 = v;
-                else if (k == "tc2") tc2 = v;
+                else if (k == "tc1" || k == "tc") {
+                    tc1 = v;
+                    if (k == "tc" && tokens[i].find(',') == std::string::npos && i + 1u < tokens.size() &&
+                        tokens[i + 1u].find('=') == std::string::npos) {
+                        double tc2_v = 0.0;
+                        if (eval_value(line.line_no, tokens[i + 1u], params, tc2_v).ok()) {
+                            tc2 = tc2_v;
+                            ++i;
+                        }
+                    }
+                } else if (k == "tc2") tc2 = v;
                 else if (k == "tnom" || k == "tref") tnom_c = v;
                 else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
                 else if (k == "m" || k == "mult" || k == "mfactor") mult *= v;
@@ -4782,8 +5021,17 @@ Diagnostic elaborate_element_line(
                 double v = 0.0;
                 if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                 if (k == "ic") ic = v;
-                else if (k == "tc1" || k == "tc") tc1 = v;
-                else if (k == "tc2") tc2 = v;
+                else if (k == "tc1" || k == "tc") {
+                    tc1 = v;
+                    if (k == "tc" && tokens[i].find(',') == std::string::npos && i + 1u < tokens.size() &&
+                        tokens[i + 1u].find('=') == std::string::npos) {
+                        double tc2_v = 0.0;
+                        if (eval_value(line.line_no, tokens[i + 1u], params, tc2_v).ok()) {
+                            tc2 = tc2_v;
+                            ++i;
+                        }
+                    }
+                } else if (k == "tc2") tc2 = v;
                 else if (k == "tnom") tnom_c = v;
                 else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
                 else if (k == "m" || k == "mult") mult *= v;
@@ -5624,9 +5872,16 @@ Diagnostic elaborate_element_line(
                 double v_w = w_explicit ? inst_w_m : state.options.defw.value_or(1.0e-6);
                 double v_l = l_explicit ? inst_l_m : state.options.defl.value_or(1.0e-6);
                 bool has_wl = w_explicit || l_explicit;
+                for (std::size_t ti = 4u; ti < model_idx; ++ti) {
+                    const auto n_th = state.resolve_node(tokens[ti], scope_prefix, port_map);
+                    if (n_th != core::NodeId{0u}) {
+                        state.circuit.elements.push_back(
+                            core::ResistorSpec{elem_id + "__vdmos_th" + std::to_string(ti), n_th, core::NodeId{0u}, 1.0e12});
+                    }
+                }
                 for (std::size_t i = model_idx + 1u; i < tokens.size(); ++i) {
                     const std::string low = to_lower(tokens[i]);
-                    if (low == "off" || low == "on") continue;
+                    if (low == "off" || low == "on" || low == "thermal") continue;
                     if (low == "noiseless") {
                         spec.noiseless = true;
                         continue;
@@ -5719,9 +5974,12 @@ Diagnostic elaborate_element_line(
             double mulu0 = 1.0;
             double inst_ad = 0.0;
             double inst_as = 0.0;
+            double inst_tfin = 0.0;
+            double inst_hfin = 0.0;
+            double inst_nfin = 0.0;
             for (std::size_t i = model_idx + 1u; i < tokens.size(); ++i) {
                 const std::string low = to_lower(tokens[i]);
-                if (low == "off" || low == "on") continue;
+                if (low == "off" || low == "on" || low == "thermal") continue;
                 const std::size_t eq = tokens[i].find('=');
                 if (eq == std::string::npos) {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "expected key=value in M instance");
@@ -5743,6 +6001,9 @@ Diagnostic elaborate_element_line(
                 else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
                 else if (k == "ad") inst_ad = std::max(0.0, v * state.options.scale * state.options.scale);
                 else if (k == "as") inst_as = std::max(0.0, v * state.options.scale * state.options.scale);
+                else if (k == "tfin") inst_tfin = std::max(0.0, v);
+                else if (k == "hfin") inst_hfin = std::max(0.0, v);
+                else if (k == "nfin") inst_nfin = std::max(0.0, v);
                 else if (k == "nf") {
                     /* In BSIM4 (ngspice / SKY130 / GF180MCU), W is total width across nf fingers;
                      * keep W total for BSIM4/BSIM3 (LEVEL 49/54) and multiply m_mult on LEVEL 1. */
@@ -5758,11 +6019,15 @@ Diagnostic elaborate_element_line(
                          k == "debug" || k == "nrb" || k == "rbody" || k == "bjtoff" || k == "rth0" ||
                          k == "cth0" || k == "nbc" || k == "nseg" || k == "pdbcp" || k == "psbcp" ||
                          k == "agbcp" || k == "aebcp" || k == "vbsusr" || k == "tnodeout" || k == "soimod" ||
-                         k == "frbody" || k == "delvto" || k == "mulu0") {
-                    /* Accept standard foundry BSIM3/BSIM4/BSIM3SOI layout & STI/well-proximity instance attributes. */
+                         k == "frbody" || k == "delvto" || k == "mulu0" || k == "sw_et") {
+                    /* Accept standard foundry BSIM3/BSIM4/BSIM3SOI/FinFET layout & STI/well-proximity instance attributes. */
                 } else {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported MOSFET instance parameter '" + k + "'");
                 }
+            }
+            if (!w_explicit && inst_nfin > 0.0) {
+                const double fin_h = (inst_hfin > 0.0) ? inst_hfin : ((inst_tfin > 0.0) ? (2.0 * inst_tfin) : 20.0e-9);
+                spec.w_m = std::max(10.0e-9, inst_nfin * 2.0 * fin_h);
             }
             /* Convert BSIM/SPICE3f5 JS/JSS/JSD current density (A/m^2) into junction saturation current (A). */
             if (mdef->mosfet_js_density > 0.0) {
@@ -5998,8 +6263,9 @@ Diagnostic elaborate_element_line(
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                     if (k == "area") spec.area = v;
                     else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
-                    else if (k == "temp" || k == "dtemp" || k == "ic") {
-                        /* Accepted canonical SPICE/VBIC BJT instance parameter. */
+                    else if (k == "temp" || k == "dtemp" || k == "tref" || k == "ic" ||
+                             k == "sw_et" || k == "sw_noise" || k == "selft" || k == "scale") {
+                        /* Accepted canonical SPICE/VBIC/HICUM BJT instance parameter. */
                     }
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported BJT instance parameter '" + k + "'");
                 }
@@ -6330,6 +6596,29 @@ Diagnostic elaborate_element_line(
         }
         case 'O':
         case 'Y': {
+            /* Xyce YADC / YDAC devices:
+             *   YADC <inst> <in> <ref> <model> [R=...] [WIDTH=...]
+             *   YDAC <inst> <out> <ref> <model> [R=...] [WIDTH=...] */
+            if (tokens.size() >= 5u && (to_lower(raw_name) == "yadc" || to_lower(raw_name) == "ydac")) {
+                const bool is_adc = (to_lower(raw_name) == "yadc");
+                const std::string y_id = ElaboratorState::scoped_id(raw_name + "_" + tokens[1], scope_prefix);
+                const NodeId n_sig = state.resolve_node(tokens[2], scope_prefix, port_map);
+                const NodeId n_ref = state.resolve_node(tokens[3], scope_prefix, port_map);
+                double r_load = is_adc ? 1.0e12 : 1.0e3;
+                for (std::size_t i = 5u; i < tokens.size(); ++i) {
+                    const std::size_t eq = tokens[i].find('=');
+                    if (eq == std::string::npos) continue;
+                    const std::string k = to_lower(tokens[i].substr(0u, eq));
+                    double v = 0.0;
+                    if (eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v).ok() && k == "r" && v > 0.0) {
+                        r_load = v;
+                    }
+                }
+                if (n_sig.value != n_ref.value) {
+                    state.circuit.elements.push_back(core::ResistorSpec{y_id + "__r", n_sig, n_ref, r_load});
+                }
+                return Diagnostic::success();
+            }
             /* Xyce YDELAY device:
              *   YDELAY <inst> <out+> <out-> <in+> <in-> TD=<delay> [gain=...] [v0=...] [ic=...] */
             if (tokens.size() >= 6u && to_lower(raw_name) == "ydelay") {
@@ -6710,6 +6999,96 @@ Diagnostic elaborate_element_line(
                         }
                     }
                 }
+                if (gate_low == "jkff" || gate_low == "tff" || gate_low == "dff") {
+                    std::size_t m_idx = tokens.size();
+                    double ic_val = 0.0;
+                    bool has_ic = false;
+                    while (m_idx > 5u && tokens[m_idx - 1u].find('=') != std::string::npos) {
+                        const std::string& kv = tokens[m_idx - 1u];
+                        const std::size_t eq = kv.find('=');
+                        const std::string k = to_lower(kv.substr(0, eq));
+                        const std::string vs = to_lower(kv.substr(eq + 1u));
+                        if (k == "ic1" || k == "ic") {
+                            ic_val = (vs == "true" || vs == "1") ? 1.0 : 0.0;
+                            has_ic = true;
+                        } else if (k == "ic2" && !has_ic) {
+                            ic_val = (vs == "true" || vs == "1") ? 0.0 : 1.0;
+                            has_ic = true;
+                        }
+                        --m_idx;
+                    }
+                    const std::size_t model_pos = (m_idx > 0u) ? (m_idx - 1u) : 0u;
+                    const auto dmit = (model_pos < tokens.size()) ? state.models.find(to_lower(tokens[model_pos])) : state.models.end();
+                    const bool is_dig = (dmit != state.models.end() && dmit->second.kind == ModelDef::Kind::XyceDig);
+                    const double v_hi = (is_dig && dmit->second.xyce_dig_params.vref_v > 0.0)
+                                            ? dmit->second.xyce_dig_params.vref_v
+                                            : 3.0;
+                    auto inv_active_low = [&](const std::string& tag, const std::string& tok) -> NodeId {
+                        const NodeId n_in = state.resolve_node(tok, scope_prefix, port_map);
+                        const NodeId n_out = state.circuit.get_or_add_node(elem_id + "__" + tag);
+                        const std::string v_ref = (n_in.value == 0u) ? "0" : ("v(" + state.circuit.nodes[n_in.value] + ")");
+                        state.circuit.elements.push_back(core::BehavioralSourceSpec{
+                            elem_id + "__" + tag + "_b", n_out, NodeId{0u}, true,
+                            "0.5*(1 - tanh(20*((" + v_ref + ") - 0.5)))"});
+                        return n_out;
+                    };
+                    if (gate_low == "jkff" && model_pos >= 11u) {
+                        /* U<id> JKFF dpwr dgnd pre clr clk j k q qbar dmod [IC1=.. IC2=..] */
+                        core::XspiceAnalogSpec ff{};
+                        ff.id = elem_id;
+                        ff.kind = core::XspiceAnalogKind::DJkff;
+                        const NodeId n_j = state.resolve_node(tokens[7], scope_prefix, port_map);
+                        const NodeId n_k = state.resolve_node(tokens[8], scope_prefix, port_map);
+                        const NodeId n_clk = state.resolve_node(tokens[6], scope_prefix, port_map);
+                        const NodeId n_set = inv_active_low("pre", tokens[4]);
+                        const NodeId n_rst = inv_active_low("clr", tokens[5]);
+                        const NodeId n_q = state.resolve_node(tokens[9], scope_prefix, port_map);
+                        const NodeId n_qb = state.resolve_node(tokens[10], scope_prefix, port_map);
+                        ff.ports = {n_j, n_k, n_clk, n_set, n_rst, n_q, n_qb};
+                        ff.port_is_null = {false, false, false, false, false, false, false};
+                        ff.port_group_sizes = {1, 1, 1, 1, 1, 1, 1};
+                        ff.num_params["ic"] = ic_val;
+                        ff.num_params["v_hi"] = v_hi;
+                        state.circuit.elements.push_back(std::move(ff));
+                        return Diagnostic::success();
+                    }
+                    if (gate_low == "tff" && model_pos >= 8u) {
+                        /* U<id> TFF dpwr dgnd t clk q qbar dmod [IC1=.. IC2=..] */
+                        core::XspiceAnalogSpec ff{};
+                        ff.id = elem_id;
+                        ff.kind = core::XspiceAnalogKind::DJkff;
+                        const NodeId n_t = state.resolve_node(tokens[4], scope_prefix, port_map);
+                        const NodeId n_clk = state.resolve_node(tokens[5], scope_prefix, port_map);
+                        const NodeId n_q = state.resolve_node(tokens[6], scope_prefix, port_map);
+                        const NodeId n_qb = state.resolve_node(tokens[7], scope_prefix, port_map);
+                        ff.ports = {n_t, n_t, n_clk, NodeId{0u}, NodeId{0u}, n_q, n_qb};
+                        ff.port_is_null = {false, false, false, true, true, false, false};
+                        ff.port_group_sizes = {1, 1, 1, 1, 1, 1, 1};
+                        ff.num_params["ic"] = ic_val;
+                        ff.num_params["v_hi"] = v_hi;
+                        state.circuit.elements.push_back(std::move(ff));
+                        return Diagnostic::success();
+                    }
+                    if (gate_low == "dff" && model_pos >= 10u) {
+                        /* U<id> DFF dpwr dgnd pre clr clk d q qbar dmod [IC1=.. IC2=..] */
+                        core::XspiceAnalogSpec ff{};
+                        ff.id = elem_id;
+                        ff.kind = core::XspiceAnalogKind::DDff;
+                        const NodeId n_d = state.resolve_node(tokens[7], scope_prefix, port_map);
+                        const NodeId n_clk = state.resolve_node(tokens[6], scope_prefix, port_map);
+                        const NodeId n_set = inv_active_low("pre", tokens[4]);
+                        const NodeId n_rst = inv_active_low("clr", tokens[5]);
+                        const NodeId n_q = state.resolve_node(tokens[8], scope_prefix, port_map);
+                        const NodeId n_qb = state.resolve_node(tokens[9], scope_prefix, port_map);
+                        ff.ports = {n_d, n_clk, n_set, n_rst, n_q, n_qb};
+                        ff.port_is_null = {false, false, false, false, false, false};
+                        ff.port_group_sizes = {1, 1, 1, 1, 1, 1};
+                        ff.num_params["ic"] = ic_val;
+                        ff.num_params["v_hi"] = v_hi;
+                        state.circuit.elements.push_back(std::move(ff));
+                        return Diagnostic::success();
+                    }
+                }
             }
             /* Uniform Distributed RC Line (SPICE3f5 URC):
              *   U<id> n1 n2 n3 <urc_model> L=<length> [N=<lumps>] */
@@ -6866,7 +7245,8 @@ Diagnostic elaborate_element_line(
                     port_groups.push_back({std::move(t)});
                 }
             }
-            if (in_vec || port_groups.empty() || (!xp.is_analog && port_groups.size() < 2u)) {
+            if (in_vec || port_groups.empty() ||
+                (!xp.is_analog && xp.model_type != "d_pullup" && xp.model_type != "d_pulldown" && port_groups.size() < 2u)) {
                 return line_err(
                     line.line_no, StatusCode::InvalidArgument,
                     "malformed XSPICE port list on element '" + raw_name + "'");
@@ -6920,6 +7300,13 @@ Diagnostic elaborate_element_line(
                     std::size_t gsz = 0u;
                     for (const auto& ptok : grp) append_port_tok(ptok, gsz);
                     spec.port_group_sizes.push_back(gsz);
+                }
+                if ((spec.kind == core::XspiceAnalogKind::Table2d || spec.kind == core::XspiceAnalogKind::Table3d) &&
+                    !port_groups.empty() && !port_groups.back().empty()) {
+                    const std::string last_tok = to_lower(trim(port_groups.back().front()));
+                    if (last_tok.rfind("%id", 0u) == 0u || last_tok.rfind("%i(", 0u) == 0u || last_tok == "%i") {
+                        spec.bool_params["__out_is_current"] = true;
+                    }
                 }
 
                 /* Preload inline table or Touchstone .s1p frequency-response points for XFER. */
@@ -7063,6 +7450,182 @@ Diagnostic elaborate_element_line(
                         }
                         spec.table_rows.push_back(std::move(row));
                     }
+                } else if (spec.kind == core::XspiceAnalogKind::DState) {
+                    const auto fit = spec.str_params.find("state_file");
+                    if (fit == spec.str_params.end() || fit->second.empty()) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "D_STATE requires state_file=\"<path>\"");
+                    }
+                    std::filesystem::path fp(fit->second);
+                    if (fp.is_relative() && !state.parse_opts.base_dir.empty()) {
+                        fp = std::filesystem::path(state.parse_opts.base_dir) / fp;
+                    }
+                    std::ifstream ifs(fp);
+                    if (!ifs) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "cannot open D_STATE state_file '" + fp.string() + "'");
+                    }
+                    std::string ln;
+                    while (std::getline(ifs, ln)) {
+                        const std::string tln = trim(ln);
+                        if (tln.empty() || tln[0] == '*' || tln[0] == '#' || tln[0] == ';') continue;
+                        spec.state_lines.push_back(tln);
+                    }
+                } else if (spec.kind == core::XspiceAnalogKind::DVcd) {
+                    const auto fit = spec.str_params.find("file");
+                    if (fit == spec.str_params.end() || fit->second.empty()) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "D_VCD requires file=\"<path>\"");
+                    }
+                    std::filesystem::path fp(fit->second);
+                    if (fp.is_relative() && !state.parse_opts.base_dir.empty()) {
+                        fp = std::filesystem::path(state.parse_opts.base_dir) / fp;
+                    }
+                    std::ifstream ifs(fp);
+                    if (!ifs) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "cannot open D_VCD file '" + fp.string() + "'");
+                    }
+                    std::vector<std::string> wanted_sigs;
+                    if (const auto sit = spec.str_params.find("signals"); sit != spec.str_params.end()) {
+                        std::istringstream ss(sit->second);
+                        std::string nm;
+                        while (ss >> nm) wanted_sigs.push_back(to_lower(nm));
+                    }
+                    std::unordered_map<std::string, std::vector<std::size_t>> id_to_cols;
+                    std::vector<std::string> scope_stack;
+                    double timescale_s = 1.0e-9;
+                    double cur_t = 0.0;
+                    bool in_defs = true;
+                    std::vector<double> cur_vals(std::max<std::size_t>(1u, wanted_sigs.size()), 0.0);
+                    bool have_row = false;
+                    std::string ln;
+                    while (std::getline(ifs, ln)) {
+                        const std::string tln = trim(ln);
+                        if (tln.empty()) continue;
+                        if (tln.rfind("$timescale", 0u) == 0u) {
+                            std::string ts_tok = tln;
+                            while (ts_tok.find("$end") == std::string::npos && std::getline(ifs, ln)) {
+                                ts_tok += " " + ln;
+                            }
+                            const auto tst = tokenize_spice_line(ts_tok);
+                            for (const auto& tok : tst) {
+                                const std::string tl = to_lower(tok);
+                                if (tl == "$timescale" || tl == "$end") continue;
+                                double num = 1.0;
+                                std::size_t pos = 0u;
+                                while (pos < tl.size() && (std::isdigit(static_cast<unsigned char>(tl[pos])) || tl[pos] == '.')) ++pos;
+                                if (pos > 0u) {
+                                    num = std::strtod(tl.substr(0u, pos).c_str(), nullptr);
+                                    const std::string u = trim(tl.substr(pos));
+                                    if (u == "fs") timescale_s = num * 1.0e-15;
+                                    else if (u == "ps") timescale_s = num * 1.0e-12;
+                                    else if (u == "ns") timescale_s = num * 1.0e-9;
+                                    else if (u == "us") timescale_s = num * 1.0e-6;
+                                    else if (u == "ms") timescale_s = num * 1.0e-3;
+                                    else if (u == "s") timescale_s = num;
+                                }
+                            }
+                            continue;
+                        }
+                        if (in_defs) {
+                            if (tln.rfind("$scope", 0u) == 0u) {
+                                const auto st = tokenize_spice_line(tln);
+                                if (st.size() >= 3u) scope_stack.push_back(to_lower(st[2]));
+                            } else if (tln.rfind("$upscope", 0u) == 0u) {
+                                if (!scope_stack.empty()) scope_stack.pop_back();
+                            } else if (tln.rfind("$var", 0u) == 0u) {
+                                const auto st = tokenize_spice_line(tln);
+                                if (st.size() >= 5u) {
+                                    const std::string vid = st[3];
+                                    const std::string vname = to_lower(st[4]);
+                                    std::string full;
+                                    for (const auto& sc : scope_stack) full += sc + ".";
+                                    full += vname;
+                                    for (std::size_t ci = 0u; ci < wanted_sigs.size(); ++ci) {
+                                        if (wanted_sigs[ci] == full || wanted_sigs[ci] == vname) {
+                                            id_to_cols[vid].push_back(ci);
+                                        }
+                                    }
+                                }
+                            } else if (tln.rfind("$enddefinitions", 0u) == 0u) {
+                                in_defs = false;
+                            }
+                            continue;
+                        }
+                        if (tln[0] == '$') continue;
+                        if (tln[0] == '#') {
+                            if (have_row) {
+                                std::vector<double> r;
+                                r.reserve(1u + cur_vals.size());
+                                r.push_back(cur_t);
+                                for (double cv : cur_vals) r.push_back(cv);
+                                spec.table_rows.push_back(std::move(r));
+                            }
+                            cur_t = std::strtod(tln.c_str() + 1, nullptr) * timescale_s;
+                            have_row = true;
+                        } else if (tln[0] == '0' || tln[0] == '1' || tln[0] == 'x' || tln[0] == 'X' || tln[0] == 'z' || tln[0] == 'Z') {
+                            const std::string vid = trim(tln.substr(1u));
+                            const double bit_v = (tln[0] == '1') ? 1.0 : ((tln[0] == '0') ? 0.0 : 0.5);
+                            if (auto it = id_to_cols.find(vid); it != id_to_cols.end()) {
+                                for (std::size_t ci : it->second) cur_vals[ci] = bit_v;
+                                have_row = true;
+                            }
+                        }
+                    }
+                    if (have_row) {
+                        std::vector<double> r;
+                        r.reserve(1u + cur_vals.size());
+                        r.push_back(cur_t);
+                        for (double cv : cur_vals) r.push_back(cv);
+                        spec.table_rows.push_back(std::move(r));
+                    }
+                } else if (spec.kind == core::XspiceAnalogKind::Table2d || spec.kind == core::XspiceAnalogKind::Table3d) {
+                    const auto fit = spec.str_params.find("file");
+                    if (fit == spec.str_params.end() || fit->second.empty()) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "TABLE2D/TABLE3D requires file=\"<path>\"");
+                    }
+                    std::filesystem::path fp(fit->second);
+                    if (fp.is_relative() && !state.parse_opts.base_dir.empty()) {
+                        fp = std::filesystem::path(state.parse_opts.base_dir) / fp;
+                    }
+                    std::ifstream ifs(fp);
+                    if (!ifs) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        "cannot open TABLE2D/3D file '" + fp.string() + "'");
+                    }
+                    const std::size_t ndims = (spec.kind == core::XspiceAnalogKind::Table3d) ? 3u : 2u;
+                    std::vector<double> nums;
+                    std::vector<std::size_t> dims;
+                    std::string ln;
+                    std::size_t stage = 0u; /* 0 = dims, 1..ndims = axes, ndims+1 = values */
+                    while (std::getline(ifs, ln)) {
+                        const std::string tln = trim(ln);
+                        if (tln.empty() || tln[0] == '*' || tln[0] == '#' || tln[0] == ';') continue;
+                        std::istringstream ss(tln);
+                        std::string tok;
+                        while (ss >> tok) {
+                            double val = 0.0;
+                            if (!eval_value(line.line_no, tok, params, val).ok()) continue;
+                            if (stage == 0u) {
+                                const std::size_t sz = static_cast<std::size_t>(std::max<long long>(1LL, std::llround(val)));
+                                dims.push_back(sz);
+                                if (dims.size() == ndims) {
+                                    spec.grid_axes.resize(ndims);
+                                    stage = 1u;
+                                }
+                            } else if (stage <= ndims) {
+                                spec.grid_axes[stage - 1u].push_back(val);
+                                if (spec.grid_axes[stage - 1u].size() >= dims[stage - 1u]) {
+                                    ++stage;
+                                }
+                            } else {
+                                spec.grid_values.push_back(val);
+                            }
+                        }
+                    }
+                    (void)nums;
                 }
 
                 state.circuit.elements.push_back(std::move(spec));
@@ -7093,6 +7656,56 @@ Diagnostic elaborate_element_line(
                         elem_id + "_" + tag + "_b", out_nd, NodeId{0}, true, expr});
                 }
             };
+
+            if (xp.model_type == "bidi_bridge" && port_groups.size() >= 2u) {
+                const auto& an = port_groups[0];
+                const auto& dg = port_groups[1];
+                const std::size_t n = std::min(an.size(), dg.size());
+                double r_taper = 20.0;
+                if (auto it = xp.num_params.find("r_out"); it != xp.num_params.end() && it->second > 0.0) {
+                    r_taper = it->second;
+                }
+                r_taper = std::max(1.0, r_taper);
+                for (std::size_t bi = 0u; bi < n; ++bi) {
+                    const NodeId na = state.resolve_node(an[bi], scope_prefix, port_map);
+                    const NodeId nd = state.resolve_node(dg[bi], scope_prefix, port_map);
+                    state.circuit.elements.push_back(
+                        core::ResistorSpec{elem_id + "_bidi_" + std::to_string(bi), na, nd, r_taper});
+                }
+                return Diagnostic::success();
+            }
+            if (xp.model_type == "d_to_real" && port_groups.size() >= 2u) {
+                const NodeId nin = state.resolve_node(port_groups[0][0], scope_prefix, port_map);
+                const NodeId nout = state.resolve_node(port_groups[1][0], scope_prefix, port_map);
+                double g = 1.0;
+                double off = 0.0;
+                if (auto it = xp.num_params.find("gain"); it != xp.num_params.end() && it->second != 0.0) g = it->second;
+                if (auto it = xp.num_params.find("offset"); it != xp.num_params.end()) off = it->second;
+                const std::string expr = fmt_num(g) + "*" + node_v_ref(nin) + "+(" + fmt_num(off) + ")";
+                emit_buffered_b("d2r", nout, expr, xp.rise_delay_s);
+                return Diagnostic::success();
+            }
+            if ((xp.model_type == "d_pullup" || xp.model_type == "d_pulldown") && !port_groups.empty() && !port_groups[0].empty()) {
+                const double v_tgt = (xp.model_type == "d_pullup") ? ((xp.out_high_v != 0.0) ? xp.out_high_v : 5.0) : xp.out_low_v;
+                for (std::size_t bi = 0u; bi < port_groups[0].size(); ++bi) {
+                    const NodeId nd = state.resolve_node(port_groups[0][bi], scope_prefix, port_map);
+                    if (xp.model_type == "d_pullup") {
+                        const NodeId n_rail = state.circuit.get_or_add_node(elem_id + "_pu_rail_" + std::to_string(bi));
+                        state.circuit.elements.push_back(core::VoltageSourceSpec{
+                            elem_id + "_pu_v_" + std::to_string(bi), n_rail, NodeId{0u}, v_tgt, {0.0, 0.0}, std::nullopt});
+                        state.circuit.elements.push_back(core::ResistorSpec{
+                            elem_id + "_pu_r_" + std::to_string(bi), n_rail, nd, 1000.0});
+                    } else {
+                        state.circuit.elements.push_back(core::ResistorSpec{
+                            elem_id + "_pd_r_" + std::to_string(bi), nd, NodeId{0u}, 1000.0});
+                    }
+                    if (xp.input_load_f > 0.0) {
+                        state.circuit.elements.push_back(core::CapacitorSpec{
+                            elem_id + "_pl_c_" + std::to_string(bi), nd, NodeId{0u}, xp.input_load_f, std::nullopt});
+                    }
+                }
+                return Diagnostic::success();
+            }
 
             if (xp.model_type == "adc_bridge") {
                 const auto& ins = port_groups[0];
@@ -7642,9 +8255,9 @@ Diagnostic elaborate_lines(
                 state.registered_osdi_libs.push_back(state.resolve_osdi_path(unquote(tokens[1])));
                 continue;
             }
-            if (cmd == ".va" || cmd == ".hdl") {
+            if (cmd == ".va" || cmd == ".hdl" || cmd == ".verilog") {
                 if (tokens.size() < 2u) {
-                    return line_err(line.line_no, StatusCode::InvalidArgument, cmd + " requires Verilog-A/AMS file path");
+                    return line_err(line.line_no, StatusCode::InvalidArgument, cmd + " requires Verilog-A/AMS/Verilog file path");
                 }
                 const std::string resolved = state.resolve_osdi_path(unquote(tokens[1]));
                 std::string explicit_mod;
@@ -7652,53 +8265,59 @@ Diagnostic elaborate_lines(
                     const std::size_t eq = tokens[i].find('=');
                     if (eq != std::string::npos && to_lower(tokens[i].substr(0, eq)) == "module") {
                         explicit_mod = unquote(tokens[i].substr(eq + 1u));
+                    } else if (eq == std::string::npos && explicit_mod.empty()) {
+                        explicit_mod = unquote(tokens[i]);
                     }
                 }
                 if (!explicit_mod.empty()) {
                     state.vams_modules[to_lower(explicit_mod)] = {resolved, explicit_mod};
-                } else {
+                }
+                {
                     std::ifstream ifs(resolved);
                     if (!ifs) {
-                        return line_err(line.line_no, StatusCode::InvalidArgument,
-                                        "failed to open VAMS file '" + resolved + "'");
-                    }
-                    std::ostringstream oss;
-                    oss << ifs.rdbuf();
-                    const std::string raw = oss.str();
-                    std::string clean;
-                    clean.reserve(raw.size());
-                    for (std::size_t i = 0u; i < raw.size(); ++i) {
-                        if (raw[i] == '/' && i + 1u < raw.size() && raw[i + 1u] == '/') {
-                            while (i < raw.size() && raw[i] != '\n') ++i;
-                            clean.push_back('\n');
-                        } else if (raw[i] == '/' && i + 1u < raw.size() && raw[i + 1u] == '*') {
-                            i += 2u;
-                            while (i + 1u < raw.size() && !(raw[i] == '*' && raw[i + 1u] == '/')) ++i;
-                            ++i;
-                        } else {
-                            clean.push_back(raw[i]);
+                        if (explicit_mod.empty()) {
+                            return line_err(line.line_no, StatusCode::InvalidArgument,
+                                            "failed to open VAMS file '" + resolved + "'");
                         }
-                    }
-                    std::size_t p = 0u;
-                    bool found_any = false;
-                    while (p < clean.size()) {
-                        while (p < clean.size() && !(std::isalpha(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
-                        const std::size_t s = p;
-                        while (p < clean.size() && (std::isalnum(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
-                        if (p > s && to_lower(clean.substr(s, p - s)) == "module") {
-                            while (p < clean.size() && std::isspace(static_cast<unsigned char>(clean[p]))) ++p;
-                            const std::size_t ms = p;
-                            while (p < clean.size() && (std::isalnum(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
-                            if (p > ms) {
-                                const std::string mname = clean.substr(ms, p - ms);
-                                state.vams_modules[to_lower(mname)] = {resolved, mname};
-                                found_any = true;
+                    } else {
+                        std::ostringstream oss;
+                        oss << ifs.rdbuf();
+                        const std::string raw = oss.str();
+                        std::string clean;
+                        clean.reserve(raw.size());
+                        for (std::size_t i = 0u; i < raw.size(); ++i) {
+                            if (raw[i] == '/' && i + 1u < raw.size() && raw[i + 1u] == '/') {
+                                while (i < raw.size() && raw[i] != '\n') ++i;
+                                clean.push_back('\n');
+                            } else if (raw[i] == '/' && i + 1u < raw.size() && raw[i + 1u] == '*') {
+                                i += 2u;
+                                while (i + 1u < raw.size() && !(raw[i] == '*' && raw[i + 1u] == '/')) ++i;
+                                ++i;
+                            } else {
+                                clean.push_back(raw[i]);
                             }
                         }
-                    }
-                    if (!found_any) {
-                        return line_err(line.line_no, StatusCode::InvalidArgument,
-                                        "no module found in VAMS file '" + resolved + "'");
+                        std::size_t p = 0u;
+                        bool found_any = !explicit_mod.empty();
+                        while (p < clean.size()) {
+                            while (p < clean.size() && !(std::isalpha(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
+                            const std::size_t s = p;
+                            while (p < clean.size() && (std::isalnum(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
+                            if (p > s && to_lower(clean.substr(s, p - s)) == "module") {
+                                while (p < clean.size() && std::isspace(static_cast<unsigned char>(clean[p]))) ++p;
+                                const std::size_t ms = p;
+                                while (p < clean.size() && (std::isalnum(static_cast<unsigned char>(clean[p])) || clean[p] == '_')) ++p;
+                                if (p > ms) {
+                                    const std::string mname = clean.substr(ms, p - ms);
+                                    state.vams_modules[to_lower(mname)] = {resolved, mname};
+                                    found_any = true;
+                                }
+                            }
+                        }
+                        if (!found_any) {
+                            return line_err(line.line_no, StatusCode::InvalidArgument,
+                                            "no module found in VAMS file '" + resolved + "'");
+                        }
                     }
                 }
                 continue;
@@ -8187,6 +8806,9 @@ Diagnostic elaborate_lines(
                 std::size_t next_i = 0u;
                 if (auto d = parse_freq_spec_tokens(line.line_no, tokens, 1u, ac.frequencies_hz, next_i); !d.ok()) {
                     return d;
+                }
+                while (next_i < tokens.size() && tokens[next_i].find('=') != std::string::npos) {
+                    ++next_i;
                 }
                 if (next_i != tokens.size()) {
                     return line_err(line.line_no, StatusCode::InvalidArgument, ".AC requires <LIN|DEC|OCT> <n> <fstart> <fstop> or LIST <f1...>");

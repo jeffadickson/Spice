@@ -3024,6 +3024,193 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 return;
             }
 
+            if (method == "POST" && path == "/api/schematic/monte-carlo")
+            {
+                var req = await ReadJsonAsync<SchematicMonteCarloRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "monte-carlo requires document" });
+                    return;
+                }
+                int runs = Math.Clamp(req.Runs ?? 20, 5, 50);
+                double tolPct = Math.Clamp(req.TolerancePct ?? 5.0, 0.1, 50.0);
+                int seed = req.Seed ?? 42;
+                string modeStr = (req.AnalysisMode ?? "op").Trim().ToLowerInvariant();
+                AnalysisKind kind = modeStr switch
+                {
+                    "tran" => AnalysisKind.Transient,
+                    "ac" => AnalysisKind.Ac,
+                    _ => AnalysisKind.OperatingPoint
+                };
+                string metric = (req.Metric ?? (kind == AnalysisKind.Ac ? "bandwidth_3db" : "final")).Trim().ToLowerInvariant();
+                string requestedSig = (req.Signal ?? "v(out)").Trim();
+                double sigma = (tolPct / 100.0) / 3.0;
+                var rng = new Random(seed);
+                double NextGaussian()
+                {
+                    double u1 = Math.Max(1e-12, rng.NextDouble());
+                    double u2 = rng.NextDouble();
+                    return Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Cos(2.0 * Math.PI * u2);
+                }
+
+                var passiveKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "ohms", "r_ohms", "farads", "c_farads", "henries", "l_henries"
+                };
+                var values = new List<double>(runs);
+                string resolvedSig = requestedSig;
+                for (int r = 0; r < runs; r++)
+                {
+                    var pComps = new List<PlacedComponent>(req.Document.RootSheet.Components.Count);
+                    foreach (var comp in req.Document.RootSheet.Components)
+                    {
+                        bool isPassive = comp.DeviceKindId is "spice.resistor" or "spice.capacitor" or "spice.inductor";
+                        if (!isPassive)
+                        {
+                            pComps.Add(comp);
+                            continue;
+                        }
+                        var np = new Dictionary<string, double>(comp.Parameters, StringComparer.Ordinal);
+                        foreach (var pk in comp.Parameters.Keys.ToList())
+                        {
+                            if (passiveKeys.Contains(pk))
+                            {
+                                double factor = Math.Max(0.1, 1.0 + sigma * NextGaussian());
+                                np[pk] = Math.Max(1e-12, comp.Parameters[pk] * factor);
+                            }
+                        }
+                        pComps.Add(comp with { Parameters = np });
+                    }
+                    var pDoc = req.Document with { RootSheet = req.Document.RootSheet with { Components = pComps } };
+                    string net = SchematicCompiler.ExportSpiceNetlist(pDoc, kind, library: _library);
+                    var numOpts = new Dictionary<string, double>();
+                    if (kind == AnalysisKind.Transient)
+                    {
+                        numOpts["stop_time_s"] = Math.Max(1e-9, req.StopTimeSeconds ?? 1e-3);
+                        numOpts["max_step_s"] = Math.Max(1e-11, req.MaxStepSeconds ?? (numOpts["stop_time_s"] / 100.0));
+                    }
+                    else if (kind == AnalysisKind.Ac)
+                    {
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(
+                                net, @"^[VvIi]\S*\s+[^\r\n]*\b[Aa][Cc]\b",
+                                System.Text.RegularExpressions.RegexOptions.Multiline))
+                        {
+                            var lines = net.Split('\n');
+                            for (int li = 0; li < lines.Length; li++)
+                            {
+                                string tr = lines[li].TrimStart();
+                                if (tr.Length > 1 && (tr[0] == 'V' || tr[0] == 'v' || tr[0] == 'I' || tr[0] == 'i'))
+                                {
+                                    lines[li] = lines[li].TrimEnd('\r') + " AC 1";
+                                    break;
+                                }
+                            }
+                            net = string.Join('\n', lines);
+                        }
+                        numOpts["f_start_hz"] = Math.Max(1e-3, req.StartFreqHz ?? 10.0);
+                        numOpts["f_stop_hz"] = Math.Max(numOpts["f_start_hz"] * 10.0, req.StopFreqHz ?? 1e6);
+                        numOpts["points_per_decade"] = 20.0;
+                    }
+                    var sim = await _backend.RunSpiceDeckAsync(
+                        $"mc_run_{r}", net, kind, new SpiceDeckExecutionOptions(NumericOptions: numOpts), ct);
+                    var ds = _waveforms.Store(sim);
+                    var view = WaveformSessionEngine.SliceViewport(ds, maxBuckets: 1024);
+                    if (view.Series.Count == 0) continue;
+                    string sigKey = view.Series.Keys.FirstOrDefault(k => string.Equals(k, requestedSig, StringComparison.OrdinalIgnoreCase))
+                                    ?? view.Series.Keys.FirstOrDefault(k => k.StartsWith("v(", StringComparison.OrdinalIgnoreCase))
+                                    ?? view.Series.Keys.First();
+                    resolvedSig = sigKey;
+                    var ys = view.Series[sigKey];
+                    if (ys.Length == 0) continue;
+                    double mv;
+                    if (kind == AnalysisKind.Ac && metric == "bandwidth_3db")
+                    {
+                        var db = ys.Select(v => 20.0 * Math.Log10(Math.Max(1e-15, v))).ToArray();
+                        double target = db[0] - 3.0;
+                        mv = view.Axis.Length > 0 ? view.Axis[^1] : 0.0;
+                        for (int i = 1; i < db.Length && i < view.Axis.Length; i++)
+                        {
+                            if (db[i - 1] >= target && db[i] <= target && db[i - 1] != db[i])
+                            {
+                                double t = (target - db[i - 1]) / (db[i] - db[i - 1]);
+                                double lf = Math.Log10(Math.Max(1e-12, view.Axis[i - 1])) +
+                                            t * (Math.Log10(Math.Max(1e-12, view.Axis[i])) - Math.Log10(Math.Max(1e-12, view.Axis[i - 1])));
+                                mv = Math.Pow(10.0, lf);
+                                break;
+                            }
+                        }
+                    }
+                    else if (kind == AnalysisKind.Ac && metric == "dc_gain_db")
+                    {
+                        mv = 20.0 * Math.Log10(Math.Max(1e-15, ys[0]));
+                    }
+                    else if (metric == "max") mv = ys.Max();
+                    else if (metric == "min") mv = ys.Min();
+                    else if (metric == "peak_to_peak") mv = ys.Max() - ys.Min();
+                    else mv = ys[^1];
+                    if (double.IsFinite(mv)) values.Add(mv);
+                }
+
+                if (values.Count == 0)
+                {
+                    await WriteJsonAsync(ctx.Response, 422, new { ok = false, error = "Monte Carlo produced zero finite samples" });
+                    return;
+                }
+                var sorted = values.OrderBy(x => x).ToArray();
+                double mean = values.Average();
+                double variance = values.Count > 1 ? values.Sum(x => (x - mean) * (x - mean)) / (values.Count - 1) : 0.0;
+                double stdDev = Math.Sqrt(Math.Max(0.0, variance));
+                double vMin = sorted[0];
+                double vMax = sorted[^1];
+                double p5 = sorted[Math.Clamp((int)Math.Floor(0.05 * (sorted.Length - 1)), 0, sorted.Length - 1)];
+                double p95 = sorted[Math.Clamp((int)Math.Ceiling(0.95 * (sorted.Length - 1)), 0, sorted.Length - 1)];
+                const int nBins = 10;
+                double span = Math.Max(1e-12, vMax - vMin);
+                var counts = new int[nBins];
+                foreach (var val in values)
+                {
+                    int b = (int)Math.Floor(((val - vMin) / span) * nBins);
+                    counts[Math.Clamp(b, 0, nBins - 1)]++;
+                }
+                var bins = Enumerable.Range(0, nBins).Select(b => new
+                {
+                    low = vMin + span * (b / (double)nBins),
+                    high = vMin + span * ((b + 1) / (double)nBins),
+                    count = counts[b]
+                }).ToArray();
+
+                double lsl = req.LowerSpec ?? (mean - 3.0 * Math.Max(stdDev, 1e-12));
+                double usl = req.UpperSpec ?? (mean + 3.0 * Math.Max(stdDev, 1e-12));
+                int passCount = values.Count(v => v >= lsl && v <= usl);
+                double yieldPct = (passCount * 100.0) / values.Count;
+                double cp = stdDev > 1e-15 ? (usl - lsl) / (6.0 * stdDev) : 99.9;
+                double cpk = stdDev > 1e-15 ? Math.Min(usl - mean, mean - lsl) / (3.0 * stdDev) : 99.9;
+
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    ok = true,
+                    runs = values.Count,
+                    seed,
+                    tolerance_pct = tolPct,
+                    signal = resolvedSig,
+                    metric,
+                    values,
+                    mean,
+                    std_dev = stdDev,
+                    min = vMin,
+                    max = vMax,
+                    p5,
+                    p95,
+                    lower_spec = lsl,
+                    upper_spec = usl,
+                    bins,
+                    yield_pct = yieldPct,
+                    cp,
+                    cpk
+                });
+                return;
+            }
+
             if (method == "POST" && path == "/api/verify/catalog")
             {
                 var req = await ReadJsonAsync<VerifyCatalogHttpRequest>(ctx.Request);
@@ -3778,6 +3965,115 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         overstressed = over
                     };
                 }
+                else if (string.Equals(pc.DeviceKindId, "spice.fuse", StringComparison.OrdinalIgnoreCase))
+                {
+                    var rf = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__fuse_{cid}", StringComparison.OrdinalIgnoreCase));
+                    double curA = rf?.CurrentA ?? 0.0;
+                    double iRating = Math.Max(1e-4, pc.Parameters.GetValueOrDefault("i_rating_amps", 0.05));
+                    bool paramBlown = pc.Parameters.GetValueOrDefault("blown", 0.0) >= 0.5;
+                    bool blown = paramBlown || Math.Abs(curA) > iRating;
+                    double loadPct = Math.Min(999.0, (Math.Abs(curA) / iRating) * 100.0);
+                    double pw = rf?.PowerW ?? 0.0;
+                    components[cid] = new
+                    {
+                        voltage_v = rf?.VoltageV ?? 0.0,
+                        current_a = curA,
+                        i_rating_a = iRating,
+                        blown,
+                        load_pct = loadPct,
+                        power_w = pw,
+                        energy_j = 0.0,
+                        temp_c = blown ? 300.0 : Math.Clamp(25.0 + Math.Pow(Math.Abs(curA) / iRating, 2.0) * 140.0, 25.0, 300.0),
+                        led_luminance = 0.0,
+                        overstressed = blown
+                    };
+                }
+                else if (string.Equals(pc.DeviceKindId, "spice.logic_in", StringComparison.OrdinalIgnoreCase))
+                {
+                    var vl = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"V__lin_{cid}", StringComparison.OrdinalIgnoreCase));
+                    int state = pc.Parameters.GetValueOrDefault("state", 0.0) >= 0.5 ? 1 : 0;
+                    double vHigh = Math.Max(0.1, pc.Parameters.GetValueOrDefault("v_high", 5.0));
+                    double vOut = vl?.VoltageV ?? (state == 1 ? vHigh : 0.0);
+                    components[cid] = new
+                    {
+                        state,
+                        v_high = vHigh,
+                        v_out = vOut,
+                        voltage_v = vOut,
+                        current_a = vl?.CurrentA ?? 0.0,
+                        power_w = vl?.PowerW ?? 0.0,
+                        energy_j = 0.0,
+                        temp_c = 25.0,
+                        led_luminance = state == 1 ? 1.0 : 0.0,
+                        overstressed = false
+                    };
+                }
+                else if (string.Equals(pc.DeviceKindId, "spice.logic_probe", StringComparison.OrdinalIgnoreCase))
+                {
+                    var rp = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__lprb_{cid}", StringComparison.OrdinalIgnoreCase));
+                    double vIn = rp?.VoltageV ?? 0.0;
+                    double vTh = pc.Parameters.GetValueOrDefault("v_th", 2.5);
+                    int logic = vIn >= vTh ? 1 : 0;
+                    components[cid] = new
+                    {
+                        v_in = vIn,
+                        v_th = vTh,
+                        logic,
+                        voltage_v = vIn,
+                        current_a = rp?.CurrentA ?? 0.0,
+                        power_w = rp?.PowerW ?? 0.0,
+                        energy_j = 0.0,
+                        temp_c = 25.0,
+                        led_luminance = logic == 1 ? 1.0 : 0.0,
+                        overstressed = false
+                    };
+                }
+                else if (string.Equals(pc.DeviceKindId, "spice.gate", StringComparison.OrdinalIgnoreCase))
+                {
+                    int gType = (int)Math.Round(pc.Parameters.GetValueOrDefault("gate_type", 0.0));
+                    double vdd = Math.Max(0.5, pc.Parameters.GetValueOrDefault("vdd", 5.0));
+                    double vTh = pc.Parameters.GetValueOrDefault("v_th", 0.5 * vdd);
+                    var ra = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__gate_a_{cid}", StringComparison.OrdinalIgnoreCase));
+                    var rb = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__gate_b_{cid}", StringComparison.OrdinalIgnoreCase));
+                    var bg = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"B__gate_{cid}", StringComparison.OrdinalIgnoreCase));
+                    double vA = ra?.VoltageV ?? 0.0;
+                    double vB = rb?.VoltageV ?? 0.0;
+                    bool aHi = vA >= vTh;
+                    bool bHi = vB >= vTh;
+                    bool expectedY = gType switch
+                    {
+                        1 => aHi || bHi,
+                        2 => !(aHi && bHi),
+                        3 => !(aHi || bHi),
+                        4 => aHi ^ bHi,
+                        5 => !(aHi ^ bHi),
+                        6 => !aHi,
+                        _ => aHi && bHi
+                    };
+                    double vY = bg?.VoltageV ?? (expectedY ? vdd : 0.0);
+                    bool yHi = vY >= vTh;
+                    components[cid] = new
+                    {
+                        gate_type = gType,
+                        a_hi = aHi,
+                        b_hi = bHi,
+                        y_hi = yHi,
+                        v_y = vY,
+                        voltage_v = vY,
+                        current_a = bg?.CurrentA ?? 0.0,
+                        power_w = bg?.PowerW ?? 0.0,
+                        energy_j = 0.0,
+                        temp_c = 25.0,
+                        led_luminance = yHi ? 0.9 : 0.0,
+                        overstressed = false
+                    };
+                }
             }
         }
 
@@ -3933,4 +4229,19 @@ public sealed class WorkbenchServer : IAsyncDisposable
         double? StepStart = null,
         double? StepStop = null,
         int? StepCount = null);
+
+    private sealed record SchematicMonteCarloRequest(
+        SchematicDocument? Document = null,
+        string? AnalysisMode = null,
+        string? Signal = null,
+        string? Metric = null,
+        int? Runs = null,
+        double? TolerancePct = null,
+        int? Seed = null,
+        double? LowerSpec = null,
+        double? UpperSpec = null,
+        double? StopTimeSeconds = null,
+        double? MaxStepSeconds = null,
+        double? StartFreqHz = null,
+        double? StopFreqHz = null);
 }

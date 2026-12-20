@@ -257,6 +257,15 @@ public static class SpiceNetlistEmitter
                     sb.AppendLine($"{EnsurePrefix(dev.Id, 'L')} {dev.PinConnections["p"]} {dev.PinConnections["n"]} {modelName} N={Fmt(turns)}{ic}");
                     break;
                 }
+                case "spice.behavioral":
+                {
+                    var mode = dev.Parameters.GetValueOrDefault("mode", 0.0) >= 0.5 ? "I" : "V";
+                    var expr = !string.IsNullOrWhiteSpace(dev.BehavioralExpression)
+                        ? dev.BehavioralExpression
+                        : (!string.IsNullOrWhiteSpace(dev.ControlSourceId) ? dev.ControlSourceId : "0");
+                    sb.AppendLine($"{EnsurePrefix(dev.Id, 'B')} {dev.PinConnections["p"]} {dev.PinConnections["n"]} {mode}={expr}");
+                    break;
+                }
                 case "spice.subckt":
                 case "spice.osdi":
                 {
