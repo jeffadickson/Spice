@@ -459,6 +459,9 @@ public static class WorkbenchUi
             <option value="buck_pot_lc">Live: Buck LC Filter + Live Potentiometer Load</option>
             <option value="spdt_charge_pump">Live: SPDT Charge/Discharge LED Tank</option>
             <option value="active_bode_rlc">Live: Tunable RLC Resonant Filter (Bode + Ctrl+Drag)</option>
+            <option value="relay_driver_flyback">Live: SPDT Relay Driver + Flyback Diode + LEDs</option>
+            <option value="sevenseg_led_demo">Live: 7-Segment LED Display (Digit 3)</option>
+            <option value="curve_tracer_mos">Curve Tracer: BSIM4 65nm NMOS Bench</option>
             <option value="bridge_rect">Live: 60 Hz Full-Wave Bridge Rectifier</option>
             <option value="sallen_key">Live: Sallen-Key Active Low-Pass Filter</option>
             <option value="multisheet_rc">Multi-Sheet: 2-Stage Cascaded RC Filter</option>
@@ -529,6 +532,7 @@ public static class WorkbenchUi
           <button id="schem-run" class="icon-btn sim-btn" title="Run native C++26 simulation (F5)">&#9654; Simulate</button>
           <button id="btn-live-run" class="icon-btn primary" title="Start/Pause state-preserving C++26 Live Simulation (streams live scope + hot-swaps edits)">&#9889; Live Run</button>
           <button id="btn-param-sweep" class="icon-btn" title="Open Parametric Family Sweep panel (2-9 real C++26 overlaid curves)">&#128200; Sweep</button>
+          <button id="btn-curve-tracer" class="icon-btn" title="Open Semiconductor Curve Tracer (real C++26 2D .DC Id/Ic family curves)">&#128202; Curve Tracer</button>
           <button id="btn-tol-band" class="icon-btn" title="Compute shaded min/max Live Tolerance Band (±5% component corners)">Tol Band</button>
           <button id="btn-power-flow" class="icon-btn" title="Toggle Energy / Power Flow &amp; SOA Overstress Ledger (Alt+E)">Power Flow</button>
           <button id="btn-auto-step" class="icon-btn" title="Auto-select transient timestep from source edges and RC/LC time constants">Auto Step</button>
@@ -578,6 +582,8 @@ public static class WorkbenchUi
         <div class="ld-group">
           <button id="btn-live-trig" class="icon-btn" title="Cycle Scope Edge Trigger Lock (Off / Rising / Falling) to freeze periodic waveforms">&#127919; Trig: Off</button>
           <button id="btn-live-fft" class="icon-btn" title="Toggle Real-Time FFT Spectrum Analyzer &amp; THD% HUD during Live Run">&#128202; Live FFT</button>
+          <button id="btn-live-waterfall" class="icon-btn" title="Toggle scrolling FFT Spectrogram Waterfall mode during Live Run">&#127754; Waterfall</button>
+          <button id="btn-live-siggen" class="icon-btn" title="Open Live Signal Generator with logarithmic frequency auto-sweep">&#127926; SigGen</button>
           <button id="btn-live-logic" class="icon-btn" title="Toggle synchronized multi-channel Digital Logic Timing Strip during Live Run">&#128246; Logic Strip</button>
           <button id="btn-live-bode" class="icon-btn" title="Run real-time native C++26 AC Bode Network Analyzer (Mag dB, Phase, -3 dB fc, PM/GM)">&#128200; Bode</button>
           <button id="btn-scope-cursors" class="icon-btn" title="Toggle interactive draggable dual scope measurement cursors C1/C2 (dt, Hz, dV, dV/dt)">&#8853; Cursors</button>
@@ -592,6 +598,32 @@ public static class WorkbenchUi
           </select>
         </div>
       </div>
+      <div id="siggen-panel" class="live-deck" style="display:none;background:rgba(15,23,42,0.95);border-bottom:1px solid #a855f7">
+        <div class="ld-group">
+          <span style="color:#c084fc;font-weight:700;font-size:11px">SIGGEN:</span>
+          <select id="sg-src" title="Target source"></select>
+          <select id="sg-wave" title="Waveform shape">
+            <option value="dc">DC</option>
+            <option value="sin" selected>SIN</option>
+            <option value="pulse">PULSE</option>
+            <option value="square">SQUARE</option>
+            <option value="triangle">TRIANGLE</option>
+          </select>
+          <label style="font-size:10.5px;color:var(--muted)">Amp</label>
+          <input id="sg-amp" type="range" min="0.1" max="20" step="0.1" value="5" style="width:68px" />
+          <label style="font-size:10.5px;color:var(--muted)">Off</label>
+          <input id="sg-offset" type="range" min="-10" max="10" step="0.1" value="0" style="width:60px" />
+          <label style="font-size:10.5px;color:var(--muted)">Freq</label>
+          <input id="sg-freq" type="range" min="1" max="5" step="0.02" value="3" style="width:76px" title="Log frequency 10 Hz - 100 kHz" />
+          <label style="font-size:10.5px;color:var(--muted)">Duty</label>
+          <input id="sg-duty" type="range" min="5" max="95" step="1" value="50" style="width:52px" />
+          <span id="sg-readout" class="ld-badge">SIN 5.0V +0.0V · 1kHz · 50%</span>
+          <input id="sg-sweep-start" type="number" min="1" value="50" style="width:58px" title="Auto-sweep start Hz" />
+          <span style="color:var(--muted)">&rarr;</span>
+          <input id="sg-sweep-stop" type="number" min="10" value="5000" style="width:64px" title="Auto-sweep stop Hz" />
+          <button id="btn-sg-sweep-toggle" class="icon-btn" title="Start/stop logarithmic frequency auto-sweep">Sweep Hz</button>
+        </div>
+      </div>
       <div id="param-sweep-bar" class="live-deck" style="display:none;background:rgba(15,23,42,0.95);border-bottom:1px solid #38bdf8">
         <div class="ld-group">
           <span style="color:#38bdf8;font-weight:700;font-size:11px">FAMILY SWEEP:</span>
@@ -604,6 +636,24 @@ public static class WorkbenchUi
           <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:3px"><input id="swp-log" type="checkbox" checked />Log</label>
           <button id="btn-swp-run" class="icon-btn primary" title="Run real C++26 multi-curve family sweep">&#9654; Run Family</button>
           <button id="btn-swp-clear" class="icon-btn" title="Clear family sweep overlay">Clear</button>
+        </div>
+      </div>
+      <div id="curve-tracer-bar" class="live-deck" style="display:none;background:rgba(15,23,42,0.95);border-bottom:1px solid #22d3ee">
+        <div class="ld-group">
+          <span style="color:#22d3ee;font-weight:700;font-size:11px">CURVE TRACER:</span>
+          <select id="ct-target" title="Target semiconductor device"></select>
+          <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:3px"><input id="ct-isolated" type="checkbox" checked />Isolated Bench</label>
+          <input id="ct-vstart" type="number" step="any" value="0" style="width:62px" title="Primary sweep start (V)" placeholder="V start" />
+          <span style="color:var(--muted)">&rarr;</span>
+          <input id="ct-vstop" type="number" step="any" value="5" style="width:62px" title="Primary sweep stop (V)" placeholder="V stop" />
+          <span style="color:var(--muted);font-size:10.5px">Step:</span>
+          <input id="ct-sstart" type="number" step="any" value="1" style="width:62px" title="Step parameter start (Vgs/Ib)" placeholder="S start" />
+          <span style="color:var(--muted)">&rarr;</span>
+          <input id="ct-sstop" type="number" step="any" value="5" style="width:62px" title="Step parameter stop (Vgs/Ib)" placeholder="S stop" />
+          <input id="ct-steps" type="number" min="2" max="9" value="5" style="width:44px" title="Number of curves (2-9)" />
+          <button id="btn-ct-run" class="icon-btn primary" title="Run real C++26 2D .DC Curve Tracer">&#9654; Trace</button>
+          <button id="btn-ct-clear" class="icon-btn" title="Clear curve tracer overlay">Clear</button>
+          <div id="ct-kpi-bar" style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"></div>
         </div>
       </div>
 
@@ -1204,7 +1254,9 @@ n_emission=1.85</textarea>
       { kind: 'spice.toggle', prefix: 'SW', name: 'Toggle Switch', tag: 'Live Click', params: { closed: 1.0, ron_ohms: 1e-3, roff_ohms: 1e12 }, svg: '<svg viewBox="-45 -22 90 44"><line x1="-36" y1="0" x2="-14" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><line x1="14" y1="0" x2="36" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><circle cx="-14" cy="0" r="3" fill="#22c55e"/><circle cx="14" cy="0" r="3" fill="#22c55e"/><line x1="-14" y1="0" x2="13" y2="-11" stroke="#22c55e" stroke-width="2.8" stroke-linecap="round"/></svg>' },
       { kind: 'spice.button', prefix: 'BTN', name: 'Pushbutton', tag: 'Hold Live', params: { pressed: 0.0, ron_ohms: 1e-3, roff_ohms: 1e12 }, svg: '<svg viewBox="-45 -24 90 46"><line x1="-36" y1="0" x2="-14" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><line x1="14" y1="0" x2="36" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><circle cx="-14" cy="0" r="3" fill="#38bdf8"/><circle cx="14" cy="0" r="3" fill="#38bdf8"/><line x1="-15" y1="-10" x2="15" y2="-10" stroke="#38bdf8" stroke-width="2.8"/><line x1="0" y1="-10" x2="0" y2="-18" stroke="#38bdf8" stroke-width="2.2"/><rect x="-10" y="-22" width="20" height="5" rx="2" fill="#38bdf8"/></svg>' },
       { kind: 'spice.spdt', prefix: 'SW', name: 'SPDT Switch', tag: 'A/B Live', params: { throw: 0.0, ron_ohms: 1e-3, roff_ohms: 1e12 }, svg: '<svg viewBox="-45 -26 90 52"><line x1="-38" y1="0" x2="-14" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><line x1="14" y1="-16" x2="38" y2="-16" stroke="#e2e8f0" stroke-width="2.2"/><line x1="14" y1="16" x2="38" y2="16" stroke="#e2e8f0" stroke-width="2.2"/><circle cx="-14" cy="0" r="3" fill="#38bdf8"/><circle cx="14" cy="-16" r="3" fill="#38bdf8"/><circle cx="14" cy="16" r="3" fill="#f59e0b"/><line x1="-14" y1="0" x2="14" y2="-15" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round"/></svg>' },
-      { kind: 'spice.pot', prefix: 'POT', name: 'Potentiometer', tag: 'Live Wheel', params: { ohms: 10000.0, wiper: 0.5 }, svg: '<svg viewBox="-45 -24 90 46"><polyline points="-36,0 -22,0 -18,-8 -10,8 -2,-8 6,8 14,-8 20,0 36,0" fill="none" stroke="#e2e8f0" stroke-width="2.2"/><line x1="0" y1="-22" x2="0" y2="-11" stroke="#38bdf8" stroke-width="2"/><polygon points="0,-6 -4.5,-13 4.5,-13" fill="#38bdf8"/></svg>' }
+      { kind: 'spice.pot', prefix: 'POT', name: 'Potentiometer', tag: 'Live Wheel', params: { ohms: 10000.0, wiper: 0.5 }, svg: '<svg viewBox="-45 -24 90 46"><polyline points="-36,0 -22,0 -18,-8 -10,8 -2,-8 6,8 14,-8 20,0 36,0" fill="none" stroke="#e2e8f0" stroke-width="2.2"/><line x1="0" y1="-22" x2="0" y2="-11" stroke="#38bdf8" stroke-width="2"/><polygon points="0,-6 -4.5,-13 4.5,-13" fill="#38bdf8"/></svg>' },
+      { kind: 'spice.relay', prefix: 'K', name: 'Relay SPDT', tag: 'Coil Live', params: { v_pull: 3.5, coil_ohms: 250.0, coil_henries: 10e-3 }, svg: '<svg viewBox="-45 -28 90 56"><rect x="-26" y="-22" width="18" height="44" rx="2" fill="#1e293b" stroke="#f59e0b" stroke-width="1.8"/><line x1="-22" y1="-12" x2="-12" y2="-8" stroke="#f59e0b" stroke-width="1.6"/><line x1="-22" y1="-2" x2="-12" y2="2" stroke="#f59e0b" stroke-width="1.6"/><line x1="-22" y1="8" x2="-12" y2="12" stroke="#f59e0b" stroke-width="1.6"/><line x1="22" y1="0" x2="10" y2="18" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/><circle cx="10" cy="-18" r="2.6" fill="#22c55e"/><circle cx="10" cy="18" r="2.6" fill="#f59e0b"/><circle cx="22" cy="0" r="2.6" fill="#e2e8f0"/></svg>' },
+      { kind: 'spice.sevenseg', prefix: 'DISP', name: '7-Seg LED', tag: 'Live 7-Seg', params: { r_seg_ohms: 220.0 }, svg: '<svg viewBox="-45 -32 90 64"><rect x="-20" y="-28" width="40" height="56" rx="4" fill="#0f172a" stroke="#475569" stroke-width="1.8"/><polygon points="-7,-22 9,-22 12,-19 9,-16 -7,-16 -10,-19" fill="#ef4444"/><polygon points="10,-17 14,-14 14,-1 10,2 7,-1 7,-14" fill="#ef4444"/><polygon points="10,4 14,7 14,20 10,23 7,20 7,7" fill="#ef4444"/><polygon points="-7,20 9,20 12,23 9,26 -7,26 -10,23" fill="#ef4444"/><polygon points="-9,4 -6,7 -6,20 -9,23 -13,20 -13,7" fill="#1e293b"/><polygon points="-9,-17 -6,-14 -6,-1 -9,2 -13,-1 -13,-14" fill="#1e293b"/><polygon points="-7,-1 9,-1 12,2 9,5 -7,5 -10,2" fill="#ef4444"/></svg>' }
     ];
 
     const SCHEM_PRESETS = {
@@ -1545,6 +1597,75 @@ n_emission=1.85</textarea>
             { netName: 'n2', connectedPins: [{ instanceId: 'R2', pinName: 'n' }, { instanceId: 'C2', pinName: 'p' }, { instanceId: 'X1', pinName: 'inp' }], isGlobalGround: false },
             { netName: 'out', connectedPins: [{ instanceId: 'X1', pinName: 'out' }, { instanceId: 'X1', pinName: 'inn' }, { instanceId: 'C1', pinName: 'n' }], isGlobalGround: false },
             { netName: 'GND', connectedPins: [{ instanceId: 'Vin', pinName: 'n' }, { instanceId: 'C2', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      relay_driver_flyback: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'relay_driver_flyback',
+        rootSheet: {
+          sheetId: 'root', title: 'SPDT Relay Driver + Flyback Diode + LEDs', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'V1', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 12.0 } },
+            { instanceId: 'SW1', deviceKindId: 'spice.toggle', x: 180, y: 120, rotationDegrees: 0, parameters: { closed: 0.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'D_fly', deviceKindId: 'spice.diode', x: 240, y: 200, rotationDegrees: 270, parameters: { is_amps: 2.52e-9, n_emission: 1.752 }, modelName: 'D1N4148', libraryPartId: 'foundation.diode.1n4148' },
+            { instanceId: 'K1', deviceKindId: 'spice.relay', x: 340, y: 160, rotationDegrees: 0, parameters: { v_pull: 5.0, coil_ohms: 250.0, coil_henries: 20e-3 } },
+            { instanceId: 'R_no', deviceKindId: 'spice.resistor', x: 460, y: 100, rotationDegrees: 0, parameters: { ohms: 330.0 } },
+            { instanceId: 'D_no', deviceKindId: 'spice.diode', x: 560, y: 140, rotationDegrees: 90, displayValue: 'LED_GREEN', parameters: { is_amps: 1e-18, n_emission: 2.0 }, modelName: 'LED_RED', libraryPartId: 'foundation.diode.led_red' },
+            { instanceId: 'R_nc', deviceKindId: 'spice.resistor', x: 460, y: 220, rotationDegrees: 0, parameters: { ohms: 330.0 } },
+            { instanceId: 'D_nc', deviceKindId: 'spice.diode', x: 560, y: 260, rotationDegrees: 90, parameters: { is_amps: 1e-18, n_emission: 2.0 }, modelName: 'LED_RED', libraryPartId: 'foundation.diode.led_red' }
+          ],
+          nets: [
+            { netName: 'vcc', connectedPins: [{ instanceId: 'V1', pinName: 'p' }, { instanceId: 'SW1', pinName: 'p' }, { instanceId: 'K1', pinName: 'c' }], isGlobalGround: false },
+            { netName: 'coil_hi', connectedPins: [{ instanceId: 'SW1', pinName: 'n' }, { instanceId: 'K1', pinName: 'cp' }, { instanceId: 'D_fly', pinName: 'n' }], isGlobalGround: false },
+            { netName: 'no_out', connectedPins: [{ instanceId: 'K1', pinName: 'no' }, { instanceId: 'R_no', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'no_led', connectedPins: [{ instanceId: 'R_no', pinName: 'n' }, { instanceId: 'D_no', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'nc_out', connectedPins: [{ instanceId: 'K1', pinName: 'nc' }, { instanceId: 'R_nc', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'nc_led', connectedPins: [{ instanceId: 'R_nc', pinName: 'n' }, { instanceId: 'D_nc', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'K1', pinName: 'cn' }, { instanceId: 'D_fly', pinName: 'p' }, { instanceId: 'D_no', pinName: 'n' }, { instanceId: 'D_nc', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      sevenseg_led_demo: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'sevenseg_led_demo',
+        rootSheet: {
+          sheetId: 'root', title: 'Live 7-Segment LED Display (Digit 3)', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'V1', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 5.0 } },
+            { instanceId: 'SWA', deviceKindId: 'spice.toggle', x: 200, y: 60, rotationDegrees: 0, parameters: { closed: 1.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'SWB', deviceKindId: 'spice.toggle', x: 200, y: 100, rotationDegrees: 0, parameters: { closed: 1.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'SWC', deviceKindId: 'spice.toggle', x: 200, y: 140, rotationDegrees: 0, parameters: { closed: 1.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'SWD', deviceKindId: 'spice.toggle', x: 200, y: 180, rotationDegrees: 0, parameters: { closed: 1.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'SWE', deviceKindId: 'spice.toggle', x: 200, y: 220, rotationDegrees: 0, parameters: { closed: 0.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'SWF', deviceKindId: 'spice.toggle', x: 200, y: 260, rotationDegrees: 0, parameters: { closed: 0.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'SWG', deviceKindId: 'spice.toggle', x: 200, y: 300, rotationDegrees: 0, parameters: { closed: 1.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'DISP1', deviceKindId: 'spice.sevenseg', x: 380, y: 180, rotationDegrees: 0, parameters: { r_seg_ohms: 220.0 } }
+          ],
+          nets: [
+            { netName: 'vcc', connectedPins: [{ instanceId: 'V1', pinName: 'p' }, { instanceId: 'SWA', pinName: 'p' }, { instanceId: 'SWB', pinName: 'p' }, { instanceId: 'SWC', pinName: 'p' }, { instanceId: 'SWD', pinName: 'p' }, { instanceId: 'SWE', pinName: 'p' }, { instanceId: 'SWF', pinName: 'p' }, { instanceId: 'SWG', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'seg_a', connectedPins: [{ instanceId: 'SWA', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'a' }], isGlobalGround: false },
+            { netName: 'seg_b', connectedPins: [{ instanceId: 'SWB', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'b' }], isGlobalGround: false },
+            { netName: 'seg_c', connectedPins: [{ instanceId: 'SWC', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'c' }], isGlobalGround: false },
+            { netName: 'seg_d', connectedPins: [{ instanceId: 'SWD', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'd' }], isGlobalGround: false },
+            { netName: 'seg_e', connectedPins: [{ instanceId: 'SWE', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'e' }], isGlobalGround: false },
+            { netName: 'seg_f', connectedPins: [{ instanceId: 'SWF', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'f' }], isGlobalGround: false },
+            { netName: 'seg_g', connectedPins: [{ instanceId: 'SWG', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'g' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'DISP1', pinName: 'com' }], isGlobalGround: true }
+          ]
+        }
+      },
+      curve_tracer_mos: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'curve_tracer_mos',
+        rootSheet: {
+          sheetId: 'root', title: 'BSIM4 65nm NMOS Curve Tracer Bench', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'Vgs', deviceKindId: 'spice.vsrc', x: 100, y: 180, rotationDegrees: 90, parameters: { dc_volts: 0.9 } },
+            { instanceId: 'M1', deviceKindId: 'spice.mosfet', x: 260, y: 180, rotationDegrees: 0, parameters: { w_m: 1e-6, l_m: 65e-9, level: 54, vth0_volts: 0.35 }, modelName: 'NCH65', libraryPartId: 'foundation.mos.bsim4_nch65' },
+            { instanceId: 'Vds', deviceKindId: 'spice.vsrc', x: 420, y: 180, rotationDegrees: 90, parameters: { dc_volts: 1.2 } }
+          ],
+          nets: [
+            { netName: 'gate', connectedPins: [{ instanceId: 'Vgs', pinName: 'p' }, { instanceId: 'M1', pinName: 'g' }], isGlobalGround: false },
+            { netName: 'drain', connectedPins: [{ instanceId: 'Vds', pinName: 'p' }, { instanceId: 'M1', pinName: 'd' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'Vgs', pinName: 'n' }, { instanceId: 'Vds', pinName: 'n' }, { instanceId: 'M1', pinName: 's' }, { instanceId: 'M1', pinName: 'b' }], isGlobalGround: true }
           ]
         }
       }
@@ -5634,13 +5755,19 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       activeSheetId = currentSchem.rootSheet?.sheetId || 'root';
       selectedInstance = null;
       zoomState = { scale: 1.0, vb: null, baseVb: null };
-      if (e.target.value === 'bsim4_inv' || e.target.value === 'bjt_amp' || e.target.value === 'opamp_buf') {
+      if (typeof liveCtrl === 'object' && liveCtrl) {
+        liveCtrl.curveTracerData = null;
+        liveCtrl.waterfallHistory = [];
+      }
+      if (e.target.value === 'bsim4_inv' || e.target.value === 'bjt_amp' || e.target.value === 'opamp_buf' || e.target.value === 'sevenseg_led_demo' || e.target.value === 'curve_tracer_mos') {
         document.getElementById('schem-analysis').value = 'op';
-      } else if (e.target.value === 'multisheet_rc' || e.target.value === 'rlc_ring' || e.target.value === 'led_pwm' || e.target.value === 'bridge_rect' || e.target.value === 'sallen_key') {
+      } else if (e.target.value === 'multisheet_rc' || e.target.value === 'rlc_ring' || e.target.value === 'led_pwm' || e.target.value === 'bridge_rect' || e.target.value === 'sallen_key' || e.target.value === 'relay_driver_flyback') {
         document.getElementById('schem-analysis').value = 'tran';
       }
       refreshAllSchematicViews();
       if (typeof syncLiveFgSources === 'function') syncLiveFgSources();
+      if (typeof syncCurveTracerSelectors === 'function') syncCurveTracerSelectors();
+      if (typeof syncSigGenSources === 'function') syncSigGenSources();
       runSchematicSim();
     });
     document.getElementById('schem-analysis').addEventListener('change', runSchematicSim);
@@ -5841,8 +5968,14 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       xyY: '',
       trigMode: 'off', // 'off' | 'rise' | 'fall'
       liveFftMode: false,
+      waterfallMode: false,
+      waterfallHistory: [],
       lastSpectrum: null,
       fftTick: 0,
+      curveTracerData: null,
+      sgSweepActive: false,
+      sgSweepTimer: null,
+      sgSweepFrac: 0,
       logicStripMode: false,
       bodeMode: false,
       bodeData: null,
@@ -6156,6 +6289,43 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
             eBg.setAttribute('opacity', '0');
             eFill.setAttribute('opacity', '0');
           }
+        }
+
+        // Electromechanical SPDT relay coil glow & armature blade
+        const rlyBlade = g.querySelector('.spice-relay-blade');
+        const rlyGlow = g.querySelector('.spice-relay-coil-glow');
+        if (rlyBlade || rlyGlow) {
+          let energized = tRec?.energized;
+          if (typeof energized !== 'boolean') {
+            const vPull = Number(g.getAttribute('data-relay-vpull') || 3.5);
+            const pCp = g.querySelector('.spice-pin[data-pin="cp"]');
+            const pCn = g.querySelector('.spice-pin[data-pin="cn"]');
+            const vCp = Number(pCp?.getAttribute('data-voltage'));
+            const vCn = Number(pCn?.getAttribute('data-voltage'));
+            energized = Number.isFinite(vCp) && Number.isFinite(vCn) && Math.abs(vCp - vCn) >= vPull;
+          }
+          if (rlyBlade) {
+            rlyBlade.setAttribute('y2', energized ? '-18' : '18');
+            rlyBlade.setAttribute('stroke', energized ? '#22c55e' : '#f59e0b');
+          }
+          if (rlyGlow) {
+            rlyGlow.setAttribute('opacity', (liveLook && energized) ? '0.35' : '0');
+          }
+        }
+
+        // 7-segment LED bar illumination & hex digit tooltip
+        const segEls = g.querySelectorAll('.spice-7seg-seg[data-seg]');
+        if (segEls.length > 0) {
+          const segs = tRec?.segments || {};
+          segEls.forEach((el) => {
+            const sName = el.getAttribute('data-seg') || '';
+            const lum = Number(segs[sName] || 0);
+            const on = liveLook && Number.isFinite(lum) && lum > 0.05;
+            el.setAttribute('fill', on ? '#ef4444' : '#1e293b');
+            el.setAttribute('fill-opacity', on ? (0.35 + 0.65 * Math.min(1, lum)).toFixed(2) : '1');
+          });
+          if (tRec?.digit) g.setAttribute('data-sevenseg-digit', tRec.digit);
+          else g.removeAttribute('data-sevenseg-digit');
         }
       });
 
@@ -6692,7 +6862,7 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
     }
 
     async function refreshLiveSpectrum() {
-      if (!liveCtrl.liveFftMode) return;
+      if (!liveCtrl.liveFftMode && !liveCtrl.waterfallMode) return;
       const sigKeys = Object.keys(liveCtrl.rollSeries || {}).filter((k) => k.toLowerCase().startsWith('v('));
       if (sigKeys.length === 0 || (liveCtrl.rollAxis || []).length < 16) return;
       const key = sigKeys.find((k) => k.toLowerCase() === 'v(out)') || sigKeys[0];
@@ -6704,6 +6874,12 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
         if (resp.ok) {
           liveCtrl.lastSpectrum = await resp.json();
           liveCtrl.lastSpectrumSig = key;
+          if (Array.isArray(liveCtrl.lastSpectrum?.mag_db) && liveCtrl.lastSpectrum.mag_db.length > 0) {
+            liveCtrl.waterfallHistory.push(liveCtrl.lastSpectrum.mag_db.slice());
+            if (liveCtrl.waterfallHistory.length > 72) {
+              liveCtrl.waterfallHistory.splice(0, liveCtrl.waterfallHistory.length - 72);
+            }
+          }
           renderLiveCanvasFrame();
         }
       } catch {}
@@ -7078,11 +7254,19 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
     function renderLiveCanvasFrame() {
       const canvas = document.getElementById('schem-canvas');
       if (!canvas) return;
+      if (liveCtrl.curveTracerData) {
+        drawCurveTracerPlot(canvas, liveCtrl.curveTracerData);
+        return;
+      }
       if (liveCtrl.bodeMode) {
         drawLiveBodePlot(canvas, liveCtrl.bodeData);
         return;
       }
       const sigKeys = Object.keys(liveCtrl.rollSeries || {}).filter((k) => k.toLowerCase().startsWith('v(')).slice(0, 4);
+      if (liveCtrl.waterfallMode) {
+        drawLiveWaterfall(canvas, liveCtrl.waterfallHistory, liveCtrl.lastSpectrumSig || sigKeys[0] || 'v(out)');
+        return;
+      }
       if (sigKeys.length === 0 || (liveCtrl.rollAxis || []).length < 2) return;
       if (liveCtrl.liveFftMode) {
         drawLiveSpectrum(canvas, liveCtrl.lastSpectrum, liveCtrl.lastSpectrumSig || sigKeys[0]);
@@ -7132,7 +7316,7 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
               liveCtrl.rollSeries[k].push(...stepData.series[k]);
               if (liveCtrl.rollSeries[k].length > 260) liveCtrl.rollSeries[k].splice(0, liveCtrl.rollSeries[k].length - 260);
             });
-            if (liveCtrl.liveFftMode && (++liveCtrl.fftTick % 3 === 0)) {
+            if ((liveCtrl.liveFftMode || liveCtrl.waterfallMode) && (++liveCtrl.fftTick % 3 === 0)) {
               refreshLiveSpectrum();
             } else {
               renderLiveCanvasFrame();
@@ -7147,6 +7331,10 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
     function stopLiveSessionCleanly() {
       liveCtrl.running = false;
       if (liveCtrl.timer) { clearInterval(liveCtrl.timer); liveCtrl.timer = null; }
+      liveCtrl.sgSweepActive = false;
+      if (liveCtrl.sgSweepTimer) { clearInterval(liveCtrl.sgSweepTimer); liveCtrl.sgSweepTimer = null; }
+      const sgBtn = document.getElementById('btn-sg-sweep-toggle');
+      if (sgBtn) { sgBtn.classList.remove('primary'); sgBtn.textContent = 'Sweep Hz'; }
       if (liveCtrl.sessionId) {
         const sid = liveCtrl.sessionId;
         liveCtrl.sessionId = null;
@@ -7365,8 +7553,12 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
     document.getElementById('btn-live-fft')?.addEventListener('click', (e) => {
       liveCtrl.liveFftMode = !liveCtrl.liveFftMode;
       e.currentTarget.classList.toggle('primary', liveCtrl.liveFftMode);
-      if (liveCtrl.liveFftMode) refreshLiveSpectrum();
-      else renderLiveCanvasFrame();
+      if (liveCtrl.liveFftMode) {
+        liveCtrl.waterfallMode = false;
+        liveCtrl.curveTracerData = null;
+        document.getElementById('btn-live-waterfall')?.classList.remove('primary');
+        refreshLiveSpectrum();
+      } else renderLiveCanvasFrame();
     });
     document.getElementById('sel-live-fault')?.addEventListener('change', (e) => {
       const mode = e.target.value;
@@ -7651,6 +7843,7 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       const bar = document.getElementById('bode-kpi-bar');
       if (bar) bar.style.display = liveCtrl.bodeMode ? 'flex' : 'none';
       if (liveCtrl.bodeMode) {
+        liveCtrl.curveTracerData = null;
         await runLiveBodeAnalysis();
       } else {
         renderLiveCanvasFrame();
@@ -7662,6 +7855,294 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       const bar = document.getElementById('cursor-readout-bar');
       if (bar) bar.style.display = liveCtrl.cursorsOn ? 'flex' : 'none';
       renderLiveCanvasFrame();
+    });
+    function syncCurveTracerSelectors() {
+      const sel = document.getElementById('ct-target');
+      if (!sel) return;
+      const semis = (activeSheet()?.components || []).filter((c) =>
+        ['spice.mosfet', 'spice.bjt', 'spice.jfet', 'spice.vdmos', 'spice.mesfet', 'spice.diode'].includes(c.deviceKindId));
+      const prev = sel.value;
+      sel.innerHTML = '';
+      semis.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.instanceId;
+        opt.textContent = `${c.instanceId} (${c.modelName || c.deviceKindId.replace('spice.', '')})`;
+        sel.appendChild(opt);
+      });
+      if (semis.some((c) => c.instanceId === prev)) sel.value = prev;
+      const cur = semis.find((c) => c.instanceId === sel.value) || semis[0];
+      if (!cur) return;
+      const vs = document.getElementById('ct-vstart'), ve = document.getElementById('ct-vstop');
+      const ss = document.getElementById('ct-sstart'), se = document.getElementById('ct-sstop');
+      const isShort = cur.deviceKindId === 'spice.mosfet' && (cur.parameters?.l_m ?? 1e-6) < 0.2e-6;
+      if (cur.deviceKindId === 'spice.bjt') {
+        if (vs) vs.value = '0'; if (ve) ve.value = '10';
+        if (ss) ss.value = '1e-5'; if (se) se.value = '9e-5';
+      } else if (cur.deviceKindId === 'spice.diode') {
+        if (vs) vs.value = '0'; if (ve) ve.value = '1.2';
+        if (ss) ss.value = '25'; if (se) se.value = '25';
+      } else if (cur.deviceKindId === 'spice.jfet') {
+        if (vs) vs.value = '0'; if (ve) ve.value = '8';
+        if (ss) ss.value = '-2'; if (se) se.value = '0';
+      } else {
+        if (vs) vs.value = '0'; if (ve) ve.value = isShort ? '1.2' : '5';
+        if (ss) ss.value = isShort ? '0.4' : '1'; if (se) se.value = isShort ? '1.2' : '5';
+      }
+    }
+    function drawCurveTracerPlot(canvas, ct) {
+      if (!canvas || !ct || !Array.isArray(ct.axis) || !Array.isArray(ct.curves) || ct.curves.length === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = canvas.clientWidth || 700, H = canvas.clientHeight || 230;
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+        canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.save(); ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
+      const padL = 56, padR = 112, padT = 24, padB = 26;
+      const pw = Math.max(40, W - padL - padR), ph = Math.max(40, H - padT - padB);
+      const ax = ct.axis;
+      const xMin = ax[0], xMax = ax[ax.length - 1] || (xMin + 1);
+      let yMin = Infinity, yMax = -Infinity;
+      ct.curves.forEach((c) => (c.values || []).forEach((v) => {
+        if (Number.isFinite(v)) { yMin = Math.min(yMin, v); yMax = Math.max(yMax, v); }
+      }));
+      if (!Number.isFinite(yMin) || yMax <= yMin) { yMin = 0; yMax = 1e-3; }
+      const padY = (yMax - yMin) * 0.08; yMin -= padY * 0.2; yMax += padY;
+      const mapX = (x) => padL + ((x - xMin) / Math.max(1e-18, xMax - xMin)) * pw;
+      const mapY = (y) => padT + (1.0 - (y - yMin) / Math.max(1e-18, yMax - yMin)) * ph;
+      ctx.strokeStyle = 'rgba(51,65,85,0.45)'; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const gy = padT + (ph * g) / 4;
+        ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + pw, gy); ctx.stroke();
+        const lv = yMax - ((yMax - yMin) * g) / 4;
+        ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+        ctx.fillText(fmtSiAxis(lv, 'A'), 3, gy + 3);
+      }
+      const nc = ct.curves.length;
+      ct.curves.forEach((curve, idx) => {
+        const hue = Math.round(195 + (idx / Math.max(1, nc - 1)) * 160);
+        const col = `hsl(${hue % 360}, 92%, 62%)`;
+        const vals = curve.values || [];
+        ctx.strokeStyle = col; ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        for (let i = 0; i < Math.min(ax.length, vals.length); i++) {
+          const px = mapX(ax[i]), py = mapY(vals[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        const ly = padT + 10 + idx * 15;
+        ctx.fillStyle = col; ctx.fillRect(padL + pw + 8, ly - 6, 10, 4);
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '9px monospace';
+        ctx.fillText(curve.label || fmtSiAxis(curve.step_value, ct.step_unit || ''), padL + pw + 22, ly);
+      });
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10.5px monospace';
+      ctx.fillText(`CURVE TRACER: ${ct.device_id}  ${ct.y_label} vs ${ct.x_label}`, padL, 14);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+      ctx.fillText(`${xMin.toFixed(2)}V`, padL, H - 7);
+      ctx.fillText(`${xMax.toFixed(2)}V`, padL + pw - 36, H - 7);
+      ctx.restore();
+    }
+    async function runCurveTracer() {
+      const targetDeviceId = document.getElementById('ct-target')?.value || '';
+      const useIsolatedBench = !!document.getElementById('ct-isolated')?.checked;
+      const pStart = Number(document.getElementById('ct-vstart')?.value);
+      const pStop = Number(document.getElementById('ct-vstop')?.value);
+      const sStart = Number(document.getElementById('ct-sstart')?.value);
+      const sStop = Number(document.getElementById('ct-sstop')?.value);
+      const sCount = Math.max(2, Math.min(9, Number(document.getElementById('ct-steps')?.value) || 5));
+      try {
+        updateNotesChip([`Running ${sCount}-curve C++26 .DC Curve Tracer on ${targetDeviceId || 'device'}...`]);
+        const resp = await fetch('/api/schematic/curve-tracer', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            document: currentSchem,
+            targetDeviceId: targetDeviceId || null,
+            useIsolatedBench,
+            primaryStart: Number.isFinite(pStart) ? pStart : null,
+            primaryStop: Number.isFinite(pStop) ? pStop : null,
+            stepStart: Number.isFinite(sStart) ? sStart : null,
+            stepStop: Number.isFinite(sStop) ? sStop : null,
+            stepCount: sCount
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || 'curve-tracer failed');
+        liveCtrl.curveTracerData = data;
+        liveCtrl.bodeMode = false;
+        const kpi = document.getElementById('ct-kpi-bar');
+        if (kpi) {
+          const m = data.metrics || {};
+          const gmLbl = data.device_kind === 'spice.bjt' ? 'β' : 'g_m';
+          const gmVal = Number.isFinite(m.gm_or_beta_est)
+            ? (data.device_kind === 'spice.bjt' ? m.gm_or_beta_est.toFixed(1) : fmtSiAxis(m.gm_or_beta_est, 'S'))
+            : '--';
+          kpi.innerHTML =
+            `<span class="ld-badge">Max I: <b>${fmtSiAxis(m.max_current_a || 0, 'A')}</b></span>` +
+            `<span class="ld-badge">${gmLbl}: <b>${gmVal}</b></span>` +
+            `<span class="ld-badge">R_on: <b>${Number.isFinite(m.rds_on_ohms) ? fmtSiAxis(m.rds_on_ohms, 'Ω') : '--'}</b></span>`;
+        }
+        const canvas = document.getElementById('schem-canvas');
+        if (canvas) drawCurveTracerPlot(canvas, data);
+        updateNotesChip([`Curve Tracer complete: ${(data.curves || []).length} real C++26 curves for ${data.device_id}`]);
+      } catch (err) {
+        updateNotesChip([`Curve Tracer error: ${err.message}`]);
+      }
+    }
+    function drawLiveWaterfall(canvas, history, sigLabel) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = canvas.clientWidth || 700, H = canvas.clientHeight || 230;
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+        canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      }
+      ctx.save(); ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
+      if (!Array.isArray(history) || history.length === 0) {
+        ctx.fillStyle = '#94a3b8'; ctx.font = '11px monospace';
+        ctx.fillText('Collecting live FFT frames for Spectrogram Waterfall...', 20, H / 2);
+        ctx.restore(); return;
+      }
+      const padL = 44, padR = 14, padT = 22, padB = 20;
+      const pw = Math.max(20, W - padL - padR), topH = Math.round((H - padT - padB) * 0.34);
+      const wfY = padT + topH + 6, wfH = Math.max(24, H - wfY - padB);
+      const latest = history[history.length - 1];
+      const nBins = latest.length;
+      const dbMin = -90.0, dbMax = 15.0;
+      // Top live FFT trace
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 1; i < nBins; i++) {
+        const px = padL + (i / Math.max(1, nBins - 1)) * pw;
+        const u = Math.max(0, Math.min(1, (latest[i] - dbMin) / (dbMax - dbMin)));
+        const py = padT + topH * (1 - u);
+        if (i === 1) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      // Bottom scrolling spectrogram waterfall (newest row at top)
+      const rowH = Math.max(1.5, wfH / Math.max(1, history.length));
+      for (let r = 0; r < history.length; r++) {
+        const row = history[history.length - 1 - r];
+        const y = wfY + r * rowH;
+        const step = Math.max(1, Math.floor(row.length / Math.max(1, Math.floor(pw / 2))));
+        for (let b = 0; b < row.length; b += step) {
+          const u = Math.max(0, Math.min(1, (row[b] - dbMin) / (dbMax - dbMin)));
+          ctx.fillStyle = ironbowColor(u);
+          const x = padL + (b / Math.max(1, row.length)) * pw;
+          ctx.fillRect(x, y, Math.max(2, (step / Math.max(1, row.length)) * pw + 0.5), rowH + 0.5);
+        }
+      }
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10px monospace';
+      ctx.fillText(`FFT WATERFALL [${sigLabel}]  ${history.length} frames  THD: ${(liveCtrl.lastSpectrum?.thd_pct ?? 0).toFixed(2)}%`, padL, 14);
+      ctx.restore();
+    }
+    function syncSigGenSources() {
+      const sel = document.getElementById('sg-src');
+      if (!sel) return;
+      const sources = (activeSheet()?.components || []).filter((c) => c.deviceKindId === 'spice.vsrc' || c.deviceKindId === 'spice.isrc');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      sources.forEach((s) => {
+        const opt = document.createElement('option'); opt.value = s.instanceId; opt.textContent = s.instanceId; sel.appendChild(opt);
+      });
+      if (sources.some((s) => s.instanceId === prev)) sel.value = prev;
+    }
+    function applySigGenToSource() {
+      const sel = document.getElementById('sg-src');
+      const wave = document.getElementById('sg-wave')?.value || 'sin';
+      const amp = Number(document.getElementById('sg-amp')?.value) || 5.0;
+      const off = Number(document.getElementById('sg-offset')?.value) || 0.0;
+      const freq = Math.pow(10, Number(document.getElementById('sg-freq')?.value) || 3);
+      const duty = Math.max(5, Math.min(95, Number(document.getElementById('sg-duty')?.value) || 50)) / 100.0;
+      const readEl = document.getElementById('sg-readout');
+      if (readEl) readEl.textContent = `${wave.toUpperCase()} ${amp.toFixed(1)}V +${off.toFixed(1)}V · ${fmtSiAxis(freq, 'Hz')} · ${(duty * 100).toFixed(0)}%`;
+      const comp = activeSheet()?.components?.find((c) => c.instanceId === sel?.value);
+      if (!comp) return;
+      const p = comp.parameters = comp.parameters || {};
+      const isV = comp.deviceKindId === 'spice.vsrc';
+      const per = 1.0 / Math.max(1.0, freq);
+      delete p.sin_freq_hz; delete p.sin_amp; delete p.sin_offset;
+      delete p.pulse_v1; delete p.pulse_v2; delete p.pulse_per; delete p.pulse_pw; delete p.pulse_tr; delete p.pulse_tf; delete p.pulse_td;
+      if (wave === 'dc') {
+        if (isV) p.dc_volts = amp + off; else p.dc_amps = amp + off;
+      } else if (wave === 'sin') {
+        p.sin_offset = off; p.sin_amp = amp; p.sin_freq_hz = freq;
+        if (isV) p.dc_volts = off; else p.dc_amps = off;
+      } else if (wave === 'triangle') {
+        p.pulse_v1 = off - amp; p.pulse_v2 = off + amp; p.pulse_td = 0;
+        p.pulse_tr = per * 0.49; p.pulse_tf = per * 0.49; p.pulse_pw = per * 0.01; p.pulse_per = per;
+      } else {
+        const effDuty = wave === 'square' ? 0.5 : duty;
+        p.pulse_v1 = off; p.pulse_v2 = off + amp; p.pulse_td = 0;
+        p.pulse_tr = Math.max(1e-9, per * 0.005); p.pulse_tf = Math.max(1e-9, per * 0.005);
+        p.pulse_pw = per * effDuty; p.pulse_per = per;
+      }
+      if (liveCtrl.running) hotSwapLiveIfRunning();
+      else refreshAllSchematicViews();
+    }
+    document.getElementById('btn-curve-tracer')?.addEventListener('click', () => {
+      const bar = document.getElementById('curve-tracer-bar');
+      if (!bar) return;
+      const open = bar.style.display === 'none' || !bar.style.display;
+      bar.style.display = open ? 'flex' : 'none';
+      if (open) syncCurveTracerSelectors();
+    });
+    document.getElementById('ct-target')?.addEventListener('change', () => {
+      const cur = (activeSheet()?.components || []).find((c) => c.instanceId === document.getElementById('ct-target')?.value);
+      if (!cur) return;
+      const vs = document.getElementById('ct-vstart'), ve = document.getElementById('ct-vstop');
+      const ss = document.getElementById('ct-sstart'), se = document.getElementById('ct-sstop');
+      if (cur.deviceKindId === 'spice.bjt') { if (vs) vs.value = '0'; if (ve) ve.value = '10'; if (ss) ss.value = '1e-5'; if (se) se.value = '9e-5'; }
+      else if (cur.deviceKindId === 'spice.diode') { if (vs) vs.value = '0'; if (ve) ve.value = '1.2'; if (ss) ss.value = '25'; if (se) se.value = '25'; }
+    });
+    document.getElementById('btn-ct-run')?.addEventListener('click', runCurveTracer);
+    document.getElementById('btn-ct-clear')?.addEventListener('click', () => {
+      liveCtrl.curveTracerData = null;
+      const kpi = document.getElementById('ct-kpi-bar'); if (kpi) kpi.innerHTML = '';
+      renderLiveCanvasFrame();
+    });
+    document.getElementById('btn-live-waterfall')?.addEventListener('click', (e) => {
+      liveCtrl.waterfallMode = !liveCtrl.waterfallMode;
+      e.currentTarget.classList.toggle('primary', liveCtrl.waterfallMode);
+      if (liveCtrl.waterfallMode) {
+        liveCtrl.liveFftMode = false;
+        liveCtrl.curveTracerData = null;
+        document.getElementById('btn-live-fft')?.classList.remove('primary');
+        refreshLiveSpectrum();
+      } else renderLiveCanvasFrame();
+    });
+    document.getElementById('btn-live-siggen')?.addEventListener('click', (e) => {
+      const p = document.getElementById('siggen-panel');
+      if (!p) return;
+      const open = p.style.display === 'none' || !p.style.display;
+      p.style.display = open ? 'flex' : 'none';
+      e.currentTarget.classList.toggle('primary', open);
+      if (open) syncSigGenSources();
+    });
+    ['sg-src', 'sg-wave', 'sg-amp', 'sg-offset', 'sg-freq', 'sg-duty'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', applySigGenToSource);
+      document.getElementById(id)?.addEventListener('change', applySigGenToSource);
+    });
+    document.getElementById('btn-sg-sweep-toggle')?.addEventListener('click', (e) => {
+      liveCtrl.sgSweepActive = !liveCtrl.sgSweepActive;
+      e.currentTarget.classList.toggle('primary', liveCtrl.sgSweepActive);
+      e.currentTarget.textContent = liveCtrl.sgSweepActive ? 'Stop Sweep' : 'Sweep Hz';
+      if (liveCtrl.sgSweepTimer) { clearInterval(liveCtrl.sgSweepTimer); liveCtrl.sgSweepTimer = null; }
+      if (liveCtrl.sgSweepActive) {
+        liveCtrl.sgSweepFrac = 0;
+        liveCtrl.sgSweepTimer = setInterval(() => {
+          if (!liveCtrl.sgSweepActive) return;
+          const f0 = Math.max(1, Number(document.getElementById('sg-sweep-start')?.value) || 50);
+          const f1 = Math.max(f0 * 2, Number(document.getElementById('sg-sweep-stop')?.value) || 5000);
+          liveCtrl.sgSweepFrac = (liveCtrl.sgSweepFrac + 0.04) % 1.0;
+          const lf = Math.log10(f0) + liveCtrl.sgSweepFrac * (Math.log10(f1) - Math.log10(f0));
+          const fEl = document.getElementById('sg-freq');
+          if (fEl) fEl.value = String(Math.max(1, Math.min(5, lf)));
+          applySigGenToSource();
+        }, 160);
+      }
     });
     (() => {
       const canvas = document.getElementById('schem-canvas');

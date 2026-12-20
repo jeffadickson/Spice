@@ -259,6 +259,11 @@ PowerLedger compute_power_ledger(
 
     const bool has_dvdt = (x_prev != nullptr && x_prev->size() == x.size() && dt_s > 0.0);
     const double vt = 1.380649e-23 * temperature_k / 1.602176634e-19;
+    std::unordered_map<std::string, std::size_t> unk_by_name;
+    unk_by_name.reserve(plan.signals.size());
+    for (std::size_t ui = 0u; ui < plan.signals.size(); ++ui) {
+        unk_by_name.emplace(plan.signals[ui].id, ui);
+    }
 
     for (const auto& elem : plan.circuit.elements) {
         ComponentPowerSample s{};
@@ -322,10 +327,27 @@ PowerLedger compute_power_ledger(
         } else if (const auto* d = std::get_if<core::DiodeSpec>(&elem)) {
             s.id = d->id;
             s.kind = "D";
-            s.voltage_v = node_voltage(x, d->p) - node_voltage(x, d->n);
-            const double nvt = std::max(1.0e-6, d->n_emission * vt);
-            const double expo = std::clamp(s.voltage_v / nvt, -60.0, 40.0);
-            s.current_a = d->area * d->m_mult * (d->is_amps * std::expm1(expo) + d->gmin_siemens * s.voltage_v);
+            const double vp = node_voltage(x, d->p);
+            const double vn = node_voltage(x, d->n);
+            s.voltage_v = vp - vn;
+            if (d->rs_ohms > 0.0) {
+                if (auto it = unk_by_name.find("v(" + d->id + ":int)");
+                    it != unk_by_name.end() && it->second < x.size()) {
+                    const double scale = std::max(1.0e-30, d->area * d->m_mult);
+                    const double dt = temperature_k - (d->tnom_c + 273.15);
+                    const double rs_eff = std::max(
+                        1.0e-9, (d->rs_ohms / scale) * (1.0 + d->trs1 * dt + d->trs2 * dt * dt));
+                    s.current_a = (vp - x[it->second]) / rs_eff;
+                } else {
+                    const double nvt = std::max(1.0e-6, d->n_emission * vt);
+                    const double expo = std::clamp(s.voltage_v / nvt, -80.0, 80.0);
+                    s.current_a = d->area * d->m_mult * (d->is_amps * std::expm1(expo) + d->gmin_siemens * s.voltage_v);
+                }
+            } else {
+                const double nvt = std::max(1.0e-6, d->n_emission * vt);
+                const double expo = std::clamp(s.voltage_v / nvt, -80.0, 80.0);
+                s.current_a = d->area * d->m_mult * (d->is_amps * std::expm1(expo) + d->gmin_siemens * s.voltage_v);
+            }
             s.power_w = s.voltage_v * s.current_a;
             ledger.total_dissipated_w += std::max(0.0, s.power_w);
         } else if (const auto* m = std::get_if<core::MosfetSpec>(&elem)) {

@@ -774,4 +774,286 @@ public sealed class LiveSchematicStudioTests
             Assert.Contains(token, html, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public async Task Wave5_CurveTracer_Relay_SevenSeg_Waterfall_SigGen_ExecuteOnRealCpp26Engine()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(45) };
+
+        // 1. spice.relay ERC, SVG, netlist, and real C++26 live switching (coil off -> NC on; coil on -> NO on).
+        SchematicDocument BuildRelayDoc(double swClosed) => new(
+            SchemaVersion: "2.1",
+            Name: "relay_driver_flyback_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "Relay Driver Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double> { ["dc_volts"] = 12.0 }),
+                    new PlacedComponent("SW1", "spice.toggle", 180, 120, 0,
+                        new Dictionary<string, double> { ["closed"] = swClosed, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("D_fly", "spice.diode", 240, 200, 270,
+                        new Dictionary<string, double> { ["is_amps"] = 2.52e-9, ["n_emission"] = 1.752 },
+                        ModelName: "D1N4148",
+                        LibraryPartId: "foundation.diode.1n4148"),
+                    new PlacedComponent("K1", "spice.relay", 340, 160, 0,
+                        new Dictionary<string, double> { ["v_pull"] = 5.0, ["coil_ohms"] = 250.0, ["coil_henries"] = 20e-3 }),
+                    new PlacedComponent("R_no", "spice.resistor", 460, 100, 0,
+                        new Dictionary<string, double> { ["ohms"] = 330.0 }),
+                    new PlacedComponent("D_no", "spice.diode", 560, 140, 90,
+                        new Dictionary<string, double> { ["is_amps"] = 1e-18, ["n_emission"] = 2.0 },
+                        ModelName: "LED_RED",
+                        LibraryPartId: "foundation.diode.led_red"),
+                    new PlacedComponent("R_nc", "spice.resistor", 460, 220, 0,
+                        new Dictionary<string, double> { ["ohms"] = 330.0 }),
+                    new PlacedComponent("D_nc", "spice.diode", 560, 260, 90,
+                        new Dictionary<string, double> { ["is_amps"] = 1e-18, ["n_emission"] = 2.0 },
+                        ModelName: "LED_RED",
+                        LibraryPartId: "foundation.diode.led_red")
+                ],
+                [
+                    new WireNet("vcc", [new PinRef("V1", "p"), new PinRef("SW1", "p"), new PinRef("K1", "c")], false),
+                    new WireNet("coil_hi", [new PinRef("SW1", "n"), new PinRef("K1", "cp"), new PinRef("D_fly", "n")], false),
+                    new WireNet("no_out", [new PinRef("K1", "no"), new PinRef("R_no", "p")], false),
+                    new WireNet("no_led", [new PinRef("R_no", "n"), new PinRef("D_no", "p")], false),
+                    new WireNet("nc_out", [new PinRef("K1", "nc"), new PinRef("R_nc", "p")], false),
+                    new WireNet("nc_led", [new PinRef("R_nc", "n"), new PinRef("D_nc", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("K1", "cn"), new PinRef("D_fly", "p"), new PinRef("D_no", "n"), new PinRef("D_nc", "n")], true)
+                ]));
+
+        var rlyOff = BuildRelayDoc(0.0);
+        var rlyOn = BuildRelayDoc(1.0);
+        Assert.True(SchematicCompiler.CompileToIr(rlyOff).Succeeded);
+        string rlySvg = SchematicCompiler.ExportSvg(rlyOff);
+        Assert.Contains("spice-relay-blade", rlySvg, StringComparison.Ordinal);
+        Assert.Contains("spice-relay-coil-glow", rlySvg, StringComparison.Ordinal);
+        string rlyNet = SchematicCompiler.ExportSpiceNetlist(rlyOff, AnalysisKind.Transient);
+        Assert.Contains("R__rly_coil_", rlyNet, StringComparison.Ordinal);
+        Assert.Contains("L__rly_coil_", rlyNet, StringComparison.Ordinal);
+        Assert.Contains("S__rly_no_", rlyNet, StringComparison.Ordinal);
+        Assert.Contains("S__rly_nc_", rlyNet, StringComparison.Ordinal);
+
+        var rlyStart = await http.PostAsJsonAsync("/api/live/start", new { document = rlyOff }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, rlyStart.StatusCode);
+        string rlySid;
+        using (var sj = JsonDocument.Parse(await rlyStart.Content.ReadAsStringAsync()))
+        {
+            rlySid = sj.RootElement.GetProperty("session_id").GetString()!;
+        }
+
+        var stOff = await http.PostAsJsonAsync("/api/live/step", new { sessionId = rlySid, dtS = 5e-4, steps = 25, document = rlyOff }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, stOff.StatusCode);
+        using (var jOff = JsonDocument.Parse(await stOff.Content.ReadAsStringAsync()))
+        {
+            var sigs = jOff.RootElement.GetProperty("latest_signals");
+            var comps = jOff.RootElement.GetProperty("live_telemetry").GetProperty("components");
+            Assert.False(comps.GetProperty("K1").GetProperty("energized").GetBoolean());
+            Assert.True(comps.GetProperty("D_nc").GetProperty("current_a").GetDouble() > 1e-2, $"Expected NC LED conducting, got {comps.GetProperty("D_nc").GetProperty("current_a").GetDouble()}");
+            Assert.True(comps.GetProperty("D_nc").GetProperty("led_luminance").GetDouble() > 0.5);
+            Assert.True(comps.GetProperty("D_no").GetProperty("current_a").GetDouble() < 1e-6, $"Expected NO LED dark (~10nA leakage), got {comps.GetProperty("D_no").GetProperty("current_a").GetDouble()}");
+            Assert.Equal(0.0, comps.GetProperty("D_no").GetProperty("led_luminance").GetDouble());
+            Assert.True(sigs.GetProperty("v(nc_led)").GetDouble() > sigs.GetProperty("v(no_led)").GetDouble() + 0.3);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/api/live/edit", new { sessionId = rlySid, document = rlyOn }, JsonOpts)).StatusCode);
+        var stOn = await http.PostAsJsonAsync("/api/live/step", new { sessionId = rlySid, dtS = 5e-4, steps = 40, document = rlyOn }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, stOn.StatusCode);
+        using (var jOn = JsonDocument.Parse(await stOn.Content.ReadAsStringAsync()))
+        {
+            var sigs = jOn.RootElement.GetProperty("latest_signals");
+            var comps = jOn.RootElement.GetProperty("live_telemetry").GetProperty("components");
+            Assert.True(comps.GetProperty("K1").GetProperty("energized").GetBoolean());
+            Assert.True(comps.GetProperty("D_no").GetProperty("current_a").GetDouble() > 1e-2, $"Expected NO LED conducting, got {comps.GetProperty("D_no").GetProperty("current_a").GetDouble()}");
+            Assert.True(comps.GetProperty("D_no").GetProperty("led_luminance").GetDouble() > 0.5);
+            Assert.True(comps.GetProperty("D_nc").GetProperty("current_a").GetDouble() < 1e-6, $"Expected NC LED dark (~10nA leakage), got {comps.GetProperty("D_nc").GetProperty("current_a").GetDouble()}");
+            Assert.Equal(0.0, comps.GetProperty("D_nc").GetProperty("led_luminance").GetDouble());
+            Assert.True(sigs.GetProperty("v(no_led)").GetDouble() > sigs.GetProperty("v(nc_led)").GetDouble() + 0.3);
+        }
+        await http.PostAsJsonAsync("/api/live/stop", new { sessionId = rlySid }, JsonOpts);
+
+        // 2. spice.sevenseg ERC, SVG, netlist, and real C++26 OP hex digit decode ("3").
+        var sevenSegDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "sevenseg_digit3_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "7-Seg Digit 3 Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90, new Dictionary<string, double> { ["dc_volts"] = 5.0 }),
+                    new PlacedComponent("SWA", "spice.toggle", 200, 60, 0, new Dictionary<string, double> { ["closed"] = 1.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("SWB", "spice.toggle", 200, 100, 0, new Dictionary<string, double> { ["closed"] = 1.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("SWC", "spice.toggle", 200, 140, 0, new Dictionary<string, double> { ["closed"] = 1.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("SWD", "spice.toggle", 200, 180, 0, new Dictionary<string, double> { ["closed"] = 1.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("SWE", "spice.toggle", 200, 220, 0, new Dictionary<string, double> { ["closed"] = 0.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("SWF", "spice.toggle", 200, 260, 0, new Dictionary<string, double> { ["closed"] = 0.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("SWG", "spice.toggle", 200, 300, 0, new Dictionary<string, double> { ["closed"] = 1.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("DISP1", "spice.sevenseg", 380, 180, 0, new Dictionary<string, double> { ["r_seg_ohms"] = 220.0 })
+                ],
+                [
+                    new WireNet("vcc", [new PinRef("V1", "p"), new PinRef("SWA", "p"), new PinRef("SWB", "p"), new PinRef("SWC", "p"), new PinRef("SWD", "p"), new PinRef("SWE", "p"), new PinRef("SWF", "p"), new PinRef("SWG", "p")], false),
+                    new WireNet("seg_a", [new PinRef("SWA", "n"), new PinRef("DISP1", "a")], false),
+                    new WireNet("seg_b", [new PinRef("SWB", "n"), new PinRef("DISP1", "b")], false),
+                    new WireNet("seg_c", [new PinRef("SWC", "n"), new PinRef("DISP1", "c")], false),
+                    new WireNet("seg_d", [new PinRef("SWD", "n"), new PinRef("DISP1", "d")], false),
+                    new WireNet("seg_e", [new PinRef("SWE", "n"), new PinRef("DISP1", "e")], false),
+                    new WireNet("seg_f", [new PinRef("SWF", "n"), new PinRef("DISP1", "f")], false),
+                    new WireNet("seg_g", [new PinRef("SWG", "n"), new PinRef("DISP1", "g")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("DISP1", "com")], true)
+                ]));
+
+        Assert.True(SchematicCompiler.CompileToIr(sevenSegDoc).Succeeded);
+        Assert.Contains("spice-7seg-seg", SchematicCompiler.ExportSvg(sevenSegDoc), StringComparison.Ordinal);
+        string segNet = SchematicCompiler.ExportSpiceNetlist(sevenSegDoc, AnalysisKind.OperatingPoint);
+        Assert.Contains("R__7s_a_", segNet, StringComparison.Ordinal);
+        Assert.Contains("D__7s_a_", segNet, StringComparison.Ordinal);
+
+        var segResp = await http.PostAsJsonAsync("/api/schematic/simulate", new { document = sevenSegDoc, analysis = "op" }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, segResp.StatusCode);
+        using (var segJson = JsonDocument.Parse(await segResp.Content.ReadAsStringAsync()))
+        {
+            var disp = segJson.RootElement.GetProperty("live_telemetry").GetProperty("components").GetProperty("DISP1");
+            Assert.Equal("3", disp.GetProperty("digit").GetString());
+            var segs = disp.GetProperty("segments");
+            Assert.True(segs.GetProperty("a").GetDouble() > 0.4);
+            Assert.True(segs.GetProperty("g").GetDouble() > 0.4);
+            Assert.True(segs.GetProperty("e").GetDouble() < 0.05);
+            Assert.True(segs.GetProperty("f").GetDouble() < 0.05);
+        }
+
+        // 3. Real C++26 POST /api/schematic/curve-tracer (isolated BJT Q2N2222 and BSIM4 NMOS NCH65) + fixed AC param-sweep.
+        var bjtDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "ct_bjt_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "BJT Curve Tracer",
+                [
+                    new PlacedComponent("Q1", "spice.bjt", 240, 160, 0,
+                        new Dictionary<string, double> { ["area"] = 1.0 },
+                        ModelName: "Q2N2222",
+                        LibraryPartId: "foundation.bjt.2n2222")
+                ],
+                []));
+
+        var ctBjtResp = await http.PostAsJsonAsync("/api/schematic/curve-tracer", new
+        {
+            document = bjtDoc,
+            targetDeviceId = "Q1",
+            useIsolatedBench = true,
+            stepCount = 5
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, ctBjtResp.StatusCode);
+        using (var ctBjt = JsonDocument.Parse(await ctBjtResp.Content.ReadAsStringAsync()))
+        {
+            Assert.True(ctBjt.RootElement.GetProperty("ok").GetBoolean());
+            Assert.True(ctBjt.RootElement.GetProperty("axis").GetArrayLength() >= 20);
+            var curves = ctBjt.RootElement.GetProperty("curves");
+            Assert.Equal(5, curves.GetArrayLength());
+            var v0 = curves[0].GetProperty("values");
+            var v4 = curves[4].GetProperty("values");
+            double icLow = v0[v0.GetArrayLength() - 1].GetDouble();
+            double icHigh = v4[v4.GetArrayLength() - 1].GetDouble();
+            Assert.True(icHigh > icLow, $"Expected higher Ib to produce higher Ic: {icHigh} vs {icLow}");
+            var metrics = ctBjt.RootElement.GetProperty("metrics");
+            Assert.True(metrics.GetProperty("max_current_a").GetDouble() > 1e-3);
+            Assert.True(metrics.GetProperty("gm_or_beta_est").GetDouble() > 50.0);
+        }
+
+        var mosDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "ct_mos_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "MOS Curve Tracer",
+                [
+                    new PlacedComponent("M1", "spice.mosfet", 260, 180, 0,
+                        new Dictionary<string, double> { ["w_m"] = 1e-6, ["l_m"] = 65e-9, ["level"] = 54, ["vth0_volts"] = 0.35 },
+                        ModelName: "NCH65",
+                        LibraryPartId: "foundation.mos.bsim4_nch65")
+                ],
+                []));
+
+        var ctMosResp = await http.PostAsJsonAsync("/api/schematic/curve-tracer", new
+        {
+            document = mosDoc,
+            targetDeviceId = "M1",
+            useIsolatedBench = true,
+            stepCount = 5
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, ctMosResp.StatusCode);
+        using (var ctMos = JsonDocument.Parse(await ctMosResp.Content.ReadAsStringAsync()))
+        {
+            Assert.True(ctMos.RootElement.GetProperty("ok").GetBoolean());
+            var curves = ctMos.RootElement.GetProperty("curves");
+            Assert.Equal(5, curves.GetArrayLength());
+            var m0 = curves[0].GetProperty("values");
+            var m4 = curves[4].GetProperty("values");
+            double idLow = m0[m0.GetArrayLength() - 1].GetDouble();
+            double idHigh = m4[m4.GetArrayLength() - 1].GetDouble();
+            Assert.True(idHigh > idLow, $"Expected higher Vgs to produce higher Id: {idHigh} vs {idLow}");
+            Assert.True(ctMos.RootElement.GetProperty("metrics").GetProperty("max_current_a").GetDouble() > 1e-5);
+        }
+
+        var rcDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "ac_param_sweep_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "RC AC Sweep Test",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 160, 90, new Dictionary<string, double> { ["dc_volts"] = 0.0, ["ac_mag"] = 1.0 }),
+                    new PlacedComponent("R1", "spice.resistor", 220, 80, 0, new Dictionary<string, double> { ["ohms"] = 1000.0 }),
+                    new PlacedComponent("C1", "spice.capacitor", 340, 160, 90, new Dictionary<string, double> { ["farads"] = 1e-6, ["ic_volts"] = 0.0 })
+                ],
+                [
+                    new WireNet("in", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("out", [new PinRef("R1", "n"), new PinRef("C1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("C1", "n")], true)
+                ]));
+
+        var swpResp = await http.PostAsJsonAsync("/api/schematic/param-sweep", new
+        {
+            document = rcDoc,
+            instanceId = "R1",
+            parameter = "ohms",
+            start = 500.0,
+            stop = 2000.0,
+            steps = 3,
+            logScale = true,
+            analysisMode = "ac",
+            signal = "v(out)"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, swpResp.StatusCode);
+        using (var swpJson = JsonDocument.Parse(await swpResp.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("ac", swpJson.RootElement.GetProperty("analysis_mode").GetString());
+            var axis = swpJson.RootElement.GetProperty("axis");
+            Assert.True(axis.GetArrayLength() > 5);
+            Assert.True(axis[axis.GetArrayLength() - 1].GetDouble() > axis[0].GetDouble());
+            Assert.Equal(3, swpJson.RootElement.GetProperty("curves").GetArrayLength());
+        }
+
+        // 4. Verify embedded UI contains all Wave 5 hooks.
+        string html = await http.GetStringAsync("/");
+        foreach (string token in new[]
+        {
+            "spice.relay",
+            "spice.sevenseg",
+            "relay_driver_flyback",
+            "sevenseg_led_demo",
+            "curve_tracer_mos",
+            "/api/schematic/curve-tracer",
+            "btn-curve-tracer",
+            "curve-tracer-bar",
+            "btn-live-waterfall",
+            "btn-live-siggen",
+            "siggen-panel",
+            "btn-sg-sweep-toggle"
+        })
+        {
+            Assert.Contains(token, html, StringComparison.Ordinal);
+        }
+    }
 }

@@ -2899,6 +2899,215 @@ TEST_CASE("Wave 4: TRAN UIC/NOOP LTRA, zero-ohm R, MOS6 Sakurai-Newton, BSIM3SOI
     fs::remove_all(tmp_dir, rm_ec);
 }
 
+TEST_CASE("Wave 5: VBIC BJT, HFET, JFET Level-2, BSIM3SOI, JUNCAP200, SINE, and Verilog-AMS always/wreal/analog-ops") {
+    namespace fs = std::filesystem;
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_wave5_tests";
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
+    fs::create_directories(tmp_dir, ec);
+    auto write_file = [](const fs::path& p, const std::string& content) {
+        std::ofstream ofs(p);
+        REQUIRE(static_cast<bool>(ofs));
+        ofs << content;
+    };
+
+    /* 1. VBIC BJT (LEVEL=4 + LEVEL=11 4-terminal + SINE alias). */
+    {
+        const std::string txt =
+            "VBIC LEVEL=4 + LEVEL=11 + SINE alias\n"
+            "Vcc vcc 0 5\n"
+            "Rc1 c1 vcc 1k\n"
+            "Rb1 vcc b1 200k\n"
+            "Q1 c1 b1 0 0 NV4\n"
+            "Rc2 c2 vcc 1k\n"
+            "Rb2 vcc b2 200k\n"
+            "Q2 c2 b2 0 dt2 NV11\n"
+            "Rdt2 dt2 0 1e6\n"
+            "Vin in 0 0 SINE(0 0.1 1k 0 0)\n"
+            "Rin in 0 1k\n"
+            ".model NV4 NPN(LEVEL=4 IS=1e-16 IBEI=1e-18 IBCI=2e-17 IBEN=5e-15 NEN=1.9 IBCN=5e-15 NCN=1.9 RCX=10 RCI=60 RBX=10 RBI=40 RE=2 VEF=10 VER=4 CJCP=4e-13)\n"
+            ".model NV11 NPN(LEVEL=11 IS=6e-24 IBEI=5.9e-24 IBCI=1.6e-14 RBX=3.5 RBI=10 RCX=4.5 RCI=1.8 RE=0.8 RS=1e10 RTH=200 IBEN=2.4e-17 NEN=2.21 IBCN=9.4e-14 NCN=1.97)\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        const double vc1 = op.values[find_sig(plan, "v(c1)")];
+        REQUIRE(vc1 > 0.05 && vc1 < 4.95);
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(c2)")]));
+    }
+
+    /* 2. HFET (nhfet LEVEL=5) DC & DCFL inverter. */
+    {
+        const std::string txt =
+            "HFET nhfet LEVEL=5\n"
+            "vdd 1 0 2\n"
+            "vgs 2 0 0.5\n"
+            "z1 1 2 0 hfet l=1u w=10u\n"
+            ".model hfet nhfet level=5 rdi=0 rsi=0 m=2.57 lambda=0.17 vs=1.5e5 mu=0.385 vt0=0.13 eta=1.32 sigma0=0.04 vsigma=0.1 vsigmat=0.3 js1s=0 js1d=0 nmax=6e15\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "i(vdd)")] < -1.0e-6);
+    }
+
+    /* 3. JFET Level-2 (delta/theta) + BSIM3SOI extra foundry keys (wth0/k1w1/nofffd). */
+    {
+        const std::string txt =
+            "JFET L2 and BSIM3SOI FD keys\n"
+            "Vdd vdd 0 3.3\n"
+            "Vg g 0 1.5\n"
+            "Rd vdd d1 1k\n"
+            "J1 d1 0 0 SA2109 m=2 temp=27\n"
+            "Rms vdd d2 1k\n"
+            "M1 d2 g 0 0 NSOI w=2u l=0.35u\n"
+            ".MODEL SA2109 NJF(LEVEL=2 BETA=3.79e-4 VTO=-2.5 PB=0.65 LAMBDA=0.012 DELTA=0.37 THETA=0.011 RD=0 RS=10)\n"
+            ".MODEL NSOI NMOS(LEVEL=10 VERSION=3.1 TOX=7e-9 TSI=2.5e-7 TBOX=2e-7 VTH0=0.6 K1W1=0 K1W2=0 WTH0=0 FBJTII=0 SII0=0.5 DWBC=0 NOFFFD=1 VOFFFD=0 MOINFD=1e3)\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(d1)")] < 3.2);
+        REQUIRE(op.values[find_sig(plan, "v(d2)")] < 3.2);
+    }
+
+    /* 4. JUNCAP200 diode via N-element and 2-terminal X-instance. */
+    {
+        const std::string txt =
+            "JUNCAP200 N and X\n"
+            "V1 a 0 1.0\n"
+            "R1 a n1 1k\n"
+            "nj1 n1 0 jc200 ab=2e-9 ls=1e-4\n"
+            "R2 a n2 1k\n"
+            "xj2 n2 0 JUNCAP200 ab=1e-9 lg=0\n"
+            ".model jc200 juncap200\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(n1)")] > 0.3 && op.values[find_sig(plan, "v(n1)")] < 0.95);
+        REQUIRE(op.values[find_sig(plan, "v(n2)")] > 0.3 && op.values[find_sig(plan, "v(n2)")] < 0.95);
+    }
+
+    /* 5. Verilog-AMS Wave 5: always @(posedge clk) + transition + internal electrical + idtmod + white_noise. */
+    const fs::path va_path = tmp_dir / "w5_ams.vams";
+    write_file(va_path,
+        "`include \"disciplines.vams\"\n"
+        "`include \"constants.vams\"\n"
+        "`timescale 1ns/1ps\n"
+        "module w5_ams(in, clk, out, dq, zn, ny);\n"
+        "  input in, clk; electrical in, clk;\n"
+        "  output out; electrical out;\n"
+        "  output dq; reg dq;\n"
+        "  output zn; wire zn;\n"
+        "  output ny; wire ny;\n"
+        "  electrical fn;\n"
+        "  real ph, f;\n"
+        "  assign zn = 1'bz;\n"
+        "  nand g0(ny, dq, dq);\n"
+        "  initial begin dq = 1'b0; end\n"
+        "  always @(posedge clk) begin dq <= #2 (V(in) >= 0.5); end\n"
+        "  analog begin\n"
+        "    I(fn) <+ V(fn) + white_noise(4.0 * `P_K * $temperature, \"n\");\n"
+        "    f = 1e6 + V(fn);\n"
+        "    ph = idtmod(f, 0.0, 1.0, 0.0);\n"
+        "    V(out) <+ transition(dq ? 1.0 : -1.0, 0, 1n, 1n);\n"
+        "    $bound_step(10n);\n"
+        "  end\n"
+        "endmodule\n");
+    {
+        const std::string deck_txt =
+            "Wave 5 VAMS test\n"
+            ".hdl \"" + va_path.string() + "\"\n"
+            "Vin in 0 1.0\n"
+            "Vclk clk 0 PULSE(0 1 5n 0.2n 0.2n 10n 20n)\n"
+            "X1 in clk out dq zn ny w5_ams vdd=1.0\n"
+            "Rout out 0 1k\n"
+            "Rdq dq 0 10k\n"
+            "Rzn zn 0 10k\n"
+            "Rny ny 0 10k\n"
+            ".tran 1n 15n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 1.0e-9;
+        to.stop_s = 15.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        const auto s_dq = find_sig(plan, "v(dq)");
+        const auto s_out = find_sig(plan, "v(out)");
+        REQUIRE(tr.samples.back().values[s_dq] > 0.8);
+        REQUIRE(tr.samples.back().values[s_out] > 0.5);
+    }
+
+    /* 6. Verilog-AMS Wave 5: wreal continuous assign + forever/for + LHS concat {q1,q0}. */
+    const fs::path wr_path = tmp_dir / "w5_wreal.vams";
+    write_file(wr_path,
+        "`timescale 1ns/1ps\n"
+        "module w5_wreal(x, y, q1, q0);\n"
+        "  input x; wreal x;\n"
+        "  output y; wreal y;\n"
+        "  output q1, q0; reg q1, q0;\n"
+        "  real y0;\n"
+        "  integer k, code;\n"
+        "  assign y = y0;\n"
+        "  initial begin\n"
+        "    y0 = 0.0; code = 0;\n"
+        "    for (k = 0; k < 2; k = k + 1) code = code + 1;\n"
+        "    {q1, q0} = code;\n"
+        "    #5 y0 = 1.25;\n"
+        "  end\n"
+        "endmodule\n");
+    {
+        const std::string deck_txt =
+            "Wave 5 VAMS wreal/concat\n"
+            ".hdl \"" + wr_path.string() + "\"\n"
+            "Vx x 0 0.5\n"
+            "X1 x y q1 q0 w5_wreal vdd=1.0\n"
+            "Ry y 0 10k\n"
+            "Rq1 q1 0 10k\n"
+            "Rq0 q0 0 10k\n"
+            ".tran 1n 10n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 1.0e-9;
+        to.stop_s = 10.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(y)")] - 1.25) < 0.05);
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(q1)")] > 0.8);
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(q0)")] < 0.2);
+    }
+
+    std::error_code rm_ec;
+    fs::remove_all(tmp_dir, rm_ec);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

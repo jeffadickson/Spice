@@ -2484,7 +2484,7 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 Dictionary<string, double> numOpts;
                 if (mode == "ac")
                 {
-                    numOpts = new Dictionary<string, double> { ["fstart"] = 10.0, ["fstop"] = 1e6, ["points_per_dec"] = 20.0 };
+                    numOpts = new Dictionary<string, double> { ["f_start_hz"] = 10.0, ["f_stop_hz"] = 1e6, ["points_per_decade"] = 20.0 };
                 }
                 else
                 {
@@ -2735,6 +2735,279 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         unity_gain_hz = unityGainHz,
                         phase_margin_deg = phaseMarginDeg,
                         gain_margin_db = gainMarginDb
+                    }
+                });
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/curve-tracer")
+            {
+                var req = await ReadJsonAsync<SchematicCurveTracerRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "curve-tracer requires document" });
+                    return;
+                }
+
+                var sheet = req.Document.RootSheet;
+                var targetComp = !string.IsNullOrWhiteSpace(req.TargetDeviceId)
+                    ? sheet.Components.FirstOrDefault(c => string.Equals(c.InstanceId, req.TargetDeviceId, StringComparison.OrdinalIgnoreCase))
+                    : sheet.Components.FirstOrDefault(c => c.DeviceKindId is "spice.mosfet" or "spice.bjt" or "spice.jfet" or "spice.vdmos" or "spice.mesfet" or "spice.diode");
+                if (targetComp is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = "no characterizable semiconductor device found on root sheet" });
+                    return;
+                }
+
+                string kind = targetComp.DeviceKindId.ToLowerInvariant();
+                bool isSemi = kind is "spice.mosfet" or "spice.bjt" or "spice.jfet" or "spice.vdmos" or "spice.mesfet" or "spice.diode";
+                bool useIsolated = req.UseIsolatedBench ?? (isSemi && string.IsNullOrWhiteSpace(req.PrimarySourceId));
+
+                double[] MakeLinSpace(double a, double b, int n)
+                {
+                    if (n <= 1) return [a];
+                    var arr = new double[n];
+                    for (int i = 0; i < n; i++) arr[i] = a + (b - a) * (i / (double)(n - 1));
+                    return arr;
+                }
+
+                string xLabel = "V_DS (V)";
+                string yLabel = "I_D (A)";
+                string stepLabel = "V_GS";
+                string stepUnit = "V";
+                var curves = new List<object>();
+                double[]? commonAxis = null;
+                var curveArrays = new List<(double StepVal, double[] Values)>();
+
+                if (useIsolated && isSemi)
+                {
+                    CustomComponentDefinition? customPart = null;
+                    if (!string.IsNullOrWhiteSpace(targetComp.LibraryPartId))
+                    {
+                        customPart = req.Document.EmbeddedParts?.FirstOrDefault(p =>
+                            string.Equals(p.Id, targetComp.LibraryPartId, StringComparison.OrdinalIgnoreCase));
+                        if (customPart is null && _library.TryGet(targetComp.LibraryPartId, out var fromLib))
+                            customPart = fromLib;
+                    }
+                    if (customPart is null && !string.IsNullOrWhiteSpace(targetComp.ModelName) &&
+                        _library.TryFindByModelName(targetComp.ModelName, out var byMod))
+                    {
+                        customPart = byMod;
+                    }
+
+                    string modelCard = customPart?.AttachedModel?.SpiceText?.Trim() ?? "";
+                    string modelName = !string.IsNullOrWhiteSpace(targetComp.ModelName)
+                        ? targetComp.ModelName
+                        : (customPart?.AttachedModel?.ModelName ?? $"MOD_{targetComp.InstanceId}");
+                    if (string.IsNullOrWhiteSpace(modelCard))
+                    {
+                        modelCard = kind switch
+                        {
+                            "spice.bjt" => FormattableString.Invariant(
+                                $".MODEL {modelName} NPN(BF={targetComp.Parameters.GetValueOrDefault("bf", 150.0):G9} IS={targetComp.Parameters.GetValueOrDefault("is_amps", 1.4e-14):G9})"),
+                            "spice.mosfet" => FormattableString.Invariant(
+                                $".MODEL {modelName} {(targetComp.Parameters.GetValueOrDefault("vth0_volts", 0.4) < 0 ? "PMOS" : "NMOS")}(LEVEL={(int)Math.Round(targetComp.Parameters.GetValueOrDefault("level", 1.0))} VTO={targetComp.Parameters.GetValueOrDefault("vth0_volts", 0.4):G9} VTH0={targetComp.Parameters.GetValueOrDefault("vth0_volts", 0.4):G9} KP={targetComp.Parameters.GetValueOrDefault("kp_a_per_v2", 2e-4):G9})"),
+                            "spice.vdmos" => FormattableString.Invariant(
+                                $".MODEL {modelName} VDMOS(VTO={targetComp.Parameters.GetValueOrDefault("vto_volts", 3.0):G9} KP={targetComp.Parameters.GetValueOrDefault("kp_a_per_v2", 5.0):G9} RD={targetComp.Parameters.GetValueOrDefault("rd_ohms", 0.05):G9} RS={targetComp.Parameters.GetValueOrDefault("rs_ohms", 0.02):G9})"),
+                            "spice.jfet" => FormattableString.Invariant(
+                                $".MODEL {modelName} NJF(VTO={targetComp.Parameters.GetValueOrDefault("vto_volts", -2.0):G9} BETA={targetComp.Parameters.GetValueOrDefault("beta_a_per_v2", 1e-3):G9})"),
+                            "spice.mesfet" => FormattableString.Invariant(
+                                $".MODEL {modelName} NMF(LEVEL={(int)Math.Round(targetComp.Parameters.GetValueOrDefault("level", 1.0))} VTO={targetComp.Parameters.GetValueOrDefault("vto_volts", -1.5):G9} BETA={targetComp.Parameters.GetValueOrDefault("beta_a_per_v2", 0.05):G9})"),
+                            _ => FormattableString.Invariant(
+                                $".MODEL {modelName} D(IS={targetComp.Parameters.GetValueOrDefault("is_amps", 2.52e-9):G9} N={targetComp.Parameters.GetValueOrDefault("n_emission", 1.752):G9})")
+                        };
+                    }
+
+                    bool isShortChan = kind == "spice.mosfet" && targetComp.Parameters.GetValueOrDefault("l_m", 1e-6) < 0.2e-6;
+                    bool isPmos = kind == "spice.mosfet" && targetComp.Parameters.GetValueOrDefault("vth0_volts", 0.4) < 0.0;
+                    double pStart = req.PrimaryStart ?? 0.0;
+                    double pStop = req.PrimaryStop ?? kind switch
+                    {
+                        "spice.bjt" => 10.0,
+                        "spice.diode" => 1.2,
+                        _ => isShortChan ? 1.2 : 5.0
+                    };
+                    if (!double.IsFinite(pStart)) pStart = 0.0;
+                    if (!double.IsFinite(pStop) || Math.Abs(pStop - pStart) < 1e-6) pStop = pStart + 5.0;
+                    int pPoints = Math.Clamp(req.PrimaryPoints ?? 41, 5, 121);
+                    double pStep = Math.Max(1e-6, Math.Abs(pStop - pStart) / Math.Max(1, pPoints - 1));
+
+                    double sStart = req.StepStart ?? kind switch
+                    {
+                        "spice.bjt" => 10e-6,
+                        "spice.jfet" => -2.0,
+                        "spice.diode" => 25.0,
+                        _ => isShortChan ? (isPmos ? -0.4 : 0.4) : (isPmos ? -1.0 : 1.0)
+                    };
+                    double sStop = req.StepStop ?? kind switch
+                    {
+                        "spice.bjt" => 90e-6,
+                        "spice.jfet" => 0.0,
+                        "spice.diode" => 25.0,
+                        _ => isShortChan ? (isPmos ? -1.2 : 1.2) : (isPmos ? -5.0 : 5.0)
+                    };
+                    int sCount = kind == "spice.diode" ? Math.Clamp(req.StepCount ?? 1, 1, 5) : Math.Clamp(req.StepCount ?? 5, 2, 9);
+                    double[] stepVals = MakeLinSpace(sStart, sStop, sCount);
+
+                    string primarySrc = kind switch { "spice.bjt" => "Vce", "spice.diode" => "Vd", _ => "Vds" };
+                    if (kind == "spice.bjt") { xLabel = "V_CE (V)"; yLabel = "I_C (A)"; stepLabel = "I_B"; stepUnit = "A"; }
+                    else if (kind == "spice.diode") { xLabel = "V_D (V)"; yLabel = "I_D (A)"; stepLabel = "T"; stepUnit = "°C"; }
+                    else { xLabel = "V_DS (V)"; yLabel = "I_D (A)"; stepLabel = "V_GS"; stepUnit = "V"; }
+
+                    for (int k = 0; k < stepVals.Length; k++)
+                    {
+                        double sv = stepVals[k];
+                        string body = kind switch
+                        {
+                            "spice.bjt" => FormattableString.Invariant($"Vce c 0 0\nIb 0 b {sv:G17}\nQ1 c b 0 {modelName} {targetComp.Parameters.GetValueOrDefault("area", 1.0):G9}"),
+                            "spice.mosfet" => FormattableString.Invariant($"Vds d 0 0\nVgs g 0 {sv:G17}\nM1 d g 0 0 {modelName} W={targetComp.Parameters.GetValueOrDefault("w_m", 10e-6):G9} L={targetComp.Parameters.GetValueOrDefault("l_m", 1e-6):G9}"),
+                            "spice.vdmos" => FormattableString.Invariant($"Vds d 0 0\nVgs g 0 {sv:G17}\nM1 d g 0 {modelName}"),
+                            "spice.jfet" => FormattableString.Invariant($"Vds d 0 0\nVgs g 0 {sv:G17}\nJ1 d g 0 {modelName} {targetComp.Parameters.GetValueOrDefault("area", 1.0):G9}"),
+                            "spice.mesfet" => FormattableString.Invariant($"Vds d 0 0\nVgs g 0 {sv:G17}\nZ1 d g 0 {modelName} {targetComp.Parameters.GetValueOrDefault("area", 1.0):G9}"),
+                            _ => $"Vd p 0 0\nD1 p 0 {modelName}\n.TEMP {sv:G6}"
+                        };
+                        string net = $"* Curve Tracer {targetComp.InstanceId}\n{modelCard}\n{body}\n.END\n";
+                        var r = await _backend.RunSpiceDeckAsync(
+                            $"ct_{k}",
+                            net,
+                            AnalysisKind.DcSweep,
+                            new SpiceDeckExecutionOptions(
+                                SweepSourceId: primarySrc,
+                                NumericOptions: new Dictionary<string, double>
+                                {
+                                    ["start"] = Math.Min(pStart, pStop),
+                                    ["stop"] = Math.Max(pStart, pStop),
+                                    ["step"] = pStep
+                                }),
+                            ct);
+                        var ds = _waveforms.Store(r);
+                        if (ds.Axis.Length == 0)
+                        {
+                            await WriteJsonAsync(ctx.Response, 422, new { ok = false, error = r.ErrorMessage ?? "DC sweep failed" });
+                            return;
+                        }
+                        commonAxis ??= ds.Axis;
+                        string iKey = ds.Series.Keys.FirstOrDefault(s => string.Equals(s, $"i({primarySrc})", StringComparison.OrdinalIgnoreCase))
+                            ?? ds.Series.Keys.First();
+                        var vals = ds.Series[iKey].Select(v => -v).ToArray();
+                        curveArrays.Add((sv, vals));
+                        curves.Add(new
+                        {
+                            step_value = sv,
+                            label = FormattableString.Invariant($"{stepLabel}={sv:G4} {stepUnit}"),
+                            values = vals
+                        });
+                    }
+                }
+                else
+                {
+                    // In-circuit 2D .DC sweep
+                    string? pSrc = req.PrimarySourceId ?? sheet.Components.FirstOrDefault(c => c.DeviceKindId == "spice.vsrc")?.InstanceId;
+                    string? sSrc = req.StepSourceId ?? sheet.Components.LastOrDefault(c => c.DeviceKindId is "spice.vsrc" or "spice.isrc" && !string.Equals(c.InstanceId, pSrc, StringComparison.OrdinalIgnoreCase))?.InstanceId;
+                    if (string.IsNullOrWhiteSpace(pSrc) || string.IsNullOrWhiteSpace(sSrc))
+                    {
+                        await WriteJsonAsync(ctx.Response, 400, new { error = "in-circuit curve-tracer requires primarySourceId and stepSourceId" });
+                        return;
+                    }
+                    double pStart = req.PrimaryStart ?? 0.0;
+                    double pStop = req.PrimaryStop ?? 5.0;
+                    int pPoints = Math.Clamp(req.PrimaryPoints ?? 41, 5, 121);
+                    double pStep = Math.Max(1e-6, Math.Abs(pStop - pStart) / Math.Max(1, pPoints - 1));
+                    double sStart = req.StepStart ?? 1.0;
+                    double sStop = req.StepStop ?? 5.0;
+                    int sCount = Math.Clamp(req.StepCount ?? 5, 2, 9);
+                    double[] stepVals = MakeLinSpace(sStart, sStop, sCount);
+                    xLabel = $"{pSrc} (V)";
+                    yLabel = $"-I({pSrc}) (A)";
+                    stepLabel = sSrc;
+                    stepUnit = "V";
+                    for (int k = 0; k < stepVals.Length; k++)
+                    {
+                        double sv = stepVals[k];
+                        var mutated = sheet.Components.Select(c =>
+                        {
+                            if (!string.Equals(c.InstanceId, sSrc, StringComparison.OrdinalIgnoreCase)) return c;
+                            var pr = new Dictionary<string, double>(c.Parameters, StringComparer.OrdinalIgnoreCase);
+                            if (c.DeviceKindId == "spice.isrc") { pr["dc_amps"] = sv; stepUnit = "A"; }
+                            else pr["dc_volts"] = sv;
+                            return c with { Parameters = pr };
+                        }).ToList();
+                        var sdoc = req.Document with { RootSheet = sheet with { Components = mutated } };
+                        string net = SchematicCompiler.ExportSpiceNetlist(sdoc, AnalysisKind.DcSweep, library: _library);
+                        var r = await _backend.RunSpiceDeckAsync(
+                            $"ctic_{k}",
+                            net,
+                            AnalysisKind.DcSweep,
+                            new SpiceDeckExecutionOptions(
+                                SweepSourceId: pSrc,
+                                NumericOptions: new Dictionary<string, double>
+                                {
+                                    ["start"] = Math.Min(pStart, pStop),
+                                    ["stop"] = Math.Max(pStart, pStop),
+                                    ["step"] = pStep
+                                }),
+                            ct);
+                        var ds = _waveforms.Store(r);
+                        if (ds.Axis.Length == 0)
+                        {
+                            await WriteJsonAsync(ctx.Response, 422, new { ok = false, error = r.ErrorMessage ?? "in-circuit DC sweep failed" });
+                            return;
+                        }
+                        commonAxis ??= ds.Axis;
+                        string iKey = ds.Series.Keys.FirstOrDefault(s => string.Equals(s, $"i({pSrc})", StringComparison.OrdinalIgnoreCase))
+                            ?? ds.Series.Keys.First();
+                        bool isCurrent = iKey.StartsWith("i(", StringComparison.OrdinalIgnoreCase);
+                        var vals = ds.Series[iKey].Select(v => isCurrent ? -v : v).ToArray();
+                        curveArrays.Add((sv, vals));
+                        curves.Add(new
+                        {
+                            step_value = sv,
+                            label = FormattableString.Invariant($"{stepLabel}={sv:G4} {stepUnit}"),
+                            values = vals
+                        });
+                    }
+                }
+
+                double maxI = 0.0;
+                double? gmOrBeta = null;
+                double? rdsOn = null;
+                if (curveArrays.Count > 0 && commonAxis is { Length: >= 2 })
+                {
+                    maxI = curveArrays.SelectMany(c => c.Values).Where(double.IsFinite).Select(Math.Abs).DefaultIfEmpty(0.0).Max();
+                    var top = curveArrays[^1];
+                    if (curveArrays.Count >= 2)
+                    {
+                        var prev = curveArrays[^2];
+                        double dStep = top.StepVal - prev.StepVal;
+                        if (Math.Abs(dStep) > 1e-18 && top.Values.Length > 0 && prev.Values.Length > 0)
+                        {
+                            gmOrBeta = (top.Values[^1] - prev.Values[^1]) / dStep;
+                        }
+                    }
+                    int linIdx = Math.Clamp(commonAxis.Length / 10, 1, commonAxis.Length - 1);
+                    if (Math.Abs(top.Values[linIdx] - top.Values[0]) > 1e-12)
+                    {
+                        double rEst = (commonAxis[linIdx] - commonAxis[0]) / (top.Values[linIdx] - top.Values[0]);
+                        if (double.IsFinite(rEst) && rEst > 0.0 && rEst < 1e9) rdsOn = rEst;
+                    }
+                }
+
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    ok = true,
+                    device_id = targetComp.InstanceId,
+                    device_kind = targetComp.DeviceKindId,
+                    x_label = xLabel,
+                    y_label = yLabel,
+                    step_label = stepLabel,
+                    step_unit = stepUnit,
+                    axis = commonAxis ?? [],
+                    curves,
+                    metrics = new
+                    {
+                        max_current_a = maxI,
+                        gm_or_beta_est = gmOrBeta,
+                        rds_on_ohms = rdsOn
                     }
                 });
                 return;
@@ -3428,6 +3701,83 @@ public sealed class WorkbenchServer : IAsyncDisposable
                         };
                     }
                 }
+                else if (string.Equals(pc.DeviceKindId, "spice.relay", StringComparison.OrdinalIgnoreCase))
+                {
+                    var rCoil = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"R__rly_coil_{cid}", StringComparison.OrdinalIgnoreCase));
+                    var lCoil = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"L__rly_coil_{cid}", StringComparison.OrdinalIgnoreCase));
+                    var sNo = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"S__rly_no_{cid}", StringComparison.OrdinalIgnoreCase));
+                    var sNc = powerSoa.Components.FirstOrDefault(x =>
+                        string.Equals(x.Id, $"S__rly_nc_{cid}", StringComparison.OrdinalIgnoreCase));
+                    double coilV = (rCoil?.VoltageV ?? 0.0) + (lCoil?.VoltageV ?? 0.0);
+                    double coilI = rCoil?.CurrentA ?? lCoil?.CurrentA ?? 0.0;
+                    double coilH = Math.Max(1e-6, pc.Parameters.GetValueOrDefault("coil_henries", 5e-3));
+                    double vPull = Math.Max(0.5, pc.Parameters.GetValueOrDefault("v_pull", 3.5));
+                    bool energized = Math.Abs(coilV) >= vPull;
+                    double energyJ = 0.5 * coilH * coilI * coilI;
+                    if (!double.IsFinite(energyJ) || energyJ < 0.0) energyJ = 0.0;
+                    totalStoredEnergyJ += energyJ;
+                    double pw = (rCoil?.PowerW ?? 0.0) + (lCoil?.PowerW ?? 0.0) + (sNo?.PowerW ?? 0.0) + (sNc?.PowerW ?? 0.0);
+                    components[cid] = new
+                    {
+                        voltage_v = coilV,
+                        current_a = coilI,
+                        coil_voltage_v = coilV,
+                        coil_current_a = coilI,
+                        energized,
+                        power_w = pw,
+                        energy_j = energyJ,
+                        temp_c = Math.Clamp(25.0 + Math.Abs(pw) * 65.0, 25.0, 300.0),
+                        led_luminance = 0.0,
+                        overstressed = (rCoil?.Overstressed ?? false) || (sNo?.Overstressed ?? false) || (sNc?.Overstressed ?? false)
+                    };
+                }
+                else if (string.Equals(pc.DeviceKindId, "spice.sevenseg", StringComparison.OrdinalIgnoreCase))
+                {
+                    var segNames = new[] { "a", "b", "c", "d", "e", "f", "g" };
+                    var segLum = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                    int mask = 0;
+                    double totI = 0.0;
+                    double totP = 0.0;
+                    bool over = false;
+                    for (int si = 0; si < segNames.Length; si++)
+                    {
+                        string s = segNames[si];
+                        var dSeg = powerSoa.Components.FirstOrDefault(x =>
+                            string.Equals(x.Id, $"D__7s_{s}_{cid}", StringComparison.OrdinalIgnoreCase));
+                        var rSeg = powerSoa.Components.FirstOrDefault(x =>
+                            string.Equals(x.Id, $"R__7s_{s}_{cid}", StringComparison.OrdinalIgnoreCase));
+                        double curA = dSeg?.CurrentA ?? rSeg?.CurrentA ?? 0.0;
+                        double lum = curA > 1e-4 ? Math.Clamp(Math.Pow(curA / 0.015, 0.55), 0.08, 1.0) : 0.0;
+                        segLum[s] = lum;
+                        if (lum >= 0.25) mask |= (1 << si);
+                        totI += Math.Abs(curA);
+                        totP += (dSeg?.PowerW ?? 0.0) + (rSeg?.PowerW ?? 0.0);
+                        over |= (dSeg?.Overstressed ?? false) || (rSeg?.Overstressed ?? false);
+                    }
+                    string digit = mask switch
+                    {
+                        0x3F => "0", 0x06 => "1", 0x5B => "2", 0x4F => "3",
+                        0x66 => "4", 0x6D => "5", 0x7D => "6", 0x07 => "7",
+                        0x7F => "8", 0x6F => "9", 0x77 => "A", 0x7C => "b",
+                        0x39 => "C", 0x5E => "d", 0x79 => "E", 0x71 => "F",
+                        _ => ""
+                    };
+                    components[cid] = new
+                    {
+                        voltage_v = 0.0,
+                        current_a = totI,
+                        power_w = totP,
+                        energy_j = 0.0,
+                        temp_c = Math.Clamp(25.0 + Math.Abs(totP) * 65.0, 25.0, 300.0),
+                        led_luminance = segLum.Values.Max(),
+                        segments = segLum,
+                        digit,
+                        overstressed = over
+                    };
+                }
             }
         }
 
@@ -3570,4 +3920,17 @@ public sealed class WorkbenchServer : IAsyncDisposable
         double? FStart = null,
         double? FStop = null,
         int? PointsPerDec = null);
+
+    private sealed record SchematicCurveTracerRequest(
+        SchematicDocument? Document = null,
+        string? TargetDeviceId = null,
+        bool? UseIsolatedBench = null,
+        string? PrimarySourceId = null,
+        double? PrimaryStart = null,
+        double? PrimaryStop = null,
+        int? PrimaryPoints = null,
+        string? StepSourceId = null,
+        double? StepStart = null,
+        double? StepStop = null,
+        int? StepCount = null);
 }

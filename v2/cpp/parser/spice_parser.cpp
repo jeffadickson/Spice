@@ -1680,7 +1680,7 @@ Diagnostic parse_waveform_spec(
         out_wf = p;
         return Diagnostic::success();
     }
-    if (wf_kind_low == "sin") {
+    if (wf_kind_low == "sin" || wf_kind_low == "sine") {
         if (vals.size() < 3u || vals.size() > 7u) {
             return line_err(line_no, StatusCode::InvalidArgument, "SIN requires 3..7 parameters");
         }
@@ -1879,7 +1879,7 @@ Diagnostic parse_independent_source_tail(
             const std::string nxt_full = to_lower(tokens[i + 1u]);
             const std::size_t nlp = nxt_full.find('(');
             const std::string nxt_name = (nlp == std::string::npos) ? nxt_full : nxt_full.substr(0u, nlp);
-            if (nxt_name == "pulse" || nxt_name == "sin" || nxt_name == "pwl" || nxt_name == "exp" ||
+            if (nxt_name == "pulse" || nxt_name == "sin" || nxt_name == "sine" || nxt_name == "pwl" || nxt_name == "exp" ||
                 nxt_name == "sffm" || nxt_name == "am" || nxt_name == "trnoise" || nxt_name == "trrandom" ||
                 nxt_name == "pat" || nxt_name == "tone" || nxt_name == "ac" ||
                 nxt_name == "distof1" || nxt_name == "distof2" || nxt_name == "portnum" ||
@@ -1993,7 +1993,7 @@ Diagnostic parse_independent_source_tail(
         }
 
         /* Check waveform: PULSE(...), SIN(...), PWL(...), EXP(...), SFFM(...), AM(...), TRNOISE(...), TRRANDOM(...), PAT(...) */
-        if (wf_name == "pulse" || wf_name == "sin" || wf_name == "pwl" || wf_name == "exp" ||
+        if (wf_name == "pulse" || wf_name == "sin" || wf_name == "sine" || wf_name == "pwl" || wf_name == "exp" ||
             wf_name == "sffm" || wf_name == "am" || wf_name == "trnoise" || wf_name == "trrandom" ||
             wf_name == "pat") {
             std::string arg_str;
@@ -2178,10 +2178,17 @@ Diagnostic parse_model_directive(
     kv_tokens.insert(kv_tokens.end(), own_kv.begin(), own_kv.end());
     state.model_raw_sources[model_name] = std::make_pair(type_low, kv_tokens);
 
-    if (type_low == "d" || type_low == "tunnel" || type_low == "tdiode") {
+    if (type_low == "d" || type_low == "tunnel" || type_low == "tdiode" ||
+        type_low == "juncap200" || type_low == "juncap") {
+        const bool is_juncap = (type_low == "juncap200" || type_low == "juncap");
         ModelDef def{};
         def.kind = ModelDef::Kind::Diode;
         def.diode_template.gmin_siemens = 0.0;
+        if (is_juncap) {
+            def.diode_template.is_amps = 1.0e-14;
+            def.diode_template.n_emission = 1.0;
+            def.diode_template.cjo_farads = 1.0e-12;
+        }
         if (type_low == "tunnel" || type_low == "tdiode") {
             /* Sensible Ge 1N3716 Esaki tunnel diode defaults when instantiated as .MODEL ... TUNNEL */
             def.diode_template.ip_amps = 4.7e-3;
@@ -2248,8 +2255,8 @@ Diagnostic parse_model_directive(
                      k == "nbvl" || k == "pj" || k == "lm" || k == "lp" || k == "wm" || k == "wp" ||
                      k == "xom" || k == "xm" || k == "xp" || k == "tbreak" || k == "vpk" ||
                      k == "ipk" || k == "jsw" || k == "isw" || k == "fcs" || k == "ns" ||
-                     k == "fcsw" || k == "vjsw" || k == "cjsw") {
-                /* Accepted canonical SPICE3f5/ngspice diode level/sidewall/temp/SOA parameter. */
+                     k == "fcsw" || k == "vjsw" || k == "cjsw" || is_juncap) {
+                /* Accepted canonical SPICE3f5/ngspice diode level/sidewall/temp/SOA/JUNCAP200 parameter. */
             } else {
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported diode .MODEL parameter '" + k + "'");
             }
@@ -2781,7 +2788,14 @@ Diagnostic parse_model_directive(
                     "nbjt", "ndif", "nrecf0", "nrecr0", "ntrecf", "ntrecr", "vabjt",
                     "vdsatii0", "vrec0", "frbody", "k1b", "k2b", "dk2b", "agbcp", "aebcp",
                     "nbc", "nseg", "pdbcp", "psbcp", "vbsusr", "tnodeout", "bjtoff",
-                    "dtoxcv", "rth0", "cth0", "phi", "tt", "ngidl"
+                    "dtoxcv", "rth0", "cth0", "phi", "tt", "ngidl",
+                    "wth0", "k1w1", "k1w2", "fbjtii", "sii0", "sii1", "sii2", "siid",
+                    "dwbc", "tii", "lii", "ebg", "vgb1", "vgb2", "voxh", "deltavox",
+                    "vtun0", "vevb", "vecb", "ldif0", "cgeo", "dlcb", "dlbg", "fbody",
+                    "csdmin", "vsdfb", "vsdth", "delvt", "ckappa", "noif",
+                    "llc", "lwc", "lwlc", "wlc", "wwc", "wwlc",
+                    "lmin", "lmax", "wmin", "wmax",
+                    "nofffd", "vofffd", "moinfd"
                 };
                 if (kBsimParams.find(k) != kBsimParams.end()) return true;
                 if (k.size() > 2u && (k[0] == 'l' || k[0] == 'w' || k[0] == 'p')) {
@@ -2811,6 +2825,16 @@ Diagnostic parse_model_directive(
         ModelDef def{};
         def.kind = ModelDef::Kind::Bjt;
         def.bjt_template.is_pnp = (type_low == "pnp");
+        bool has_bf = false;
+        bool has_br = false;
+        bool has_rc = false;
+        bool has_rb = false;
+        double ibei = 0.0;
+        double ibci = 0.0;
+        double rcx = 0.0;
+        double rci = 0.0;
+        double rbx = 0.0;
+        double rbi = 0.0;
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
             if (eq == std::string::npos) {
@@ -2820,22 +2844,28 @@ Diagnostic parse_model_directive(
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "is") def.bjt_template.is_amps = v;
-            else if (k == "bf") def.bjt_template.bf = v;
-            else if (k == "br") def.bjt_template.br = v;
+            else if (k == "bf") { def.bjt_template.bf = v; has_bf = true; }
+            else if (k == "br") { def.bjt_template.br = v; has_br = true; }
             else if (k == "nf") def.bjt_template.nf = v;
             else if (k == "nr") def.bjt_template.nr = v;
-            else if (k == "vaf" || k == "va") def.bjt_template.vaf_volts = v;
-            else if (k == "var") def.bjt_template.var_volts = v;
+            else if (k == "vaf" || k == "va" || k == "vef") def.bjt_template.vaf_volts = v;
+            else if (k == "var" || k == "ver") def.bjt_template.var_volts = v;
             else if (k == "ikf") def.bjt_template.ikf_amps = v;
             else if (k == "ikr") def.bjt_template.ikr_amps = v;
-            else if (k == "ise") def.bjt_template.ise_amps = v;
-            else if (k == "ne") def.bjt_template.ne = v;
-            else if (k == "isc") def.bjt_template.isc_amps = v;
-            else if (k == "nc") def.bjt_template.nc = v;
-            else if (k == "rb") def.bjt_template.rb_ohms = v;
+            else if (k == "ise" || k == "iben") def.bjt_template.ise_amps = v;
+            else if (k == "ne" || k == "nen") def.bjt_template.ne = v;
+            else if (k == "isc" || k == "ibcn") def.bjt_template.isc_amps = v;
+            else if (k == "nc" || k == "ncn") def.bjt_template.nc = v;
+            else if (k == "ibei") ibei = v;
+            else if (k == "ibci") ibci = v;
+            else if (k == "rb") { def.bjt_template.rb_ohms = v; has_rb = true; }
+            else if (k == "rbx") rbx = v;
+            else if (k == "rbi") rbi = v;
             else if (k == "rbm") def.bjt_template.rbm_ohms = v;
             else if (k == "irb") def.bjt_template.irb_amps = v;
-            else if (k == "rc") def.bjt_template.rc_ohms = v;
+            else if (k == "rc") { def.bjt_template.rc_ohms = v; has_rc = true; }
+            else if (k == "rcx") rcx = v;
+            else if (k == "rci") rci = v;
             else if (k == "re") def.bjt_template.re_ohms = v;
             else if (k == "cje") def.bjt_template.cje_farads = v;
             else if (k == "vje" || k == "pe") def.bjt_template.vje_volts = v;
@@ -2849,7 +2879,7 @@ Diagnostic parse_model_directive(
             else if (k == "vjc" || k == "pc") def.bjt_template.vjc_volts = v;
             else if (k == "mjc" || k == "mc") def.bjt_template.mjc = v;
             else if (k == "xcjc") def.bjt_template.xcjc = v;
-            else if (k == "cjs" || k == "ccs") def.bjt_template.cjs_farads = v;
+            else if (k == "cjs" || k == "ccs" || k == "cjcp") def.bjt_template.cjs_farads = v;
             else if (k == "vjs" || k == "ps") def.bjt_template.vjs_volts = v;
             else if (k == "mjs" || k == "ms") def.bjt_template.mjs = v;
             else if (k == "tr") def.bjt_template.tr_s = v;
@@ -2858,13 +2888,14 @@ Diagnostic parse_model_directive(
             else if (k == "xti") def.bjt_template.xti = v;
             else if (k == "xtb") def.bjt_template.xtb = v;
             else if (k == "tnom" || k == "tref") def.bjt_template.tnom_c = v;
-            else if (k == "kf") def.bjt_template.kf = v;
-            else if (k == "af") def.bjt_template.af = v;
+            else if (k == "kf" || k == "kfn") def.bjt_template.kf = v;
+            else if (k == "af" || k == "afn") def.bjt_template.af = v;
             else if (k == "level") {
-                if (std::abs(v - 1.0) > 1.0e-6) {
+                const int lvl = static_cast<int>(std::llround(v));
+                if (lvl != 1 && lvl != 2 && lvl != 4 && lvl != 9 && lvl != 11 && lvl != 12) {
                     return line_err(
                         line_no, StatusCode::InvalidArgument,
-                        "unsupported BJT .MODEL level (only LEVEL=1 Gummel-Poon is built-in; use OSDI for VBIC/MEXTRAM)");
+                        "unsupported BJT .MODEL level (supported built-in: LEVEL=1/2 Gummel-Poon, 4/9/11/12 VBIC mapping; use OSDI for others)");
                 }
             }
             else if (k == "iss" || k == "ns" || k == "nkf" || k == "nk" || k == "csub" ||
@@ -2881,8 +2912,25 @@ Diagnostic parse_model_directive(
                      k == "tmje1" || k == "tmje2" || k == "tmjc1" || k == "tmjc2" ||
                      k == "tmjs1" || k == "tmjs2" || k == "tlev" || k == "tlevc" ||
                      k == "vceo" || k == "icrating" || k == "vbe_max" || k == "vbc_max" ||
-                     k == "vce_max" || k == "ic_max" || k == "pd_max" || k == "rth0" || k == "cth0") {
-                /* Accepted canonical SPICE3f5/ngspice Gummel-Poon auxiliary/temp/SOA parameter. */
+                     k == "vce_max" || k == "ic_max" || k == "pd_max" || k == "rth0" || k == "cth0" ||
+                     /* Canonical VBIC (LEVEL=4/9/11/12) parameters */
+                     k == "rbp" || k == "rs" || k == "rth" || k == "cth" ||
+                     k == "ibeip" || k == "ibenp" || k == "ibcip" || k == "ibcnp" ||
+                     k == "isp" || k == "isrr" || k == "wsp" || k == "wbe" ||
+                     k == "vo" || k == "gamm" || k == "hrcf" || k == "qco" || k == "qtf" || k == "qbm" ||
+                     k == "avc1" || k == "avc2" || k == "ibbe" || k == "vbbe" || k == "nbbe" || k == "ebbe" ||
+                     k == "tvbbe1" || k == "tvbbe2" || k == "tnbbe" ||
+                     k == "nci" || k == "ncip" || k == "ncnp" || k == "nei" || k == "nfp" || k == "ikp" ||
+                     k == "aje" || k == "ajc" || k == "ajs" || k == "cjep" || k == "cbeo" || k == "cbco" || k == "ccso" ||
+                     k == "td" || k == "bfn" ||
+                     k == "xrbi" || k == "xrci" || k == "xre" || k == "xrs" || k == "xvo" ||
+                     k == "xrcx" || k == "xrbx" || k == "xrbp" || k == "xrb" || k == "xrc" ||
+                     k == "xikf" || k == "xis" || k == "xisr" || k == "xii" || k == "xin" ||
+                     k == "ea" || k == "eaie" || k == "eaic" || k == "eais" ||
+                     k == "eane" || k == "eanc" || k == "eans" || k == "eap" || k == "dear" ||
+                     k == "tnf" || k == "tavc" || k == "vrt" || k == "art" ||
+                     k == "selft" || k == "vers" || k == "vrev" || k == "temp" || k == "dtemp") {
+                /* Accepted canonical SPICE3f5/ngspice Gummel-Poon and VBIC auxiliary/temp/SOA parameter. */
             }
             else {
                 return line_err(
@@ -2890,6 +2938,20 @@ Diagnostic parse_model_directive(
                     "unsupported BJT .MODEL parameter '" + k + "'");
             }
         }
+        if (!has_bf && ibei > 0.0 && def.bjt_template.is_amps > 0.0) {
+            def.bjt_template.bf = std::clamp(def.bjt_template.is_amps / ibei, 1.0, 1.0e5);
+        }
+        if (!has_br && ibci > 0.0 && def.bjt_template.is_amps > 0.0) {
+            def.bjt_template.br = std::clamp(def.bjt_template.is_amps / ibci, 0.1, 1.0e4);
+        }
+        if (!has_rc && (rcx + rci) > 0.0) {
+            def.bjt_template.rc_ohms = rcx + rci;
+        }
+        if (!has_rb && (rbx + rbi) > 0.0) {
+            def.bjt_template.rb_ohms = rbx + rbi;
+        }
+        def.bjt_template.bf = std::max(def.bjt_template.bf, 1.0e-3);
+        def.bjt_template.is_amps = std::max(def.bjt_template.is_amps, 1.0e-30);
         state.models[model_name] = std::move(def);
         return Diagnostic::success();
     }
@@ -2925,8 +2987,13 @@ Diagnostic parse_model_directive(
             else if (k == "alpha" || k == "vk" || k == "m" || k == "isr" || k == "nr" ||
                      k == "b" || k == "level" || k == "xti" || k == "eg" || k == "bex" ||
                      k == "vds_max" || k == "vgs_max" || k == "vgd_max" || k == "id_max" || k == "pd_max" ||
-                     k == "rth0" || k == "cth0") {
-                /* Standard SPICE3f5 / PSpice discrete JFET auxiliary model parameters. */
+                     k == "rth0" || k == "cth0" ||
+                     k == "delta" || k == "theta" || k == "acgam" || k == "xi" || k == "z" ||
+                     k == "vbi" || k == "p" || k == "q" || k == "lfgam" || k == "lfg1" || k == "lfg2" ||
+                     k == "hfgam" || k == "hfg1" || k == "hfg2" || k == "mvst" || k == "mxi" ||
+                     k == "ibd" || k == "vbd" || k == "taud" || k == "taug" || k == "ggd" || k == "ggs" ||
+                     k == "d3" || k == "beta0" || k == "beta1" || k == "temp" || k == "dtemp" || k == "tc") {
+                /* Standard SPICE3f5 / PSpice / Xyce Level-2 discrete JFET auxiliary model parameters. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -3067,10 +3134,11 @@ Diagnostic parse_model_directive(
         return Diagnostic::success();
     }
 
-    if (type_low == "nmf" || type_low == "pmf" || type_low == "mesfet") {
+    if (type_low == "nmf" || type_low == "pmf" || type_low == "mesfet" ||
+        type_low == "nhfet" || type_low == "phfet") {
         ModelDef def{};
         def.kind = ModelDef::Kind::Mesfet;
-        def.mesfet_template.is_pmf = (type_low == "pmf");
+        def.mesfet_template.is_pmf = (type_low == "pmf" || type_low == "phfet");
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
             if (eq == std::string::npos) {
@@ -3081,11 +3149,11 @@ Diagnostic parse_model_directive(
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "level") {
                 int lvl = static_cast<int>(std::llround(v));
-                if (lvl == 3 || lvl == 4) lvl = 2;
+                if (lvl == 3 || lvl == 4 || lvl == 5 || lvl == 6) lvl = 2;
                 if (lvl != 1 && lvl != 2) {
                     return line_err(
                         line_no, StatusCode::Unsupported,
-                        "unsupported MESFET LEVEL=" + std::to_string(lvl) + " (supported: 1=Statz, 2=Curtice, 3/4=MESA)");
+                        "unsupported MESFET/HFET LEVEL=" + std::to_string(lvl) + " (supported: 1=Statz, 2=Curtice, 3/4=MESA, 5/6=HFET)");
                 }
                 def.mesfet_template.level = lvl;
             } else if (k == "vto" || k == "vt0") def.mesfet_template.vto_volts = v;
@@ -3112,8 +3180,15 @@ Diagnostic parse_model_directive(
                      k == "p" || k == "phib" || k == "zeta" || k == "theta" || k == "mc" || k == "du" ||
                      k == "teta0" || k == "teta1" || k == "tlambda" || k == "tfl" || k == "rgs" || k == "rgd" ||
                      k == "ri" || k == "rf" || k == "cgso" || k == "cgdo" || k == "tf" || k == "tr" ||
-                     k == "ggr" || k == "del" || k == "xchi" || k == "fl" || k == "flo" || k == "lambdahf") {
-                /* Accepted canonical SPICE3f5/ngspice MESFET/MESA model parameter. */
+                     k == "ggr" || k == "del" || k == "xchi" || k == "fl" || k == "flo" || k == "lambdahf" ||
+                     k == "js1s" || k == "js1d" || k == "js2s" || k == "js2d" ||
+                     k == "m1s" || k == "m1d" || k == "m2s" || k == "m2d" ||
+                     k == "deld" || k == "dels" || k == "epsi" || k == "di" ||
+                     k == "vt1" || k == "vt2" || k == "vmax" || k == "kn" ||
+                     k == "delta1" || k == "delta2" || k == "delta3" || k == "delta4" || k == "delta5" ||
+                     k == "pmax" || k == "cf" || k == "cgd0" || k == "cgs0" ||
+                     k == "k1" || k == "k2" || k == "k3" || k == "vsat") {
+                /* Accepted canonical SPICE3f5/ngspice MESFET/MESA/HFET model parameter. */
             } else {
                 return line_err(
                     line_no, StatusCode::InvalidArgument,
@@ -5762,6 +5837,21 @@ Diagnostic elaborate_element_line(
                 inst_params.emplace_back(k, v);
             }
             const ModelDef* mdef = state.resolve_model(mname, eff_l_m, eff_w_m);
+            if (mdef != nullptr && mdef->kind == ModelDef::Kind::Diode && split >= 4u) {
+                core::DiodeSpec spec = mdef->diode_template;
+                spec.id = elem_id;
+                spec.p = state.resolve_node(tokens[1], scope_prefix, port_map);
+                spec.n = state.resolve_node(tokens[2], scope_prefix, port_map);
+                for (const auto& [k, v] : inst_params) {
+                    if (k == "ab" && v > 0.0) {
+                        spec.area = std::clamp(v / 1.0e-9, 1.0e-6, 1.0e6);
+                    } else if (k == "m" || k == "mult" || k == "mfactor") {
+                        spec.area *= v;
+                    }
+                }
+                state.circuit.elements.push_back(std::move(spec));
+                return Diagnostic::success();
+            }
             if (mdef == nullptr || mdef->kind != ModelDef::Kind::Osdi) {
                 return line_err(line.line_no, StatusCode::InvalidArgument,
                                 "unresolved OSDI .MODEL '" + tokens[split - 1u] + "' for N element");
@@ -5781,11 +5871,14 @@ Diagnostic elaborate_element_line(
         }
         case 'Q': {
             if (auto d = req_tokens(5u, "BJT"); !d.ok()) return d;
-            /* Support both 3-terminal Q c b e model [area/kv...] and 4-terminal Q c b e ns model [...]. */
+            /* Support 3-terminal Q c b e model, 4-terminal Q c b e ns model, and 5-terminal VBIC Q c b e ns dt model. */
             std::size_t model_idx = 4u;
-            if (tokens.size() >= 6u && state.models.find(to_lower(tokens[4])) == state.models.end() &&
-                state.models.find(to_lower(tokens[5])) != state.models.end()) {
-                model_idx = 5u;
+            for (std::size_t idx = 4u; idx <= 6u && idx < tokens.size(); ++idx) {
+                if (tokens[idx].find('=') != std::string::npos) break;
+                if (state.models.find(to_lower(tokens[idx])) != state.models.end()) {
+                    model_idx = idx;
+                    break;
+                }
             }
             const std::string mname = to_lower(tokens[model_idx]);
             const auto mit = state.models.find(mname);
@@ -5803,7 +5896,9 @@ Diagnostic elaborate_element_line(
                 inst.model_params = mit->second.osdi_model_params;
                 inst.candidate_library_paths = mit->second.osdi_candidate_libs;
                 inst.terminals = {nc, nb, ne};
-                if (model_idx == 5u) inst.terminals.push_back(state.resolve_node(tokens[4], scope_prefix, port_map));
+                for (std::size_t ti = 4u; ti < model_idx; ++ti) {
+                    inst.terminals.push_back(state.resolve_node(tokens[ti], scope_prefix, port_map));
+                }
                 for (std::size_t i = model_idx + 1u; i < tokens.size(); ++i) {
                     const std::size_t eq = tokens[i].find('=');
                     if (eq == std::string::npos) {
@@ -5877,8 +5972,19 @@ Diagnostic elaborate_element_line(
             spec.c = nc;
             spec.b = nb;
             spec.e = ne;
-            if (model_idx == 5u) {
+            if (model_idx >= 5u) {
                 spec.s = state.resolve_node(tokens[4], scope_prefix, port_map);
+                if (model_idx == 5u && spec.s != core::NodeId{0u} && spec.cjs_farads == 0.0) {
+                    state.circuit.elements.push_back(
+                        core::ResistorSpec{elem_id + "__vbic_s", spec.s, core::NodeId{0u}, 1.0e12});
+                }
+                for (std::size_t ti = 5u; ti < model_idx; ++ti) {
+                    const auto n_dt = state.resolve_node(tokens[ti], scope_prefix, port_map);
+                    if (n_dt != core::NodeId{0u}) {
+                        state.circuit.elements.push_back(
+                            core::ResistorSpec{elem_id + "__vbic_dt" + std::to_string(ti), n_dt, core::NodeId{0u}, 1.0e12});
+                    }
+                }
             }
             for (std::size_t i = model_idx + 1u; i < tokens.size(); ++i) {
                 const std::string low = to_lower(tokens[i]);
@@ -5891,7 +5997,10 @@ Diagnostic elaborate_element_line(
                     double v = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                     if (k == "area") spec.area = v;
-                    else if (k == "m") spec.m_mult = v;
+                    else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
+                    else if (k == "temp" || k == "dtemp" || k == "ic") {
+                        /* Accepted canonical SPICE/VBIC BJT instance parameter. */
+                    }
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported BJT instance parameter '" + k + "'");
                 }
             }
@@ -5938,7 +6047,10 @@ Diagnostic elaborate_element_line(
                     double v = 0.0;
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                     if (k == "area") spec.area = v;
-                    else if (k == "m") spec.m_mult = v;
+                    else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
+                    else if (k == "temp" || k == "dtemp" || k == "w" || k == "l" || k == "ic") {
+                        /* Accepted canonical SPICE/Xyce JFET instance parameter. */
+                    }
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported JFET instance parameter '" + k + "'");
                 }
             }
@@ -6135,6 +6247,24 @@ Diagnostic elaborate_element_line(
             /* 2. Otherwise instantiate .SUBCKT hierarchically. */
             const auto sit = state.subckts.find(target_name);
             if (sit == state.subckts.end()) {
+                if ((target_name == "juncap200" || target_name == "juncap") && split == 4u) {
+                    core::DiodeSpec spec{};
+                    spec.id = elem_id;
+                    spec.p = state.resolve_node(tokens[1], scope_prefix, port_map);
+                    spec.n = state.resolve_node(tokens[2], scope_prefix, port_map);
+                    spec.is_amps = 1.0e-14;
+                    spec.n_emission = 1.0;
+                    spec.cjo_farads = 1.0e-12;
+                    spec.gmin_siemens = 0.0;
+                    for (const auto& [k, v_str] : inst_kv) {
+                        double v = 0.0;
+                        if (eval_value(line.line_no, v_str, params, v).ok() && k == "ab" && v > 0.0) {
+                            spec.area = std::clamp(v / 1.0e-9, 1.0e-6, 1.0e6);
+                        }
+                    }
+                    state.circuit.elements.push_back(std::move(spec));
+                    return Diagnostic::success();
+                }
                 return line_err(line.line_no, StatusCode::InvalidArgument, "unresolved .SUBCKT or OSDI model '" + tokens[split - 1u] + "'");
             }
             const SubcktDef& def = sit->second;

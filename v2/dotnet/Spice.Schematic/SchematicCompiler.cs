@@ -878,6 +878,15 @@ public static class SchematicCompiler
                 bool throwB = comp.Parameters.GetValueOrDefault("throw", 0.0) >= 0.5;
                 extraAttrs.Append($" data-spdt-throw=\"{(throwB ? "b" : "a")}\"");
             }
+            if (comp.DeviceKindId == "spice.relay")
+            {
+                double vPull = comp.Parameters.GetValueOrDefault("v_pull", 3.5);
+                extraAttrs.Append(FormattableString.Invariant($" data-relay-vpull=\"{vPull:G4}\""));
+            }
+            if (comp.DeviceKindId == "spice.sevenseg")
+            {
+                extraAttrs.Append(" data-sevenseg=\"true\"");
+            }
             if (comp.DeviceKindId == "spice.pot")
             {
                 double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99);
@@ -1105,6 +1114,8 @@ public static class SchematicCompiler
             "spice.vcvs" or "spice.vccs" or "spice.switch" => [("p", 40, -20), ("n", 40, 20), ("cp", -40, -20), ("cn", -40, 20)],
             "spice.pot" => [("p", -36, 0), ("n", 36, 0), ("w", 0, -24)],
             "spice.spdt" => [("c", -40, 0), ("a", 40, -20), ("b", 40, 20)],
+            "spice.relay" => [("cp", -40, -20), ("cn", -40, 20), ("c", 40, 0), ("no", 40, -20), ("nc", 40, 20)],
+            "spice.sevenseg" => [("a", -40, -30), ("b", -40, -20), ("c", -40, -10), ("d", -40, 0), ("e", -40, 10), ("f", -40, 20), ("g", -40, 30), ("com", 40, 0)],
             _ => [("p", -36, 0), ("n", 36, 0)]
         };
     }
@@ -1142,6 +1153,16 @@ public static class SchematicCompiler
         if (comp.DeviceKindId == "spice.spdt")
         {
             return comp.Parameters.GetValueOrDefault("throw", 0.0) >= 0.5 ? "Throw B" : "Throw A";
+        }
+        if (comp.DeviceKindId == "spice.relay")
+        {
+            double vPull = comp.Parameters.GetValueOrDefault("v_pull", 3.5);
+            double coilOhms = comp.Parameters.GetValueOrDefault("coil_ohms", 250.0);
+            return FormattableString.Invariant($"Relay {vPull:G3}V / {FormatEngineering(coilOhms, "Ω")}");
+        }
+        if (comp.DeviceKindId == "spice.sevenseg")
+        {
+            return "7-Seg LED";
         }
         if (comp.DeviceKindId == "spice.pot")
         {
@@ -1196,6 +1217,8 @@ public static class SchematicCompiler
             "spice.button" => "button",
             "spice.pot" => "pot",
             "spice.spdt" => "spdt",
+            "spice.relay" => "relay",
+            "spice.sevenseg" => "sevenseg",
             "spice.cswitch" => "cswitch",
             "spice.core" => "core",
             "spice.vcvs" => "vcvs",
@@ -1481,6 +1504,51 @@ public static class SchematicCompiler
                 sb.AppendLine($"      <text x=\"25\" y=\"16\" text-anchor=\"middle\" fill=\"{(throwB ? "#f59e0b" : textMuted)}\" font-family=\"monospace\" font-size=\"7.5\" font-weight=\"bold\">B</text>");
                 break;
             }
+            case "relay":
+            {
+                // Left coil (-40,-20..-40,20) + magnetic dashed coupling + right SPDT armature (c=40,0 no=40,-20 nc=40,20)
+                sb.AppendLine($"      <rect x=\"-26\" y=\"-26\" width=\"52\" height=\"52\" rx=\"5\" fill=\"{symFill}\" stroke=\"{symBorder}\" stroke-width=\"1.4\" />");
+                sb.AppendLine("      <rect class=\"spice-relay-coil-glow\" x=\"-24\" y=\"-22\" width=\"18\" height=\"44\" rx=\"3\" fill=\"#f59e0b\" opacity=\"0\" />");
+                sb.AppendLine($"      <polyline points=\"-40,-20 -16,-20 -16,-14\" fill=\"none\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <polyline points=\"-40,20 -16,20 -16,14\" fill=\"none\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <path d=\"M -16 -14 A 4.6 4.6 0 0 1 -16 -4.6 A 4.6 4.6 0 0 1 -16 4.6 A 4.6 4.6 0 0 1 -16 14\" fill=\"none\" stroke=\"#f59e0b\" stroke-width=\"2.2\" />");
+                sb.AppendLine("      <line x1=\"-7\" y1=\"-12\" x2=\"7\" y2=\"-12\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2 2\" />");
+                sb.AppendLine("      <line x1=\"-7\" y1=\"0\" x2=\"7\" y2=\"0\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2 2\" />");
+                sb.AppendLine("      <line x1=\"-7\" y1=\"12\" x2=\"7\" y2=\"12\" stroke=\"#64748b\" stroke-width=\"1.2\" stroke-dasharray=\"2 2\" />");
+                sb.AppendLine($"      <line x1=\"40\" y1=\"-20\" x2=\"12\" y2=\"-20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"40\" y1=\"20\" x2=\"12\" y2=\"20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"40\" y1=\"0\" x2=\"22\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine("      <circle cx=\"12\" cy=\"-20\" r=\"2.6\" fill=\"#22c55e\" />");
+                sb.AppendLine("      <circle cx=\"12\" cy=\"20\" r=\"2.6\" fill=\"#f59e0b\" />");
+                sb.AppendLine("      <circle cx=\"22\" cy=\"0\" r=\"2.6\" fill=\"#cbd5e1\" />");
+                sb.AppendLine("      <line class=\"spice-relay-blade\" x1=\"22\" y1=\"0\" x2=\"10\" y2=\"18\" stroke=\"#f59e0b\" stroke-width=\"2.8\" stroke-linecap=\"round\" />");
+                sb.AppendLine($"      <text x=\"2\" y=\"-13\" text-anchor=\"middle\" fill=\"#22c55e\" font-family=\"monospace\" font-size=\"6.2\" font-weight=\"bold\">NO</text>");
+                sb.AppendLine($"      <text x=\"2\" y=\"19\" text-anchor=\"middle\" fill=\"#f59e0b\" font-family=\"monospace\" font-size=\"6.2\" font-weight=\"bold\">NC</text>");
+                break;
+            }
+            case "sevenseg":
+            {
+                // Sleek dark 7-segment display housing with beveled LED polygon bars a..g
+                sb.AppendLine("      <rect x=\"-26\" y=\"-34\" width=\"52\" height=\"68\" rx=\"5\" fill=\"#090d16\" stroke=\"#334155\" stroke-width=\"1.6\" />");
+                string[] pins = ["a", "b", "c", "d", "e", "f", "g"];
+                for (int pi = 0; pi < pins.Length; pi++)
+                {
+                    double py = -30.0 + pi * 10.0;
+                    sb.AppendLine(FormattableString.Invariant(
+                        $"      <line x1=\"-40\" y1=\"{py:F0}\" x2=\"-26\" y2=\"{py:F0}\" stroke=\"{symStroke}\" stroke-width=\"1.4\" />"));
+                    sb.AppendLine(FormattableString.Invariant(
+                        $"      <text x=\"-22\" y=\"{py + 2.5:F1}\" fill=\"#64748b\" font-family=\"monospace\" font-size=\"6\">{pins[pi]}</text>"));
+                }
+                sb.AppendLine($"      <line x1=\"26\" y1=\"0\" x2=\"40\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"a\" points=\"-7,-24 9,-24 12,-21 9,-18 -7,-18 -10,-21\" fill=\"#1e293b\" />");
+                sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"b\" points=\"10,-19 14,-16 14,-3 10,0 7,-3 7,-16\" fill=\"#1e293b\" />");
+                sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"c\" points=\"10,3 14,6 14,19 10,22 7,19 7,6\" fill=\"#1e293b\" />");
+                sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"d\" points=\"-7,20 9,20 12,23 9,26 -7,26 -10,23\" fill=\"#1e293b\" />");
+                sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"e\" points=\"-9,3 -6,6 -6,19 -9,22 -13,19 -13,6\" fill=\"#1e293b\" />");
+                sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"f\" points=\"-9,-19 -6,-16 -6,-3 -9,0 -13,-3 -13,-16\" fill=\"#1e293b\" />");
+                sb.AppendLine("      <polygon class=\"spice-7seg-seg\" data-seg=\"g\" points=\"-7,-1.5 9,-1.5 12,1.5 9,4.5 -7,4.5 -10,1.5\" fill=\"#1e293b\" />");
+                break;
+            }
             case "cswitch":
                 sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-12\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
                 sb.AppendLine($"      <line x1=\"12\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
@@ -1568,7 +1636,7 @@ public static class SchematicCompiler
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "duplicate_instance", $"Duplicate component '{comp.InstanceId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
             }
-            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot" or "spice.button" or "spice.spdt";
+            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot" or "spice.button" or "spice.spdt" or "spice.relay" or "spice.sevenseg";
             if (!isInteractiveMacro && !reg.TryGet(comp.DeviceKindId, out _))
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "unknown_device_kind", $"Component '{comp.InstanceId}' uses unknown device kind '{comp.DeviceKindId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
@@ -1649,6 +1717,14 @@ public static class SchematicCompiler
             else if (comp.DeviceKindId == "spice.spdt")
             {
                 expectedPinNames = ["c", "a", "b"];
+            }
+            else if (comp.DeviceKindId == "spice.relay")
+            {
+                expectedPinNames = ["cp", "cn", "c", "no", "nc"];
+            }
+            else if (comp.DeviceKindId == "spice.sevenseg")
+            {
+                expectedPinNames = ["a", "b", "c", "d", "e", "f", "g", "com"];
             }
             else
             {
@@ -1875,6 +1951,81 @@ public static class SchematicCompiler
                     KindId: "spice.resistor",
                     PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netC, ["n"] = netB },
                     Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = throwB ? rOn : rOff }));
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.relay")
+            {
+                double coilOhms = Math.Max(1.0, comp.Parameters.GetValueOrDefault("coil_ohms", 250.0));
+                double coilH = Math.Max(1e-6, comp.Parameters.GetValueOrDefault("coil_henries", 5e-3));
+                double vPull = Math.Max(0.5, comp.Parameters.GetValueOrDefault("v_pull", 3.5));
+                double vHyst = Math.Max(0.05, comp.Parameters.GetValueOrDefault("v_hyst", 0.25));
+                double rOn = Math.Max(1e-4, comp.Parameters.GetValueOrDefault("ron_ohms", 0.05));
+                double rOff = Math.Max(1e4, comp.Parameters.GetValueOrDefault("roff_ohms", 1e9));
+                string netCp = conns.GetValueOrDefault("cp", "0");
+                string netCn = conns.GetValueOrDefault("cn", "0");
+                string netC = conns.GetValueOrDefault("c", "0");
+                string netNo = conns.GetValueOrDefault("no", "0");
+                string netNc = conns.GetValueOrDefault("nc", "0");
+                string mid = $"__rly_mid_{resolvedId}";
+                nodes.Add(mid);
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"R__rly_coil_{resolvedId}",
+                    KindId: "spice.resistor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netCp, ["n"] = mid },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = coilOhms }));
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"L__rly_coil_{resolvedId}",
+                    KindId: "spice.inductor",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = mid, ["n"] = netCn },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["henries"] = coilH }));
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"S__rly_no_{resolvedId}",
+                    KindId: "spice.switch",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        ["p"] = netC, ["n"] = netNo, ["cp"] = netCp, ["cn"] = netCn
+                    },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal)
+                    {
+                        ["vt_volts"] = vPull, ["vh_volts"] = vHyst, ["ron_ohms"] = rOn, ["roff_ohms"] = rOff, ["hysteresis"] = 0.0
+                    }));
+                devices.Add(new DeviceInstanceIr(
+                    Id: $"S__rly_nc_{resolvedId}",
+                    KindId: "spice.switch",
+                    PinConnections: new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        ["p"] = netC, ["n"] = netNc, ["cp"] = netCp, ["cn"] = netCn
+                    },
+                    Parameters: new Dictionary<string, double>(StringComparer.Ordinal)
+                    {
+                        ["vt_volts"] = vPull, ["vh_volts"] = vHyst, ["ron_ohms"] = rOff, ["roff_ohms"] = rOn, ["hysteresis"] = 0.0
+                    }));
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.sevenseg")
+            {
+                double rSeg = Math.Max(10.0, comp.Parameters.GetValueOrDefault("r_seg_ohms", 220.0));
+                double isA = Math.Max(1e-24, comp.Parameters.GetValueOrDefault("is_amps", 1e-18));
+                double nEm = Math.Clamp(comp.Parameters.GetValueOrDefault("n_emission", 2.0), 0.5, 5.0);
+                string netCom = conns.GetValueOrDefault("com", "0");
+                string ledModel = $"LED_7SEG_{resolvedId}";
+                foreach (string seg in new[] { "a", "b", "c", "d", "e", "f", "g" })
+                {
+                    string netSeg = conns.GetValueOrDefault(seg, "0");
+                    string mid = $"__7s_m_{seg}_{resolvedId}";
+                    nodes.Add(mid);
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"R__7s_{seg}_{resolvedId}",
+                        KindId: "spice.resistor",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = netSeg, ["n"] = mid },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = rSeg }));
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"D__7s_{seg}_{resolvedId}",
+                        KindId: "spice.diode",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal) { ["p"] = mid, ["n"] = netCom },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["is_amps"] = isA, ["n_emission"] = nEm },
+                        ModelName: ledModel));
+                }
                 continue;
             }
 
