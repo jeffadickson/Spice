@@ -455,6 +455,8 @@ public static class WorkbenchUi
             <option value="led_pwm">Live: PWM Blinking LED + RC Filter</option>
             <option value="switch_dimmer">Live: Interactive Toggle Switch + Pot LED Dimmer</option>
             <option value="lc_tank_sw">Live: Switched RLC Impulse Ringing Tank</option>
+            <option value="button_rc_pulse">Live: Momentary Pushbutton + RC Debouncer + LED</option>
+            <option value="buck_pot_lc">Live: Buck LC Filter + Live Potentiometer Load</option>
             <option value="bridge_rect">Live: 60 Hz Full-Wave Bridge Rectifier</option>
             <option value="sallen_key">Live: Sallen-Key Active Low-Pass Filter</option>
             <option value="multisheet_rc">Multi-Sheet: 2-Stage Cascaded RC Filter</option>
@@ -524,6 +526,7 @@ public static class WorkbenchUi
           </select>
           <button id="schem-run" class="icon-btn sim-btn" title="Run native C++26 simulation (F5)">&#9654; Simulate</button>
           <button id="btn-live-run" class="icon-btn primary" title="Start/Pause state-preserving C++26 Live Simulation (streams live scope + hot-swaps edits)">&#9889; Live Run</button>
+          <button id="btn-param-sweep" class="icon-btn" title="Open Parametric Family Sweep panel (2-9 real C++26 overlaid curves)">&#128200; Sweep</button>
           <button id="btn-tol-band" class="icon-btn" title="Compute shaded min/max Live Tolerance Band (±5% component corners)">Tol Band</button>
           <button id="btn-power-flow" class="icon-btn" title="Toggle Energy / Power Flow &amp; SOA Overstress Ledger (Alt+E)">Power Flow</button>
           <button id="btn-auto-step" class="icon-btn" title="Auto-select transient timestep from source edges and RC/LC time constants">Auto Step</button>
@@ -573,6 +576,9 @@ public static class WorkbenchUi
         <div class="ld-group">
           <button id="btn-live-trig" class="icon-btn" title="Cycle Scope Edge Trigger Lock (Off / Rising / Falling) to freeze periodic waveforms">&#127919; Trig: Off</button>
           <button id="btn-live-fft" class="icon-btn" title="Toggle Real-Time FFT Spectrum Analyzer &amp; THD% HUD during Live Run">&#128202; Live FFT</button>
+          <button id="btn-live-logic" class="icon-btn" title="Toggle synchronized multi-channel Digital Logic Timing Strip during Live Run">&#128246; Logic Strip</button>
+          <button id="btn-live-csv" class="icon-btn" title="Export rolling live scope samples to RFC-4180 CSV">&#11015; CSV</button>
+          <button id="btn-live-png" class="icon-btn" title="Snapshot live oscilloscope canvas as PNG">&#128247; PNG</button>
           <select id="sel-live-fault" title="Inject a live fault onto the selected component (rewind with Restore Ckt)">
             <option value="">&#128293; Fault Lab...</option>
             <option value="short">Short Selected (1µΩ)</option>
@@ -580,6 +586,20 @@ public static class WorkbenchUi
             <option value="surge">2× Supply Surge (SOA Stress)</option>
             <option value="clear">Clear All Faults</option>
           </select>
+        </div>
+      </div>
+      <div id="param-sweep-bar" class="live-deck" style="display:none;background:rgba(15,23,42,0.95);border-bottom:1px solid #38bdf8">
+        <div class="ld-group">
+          <span style="color:#38bdf8;font-weight:700;font-size:11px">FAMILY SWEEP:</span>
+          <select id="swp-comp" title="Component to sweep"></select>
+          <select id="swp-param" title="Parameter to sweep"></select>
+          <input id="swp-start" type="number" step="any" style="width:76px" title="Start value" placeholder="Start" />
+          <span style="color:var(--muted)">&rarr;</span>
+          <input id="swp-stop" type="number" step="any" style="width:76px" title="Stop value" placeholder="Stop" />
+          <input id="swp-steps" type="number" min="2" max="9" value="5" style="width:46px" title="Number of curves (2-9)" />
+          <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:3px"><input id="swp-log" type="checkbox" checked />Log</label>
+          <button id="btn-swp-run" class="icon-btn primary" title="Run real C++26 multi-curve family sweep">&#9654; Run Family</button>
+          <button id="btn-swp-clear" class="icon-btn" title="Clear family sweep overlay">Clear</button>
         </div>
       </div>
 
@@ -634,6 +654,7 @@ public static class WorkbenchUi
           </div>
           <div id="svg-host"></div>
           <div id="pinned-scopes-layer"></div>
+          <div id="live-tune-hud" style="display:none;position:fixed;z-index:9999;pointer-events:none;background:rgba(2,6,23,0.92);border:1px solid #38bdf8;border-radius:6px;padding:3px 8px;color:#e0f2fe;font:700 11px monospace;box-shadow:0 4px 12px rgba(0,0,0,0.45)"></div>
           <div id="dmm-hud" title="Interactive Differential Digital Multimeter — attach Red (+) and Black (−) leads to any schematic nets">
             <div class="dmm-head" id="dmm-drag-head">
               <span>&#128223; BENCH DMM (TRUE RMS)</span>
@@ -1169,6 +1190,7 @@ n_emission=1.85</textarea>
       { kind: 'spice.vcvs', prefix: 'E', name: 'VCVS (E)', tag: 'E-source', params: { gain: 10.0 }, svg: '<svg viewBox="-45 -22 90 44"><polygon points="0,-16 20,0 0,16 -20,0" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><text x="0" y="4" text-anchor="middle" fill="#f8fafc" font-size="11" font-family="monospace">E</text></svg>' },
       { kind: 'spice.vccs', prefix: 'G', name: 'VCCS (G)', tag: 'G-source', params: { siemens: 1e-3 }, svg: '<svg viewBox="-45 -22 90 44"><polygon points="0,-16 20,0 0,16 -20,0" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><text x="0" y="4" text-anchor="middle" fill="#f8fafc" font-size="11" font-family="monospace">G</text></svg>' },
       { kind: 'spice.toggle', prefix: 'SW', name: 'Toggle Switch', tag: 'Live Click', params: { closed: 1.0, ron_ohms: 1e-3, roff_ohms: 1e12 }, svg: '<svg viewBox="-45 -22 90 44"><line x1="-36" y1="0" x2="-14" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><line x1="14" y1="0" x2="36" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><circle cx="-14" cy="0" r="3" fill="#22c55e"/><circle cx="14" cy="0" r="3" fill="#22c55e"/><line x1="-14" y1="0" x2="13" y2="-11" stroke="#22c55e" stroke-width="2.8" stroke-linecap="round"/></svg>' },
+      { kind: 'spice.button', prefix: 'BTN', name: 'Pushbutton', tag: 'Hold Live', params: { pressed: 0.0, ron_ohms: 1e-3, roff_ohms: 1e12 }, svg: '<svg viewBox="-45 -24 90 46"><line x1="-36" y1="0" x2="-14" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><line x1="14" y1="0" x2="36" y2="0" stroke="#e2e8f0" stroke-width="2.2"/><circle cx="-14" cy="0" r="3" fill="#38bdf8"/><circle cx="14" cy="0" r="3" fill="#38bdf8"/><line x1="-15" y1="-10" x2="15" y2="-10" stroke="#38bdf8" stroke-width="2.8"/><line x1="0" y1="-10" x2="0" y2="-18" stroke="#38bdf8" stroke-width="2.2"/><rect x="-10" y="-22" width="20" height="5" rx="2" fill="#38bdf8"/></svg>' },
       { kind: 'spice.pot', prefix: 'POT', name: 'Potentiometer', tag: 'Live Wheel', params: { ohms: 10000.0, wiper: 0.5 }, svg: '<svg viewBox="-45 -24 90 46"><polyline points="-36,0 -22,0 -18,-8 -10,8 -2,-8 6,8 14,-8 20,0 36,0" fill="none" stroke="#e2e8f0" stroke-width="2.2"/><line x1="0" y1="-22" x2="0" y2="-11" stroke="#38bdf8" stroke-width="2"/><polygon points="0,-6 -4.5,-13 4.5,-13" fill="#38bdf8"/></svg>' }
     ];
 
@@ -1388,6 +1410,45 @@ n_emission=1.85</textarea>
             { netName: 'mid', connectedPins: [{ instanceId: 'R1', pinName: 'n' }, { instanceId: 'L1', pinName: 'p' }], isGlobalGround: false },
             { netName: 'out', connectedPins: [{ instanceId: 'L1', pinName: 'n' }, { instanceId: 'C1', pinName: 'p' }], isGlobalGround: false },
             { netName: 'GND', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'C1', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      button_rc_pulse: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'momentary_button_rc_led',
+        rootSheet: {
+          sheetId: 'root', title: 'Momentary Pushbutton + RC Debouncer + LED (Hold BTN1 Live!)', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'V1', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 5.0, ac_mag: 1.0 } },
+            { instanceId: 'BTN1', deviceKindId: 'spice.button', x: 180, y: 100, rotationDegrees: 0, parameters: { pressed: 0.0, ron_ohms: 1e-3, roff_ohms: 1e12 } },
+            { instanceId: 'R1', deviceKindId: 'spice.resistor', x: 300, y: 100, rotationDegrees: 0, parameters: { ohms: 220.0 } },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 380, y: 180, rotationDegrees: 90, parameters: { farads: 10e-6, ic_volts: 0.0 } },
+            { instanceId: 'R2', deviceKindId: 'spice.resistor', x: 460, y: 180, rotationDegrees: 90, parameters: { ohms: 1000.0 } },
+            { instanceId: 'D1', deviceKindId: 'spice.diode', x: 540, y: 180, rotationDegrees: 90, parameters: { is_amps: 1e-18, n_emission: 2.0 }, modelName: 'LED_RED', libraryPartId: 'foundation.diode.led_red' }
+          ],
+          nets: [
+            { netName: 'vin', connectedPins: [{ instanceId: 'V1', pinName: 'p' }, { instanceId: 'BTN1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'btn_out', connectedPins: [{ instanceId: 'BTN1', pinName: 'n' }, { instanceId: 'R1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'R1', pinName: 'n' }, { instanceId: 'C1', pinName: 'p' }, { instanceId: 'R2', pinName: 'p' }, { instanceId: 'D1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'C1', pinName: 'n' }, { instanceId: 'R2', pinName: 'n' }, { instanceId: 'D1', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      buck_pot_lc: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'buck_pot_lc_filter',
+        rootSheet: {
+          sheetId: 'root', title: 'Switched Buck LC Filter + Live Potentiometer Load', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'V1', deviceKindId: 'spice.vsrc', x: 80, y: 180, rotationDegrees: 90, parameters: { dc_volts: 0.0, pulse_v1: 0.0, pulse_v2: 12.0, pulse_td: 0.0, pulse_tr: 1e-7, pulse_tf: 1e-7, pulse_pw: 25e-6, pulse_per: 50e-6 } },
+            { instanceId: 'L1', deviceKindId: 'spice.inductor', x: 200, y: 100, rotationDegrees: 0, parameters: { henries: 470e-6 } },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 300, y: 180, rotationDegrees: 90, parameters: { farads: 22e-6, ic_volts: 0.0 } },
+            { instanceId: 'POT1', deviceKindId: 'spice.pot', x: 400, y: 100, rotationDegrees: 0, parameters: { ohms: 100.0, wiper: 0.65 } },
+            { instanceId: 'D1', deviceKindId: 'spice.diode', x: 500, y: 180, rotationDegrees: 90, parameters: { is_amps: 1e-18, n_emission: 2.0 }, modelName: 'LED_RED', libraryPartId: 'foundation.diode.led_red' }
+          ],
+          nets: [
+            { netName: 'sw', connectedPins: [{ instanceId: 'V1', pinName: 'p' }, { instanceId: 'L1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'L1', pinName: 'n' }, { instanceId: 'C1', pinName: 'p' }, { instanceId: 'POT1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'led_a', connectedPins: [{ instanceId: 'POT1', pinName: 'w' }, { instanceId: 'D1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'V1', pinName: 'n' }, { instanceId: 'C1', pinName: 'n' }, { instanceId: 'POT1', pinName: 'n' }, { instanceId: 'D1', pinName: 'n' }], isGlobalGround: true }
           ]
         }
       },
@@ -2459,8 +2520,21 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         const instId = compEl.getAttribute('data-instance');
         if (instId === selectedInstance) compEl.classList.add('selected');
         let dragging = false, moved = false, startPt = null, origX = 0, origY = 0;
+        let tuning = false, tuneKey = null, tuneUnit = '', tuneOrig = 0, tuneStartY = 0;
         const ownPins = allSvgPins.filter(p => p.instanceId === instId);
         const otherPins = allSvgPins.filter(p => p.instanceId !== instId);
+
+        const pickTunableParam = (comp) => {
+          const p = comp?.parameters || {};
+          if (p.wiper !== undefined) return { key: 'wiper', unit: '' };
+          if (p.ohms !== undefined) return { key: 'ohms', unit: 'Ω' };
+          if (p.farads !== undefined) return { key: 'farads', unit: 'F' };
+          if (p.henries !== undefined) return { key: 'henries', unit: 'H' };
+          if (p.sin_amp !== undefined) return { key: 'sin_amp', unit: 'V' };
+          if (p.pulse_v2 !== undefined) return { key: 'pulse_v2', unit: 'V' };
+          if (p.dc_volts !== undefined) return { key: 'dc_volts', unit: 'V' };
+          return null;
+        };
 
         compEl.addEventListener('pointerdown', (e) => {
           if (editMode !== 'move' || e.target.classList.contains('spice-pin')) return;
@@ -2476,6 +2550,56 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
           svg.querySelectorAll('.spice-component').forEach(el => el.classList.toggle('selected', el === compEl));
           renderInspector();
           renderNavigator(lastSchemResult?.diagnostics || []);
+
+          if (e.ctrlKey || e.altKey) {
+            const tp = pickTunableParam(comp);
+            if (tp) {
+              tuning = true;
+              tuneKey = tp.key;
+              tuneUnit = tp.unit;
+              tuneOrig = Number(comp.parameters[tuneKey]);
+              tuneStartY = e.clientY;
+              const hud = document.getElementById('live-tune-hud');
+              if (hud) {
+                hud.style.display = 'block';
+                hud.style.left = `${e.clientX + 14}px`;
+                hud.style.top = `${e.clientY - 14}px`;
+                hud.textContent = `${instId}.${tuneKey} = ${fmtSiAxis(tuneOrig, tuneUnit)}`;
+              }
+              compEl.setPointerCapture(e.pointerId);
+              e.stopPropagation();
+              e.preventDefault();
+              return;
+            }
+          }
+
+          if (comp.deviceKindId === 'spice.button') {
+            comp.parameters = comp.parameters || {};
+            comp.parameters.pressed = 1.0;
+            updateNotesChip([`${instId} PRESSED (holding closed)`]);
+            refreshAllSchematicViews();
+            if (typeof hotSwapLiveIfRunning === 'function' && liveCtrl?.sessionId) hotSwapLiveIfRunning();
+            else runSchematicSim();
+            const releaseBtn = () => {
+              window.removeEventListener('pointerup', releaseBtn);
+              window.removeEventListener('pointercancel', releaseBtn);
+              const curComp = activeSheet().components.find(c => c.instanceId === instId);
+              if (curComp && curComp.deviceKindId === 'spice.button') {
+                curComp.parameters = curComp.parameters || {};
+                curComp.parameters.pressed = 0.0;
+                updateNotesChip([`${instId} released (open)`]);
+                refreshAllSchematicViews();
+                if (typeof hotSwapLiveIfRunning === 'function' && liveCtrl?.sessionId) hotSwapLiveIfRunning();
+                else runSchematicSim();
+              }
+            };
+            window.addEventListener('pointerup', releaseBtn, { once: true });
+            window.addEventListener('pointercancel', releaseBtn, { once: true });
+            e.stopPropagation();
+            e.preventDefault();
+            return;
+          }
+
           dragging = true; moved = false;
           startPt = svgPoint(svg, e.clientX, e.clientY);
           origX = comp.x; origY = comp.y;
@@ -2485,6 +2609,35 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         });
 
         compEl.addEventListener('pointermove', (e) => {
+          if (tuning && tuneKey) {
+            const comp = activeSheet().components.find(c => c.instanceId === instId);
+            if (!comp) return;
+            const dy = tuneStartY - e.clientY;
+            let nextVal = tuneOrig;
+            if (tuneKey === 'wiper') {
+              nextVal = Math.max(0.02, Math.min(0.98, Math.round((tuneOrig + dy * 0.004) * 100) / 100));
+            } else if (tuneUnit === 'V') {
+              nextVal = Math.max(-100, Math.min(100, Number((tuneOrig + dy * 0.05).toFixed(3))));
+            } else {
+              const base = Math.max(1e-12, tuneOrig);
+              nextVal = Math.max(1e-12, Number((base * Math.pow(10, dy / 140.0)).toPrecision(3)));
+            }
+            comp.parameters[tuneKey] = nextVal;
+            const hud = document.getElementById('live-tune-hud');
+            if (hud) {
+              hud.style.left = `${e.clientX + 14}px`;
+              hud.style.top = `${e.clientY - 14}px`;
+              hud.textContent = tuneKey === 'wiper'
+                ? `${instId}.wiper = ${(nextVal * 100).toFixed(0)}%`
+                : `${instId}.${tuneKey} = ${fmtSiAxis(nextVal, tuneUnit)}`;
+            }
+            const now = performance.now();
+            if (typeof liveCtrl !== 'undefined' && now - (liveCtrl.tuneLastMs || 0) >= 70) {
+              liveCtrl.tuneLastMs = now;
+              if (typeof hotSwapLiveIfRunning === 'function' && liveCtrl?.sessionId) hotSwapLiveIfRunning();
+            }
+            return;
+          }
           if (!dragging) return;
           const pt = svgPoint(svg, e.clientX, e.clientY);
           const dx = pt.x - startPt.x, dy = pt.y - startPt.y;
@@ -2527,6 +2680,18 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
         });
 
         compEl.addEventListener('pointerup', (e) => {
+          if (tuning) {
+            tuning = false;
+            const hud = document.getElementById('live-tune-hud');
+            if (hud) hud.style.display = 'none';
+            try { compEl.releasePointerCapture(e.pointerId); } catch {}
+            pushUndo();
+            refreshAllSchematicViews();
+            if (typeof hotSwapLiveIfRunning === 'function' && liveCtrl?.sessionId) hotSwapLiveIfRunning();
+            else runSchematicSim();
+            tuneKey = null;
+            return;
+          }
           if (!dragging) return;
           dragging = false;
           compEl.classList.remove('dragging');
@@ -4453,6 +4618,13 @@ netlist "two_stage_rc" format="spice.netlist.v3" {
       const schemMode = document.getElementById('schem-analysis').value;
       const isAc = schemMode === 'ac' || schemMode === 'pz' || schemMode === 'stb';
       const isLogFreq = isAc || schemMode === 'noise';
+      if (typeof liveCtrl !== 'undefined' && liveCtrl.paramSweep) {
+        const canvas = document.getElementById('schem-canvas');
+        if (canvas && typeof drawParamSweepOverlay === 'function') {
+          drawParamSweepOverlay(canvas, liveCtrl.paramSweep);
+          return;
+        }
+      }
       if (typeof liveCtrl !== 'undefined' && liveCtrl.xyMode && !lastSchemResult.is_complex) {
         const vKeys = keys.filter((k) => k.toLowerCase().startsWith('v('));
         const xyKeys = vKeys.length >= 2 ? vKeys : keys;
@@ -5593,6 +5765,9 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       liveFftMode: false,
       lastSpectrum: null,
       fftTick: 0,
+      logicStripMode: false,
+      paramSweep: null,
+      tuneLastMs: 0,
       dmmOpen: false,
       dmmPosNet: 'out',
       dmmNegNet: 'GND',
@@ -6548,6 +6723,9 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
         if (liveCtrl.ghostOn && liveCtrl.ghostAxis && liveCtrl.ghostSeries) {
           drawGhostOverlay(canvas, trig.axis, trig.series, sigKeys, liveCtrl.ghostAxis, liveCtrl.ghostSeries);
         }
+        if (liveCtrl.logicStripMode) {
+          drawLogicTimingStrip(canvas, trig.axis, trig.series, sigKeys);
+        }
       }
     }
 
@@ -6841,6 +7019,252 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
       refreshAllSchematicViews();
       hotSwapLiveIfRunning();
       if (!liveCtrl.running) runSchematicSim();
+    });
+
+    function drawLogicTimingStrip(canvas, axis, seriesMap, sigKeys) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx || !Array.isArray(axis) || axis.length < 2 || !sigKeys || sigKeys.length === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = canvas.width / dpr;
+      const H = canvas.height / dpr;
+      const stripH = Math.min(118, Math.max(72, sigKeys.length * 24 + 14));
+      const topY = H - stripH - 4;
+      const padL = 62, padR = 16;
+      const pw = Math.max(40, W - padL - padR);
+      const laneH = (stripH - 12) / sigKeys.length;
+      const colors = ['#38bdf8', '#22c55e', '#fbbf24', '#f472b6'];
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.90)';
+      ctx.fillRect(4, topY, W - 8, stripH);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(4, topY, W - 8, stripH);
+
+      sigKeys.slice(0, 4).forEach((k, idx) => {
+        const arr = seriesMap[k] || [];
+        if (arr.length < 2) return;
+        let mn = Infinity, mx = -Infinity;
+        for (let i = 0; i < arr.length; i++) {
+          if (arr[i] < mn) mn = arr[i];
+          if (arr[i] > mx) mx = arr[i];
+        }
+        const thr = (mx - mn > 0.25) ? (0.5 * (mn + mx)) : 0.5;
+        const yBase = topY + 6 + idx * laneH;
+        const yHi = yBase + 4;
+        const yLo = yBase + laneH - 5;
+        const col = colors[idx % colors.length];
+        const curHi = arr[arr.length - 1] >= thr;
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 9.5px monospace';
+        ctx.fillText(k.slice(0, 8), 8, yBase + laneH * 0.62);
+
+        ctx.fillStyle = curHi ? '#052e16' : '#1e293b';
+        ctx.fillRect(padL - 18, yBase + 4, 14, laneH - 8);
+        ctx.fillStyle = curHi ? '#4ade80' : '#94a3b8';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText(curHi ? 'H' : 'L', padL - 14, yBase + laneH * 0.64);
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const n = Math.min(axis.length, arr.length);
+        let prevHi = arr[0] >= thr;
+        for (let i = 0; i < n; i++) {
+          const px = padL + (i / Math.max(1, n - 1)) * pw;
+          const isHi = arr[i] >= thr;
+          const py = isHi ? yHi : yLo;
+          if (i === 0) ctx.moveTo(px, py);
+          else {
+            if (isHi !== prevHi) ctx.lineTo(px, prevHi ? yHi : yLo);
+            ctx.lineTo(px, py);
+          }
+          prevHi = isHi;
+        }
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawParamSweepOverlay(canvas, swp) {
+      if (!canvas || !swp || !Array.isArray(swp.axis) || !Array.isArray(swp.curves) || swp.curves.length === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = canvas.clientWidth || 520;
+      const H = canvas.clientHeight || 310;
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#0b1220';
+      ctx.fillRect(0, 0, W, H);
+
+      const padL = 56, padR = 112, padT = 26, padB = 28;
+      const pw = Math.max(40, W - padL - padR);
+      const ph = Math.max(40, H - padT - padB);
+      const ax = swp.axis;
+      const isLogX = swp.analysis_mode === 'ac';
+      const xMin = isLogX ? Math.log10(Math.max(1e-6, ax[0])) : ax[0];
+      const xMax = isLogX ? Math.log10(Math.max(1e-6, ax[ax.length - 1])) : ax[ax.length - 1];
+      let yMin = Infinity, yMax = -Infinity;
+      swp.curves.forEach((c) => (c.values || []).forEach((v) => {
+        if (Number.isFinite(v)) { if (v < yMin) yMin = v; if (v > yMax) yMax = v; }
+      }));
+      if (!Number.isFinite(yMin) || !Number.isFinite(yMax) || yMax <= yMin) { yMin = -1; yMax = 1; }
+      const yPad = (yMax - yMin) * 0.08;
+      yMin -= yPad; yMax += yPad;
+
+      const mapX = (xv) => {
+        const u = isLogX ? Math.log10(Math.max(1e-6, xv)) : xv;
+        return padL + ((u - xMin) / Math.max(1e-18, xMax - xMin)) * pw;
+      };
+      const mapY = (yv) => padT + (1.0 - (yv - yMin) / Math.max(1e-18, yMax - yMin)) * ph;
+
+      ctx.strokeStyle = 'rgba(51,65,85,0.45)'; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const gy = padT + (ph * g) / 4;
+        ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + pw, gy); ctx.stroke();
+        const lv = yMax - ((yMax - yMin) * g) / 4;
+        ctx.fillStyle = '#94a3b8'; ctx.font = '9.5px monospace';
+        ctx.fillText(fmtSiAxis(lv, 'V'), 4, gy + 3);
+      }
+
+      const nc = swp.curves.length;
+      swp.curves.forEach((curve, idx) => {
+        const hue = Math.round(200 + (idx / Math.max(1, nc - 1)) * 155);
+        const col = `hsl(${hue % 360}, 90%, 62%)`;
+        const vals = curve.values || [];
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        for (let i = 0; i < Math.min(ax.length, vals.length); i++) {
+          const px = mapX(ax[i]), py = mapY(vals[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        const ly = padT + 10 + idx * 16;
+        ctx.fillStyle = col;
+        ctx.fillRect(padL + pw + 8, ly - 6, 10, 4);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '9.5px monospace';
+        ctx.fillText(fmtSiAxis(curve.step_value, ''), padL + pw + 22, ly);
+      });
+
+      ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 10.5px monospace';
+      ctx.fillText(`FAMILY SWEEP: ${swp.instance_id}.${swp.parameter} -> ${swp.signal} (${nc} runs)`, padL, 15);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '9.5px monospace';
+      const unit = isLogX ? 'Hz' : 's';
+      ctx.fillText(fmtSiAxis(ax[0], unit), padL, H - 8);
+      ctx.fillText(fmtSiAxis(ax[ax.length - 1], unit), padL + pw - 42, H - 8);
+      ctx.restore();
+    }
+
+    function syncParamSweepSelectors() {
+      const cSel = document.getElementById('swp-comp');
+      const pSel = document.getElementById('swp-param');
+      if (!cSel || !pSel) return;
+      const comps = (activeSheet()?.components || []).filter((c) => Object.keys(c.parameters || {}).length > 0);
+      const prevC = cSel.value;
+      cSel.innerHTML = '';
+      comps.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.instanceId;
+        opt.textContent = c.instanceId;
+        cSel.appendChild(opt);
+      });
+      if (comps.some((c) => c.instanceId === prevC)) cSel.value = prevC;
+      const selComp = comps.find((c) => c.instanceId === cSel.value) || comps[0];
+      pSel.innerHTML = '';
+      if (selComp) {
+        const pKeys = Object.keys(selComp.parameters || {});
+        pKeys.forEach((k) => {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = k;
+          pSel.appendChild(opt);
+        });
+        const v0 = Number(selComp.parameters[pSel.value] ?? 100);
+        const sIn = document.getElementById('swp-start');
+        const eIn = document.getElementById('swp-stop');
+        if (sIn && eIn && Number.isFinite(v0) && v0 > 0) {
+          sIn.value = Number((v0 * 0.25).toPrecision(3));
+          eIn.value = Number((v0 * 4.0).toPrecision(3));
+        }
+      }
+    }
+
+    document.getElementById('btn-param-sweep')?.addEventListener('click', () => {
+      const bar = document.getElementById('param-sweep-bar');
+      if (!bar) return;
+      const open = bar.style.display === 'none' || !bar.style.display;
+      bar.style.display = open ? 'flex' : 'none';
+      if (open) syncParamSweepSelectors();
+    });
+    document.getElementById('swp-comp')?.addEventListener('change', syncParamSweepSelectors);
+    document.getElementById('btn-swp-clear')?.addEventListener('click', () => {
+      liveCtrl.paramSweep = null;
+      renderSchemPlot();
+      updateNotesChip(['Cleared parametric family sweep overlay']);
+    });
+    document.getElementById('btn-swp-run')?.addEventListener('click', async () => {
+      const instId = document.getElementById('swp-comp')?.value;
+      const param = document.getElementById('swp-param')?.value;
+      const start = Number(document.getElementById('swp-start')?.value);
+      const stop = Number(document.getElementById('swp-stop')?.value);
+      const steps = Math.max(2, Math.min(9, Number(document.getElementById('swp-steps')?.value) || 5));
+      const logScale = !!document.getElementById('swp-log')?.checked;
+      const modeSel = document.getElementById('schem-analysis')?.value;
+      const analysisMode = modeSel === 'ac' ? 'ac' : 'tran';
+      if (!instId || !param || !Number.isFinite(start) || !Number.isFinite(stop)) return;
+      try {
+        updateNotesChip([`Running ${steps}-point C++26 family sweep on ${instId}.${param}...`]);
+        const resp = await fetch('/api/schematic/param-sweep', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ document: currentSchem, instanceId: instId, parameter: param, start, stop, steps, logScale, analysisMode })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || 'param-sweep failed');
+        liveCtrl.paramSweep = data;
+        const canvas = document.getElementById('schem-canvas');
+        if (canvas) drawParamSweepOverlay(canvas, data);
+        updateNotesChip([`Family sweep complete: ${(data.curves || []).length} real C++26 curves on ${data.signal}`]);
+      } catch (err) {
+        alert('Parametric Sweep error: ' + err.message);
+      }
+    });
+    document.getElementById('btn-live-logic')?.addEventListener('click', (e) => {
+      liveCtrl.logicStripMode = !liveCtrl.logicStripMode;
+      e.currentTarget.classList.toggle('primary', liveCtrl.logicStripMode);
+      renderLiveCanvasFrame();
+    });
+    document.getElementById('btn-live-csv')?.addEventListener('click', () => {
+      const ax = liveCtrl.rollAxis || [];
+      const ser = liveCtrl.rollSeries || {};
+      const keys = Object.keys(ser);
+      if (ax.length === 0 || keys.length === 0) { alert('No live scope samples captured yet.'); return; }
+      const lines = [['time_s', ...keys].join(',')];
+      for (let i = 0; i < ax.length; i++) {
+        lines.push([ax[i], ...keys.map((k) => ser[k][i] ?? '')].join(','));
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(currentSchem?.name || 'live_scope')}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    document.getElementById('btn-live-png')?.addEventListener('click', () => {
+      const canvas = document.getElementById('schem-canvas');
+      if (!canvas) return;
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `${(currentSchem?.name || 'live_scope')}.png`;
+      a.click();
     });
     document.getElementById('hud-dmm')?.addEventListener('click', (e) => {
       liveCtrl.dmmOpen = !liveCtrl.dmmOpen;

@@ -687,6 +687,10 @@ enum class XspiceAnalogKind : std::uint8_t {
     DDff,
     DFdiv,
     DOsc,
+    DJkff,
+    DDlatch,
+    FileSource,
+    DSource,
 };
 
 struct XspiceAnalogSpec {
@@ -701,6 +705,8 @@ struct XspiceAnalogSpec {
     std::unordered_map<std::string, std::vector<double>> arr_params;
     /* Pre-loaded complex frequency-response table (freq_hz, re, im) for XFER (inline or Touchstone .s1p). */
     std::vector<std::array<double, 3>> xfer_points;
+    /* Pre-loaded time/value rows for FILESOURCE and D_SOURCE ([time_s, ch0, ch1, ...]). */
+    std::vector<std::vector<double>> table_rows;
 };
 
 struct VamsInstanceSpec {

@@ -868,6 +868,11 @@ public static class SchematicCompiler
                 bool closed = comp.Parameters.GetValueOrDefault("closed", 1.0) >= 0.5;
                 extraAttrs.Append($" data-toggle-closed=\"{(closed ? "true" : "false")}\"");
             }
+            if (comp.DeviceKindId == "spice.button")
+            {
+                bool pressed = comp.Parameters.GetValueOrDefault("pressed", 0.0) >= 0.5;
+                extraAttrs.Append($" data-btn-pressed=\"{(pressed ? "true" : "false")}\"");
+            }
             if (comp.DeviceKindId == "spice.pot")
             {
                 double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99);
@@ -1124,6 +1129,10 @@ public static class SchematicCompiler
         {
             return comp.Parameters.GetValueOrDefault("closed", 1.0) >= 0.5 ? "ON (Closed)" : "OFF (Open)";
         }
+        if (comp.DeviceKindId == "spice.button")
+        {
+            return comp.Parameters.GetValueOrDefault("pressed", 0.0) >= 0.5 ? "PUSHED (ON)" : "HOLD (Open)";
+        }
         if (comp.DeviceKindId == "spice.pot")
         {
             double ohms = comp.Parameters.GetValueOrDefault("ohms", 10_000.0);
@@ -1174,6 +1183,7 @@ public static class SchematicCompiler
             "spice.triac" => "triac",
             "spice.switch" => "switch",
             "spice.toggle" => "toggle",
+            "spice.button" => "button",
             "spice.pot" => "pot",
             "spice.cswitch" => "cswitch",
             "spice.core" => "core",
@@ -1408,6 +1418,26 @@ public static class SchematicCompiler
                 sb.AppendLine($"      <text class=\"spice-toggle-label\" x=\"0\" y=\"14\" text-anchor=\"middle\" fill=\"{swCol}\" font-family=\"monospace\" font-size=\"7.5\" font-weight=\"bold\">{(isClosed ? "ON" : "OFF")}</text>");
                 break;
             }
+            case "button":
+            {
+                bool isPressed = comp.Parameters.GetValueOrDefault("pressed", 0.0) >= 0.5;
+                string btnCol = isPressed ? "#22c55e" : "#38bdf8";
+                double barY = isPressed ? -3.0 : -11.0;
+                double capY = isPressed ? -11.0 : -19.0;
+                sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-14\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"14\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <circle cx=\"-14\" cy=\"0\" r=\"3.2\" fill=\"{btnCol}\" stroke=\"#0f172a\" stroke-width=\"1\" />");
+                sb.AppendLine($"      <circle cx=\"14\" cy=\"0\" r=\"3.2\" fill=\"{btnCol}\" stroke=\"#0f172a\" stroke-width=\"1\" />");
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <line class=\"spice-btn-bar\" x1=\"-15\" y1=\"{barY:F1}\" x2=\"15\" y2=\"{barY:F1}\" stroke=\"{btnCol}\" stroke-width=\"3\" stroke-linecap=\"round\" />"));
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <line class=\"spice-btn-stem\" x1=\"0\" y1=\"{barY:F1}\" x2=\"0\" y2=\"{capY:F1}\" stroke=\"{btnCol}\" stroke-width=\"2.2\" />"));
+                sb.AppendLine(FormattableString.Invariant(
+                    $"      <rect class=\"spice-btn-cap\" x=\"-10\" y=\"{capY - 5.0:F1}\" width=\"20\" height=\"6\" rx=\"2.5\" fill=\"{btnCol}\" stroke=\"#0f172a\" stroke-width=\"0.9\" />"));
+                sb.AppendLine($"      <rect x=\"-16\" y=\"6\" width=\"32\" height=\"11\" rx=\"3\" fill=\"{(isPressed ? "#052e16" : "#0c4a6e")}\" stroke=\"{btnCol}\" stroke-width=\"0.9\" />");
+                sb.AppendLine($"      <text class=\"spice-btn-label\" x=\"0\" y=\"14\" text-anchor=\"middle\" fill=\"{btnCol}\" font-family=\"monospace\" font-size=\"7.0\" font-weight=\"bold\">{(isPressed ? "PUSH" : "HOLD")}</text>");
+                break;
+            }
             case "pot":
             {
                 double wiper = Math.Clamp(comp.Parameters.GetValueOrDefault("wiper", 0.5), 0.01, 0.99);
@@ -1508,7 +1538,7 @@ public static class SchematicCompiler
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "duplicate_instance", $"Duplicate component '{comp.InstanceId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
             }
-            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot";
+            bool isInteractiveMacro = comp.DeviceKindId is "spice.toggle" or "spice.pot" or "spice.button";
             if (!isInteractiveMacro && !reg.TryGet(comp.DeviceKindId, out _))
             {
                 diagnostics.Add(new ErcDiagnostic(ErcSeverity.Error, "unknown_device_kind", $"Component '{comp.InstanceId}' uses unknown device kind '{comp.DeviceKindId}'.", sheet.SheetId, comp.InstanceId, comp.X, comp.Y));
@@ -1578,7 +1608,7 @@ public static class SchematicCompiler
         foreach (var comp in sheet.Components)
         {
             IReadOnlyList<string> expectedPinNames;
-            if (comp.DeviceKindId == "spice.toggle")
+            if (comp.DeviceKindId is "spice.toggle" or "spice.button")
             {
                 expectedPinNames = ["p", "n"];
             }
@@ -1742,6 +1772,27 @@ public static class SchematicCompiler
                 {
                     devices.Add(new DeviceInstanceIr(
                         Id: $"R__sw_{resolvedId}",
+                        KindId: "spice.resistor",
+                        PinConnections: new Dictionary<string, string>(StringComparer.Ordinal)
+                        {
+                            ["p"] = pair.Value.NetA,
+                            ["n"] = pair.Value.NetB
+                        },
+                        Parameters: new Dictionary<string, double>(StringComparer.Ordinal) { ["ohms"] = ohms }));
+                }
+                continue;
+            }
+            if (comp.DeviceKindId == "spice.button")
+            {
+                bool pressed = comp.Parameters.GetValueOrDefault("pressed", 0.0) >= 0.5;
+                double rOn = comp.Parameters.GetValueOrDefault("ron_ohms", 1e-3);
+                double rOff = comp.Parameters.GetValueOrDefault("roff_ohms", 1e12);
+                double ohms = pressed ? Math.Max(1e-6, rOn) : Math.Max(1e6, rOff);
+                var pair = ResolvePrimaryBypassPinPair(conns);
+                if (pair is not null)
+                {
+                    devices.Add(new DeviceInstanceIr(
+                        Id: $"R__btn_{resolvedId}",
                         KindId: "spice.resistor",
                         PinConnections: new Dictionary<string, string>(StringComparer.Ordinal)
                         {

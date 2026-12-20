@@ -2438,6 +2438,147 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 return;
             }
 
+            if (method == "POST" && path == "/api/schematic/param-sweep")
+            {
+                var req = await ReadJsonAsync<SchematicParamSweepRequest>(ctx.Request);
+                if (req?.Document is null || string.IsNullOrWhiteSpace(req.InstanceId) || string.IsNullOrWhiteSpace(req.Parameter))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "param-sweep requires document, instanceId, and parameter" });
+                    return;
+                }
+                double start = req.Start ?? 0.0;
+                double stop = req.Stop ?? 0.0;
+                bool logScale = req.LogScale ?? false;
+                if (!double.IsFinite(start) || !double.IsFinite(stop))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "param-sweep start and stop must be finite" });
+                    return;
+                }
+                if (logScale && (start <= 0.0 || stop <= 0.0))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "log-scale param-sweep requires start > 0 and stop > 0" });
+                    return;
+                }
+                var targetComp = req.Document.RootSheet.Components.FirstOrDefault(
+                    c => string.Equals(c.InstanceId, req.InstanceId, StringComparison.OrdinalIgnoreCase));
+                if (targetComp is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 404, new { error = $"component '{req.InstanceId}' not found on root sheet" });
+                    return;
+                }
+
+                int steps = Math.Clamp(req.Steps ?? 5, 2, 9);
+                string mode = string.Equals(req.AnalysisMode, "ac", StringComparison.OrdinalIgnoreCase) ? "ac" : "tran";
+                var analysis = mode == "ac" ? AnalysisKind.Ac : AnalysisKind.Transient;
+
+                var stepValues = new double[steps];
+                for (int i = 0; i < steps; i++)
+                {
+                    double frac = i / (double)(steps - 1);
+                    stepValues[i] = logScale
+                        ? start * Math.Pow(stop / start, frac)
+                        : start + frac * (stop - start);
+                }
+
+                string baseNet = SchematicCompiler.ExportSpiceNetlist(req.Document, analysis, library: _library);
+                Dictionary<string, double> numOpts;
+                if (mode == "ac")
+                {
+                    numOpts = new Dictionary<string, double> { ["fstart"] = 10.0, ["fstop"] = 1e6, ["points_per_dec"] = 20.0 };
+                }
+                else
+                {
+                    var auto = _backend.RecommendAutoTimestep(baseNet);
+                    numOpts = new Dictionary<string, double> { ["step_s"] = auto.StepS, ["stop_s"] = auto.StopS, ["method"] = 2.0 };
+                }
+
+                var rawRuns = new List<(double StepValue, WaveformDataset Data)>(steps);
+                for (int i = 0; i < steps; i++)
+                {
+                    double sv = stepValues[i];
+                    var mutated = req.Document.RootSheet.Components.Select(comp =>
+                    {
+                        if (!string.Equals(comp.InstanceId, req.InstanceId, StringComparison.OrdinalIgnoreCase))
+                            return comp;
+                        var prms = new Dictionary<string, double>(comp.Parameters, StringComparer.OrdinalIgnoreCase)
+                        {
+                            [req.Parameter] = sv
+                        };
+                        return comp with { Parameters = prms };
+                    }).ToList();
+                    var sdoc = req.Document with { RootSheet = req.Document.RootSheet with { Components = mutated } };
+                    string net = SchematicCompiler.ExportSpiceNetlist(sdoc, analysis, library: _library);
+                    var r = await _backend.RunSpiceDeckAsync($"pswp_{i}", net, analysis,
+                        new SpiceDeckExecutionOptions(NumericOptions: numOpts), ct);
+                    rawRuns.Add((sv, _waveforms.Store(r)));
+                }
+
+                var refData = rawRuns[0].Data;
+                string sig = !string.IsNullOrWhiteSpace(req.Signal)
+                    ? req.Signal
+                    : (refData.Series.Keys.FirstOrDefault(k => string.Equals(k, "v(out)", StringComparison.OrdinalIgnoreCase))
+                       ?? refData.Series.Keys.FirstOrDefault(k => k.StartsWith("v(", StringComparison.OrdinalIgnoreCase))
+                       ?? refData.Series.Keys.First());
+
+                double[] baseAxis = refData.Axis;
+                int outCount = Math.Min(baseAxis.Length, 240);
+                var commonAxis = new double[outCount];
+                for (int j = 0; j < outCount; j++)
+                {
+                    int srcIdx = outCount <= 1 ? 0 : (int)Math.Round(j * (baseAxis.Length - 1.0) / (outCount - 1.0));
+                    commonAxis[j] = baseAxis[srcIdx];
+                }
+
+                static double[] ResampleLinear(double[] srcX, double[] srcY, double[] dstX)
+                {
+                    var outY = new double[dstX.Length];
+                    if (srcX.Length == 0 || srcY.Length == 0) return outY;
+                    int lo = 0;
+                    for (int i = 0; i < dstX.Length; i++)
+                    {
+                        double tx = dstX[i];
+                        if (tx <= srcX[0]) { outY[i] = srcY[0]; continue; }
+                        if (tx >= srcX[^1]) { outY[i] = srcY[^1]; continue; }
+                        while (lo + 1 < srcX.Length && srcX[lo + 1] < tx) lo++;
+                        int hi = Math.Min(lo + 1, srcX.Length - 1);
+                        double dx = srcX[hi] - srcX[lo];
+                        double a = dx > 0.0 ? (tx - srcX[lo]) / dx : 0.0;
+                        outY[i] = srcY[lo] + a * (srcY[hi] - srcY[lo]);
+                    }
+                    return outY;
+                }
+
+                var curves = new List<object>(steps);
+                foreach (var (sv, data) in rawRuns)
+                {
+                    string matchKey = data.Series.Keys.FirstOrDefault(k => string.Equals(k, sig, StringComparison.OrdinalIgnoreCase))
+                        ?? data.Series.Keys.First();
+                    var vals = ResampleLinear(data.Axis, data.Series[matchKey], commonAxis);
+                    double peak = vals.Length > 0 ? vals.Max(v => Math.Abs(v)) : 0.0;
+                    double finalV = vals.Length > 0 ? vals[^1] : 0.0;
+                    curves.Add(new
+                    {
+                        step_value = sv,
+                        label = FormattableString.Invariant($"{req.InstanceId}.{req.Parameter}={sv:G4}"),
+                        values = vals,
+                        peak,
+                        final_value = finalV
+                    });
+                }
+
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    instance_id = req.InstanceId,
+                    parameter = req.Parameter,
+                    signal = sig,
+                    analysis_mode = mode,
+                    log_scale = logScale,
+                    axis = commonAxis,
+                    curves
+                });
+                return;
+            }
+
             if (method == "POST" && path == "/api/schematic/preflight")
             {
                 var req = await ReadJsonAsync<PreflightHttpRequest>(ctx.Request);
@@ -2915,6 +3056,17 @@ public sealed class WorkbenchServer : IAsyncDisposable
         double[]? Axis = null,
         double[]? Values = null);
 
+    private sealed record SchematicParamSweepRequest(
+        SchematicDocument? Document = null,
+        string? InstanceId = null,
+        string? Parameter = null,
+        double? Start = null,
+        double? Stop = null,
+        int? Steps = null,
+        bool? LogScale = null,
+        string? AnalysisMode = null,
+        string? Signal = null);
+
     private sealed record SchematicAutoLayoutRequest(
         SchematicDocument? Document = null,
         string? Netlist = null,
@@ -3046,10 +3198,14 @@ public sealed class WorkbenchServer : IAsyncDisposable
             foreach (var (cid, pc) in compMeta)
             {
                 if (components.ContainsKey(cid)) continue;
-                if (string.Equals(pc.DeviceKindId, "spice.toggle", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(pc.DeviceKindId, "spice.toggle", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(pc.DeviceKindId, "spice.button", StringComparison.OrdinalIgnoreCase))
                 {
+                    string prefix = string.Equals(pc.DeviceKindId, "spice.button", StringComparison.OrdinalIgnoreCase)
+                        ? "R__btn_"
+                        : "R__sw_";
                     var sw = powerSoa.Components.FirstOrDefault(x =>
-                        string.Equals(x.Id, $"R__sw_{cid}", StringComparison.OrdinalIgnoreCase));
+                        string.Equals(x.Id, $"{prefix}{cid}", StringComparison.OrdinalIgnoreCase));
                     if (sw is not null)
                     {
                         components[cid] = new

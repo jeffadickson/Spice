@@ -2240,15 +2240,17 @@ public:
         if (!out_null_ && out_.has_value()) {
             add_coord(coords, out_, br_out_);
             add_coord(coords, br_out_, out_);
-        } else {
-            add_coord(coords, br_out_, br_out_);
         }
+        add_coord(coords, br_out_, br_out_);
         if (!nout_null_ && nout_.has_value()) {
             add_coord(coords, nout_, br_nout_);
             add_coord(coords, br_nout_, nout_);
-        } else {
-            add_coord(coords, br_nout_, br_nout_);
         }
+        add_coord(coords, br_nout_, br_nout_);
+        add_coord(coords, data_, data_);
+        add_coord(coords, clk_, clk_);
+        if (!set_null_) add_coord(coords, set_, set_);
+        if (!reset_null_) add_coord(coords, reset_, reset_);
         desc_.kind_id = "xspice.d_dff";
         desc_.display_name = "XSPICE D Flip-Flop";
     }
@@ -2256,23 +2258,36 @@ public:
     Diagnostic bind_slots(const CscPattern& pat) override {
         bool ok = true;
         if (!out_null_ && out_.has_value()) {
-            ok = ok && bind_opt(pat, out_, br_out_, s_out_br_) && bind_opt(pat, br_out_, out_, s_br_out_);
+            ok = ok && bind_opt(pat, out_, br_out_, s_out_br_) && bind_opt(pat, br_out_, out_, s_br_out_) &&
+                 bind_opt(pat, br_out_, br_out_, s_br_out_diag_);
         } else {
             ok = ok && bind_opt(pat, br_out_, br_out_, s_br_out_dummy_);
         }
         if (!nout_null_ && nout_.has_value()) {
-            ok = ok && bind_opt(pat, nout_, br_nout_, s_nout_br_) && bind_opt(pat, br_nout_, nout_, s_br_nout_);
+            ok = ok && bind_opt(pat, nout_, br_nout_, s_nout_br_) && bind_opt(pat, br_nout_, nout_, s_br_nout_) &&
+                 bind_opt(pat, br_nout_, br_nout_, s_br_nout_diag_);
         } else {
             ok = ok && bind_opt(pat, br_nout_, br_nout_, s_br_nout_dummy_);
         }
+        ok = ok && bind_opt(pat, data_, data_, s_data_diag_) && bind_opt(pat, clk_, clk_, s_clk_diag_);
+        if (!set_null_) ok = ok && bind_opt(pat, set_, set_, s_set_diag_);
+        if (!reset_null_) ok = ok && bind_opt(pat, reset_, reset_, s_rst_diag_);
         return ok ? Diagnostic::success()
                   : Diagnostic::error(StatusCode::InvalidArgument, "missing d_dff slot");
     }
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        constexpr double kGin = 1.0e-12;
+        constexpr double kRout = 1.0e-3;
         const double v_data = node_v(ctx.x, data_);
         const double v_clk = node_v(ctx.x, clk_);
         const double v_set = set_null_ ? 0.0 : node_v(ctx.x, set_);
         const double v_rst = reset_null_ ? 0.0 : node_v(ctx.x, reset_);
+        if (!stamp_f(t, data_, kGin * v_data) || !stamp_df(t, s_data_diag_, kGin) ||
+            !stamp_f(t, clk_, kGin * v_clk) || !stamp_df(t, s_clk_diag_, kGin) ||
+            (!set_null_ && (!stamp_f(t, set_, kGin * v_set) || !stamp_df(t, s_set_diag_, kGin))) ||
+            (!reset_null_ && (!stamp_f(t, reset_, kGin * v_rst) || !stamp_df(t, s_rst_diag_, kGin)))) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "d_dff input shunt stamp failed");
+        }
 
         double q = accepted_q_;
         if (!set_null_ && v_set > 0.5) {
@@ -2291,7 +2306,8 @@ public:
             const double vout = node_v(ctx.x, out_);
             const double ibr = ctx.x[br_out_.value];
             if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
-                !t.add_f(br_out_, vout - q) || !stamp_df(t, s_br_out_, 1.0)) {
+                !t.add_f(br_out_, vout - q - kRout * ibr) || !stamp_df(t, s_br_out_, 1.0) ||
+                !stamp_df(t, s_br_out_diag_, -kRout)) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "d_dff out stamp failed");
             }
         } else {
@@ -2304,7 +2320,8 @@ public:
             const double vnout = node_v(ctx.x, nout_);
             const double ibr = ctx.x[br_nout_.value];
             if (!stamp_f(t, nout_, ibr) || !stamp_df(t, s_nout_br_, 1.0) ||
-                !t.add_f(br_nout_, vnout - (1.0 - q)) || !stamp_df(t, s_br_nout_, 1.0)) {
+                !t.add_f(br_nout_, vnout - (1.0 - q) - kRout * ibr) || !stamp_df(t, s_br_nout_, 1.0) ||
+                !stamp_df(t, s_br_nout_diag_, -kRout)) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "d_dff nout stamp failed");
             }
         } else {
@@ -2347,8 +2364,9 @@ private:
     double accepted_clk_{0.0}, trial_clk_{0.0};
     double accepted_data_{0.0}, trial_data_{0.0};
     bool clk_initialized_{false}, trial_clk_init_{false};
-    std::optional<SlotId> s_out_br_, s_br_out_, s_br_out_dummy_;
-    std::optional<SlotId> s_nout_br_, s_br_nout_, s_br_nout_dummy_;
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_out_diag_, s_br_out_dummy_;
+    std::optional<SlotId> s_nout_br_, s_br_nout_, s_br_nout_diag_, s_br_nout_dummy_;
+    std::optional<SlotId> s_data_diag_, s_clk_diag_, s_set_diag_, s_rst_diag_;
 };
 
 /* 26. DFdiv (d_fdiv: freq_in freq_out; 1 branch unknown) */
@@ -2528,6 +2546,563 @@ private:
     std::optional<SlotId> s_out_br_, s_br_out_;
 };
 
+/* 28. DJkff (d_jkff: j k clk set reset out nout; 2 branch unknowns, pre-edge accepted J/K sampling) */
+class DJkffDevice final : public Device {
+public:
+    DJkffDevice(std::span<const std::optional<UnknownId>> p,
+                std::span<const UnknownId> brs,
+                const XspiceAnalogSpec& spec,
+                CoordList& coords)
+        : j_(p.size() > 0u ? p[0] : std::nullopt),
+          k_(p.size() > 1u ? p[1] : std::nullopt),
+          clk_(p.size() > 2u ? p[2] : std::nullopt),
+          set_(p.size() > 3u ? p[3] : std::nullopt),
+          reset_(p.size() > 4u ? p[4] : std::nullopt),
+          out_(p.size() > 5u ? p[5] : std::nullopt),
+          nout_(p.size() > 6u ? p[6] : std::nullopt),
+          br_out_(brs[0]),
+          br_nout_(brs[1]),
+          set_null_(spec.port_is_null.size() > 3u && spec.port_is_null[3]),
+          reset_null_(spec.port_is_null.size() > 4u && spec.port_is_null[4]),
+          out_null_(spec.port_is_null.size() > 5u && spec.port_is_null[5]),
+          nout_null_(spec.port_is_null.size() > 6u && spec.port_is_null[6]),
+          ic_q_((std::llround(get_num(spec, "ic", 0.0)) == 1LL) ? 1.0 : 0.0),
+          accepted_q_(ic_q_),
+          trial_q_(ic_q_) {
+        if (!out_null_ && out_.has_value()) {
+            add_coord(coords, out_, br_out_);
+            add_coord(coords, br_out_, out_);
+        }
+        add_coord(coords, br_out_, br_out_);
+        if (!nout_null_ && nout_.has_value()) {
+            add_coord(coords, nout_, br_nout_);
+            add_coord(coords, br_nout_, nout_);
+        }
+        add_coord(coords, br_nout_, br_nout_);
+        add_coord(coords, j_, j_);
+        add_coord(coords, k_, k_);
+        add_coord(coords, clk_, clk_);
+        if (!set_null_) add_coord(coords, set_, set_);
+        if (!reset_null_) add_coord(coords, reset_, reset_);
+        desc_.kind_id = "xspice.d_jkff";
+        desc_.display_name = "XSPICE JK Flip-Flop";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = true;
+        if (!out_null_ && out_.has_value()) {
+            ok = ok && bind_opt(pat, out_, br_out_, s_out_br_) && bind_opt(pat, br_out_, out_, s_br_out_) &&
+                 bind_opt(pat, br_out_, br_out_, s_br_out_diag_);
+        } else {
+            ok = ok && bind_opt(pat, br_out_, br_out_, s_br_out_dummy_);
+        }
+        if (!nout_null_ && nout_.has_value()) {
+            ok = ok && bind_opt(pat, nout_, br_nout_, s_nout_br_) && bind_opt(pat, br_nout_, nout_, s_br_nout_) &&
+                 bind_opt(pat, br_nout_, br_nout_, s_br_nout_diag_);
+        } else {
+            ok = ok && bind_opt(pat, br_nout_, br_nout_, s_br_nout_dummy_);
+        }
+        ok = ok && bind_opt(pat, j_, j_, s_j_diag_) && bind_opt(pat, k_, k_, s_k_diag_) &&
+             bind_opt(pat, clk_, clk_, s_clk_diag_);
+        if (!set_null_) ok = ok && bind_opt(pat, set_, set_, s_set_diag_);
+        if (!reset_null_) ok = ok && bind_opt(pat, reset_, reset_, s_rst_diag_);
+        return ok ? Diagnostic::success()
+                  : Diagnostic::error(StatusCode::InvalidArgument, "missing d_jkff slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        constexpr double kGin = 1.0e-12;
+        constexpr double kRout = 1.0e-3;
+        const double v_j = node_v(ctx.x, j_);
+        const double v_k = node_v(ctx.x, k_);
+        const double v_clk = node_v(ctx.x, clk_);
+        const double v_set = set_null_ ? 0.0 : node_v(ctx.x, set_);
+        const double v_rst = reset_null_ ? 0.0 : node_v(ctx.x, reset_);
+        if (!stamp_f(t, j_, kGin * v_j) || !stamp_df(t, s_j_diag_, kGin) ||
+            !stamp_f(t, k_, kGin * v_k) || !stamp_df(t, s_k_diag_, kGin) ||
+            !stamp_f(t, clk_, kGin * v_clk) || !stamp_df(t, s_clk_diag_, kGin) ||
+            (!set_null_ && (!stamp_f(t, set_, kGin * v_set) || !stamp_df(t, s_set_diag_, kGin))) ||
+            (!reset_null_ && (!stamp_f(t, reset_, kGin * v_rst) || !stamp_df(t, s_rst_diag_, kGin)))) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff input shunt stamp failed");
+        }
+
+        double q = accepted_q_;
+        if (!set_null_ && v_set > 0.5) {
+            q = 1.0;
+        } else if (!reset_null_ && v_rst > 0.5) {
+            q = 0.0;
+        } else if (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && clk_initialized_ &&
+                   v_clk > 0.5 && accepted_clk_ <= 0.5) {
+            const bool jh = (accepted_j_ > 0.5);
+            const bool kh = (accepted_k_ > 0.5);
+            if (jh && kh) q = 1.0 - accepted_q_;
+            else if (jh) q = 1.0;
+            else if (kh) q = 0.0;
+        }
+        trial_q_ = q;
+        trial_j_ = v_j;
+        trial_k_ = v_k;
+        trial_clk_ = v_clk;
+        trial_clk_init_ = true;
+
+        if (!out_null_ && out_.has_value()) {
+            const double vout = node_v(ctx.x, out_);
+            const double ibr = ctx.x[br_out_.value];
+            if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+                !t.add_f(br_out_, vout - q - kRout * ibr) || !stamp_df(t, s_br_out_, 1.0) ||
+                !stamp_df(t, s_br_out_diag_, -kRout)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff out stamp failed");
+            }
+        } else {
+            const double ibr = ctx.x[br_out_.value];
+            if (!t.add_f(br_out_, ibr) || !stamp_df(t, s_br_out_dummy_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff dummy out stamp failed");
+            }
+        }
+        if (!nout_null_ && nout_.has_value()) {
+            const double vnout = node_v(ctx.x, nout_);
+            const double ibr = ctx.x[br_nout_.value];
+            if (!stamp_f(t, nout_, ibr) || !stamp_df(t, s_nout_br_, 1.0) ||
+                !t.add_f(br_nout_, vnout - (1.0 - q) - kRout * ibr) || !stamp_df(t, s_br_nout_, 1.0) ||
+                !stamp_df(t, s_br_nout_diag_, -kRout)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff nout stamp failed");
+            }
+        } else {
+            const double ibr = ctx.x[br_nout_.value];
+            if (!t.add_f(br_nout_, ibr) || !stamp_df(t, s_br_nout_dummy_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff dummy nout stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        accepted_q_ = trial_q_;
+        accepted_j_ = trial_j_;
+        accepted_k_ = trial_k_;
+        accepted_clk_ = trial_clk_;
+        clk_initialized_ = trial_clk_init_;
+    }
+    void rollback_trial() noexcept override {
+        trial_q_ = accepted_q_;
+        trial_j_ = accepted_j_;
+        trial_k_ = accepted_k_;
+        trial_clk_ = accepted_clk_;
+        trial_clk_init_ = clk_initialized_;
+    }
+    void reset_history() noexcept override {
+        accepted_q_ = ic_q_;
+        trial_q_ = ic_q_;
+        accepted_j_ = 0.0;
+        trial_j_ = 0.0;
+        accepted_k_ = 0.0;
+        trial_k_ = 0.0;
+        accepted_clk_ = 0.0;
+        trial_clk_ = 0.0;
+        clk_initialized_ = false;
+        trial_clk_init_ = false;
+    }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> j_, k_, clk_, set_, reset_, out_, nout_;
+    UnknownId br_out_, br_nout_;
+    bool set_null_, reset_null_, out_null_, nout_null_;
+    double ic_q_;
+    double accepted_q_{0.0}, trial_q_{0.0};
+    double accepted_j_{0.0}, trial_j_{0.0};
+    double accepted_k_{0.0}, trial_k_{0.0};
+    double accepted_clk_{0.0}, trial_clk_{0.0};
+    bool clk_initialized_{false}, trial_clk_init_{false};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_out_diag_, s_br_out_dummy_;
+    std::optional<SlotId> s_nout_br_, s_br_nout_, s_br_nout_diag_, s_br_nout_dummy_;
+    std::optional<SlotId> s_j_diag_, s_k_diag_, s_clk_diag_, s_set_diag_, s_rst_diag_;
+};
+
+/* 29. DDlatch (d_dlatch: data enable set reset out nout; 2 branch unknowns) */
+class DDlatchDevice final : public Device {
+public:
+    DDlatchDevice(std::span<const std::optional<UnknownId>> p,
+                  std::span<const UnknownId> brs,
+                  const XspiceAnalogSpec& spec,
+                  CoordList& coords)
+        : data_(p.size() > 0u ? p[0] : std::nullopt),
+          en_(p.size() > 1u ? p[1] : std::nullopt),
+          set_(p.size() > 2u ? p[2] : std::nullopt),
+          reset_(p.size() > 3u ? p[3] : std::nullopt),
+          out_(p.size() > 4u ? p[4] : std::nullopt),
+          nout_(p.size() > 5u ? p[5] : std::nullopt),
+          br_out_(brs[0]),
+          br_nout_(brs[1]),
+          set_null_(spec.port_is_null.size() > 2u && spec.port_is_null[2]),
+          reset_null_(spec.port_is_null.size() > 3u && spec.port_is_null[3]),
+          out_null_(spec.port_is_null.size() > 4u && spec.port_is_null[4]),
+          nout_null_(spec.port_is_null.size() > 5u && spec.port_is_null[5]),
+          ic_q_((std::llround(get_num(spec, "ic", 0.0)) == 1LL) ? 1.0 : 0.0),
+          accepted_q_(ic_q_),
+          trial_q_(ic_q_) {
+        if (!out_null_ && out_.has_value()) {
+            add_coord(coords, out_, br_out_);
+            add_coord(coords, br_out_, out_);
+        }
+        add_coord(coords, br_out_, br_out_);
+        if (!nout_null_ && nout_.has_value()) {
+            add_coord(coords, nout_, br_nout_);
+            add_coord(coords, br_nout_, nout_);
+        }
+        add_coord(coords, br_nout_, br_nout_);
+        add_coord(coords, data_, data_);
+        add_coord(coords, en_, en_);
+        if (!set_null_) add_coord(coords, set_, set_);
+        if (!reset_null_) add_coord(coords, reset_, reset_);
+        desc_.kind_id = "xspice.d_dlatch";
+        desc_.display_name = "XSPICE D Latch";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        bool ok = true;
+        if (!out_null_ && out_.has_value()) {
+            ok = ok && bind_opt(pat, out_, br_out_, s_out_br_) && bind_opt(pat, br_out_, out_, s_br_out_) &&
+                 bind_opt(pat, br_out_, br_out_, s_br_out_diag_);
+        } else {
+            ok = ok && bind_opt(pat, br_out_, br_out_, s_br_out_dummy_);
+        }
+        if (!nout_null_ && nout_.has_value()) {
+            ok = ok && bind_opt(pat, nout_, br_nout_, s_nout_br_) && bind_opt(pat, br_nout_, nout_, s_br_nout_) &&
+                 bind_opt(pat, br_nout_, br_nout_, s_br_nout_diag_);
+        } else {
+            ok = ok && bind_opt(pat, br_nout_, br_nout_, s_br_nout_dummy_);
+        }
+        ok = ok && bind_opt(pat, data_, data_, s_data_diag_) && bind_opt(pat, en_, en_, s_en_diag_);
+        if (!set_null_) ok = ok && bind_opt(pat, set_, set_, s_set_diag_);
+        if (!reset_null_) ok = ok && bind_opt(pat, reset_, reset_, s_rst_diag_);
+        return ok ? Diagnostic::success()
+                  : Diagnostic::error(StatusCode::InvalidArgument, "missing d_dlatch slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        constexpr double kGin = 1.0e-12;
+        constexpr double kRout = 1.0e-3;
+        const double v_data = node_v(ctx.x, data_);
+        const double v_en = node_v(ctx.x, en_);
+        const double v_set = set_null_ ? 0.0 : node_v(ctx.x, set_);
+        const double v_rst = reset_null_ ? 0.0 : node_v(ctx.x, reset_);
+        if (!stamp_f(t, data_, kGin * v_data) || !stamp_df(t, s_data_diag_, kGin) ||
+            !stamp_f(t, en_, kGin * v_en) || !stamp_df(t, s_en_diag_, kGin) ||
+            (!set_null_ && (!stamp_f(t, set_, kGin * v_set) || !stamp_df(t, s_set_diag_, kGin))) ||
+            (!reset_null_ && (!stamp_f(t, reset_, kGin * v_rst) || !stamp_df(t, s_rst_diag_, kGin)))) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "d_dlatch input shunt stamp failed");
+        }
+
+        double q = accepted_q_;
+        if (!set_null_ && v_set > 0.5) {
+            q = 1.0;
+        } else if (!reset_null_ && v_rst > 0.5) {
+            q = 0.0;
+        } else if (v_en > 0.5) {
+            const double d_src = (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && data_initialized_)
+                                     ? accepted_data_
+                                     : v_data;
+            q = (d_src > 0.5) ? 1.0 : 0.0;
+        }
+        trial_q_ = q;
+        trial_data_ = v_data;
+        trial_data_init_ = true;
+
+        if (!out_null_ && out_.has_value()) {
+            const double vout = node_v(ctx.x, out_);
+            const double ibr = ctx.x[br_out_.value];
+            if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
+                !t.add_f(br_out_, vout - q - kRout * ibr) || !stamp_df(t, s_br_out_, 1.0) ||
+                !stamp_df(t, s_br_out_diag_, -kRout)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dlatch out stamp failed");
+            }
+        } else {
+            const double ibr = ctx.x[br_out_.value];
+            if (!t.add_f(br_out_, ibr) || !stamp_df(t, s_br_out_dummy_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dlatch dummy out stamp failed");
+            }
+        }
+        if (!nout_null_ && nout_.has_value()) {
+            const double vnout = node_v(ctx.x, nout_);
+            const double ibr = ctx.x[br_nout_.value];
+            if (!stamp_f(t, nout_, ibr) || !stamp_df(t, s_nout_br_, 1.0) ||
+                !t.add_f(br_nout_, vnout - (1.0 - q) - kRout * ibr) || !stamp_df(t, s_br_nout_, 1.0) ||
+                !stamp_df(t, s_br_nout_diag_, -kRout)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dlatch nout stamp failed");
+            }
+        } else {
+            const double ibr = ctx.x[br_nout_.value];
+            if (!t.add_f(br_nout_, ibr) || !stamp_df(t, s_br_nout_dummy_, 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_dlatch dummy nout stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {
+        accepted_q_ = trial_q_;
+        accepted_data_ = trial_data_;
+        data_initialized_ = trial_data_init_;
+    }
+    void rollback_trial() noexcept override {
+        trial_q_ = accepted_q_;
+        trial_data_ = accepted_data_;
+        trial_data_init_ = data_initialized_;
+    }
+    void reset_history() noexcept override {
+        accepted_q_ = ic_q_;
+        trial_q_ = ic_q_;
+        accepted_data_ = 0.0;
+        trial_data_ = 0.0;
+        data_initialized_ = false;
+        trial_data_init_ = false;
+    }
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> data_, en_, set_, reset_, out_, nout_;
+    UnknownId br_out_, br_nout_;
+    bool set_null_, reset_null_, out_null_, nout_null_;
+    double ic_q_;
+    double accepted_q_{0.0}, trial_q_{0.0};
+    double accepted_data_{0.0}, trial_data_{0.0};
+    bool data_initialized_{false}, trial_data_init_{false};
+    std::optional<SlotId> s_out_br_, s_br_out_, s_br_out_diag_, s_br_out_dummy_;
+    std::optional<SlotId> s_nout_br_, s_br_nout_, s_br_nout_diag_, s_br_nout_dummy_;
+    std::optional<SlotId> s_data_diag_, s_en_diag_, s_set_diag_, s_rst_diag_;
+};
+
+/* 30. FileSource (filesource: single-ended or %vd differential vector output from external file) */
+class FileSourceDevice final : public Device {
+public:
+    FileSourceDevice(std::span<const std::optional<UnknownId>> p,
+                     std::span<const UnknownId> brs,
+                     const XspiceAnalogSpec& spec,
+                     CoordList& coords)
+        : diff_ports_(get_bool(spec, "__diff_ports", false)),
+          time_offset_(get_num(spec, "timeoffset", 0.0)),
+          time_scale_(get_num(spec, "timescale", 1.0)),
+          ampl_step_(get_bool(spec, "amplstep", false)),
+          brs_(brs.begin(), brs.end()),
+          rows_(spec.table_rows) {
+        if (const auto* ao = get_arr(spec, "amploffset")) ampl_offset_ = *ao;
+        if (const auto* asc = get_arr(spec, "amplscale")) ampl_scale_ = *asc;
+        if (get_bool(spec, "timerelative", false) && !rows_.empty()) {
+            double t_acc = 0.0;
+            for (auto& r : rows_) {
+                if (!r.empty()) {
+                    t_acc += r[0];
+                    r[0] = t_acc;
+                }
+            }
+        }
+        const std::size_t n_ch = brs_.size();
+        pos_.resize(n_ch);
+        neg_.resize(n_ch);
+        ch_null_.assign(n_ch, false);
+        for (std::size_t ch = 0u; ch < n_ch; ++ch) {
+            if (diff_ports_) {
+                const std::size_t ip = 2u * ch;
+                const std::size_t in = 2u * ch + 1u;
+                pos_[ch] = (ip < p.size()) ? p[ip] : std::nullopt;
+                neg_[ch] = (in < p.size()) ? p[in] : std::nullopt;
+                const bool p_null = (ip < spec.port_is_null.size() && spec.port_is_null[ip]);
+                const bool n_null = (in < spec.port_is_null.size() && spec.port_is_null[in]);
+                ch_null_[ch] = (p_null && n_null) || (!pos_[ch].has_value() && !neg_[ch].has_value());
+            } else {
+                pos_[ch] = (ch < p.size()) ? p[ch] : std::nullopt;
+                neg_[ch] = std::nullopt;
+                const bool p_null = (ch < spec.port_is_null.size() && spec.port_is_null[ch]);
+                ch_null_[ch] = p_null || !pos_[ch].has_value();
+            }
+            if (!ch_null_[ch]) {
+                add_coord(coords, pos_[ch], brs_[ch]);
+                add_coord(coords, neg_[ch], brs_[ch]);
+                add_coord(coords, brs_[ch], pos_[ch]);
+                add_coord(coords, brs_[ch], neg_[ch]);
+            } else {
+                add_coord(coords, brs_[ch], brs_[ch]);
+            }
+        }
+        desc_.kind_id = "xspice.filesource";
+        desc_.display_name = "XSPICE File Stimulus Source";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        const std::size_t n_ch = brs_.size();
+        s_p_br_.resize(n_ch);
+        s_n_br_.resize(n_ch);
+        s_br_p_.resize(n_ch);
+        s_br_n_.resize(n_ch);
+        s_br_dummy_.resize(n_ch);
+        bool ok = true;
+        for (std::size_t ch = 0u; ch < n_ch; ++ch) {
+            if (!ch_null_[ch]) {
+                ok = ok && bind_opt(pat, pos_[ch], brs_[ch], s_p_br_[ch]) &&
+                     bind_opt(pat, neg_[ch], brs_[ch], s_n_br_[ch]) &&
+                     bind_opt(pat, brs_[ch], pos_[ch], s_br_p_[ch]) &&
+                     bind_opt(pat, brs_[ch], neg_[ch], s_br_n_[ch]);
+            } else {
+                ok = ok && bind_opt(pat, brs_[ch], brs_[ch], s_br_dummy_[ch]);
+            }
+        }
+        return ok ? Diagnostic::success()
+                  : Diagnostic::error(StatusCode::InvalidArgument, "missing filesource slot");
+    }
+    double eval_channel(std::size_t ch, double sim_t) const noexcept {
+        const double off = (ch < ampl_offset_.size())
+                               ? ampl_offset_[ch]
+                               : (ampl_offset_.empty() ? 0.0 : ampl_offset_.back());
+        const double scl = (ch < ampl_scale_.size())
+                               ? ampl_scale_[ch]
+                               : (ampl_scale_.empty() ? 1.0 : ampl_scale_.back());
+        if (rows_.empty()) return off;
+        const double t_scaled = (std::abs(time_scale_) > 1.0e-30)
+                                    ? ((sim_t - time_offset_) / time_scale_)
+                                    : 0.0;
+        const std::size_t col = ch + 1u;
+        auto col_val = [&](std::size_t r) noexcept -> double {
+            return (col < rows_[r].size()) ? rows_[r][col] : 0.0;
+        };
+        double raw = col_val(0u);
+        if (t_scaled <= rows_.front()[0]) {
+            raw = col_val(0u);
+        } else if (t_scaled >= rows_.back()[0]) {
+            raw = col_val(rows_.size() - 1u);
+        } else {
+            for (std::size_t r = 0u; r + 1u < rows_.size(); ++r) {
+                const double t0 = rows_[r][0];
+                const double t1 = rows_[r + 1u][0];
+                if (t_scaled >= t0 && t_scaled <= t1) {
+                    if (ampl_step_) {
+                        raw = col_val(r);
+                    } else {
+                        const double dt = t1 - t0;
+                        const double a = (dt > 0.0) ? ((t_scaled - t0) / dt) : 0.0;
+                        raw = col_val(r) + a * (col_val(r + 1u) - col_val(r));
+                    }
+                    break;
+                }
+            }
+        }
+        return off + scl * raw;
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double sim_t = (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op) ? ctx.time_s : 0.0;
+        for (std::size_t ch = 0u; ch < brs_.size(); ++ch) {
+            const double ibr = ctx.x[brs_[ch].value];
+            if (ch_null_[ch]) {
+                if (!t.add_f(brs_[ch], ibr) || !stamp_df(t, s_br_dummy_[ch], 1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "filesource dummy stamp failed");
+                }
+                continue;
+            }
+            const double v_target = eval_channel(ch, sim_t);
+            const double vd = node_v(ctx.x, pos_[ch]) - node_v(ctx.x, neg_[ch]);
+            if (!stamp_f(t, pos_[ch], ibr) || !stamp_f(t, neg_[ch], -ibr) ||
+                !stamp_df(t, s_p_br_[ch], 1.0) || !stamp_df(t, s_n_br_[ch], -1.0) ||
+                !t.add_f(brs_[ch], vd - v_target) ||
+                !stamp_df(t, s_br_p_[ch], 1.0) || !stamp_df(t, s_br_n_[ch], -1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "filesource stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    bool diff_ports_{false};
+    double time_offset_{0.0}, time_scale_{1.0};
+    bool ampl_step_{false};
+    std::vector<double> ampl_offset_, ampl_scale_;
+    std::vector<std::optional<UnknownId>> pos_, neg_;
+    std::vector<bool> ch_null_;
+    std::vector<UnknownId> brs_;
+    std::vector<std::vector<double>> rows_;
+    std::vector<std::optional<SlotId>> s_p_br_, s_n_br_, s_br_p_, s_br_n_, s_br_dummy_;
+};
+
+/* 31. DSource (d_source: vector digital stimulus output driven from external file) */
+class DSourceDevice final : public Device {
+public:
+    DSourceDevice(std::span<const std::optional<UnknownId>> p,
+                  std::span<const UnknownId> brs,
+                  const XspiceAnalogSpec& spec,
+                  CoordList& coords)
+        : out_(p.begin(), p.end()),
+          brs_(brs.begin(), brs.end()),
+          rows_(spec.table_rows) {
+        const std::size_t n_ch = std::min(out_.size(), brs_.size());
+        ch_null_.assign(n_ch, false);
+        for (std::size_t ch = 0u; ch < n_ch; ++ch) {
+            const bool is_null = (ch < spec.port_is_null.size() && spec.port_is_null[ch]) || !out_[ch].has_value();
+            ch_null_[ch] = is_null;
+            if (!is_null) {
+                add_coord(coords, out_[ch], brs_[ch]);
+                add_coord(coords, brs_[ch], out_[ch]);
+            } else {
+                add_coord(coords, brs_[ch], brs_[ch]);
+            }
+        }
+        desc_.kind_id = "xspice.d_source";
+        desc_.display_name = "XSPICE Digital Vector Source";
+    }
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        const std::size_t n_ch = ch_null_.size();
+        s_out_br_.resize(n_ch);
+        s_br_out_.resize(n_ch);
+        s_br_dummy_.resize(n_ch);
+        bool ok = true;
+        for (std::size_t ch = 0u; ch < n_ch; ++ch) {
+            if (!ch_null_[ch]) {
+                ok = ok && bind_opt(pat, out_[ch], brs_[ch], s_out_br_[ch]) &&
+                     bind_opt(pat, brs_[ch], out_[ch], s_br_out_[ch]);
+            } else {
+                ok = ok && bind_opt(pat, brs_[ch], brs_[ch], s_br_dummy_[ch]);
+            }
+        }
+        return ok ? Diagnostic::success()
+                  : Diagnostic::error(StatusCode::InvalidArgument, "missing d_source slot");
+    }
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double sim_t = (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op) ? ctx.time_s : 0.0;
+        std::size_t row_idx = 0u;
+        if (!rows_.empty()) {
+            for (std::size_t r = 0u; r < rows_.size(); ++r) {
+                if (!rows_[r].empty() && rows_[r][0] <= sim_t + 1.0e-18) {
+                    row_idx = r;
+                } else {
+                    break;
+                }
+            }
+        }
+        for (std::size_t ch = 0u; ch < ch_null_.size(); ++ch) {
+            const double ibr = ctx.x[brs_[ch].value];
+            if (ch_null_[ch]) {
+                if (!t.add_f(brs_[ch], ibr) || !stamp_df(t, s_br_dummy_[ch], 1.0)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "d_source dummy stamp failed");
+                }
+                continue;
+            }
+            const double v_target = (!rows_.empty() && (ch + 1u) < rows_[row_idx].size())
+                                        ? rows_[row_idx][ch + 1u]
+                                        : 0.0;
+            const double vo = node_v(ctx.x, out_[ch]);
+            if (!stamp_f(t, out_[ch], ibr) || !stamp_df(t, s_out_br_[ch], 1.0) ||
+                !t.add_f(brs_[ch], vo - v_target) || !stamp_df(t, s_br_out_[ch], 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_source stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+private:
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> out_;
+    std::vector<UnknownId> brs_;
+    std::vector<bool> ch_null_;
+    std::vector<std::vector<double>> rows_;
+    std::vector<std::optional<SlotId>> s_out_br_, s_br_out_, s_br_dummy_;
+};
+
 }  // namespace
 
 std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexcept {
@@ -2553,11 +3128,20 @@ std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexc
             return 1u;
         case XspiceAnalogKind::Tline:
         case XspiceAnalogKind::DDff:
+        case XspiceAnalogKind::DJkff:
+        case XspiceAnalogKind::DDlatch:
             return 2u;
         case XspiceAnalogKind::Cpline:
             return 4u;
         case XspiceAnalogKind::Adc:
             return (spec.port_group_sizes.size() > 4u) ? spec.port_group_sizes[4] : 0u;
+        case XspiceAnalogKind::FileSource: {
+            const auto dit = spec.bool_params.find("__diff_ports");
+            const bool is_diff = (dit != spec.bool_params.end()) && dit->second;
+            return is_diff ? (spec.ports.size() / 2u) : spec.ports.size();
+        }
+        case XspiceAnalogKind::DSource:
+            return spec.ports.size();
         case XspiceAnalogKind::Potentiometer:
         case XspiceAnalogKind::Pswitch:
         case XspiceAnalogKind::Ilimit:
@@ -2641,6 +3225,14 @@ std::unique_ptr<dae::Device> create_xspice_analog_device(
             return std::make_unique<DFdivDevice>(port_unks, branch_unks[0], spec, out_coords);
         case XspiceAnalogKind::DOsc:
             return std::make_unique<DOscDevice>(port_unks, branch_unks[0], spec, out_coords);
+        case XspiceAnalogKind::DJkff:
+            return std::make_unique<DJkffDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::DDlatch:
+            return std::make_unique<DDlatchDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::FileSource:
+            return std::make_unique<FileSourceDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::DSource:
+            return std::make_unique<DSourceDevice>(port_unks, branch_unks, spec, out_coords);
     }
     return nullptr;
 }

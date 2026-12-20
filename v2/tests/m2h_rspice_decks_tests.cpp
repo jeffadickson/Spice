@@ -2409,6 +2409,251 @@ adff qn clk null rst q qn dffm
     fs::remove_all(tmp_dir, ec);
 }
 
+TEST_CASE("Wave 3: Pass-1 include splicing, DC v-param, Xyce TIMEINT/NOOP/DIG/core, behavioral POLY/tablefile, and XSPICE d_jkff/d_dlatch/filesource/d_source") {
+    namespace fs = std::filesystem;
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_wave3_tests";
+    std::error_code mk_ec;
+    fs::remove_all(tmp_dir, mk_ec);
+    fs::create_directories(tmp_dir / "sub", mk_ec);
+
+    auto write_file = [](const fs::path& p, const std::string& body) {
+        std::ofstream ofs(p);
+        ofs << body;
+    };
+
+    /* 1. Pass-1 .INCLUDE textual splicing (main instantiates .SUBCKT declared later in nested include). */
+    write_file(tmp_dir / "sub" / "defs.inc",
+               ".param gain_r=2k\n"
+               ".subckt div2 in out\n"
+               "R1 in out {gain_r}\n"
+               "R2 out 0 2k\n"
+               ".ends div2\n");
+    write_file(tmp_dir / "top.cir",
+               "Forward include splice\n"
+               "V1 in 0 10\n"
+               "X1 in out div2\n"
+               ".include sub/defs.inc\n"
+               ".op\n"
+               ".end\n");
+    {
+        parser::ParsedDeck deck;
+        parser::ParseOptions opts{};
+        opts.base_dir = tmp_dir.string();
+        std::ifstream ifs(tmp_dir / "top.cir");
+        std::ostringstream oss;
+        oss << ifs.rdbuf();
+        REQUIRE(parser::parse_spice_deck(oss.str(), deck, opts).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(out)")], 5.0, 1.0e-9));
+    }
+
+    /* 2. .DC parameter sweep starting with 'v' (vccval) + Xyce TIMEINT METHOD=7/8 + .TRAN NOOP + .RESULT. */
+    {
+        const std::string txt =
+            "DC v-param and Xyce options\n"
+            ".param vccval=5\n"
+            "V1 in 0 {vccval}\n"
+            "R1 in out 1k\n"
+            "R2 out 0 1k\n"
+            ".options timeint method=7\n"
+            ".dc vccval 2 6 2\n"
+            ".result v(out)\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        REQUIRE(!deck.analyses.empty());
+        const auto* dc = std::get_if<parser::DcCommand>(&deck.analyses[0]);
+        REQUIRE(dc != nullptr);
+        REQUIRE(dc->kind == parser::DcSweepKind::Param);
+        REQUIRE(dc->source_id == "vccval");
+        REQUIRE(deck.options.method == "trap");
+
+        const std::string noop_txt =
+            "Xyce method=8 and tran noop\n"
+            "V1 in 0 5\nR1 in out 1k\nC1 out 0 1u\n"
+            ".options timeint method=8\n"
+            ".tran 1u 10u noop\n"
+            ".end\n";
+        parser::ParsedDeck ndeck;
+        REQUIRE(parser::parse_spice_deck(noop_txt, ndeck).ok());
+        REQUIRE(ndeck.options.method == "bdf2");
+        const auto* tr = std::get_if<parser::TranCommand>(&ndeck.analyses[0]);
+        REQUIRE(tr != nullptr);
+        REQUIRE(tr->uic);
+    }
+
+    /* 3. MOSFET IC=0,2 comma-split and BSIM4 min=0 attribute. */
+    {
+        const std::string txt =
+            "MOSFET IC and min\n"
+            "Vdd vdd 0 2.0\n"
+            "Vin in 0 1.0\n"
+            "Mn1 out in 0 0 nch w=5u l=1u ic=0,2 min=0\n"
+            "Rd vdd out 1k\n"
+            ".model nch nmos level=1 vto=0.5 kp=200u\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(std::isfinite(op.values[find_sig(plan, "v(out)")]));
+    }
+
+    /* 4. Behavioral G trailing M=10, B V={POLY(2)...}, single-quoted 'scale', and out-of-order table("file"). */
+    write_file(tmp_dir / "tbl_ooo.dat",
+               "10u 5.0\n"
+               "0u 1.0\n"
+               "5u 3.0\n");
+    {
+        const std::string txt =
+            "Behavioral Wave 3\n"
+            ".param vref=2.0\n"
+            "V1 a 0 3.0\n"
+            "V2 b 0 4.0\n"
+            "G1 gnode 0 cur='v(a,0)*0.001' M=10\n"
+            "Rg gnode 0 100\n"
+            "Bpoly pnode 0 V={POLY(2) V(a) V(b) 0 0 0 0 1}\n"
+            "Rp pnode 0 1k\n"
+            "Bref rnode 0 V='vref'*v(a)\n"
+            "Rr rnode 0 1k\n"
+            "Btab tnode 0 V={table(\"tbl_ooo.dat\")}\n"
+            "Rt tnode 0 1k\n"
+            ".tran 2.5u 10u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        parser::ParseOptions opts{};
+        opts.base_dir = tmp_dir.string();
+        REQUIRE(parser::parse_spice_deck(txt, deck, opts).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(std::abs(op.values[find_sig(plan, "v(gnode)")]), 3.0, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(pnode)")], 12.0, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(rnode)")], 6.0, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(tnode)")], 1.0, 1.0e-6));
+
+        analysis::TransientOptions to{};
+        to.step_s = 2.5e-6;
+        to.stop_s = 10.0e-6;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(near(tr.samples.back().values[find_sig(plan, "v(tnode)")], 5.0, 1.0e-4));
+    }
+
+    /* 5. Xyce K ... <core_model> parallel V-L nonsingular transient. */
+    {
+        const std::string txt =
+            "Core winding resistance\n"
+            "V1 n1 0 sin(0 10 100)\n"
+            "L1 n1 0 10\n"
+            "L2 n2 0 100\n"
+            "K1 L1 L2 1.0 nlcore\n"
+            ".model nlcore CORE c=0.001\n"
+            "Rload n2 0 100\n"
+            ".tran 100u 2m\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 100.0e-6;
+        to.stop_s = 2.0e-3;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(tr.samples.size() > 5u);
+    }
+
+    /* 6. Xyce .MODEL DIG(...) + UBUF/UINV/YNOT digital gates. */
+    {
+        const std::string txt =
+            "Xyce DIG gates\n"
+            "Vdd pwr 0 3.0\n"
+            "Vin in 0 3.0\n"
+            "UBUF1 BUF pwr 0 in obuf DMOD\n"
+            "UINV1 INV pwr 0 in oinv DMOD\n"
+            "YNOT NOT3 0 pwr in oynot DMOD\n"
+            "R1 obuf 0 100k\nR2 oinv 0 100k\nR3 oynot 0 100k\n"
+            ".model DMOD DIG (DELAY=2n S0TSW=1n S1TSW=1n RLOAD=10k CLOAD=1p)\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(obuf)")] > 2.9);
+        REQUIRE(op.values[find_sig(plan, "v(oinv)")] < 0.1);
+        REQUIRE(op.values[find_sig(plan, "v(oynot)")] < 0.1);
+    }
+
+    /* 7. Native XSPICE d_jkff (floating set + tied nout), d_dlatch, filesource (%vd), and d_source. */
+    write_file(tmp_dir / "fs.txt",
+               "0 0 1\n"
+               "10u 1 0\n");
+    write_file(tmp_dir / "ds.stim",
+               "0n 0s 1s\n"
+               "10n 1s 0s\n");
+    {
+        const std::string txt =
+            "XSPICE Wave 3 devices\n"
+            "Vhi hi 0 1\n"
+            "Vlo lo 0 0\n"
+            "Vclk clk 0 PULSE(0 1 1u 10n 10n 1u 2u)\n"
+            "ajk1 hi hi clk flt_set lo q1 qn_shared jkmod\n"
+            "ajk2 hi hi clk flt_set2 lo q2 qn_shared jkmod\n"
+            "adl q1 clk null lo ql qln dlmod\n"
+            ".model jkmod d_jkff(ic=0)\n"
+            ".model dlmod d_dlatch(ic=0)\n"
+            "afs %vd([fs1 0 fs2 0]) fsmod\n"
+            "Rfs1 fs1 0 1k\nRfs2 fs2 0 1k\n"
+            ".model fsmod filesource(file=\"fs.txt\" amploffset=[0 0] amplscale=[5 5] timerelative=false amplstep=false)\n"
+            "ads [ds0 ds1] dsmod\n"
+            ".model dsmod d_source(input_file=\"ds.stim\")\n"
+            ".tran 250n 10u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        parser::ParseOptions opts{};
+        opts.base_dir = tmp_dir.string();
+        REQUIRE(parser::parse_spice_deck(txt, deck, opts).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(fs1)")], 0.0, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(fs2)")], 5.0, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(ds0)")], 0.0, 1.0e-6));
+        REQUIRE(near(op.values[find_sig(plan, "v(ds1)")], 1.0, 1.0e-6));
+
+        analysis::TransientOptions to{};
+        to.step_s = 250.0e-9;
+        to.stop_s = 10.0e-6;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const std::size_t iq1 = find_sig(plan, "v(q1)");
+        int q1_toggles = 0;
+        for (std::size_t i = 1u; i < tr.samples.size(); ++i) {
+            if ((tr.samples[i - 1u].values[iq1] > 0.5) != (tr.samples[i].values[iq1] > 0.5)) ++q1_toggles;
+        }
+        REQUIRE(q1_toggles >= 3);
+        REQUIRE(near(tr.samples.back().values[find_sig(plan, "v(fs1)")], 5.0, 1.0e-3));
+        REQUIRE(near(tr.samples.back().values[find_sig(plan, "v(ds0)")], 1.0, 1.0e-6));
+        REQUIRE(near(tr.samples.back().values[find_sig(plan, "v(ds1)")], 0.0, 1.0e-6));
+    }
+
+    std::error_code rm_ec;
+    fs::remove_all(tmp_dir, rm_ec);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

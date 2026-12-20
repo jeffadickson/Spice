@@ -465,4 +465,147 @@ public sealed class LiveSchematicStudioTests
         Assert.Contains("switch_dimmer", html, StringComparison.Ordinal);
         Assert.Contains("lc_tank_sw", html, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Wave3MomentaryButtonParamSweepAndUiControls_VerifiedInNativeCpp26Engine()
+    {
+        static SchematicDocument BuildButtonDoc(bool pressed) => new(
+            SchemaVersion: "2.1",
+            Name: "button_live_test",
+            RootSheet: new SchematicSheet(
+                "root",
+                "Momentary Button + RC Load",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double> { ["dc_volts"] = 5.0 }),
+                    new PlacedComponent("BTN1", "spice.button", 180, 100, 0,
+                        new Dictionary<string, double> { ["pressed"] = pressed ? 1.0 : 0.0, ["ron_ohms"] = 1e-3, ["roff_ohms"] = 1e12 }),
+                    new PlacedComponent("R1", "spice.resistor", 300, 180, 90,
+                        new Dictionary<string, double> { ["ohms"] = 1000.0 }),
+                    new PlacedComponent("C1", "spice.capacitor", 400, 180, 90,
+                        new Dictionary<string, double> { ["farads"] = 1e-7, ["ic_volts"] = 0.0 })
+                ],
+                [
+                    new WireNet("vin", [new PinRef("V1", "p"), new PinRef("BTN1", "p")], false),
+                    new WireNet("out", [new PinRef("BTN1", "n"), new PinRef("R1", "p"), new PinRef("C1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("R1", "n"), new PinRef("C1", "n")], true)
+                ]));
+
+        // 1. ERC + SVG rendering for spice.button (released vs pressed).
+        var docOpen = BuildButtonDoc(pressed: false);
+        var docHeld = BuildButtonDoc(pressed: true);
+        Assert.True(SchematicCompiler.CompileToIr(docOpen).Succeeded);
+        Assert.Contains("data-btn-pressed=\"false\"", SchematicCompiler.ExportSvg(docOpen), StringComparison.Ordinal);
+        Assert.Contains("data-btn-pressed=\"true\"", SchematicCompiler.ExportSvg(docHeld), StringComparison.Ordinal);
+
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl) };
+
+        // 2. LiveSession hot-swap: open -> 0 V, held -> 5 V, released -> discharges back toward 0 V.
+        var startResp = await http.PostAsJsonAsync("/api/live/start", new { document = docOpen }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
+        string sid;
+        using (var sj = JsonDocument.Parse(await startResp.Content.ReadAsStringAsync()))
+        {
+            sid = sj.RootElement.GetProperty("session_id").GetString()!;
+        }
+
+        double vOpen;
+        var s1 = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 2e-5, steps = 20, document = docOpen }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, s1.StatusCode);
+        using (var j1 = JsonDocument.Parse(await s1.Content.ReadAsStringAsync()))
+        {
+            vOpen = j1.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+            Assert.True(j1.RootElement.GetProperty("live_telemetry").GetProperty("components").TryGetProperty("BTN1", out _));
+        }
+        Assert.True(Math.Abs(vOpen) < 0.05, $"Expected v(out) ~ 0 V when BTN1 open, got {vOpen:F4} V");
+
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/api/live/edit", new { sessionId = sid, document = docHeld }, JsonOpts)).StatusCode);
+        double vHeld;
+        var s2 = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 2e-5, steps = 20, document = docHeld }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, s2.StatusCode);
+        using (var j2 = JsonDocument.Parse(await s2.Content.ReadAsStringAsync()))
+        {
+            vHeld = j2.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+        }
+        Assert.True(Math.Abs(vHeld - 5.0) < 0.05, $"Expected v(out) ~ 5 V when BTN1 held, got {vHeld:F4} V");
+
+        Assert.Equal(HttpStatusCode.OK, (await http.PostAsJsonAsync("/api/live/edit", new { sessionId = sid, document = docOpen }, JsonOpts)).StatusCode);
+        double vRel;
+        var s3 = await http.PostAsJsonAsync("/api/live/step", new { sessionId = sid, dtS = 2e-5, steps = 40, document = docOpen }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, s3.StatusCode);
+        using (var j3 = JsonDocument.Parse(await s3.Content.ReadAsStringAsync()))
+        {
+            vRel = j3.RootElement.GetProperty("latest_signals").GetProperty("v(out)").GetDouble();
+        }
+        Assert.True(vRel < 0.05, $"Expected v(out) -> 0 V after BTN1 released, got {vRel:F4} V");
+        await http.PostAsJsonAsync("/api/live/stop", new { sessionId = sid }, JsonOpts);
+
+        // 3. Real C++26 POST /api/schematic/param-sweep on RC low-pass filter (AC 5-point log sweep of R1).
+        var rcDoc = new SchematicDocument(
+            SchemaVersion: "2.1",
+            Name: "rc_family_sweep",
+            RootSheet: new SchematicSheet(
+                "root",
+                "RC Family Sweep",
+                [
+                    new PlacedComponent("V1", "spice.vsrc", 80, 180, 90,
+                        new Dictionary<string, double> { ["dc_volts"] = 0.0, ["ac_mag"] = 1.0 }),
+                    new PlacedComponent("R1", "spice.resistor", 200, 100, 0,
+                        new Dictionary<string, double> { ["ohms"] = 1000.0 }),
+                    new PlacedComponent("C1", "spice.capacitor", 320, 180, 90,
+                        new Dictionary<string, double> { ["farads"] = 1e-6 })
+                ],
+                [
+                    new WireNet("in", [new PinRef("V1", "p"), new PinRef("R1", "p")], false),
+                    new WireNet("out", [new PinRef("R1", "n"), new PinRef("C1", "p")], false),
+                    new WireNet("GND", [new PinRef("V1", "n"), new PinRef("C1", "n")], true)
+                ]));
+
+        var swpResp = await http.PostAsJsonAsync("/api/schematic/param-sweep", new
+        {
+            document = rcDoc,
+            instanceId = "R1",
+            parameter = "ohms",
+            start = 100.0,
+            stop = 10000.0,
+            steps = 5,
+            logScale = true,
+            analysisMode = "ac",
+            signal = "v(out)"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, swpResp.StatusCode);
+        using (var swj = JsonDocument.Parse(await swpResp.Content.ReadAsStringAsync()))
+        {
+            var curves = swj.RootElement.GetProperty("curves");
+            Assert.Equal(5, curves.GetArrayLength());
+            double prevFinal = double.PositiveInfinity;
+            for (int i = 0; i < 5; i++)
+            {
+                double fv = curves[i].GetProperty("final_value").GetDouble();
+                Assert.True(fv < prevFinal, $"Expected strictly decreasing |V(out)| at fmax as R1 rises: {fv} vs {prevFinal}");
+                prevFinal = fv;
+            }
+        }
+
+        // 4. Verify embedded UI includes all Wave 3 elements.
+        string html = await http.GetStringAsync("/");
+        foreach (string token in new[]
+        {
+            "spice.button",
+            "button_rc_pulse",
+            "buck_pot_lc",
+            "/api/schematic/param-sweep",
+            "btn-param-sweep",
+            "param-sweep-bar",
+            "btn-live-logic",
+            "btn-live-csv",
+            "btn-live-png",
+            "live-tune-hud"
+        })
+        {
+            Assert.Contains(token, html, StringComparison.Ordinal);
+        }
+    }
 }
