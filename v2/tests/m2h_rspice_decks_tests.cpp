@@ -4148,6 +4148,156 @@ TEST_CASE("Wave 9: compact MOSFET levels, FBH/LPNP BJT, behavioral C+TC, spice_*
     fs::remove_all(tmp_dir, ec);
 }
 
+TEST_CASE("Wave 10: YTRANSLINE, YLIN Touchstone v1/v2, U ADD/NXOR/DLTCH, and .FFT v(a,b)/{sig}/i(R)/NP rounding") {
+    namespace fs = std::filesystem;
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_wave10_tests";
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
+    fs::create_directories(tmp_dir);
+
+    /* 1. YTRANSLINE lumped RLCG ladder transient step propagation. */
+    {
+        const std::string deck_txt =
+            "Wave 10 YTRANSLINE\n"
+            "V1 1 0 PULSE(0 1 0 1u 1u 1m 2m)\n"
+            "R1 1 1b 50\n"
+            "YTRANSLINE T1 1b 2 tline len=0.25 lumps=30\n"
+            "Rl 2 0 1k\n"
+            ".model tline transline r=1m l=0.5u c=60p\n"
+            ".tran 1u 20u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 1.0e-6;
+        to.stop_s = 20.0e-6;
+        to.method = analysis::IntegrationMethod::Bdf2;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const double v2_end = tr.samples.back().values[find_sig(plan, "v(2)")];
+        REQUIRE(near(v2_end, 1000.0 / 1050.0, 0.02));
+    }
+
+    /* 2. YLIN Touchstone 2.0 2-port ideal gain S21=5 -> V(2)=5*V(1) and malformed file fails closed. */
+    {
+        const fs::path s2p = tmp_dir / "gain5.s2p";
+        {
+            std::ofstream ofs(s2p);
+            ofs << "[Version] 2.0\n"
+                   "# Hz S RI R 50\n"
+                   "[Number of Ports] 2\n"
+                   "[Two-Port Data Order] 12_21\n"
+                   "[Number of Frequencies] 2\n"
+                   "[Reference] 50 50\n"
+                   "[Network Data]\n"
+                   "0.0  0 0  0 0  5 0  0 0\n"
+                   "1e4  0 0  0 0  5 0  0 0\n";
+        }
+        const std::string deck_txt =
+            "Wave 10 YLIN valid 2-port\n"
+            "V1 1 0 DC 1.0\n"
+            "YLIN Y1 1 0 2 0 ymod\n"
+            ".MODEL ymod LIN TSTONEFILE=gain5.s2p\n"
+            "R2 2 0 50\n"
+            ".op\n"
+            ".end\n";
+        parser::ParseOptions popts{};
+        popts.base_dir = tmp_dir.string();
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck, popts).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(near(op.values[find_sig(plan, "v(2)")], 5.0, 1.0e-6));
+
+        /* Wrong node count (3 instead of 4) fails closed. */
+        const std::string bad_nodes =
+            "Bad YLIN nodes\n"
+            "V1 1 0 1\nYLIN Y1 1 0 2 ymod\n.MODEL ymod LIN TSTONEFILE=gain5.s2p\n.op\n.end\n";
+        parser::ParsedDeck bd1;
+        REQUIRE(!parser::parse_spice_deck(bad_nodes, bd1, popts).ok());
+
+        /* Malformed Touchstone (missing '#' option line) fails closed. */
+        const fs::path bad_s1p = tmp_dir / "bad.s1p";
+        {
+            std::ofstream ofs(bad_s1p);
+            ofs << "1000 0.1 0.2\n";
+        }
+        const std::string bad_ts =
+            "Bad Touchstone\n"
+            "V1 1 0 1\nYLIN Y1 1 0 ymod\n.MODEL ymod LIN TSTONEFILE=bad.s1p\n.op\n.end\n";
+        parser::ParsedDeck bd2;
+        REQUIRE(!parser::parse_spice_deck(bad_ts, bd2, popts).ok());
+    }
+
+    /* 3. Xyce U ADD (full adder), U NXOR, and U DLTCH. */
+    {
+        const std::string deck_txt =
+            "Wave 10 U ADD NXOR DLTCH\n"
+            "Vp pwr 0 3.0\n"
+            "Va a 0 3.0\n"
+            "Vb b 0 3.0\n"
+            "Vc c 0 0.0\n"
+            "Vhi hi 0 3.0\n"
+            "UADD1 ADD pwr 0 a b c sum cout DMOD IC=FALSE,FALSE\n"
+            "UNX1 NXOR pwr 0 a b xout DMOD\n"
+            "UDL1 DLTCH pwr 0 hi hi hi a q qb DMOD IC1=FALSE\n"
+            "R1 sum 0 100k\nR2 cout 0 100k\nR3 xout 0 100k\nR4 q 0 100k\nR5 qb 0 100k\n"
+            ".model DMOD DIG (CLO=1p CHI=1p S0RLO=5 S0RHI=200 S0TSW=5n S0VLO=-1 S0VHI=1.8 S1RLO=200 S1RHI=5 S1TSW=5n S1VLO=1 S1VHI=3 RLOAD=1k CLOAD=1p DELAY=5n)\n"
+            ".tran 5n 100n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 5.0e-9;
+        to.stop_s = 100.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const auto& last = tr.samples.back().values;
+        /* a=1, b=1, c=0 -> sum=0, cout=3, nxor=3, dltch q=1.0 V (XSPICE logic level) and qb=0.0 V. */
+        REQUIRE(last[find_sig(plan, "v(sum)")] < 0.3);
+        REQUIRE(last[find_sig(plan, "v(cout)")] > 2.7);
+        REQUIRE(last[find_sig(plan, "v(xout)")] > 2.7);
+        REQUIRE(last[find_sig(plan, "v(q)")] > 0.8);
+        REQUIRE(last[find_sig(plan, "v(qb)")] < 0.2);
+    }
+
+    /* 4. .FFT differential v(1,2), braced {V(1)}, resistor i(R1), window clamp, and NP=12 -> 16 via CLI. */
+    {
+        const fs::path cir_file = tmp_dir / "fft_parity.cir";
+        const fs::path json_file = tmp_dir / "fft_parity.json";
+        {
+            std::ofstream ofs(cir_file);
+            ofs << "Wave 10 FFT parity\n"
+                   "V1 1 0 SIN(0 1 1k)\n"
+                   "R1 1 2 1k\n"
+                   "R2 2 0 1k\n"
+                   ".tran 50u 2m\n"
+                   ".FFT V(1,2) NP=12 START=-1 STOP=2 WINDOW=HANN\n"
+                   ".FFT {V(1)} NP=8 WINDOW=RECT\n"
+                   ".FFT I(R1) NP=16 WINDOW=HANN\n"
+                   ".end\n";
+        }
+        REQUIRE(run_shell_cmd("\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + cir_file.string() +
+                              "\" --json \"" + json_file.string() + "\"") == 0);
+        std::ifstream jifs(json_file);
+        std::ostringstream joss;
+        joss << jifs.rdbuf();
+        const std::string j = joss.str();
+        /* NP=12 rounds up to 16 -> 16/2 + 1 = 9 bins; NP=8 -> 5 bins. */
+        REQUIRE(j.find("\"bins\": 9") != std::string::npos);
+        REQUIRE(j.find("\"bins\": 5") != std::string::npos);
+    }
+
+    fs::remove_all(tmp_dir, ec);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

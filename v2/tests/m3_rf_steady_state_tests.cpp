@@ -675,6 +675,95 @@ TEST_CASE("M3 .QPSS/.QPAC/.QPNOISE two-tone RC filter, switch limiter, and noise
     }
 }
 
+TEST_CASE("Wave 10: sparse KLU .HB solves N*(2H+1) > 1500 RC ladder and nonlinear diode chain with analytical parity", "[m3][hb][sparse]") {
+    /* 1. Large 100-stage RC ladder with H=10 => (101 nodes + 1 branch) * 21 modes = 2142 > 1500! */
+    {
+        const core::NodeId gnd{0};
+        core::Circuit circ;
+        circ.name = "hb_sparse_rc_100";
+        const auto n_in = circ.get_or_add_node("n0");
+        constexpr double f0 = 1.0e5;
+        circ.elements.push_back(core::VoltageSourceSpec{
+            "V1", n_in, gnd, 0.0, {1.0, 0.0}, core::SineWaveform{0.0, 1.0, f0, 0.0, 0.0, 0.0, std::nullopt}});
+        core::NodeId prev = n_in;
+        constexpr std::size_t kStages = 100u;
+        constexpr double r_val = 10.0;
+        constexpr double c_val = 1.0e-8;
+        for (std::size_t i = 1u; i <= kStages; ++i) {
+            const auto next = circ.get_or_add_node("n" + std::to_string(i));
+            circ.elements.push_back(core::ResistorSpec{"R" + std::to_string(i), prev, next, r_val});
+            circ.elements.push_back(core::CapacitorSpec{"C" + std::to_string(i), next, gnd, c_val, std::nullopt});
+            prev = next;
+        }
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(circ, plan).ok());
+        REQUIRE(plan.unknown_count() * 21u > 1500u);
+
+        analysis::HbOptions hb_opts{};
+        hb_opts.fundamental_hz = f0;
+        hb_opts.harmonics = 10u;
+        analysis::HbResult hb_res;
+        const auto d = analysis::run_hb(plan, hb_opts, hb_res);
+        REQUIRE(d.ok());
+        REQUIRE(hb_res.converged);
+
+        /* Compare fundamental phasor of end node against exact linear AC solve at f0. */
+        analysis::AcOptions ac_opts{};
+        ac_opts.frequencies_hz = {f0};
+        analysis::AcResult ac_res;
+        REQUIRE(analysis::run_ac(plan, ac_opts, ac_res).ok());
+        const std::size_t idx_end = find_signal(plan, "v(n100)");
+        REQUIRE(idx_end < plan.signals.size());
+        const std::complex<double> ac_end = ac_res.points[0].values[idx_end];
+        /* SIN(0, 1, f0) => x(t) = 1*sin(w0*t) => HB phasor convention a_1 - j*b_1 = -j. */
+        const std::complex<double> hb_end = hb_res.phasors[idx_end][1];
+        const std::complex<double> expected_end = std::complex<double>{0.0, -1.0} * ac_end;
+        REQUIRE(std::abs(hb_end - expected_end) < 1.0e-9);
+    }
+
+    /* 2. Nonlinear diode-clamped 30-node ladder exercising sparse KLU nonlinear blocks (n_hb = 32*13 = 416 > 400). */
+    {
+        const core::NodeId gnd{0};
+        core::Circuit circ;
+        circ.name = "hb_sparse_diode_30";
+        const auto n0 = circ.get_or_add_node("n0");
+        constexpr double f0 = 1.0e6;
+        circ.elements.push_back(core::VoltageSourceSpec{
+            "V1", n0, gnd, 0.0, {1.0, 0.0}, core::SineWaveform{0.2, 0.4, f0, 0.0, 0.0, 0.0, std::nullopt}});
+        core::NodeId prev = n0;
+        for (std::size_t i = 1u; i <= 30u; ++i) {
+            const auto next = circ.get_or_add_node("n" + std::to_string(i));
+            circ.elements.push_back(core::ResistorSpec{"R" + std::to_string(i), prev, next, 100.0});
+            if (i == 10u) {
+                core::DiodeSpec ds{};
+                ds.id = "D1";
+                ds.p = next;
+                ds.n = gnd;
+                ds.is_amps = 1.0e-12;
+                ds.n_emission = 1.0;
+                circ.elements.push_back(ds);
+            }
+            circ.elements.push_back(core::CapacitorSpec{"C" + std::to_string(i), next, gnd, 1.0e-12, std::nullopt});
+            prev = next;
+        }
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(circ, plan).ok());
+        REQUIRE(plan.unknown_count() * 13u > 400u);
+
+        analysis::HbOptions hb_opts{};
+        hb_opts.fundamental_hz = f0;
+        hb_opts.harmonics = 6u;
+        hb_opts.common.backend = linalg::BackendPreference::Auto;
+        analysis::HbResult hb_res;
+        const auto d = analysis::run_hb(plan, hb_opts, hb_res);
+        REQUIRE(d.ok());
+        REQUIRE(hb_res.converged);
+        REQUIRE(hb_res.final_residual_norm <= hb_opts.residual_tol);
+        const std::size_t idx_d = find_signal(plan, "v(n10)");
+        REQUIRE(std::abs(hb_res.phasors[idx_d][2]) > 1.0e-6); /* genuine 2nd harmonic from diode */
+    }
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

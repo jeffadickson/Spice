@@ -1011,25 +1011,100 @@ int main(int argc, char** argv) {
                 last_fft.reset();
                 continue;
             }
-            const auto sig_idx = find_signal_index(plan, fft->signal_id);
-            if (!sig_idx.has_value()) {
-                std::cerr << "FFT error: unknown signal '" << fft->signal_id << "'\n";
+            std::string sig_expr = fft->signal_id;
+            while (sig_expr.size() >= 2u && sig_expr.front() == '{' && sig_expr.back() == '}') {
+                sig_expr = sig_expr.substr(1u, sig_expr.size() - 2u);
+            }
+            std::size_t fft_n = fft->n_points;
+            if (fft_n < 2u) {
+                std::cerr << "FFT error: .FFT size must be >= 2\n";
                 return kExitParseOrValidate;
+            }
+            if ((fft_n & (fft_n - 1u)) != 0u) {
+                std::size_t p2 = 2u;
+                while (p2 < fft_n && p2 < (1u << 20u)) p2 <<= 1u;
+                fft_n = p2;
             }
             spice::analysis::TransientResult tran_slice;
             const spice::analysis::TransientResult* tran_src = &(*last_tran);
-            if (fft->start_s.has_value() || fft->stop_s.has_value()) {
+            if (!last_tran->samples.empty() && (fft->start_s.has_value() || fft->stop_s.has_value())) {
+                const double t_min = last_tran->samples.front().time_s;
+                const double t_max = last_tran->samples.back().time_s;
+                const double lo = fft->start_s.has_value() ? std::max(t_min, *fft->start_s) : t_min;
+                const double hi = fft->stop_s.has_value() ? std::min(t_max, *fft->stop_s) : t_max;
                 tran_slice.backend_name = last_tran->backend_name;
                 for (const auto& s : last_tran->samples) {
-                    if (fft->start_s.has_value() && s.time_s < *fft->start_s) continue;
-                    if (fft->stop_s.has_value() && s.time_s > *fft->stop_s) continue;
+                    if (s.time_s < lo || s.time_s > hi) continue;
                     tran_slice.samples.push_back(s);
                 }
-                tran_src = &tran_slice;
+                if (tran_slice.samples.size() >= 2u) tran_src = &tran_slice;
+            }
+            std::size_t use_sig_idx = 0u;
+            spice::analysis::TransientResult synth_tran;
+            if (const auto sig_idx = find_signal_index(plan, sig_expr); sig_idx.has_value()) {
+                use_sig_idx = *sig_idx;
+            } else if (sig_expr.size() > 4u && sig_expr.rfind("v(", 0) == 0 && sig_expr.back() == ')') {
+                const std::string inner = sig_expr.substr(2u, sig_expr.size() - 3u);
+                const std::size_t comma = inner.find(',');
+                if (comma == std::string::npos) {
+                    std::cerr << "FFT error: unknown signal '" << fft->signal_id << "'\n";
+                    return kExitParseOrValidate;
+                }
+                const std::string na = inner.substr(0, comma);
+                const std::string nb = inner.substr(comma + 1u);
+                const bool a_gnd = (na == "0" || na == "gnd");
+                const bool b_gnd = (nb == "0" || nb == "gnd");
+                const auto idx_a = a_gnd ? std::nullopt : find_signal_index(plan, "v(" + na + ")");
+                const auto idx_b = b_gnd ? std::nullopt : find_signal_index(plan, "v(" + nb + ")");
+                if ((!a_gnd && !idx_a.has_value()) || (!b_gnd && !idx_b.has_value())) {
+                    std::cerr << "FFT error: unknown signal '" << fft->signal_id << "'\n";
+                    return kExitParseOrValidate;
+                }
+                synth_tran = *tran_src;
+                for (auto& pt : synth_tran.samples) {
+                    const double va = idx_a.has_value() ? pt.values[*idx_a] : 0.0;
+                    const double vb = idx_b.has_value() ? pt.values[*idx_b] : 0.0;
+                    pt.values[0] = va - vb;
+                }
+                tran_src = &synth_tran;
+                use_sig_idx = 0u;
+            } else if (sig_expr.size() > 3u && sig_expr.rfind("i(", 0) == 0 && sig_expr.back() == ')') {
+                const std::string want_r = to_lower_str(sig_expr.substr(2u, sig_expr.size() - 3u));
+                const spice::core::ResistorSpec* found_r = nullptr;
+                for (const auto& elem : deck.circuit.elements) {
+                    if (const auto* r = std::get_if<spice::core::ResistorSpec>(&elem)) {
+                        if (to_lower_str(r->id) == want_r && r->ohms != 0.0) {
+                            found_r = r;
+                            break;
+                        }
+                    }
+                }
+                if (found_r == nullptr) {
+                    std::cerr << "FFT error: unknown signal '" << fft->signal_id << "'\n";
+                    return kExitParseOrValidate;
+                }
+                const auto idx_p = (found_r->p.value == 0u)
+                                       ? std::nullopt
+                                       : find_signal_index(plan, "v(" + deck.circuit.nodes[found_r->p.value] + ")");
+                const auto idx_n = (found_r->n.value == 0u)
+                                       ? std::nullopt
+                                       : find_signal_index(plan, "v(" + deck.circuit.nodes[found_r->n.value] + ")");
+                const double inv_r = 1.0 / found_r->ohms;
+                synth_tran = *tran_src;
+                for (auto& pt : synth_tran.samples) {
+                    const double vp = idx_p.has_value() ? pt.values[*idx_p] : 0.0;
+                    const double vn = idx_n.has_value() ? pt.values[*idx_n] : 0.0;
+                    pt.values[0] = (vp - vn) * inv_r;
+                }
+                tran_src = &synth_tran;
+                use_sig_idx = 0u;
+            } else {
+                std::cerr << "FFT error: unknown signal '" << fft->signal_id << "'\n";
+                return kExitParseOrValidate;
             }
             const bool use_hann = (fft->window != "rect" && fft->window != "rectangular");
             spice::analysis::FftResult res;
-            if (auto d = spice::analysis::compute_fft(*tran_src, *sig_idx, fft->n_points, use_hann, res); !d.ok()) {
+            if (auto d = spice::analysis::compute_fft(*tran_src, use_sig_idx, fft_n, use_hann, res); !d.ok()) {
                 std::cerr << "FFT error: " << d.message << "\n";
                 return kExitSolverError;
             }

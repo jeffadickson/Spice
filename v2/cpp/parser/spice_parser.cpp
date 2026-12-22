@@ -927,10 +927,25 @@ struct XyceDigParams {
     double vref_v{0.0};
 };
 
+struct TranslineModelParams {
+    double r_per_m{0.0};
+    double l_per_m{0.0};
+    double g_per_m{0.0};
+    double c_per_m{0.0};
+    double length_m{1.0};
+    std::size_t lumps{10u};
+};
+
+struct YlinModelParams {
+    std::size_t n_ports{0u};
+    double z0_ohms{50.0};
+    std::vector<double> dc_y; /* row-major n_ports x n_ports real DC admittance */
+};
+
 struct ModelDef {
     enum class Kind {
         Diode, Switch, CurrentSwitch, Mosfet, Vdmos, Bjt, Jfet, Igbt, Thyristor, Mesfet, Core, Osdi, Ltra, Cpl, Urc,
-        Resistor, Capacitor, Inductor, Xspice, XyceDig
+        Transline, Lin, Resistor, Capacitor, Inductor, Xspice, XyceDig
     };
     Kind kind{Kind::Diode};
     core::DiodeSpec diode_template{};
@@ -949,6 +964,8 @@ struct ModelDef {
     LtraModelParams ltra_params{};
     CplModelParams cpl_params{};
     UrcModelParams urc_params{};
+    TranslineModelParams transline_params{};
+    YlinModelParams lin_params{};
     PassiveModelParams passive_params{};
     XspiceModelParams xspice_params{};
     XyceDigParams xyce_dig_params{};
@@ -3592,6 +3609,323 @@ Diagnostic parse_model_directive(
         return Diagnostic::success();
     }
 
+    if (type_low == "transline") {
+        ModelDef def{};
+        def.kind = ModelDef::Kind::Transline;
+        for (const auto& kv : kv_tokens) {
+            const std::size_t eq = kv.find('=');
+            if (eq == std::string::npos) {
+                return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL TRANSLINE");
+            }
+            const std::string k = to_lower(kv.substr(0, eq));
+            double v = 0.0;
+            if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
+            if (k == "r") def.transline_params.r_per_m = v;
+            else if (k == "l") def.transline_params.l_per_m = v;
+            else if (k == "g") def.transline_params.g_per_m = v;
+            else if (k == "c") def.transline_params.c_per_m = v;
+            else if (k == "len" || k == "length") def.transline_params.length_m = v;
+            else if (k == "lumps" || k == "nsegs" || k == "sections") {
+                def.transline_params.lumps = static_cast<std::size_t>(std::clamp(std::llround(v), 1LL, 2048LL));
+            } else if (k == "elev" || k == "temp" || k == "dtemp") {
+                /* Accepted auxiliary TRANSLINE metadata. */
+            } else {
+                return line_err(line_no, StatusCode::InvalidArgument, "unsupported TRANSLINE .MODEL parameter '" + k + "'");
+            }
+        }
+        if (def.transline_params.r_per_m < 0.0 || def.transline_params.l_per_m < 0.0 ||
+            def.transline_params.g_per_m < 0.0 || def.transline_params.c_per_m < 0.0) {
+            return line_err(line_no, StatusCode::InvalidArgument, "negative TRANSLINE .MODEL parameter");
+        }
+        state.models[model_name] = std::move(def);
+        return Diagnostic::success();
+    }
+
+    if (type_low == "lin") {
+        std::string tstone_raw;
+        double default_z0 = 50.0;
+        for (const auto& kv : kv_tokens) {
+            const std::size_t eq = kv.find('=');
+            if (eq == std::string::npos) {
+                return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL LIN");
+            }
+            const std::string k = to_lower(kv.substr(0, eq));
+            const std::string vstr = unquote(kv.substr(eq + 1u));
+            if (k == "tstonefile") {
+                tstone_raw = vstr;
+            } else if (k == "z0" || k == "r") {
+                double zv = 50.0;
+                if (eval_value(line_no, vstr, params, zv).ok() && zv > 0.0) default_z0 = zv;
+            } else if (k == "interpolation" || k == "extrapolation" || k == "dataformat" ||
+                       k == "highfreq" || k == "lowfreq" || k == "gmin" || k == "dc" ||
+                       k == "order" || k == "lump" || k == "passivity" || k == "causality") {
+                /* Accepted Xyce YLIN modeling metadata. */
+            } else {
+                return line_err(line_no, StatusCode::InvalidArgument, "unsupported LIN .MODEL parameter '" + k + "'");
+            }
+        }
+        if (tstone_raw.empty()) {
+            return line_err(line_no, StatusCode::InvalidArgument, ".MODEL LIN requires TSTONEFILE=<path>");
+        }
+        namespace fs = std::filesystem;
+        std::string clean_ts = tstone_raw;
+        std::replace(clean_ts.begin(), clean_ts.end(), '\\', '/');
+        fs::path ts_path = clean_ts;
+        if (ts_path.is_relative() && !state.parse_opts.base_dir.empty()) {
+            ts_path = fs::path(state.parse_opts.base_dir) / ts_path;
+        }
+        std::ifstream ts_ifs(ts_path);
+        if (!ts_ifs) {
+            std::error_code ec;
+            if (ts_path.has_parent_path() && fs::is_directory(ts_path.parent_path(), ec)) {
+                const std::string want = to_lower(ts_path.filename().string());
+                for (const auto& ent : fs::directory_iterator(ts_path.parent_path(), ec)) {
+                    if (to_lower(ent.path().filename().string()) == want) {
+                        ts_ifs.open(ent.path());
+                        break;
+                    }
+                }
+            }
+        }
+        if (!ts_ifs) {
+            return line_err(line_no, StatusCode::InvalidArgument, "cannot open Touchstone file '" + tstone_raw + "'");
+        }
+        /* Strict fail-closed Touchstone v1/v2 parser for .MODEL LIN. */
+        bool is_v2 = false;
+        bool saw_version = false;
+        bool saw_option = false;
+        bool in_network_data = false;
+        std::size_t n_ports = 0u;
+        std::size_t expected_freqs = 0u;
+        bool order_21_12 = true;
+        std::string param_type = "s";
+        std::string data_fmt = "ri";
+        double z0 = default_z0;
+        std::vector<double> data_nums;
+        std::string raw_line;
+        while (std::getline(ts_ifs, raw_line)) {
+            const std::size_t bang = raw_line.find('!');
+            if (bang != std::string::npos) raw_line.resize(bang);
+            const std::string tl = trim(raw_line);
+            if (tl.empty()) continue;
+            if (tl[0] == '[') {
+                const std::size_t rb = tl.find(']');
+                if (rb == std::string::npos) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "malformed Touchstone keyword line");
+                }
+                const std::string kw = to_lower(trim(tl.substr(1u, rb - 1u)));
+                const std::string rest = trim(tl.substr(rb + 1u));
+                if (kw == "version") {
+                    if (rest != "2.0") {
+                        return line_err(line_no, StatusCode::InvalidArgument, "unsupported Touchstone version '" + rest + "'");
+                    }
+                    is_v2 = true;
+                    saw_version = true;
+                } else if (kw == "number of ports") {
+                    char* ep = nullptr;
+                    const long np = std::strtol(rest.c_str(), &ep, 10);
+                    if (ep == rest.c_str() || np < 1 || np > 16) {
+                        return line_err(line_no, StatusCode::InvalidArgument, "invalid Touchstone [Number of Ports]");
+                    }
+                    n_ports = static_cast<std::size_t>(np);
+                } else if (kw == "number of frequencies") {
+                    char* ep = nullptr;
+                    const long nf = std::strtol(rest.c_str(), &ep, 10);
+                    if (ep == rest.c_str() || nf < 1) {
+                        return line_err(line_no, StatusCode::InvalidArgument, "invalid Touchstone [Number of Frequencies]");
+                    }
+                    expected_freqs = static_cast<std::size_t>(nf);
+                } else if (kw == "two-port data order") {
+                    const std::string ord = to_lower(rest);
+                    if (ord == "12_21") order_21_12 = false;
+                    else if (ord == "21_12") order_21_12 = true;
+                    else return line_err(line_no, StatusCode::InvalidArgument, "invalid Touchstone [Two-Port Data Order]");
+                } else if (kw == "network data") {
+                    in_network_data = true;
+                } else if (kw == "end") {
+                    break;
+                } else if (kw == "reference") {
+                    std::istringstream riss(rest);
+                    double r0 = 0.0;
+                    if (riss >> r0 && r0 > 0.0) z0 = r0;
+                } else if (kw == "matrix format") {
+                    const std::string mf = to_lower(rest);
+                    if (mf != "full" && mf != "lower" && mf != "upper") {
+                        return line_err(line_no, StatusCode::InvalidArgument, "invalid Touchstone [Matrix Format]");
+                    }
+                }
+                continue;
+            }
+            if (tl[0] == '#') {
+                if (saw_option) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "duplicate Touchstone option line");
+                }
+                saw_option = true;
+                std::istringstream oiss(tl.substr(1u));
+                std::string tok;
+                while (oiss >> tok) {
+                    const std::string lt = to_lower(tok);
+                    if (lt == "s" || lt == "y" || lt == "z") param_type = lt;
+                    else if (lt == "ri" || lt == "ma" || lt == "db") data_fmt = lt;
+                    else if (lt == "r") {
+                        double rv = 0.0;
+                        if (!(oiss >> rv) || !std::isfinite(rv) || rv <= 0.0) {
+                            return line_err(line_no, StatusCode::InvalidArgument, "invalid Touchstone R reference impedance");
+                        }
+                        z0 = rv;
+                    } else if (lt == "hz" || lt == "khz" || lt == "mhz" || lt == "ghz") {
+                        /* Accepted frequency unit. */
+                    } else {
+                        return line_err(line_no, StatusCode::InvalidArgument, "invalid Touchstone option token '" + tok + "'");
+                    }
+                }
+                continue;
+            }
+            if (!saw_option) {
+                return line_err(line_no, StatusCode::InvalidArgument, "Touchstone file missing '#' option line before data");
+            }
+            if (is_v2 && !in_network_data) {
+                return line_err(line_no, StatusCode::InvalidArgument, "Touchstone 2.0 data before [Network Data]");
+            }
+            std::istringstream diss(tl);
+            std::string ntok;
+            while (diss >> ntok) {
+                char* ep = nullptr;
+                const double dv = std::strtod(ntok.c_str(), &ep);
+                if (ep == ntok.c_str() || *ep != '\0' || !std::isfinite(dv)) {
+                    return line_err(line_no, StatusCode::InvalidArgument, "invalid numeric token in Touchstone data");
+                }
+                data_nums.push_back(dv);
+            }
+        }
+        if (!saw_option || data_nums.empty()) {
+            return line_err(line_no, StatusCode::InvalidArgument, "Touchstone file missing option line or network data");
+        }
+        if (n_ports == 0u) {
+            const std::string ext = to_lower(ts_path.extension().string());
+            if (ext.size() == 4u && ext[0] == '.' && (ext[1] == 's' || ext[1] == 'y' || ext[1] == 'z') &&
+                ext[3] == 'p' && ext[2] >= '1' && ext[2] <= '9') {
+                n_ports = static_cast<std::size_t>(ext[2] - '0');
+            } else {
+                return line_err(line_no, StatusCode::InvalidArgument, "cannot determine Touchstone port count");
+            }
+        }
+        if (is_v2 && (!saw_version || expected_freqs == 0u)) {
+            return line_err(line_no, StatusCode::InvalidArgument, "incomplete Touchstone 2.0 header");
+        }
+        const std::size_t vals_per_freq = 1u + 2u * n_ports * n_ports;
+        if (data_nums.size() < vals_per_freq || (data_nums.size() % vals_per_freq) != 0u) {
+            return line_err(line_no, StatusCode::InvalidArgument, "malformed Touchstone network data length");
+        }
+        const std::size_t n_freqs = data_nums.size() / vals_per_freq;
+        if (expected_freqs > 0u && n_freqs != expected_freqs) {
+            return line_err(line_no, StatusCode::InvalidArgument, "Touchstone frequency count mismatch");
+        }
+        auto to_complex = [&](double a, double b) -> std::complex<double> {
+            if (data_fmt == "ri") return {a, b};
+            constexpr double kDeg = 3.14159265358979323846 / 180.0;
+            if (data_fmt == "ma") return {a * std::cos(b * kDeg), a * std::sin(b * kDeg)};
+            const double mag = std::pow(10.0, a / 20.0);
+            return {mag * std::cos(b * kDeg), mag * std::sin(b * kDeg)};
+        };
+        /* Extract lowest-frequency matrix M (row-major n_ports x n_ports). */
+        std::vector<std::complex<double>> mat(n_ports * n_ports, {0.0, 0.0});
+        for (std::size_t i = 0u; i < n_ports; ++i) {
+            for (std::size_t j = 0u; j < n_ports; ++j) {
+                std::size_t pair_idx = i * n_ports + j;
+                if (n_ports == 2u && order_21_12) {
+                    if (i == 0u && j == 1u) pair_idx = 2u;
+                    else if (i == 1u && j == 0u) pair_idx = 1u;
+                }
+                const std::size_t off = 1u + 2u * pair_idx;
+                mat[i * n_ports + j] = to_complex(data_nums[off], data_nums[off + 1u]);
+            }
+        }
+        /* Convert M -> Y matrix at DC/lowest frequency using Gaussian elimination. */
+        auto invert_cmat = [&](std::vector<std::complex<double>> a, std::vector<std::complex<double>>& inv) -> bool {
+            inv.assign(n_ports * n_ports, {0.0, 0.0});
+            for (std::size_t i = 0u; i < n_ports; ++i) inv[i * n_ports + i] = {1.0, 0.0};
+            for (std::size_t k = 0u; k < n_ports; ++k) {
+                std::size_t piv = k;
+                double best = std::abs(a[k * n_ports + k]);
+                for (std::size_t i = k + 1u; i < n_ports; ++i) {
+                    const double v = std::abs(a[i * n_ports + k]);
+                    if (v > best) { best = v; piv = i; }
+                }
+                if (best < 1.0e-12) return false;
+                if (piv != k) {
+                    for (std::size_t j = 0u; j < n_ports; ++j) {
+                        std::swap(a[k * n_ports + j], a[piv * n_ports + j]);
+                        std::swap(inv[k * n_ports + j], inv[piv * n_ports + j]);
+                    }
+                }
+                const auto d = a[k * n_ports + k];
+                for (std::size_t j = 0u; j < n_ports; ++j) {
+                    a[k * n_ports + j] /= d;
+                    inv[k * n_ports + j] /= d;
+                }
+                for (std::size_t i = 0u; i < n_ports; ++i) {
+                    if (i == k) continue;
+                    const auto f = a[i * n_ports + k];
+                    for (std::size_t j = 0u; j < n_ports; ++j) {
+                        a[i * n_ports + j] -= f * a[k * n_ports + j];
+                        inv[i * n_ports + j] -= f * inv[k * n_ports + j];
+                    }
+                }
+            }
+            return true;
+        };
+        std::vector<std::complex<double>> ymat(n_ports * n_ports, {0.0, 0.0});
+        if (param_type == "y") {
+            ymat = mat;
+        } else if (param_type == "z") {
+            if (!invert_cmat(mat, ymat)) {
+                for (std::size_t i = 0u; i < n_ports; ++i) mat[i * n_ports + i] += 1.0e-9;
+                if (!invert_cmat(mat, ymat)) {
+                    return line_err(line_no, StatusCode::NumericalFailure, "singular Touchstone Z matrix");
+                }
+            }
+        } else {
+            /* S -> Y = (1/Z0) * (I - S) * (I + S)^-1 */
+            std::vector<std::complex<double>> ims(n_ports * n_ports, {0.0, 0.0});
+            std::vector<std::complex<double>> ips(n_ports * n_ports, {0.0, 0.0});
+            for (std::size_t i = 0u; i < n_ports; ++i) {
+                for (std::size_t j = 0u; j < n_ports; ++j) {
+                    const double id = (i == j) ? 1.0 : 0.0;
+                    ims[i * n_ports + j] = id - mat[i * n_ports + j];
+                    ips[i * n_ports + j] = id + mat[i * n_ports + j];
+                }
+            }
+            std::vector<std::complex<double>> ips_inv;
+            if (!invert_cmat(ips, ips_inv)) {
+                for (std::size_t i = 0u; i < n_ports; ++i) ips[i * n_ports + i] += 1.0e-9;
+                if (!invert_cmat(ips, ips_inv)) {
+                    return line_err(line_no, StatusCode::NumericalFailure, "singular Touchstone (I+S) matrix");
+                }
+            }
+            const double inv_z0 = 1.0 / z0;
+            for (std::size_t i = 0u; i < n_ports; ++i) {
+                for (std::size_t j = 0u; j < n_ports; ++j) {
+                    std::complex<double> acc{0.0, 0.0};
+                    for (std::size_t k = 0u; k < n_ports; ++k) {
+                        acc += ims[i * n_ports + k] * ips_inv[k * n_ports + j];
+                    }
+                    ymat[i * n_ports + j] = acc * inv_z0;
+                }
+            }
+        }
+        ModelDef def{};
+        def.kind = ModelDef::Kind::Lin;
+        def.lin_params.n_ports = n_ports;
+        def.lin_params.z0_ohms = z0;
+        def.lin_params.dc_y.resize(n_ports * n_ports, 0.0);
+        for (std::size_t i = 0u; i < n_ports * n_ports; ++i) {
+            def.lin_params.dc_y[i] = ymat[i].real();
+        }
+        state.models[model_name] = std::move(def);
+        return Diagnostic::success();
+    }
+
     if (type_low == "cpl") {
         ModelDef def{};
         def.kind = ModelDef::Kind::Cpl;
@@ -4380,7 +4714,7 @@ Diagnostic try_elaborate_behavioral_controlled_source(
 bool is_xyce_dig_gate_name(const std::string& g) noexcept {
     return g == "buf" || g == "inv" || g == "not" ||
            g == "and" || g == "nand" || g == "or" || g == "nor" ||
-           g == "xor" || g == "xnor";
+           g == "xor" || g == "xnor" || g == "nxor";
 }
 
 Diagnostic elaborate_xyce_dig_gate(
@@ -4459,12 +4793,12 @@ Diagnostic elaborate_xyce_dig_gate(
         y_expr = (gate_low == "nor")
                      ? ("0.5*(1.0-tanh(10.0*(" + sum + "-0.5)))")
                      : ("0.5*(1.0+tanh(10.0*(" + sum + "-0.5)))");
-    } else if (gate_low == "xor" || gate_low == "xnor") {
+    } else if (gate_low == "xor" || gate_low == "xnor" || gate_low == "nxor") {
         std::string acc = u_in[0];
         for (std::size_t k = 1u; k < u_in.size(); ++k) {
             acc = "(" + acc + "+" + u_in[k] + "-2.0*" + acc + "*" + u_in[k] + ")";
         }
-        y_expr = (gate_low == "xnor")
+        y_expr = (gate_low == "xnor" || gate_low == "nxor")
                      ? ("0.5*(1.0-tanh(10.0*(" + acc + "-0.5)))")
                      : ("0.5*(1.0+tanh(10.0*(" + acc + "-0.5)))");
     } else if (gate_low == "inv" || gate_low == "not") {
@@ -6844,6 +7178,109 @@ Diagnostic elaborate_element_line(
                 state.circuit.elements.push_back(std::move(dspec));
                 return Diagnostic::success();
             }
+            /* Xyce YTRANSLINE lumped RLCG transmission line:
+             *   YTRANSLINE <inst> <n1> <n2> <transline_model> [len=...] [lumps=...] */
+            if (tokens.size() >= 5u && to_lower(raw_name) == "ytransline") {
+                const std::string y_id = ElaboratorState::scoped_id(raw_name + "_" + tokens[1], scope_prefix);
+                const NodeId n1 = state.resolve_node(tokens[2], scope_prefix, port_map);
+                const NodeId n2 = state.resolve_node(tokens[3], scope_prefix, port_map);
+                const auto mit = state.models.find(to_lower(tokens[4]));
+                if (mit == state.models.end() || mit->second.kind != ModelDef::Kind::Transline) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument,
+                                    "model '" + tokens[4] + "' is not a TRANSLINE model");
+                }
+                TranslineModelParams tp = mit->second.transline_params;
+                for (std::size_t i = 5u; i < tokens.size(); ++i) {
+                    const std::size_t eq = tokens[i].find('=');
+                    if (eq == std::string::npos) continue;
+                    const std::string k = to_lower(tokens[i].substr(0u, eq));
+                    double v = 0.0;
+                    if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
+                    if (k == "len" || k == "length") tp.length_m = std::max(0.0, v);
+                    else if (k == "lumps" || k == "nsegs" || k == "sections") {
+                        tp.lumps = static_cast<std::size_t>(std::clamp(std::llround(v), 1LL, 2048LL));
+                    }
+                }
+                const std::size_t n_eff = std::clamp<std::size_t>(tp.lumps, 1u, 64u);
+                const double dx = tp.length_m / static_cast<double>(n_eff);
+                const double r_seg = tp.r_per_m * dx;
+                const double l_seg = tp.l_per_m * dx;
+                const double g_seg = tp.g_per_m * dx;
+                const double c_seg = tp.c_per_m * dx;
+                const NodeId ref{0u};
+                auto add_shunt_tl = [&](NodeId nd, double scale, const std::string& tag) {
+                    if (c_seg * scale > 0.0) {
+                        state.circuit.elements.push_back(core::CapacitorSpec{y_id + "_c_" + tag, nd, ref, c_seg * scale, std::nullopt});
+                    }
+                    if (g_seg * scale > 0.0) {
+                        state.circuit.elements.push_back(core::ResistorSpec{y_id + "_g_" + tag, nd, ref, 1.0 / (g_seg * scale)});
+                    }
+                };
+                add_shunt_tl(n1, 0.5, "in");
+                NodeId prev = n1;
+                for (std::size_t s = 0u; s < n_eff; ++s) {
+                    const NodeId next = (s + 1u == n_eff) ? n2 : state.circuit.get_or_add_node(y_id + "_s" + std::to_string(s + 1u));
+                    const std::string tag = std::to_string(s);
+                    NodeId mid = prev;
+                    if (r_seg > 0.0 && l_seg > 0.0) {
+                        mid = state.circuit.get_or_add_node(y_id + "_m" + tag);
+                        state.circuit.elements.push_back(core::ResistorSpec{y_id + "_r" + tag, prev, mid, r_seg});
+                        state.circuit.elements.push_back(core::InductorSpec{y_id + "_l" + tag, mid, next, l_seg, std::nullopt});
+                    } else if (r_seg > 0.0) {
+                        state.circuit.elements.push_back(core::ResistorSpec{y_id + "_r" + tag, prev, next, r_seg});
+                    } else if (l_seg > 0.0) {
+                        state.circuit.elements.push_back(core::InductorSpec{y_id + "_l" + tag, prev, next, l_seg, std::nullopt});
+                    } else {
+                        state.circuit.elements.push_back(core::ResistorSpec{y_id + "_z" + tag, prev, next, 1.0e-6});
+                    }
+                    if (s + 1u < n_eff) add_shunt_tl(next, 1.0, tag);
+                    prev = next;
+                }
+                add_shunt_tl(n2, 0.5, "out");
+                return Diagnostic::success();
+            }
+            /* Xyce YLIN Touchstone linear multiport network:
+             *   YLIN <inst> <p1> <ref1> [<p2> <ref2> ...] <lin_model> */
+            if (tokens.size() >= 4u && to_lower(raw_name) == "ylin") {
+                std::size_t m_idx = tokens.size();
+                while (m_idx > 3u && tokens[m_idx - 1u].find('=') != std::string::npos) --m_idx;
+                const std::string m_tok = tokens[m_idx - 1u];
+                const auto mit = state.models.find(to_lower(m_tok));
+                if (mit == state.models.end() || mit->second.kind != ModelDef::Kind::Lin) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument,
+                                    "model '" + m_tok + "' is not a LIN Touchstone model");
+                }
+                const YlinModelParams& yp = mit->second.lin_params;
+                const std::size_t n_nodes = m_idx - 3u;
+                if (yp.n_ports == 0u || n_nodes != 2u * yp.n_ports) {
+                    return line_err(line.line_no, StatusCode::InvalidArgument,
+                                    "YLIN '" + tokens[1] + "' expects " + std::to_string(2u * yp.n_ports) +
+                                        " nodes for " + std::to_string(yp.n_ports) + "-port Touchstone model, got " +
+                                        std::to_string(n_nodes));
+                }
+                const std::string y_id = ElaboratorState::scoped_id(raw_name + "_" + tokens[1], scope_prefix);
+                std::vector<std::pair<NodeId, NodeId>> ports;
+                ports.reserve(yp.n_ports);
+                for (std::size_t p = 0u; p < yp.n_ports; ++p) {
+                    ports.emplace_back(
+                        state.resolve_node(tokens[2u + 2u * p], scope_prefix, port_map),
+                        state.resolve_node(tokens[3u + 2u * p], scope_prefix, port_map));
+                }
+                for (std::size_t i = 0u; i < yp.n_ports; ++i) {
+                    for (std::size_t j = 0u; j < yp.n_ports; ++j) {
+                        const double gij = yp.dc_y[i * yp.n_ports + j];
+                        if (std::abs(gij) <= 1.0e-18) continue;
+                        if (ports[i].first.value == ports[i].second.value ||
+                            ports[j].first.value == ports[j].second.value) {
+                            continue;
+                        }
+                        state.circuit.elements.push_back(core::VccsSpec{
+                            y_id + "_y" + std::to_string(i) + "_" + std::to_string(j),
+                            ports[i].first, ports[i].second, ports[j].first, ports[j].second, gij});
+                    }
+                }
+                return Diagnostic::success();
+            }
             /* Xyce Y-device digital gate aliases:
              *   Y<BUF|INV|NOT|AND|NAND|OR|NOR|XOR|XNOR> <inst> <dgnd> <dpwr> <in1...> <out> <dig_model> */
             if (tokens.size() >= 7u && (raw_name[0] == 'Y' || raw_name[0] == 'y')) {
@@ -7173,15 +7610,29 @@ Diagnostic elaborate_element_line(
                         }
                     }
                 }
-                if (gate_low == "jkff" || gate_low == "tff" || gate_low == "dff") {
+                if (gate_low == "jkff" || gate_low == "tff" || gate_low == "dff" ||
+                    gate_low == "dltch" || gate_low == "add") {
                     std::size_t m_idx = tokens.size();
                     double ic_val = 0.0;
                     bool has_ic = false;
-                    while (m_idx > 5u && tokens[m_idx - 1u].find('=') != std::string::npos) {
+                    while (m_idx > 5u) {
                         const std::string& kv = tokens[m_idx - 1u];
                         const std::size_t eq = kv.find('=');
+                        if (eq == std::string::npos) {
+                            const std::string kl = to_lower(kv);
+                            if (m_idx > 6u && (kl == "true" || kl == "false" || kl == "0" || kl == "1")) {
+                                const std::string prev_low = to_lower(tokens[m_idx - 2u]);
+                                if (prev_low.rfind("ic=", 0) == 0 || prev_low == "true" || prev_low == "false") {
+                                    --m_idx;
+                                    continue;
+                                }
+                            }
+                            break;
+                        }
                         const std::string k = to_lower(kv.substr(0, eq));
-                        const std::string vs = to_lower(kv.substr(eq + 1u));
+                        std::string vs = to_lower(kv.substr(eq + 1u));
+                        const std::size_t comma = vs.find(',');
+                        if (comma != std::string::npos) vs = vs.substr(0u, comma);
                         if (k == "ic1" || k == "ic") {
                             ic_val = (vs == "true" || vs == "1") ? 1.0 : 0.0;
                             has_ic = true;
@@ -7206,6 +7657,53 @@ Diagnostic elaborate_element_line(
                             "0.5*(1 - tanh(20*((" + v_ref + ") - 0.5)))"});
                         return n_out;
                     };
+                    if (gate_low == "add" && model_pos >= 9u && is_dig) {
+                        /* U<id> ADD dpwr dgnd in1 in2 cin sum cout dmod [IC=...] */
+                        const XyceDigParams& dp = dmit->second.xyce_dig_params;
+                        const std::string dpwr_name = state.resolve_node_name(tokens[2], scope_prefix, port_map);
+                        const std::string dgnd_name = state.resolve_node_name(tokens[3], scope_prefix, port_map);
+                        const NodeId n_pwr = state.circuit.get_or_add_node(dpwr_name);
+                        const NodeId n_gnd = state.circuit.get_or_add_node(dgnd_name);
+                        auto nref = [&](NodeId nid) -> std::string {
+                            return (nid.value == 0u) ? "0" : ("v(" + state.circuit.nodes[nid.value] + ")");
+                        };
+                        const std::string vp = nref(n_pwr);
+                        const std::string vg = nref(n_gnd);
+                        const std::string span = "max(0.1,(" + vp + "-" + vg + "))";
+                        auto norm_in = [&](std::size_t idx, const std::string& tag) -> std::string {
+                            const NodeId nid = state.resolve_node(tokens[idx], scope_prefix, port_map);
+                            if (nid.value != n_gnd.value && dp.rload_ohms > 0.0) {
+                                state.circuit.elements.push_back(core::ResistorSpec{
+                                    elem_id + "_rin_" + tag, nid, n_gnd, dp.rload_ohms});
+                            }
+                            if (nid.value != n_gnd.value && dp.cload_f > 0.0) {
+                                state.circuit.elements.push_back(core::CapacitorSpec{
+                                    elem_id + "_cin_" + tag, nid, n_gnd, dp.cload_f, std::nullopt});
+                            }
+                            return "0.5*(1.0+tanh(10.0*(((" + nref(nid) + "-" + vg + ")/" + span + ")-0.5)))";
+                        };
+                        const std::string a = norm_in(4u, "a");
+                        const std::string b = norm_in(5u, "b");
+                        const std::string cin = norm_in(6u, "cin");
+                        const std::string xab = "(" + a + "+" + b + "-2.0*" + a + "*" + b + ")";
+                        const std::string sum_y = "(" + xab + "+" + cin + "-2.0*" + xab + "*" + cin + ")";
+                        const std::string cout_y = "0.5*(1.0+tanh(10.0*((" + a + "*" + b + "+" + b + "*" + cin + "+" + a + "*" + cin + ")-0.5)))";
+                        const double tau_s = std::max(1.0e-11, (dp.delay_s + 0.5 * (dp.s0tsw_s + dp.s1tsw_s)) / 0.6931471805599453);
+                        auto drive_out = [&](std::size_t idx, const std::string& tag, const std::string& y) {
+                            const NodeId n_out = state.resolve_node(tokens[idx], scope_prefix, port_map);
+                            const NodeId n_drv = state.circuit.get_or_add_node(elem_id + "_" + tag + "_drv");
+                            state.circuit.elements.push_back(core::BehavioralSourceSpec{
+                                elem_id + "_" + tag + "_b", n_drv, NodeId{0u}, true,
+                                "(" + vg + "+" + span + "*(" + y + "))"});
+                            state.circuit.elements.push_back(core::ResistorSpec{
+                                elem_id + "_" + tag + "_r", n_drv, n_out, 1.0});
+                            state.circuit.elements.push_back(core::CapacitorSpec{
+                                elem_id + "_" + tag + "_c", n_out, NodeId{0u}, tau_s, std::nullopt});
+                        };
+                        drive_out(7u, "sum", sum_y);
+                        drive_out(8u, "cout", cout_y);
+                        return Diagnostic::success();
+                    }
                     if (gate_low == "jkff" && model_pos >= 11u) {
                         /* U<id> JKFF dpwr dgnd pre clr clk j k q qbar dmod [IC1=.. IC2=..] */
                         core::XspiceAnalogSpec ff{};
@@ -7243,11 +7741,12 @@ Diagnostic elaborate_element_line(
                         state.circuit.elements.push_back(std::move(ff));
                         return Diagnostic::success();
                     }
-                    if (gate_low == "dff" && model_pos >= 10u) {
-                        /* U<id> DFF dpwr dgnd pre clr clk d q qbar dmod [IC1=.. IC2=..] */
+                    if ((gate_low == "dff" || gate_low == "dltch") && model_pos >= 10u) {
+                        /* U<id> DFF|DLTCH dpwr dgnd pre clr clk/en d q qbar dmod [IC1=.. IC2=..] */
                         core::XspiceAnalogSpec ff{};
                         ff.id = elem_id;
-                        ff.kind = core::XspiceAnalogKind::DDff;
+                        ff.kind = (gate_low == "dltch") ? core::XspiceAnalogKind::DDlatch
+                                                        : core::XspiceAnalogKind::DDff;
                         const NodeId n_d = state.resolve_node(tokens[7], scope_prefix, port_map);
                         const NodeId n_clk = state.resolve_node(tokens[6], scope_prefix, port_map);
                         const NodeId n_set = inv_active_low("pre", tokens[4]);

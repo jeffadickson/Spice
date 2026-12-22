@@ -119,17 +119,24 @@ Diagnostic run_hb(
     const std::size_t h_max = opts.harmonics;
     const std::size_t k_modes = 2u * h_max + 1u; /* [dc, cos1, sin1, ..., cosH, sinH] */
     const std::size_t n_hb = n * k_modes;
-    if (n_hb > 1500u) {
-        return Diagnostic::error(StatusCode::ResourceExhausted, ".HB dense Fourier-Newton budget exceeded (N*(2H+1) > 1500)");
+    const std::size_t nnz = plan.pattern.nnz();
+    const bool use_sparse_hb = (n_hb > 400u);
+    const std::uint64_t nnz_hb_u64 =
+        static_cast<std::uint64_t>(nnz) * static_cast<std::uint64_t>(k_modes) * static_cast<std::uint64_t>(k_modes);
+    if (use_sparse_hb && (n_hb > 25000u || nnz_hb_u64 > 4'000'000ULL)) {
+        return Diagnostic::error(
+            StatusCode::ResourceExhausted,
+            ".HB sparse Fourier-Newton budget exceeded (N*(2H+1) > 25000 or nnz_hb > 4000000)");
     }
 
     const double omega0 = 2.0 * std::numbers::pi * opts.fundamental_hz;
     const double period = 1.0 / opts.fundamental_hz;
 
-    /* Build exact collocation IFT (gamma: k_modes x k_modes), DFT (gamma_inv), and (Omega * gamma_inv). */
+    /* Build exact collocation IFT (gamma: k_modes x k_modes), DFT (gamma_inv), (Omega * gamma_inv), and Omega. */
     std::vector<double> gamma(k_modes * k_modes, 0.0);
     std::vector<double> gamma_inv(k_modes * k_modes, 0.0);
     std::vector<double> omega_gamma_inv(k_modes * k_modes, 0.0);
+    std::vector<double> omega_mat(k_modes * k_modes, 0.0);
     std::vector<double> times(k_modes, 0.0);
 
     for (std::size_t m = 0; m < k_modes; ++m) {
@@ -155,6 +162,10 @@ Diagnostic run_hb(
             const double hw = static_cast<double>(h) * omega0;
             omega_gamma_inv[ic * k_modes + m] = +hw * scale * s;
             omega_gamma_inv[is * k_modes + m] = -hw * scale * c;
+            if (m == 0u) {
+                omega_mat[ic * k_modes + is] = +hw;
+                omega_mat[is * k_modes + ic] = -hw;
+            }
         }
     }
 
@@ -171,7 +182,6 @@ Diagnostic run_hb(
         }
     }
 
-    const std::size_t nnz = plan.pattern.nnz();
     std::vector<std::vector<double>> x_t(k_modes, std::vector<double>(n, 0.0));
     std::vector<std::vector<double>> f_t(k_modes, std::vector<double>(n, 0.0));
     std::vector<std::vector<double>> q_t(k_modes, std::vector<double>(n, 0.0));
@@ -210,42 +220,115 @@ Diagnostic run_hb(
     if (auto d = eval_hb_residual(x_hat, residual, true); !d.ok()) return d;
     double res_norm = inf_norm(residual);
 
-    std::vector<double> jac(n_hb * n_hb, 0.0);
+    std::vector<double> jac;
+    core::CscPattern hb_pat;
+    std::vector<double> hb_vals;
+    std::unique_ptr<linalg::RealLinearSolver> hb_solver;
+    if (use_sparse_hb) {
+        hb_pat.dimension = static_cast<std::uint32_t>(n_hb);
+        hb_pat.col_ptr.resize(n_hb + 1u, 0u);
+        hb_pat.row_idx.reserve(static_cast<std::size_t>(nnz_hb_u64));
+        std::size_t out_col = 0u;
+        for (std::uint32_t col = 0; col < plan.unknown_count(); ++col) {
+            const std::size_t c_begin = plan.pattern.col_ptr[col];
+            const std::size_t c_end = plan.pattern.col_ptr[col + 1u];
+            for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                hb_pat.col_ptr[out_col] = hb_pat.row_idx.size();
+                for (std::size_t slot = c_begin; slot < c_end; ++slot) {
+                    const std::uint32_t r_base = plan.pattern.row_idx[slot] * static_cast<std::uint32_t>(k_modes);
+                    for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                        hb_pat.row_idx.push_back(r_base + static_cast<std::uint32_t>(k1));
+                    }
+                }
+                ++out_col;
+            }
+        }
+        hb_pat.col_ptr[n_hb] = hb_pat.row_idx.size();
+        if (auto d = linalg::create_real_solver(opts.common.backend, hb_solver); !d.ok()) return d;
+        if (auto d = hb_solver->analyze(hb_pat); !d.ok()) return d;
+        hb_vals.assign(hb_pat.nnz(), 0.0);
+    } else {
+        jac.assign(n_hb * n_hb, 0.0);
+    }
     std::vector<double> neg_res(n_hb, 0.0);
     std::vector<double> dx(n_hb, 0.0);
     std::vector<double> x_trial(n_hb, 0.0);
     std::vector<double> r_trial(n_hb, 0.0);
+    std::vector<double> blk(k_modes * k_modes, 0.0);
 
     bool converged = (res_norm <= opts.residual_tol);
     std::size_t iter = 0;
     while (!converged && iter < opts.max_iterations) {
         ++iter;
-        std::fill(jac.begin(), jac.end(), 0.0);
+        if (!use_sparse_hb) {
+            std::fill(jac.begin(), jac.end(), 0.0);
+        }
 
         /* Exact analytical Fourier-Newton Jacobian over CSC nonzeros:
          *   J_{(i, k1), (j, k2)} = sum_m (Gamma^-1[k1,m]*G_ij(t_m) + (Omega*Gamma^-1)[k1,m]*C_ij(t_m)) * Gamma[m,k2].
-         */
+         * For time-invariant slots (linear R/L/C/sources), simplify directly to G*I + C*Omega in O(K^2). */
         for (std::uint32_t col = 0; col < plan.unknown_count(); ++col) {
-            for (std::size_t slot = plan.pattern.col_ptr[col]; slot < plan.pattern.col_ptr[col + 1u]; ++slot) {
-                const std::uint32_t row = plan.pattern.row_idx[slot];
-                for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
-                    const std::size_t r_idx = static_cast<std::size_t>(row) * k_modes + k1;
-                    for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
-                        const std::size_t c_idx = static_cast<std::size_t>(col) * k_modes + k2;
-                        double acc = 0.0;
-                        for (std::size_t m = 0; m < k_modes; ++m) {
-                            acc += (gamma_inv[k1 * k_modes + m] * g_t[m][slot] +
-                                    omega_gamma_inv[k1 * k_modes + m] * c_t[m][slot]) *
-                                   gamma[m * k_modes + k2];
+            const std::size_t c_begin = plan.pattern.col_ptr[col];
+            const std::size_t c_end = plan.pattern.col_ptr[col + 1u];
+            for (std::size_t slot = c_begin; slot < c_end; ++slot) {
+                const std::size_t local_slot = slot - c_begin;
+                const double g0 = g_t[0][slot];
+                const double c0 = c_t[0][slot];
+                bool is_const = true;
+                for (std::size_t m = 1u; m < k_modes; ++m) {
+                    if (g_t[m][slot] != g0 || c_t[m][slot] != c0) {
+                        is_const = false;
+                        break;
+                    }
+                }
+                if (is_const) {
+                    for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                        for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                            blk[k1 * k_modes + k2] =
+                                ((k1 == k2) ? g0 : 0.0) + c0 * omega_mat[k1 * k_modes + k2];
                         }
-                        jac[r_idx * n_hb + c_idx] += acc;
+                    }
+                } else {
+                    for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                        for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                            double acc = 0.0;
+                            for (std::size_t m = 0; m < k_modes; ++m) {
+                                acc += (gamma_inv[k1 * k_modes + m] * g_t[m][slot] +
+                                        omega_gamma_inv[k1 * k_modes + m] * c_t[m][slot]) *
+                                       gamma[m * k_modes + k2];
+                            }
+                            blk[k1 * k_modes + k2] = acc;
+                        }
+                    }
+                }
+                if (use_sparse_hb) {
+                    const std::size_t col_hb_base = static_cast<std::size_t>(col) * k_modes;
+                    const std::size_t row_off = local_slot * k_modes;
+                    for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                        const std::size_t dst_base = hb_pat.col_ptr[col_hb_base + k2] + row_off;
+                        for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                            hb_vals[dst_base + k1] = blk[k1 * k_modes + k2];
+                        }
+                    }
+                } else {
+                    const std::uint32_t row = plan.pattern.row_idx[slot];
+                    for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                        const std::size_t r_idx = static_cast<std::size_t>(row) * k_modes + k1;
+                        for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                            const std::size_t c_idx = static_cast<std::size_t>(col) * k_modes + k2;
+                            jac[r_idx * n_hb + c_idx] += blk[k1 * k_modes + k2];
+                        }
                     }
                 }
             }
         }
 
         for (std::size_t i = 0; i < n_hb; ++i) neg_res[i] = -residual[i];
-        if (!solve_dense_real(n_hb, jac, neg_res, dx)) {
+        if (use_sparse_hb) {
+            if (!hb_solver->factor(hb_vals).ok() || !hb_solver->solve(neg_res, dx).ok()) {
+                return Diagnostic::error(StatusCode::NumericalFailure, ".HB sparse Fourier-Newton Jacobian is singular");
+            }
+        } else if (!solve_dense_real(n_hb, jac, neg_res, dx)) {
             return Diagnostic::error(StatusCode::NumericalFailure, ".HB Fourier-Newton Jacobian is singular");
         }
 
