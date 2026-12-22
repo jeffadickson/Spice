@@ -12,7 +12,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <iomanip>
@@ -1478,6 +1480,299 @@ spice_status_t spice_verify_model_pack_json(
         out_json_utf8[n] = '\0';
         if (json.size() >= out_json_capacity) return SPICE_STATUS_RESOURCE_EXHAUSTED;
         return res.valid ? SPICE_STATUS_OK : SPICE_STATUS_INVALID_ARGUMENT;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_run_sp_json(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    const char* port_nodes_csv_utf8,
+    double f_start_hz,
+    double f_stop_hz,
+    size_t num_points,
+    int log_sweep,
+    double z0_ohms,
+    char* out_json_utf8,
+    size_t out_json_capacity) {
+    if (engine == nullptr || !engine->valid() || circuit == nullptr || !circuit->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    if (out_json_utf8 == nullptr || out_json_capacity == 0u || port_nodes_csv_utf8 == nullptr) {
+        return SPICE_STATUS_INVALID_ARGUMENT;
+    }
+    if (!std::isfinite(f_start_hz) || !std::isfinite(f_stop_hz) || f_start_hz <= 0.0 || f_stop_hz < f_start_hz) {
+        engine->last_error = "invalid S-parameter frequency sweep range";
+        return SPICE_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        const double default_z0 = (std::isfinite(z0_ohms) && z0_ohms > 0.0) ? z0_ohms : 50.0;
+        const std::size_t n_pts = std::clamp<std::size_t>(num_points, 2u, 512u);
+
+        auto trim_ws = [](std::string s) {
+            while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+            while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+            return s;
+        };
+
+        spice::analysis::SpOptions opts{};
+        opts.common.backend = spice::linalg::BackendPreference::Auto;
+        opts.common.temperature_k = 300.15;
+
+        std::stringstream ss(port_nodes_csv_utf8);
+        std::string item;
+        while (std::getline(ss, item, ',')) {
+            item = trim_ws(item);
+            if (item.empty()) continue;
+            std::vector<std::string> parts;
+            std::stringstream pss(item);
+            std::string tok;
+            while (std::getline(pss, tok, ':')) parts.push_back(trim_ws(tok));
+            if (parts.empty() || parts[0].empty()) {
+                engine->last_error = "invalid port specification in port_nodes_csv_utf8";
+                return SPICE_STATUS_INVALID_ARGUMENT;
+            }
+            auto np = find_node_icase(circuit->circuit, parts[0].c_str());
+            if (!np.has_value()) {
+                engine->last_error = "unknown S-parameter port node '" + parts[0] + "'";
+                return SPICE_STATUS_INVALID_ARGUMENT;
+            }
+            spice::core::NodeId nn{0};
+            if (parts.size() >= 2u && !parts[1].empty() && parts[1] != "0") {
+                auto nn_opt = find_node_icase(circuit->circuit, parts[1].c_str());
+                if (!nn_opt.has_value()) {
+                    engine->last_error = "unknown S-parameter negative port node '" + parts[1] + "'";
+                    return SPICE_STATUS_INVALID_ARGUMENT;
+                }
+                nn = *nn_opt;
+            }
+            double pz0 = default_z0;
+            if (parts.size() >= 3u && !parts[2].empty()) {
+                char* endp = nullptr;
+                const double parsed_z = std::strtod(parts[2].c_str(), &endp);
+                if (endp == parts[2].c_str() || !std::isfinite(parsed_z) || parsed_z <= 0.0) {
+                    engine->last_error = "invalid S-parameter port Z0 '" + parts[2] + "'";
+                    return SPICE_STATUS_INVALID_ARGUMENT;
+                }
+                pz0 = parsed_z;
+            }
+            opts.ports.push_back(spice::analysis::PortSpec{*np, nn, pz0});
+        }
+        if (opts.ports.empty()) {
+            engine->last_error = "spice_run_sp_json requires at least one port";
+            return SPICE_STATUS_INVALID_ARGUMENT;
+        }
+
+        opts.frequencies_hz.reserve(n_pts);
+        if (log_sweep != 0 && f_stop_hz > f_start_hz) {
+            const double lf0 = std::log10(f_start_hz);
+            const double lf1 = std::log10(f_stop_hz);
+            for (std::size_t i = 0; i < n_pts; ++i) {
+                const double t = static_cast<double>(i) / static_cast<double>(n_pts - 1u);
+                opts.frequencies_hz.push_back(std::pow(10.0, lf0 + t * (lf1 - lf0)));
+            }
+        } else {
+            for (std::size_t i = 0; i < n_pts; ++i) {
+                const double t = static_cast<double>(i) / static_cast<double>(n_pts - 1u);
+                opts.frequencies_hz.push_back(f_start_hz + t * (f_stop_hz - f_start_hz));
+            }
+        }
+
+        spice::devices::CompiledPlan plan{};
+        if (auto d = spice::devices::compile_circuit(circuit->circuit, plan); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        spice::analysis::SpResult res{};
+        if (auto d = spice::analysis::run_sp(plan, opts, res); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+
+        constexpr double kRadToDeg = 57.2957795130823208768;
+        auto write_s_array = [&](std::ostringstream& os, const char* key, std::size_t r, std::size_t c) {
+            os << ",\"" << key << "\":[";
+            for (std::size_t i = 0; i < res.points.size(); ++i) {
+                if (i > 0u) os << ',';
+                const auto s = res.points[i].s_matrix[r * res.port_count + c];
+                const double mag = std::abs(s);
+                const double db = 20.0 * std::log10(std::max(mag, 1.0e-15));
+                const double ph = std::arg(s) * kRadToDeg;
+                os << "{\"re\":" << s.real() << ",\"im\":" << s.imag()
+                   << ",\"mag\":" << mag << ",\"db\":" << db << ",\"phase_deg\":" << ph << '}';
+            }
+            os << ']';
+        };
+
+        std::ostringstream os;
+        os << std::setprecision(10);
+        os << "{\"backend\":\"" << json_escape_str(res.backend_name)
+           << "\",\"z0_ohms\":" << res.reference_z0_ohms
+           << ",\"port_count\":" << res.port_count
+           << ",\"frequencies_hz\":[";
+        for (std::size_t i = 0; i < res.points.size(); ++i) {
+            if (i > 0u) os << ',';
+            os << res.points[i].frequency_hz;
+        }
+        os << ']';
+        write_s_array(os, "s11", 0u, 0u);
+        if (res.port_count >= 2u) {
+            write_s_array(os, "s21", 1u, 0u);
+            write_s_array(os, "s12", 0u, 1u);
+            write_s_array(os, "s22", 1u, 1u);
+        }
+        os << ",\"vswr\":[";
+        for (std::size_t i = 0; i < res.points.size(); ++i) {
+            if (i > 0u) os << ',';
+            const double m = std::abs(res.points[i].s_matrix[0u]);
+            const double vswr = (1.0 + m) / std::max(1.0e-6, 1.0 - m);
+            os << vswr;
+        }
+        os << "],\"touchstone\":\"" << json_escape_str(spice::analysis::format_touchstone(res)) << "\"}";
+
+        const std::string json = os.str();
+        const std::size_t n = std::min(json.size(), out_json_capacity - 1u);
+        std::memcpy(out_json_utf8, json.data(), n);
+        out_json_utf8[n] = '\0';
+        return (json.size() < out_json_capacity) ? SPICE_STATUS_OK : SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (const std::exception& ex) {
+        engine->last_error = ex.what();
+        return SPICE_STATUS_INTERNAL_ERROR;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_run_hb_json(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    double fundamental_hz,
+    size_t harmonics,
+    const char* out_signal_utf8,
+    char* out_json_utf8,
+    size_t out_json_capacity) {
+    if (engine == nullptr || !engine->valid() || circuit == nullptr || !circuit->valid()) {
+        return SPICE_STATUS_INVALID_HANDLE;
+    }
+    if (out_json_utf8 == nullptr || out_json_capacity == 0u) {
+        return SPICE_STATUS_INVALID_ARGUMENT;
+    }
+    if (!std::isfinite(fundamental_hz) || fundamental_hz <= 0.0) {
+        engine->last_error = "invalid .HB fundamental frequency";
+        return SPICE_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        spice::devices::CompiledPlan plan{};
+        if (auto d = spice::devices::compile_circuit(circuit->circuit, plan); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+        spice::analysis::HbOptions opts{};
+        opts.fundamental_hz = fundamental_hz;
+        opts.harmonics = std::clamp<std::size_t>(harmonics == 0u ? 7u : harmonics, 1u, 31u);
+        opts.common.backend = spice::linalg::BackendPreference::Auto;
+        opts.common.temperature_k = 300.15;
+
+        spice::analysis::HbResult res{};
+        if (auto d = spice::analysis::run_hb(plan, opts, res); !d.ok()) {
+            engine->last_error = d.message;
+            return map_status(d.code);
+        }
+
+        auto lower_str = [](std::string s) {
+            for (char& ch : s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            return s;
+        };
+        std::size_t sig_idx = 0u;
+        bool found_sig = false;
+        if (out_signal_utf8 != nullptr && out_signal_utf8[0] != '\0') {
+            const std::string want = lower_str(out_signal_utf8);
+            const std::string want_v = (want.rfind("v(", 0) == 0 || want.rfind("i(", 0) == 0) ? want : ("v(" + want + ")");
+            for (std::size_t i = 0; i < plan.signals.size(); ++i) {
+                const std::string sid = lower_str(plan.signals[i].id);
+                if (sid == want || sid == want_v) {
+                    sig_idx = i;
+                    found_sig = true;
+                    break;
+                }
+            }
+        }
+        if (!found_sig) {
+            for (std::size_t i = 0; i < plan.signals.size(); ++i) {
+                if (lower_str(plan.signals[i].id) == "v(out)") {
+                    sig_idx = i;
+                    found_sig = true;
+                    break;
+                }
+            }
+        }
+        if (!found_sig) {
+            for (std::size_t i = 0; i < plan.signals.size(); ++i) {
+                if (lower_str(plan.signals[i].id).rfind("v(", 0) == 0) {
+                    sig_idx = i;
+                    found_sig = true;
+                    break;
+                }
+            }
+        }
+        if (!found_sig || sig_idx >= res.phasors.size()) {
+            engine->last_error = "no output signal found for .HB";
+            return SPICE_STATUS_INVALID_ARGUMENT;
+        }
+
+        const auto& phs = res.phasors[sig_idx];
+        const double v1_mag = (phs.size() > 1u) ? std::abs(phs[1u]) : 0.0;
+        double harm_sq = 0.0;
+        for (std::size_t h = 2u; h < phs.size(); ++h) {
+            const double m = std::abs(phs[h]);
+            harm_sq += m * m;
+        }
+        const double thd_pct = (v1_mag > 1.0e-12) ? (100.0 * std::sqrt(harm_sq) / v1_mag) : 0.0;
+
+        constexpr double kRadToDeg = 57.2957795130823208768;
+        std::ostringstream os;
+        os << std::setprecision(10);
+        os << "{\"converged\":" << (res.converged ? "true" : "false")
+           << ",\"iterations\":" << res.iterations
+           << ",\"fundamental_hz\":" << res.fundamental_hz
+           << ",\"harmonics\":" << res.harmonics
+           << ",\"signal\":\"" << json_escape_str(plan.signals[sig_idx].id)
+           << "\",\"thd_percent\":" << thd_pct
+           << ",\"spectrum\":[";
+        for (std::size_t h = 0; h < phs.size(); ++h) {
+            if (h > 0u) os << ',';
+            const double mag = std::abs(phs[h]);
+            const double dbv = 20.0 * std::log10(std::max(mag, 1.0e-15));
+            const double ph_deg = std::arg(phs[h]) * kRadToDeg;
+            os << "{\"harmonic\":" << h
+               << ",\"freq_hz\":" << (static_cast<double>(h) * res.fundamental_hz)
+               << ",\"re\":" << phs[h].real()
+               << ",\"im\":" << phs[h].imag()
+               << ",\"mag\":" << mag
+               << ",\"dbv\":" << dbv
+               << ",\"phase_deg\":" << ph_deg << '}';
+        }
+        os << "],\"waveform_t_s\":[";
+        for (std::size_t i = 0; i < res.waveform.size(); ++i) {
+            if (i > 0u) os << ',';
+            os << res.waveform[i].time_s;
+        }
+        os << "],\"waveform_v\":[";
+        for (std::size_t i = 0; i < res.waveform.size(); ++i) {
+            if (i > 0u) os << ',';
+            os << ((sig_idx < res.waveform[i].values.size()) ? res.waveform[i].values[sig_idx] : 0.0);
+        }
+        os << "]}";
+
+        const std::string json = os.str();
+        const std::size_t n = std::min(json.size(), out_json_capacity - 1u);
+        std::memcpy(out_json_utf8, json.data(), n);
+        out_json_utf8[n] = '\0';
+        return (json.size() < out_json_capacity) ? SPICE_STATUS_OK : SPICE_STATUS_RESOURCE_EXHAUSTED;
+    } catch (const std::exception& ex) {
+        engine->last_error = ex.what();
+        return SPICE_STATUS_INTERNAL_ERROR;
     } catch (...) {
         return SPICE_STATUS_INTERNAL_ERROR;
     }

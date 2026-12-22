@@ -84,6 +84,23 @@ public static class SpiceNetlistEmitter
                 case "spice.vcvs":
                     sb.AppendLine($"{EnsurePrefix(dev.Id, 'E')} {dev.PinConnections["p"]} {dev.PinConnections["n"]} {dev.PinConnections["cp"]} {dev.PinConnections["cn"]} {Fmt(dev.Parameters["gain"])}");
                     break;
+                case "spice.tline":
+                {
+                    var z0 = dev.Parameters.GetValueOrDefault("z0_ohms", 50.0);
+                    var td = dev.Parameters.GetValueOrDefault("td_s", 250e-12);
+                    sb.AppendLine($"{EnsurePrefix(dev.Id, 'T')} {dev.PinConnections["p1"]} {dev.PinConnections["n1"]} {dev.PinConnections["p2"]} {dev.PinConnections["n2"]} Z0={Fmt(z0)} TD={Fmt(td)}");
+                    break;
+                }
+                case "spice.rf_port":
+                {
+                    var z0 = dev.Parameters.GetValueOrDefault("z0_ohms", 50.0);
+                    var dc = dev.Parameters.GetValueOrDefault("dc_volts", 0.0);
+                    var ac = dev.Parameters.GetValueOrDefault("ac_mag", 0.0);
+                    var internalNode = $"n_{dev.Id}_rfsrc";
+                    sb.AppendLine($"R{dev.Id}_term {dev.PinConnections["p"]} {internalNode} {Fmt(z0)}");
+                    sb.AppendLine($"V{dev.Id}_rfsrc {internalNode} {dev.PinConnections["n"]} DC {Fmt(dc)} AC {Fmt(ac)}");
+                    break;
+                }
                 case "spice.diode":
                 {
                     var modelName = string.IsNullOrWhiteSpace(dev.ModelName) ? $"MOD_{dev.Id}" : dev.ModelName;

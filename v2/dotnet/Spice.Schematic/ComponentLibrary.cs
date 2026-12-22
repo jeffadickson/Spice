@@ -575,6 +575,8 @@ public sealed class ComponentLibraryStore
         "spice.cswitch" => "W",
         "spice.vcvs" => "E",
         "spice.vccs" => "G",
+        "spice.tline" => "T",
+        "spice.rf_port" => "P",
         "spice.subckt" => "X",
         "spice.osdi" => "X",
         _ => "U"
@@ -594,6 +596,8 @@ public sealed class ComponentLibraryStore
         "spice.switch" => "switch",
         "spice.cswitch" => "cswitch",
         "spice.core" => "core",
+        "spice.tline" => "tline",
+        "spice.rf_port" => "rf_port",
         "spice.subckt" => "ic_box",
         "spice.osdi" => "ic_box",
         _ => "ic_box"

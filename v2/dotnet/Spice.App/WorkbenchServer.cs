@@ -3024,6 +3024,182 @@ public sealed class WorkbenchServer : IAsyncDisposable
                 return;
             }
 
+            if (method == "POST" && path == "/api/schematic/rf-vna")
+            {
+                var req = await ReadJsonAsync<SchematicRfVnaRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "rf-vna requires document" });
+                    return;
+                }
+                var compiled = SchematicCompiler.CompileToIr(req.Document, library: _library);
+                if (!compiled.Succeeded || compiled.Circuit is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "schematic failed ERC", diagnostics = compiled.Diagnostics });
+                    return;
+                }
+
+                var portDevs = compiled.Circuit.Devices
+                    .Where(d => string.Equals(d.KindId, "spice.rf_port", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(d => d.Parameters.GetValueOrDefault("port_num", 1.0))
+                    .ThenBy(d => d.Id, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                double defaultZ0 = (req.Z0Ohms.HasValue && double.IsFinite(req.Z0Ohms.Value) && req.Z0Ohms.Value > 0.0)
+                    ? req.Z0Ohms.Value
+                    : (portDevs.Count > 0 ? portDevs[0].Parameters.GetValueOrDefault("z0_ohms", 50.0) : 50.0);
+
+                var portSpecs = new List<string>();
+                if (portDevs.Count > 0)
+                {
+                    foreach (var pd in portDevs)
+                    {
+                        string np = pd.PinConnections.GetValueOrDefault("p", "in");
+                        string nn = pd.PinConnections.GetValueOrDefault("n", "0");
+                        double pz0 = pd.Parameters.GetValueOrDefault("z0_ohms", defaultZ0);
+                        portSpecs.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{np}:{nn}:{pz0}"));
+                    }
+                }
+                else
+                {
+                    var nodeSet = new HashSet<string>(compiled.Circuit.Nodes, StringComparer.OrdinalIgnoreCase);
+                    if (nodeSet.Contains("in")) portSpecs.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"in:0:{defaultZ0}"));
+                    if (nodeSet.Contains("out")) portSpecs.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"out:0:{defaultZ0}"));
+                    if (portSpecs.Count == 0)
+                    {
+                        foreach (var nd in compiled.Circuit.Nodes.Where(n => n != "0").Take(2))
+                        {
+                            portSpecs.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{nd}:0:{defaultZ0}"));
+                        }
+                    }
+                }
+
+                if (portSpecs.Count == 0)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "rf-vna found no RF ports or non-ground nodes" });
+                    return;
+                }
+
+                // Strip spice.rf_port instances before emitting the DUT deck so run_sp stamps
+                // each port termination admittance y0 = 1/Z0 once without double-terminating.
+                var dutCircuit = compiled.Circuit with
+                {
+                    Devices = compiled.Circuit.Devices
+                        .Where(d => !string.Equals(d.KindId, "spice.rf_port", StringComparison.OrdinalIgnoreCase))
+                        .ToList()
+                };
+                var dutDeck = SpiceNetlistEmitter.EmitNetlist(new SimulationRequestIr(
+                    "rf-vna-dut",
+                    dutCircuit,
+                    AnalysisKind.OperatingPoint,
+                    new Dictionary<string, double>()));
+
+                double fStart = (req.FStartHz.HasValue && double.IsFinite(req.FStartHz.Value) && req.FStartHz.Value > 0.0)
+                    ? req.FStartHz.Value : 1e6;
+                double fStop = (req.FStopHz.HasValue && double.IsFinite(req.FStopHz.Value) && req.FStopHz.Value >= fStart)
+                    ? req.FStopHz.Value : 2e9;
+                int nPts = Math.Clamp(req.NumPoints ?? 101, 2, 512);
+                bool logSweep = req.LogSweep ?? true;
+                string portCsv = string.Join(",", portSpecs);
+
+                try
+                {
+                    string spJson = _backend.RunSpJson(dutDeck, portCsv, fStart, fStop, nPts, logSweep, defaultZ0);
+                    using var jdoc = JsonDocument.Parse(spJson);
+                    await WriteJsonAsync(ctx.Response, 200, new
+                    {
+                        ok = true,
+                        ports = portSpecs,
+                        backend = jdoc.RootElement.GetProperty("backend").GetString(),
+                        z0_ohms = jdoc.RootElement.GetProperty("z0_ohms").GetDouble(),
+                        port_count = jdoc.RootElement.GetProperty("port_count").GetInt32(),
+                        frequencies_hz = jdoc.RootElement.GetProperty("frequencies_hz").Clone(),
+                        s11 = jdoc.RootElement.GetProperty("s11").Clone(),
+                        s21 = jdoc.RootElement.TryGetProperty("s21", out var s21El) ? (JsonElement?)s21El.Clone() : null,
+                        s12 = jdoc.RootElement.TryGetProperty("s12", out var s12El) ? (JsonElement?)s12El.Clone() : null,
+                        s22 = jdoc.RootElement.TryGetProperty("s22", out var s22El) ? (JsonElement?)s22El.Clone() : null,
+                        vswr = jdoc.RootElement.GetProperty("vswr").Clone(),
+                        touchstone = jdoc.RootElement.GetProperty("touchstone").GetString()
+                    });
+                }
+                catch (Exception ex)
+                {
+                    await WriteJsonAsync(ctx.Response, 500, new { ok = false, error = ex.Message });
+                }
+                return;
+            }
+
+            if (method == "POST" && path == "/api/schematic/harmonic-balance")
+            {
+                var req = await ReadJsonAsync<SchematicHbRequest>(ctx.Request);
+                if (req?.Document is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "harmonic-balance requires document" });
+                    return;
+                }
+                var compiled = SchematicCompiler.CompileToIr(req.Document, library: _library);
+                if (!compiled.Succeeded || compiled.Circuit is null)
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { error = "schematic failed ERC", diagnostics = compiled.Diagnostics });
+                    return;
+                }
+                double inferredFreq = 1e6;
+                foreach (var dev in compiled.Circuit.Devices)
+                {
+                    if (string.Equals(dev.KindId, "spice.vsrc", StringComparison.OrdinalIgnoreCase) &&
+                        dev.Parameters.TryGetValue("sin_freq_hz", out var sf) && sf > 0.0)
+                    {
+                        inferredFreq = sf;
+                        break;
+                    }
+                }
+                double fundHz = (req.FundamentalHz.HasValue && double.IsFinite(req.FundamentalHz.Value) && req.FundamentalHz.Value > 0.0)
+                    ? req.FundamentalHz.Value : inferredFreq;
+                int harms = Math.Clamp(req.Harmonics ?? 7, 1, 31);
+                var hbDeck = SchematicCompiler.ExportSpiceNetlist(req.Document, AnalysisKind.OperatingPoint, library: _library);
+                try
+                {
+                    string hbJson = _backend.RunHbJson(hbDeck, fundHz, harms, req.OutSignal);
+                    using var jdoc = JsonDocument.Parse(hbJson);
+                    await WriteJsonAsync(ctx.Response, 200, new
+                    {
+                        ok = true,
+                        converged = jdoc.RootElement.GetProperty("converged").GetBoolean(),
+                        iterations = jdoc.RootElement.GetProperty("iterations").GetInt32(),
+                        fundamental_hz = jdoc.RootElement.GetProperty("fundamental_hz").GetDouble(),
+                        harmonics = jdoc.RootElement.GetProperty("harmonics").GetInt32(),
+                        signal = jdoc.RootElement.GetProperty("signal").GetString(),
+                        thd_percent = jdoc.RootElement.GetProperty("thd_percent").GetDouble(),
+                        spectrum = jdoc.RootElement.GetProperty("spectrum").Clone(),
+                        waveform_t_s = jdoc.RootElement.GetProperty("waveform_t_s").Clone(),
+                        waveform_v = jdoc.RootElement.GetProperty("waveform_v").Clone()
+                    });
+                }
+                catch (Exception ex)
+                {
+                    await WriteJsonAsync(ctx.Response, 500, new { ok = false, error = ex.Message });
+                }
+                return;
+            }
+
+            if (method == "POST" && path == "/api/model-pack/verify")
+            {
+                var req = await ReadJsonAsync<ModelPackVerifyRequest>(ctx.Request);
+                if (string.IsNullOrWhiteSpace(req?.PackDir) || string.IsNullOrWhiteSpace(req?.TrustedPubkeyHex))
+                {
+                    await WriteJsonAsync(ctx.Response, 400, new { ok = false, error = "verify requires packDir and trustedPubkeyHex" });
+                    return;
+                }
+                var (valid, json) = _backend.VerifyModelPackJson(req.PackDir, req.TrustedPubkeyHex);
+                using var jdoc = JsonDocument.Parse(json);
+                await WriteJsonAsync(ctx.Response, 200, new
+                {
+                    ok = valid,
+                    report = jdoc.RootElement.Clone()
+                });
+                return;
+            }
+
             if (method == "POST" && path == "/api/schematic/monte-carlo")
             {
                 var req = await ReadJsonAsync<SchematicMonteCarloRequest>(ctx.Request);
@@ -4244,4 +4420,22 @@ public sealed class WorkbenchServer : IAsyncDisposable
         double? MaxStepSeconds = null,
         double? StartFreqHz = null,
         double? StopFreqHz = null);
+
+    private sealed record SchematicRfVnaRequest(
+        SchematicDocument? Document = null,
+        double? FStartHz = null,
+        double? FStopHz = null,
+        int? NumPoints = null,
+        bool? LogSweep = null,
+        double? Z0Ohms = null);
+
+    private sealed record SchematicHbRequest(
+        SchematicDocument? Document = null,
+        double? FundamentalHz = null,
+        int? Harmonics = null,
+        string? OutSignal = null);
+
+    private sealed record ModelPackVerifyRequest(
+        string? PackDir = null,
+        string? TrustedPubkeyHex = null);
 }

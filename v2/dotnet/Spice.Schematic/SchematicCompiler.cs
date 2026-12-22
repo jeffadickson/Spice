@@ -1132,6 +1132,8 @@ public static class SchematicCompiler
             "spice.triac" => [("mt2", 20, -20), ("g", -40, 0), ("mt1", 20, 20)],
             "spice.jfet" or "spice.vdmos" or "spice.mesfet" => [("d", 20, -20), ("g", -40, 0), ("s", 20, 20)],
             "spice.vcvs" or "spice.vccs" or "spice.switch" => [("p", 40, -20), ("n", 40, 20), ("cp", -40, -20), ("cn", -40, 20)],
+            "spice.tline" => [("p1", -40, -20), ("n1", -40, 20), ("p2", 40, -20), ("n2", 40, 20)],
+            "spice.rf_port" => [("p", 36, 0), ("n", -36, 0)],
             "spice.pot" => [("p", -36, 0), ("n", 36, 0), ("w", 0, -24)],
             "spice.spdt" => [("c", -40, 0), ("a", 40, -20), ("b", 40, 20)],
             "spice.relay" => [("cp", -40, -20), ("cn", -40, 20), ("c", 40, 0), ("no", 40, -20), ("nc", 40, 20)],
@@ -1166,6 +1168,18 @@ public static class SchematicCompiler
 
     private static string FormatPrimaryParameter(PlacedComponent comp)
     {
+        if (comp.DeviceKindId == "spice.tline")
+        {
+            double z0 = comp.Parameters.GetValueOrDefault("z0_ohms", 50.0);
+            double td = comp.Parameters.GetValueOrDefault("td_s", 250e-12);
+            return $"{FormatEngineering(z0, "Ω")} / {FormatEngineering(td, "s")}";
+        }
+        if (comp.DeviceKindId == "spice.rf_port")
+        {
+            int pn = (int)Math.Round(comp.Parameters.GetValueOrDefault("port_num", 1.0));
+            double z0 = comp.Parameters.GetValueOrDefault("z0_ohms", 50.0);
+            return $"Port {pn} · {FormatEngineering(z0, "Ω")}";
+        }
         if (comp.DeviceKindId == "spice.toggle")
         {
             return comp.Parameters.GetValueOrDefault("closed", 1.0) >= 0.5 ? "ON (Closed)" : "OFF (Open)";
@@ -1272,6 +1286,8 @@ public static class SchematicCompiler
             "spice.core" => "core",
             "spice.vcvs" => "vcvs",
             "spice.vccs" => "vccs",
+            "spice.tline" => "tline",
+            "spice.rf_port" => "rf_port",
             "spice.subckt" => "ic_box",
             _ => "ic_box"
         });
@@ -1665,6 +1681,35 @@ public static class SchematicCompiler
                 sb.AppendLine($"      <line x1=\"40\" y1=\"20\" x2=\"12\" y2=\"10\" stroke=\"{symStroke}\" stroke-width=\"1.6\" />");
                 sb.AppendLine($"      <text x=\"0\" y=\"4\" text-anchor=\"middle\" fill=\"{symStroke}\" font-family=\"monospace\" font-size=\"10\" font-weight=\"bold\">{(style == "vcvs" ? "E" : "G")}</text>");
                 break;
+            case "tline":
+            {
+                // Coaxial lossless transmission-line cylinder symbol (p1/n1 left, p2/n2 right)
+                sb.AppendLine($"      <line x1=\"-40\" y1=\"-20\" x2=\"-24\" y2=\"-20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"-40\" y1=\"20\" x2=\"-24\" y2=\"20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"24\" y1=\"-20\" x2=\"40\" y2=\"-20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"24\" y1=\"20\" x2=\"40\" y2=\"20\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <rect x=\"-24\" y=\"-16\" width=\"48\" height=\"32\" rx=\"8\" fill=\"#0f172a\" stroke=\"#38bdf8\" stroke-width=\"2\" />");
+                sb.AppendLine("      <ellipse cx=\"-24\" cy=\"0\" rx=\"5\" ry=\"16\" fill=\"#1e293b\" stroke=\"#38bdf8\" stroke-width=\"1.8\" />");
+                sb.AppendLine("      <ellipse cx=\"24\" cy=\"0\" rx=\"5\" ry=\"16\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.8\" />");
+                sb.AppendLine($"      <line x1=\"-24\" y1=\"-20\" x2=\"-24\" y2=\"-16\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine($"      <line x1=\"-24\" y1=\"16\" x2=\"-24\" y2=\"20\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine($"      <line x1=\"24\" y1=\"-20\" x2=\"24\" y2=\"-16\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine($"      <line x1=\"24\" y1=\"16\" x2=\"24\" y2=\"20\" stroke=\"{symStroke}\" stroke-width=\"1.8\" />");
+                sb.AppendLine("      <line x1=\"-24\" y1=\"0\" x2=\"24\" y2=\"0\" stroke=\"#7dd3fc\" stroke-width=\"1.4\" stroke-dasharray=\"3 2\" />");
+                sb.AppendLine("      <text x=\"0\" y=\"-4\" text-anchor=\"middle\" fill=\"#7dd3fc\" font-family=\"monospace\" font-size=\"8.5\" font-weight=\"bold\">TLINE</text>");
+                break;
+            }
+            case "rf_port":
+            {
+                // RF 50-ohm matched BNC/port diamond symbol (n left, p right)
+                int pnum = (int)Math.Round(comp.Parameters.GetValueOrDefault("port_num", 1.0));
+                sb.AppendLine($"      <line x1=\"-36\" y1=\"0\" x2=\"-18\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <line x1=\"18\" y1=\"0\" x2=\"36\" y2=\"0\" stroke=\"{symStroke}\" stroke-width=\"2\" />");
+                sb.AppendLine("      <polygon points=\"-18,0 0,-18 18,0 0,18\" fill=\"#0f172a\" stroke=\"#f59e0b\" stroke-width=\"2\" />");
+                sb.AppendLine($"      <text x=\"0\" y=\"-1\" text-anchor=\"middle\" fill=\"#fbbf24\" font-family=\"monospace\" font-size=\"8\" font-weight=\"bold\">P{pnum}</text>");
+                sb.AppendLine("      <text x=\"0\" y=\"9\" text-anchor=\"middle\" fill=\"#94a3b8\" font-family=\"monospace\" font-size=\"6.2\">50&#937;</text>");
+                break;
+            }
             default:
             {
                 // Sleek custom IC / Subcircuit block with labeled pins

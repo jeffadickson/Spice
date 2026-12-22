@@ -239,6 +239,36 @@ internal static partial class NativeCapi
         string? inputSourceId,
         byte* outJsonUtf8,
         nuint outJsonCapacity);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_run_sp_json", StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial int RunSpJson(
+        nint engine,
+        nint circuit,
+        string portNodesCsv,
+        double fStartHz,
+        double fStopHz,
+        nuint numPoints,
+        int logSweep,
+        double z0Ohms,
+        byte* outJsonUtf8,
+        nuint outJsonCapacity);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_run_hb_json", StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial int RunHbJson(
+        nint engine,
+        nint circuit,
+        double fundamentalHz,
+        nuint harmonics,
+        string? outSignal,
+        byte* outJsonUtf8,
+        nuint outJsonCapacity);
+
+    [LibraryImport(LibraryName, EntryPoint = "spice_verify_model_pack_json", StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial int VerifyModelPackJson(
+        string packDir,
+        string trustedPubkeyHex,
+        byte* outJsonUtf8,
+        nuint outJsonCapacity);
 }
 
 internal sealed class NativeEngineHandle : SafeHandle
@@ -850,6 +880,158 @@ public sealed class NativeCppBackend : ISimulationBackend
         {
             NativeCapi.CircuitDestroy(ckt);
         }
+    }
+
+    public string RunSpJson(
+        string spiceNetlist,
+        string portNodesCsv,
+        double fStartHz,
+        double fStopHz,
+        int numPoints = 81,
+        bool logSweep = true,
+        double z0Ohms = 50.0,
+        string? baseDir = null)
+    {
+        if (string.IsNullOrWhiteSpace(spiceNetlist))
+            throw new ArgumentException("Netlist must not be empty.", nameof(spiceNetlist));
+        if (string.IsNullOrWhiteSpace(portNodesCsv))
+            throw new ArgumentException("Port list must not be empty.", nameof(portNodesCsv));
+
+        int pStatus = NativeCapi.CircuitParseSpice(_engine.DangerousGetHandle(), spiceNetlist, baseDir, out var ckt);
+        if (pStatus != 0 || ckt == nint.Zero)
+        {
+            throw new InvalidOperationException($"spice_circuit_parse_spice failed ({pStatus}): {QueryLastError()}");
+        }
+        try
+        {
+            int cap = 16384;
+            for (int attempt = 0; attempt < 4; ++attempt)
+            {
+                var buf = new byte[cap];
+                unsafe
+                {
+                    fixed (byte* ptr = buf)
+                    {
+                        int st = NativeCapi.RunSpJson(
+                            _engine.DangerousGetHandle(),
+                            ckt,
+                            portNodesCsv,
+                            fStartHz,
+                            fStopHz,
+                            (nuint)Math.Clamp(numPoints, 2, 512),
+                            logSweep ? 1 : 0,
+                            z0Ohms,
+                            ptr,
+                            (nuint)buf.Length);
+                        if (st == 0)
+                        {
+                            int len = Array.IndexOf(buf, (byte)0);
+                            return Encoding.UTF8.GetString(buf, 0, len < 0 ? buf.Length : len);
+                        }
+                        if (st == 5)
+                        {
+                            cap *= 4;
+                            continue;
+                        }
+                        throw new InvalidOperationException($"spice_run_sp_json failed ({st}): {QueryLastError()}");
+                    }
+                }
+            }
+            throw new InvalidOperationException("S-parameter JSON exceeded maximum buffer size.");
+        }
+        finally
+        {
+            NativeCapi.CircuitDestroy(ckt);
+        }
+    }
+
+    public string RunHbJson(
+        string spiceNetlist,
+        double fundamentalHz,
+        int harmonics = 7,
+        string? outSignal = null,
+        string? baseDir = null)
+    {
+        if (string.IsNullOrWhiteSpace(spiceNetlist))
+            throw new ArgumentException("Netlist must not be empty.", nameof(spiceNetlist));
+
+        int pStatus = NativeCapi.CircuitParseSpice(_engine.DangerousGetHandle(), spiceNetlist, baseDir, out var ckt);
+        if (pStatus != 0 || ckt == nint.Zero)
+        {
+            throw new InvalidOperationException($"spice_circuit_parse_spice failed ({pStatus}): {QueryLastError()}");
+        }
+        try
+        {
+            int cap = 16384;
+            for (int attempt = 0; attempt < 4; ++attempt)
+            {
+                var buf = new byte[cap];
+                unsafe
+                {
+                    fixed (byte* ptr = buf)
+                    {
+                        int st = NativeCapi.RunHbJson(
+                            _engine.DangerousGetHandle(),
+                            ckt,
+                            fundamentalHz,
+                            (nuint)Math.Clamp(harmonics, 1, 31),
+                            outSignal,
+                            ptr,
+                            (nuint)buf.Length);
+                        if (st == 0)
+                        {
+                            int len = Array.IndexOf(buf, (byte)0);
+                            return Encoding.UTF8.GetString(buf, 0, len < 0 ? buf.Length : len);
+                        }
+                        if (st == 5)
+                        {
+                            cap *= 4;
+                            continue;
+                        }
+                        throw new InvalidOperationException($"spice_run_hb_json failed ({st}): {QueryLastError()}");
+                    }
+                }
+            }
+            throw new InvalidOperationException("Harmonic Balance JSON exceeded maximum buffer size.");
+        }
+        finally
+        {
+            NativeCapi.CircuitDestroy(ckt);
+        }
+    }
+
+    public (bool Valid, string Json) VerifyModelPackJson(string packDir, string trustedPubkeyHex)
+    {
+        if (string.IsNullOrWhiteSpace(packDir))
+            throw new ArgumentException("Model pack directory must not be empty.", nameof(packDir));
+        if (string.IsNullOrWhiteSpace(trustedPubkeyHex))
+            throw new ArgumentException("Trusted public key hex must not be empty.", nameof(trustedPubkeyHex));
+
+        int cap = 16384;
+        for (int attempt = 0; attempt < 4; ++attempt)
+        {
+            var buf = new byte[cap];
+            unsafe
+            {
+                fixed (byte* ptr = buf)
+                {
+                    int st = NativeCapi.VerifyModelPackJson(packDir, trustedPubkeyHex, ptr, (nuint)buf.Length);
+                    if (st == 0 || st == 1)
+                    {
+                        int len = Array.IndexOf(buf, (byte)0);
+                        string json = Encoding.UTF8.GetString(buf, 0, len < 0 ? buf.Length : len);
+                        return (st == 0, json);
+                    }
+                    if (st == 5)
+                    {
+                        cap *= 4;
+                        continue;
+                    }
+                    throw new InvalidOperationException($"spice_verify_model_pack_json failed ({st}).");
+                }
+            }
+        }
+        throw new InvalidOperationException("Model pack verification JSON exceeded maximum buffer size.");
     }
 
     public void Dispose() => _engine.Dispose();

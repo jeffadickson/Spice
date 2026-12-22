@@ -472,6 +472,9 @@ public static class WorkbenchUi
             <option value="bsim4_inv">BSIM4 65nm CMOS Inverter</option>
             <option value="bjt_amp">2N2222 NPN Common-Emitter Amp</option>
             <option value="opamp_buf">Ideal Op-Amp Non-Inverting (Gain=3)</option>
+            <option value="rf_pi_matching_50ohm">RF VNA: 50Ω Pi Matching Network (100 MHz)</option>
+            <option value="rf_tline_stub_filter">RF VNA: Quarter-Wave T-Line Stub Notch (1 GHz)</option>
+            <option value="rf_diode_mixer_hb">RF HB: Pumped Diode Mixer Spectrum</option>
           </select>
         </div>
 
@@ -537,6 +540,8 @@ public static class WorkbenchUi
           <button id="btn-param-sweep" class="icon-btn" title="Open Parametric Family Sweep panel (2-9 real C++26 overlaid curves)">&#128200; Sweep</button>
           <button id="btn-curve-tracer" class="icon-btn" title="Open Semiconductor Curve Tracer (real C++26 2D .DC Id/Ic family curves)">&#128202; Curve Tracer</button>
           <button id="btn-monte-carlo" class="icon-btn" title="Open Monte Carlo Studio (deterministic native C++26 yield histogram, Cp/Cpk)">&#127922; Monte Carlo</button>
+          <button id="btn-rf-vna" class="icon-btn" title="Open RF VNA &amp; Smith Chart (.SP S-parameters, VSWR, Touchstone .s2p)">&#128225; RF VNA</button>
+          <button id="btn-hb-studio" class="icon-btn" title="Open Harmonic Balance Spectrum &amp; Distortion Studio (.HB)">&#127911; HB Spectrum</button>
           <button id="btn-tol-band" class="icon-btn" title="Compute shaded min/max Live Tolerance Band (±5% component corners)">Tol Band</button>
           <button id="btn-power-flow" class="icon-btn" title="Toggle Energy / Power Flow &amp; SOA Overstress Ledger (Alt+E)">Power Flow</button>
           <button id="btn-auto-step" class="icon-btn" title="Auto-select transient timestep from source edges and RC/LC time constants">Auto Step</button>
@@ -679,6 +684,38 @@ public static class WorkbenchUi
           <button id="btn-mc-run" class="icon-btn primary" title="Run deterministic native C++26 Monte Carlo">&#9654; Run MC</button>
           <button id="btn-mc-clear" class="icon-btn" title="Clear Monte Carlo histogram">Clear</button>
           <span id="mc-kpi-bar" style="font-family:var(--mono);font-size:10.5px;color:#4ade80;margin-left:6px"></span>
+        </div>
+      </div>
+      <div id="rf-vna-bar" class="live-deck" style="display:none;flex-direction:column;gap:8px;background:rgba(15,23,42,0.96);border-bottom:1px solid #38bdf8;padding:8px 12px">
+        <div class="ld-group" style="flex-wrap:wrap;gap:6px">
+          <span style="color:#38bdf8;font-weight:700;font-size:11px">RF VNA / SMITH CHART:</span>
+          <label style="font-size:10.5px;color:var(--muted)">fStart (Hz) <input id="vna-fstart" type="number" step="any" value="1000000" style="width:92px" /></label>
+          <label style="font-size:10.5px;color:var(--muted)">fStop (Hz) <input id="vna-fstop" type="number" step="any" value="2000000000" style="width:104px" /></label>
+          <label style="font-size:10.5px;color:var(--muted)">Pts <input id="vna-pts" type="number" min="11" max="512" value="101" style="width:52px" /></label>
+          <label style="font-size:10.5px;color:var(--muted)">Z0 (&Omega;) <input id="vna-z0" type="number" step="any" value="50" style="width:50px" /></label>
+          <button id="btn-vna-run" class="icon-btn primary" title="Run native C++26 S-parameter sweep (.SP)">&#9654; Sweep .SP</button>
+          <button id="btn-vna-s2p" class="icon-btn" title="Download Touchstone .s2p file" disabled>Download .s2p</button>
+          <button id="btn-vna-close" class="icon-btn">Close</button>
+          <span id="vna-kpi-bar" style="font-family:var(--mono);font-size:10.5px;color:#7dd3fc;margin-left:6px"></span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:stretch;flex-wrap:wrap">
+          <div id="vna-smith-host" style="flex:0 0 260px;min-height:240px;background:#090d16;border:1px solid #1e293b;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px">Click Sweep .SP for Smith Chart</div>
+          <div id="vna-bode-host" style="flex:1;min-width:300px;min-height:240px;background:#090d16;border:1px solid #1e293b;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px">S11 / S21 Magnitude (dB) &amp; VSWR</div>
+        </div>
+      </div>
+      <div id="hb-studio-bar" class="live-deck" style="display:none;flex-direction:column;gap:8px;background:rgba(15,23,42,0.96);border-bottom:1px solid #f59e0b;padding:8px 12px">
+        <div class="ld-group" style="flex-wrap:wrap;gap:6px">
+          <span style="color:#f59e0b;font-weight:700;font-size:11px">HARMONIC BALANCE (.HB):</span>
+          <label style="font-size:10.5px;color:var(--muted)">f0 (Hz) <input id="hb-f0" type="number" step="any" value="1000000" style="width:92px" /></label>
+          <label style="font-size:10.5px;color:var(--muted)">Harmonics <input id="hb-harms" type="number" min="1" max="31" value="7" style="width:48px" /></label>
+          <label style="font-size:10.5px;color:var(--muted)">Signal <input id="hb-sig" type="text" value="v(out)" style="width:80px" /></label>
+          <button id="btn-hb-run" class="icon-btn primary" title="Run native C++26 Fourier-Newton Harmonic Balance">&#9654; Solve .HB</button>
+          <button id="btn-hb-close" class="icon-btn">Close</button>
+          <span id="hb-kpi-bar" style="font-family:var(--mono);font-size:10.5px;color:#fcd34d;margin-left:6px"></span>
+        </div>
+        <div style="display:flex;gap:12px;align-items:stretch;flex-wrap:wrap">
+          <div id="hb-spectrum-host" style="flex:1;min-width:280px;min-height:190px;background:#090d16;border:1px solid #1e293b;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px">Click Solve .HB for Harmonic Spectrum (dBV)</div>
+          <div id="hb-wave-host" style="flex:1;min-width:280px;min-height:190px;background:#090d16;border:1px solid #1e293b;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:11px">Steady-State Periodic Waveform</div>
         </div>
       </div>
 
@@ -1285,7 +1322,9 @@ n_emission=1.85</textarea>
       { kind: 'spice.fuse', prefix: 'F', name: 'Fuse', tag: 'Trip Live', params: { i_rating_amps: 0.1, r_cold_ohms: 0.2, blown: 0.0 }, svg: '<svg viewBox="-36 -18 72 36"><line x1="-30" y1="0" x2="-14" y2="0" stroke="#e2e8f0" stroke-width="2"/><line x1="14" y1="0" x2="30" y2="0" stroke="#e2e8f0" stroke-width="2"/><rect x="-14" y="-8" width="28" height="16" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/><path d="M -12 0 C -6 -7, -2 -7, 0 0 C 2 7, 6 7, 12 0" fill="none" stroke="#fbbf24" stroke-width="2"/></svg>' },
       { kind: 'spice.logic_in', prefix: 'IN', name: 'Logic In', tag: '0/1 Click', params: { state: 1.0, v_high: 5.0 }, svg: '<svg viewBox="-30 -20 60 40"><line x1="10" y1="0" x2="26" y2="0" stroke="#e2e8f0" stroke-width="2"/><rect x="-18" y="-13" width="28" height="26" rx="5" fill="#0f172a" stroke="#22c55e" stroke-width="2"/><text x="-4" y="5" text-anchor="middle" fill="#4ade80" font-size="14" font-family="monospace" font-weight="bold">1</text></svg>' },
       { kind: 'spice.logic_probe', prefix: 'P', name: 'Logic Probe', tag: 'H/L Live', params: { v_th: 2.5, r_in_ohms: 1e7 }, svg: '<svg viewBox="-30 -20 60 40"><line x1="-26" y1="0" x2="-10" y2="0" stroke="#e2e8f0" stroke-width="2"/><circle cx="4" cy="0" r="12" fill="#15803d" stroke="#4ade80" stroke-width="2"/><text x="4" y="5" text-anchor="middle" fill="#dcfce7" font-size="13" font-family="monospace" font-weight="bold">H</text></svg>' },
-      { kind: 'spice.gate', prefix: 'U', name: 'Logic Gate', tag: 'Cycle Type', params: { gate_type: 0.0, vdd: 5.0, v_th: 2.5 }, svg: '<svg viewBox="-40 -26 80 52"><line x1="-36" y1="-12" x2="-20" y2="-12" stroke="#e2e8f0" stroke-width="1.8"/><line x1="-36" y1="12" x2="-20" y2="12" stroke="#e2e8f0" stroke-width="1.8"/><line x1="20" y1="0" x2="36" y2="0" stroke="#e2e8f0" stroke-width="1.8"/><rect x="-20" y="-18" width="40" height="36" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><text x="0" y="4" text-anchor="middle" fill="#7dd3fc" font-size="10" font-family="monospace" font-weight="bold">AND</text></svg>' }
+      { kind: 'spice.gate', prefix: 'U', name: 'Logic Gate', tag: 'Cycle Type', params: { gate_type: 0.0, vdd: 5.0, v_th: 2.5 }, svg: '<svg viewBox="-40 -26 80 52"><line x1="-36" y1="-12" x2="-20" y2="-12" stroke="#e2e8f0" stroke-width="1.8"/><line x1="-36" y1="12" x2="-20" y2="12" stroke="#e2e8f0" stroke-width="1.8"/><line x1="20" y1="0" x2="36" y2="0" stroke="#e2e8f0" stroke-width="1.8"/><rect x="-20" y="-18" width="40" height="36" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><text x="0" y="4" text-anchor="middle" fill="#7dd3fc" font-size="10" font-family="monospace" font-weight="bold">AND</text></svg>' },
+      { kind: 'spice.tline', prefix: 'T', name: 'T-Line (50Ω)', tag: 'RF Coax', params: { z0_ohms: 50.0, td_s: 250e-12 }, svg: '<svg viewBox="-45 -24 90 48"><line x1="-40" y1="-14" x2="-22" y2="-14" stroke="#e2e8f0" stroke-width="2"/><line x1="-40" y1="14" x2="-22" y2="14" stroke="#e2e8f0" stroke-width="2"/><line x1="22" y1="-14" x2="40" y2="-14" stroke="#e2e8f0" stroke-width="2"/><line x1="22" y1="14" x2="40" y2="14" stroke="#e2e8f0" stroke-width="2"/><rect x="-22" y="-14" width="44" height="28" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><ellipse cx="-22" cy="0" rx="4" ry="14" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6"/><text x="2" y="3" text-anchor="middle" fill="#7dd3fc" font-size="8" font-family="monospace" font-weight="bold">TL</text></svg>' },
+      { kind: 'spice.rf_port', prefix: 'P', name: 'RF Port 50Ω', tag: '.SP Port', params: { port_num: 1.0, z0_ohms: 50.0, dc_volts: 0.0, ac_mag: 0.0 }, svg: '<svg viewBox="-40 -22 80 44"><line x1="-34" y1="0" x2="-16" y2="0" stroke="#e2e8f0" stroke-width="2"/><line x1="16" y1="0" x2="34" y2="0" stroke="#e2e8f0" stroke-width="2"/><polygon points="-16,0 0,-16 16,0 0,16" fill="#0f172a" stroke="#f59e0b" stroke-width="2"/><text x="0" y="3" text-anchor="middle" fill="#fbbf24" font-size="8" font-family="monospace" font-weight="bold">P1</text></svg>' }
     ];
 
     const SCHEM_PRESETS = {
@@ -1752,6 +1791,60 @@ n_emission=1.85</textarea>
             { netName: 'gate', connectedPins: [{ instanceId: 'Vgs', pinName: 'p' }, { instanceId: 'M1', pinName: 'g' }], isGlobalGround: false },
             { netName: 'drain', connectedPins: [{ instanceId: 'Vds', pinName: 'p' }, { instanceId: 'M1', pinName: 'd' }], isGlobalGround: false },
             { netName: 'GND', connectedPins: [{ instanceId: 'Vgs', pinName: 'n' }, { instanceId: 'Vds', pinName: 'n' }, { instanceId: 'M1', pinName: 's' }, { instanceId: 'M1', pinName: 'b' }], isGlobalGround: true }
+          ]
+        }
+      },
+      rf_pi_matching_50ohm: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'rf_pi_matching_50ohm',
+        rootSheet: {
+          sheetId: 'root', title: '50Ω Pi Matching / Low-Pass Network (100 MHz)', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'P1', deviceKindId: 'spice.rf_port', x: 80, y: 140, rotationDegrees: 0, parameters: { port_num: 1.0, z0_ohms: 50.0, dc_volts: 0.0, ac_mag: 1.0 } },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 180, y: 200, rotationDegrees: 90, parameters: { farads: 31.831e-12 } },
+            { instanceId: 'L1', deviceKindId: 'spice.inductor', x: 280, y: 140, rotationDegrees: 0, parameters: { henries: 159.155e-9 } },
+            { instanceId: 'C2', deviceKindId: 'spice.capacitor', x: 380, y: 200, rotationDegrees: 90, parameters: { farads: 31.831e-12 } },
+            { instanceId: 'P2', deviceKindId: 'spice.rf_port', x: 480, y: 140, rotationDegrees: 180, parameters: { port_num: 2.0, z0_ohms: 50.0, dc_volts: 0.0, ac_mag: 0.0 } }
+          ],
+          nets: [
+            { netName: 'in', connectedPins: [{ instanceId: 'P1', pinName: 'p' }, { instanceId: 'C1', pinName: 'p' }, { instanceId: 'L1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'L1', pinName: 'n' }, { instanceId: 'C2', pinName: 'p' }, { instanceId: 'P2', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'P1', pinName: 'n' }, { instanceId: 'C1', pinName: 'n' }, { instanceId: 'C2', pinName: 'n' }, { instanceId: 'P2', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      rf_tline_stub_filter: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'rf_tline_stub_filter',
+        rootSheet: {
+          sheetId: 'root', title: 'Quarter-Wave Open T-Line Stub Notch (1 GHz)', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'P1', deviceKindId: 'spice.rf_port', x: 80, y: 120, rotationDegrees: 0, parameters: { port_num: 1.0, z0_ohms: 50.0, dc_volts: 0.0, ac_mag: 1.0 } },
+            { instanceId: 'Rthru', deviceKindId: 'spice.resistor', x: 200, y: 120, rotationDegrees: 0, parameters: { ohms: 0.1 } },
+            { instanceId: 'T1', deviceKindId: 'spice.tline', x: 300, y: 220, rotationDegrees: 90, parameters: { z0_ohms: 50.0, td_s: 250e-12 } },
+            { instanceId: 'Ropen', deviceKindId: 'spice.resistor', x: 400, y: 260, rotationDegrees: 90, parameters: { ohms: 1e9 } },
+            { instanceId: 'P2', deviceKindId: 'spice.rf_port', x: 440, y: 120, rotationDegrees: 180, parameters: { port_num: 2.0, z0_ohms: 50.0, dc_volts: 0.0, ac_mag: 0.0 } }
+          ],
+          nets: [
+            { netName: 'in', connectedPins: [{ instanceId: 'P1', pinName: 'p' }, { instanceId: 'Rthru', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'Rthru', pinName: 'n' }, { instanceId: 'T1', pinName: 'p1' }, { instanceId: 'P2', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'stub_open', connectedPins: [{ instanceId: 'T1', pinName: 'p2' }, { instanceId: 'Ropen', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'P1', pinName: 'n' }, { instanceId: 'T1', pinName: 'n1' }, { instanceId: 'T1', pinName: 'n2' }, { instanceId: 'Ropen', pinName: 'n' }, { instanceId: 'P2', pinName: 'n' }], isGlobalGround: true }
+          ]
+        }
+      },
+      rf_diode_mixer_hb: {
+        schemaVersion: '2.1', formatId: 'spice.schematic.v2', name: 'rf_diode_mixer_hb',
+        rootSheet: {
+          sheetId: 'root', title: 'Pumped Diode RF Mixer (.HB Spectrum)', gridPitch: 20, gridStyle: 'lines',
+          components: [
+            { instanceId: 'Vlo', deviceKindId: 'spice.vsrc', x: 100, y: 160, rotationDegrees: 90, parameters: { dc_volts: 0.4, ac_mag: 1.0, sin_offset: 0.4, sin_amp: 0.8, sin_freq_hz: 1e6 } },
+            { instanceId: 'R1', deviceKindId: 'spice.resistor', x: 220, y: 100, rotationDegrees: 0, parameters: { ohms: 500.0 } },
+            { instanceId: 'C1', deviceKindId: 'spice.capacitor', x: 340, y: 160, rotationDegrees: 90, parameters: { farads: 200e-12 } },
+            { instanceId: 'D1', deviceKindId: 'spice.diode', x: 440, y: 160, rotationDegrees: 90, parameters: { is_amps: 1e-14, n_emission: 1.0, cjo_farads: 5e-12 } }
+          ],
+          nets: [
+            { netName: 'in', connectedPins: [{ instanceId: 'Vlo', pinName: 'p' }, { instanceId: 'R1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'out', connectedPins: [{ instanceId: 'R1', pinName: 'n' }, { instanceId: 'C1', pinName: 'p' }, { instanceId: 'D1', pinName: 'p' }], isGlobalGround: false },
+            { netName: 'GND', connectedPins: [{ instanceId: 'Vlo', pinName: 'n' }, { instanceId: 'C1', pinName: 'n' }, { instanceId: 'D1', pinName: 'n' }], isGlobalGround: true }
           ]
         }
       }
@@ -9374,6 +9467,213 @@ print($"Corners: {v_outs[0]}, {v_outs[1]}, {v_outs[2]}, {v_outs[3]} V")`
               `<text x="220" y="18" fill="#fbbf24" font-size="11">MCU PWM Duty=${d.final_duty_pct.toFixed(1)}%</text></svg>`;
           }
         });
+      }
+    });
+
+    // ---- WAVE 12: RF VNA / SMITH CHART & HARMONIC BALANCE STUDIO ----
+    let lastVnaData = null;
+
+    function drawSmithChartSvg(s11) {
+      const sz = 240, cx = 120, cy = 120, R = 98;
+      let svg = `<svg viewBox="0 0 ${sz} ${sz}" width="240" height="240">`;
+      svg += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#0f172a" stroke="#475569" stroke-width="1.4" />`;
+      svg += `<line x1="${cx - R}" y1="${cy}" x2="${cx + R}" y2="${cy}" stroke="#334155" stroke-width="1" />`;
+      // Constant resistance circles: r = 0.2, 0.5, 1, 2, 5
+      [0.2, 0.5, 1.0, 2.0, 5.0].forEach(rv => {
+        const cr = R / (1 + rv);
+        const ccx = cx + R - cr;
+        svg += `<circle cx="${ccx.toFixed(1)}" cy="${cy}" r="${cr.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="1" />`;
+      });
+      // Constant reactance arcs clipped to unit circle
+      svg += `<defs><clipPath id="smith-clip"><circle cx="${cx}" cy="${cy}" r="${R}" /></clipPath></defs>`;
+      svg += `<g clip-path="url(#smith-clip)">`;
+      [0.5, 1.0, 2.0].forEach(xv => {
+        const xr = R / xv;
+        svg += `<circle cx="${cx + R}" cy="${(cy - xr).toFixed(1)}" r="${xr.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="1" />`;
+        svg += `<circle cx="${cx + R}" cy="${(cy + xr).toFixed(1)}" r="${xr.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="1" />`;
+      });
+      if (Array.isArray(s11) && s11.length > 0) {
+        const pts = s11.map(p => `${(cx + p.re * R).toFixed(1)},${(cy - p.im * R).toFixed(1)}`).join(' ');
+        svg += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${pts}" />`;
+        const p0 = s11[0], pn = s11[s11.length - 1];
+        svg += `<circle cx="${(cx + p0.re * R).toFixed(1)}" cy="${(cy - p0.im * R).toFixed(1)}" r="3.5" fill="#22c55e" />`;
+        svg += `<circle cx="${(cx + pn.re * R).toFixed(1)}" cy="${(cy - pn.im * R).toFixed(1)}" r="3.5" fill="#f43f5e" />`;
+      }
+      svg += `</g>`;
+      svg += `<text x="${cx}" y="14" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="9">Smith S11 (G=start, R=stop)</text>`;
+      svg += `</svg>`;
+      return svg;
+    }
+
+    function drawVnaBodeSvg(freqs, s11, s21) {
+      const W = 520, H = 220, padL = 44, padR = 16, padT = 24, padB = 28;
+      if (!Array.isArray(freqs) || freqs.length < 2) return '<div style="color:#64748b">No sweep data</div>';
+      const lf0 = Math.log10(Math.max(1e-3, freqs[0]));
+      const lf1 = Math.log10(Math.max(1e-3, freqs[freqs.length - 1]));
+      const dbMin = -60, dbMax = 5;
+      const mapX = f => padL + ((Math.log10(Math.max(1e-3, f)) - lf0) / Math.max(1e-9, lf1 - lf0)) * (W - padL - padR);
+      const mapY = db => padT + ((dbMax - Math.max(dbMin, Math.min(dbMax, db))) / (dbMax - dbMin)) * (H - padT - padB);
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="220">`;
+      [-60, -40, -20, -10, -3, 0].forEach(db => {
+        const y = mapY(db).toFixed(1);
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${db === 0 ? '#475569' : '#1e293b'}" stroke-width="1" />`;
+        svg += `<text x="${padL - 4}" y="${(Number(y) + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="9">${db}</text>`;
+      });
+      if (Array.isArray(s11)) {
+        const pts11 = freqs.map((f, i) => `${mapX(f).toFixed(1)},${mapY(s11[i].db).toFixed(1)}`).join(' ');
+        svg += `<polyline fill="none" stroke="#f59e0b" stroke-width="1.8" points="${pts11}" />`;
+      }
+      if (Array.isArray(s21)) {
+        const pts21 = freqs.map((f, i) => `${mapX(f).toFixed(1)},${mapY(s21[i].db).toFixed(1)}`).join(' ');
+        svg += `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${pts21}" />`;
+      }
+      svg += `<text x="${padL + 6}" y="14" fill="#38bdf8" font-family="monospace" font-size="10">S21 (dB)</text>`;
+      svg += `<text x="${padL + 72}" y="14" fill="#f59e0b" font-family="monospace" font-size="10">S11 (dB)</text>`;
+      svg += `<text x="${padL}" y="${H - 8}" fill="#64748b" font-family="monospace" font-size="9">${freqs[0].toExponential(1)} Hz</text>`;
+      svg += `<text x="${W - padR}" y="${H - 8}" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">${freqs[freqs.length - 1].toExponential(1)} Hz</text>`;
+      svg += `</svg>`;
+      return svg;
+    }
+
+    async function runRfVna() {
+      const kpi = document.getElementById('vna-kpi-bar');
+      const smith = document.getElementById('vna-smith-host');
+      const bode = document.getElementById('vna-bode-host');
+      const s2pBtn = document.getElementById('btn-vna-s2p');
+      if (kpi) kpi.textContent = 'Running .SP sweep...';
+      try {
+        const resp = await fetch('/api/schematic/rf-vna', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            document: currentSchem,
+            fStartHz: Number(document.getElementById('vna-fstart')?.value || 1e6),
+            fStopHz: Number(document.getElementById('vna-fstop')?.value || 2e9),
+            numPoints: Number(document.getElementById('vna-pts')?.value || 101),
+            logSweep: true,
+            z0Ohms: Number(document.getElementById('vna-z0')?.value || 50)
+          })
+        });
+        const d = await resp.json();
+        if (!resp.ok || !d.ok) {
+          if (kpi) kpi.textContent = 'ERR: ' + (d.error || resp.status);
+          return;
+        }
+        lastVnaData = d;
+        if (s2pBtn) s2pBtn.disabled = !d.touchstone;
+        if (smith) smith.innerHTML = drawSmithChartSvg(d.s11);
+        if (bode) bode.innerHTML = drawVnaBodeSvg(d.frequencies_hz, d.s11, d.s21);
+        const minVswr = Array.isArray(d.vswr) && d.vswr.length ? Math.min(...d.vswr).toFixed(2) : 'n/a';
+        const minS21 = Array.isArray(d.s21) && d.s21.length ? Math.min(...d.s21.map(p => p.db)).toFixed(1) : 'n/a';
+        if (kpi) kpi.textContent = `${d.port_count}-port Z0=${d.z0_ohms}Ω · min VSWR=${minVswr} · min S21=${minS21} dB`;
+      } catch (err) {
+        if (kpi) kpi.textContent = 'ERR: ' + err.message;
+      }
+    }
+
+    function drawHbSpectrumSvg(spectrum) {
+      const W = 440, H = 180, padL = 42, padR = 12, padT = 22, padB = 26;
+      if (!Array.isArray(spectrum) || spectrum.length === 0) return '<div style="color:#64748b">No spectrum</div>';
+      const minDb = -100, maxDb = 10;
+      const bw = (W - padL - padR) / spectrum.length;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="180">`;
+      [-100, -80, -60, -40, -20, 0].forEach(db => {
+        const y = padT + ((maxDb - db) / (maxDb - minDb)) * (H - padT - padB);
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-width="1" />`;
+        svg += `<text x="${padL - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="9">${db}</text>`;
+      });
+      spectrum.forEach((bin, i) => {
+        const db = Math.max(minDb, Math.min(maxDb, bin.dbv));
+        const y = padT + ((maxDb - db) / (maxDb - minDb)) * (H - padT - padB);
+        const h = (H - padB) - y;
+        const x = padL + i * bw + 4;
+        const col = bin.harmonic === 1 ? '#38bdf8' : (bin.harmonic === 0 ? '#94a3b8' : '#f59e0b');
+        svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(4, bw - 8).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" fill="${col}" rx="2" />`;
+        svg += `<text x="${(x + Math.max(4, bw - 8) / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="9">H${bin.harmonic}</text>`;
+      });
+      svg += `<text x="${padL + 4}" y="13" fill="#fcd34d" font-family="monospace" font-size="10">Harmonic Spectrum (dBV)</text>`;
+      svg += `</svg>`;
+      return svg;
+    }
+
+    function drawHbWaveformSvg(ts, vs) {
+      const W = 440, H = 180, padL = 42, padR = 12, padT = 22, padB = 26;
+      if (!Array.isArray(ts) || !Array.isArray(vs) || vs.length < 2) return '<div style="color:#64748b">No waveform</div>';
+      const t0 = ts[0], t1 = ts[ts.length - 1] || 1;
+      const vMin = Math.min(...vs), vMax = Math.max(...vs);
+      const span = Math.max(1e-6, vMax - vMin);
+      const pts = ts.map((t, i) => {
+        const x = padL + ((t - t0) / Math.max(1e-18, t1 - t0)) * (W - padL - padR);
+        const y = padT + ((vMax + 0.1 * span - vs[i]) / (1.2 * span)) * (H - padT - padB);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="180">`;
+      svg += `<polyline fill="none" stroke="#4ade80" stroke-width="2" points="${pts}" />`;
+      svg += `<text x="${padL + 4}" y="13" fill="#4ade80" font-family="monospace" font-size="10">Steady-State Waveform (${vMin.toFixed(3)}V..${vMax.toFixed(3)}V)</text>`;
+      svg += `</svg>`;
+      return svg;
+    }
+
+    async function runHbStudio() {
+      const kpi = document.getElementById('hb-kpi-bar');
+      const specHost = document.getElementById('hb-spectrum-host');
+      const waveHost = document.getElementById('hb-wave-host');
+      if (kpi) kpi.textContent = 'Solving .HB...';
+      try {
+        const resp = await fetch('/api/schematic/harmonic-balance', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            document: currentSchem,
+            fundamentalHz: Number(document.getElementById('hb-f0')?.value || 1e6),
+            harmonics: Number(document.getElementById('hb-harms')?.value || 7),
+            outSignal: (document.getElementById('hb-sig')?.value || 'v(out)').trim()
+          })
+        });
+        const d = await resp.json();
+        if (!resp.ok || !d.ok) {
+          if (kpi) kpi.textContent = 'ERR: ' + (d.error || resp.status);
+          return;
+        }
+        if (specHost) specHost.innerHTML = drawHbSpectrumSvg(d.spectrum);
+        if (waveHost) waveHost.innerHTML = drawHbWaveformSvg(d.waveform_t_s, d.waveform_v);
+        if (kpi) kpi.textContent = `${d.signal} · iters=${d.iterations} · THD=${Number(d.thd_percent).toFixed(2)}%`;
+      } catch (err) {
+        if (kpi) kpi.textContent = 'ERR: ' + err.message;
+      }
+    }
+
+    document.getElementById('btn-rf-vna')?.addEventListener('click', () => {
+      const bar = document.getElementById('rf-vna-bar');
+      if (!bar) return;
+      const open = bar.style.display === 'none' || !bar.style.display;
+      bar.style.display = open ? 'flex' : 'none';
+      if (open) runRfVna();
+    });
+    document.getElementById('btn-vna-close')?.addEventListener('click', () => {
+      const bar = document.getElementById('rf-vna-bar'); if (bar) bar.style.display = 'none';
+    });
+    document.getElementById('btn-vna-run')?.addEventListener('click', runRfVna);
+    document.getElementById('btn-vna-s2p')?.addEventListener('click', () => {
+      if (lastVnaData?.touchstone) downloadText(`${currentSchem?.name || 'dut'}.s2p`, lastVnaData.touchstone);
+    });
+    document.getElementById('btn-hb-studio')?.addEventListener('click', () => {
+      const bar = document.getElementById('hb-studio-bar');
+      if (!bar) return;
+      const open = bar.style.display === 'none' || !bar.style.display;
+      bar.style.display = open ? 'flex' : 'none';
+      if (open) runHbStudio();
+    });
+    document.getElementById('btn-hb-close')?.addEventListener('click', () => {
+      const bar = document.getElementById('hb-studio-bar'); if (bar) bar.style.display = 'none';
+    });
+    document.getElementById('btn-hb-run')?.addEventListener('click', runHbStudio);
+    document.getElementById('schem-preset')?.addEventListener('change', e => {
+      const v = e.target.value;
+      if (v === 'rf_pi_matching_50ohm' || v === 'rf_tline_stub_filter') {
+        const bar = document.getElementById('rf-vna-bar'); if (bar) bar.style.display = 'flex';
+        setTimeout(runRfVna, 50);
+      } else if (v === 'rf_diode_mixer_hb') {
+        const bar = document.getElementById('hb-studio-bar'); if (bar) bar.style.display = 'flex';
+        setTimeout(runHbStudio, 50);
       }
     });
 

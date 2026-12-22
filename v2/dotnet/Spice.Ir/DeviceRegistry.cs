@@ -236,6 +236,29 @@ public sealed class DeviceRegistry
             [new ParameterDescriptor("gain", "V/V", Required: true)],
             "sym.vcvs"),
         new DeviceDescriptor(
+            "spice.tline", "Lossless Transmission Line",
+            [
+                new PinDescriptor("p1", "port1_pos"), new PinDescriptor("n1", "port1_neg"),
+                new PinDescriptor("p2", "port2_pos"), new PinDescriptor("n2", "port2_neg")
+            ],
+            [
+                new ParameterDescriptor("z0_ohms", "Ohm", DefaultValue: 50.0),
+                new ParameterDescriptor("td_s", "s", DefaultValue: 250e-12)
+            ],
+            "sym.tline"),
+        new DeviceDescriptor(
+            "spice.rf_port", "RF 50Ω Port",
+            [
+                new PinDescriptor("p", "positive"), new PinDescriptor("n", "negative")
+            ],
+            [
+                new ParameterDescriptor("port_num", "", DefaultValue: 1.0),
+                new ParameterDescriptor("z0_ohms", "Ohm", DefaultValue: 50.0),
+                new ParameterDescriptor("dc_volts", "V", DefaultValue: 0.0),
+                new ParameterDescriptor("ac_mag", "V", DefaultValue: 0.0)
+            ],
+            "sym.rf_port"),
+        new DeviceDescriptor(
             "spice.diode", "SPICE Diode",
             [new PinDescriptor("p", "anode"), new PinDescriptor("n", "cathode")],
             [

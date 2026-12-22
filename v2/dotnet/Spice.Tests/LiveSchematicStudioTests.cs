@@ -1241,4 +1241,325 @@ public sealed class LiveSchematicStudioTests
             Assert.Contains(token, html, StringComparison.Ordinal);
         }
     }
+
+    private static SchematicDocument BuildPiMatchingDoc() => new(
+        SchemaVersion: "2.1",
+        Name: "rf_pi_matching_50ohm",
+        RootSheet: new SchematicSheet(
+            "root", "50Ω Pi Matching / Low-Pass Network",
+            [
+                new PlacedComponent("P1", "spice.rf_port", 80, 140, 0, new Dictionary<string, double> { ["port_num"] = 1.0, ["z0_ohms"] = 50.0, ["dc_volts"] = 0.0, ["ac_mag"] = 1.0 }),
+                new PlacedComponent("C1", "spice.capacitor", 180, 200, 90, new Dictionary<string, double> { ["farads"] = 31.831e-12 }),
+                new PlacedComponent("L1", "spice.inductor", 280, 140, 0, new Dictionary<string, double> { ["henries"] = 159.155e-9 }),
+                new PlacedComponent("C2", "spice.capacitor", 380, 200, 90, new Dictionary<string, double> { ["farads"] = 31.831e-12 }),
+                new PlacedComponent("P2", "spice.rf_port", 480, 140, 180, new Dictionary<string, double> { ["port_num"] = 2.0, ["z0_ohms"] = 50.0, ["dc_volts"] = 0.0, ["ac_mag"] = 0.0 })
+            ],
+            [
+                new WireNet("in", [new PinRef("P1", "p"), new PinRef("C1", "p"), new PinRef("L1", "p")], false),
+                new WireNet("out", [new PinRef("L1", "n"), new PinRef("C2", "p"), new PinRef("P2", "p")], false),
+                new WireNet("GND", [new PinRef("P1", "n"), new PinRef("C1", "n"), new PinRef("C2", "n"), new PinRef("P2", "n")], true)
+            ]));
+
+    private static SchematicDocument BuildStubNotchDoc() => new(
+        SchemaVersion: "2.1",
+        Name: "rf_tline_stub_filter",
+        RootSheet: new SchematicSheet(
+            "root", "Quarter-Wave Open T-Line Stub Notch",
+            [
+                new PlacedComponent("P1", "spice.rf_port", 80, 120, 0, new Dictionary<string, double> { ["port_num"] = 1.0, ["z0_ohms"] = 50.0, ["dc_volts"] = 0.0, ["ac_mag"] = 1.0 }),
+                new PlacedComponent("Rthru", "spice.resistor", 200, 120, 0, new Dictionary<string, double> { ["ohms"] = 0.1 }),
+                new PlacedComponent("T1", "spice.tline", 300, 220, 90, new Dictionary<string, double> { ["z0_ohms"] = 50.0, ["td_s"] = 250e-12 }),
+                new PlacedComponent("Ropen", "spice.resistor", 400, 260, 90, new Dictionary<string, double> { ["ohms"] = 1e9 }),
+                new PlacedComponent("P2", "spice.rf_port", 440, 120, 180, new Dictionary<string, double> { ["port_num"] = 2.0, ["z0_ohms"] = 50.0, ["dc_volts"] = 0.0, ["ac_mag"] = 0.0 })
+            ],
+            [
+                new WireNet("in", [new PinRef("P1", "p"), new PinRef("Rthru", "p")], false),
+                new WireNet("out", [new PinRef("Rthru", "n"), new PinRef("T1", "p1"), new PinRef("P2", "p")], false),
+                new WireNet("stub_open", [new PinRef("T1", "p2"), new PinRef("Ropen", "p")], false),
+                new WireNet("GND", [new PinRef("P1", "n"), new PinRef("T1", "n1"), new PinRef("T1", "n2"), new PinRef("Ropen", "n"), new PinRef("P2", "n")], true)
+            ]));
+
+    private static SchematicDocument BuildDiodeMixerHbDoc() => new(
+        SchemaVersion: "2.1",
+        Name: "rf_diode_mixer_hb",
+        RootSheet: new SchematicSheet(
+            "root", "Pumped Diode RF Mixer",
+            [
+                new PlacedComponent("Vlo", "spice.vsrc", 100, 160, 90, new Dictionary<string, double> { ["dc_volts"] = 0.4, ["ac_mag"] = 1.0, ["sin_offset"] = 0.4, ["sin_amp"] = 0.8, ["sin_freq_hz"] = 1e6 }),
+                new PlacedComponent("R1", "spice.resistor", 220, 100, 0, new Dictionary<string, double> { ["ohms"] = 500.0 }),
+                new PlacedComponent("C1", "spice.capacitor", 340, 160, 90, new Dictionary<string, double> { ["farads"] = 200e-12 }),
+                new PlacedComponent("D1", "spice.diode", 440, 160, 90, new Dictionary<string, double> { ["is_amps"] = 1e-14, ["n_emission"] = 1.0, ["cjo_farads"] = 5e-12 })
+            ],
+            [
+                new WireNet("in", [new PinRef("Vlo", "p"), new PinRef("R1", "p")], false),
+                new WireNet("out", [new PinRef("R1", "n"), new PinRef("C1", "p"), new PinRef("D1", "p")], false),
+                new WireNet("GND", [new PinRef("Vlo", "n"), new PinRef("C1", "n"), new PinRef("D1", "n")], true)
+            ]));
+
+    [Fact]
+    public void Wave12_01_TlineAndRfPort_RegistryCompileSvgAndSpiceEmission()
+    {
+        var reg = DeviceRegistry.Default;
+        Assert.True(reg.TryGet("spice.tline", out _));
+        Assert.True(reg.TryGet("spice.rf_port", out _));
+
+        var stub = BuildStubNotchDoc();
+        var compiled = SchematicCompiler.CompileToIr(stub, reg);
+        Assert.True(compiled.Succeeded);
+        Assert.NotNull(compiled.Circuit);
+
+        string svg = SchematicCompiler.ExportSvg(stub);
+        Assert.Contains("TLINE", svg, StringComparison.Ordinal);
+        Assert.Contains("P1", svg, StringComparison.Ordinal);
+        Assert.Contains("P2", svg, StringComparison.Ordinal);
+
+        string spice = SchematicCompiler.ExportSpiceNetlist(stub, AnalysisKind.OperatingPoint, registry: reg);
+        Assert.Contains("T1 out 0 stub_open 0 Z0=50 TD=2.5", spice, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("E-10", spice, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("RP1_term", spice, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("VP1_rfsrc", spice, StringComparison.OrdinalIgnoreCase);
+
+        string spectre = SchematicExporter.ExportNetlist(
+            stub,
+            new SchematicExportOptions(Dialect: NetlistDialect.Spectre, Analysis: AnalysisKind.OperatingPoint),
+            registry: reg);
+        Assert.Contains("tline z0=50", spectre, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("port num=1 r=50", spectre, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Wave12_02_NativeRunSpJson_PiNetwork_SatisfiesPassivityReciprocityAndTouchstone()
+    {
+        using var backend = new NativeCppBackend();
+        const string deck = """
+            pi_match_50
+            C1 in 0 31.831p
+            L1 in out 159.155n
+            C2 out 0 31.831p
+            .END
+            """;
+        string json = backend.RunSpJson(deck, "in:0:50,out:0:50", 1e6, 5e8, numPoints: 41, logSweep: true, z0Ohms: 50.0);
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        Assert.Equal(2, root.GetProperty("port_count").GetInt32());
+        Assert.Equal(50.0, root.GetProperty("z0_ohms").GetDouble(), 6);
+        Assert.Contains("# Hz S RI R 50", root.GetProperty("touchstone").GetString(), StringComparison.OrdinalIgnoreCase);
+
+        var s11 = root.GetProperty("s11");
+        var s21 = root.GetProperty("s21");
+        var s12 = root.GetProperty("s12");
+        Assert.Equal(41, s11.GetArrayLength());
+        for (int i = 0; i < s11.GetArrayLength(); i++)
+        {
+            double m11 = s11[i].GetProperty("mag").GetDouble();
+            double m21 = s21[i].GetProperty("mag").GetDouble();
+            Assert.True(m11 * m11 + m21 * m21 <= 1.0 + 1e-6);
+            double dRe = s12[i].GetProperty("re").GetDouble() - s21[i].GetProperty("re").GetDouble();
+            double dIm = s12[i].GetProperty("im").GetDouble() - s21[i].GetProperty("im").GetDouble();
+            Assert.True(Math.Sqrt(dRe * dRe + dIm * dIm) < 1e-6);
+        }
+        Assert.True(s21[0].GetProperty("mag").GetDouble() > 0.99);
+    }
+
+    [Fact]
+    public void Wave12_03_NativeRunSpJson_QuarterWaveOpenStub_ShowsDeep1GHzNotch()
+    {
+        using var backend = new NativeCppBackend();
+        const string deck = """
+            qwave_stub
+            Rthru in out 0.1
+            T1 out 0 stub_open 0 Z0=50 TD=250p
+            Ropen stub_open 0 1e9
+            .END
+            """;
+        string json = backend.RunSpJson(deck, "in:0:50,out:0:50", 1e7, 1e9, numPoints: 100, logSweep: false, z0Ohms: 50.0);
+        using var doc = JsonDocument.Parse(json);
+        var s21 = doc.RootElement.GetProperty("s21");
+        double passDb = s21[0].GetProperty("db").GetDouble();
+        double notchDb = s21[s21.GetArrayLength() - 1].GetProperty("db").GetDouble();
+        Assert.True(passDb > -0.5, $"Expected passband > -0.5 dB, got {passDb}");
+        Assert.True(notchDb < -20.0, $"Expected 1 GHz notch < -20 dB, got {notchDb}");
+    }
+
+    [Fact]
+    public void Wave12_04_NativeRunHbJson_PumpedDiodeMixer_ConvergesWithHarmonicsAndThd()
+    {
+        using var backend = new NativeCppBackend();
+        const string deck = """
+            diode_mixer_hb
+            .MODEL D1 D(IS=1e-14 N=1 CJO=5p)
+            Vlo in 0 DC 0.4 SIN(0.4 0.8 1Meg)
+            R1 in out 500
+            C1 out 0 200p
+            D1 out 0 D1
+            .END
+            """;
+        string json = backend.RunHbJson(deck, 1e6, harmonics: 7, outSignal: "v(out)");
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        Assert.True(root.GetProperty("converged").GetBoolean());
+        Assert.True(root.GetProperty("thd_percent").GetDouble() > 0.1);
+        var spec = root.GetProperty("spectrum");
+        Assert.Equal(8, spec.GetArrayLength());
+        Assert.True(spec[2].GetProperty("mag").GetDouble() > 1e-4);
+        Assert.True(spec[3].GetProperty("mag").GetDouble() > 1e-4);
+        Assert.Equal(15, root.GetProperty("waveform_v").GetArrayLength());
+    }
+
+    [Fact]
+    public void Wave12_05_NativeVerifyModelPackJson_AcceptsValidAndRejectsTampered()
+    {
+        using var backend = new NativeCppBackend();
+        string tmpDir = Path.Combine(Path.GetTempPath(), $"spice_w12_pack_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(tmpDir, "models"));
+        try
+        {
+            const string pubHex = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+            const string manifest = "{\"pack_id\":\"rf-pack\",\"version\":\"1.0.0\",\"signer_key_id\":\"k1\",\"files\":[{\"path\":\"models/rf.va\",\"sha256\":\"0153928ca1e66ae221d74072901df05f38fb0e1a0c497b455e6b52c5c4e072eb\"}]}";
+            const string sigHex = "a79726487413062c40562bac8a02cdb9155e397a4af9e8ce12264f87406a2d8f2c7536a2a854e3b910c4fd1db47118d30a423fbe6e75b7b9246b1c4a9a357f08";
+            File.WriteAllText(Path.Combine(tmpDir, "models", "rf.va"), "module rf_test(p,n); endmodule\n");
+            File.WriteAllText(Path.Combine(tmpDir, "manifest.json"), manifest);
+            File.WriteAllText(Path.Combine(tmpDir, "manifest.sig"), sigHex);
+
+            var (okValid, okJson) = backend.VerifyModelPackJson(tmpDir, pubHex);
+            Assert.True(okValid, okJson);
+            using (var j = JsonDocument.Parse(okJson))
+            {
+                Assert.True(j.RootElement.GetProperty("valid").GetBoolean());
+                Assert.Equal("rf-pack", j.RootElement.GetProperty("pack_id").GetString());
+            }
+
+            File.AppendAllText(Path.Combine(tmpDir, "models", "rf.va"), "// tampered\n");
+            var (badValid, badJson) = backend.VerifyModelPackJson(tmpDir, pubHex);
+            Assert.False(badValid);
+            using (var j = JsonDocument.Parse(badJson))
+            {
+                Assert.False(j.RootElement.GetProperty("valid").GetBoolean());
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tmpDir)) Directory.Delete(tmpDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Wave12_06_HttpRfVna_PiMatching_NoDoubleTerminationLoss()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(30) };
+
+        var resp = await http.PostAsJsonAsync("/api/schematic/rf-vna", new
+        {
+            document = BuildPiMatchingDoc(),
+            fStartHz = 1e6,
+            fStopHz = 1e9,
+            numPoints = 51,
+            logSweep = true,
+            z0Ohms = 50.0
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        using var j = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var root = j.RootElement;
+        Assert.True(root.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, root.GetProperty("port_count").GetInt32());
+        double lowFreqS21 = root.GetProperty("s21")[0].GetProperty("mag").GetDouble();
+        Assert.True(lowFreqS21 > 0.98, $"Expected |S21(1 MHz)| > 0.98 (no double termination), got {lowFreqS21}");
+        Assert.True(root.GetProperty("vswr").GetArrayLength() == 51);
+        Assert.Contains("# Hz S RI R 50", root.GetProperty("touchstone").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Wave12_07_HttpRfVna_QuarterWaveStub_Shows1GHzNotch()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(30) };
+
+        var resp = await http.PostAsJsonAsync("/api/schematic/rf-vna", new
+        {
+            document = BuildStubNotchDoc(),
+            fStartHz = 1e7,
+            fStopHz = 1e9,
+            numPoints = 100,
+            logSweep = false,
+            z0Ohms = 50.0
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        using var j = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var s21 = j.RootElement.GetProperty("s21");
+        Assert.True(s21[0].GetProperty("db").GetDouble() > -0.5);
+        Assert.True(s21[s21.GetArrayLength() - 1].GetProperty("db").GetDouble() < -20.0);
+    }
+
+    [Fact]
+    public async Task Wave12_08_HttpHarmonicBalance_DiodeMixer_ReturnsSpectrumAndWaveform()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(30) };
+
+        var resp = await http.PostAsJsonAsync("/api/schematic/harmonic-balance", new
+        {
+            document = BuildDiodeMixerHbDoc(),
+            harmonics = 7,
+            outSignal = "v(out)"
+        }, JsonOpts);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        using var j = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var root = j.RootElement;
+        Assert.True(root.GetProperty("ok").GetBoolean());
+        Assert.True(root.GetProperty("converged").GetBoolean());
+        Assert.True(root.GetProperty("thd_percent").GetDouble() > 0.1);
+        Assert.Equal(8, root.GetProperty("spectrum").GetArrayLength());
+        Assert.True(root.GetProperty("waveform_v").GetArrayLength() >= 15);
+    }
+
+    [Fact]
+    public async Task Wave12_09_HttpRfVnaAndHb_MissingDocument_ReturnsBadRequest()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(15) };
+
+        var r1 = await http.PostAsJsonAsync("/api/schematic/rf-vna", new { }, JsonOpts);
+        Assert.Equal(HttpStatusCode.BadRequest, r1.StatusCode);
+
+        var r2 = await http.PostAsJsonAsync("/api/schematic/harmonic-balance", new { }, JsonOpts);
+        Assert.Equal(HttpStatusCode.BadRequest, r2.StatusCode);
+
+        var r3 = await http.PostAsJsonAsync("/api/model-pack/verify", new { }, JsonOpts);
+        Assert.Equal(HttpStatusCode.BadRequest, r3.StatusCode);
+    }
+
+    [Fact]
+    public async Task Wave12_10_WorkbenchUi_ContainsRfVnaSmithChartHbAndAllThreePresets()
+    {
+        await using var server = new WorkbenchServer(port: 0);
+        server.Start();
+        using var http = new HttpClient { BaseAddress = new Uri(server.BaseUrl), Timeout = TimeSpan.FromSeconds(15) };
+
+        string html = await http.GetStringAsync("/");
+        foreach (string token in new[]
+        {
+            "spice.tline",
+            "spice.rf_port",
+            "rf_pi_matching_50ohm",
+            "rf_tline_stub_filter",
+            "rf_diode_mixer_hb",
+            "btn-rf-vna",
+            "btn-hb-studio",
+            "rf-vna-bar",
+            "hb-studio-bar",
+            "drawSmithChartSvg",
+            "drawVnaBodeSvg",
+            "drawHbSpectrumSvg",
+            "/api/schematic/rf-vna",
+            "/api/schematic/harmonic-balance"
+        })
+        {
+            Assert.Contains(token, html, StringComparison.Ordinal);
+        }
+    }
 }

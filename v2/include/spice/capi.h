@@ -394,6 +394,27 @@ SPICE_CAPI_EXPORT spice_status_t spice_verify_model_pack_json(
     char* out_json_utf8,
     size_t out_json_capacity);
 
+SPICE_CAPI_EXPORT spice_status_t spice_run_sp_json(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    const char* port_nodes_csv_utf8,
+    double f_start_hz,
+    double f_stop_hz,
+    size_t num_points,
+    int log_sweep,
+    double z0_ohms,
+    char* out_json_utf8,
+    size_t out_json_capacity);
+
+SPICE_CAPI_EXPORT spice_status_t spice_run_hb_json(
+    const spice_engine_t* engine,
+    const spice_circuit_t* circuit,
+    double fundamental_hz,
+    size_t harmonics,
+    const char* out_signal_utf8,
+    char* out_json_utf8,
+    size_t out_json_capacity);
+
 #ifdef __cplusplus
 }
 #endif

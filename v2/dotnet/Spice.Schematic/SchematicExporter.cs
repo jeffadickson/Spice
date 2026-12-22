@@ -263,6 +263,12 @@ public static class SchematicExporter
                 case "spice.vccs":
                     sb.AppendLine($"{dev.Id} ({dev.PinConnections["p"]} {dev.PinConnections["n"]} {dev.PinConnections["cp"]} {dev.PinConnections["cn"]}) vccs gm={Fmt(dev.Parameters["siemens"])}");
                     break;
+                case "spice.tline":
+                    sb.AppendLine($"{dev.Id} ({dev.PinConnections["p1"]} {dev.PinConnections["n1"]} {dev.PinConnections["p2"]} {dev.PinConnections["n2"]}) tline z0={Fmt(dev.Parameters.GetValueOrDefault("z0_ohms", 50.0))} td={Fmt(dev.Parameters.GetValueOrDefault("td_s", 250e-12))}");
+                    break;
+                case "spice.rf_port":
+                    sb.AppendLine($"{dev.Id} ({dev.PinConnections["p"]} {dev.PinConnections["n"]}) port num={(int)Math.Round(dev.Parameters.GetValueOrDefault("port_num", 1.0))} r={Fmt(dev.Parameters.GetValueOrDefault("z0_ohms", 50.0))}");
+                    break;
             }
         }
 
@@ -661,6 +667,27 @@ public static class SchematicExporter
                     AttachPin(t[3], id, "cp");
                     AttachPin(t[4], id, "cn");
                     break;
+                case 'T' when t.Length >= 5:
+                {
+                    double z0 = 50.0;
+                    double td = 250e-12;
+                    for (int k = 5; k < t.Length; k++)
+                    {
+                        var kv = t[k].Split('=', 2);
+                        if (kv.Length == 2)
+                        {
+                            var key = kv[0].Trim().ToLowerInvariant();
+                            if (key == "z0") z0 = ParseSpiceNumber(kv[1], 50.0);
+                            else if (key == "td") td = ParseSpiceNumber(kv[1], 250e-12);
+                        }
+                    }
+                    components.Add(new PlacedComponent(id, "spice.tline", x, y, 0, new Dictionary<string, double> { ["z0_ohms"] = z0, ["td_s"] = td }));
+                    AttachPin(t[1], id, "p1");
+                    AttachPin(t[2], id, "n1");
+                    AttachPin(t[3], id, "p2");
+                    AttachPin(t[4], id, "n2");
+                    break;
+                }
                 case 'X' when t.Length >= 3:
                 {
                     var subModel = t[^1];
