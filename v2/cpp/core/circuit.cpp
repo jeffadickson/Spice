@@ -212,16 +212,16 @@ double evaluate_waveform(const Waveform& wf, double time_s) noexcept {
                         return w.points.back().value;
                     }
                 }
-                for (std::size_t i = 1; i < w.points.size(); ++i) {
-                    const auto& a = w.points[i - 1];
-                    const auto& b = w.points[i];
-                    if (t <= b.time_s) {
-                        const double dt = b.time_s - a.time_s;
-                        if (dt <= 0.0) return b.value;
-                        return a.value + (b.value - a.value) * ((t - a.time_s) / dt);
-                    }
-                }
-                return w.points.back().value;
+                if (w.points.size() == 1u) return w.points.front().value;
+                const auto it = std::lower_bound(
+                    w.points.begin() + 1, w.points.end(), t,
+                    [](const PwlPoint& pt, double tv) noexcept { return pt.time_s < tv; });
+                if (it == w.points.end()) return w.points.back().value;
+                const auto& a = *(it - 1);
+                const auto& b = *it;
+                const double dt = b.time_s - a.time_s;
+                if (dt <= 0.0) return b.value;
+                return a.value + (b.value - a.value) * ((t - a.time_s) / dt);
             },
             [time_s](const ExpWaveform& w) noexcept -> double {
                 if (time_s <= w.td1_s) return w.v1;

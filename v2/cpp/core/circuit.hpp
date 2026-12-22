@@ -708,6 +708,10 @@ enum class XspiceAnalogKind : std::uint8_t {
     DVcd,
     Table2d,
     Table3d,
+    DigitalGate,
+    DProcess,
+    AdcBridge,
+    DacBridge,
 };
 
 struct XspiceAnalogSpec {

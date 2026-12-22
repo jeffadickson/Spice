@@ -95,6 +95,7 @@ struct TransientOptions {
     double max_step_s{0.0}; /* 0 => default to step_s */
     double lte_reltol{1.0e-3};
     double lte_abstol{1.0e-6};
+    bool store_samples{true};
     AnalysisCommonOptions common{};
 };
 

@@ -139,6 +139,9 @@ private:
     std::vector<Instruction> code_;
     std::vector<core::UnknownId> referenced_unknowns_;
     std::vector<TableData> tables_;
+    bool affine_valid_{false};
+    double affine_bias_{0.0};
+    std::vector<double> affine_coeffs_; /* aligned 1:1 with referenced_unknowns_ when affine_valid_ */
 };
 
 }  // namespace spice::devices

@@ -737,6 +737,129 @@ Diagnostic CompiledExpr::compile(
     ExprParser parser(
         source, resolve_node, resolve_branch, expr.code_, expr.referenced_unknowns_, expr.tables_);
     if (auto d = parser.parse(); !d.ok()) return d;
+
+    /* Detect pure-affine form c0 + sum(a_k * x[u_k]) once at compile time for O(n_refs) evaluation. */
+    const std::size_t n_refs = expr.referenced_unknowns_.size();
+    struct AffineVal {
+        double bias{0.0};
+        std::vector<double> coeffs;
+        bool is_const{true};
+    };
+    std::vector<AffineVal> stk;
+    stk.reserve(16u);
+    bool affine_ok = !expr.code_.empty();
+    for (const auto& ins : expr.code_) {
+        switch (ins.op) {
+            case Op::PushConst: {
+                AffineVal v{};
+                v.bias = ins.imm;
+                v.coeffs.assign(n_refs, 0.0);
+                v.is_const = true;
+                stk.push_back(std::move(v));
+                break;
+            }
+            case Op::PushUnknown: {
+                if (ins.operand >= n_refs) {
+                    affine_ok = false;
+                    break;
+                }
+                AffineVal v{};
+                v.bias = 0.0;
+                v.coeffs.assign(n_refs, 0.0);
+                v.coeffs[ins.operand] = 1.0;
+                v.is_const = false;
+                stk.push_back(std::move(v));
+                break;
+            }
+            case Op::Neg: {
+                if (stk.empty()) {
+                    affine_ok = false;
+                    break;
+                }
+                auto& a = stk.back();
+                a.bias = -a.bias;
+                for (double& c : a.coeffs) c = -c;
+                break;
+            }
+            case Op::Add:
+            case Op::Sub: {
+                if (stk.size() < 2u) {
+                    affine_ok = false;
+                    break;
+                }
+                AffineVal b = std::move(stk.back());
+                stk.pop_back();
+                auto& a = stk.back();
+                if (ins.op == Op::Add) {
+                    a.bias += b.bias;
+                    for (std::size_t k = 0; k < n_refs; ++k) a.coeffs[k] += b.coeffs[k];
+                } else {
+                    a.bias -= b.bias;
+                    for (std::size_t k = 0; k < n_refs; ++k) a.coeffs[k] -= b.coeffs[k];
+                }
+                a.is_const = a.is_const && b.is_const;
+                break;
+            }
+            case Op::Mul: {
+                if (stk.size() < 2u) {
+                    affine_ok = false;
+                    break;
+                }
+                AffineVal b = std::move(stk.back());
+                stk.pop_back();
+                auto& a = stk.back();
+                if (a.is_const) {
+                    const double s = a.bias;
+                    a.bias = s * b.bias;
+                    for (std::size_t k = 0; k < n_refs; ++k) a.coeffs[k] = s * b.coeffs[k];
+                    a.is_const = b.is_const;
+                } else if (b.is_const) {
+                    const double s = b.bias;
+                    a.bias *= s;
+                    for (double& c : a.coeffs) c *= s;
+                } else {
+                    affine_ok = false;
+                }
+                break;
+            }
+            case Op::Div: {
+                if (stk.size() < 2u) {
+                    affine_ok = false;
+                    break;
+                }
+                AffineVal b = std::move(stk.back());
+                stk.pop_back();
+                auto& a = stk.back();
+                if (b.is_const && b.bias != 0.0) {
+                    const double inv = 1.0 / b.bias;
+                    a.bias *= inv;
+                    for (double& c : a.coeffs) c *= inv;
+                } else {
+                    affine_ok = false;
+                }
+                break;
+            }
+            default:
+                affine_ok = false;
+                break;
+        }
+        if (!affine_ok) break;
+    }
+    if (affine_ok && stk.size() == 1u && std::isfinite(stk[0].bias)) {
+        bool all_finite = true;
+        for (double c : stk[0].coeffs) {
+            if (!std::isfinite(c)) {
+                all_finite = false;
+                break;
+            }
+        }
+        if (all_finite) {
+            expr.affine_valid_ = true;
+            expr.affine_bias_ = stk[0].bias;
+            expr.affine_coeffs_ = std::move(stk[0].coeffs);
+        }
+    }
+
     out_expr = std::move(expr);
     return Diagnostic::success();
 }
@@ -747,154 +870,354 @@ Diagnostic CompiledExpr::evaluate(
     ExprEvalResult& out_result,
     double temperature_k) const {
     const std::size_t n_refs = referenced_unknowns_.size();
+    if (affine_valid_) {
+        double val = affine_bias_;
+        for (std::size_t k = 0; k < n_refs; ++k) {
+            const UnknownId u = referenced_unknowns_[k];
+            if (u.value >= x.size() || !std::isfinite(x[u.value])) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "invalid unknown in expression");
+            }
+            val += affine_coeffs_[k] * x[u.value];
+        }
+        if (!std::isfinite(val)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite behavioral expression value");
+        }
+        out_result.value = val;
+        out_result.partials.assign(affine_coeffs_.begin(), affine_coeffs_.end());
+        return Diagnostic::success();
+    }
 
-    /* Vector-mode forward autodiff: each stack entry carries (val, d/dx_ref[0..n_refs-1]). */
-    struct Jet {
-        double val{0.0};
-        std::vector<double> d;
+    /* Vector-mode forward autodiff with sparse derivative tags in a flat thread-local workspace.
+     * d_tag[slot]: -2 = identically zero, k >= 0 = single nonzero partial at ref k stored in
+     * single_d[slot], -1 = dense vector in derivs[slot * n_refs .. (slot + 1) * n_refs). */
+    struct ExprVmScratch {
+        std::vector<double> vals;
+        std::vector<double> derivs;
+        std::vector<std::int32_t> d_tag;
+        std::vector<double> single_d;
+        void ensure(std::size_t depth, std::size_t refs) {
+            if (vals.size() < depth) vals.resize(depth);
+            if (d_tag.size() < depth) d_tag.resize(depth);
+            if (single_d.size() < depth) single_d.resize(depth);
+            const std::size_t need = depth * refs;
+            if (derivs.size() < need) derivs.resize(need);
+        }
     };
+    thread_local ExprVmScratch s;
+    s.ensure(24u, n_refs);
+    std::size_t sp = 0u;
 
-    std::vector<Jet> stack;
-    stack.reserve(24);
-
-    auto make_const = [&](double v) -> Jet { return Jet{v, std::vector<double>(n_refs, 0.0)}; };
+    auto deriv_ptr = [&](std::size_t slot) noexcept -> double* {
+        return s.derivs.data() + slot * n_refs;
+    };
+    auto ensure_push = [&]() {
+        if (sp + 1u > s.vals.size() || (sp + 1u) * n_refs > s.derivs.size()) {
+            s.ensure(std::max<std::size_t>(sp + 1u, s.vals.size() * 2u), n_refs);
+        }
+    };
+    auto push_const = [&](double v) {
+        ensure_push();
+        s.vals[sp] = v;
+        s.d_tag[sp] = -2;
+        ++sp;
+    };
+    auto zero_top_d = [&]() noexcept {
+        s.d_tag[sp - 1u] = -2;
+    };
+    auto materialize = [&](std::size_t slot) noexcept {
+        const std::int32_t tag = s.d_tag[slot];
+        if (tag == -1) return;
+        double* d = deriv_ptr(slot);
+        if (n_refs > 0u) std::fill_n(d, n_refs, 0.0);
+        if (tag >= 0) {
+            d[static_cast<std::size_t>(tag)] = s.single_d[slot];
+        }
+        s.d_tag[slot] = -1;
+    };
+    auto copy_slot = [&](std::size_t dst, std::size_t src) noexcept {
+        if (dst == src) return;
+        s.vals[dst] = s.vals[src];
+        const std::int32_t tag = s.d_tag[src];
+        s.d_tag[dst] = tag;
+        if (tag >= 0) {
+            s.single_d[dst] = s.single_d[src];
+        } else if (tag == -1 && n_refs > 0u) {
+            std::copy_n(deriv_ptr(src), n_refs, deriv_ptr(dst));
+        }
+    };
+    auto scale_slot_d = [&](std::size_t slot, double factor) noexcept {
+        const std::int32_t tag = s.d_tag[slot];
+        if (tag == -2) return;
+        if (tag >= 0) {
+            s.single_d[slot] *= factor;
+            return;
+        }
+        double* ad = deriv_ptr(slot);
+        for (std::size_t k = 0; k < n_refs; ++k) ad[k] *= factor;
+    };
+    auto scale_top_d = [&](double factor) noexcept {
+        scale_slot_d(sp - 1u, factor);
+    };
 
     for (const auto& ins : code_) {
         switch (ins.op) {
             case Op::PushConst:
-                stack.push_back(make_const(ins.imm));
+                push_const(ins.imm);
                 break;
             case Op::PushTime:
-                stack.push_back(make_const(time_s));
+                push_const(time_s);
                 break;
             case Op::PushTemp:
-                stack.push_back(make_const(temperature_k - 273.15));
+                push_const(temperature_k - 273.15);
                 break;
             case Op::PushUnknown: {
                 const UnknownId u = referenced_unknowns_[ins.operand];
                 if (u.value >= x.size() || !std::isfinite(x[u.value])) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "invalid unknown in expression");
                 }
-                Jet j = make_const(x[u.value]);
-                j.d[ins.operand] = 1.0;
-                stack.push_back(std::move(j));
+                ensure_push();
+                s.vals[sp] = x[u.value];
+                s.d_tag[sp] = static_cast<std::int32_t>(ins.operand);
+                s.single_d[sp] = 1.0;
+                ++sp;
                 break;
             }
             case Op::Neg: {
-                auto& a = stack.back();
-                a.val = -a.val;
-                for (double& dk : a.d) dk = -dk;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = -s.vals[sp - 1u];
+                scale_top_d(-1.0);
                 break;
             }
             case Op::Not: {
-                auto& a = stack.back();
-                a.val = (a.val == 0.0) ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = (s.vals[sp - 1u] == 0.0) ? 1.0 : 0.0;
+                zero_top_d();
                 break;
             }
-            case Op::Add: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                a.val += b.val;
-                for (std::size_t k = 0; k < n_refs; ++k) a.d[k] += b.d[k];
-                break;
-            }
+            case Op::Add:
             case Op::Sub: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                a.val -= b.val;
-                for (std::size_t k = 0; k < n_refs; ++k) a.d[k] -= b.d[k];
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                const bool is_add = (ins.op == Op::Add);
+                if (is_add) s.vals[ia] += s.vals[ib];
+                else s.vals[ia] -= s.vals[ib];
+                const std::int32_t ta = s.d_tag[ia];
+                const std::int32_t tb = s.d_tag[ib];
+                if (tb == -2) {
+                    /* keep ia derivative untouched */
+                } else if (ta == -2) {
+                    s.d_tag[ia] = tb;
+                    if (tb >= 0) {
+                        s.single_d[ia] = is_add ? s.single_d[ib] : -s.single_d[ib];
+                    } else {
+                        double* ad = deriv_ptr(ia);
+                        const double* bd = deriv_ptr(ib);
+                        if (is_add) {
+                            if (n_refs > 0u) std::copy_n(bd, n_refs, ad);
+                        } else {
+                            for (std::size_t k = 0; k < n_refs; ++k) ad[k] = -bd[k];
+                        }
+                    }
+                } else if (ta >= 0 && ta == tb) {
+                    s.single_d[ia] = is_add ? (s.single_d[ia] + s.single_d[ib])
+                                            : (s.single_d[ia] - s.single_d[ib]);
+                } else if (ta == -1 && tb >= 0) {
+                    deriv_ptr(ia)[static_cast<std::size_t>(tb)] += is_add ? s.single_d[ib] : -s.single_d[ib];
+                } else if (ta >= 0 && tb == -1) {
+                    const double saved = s.single_d[ia];
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
+                    if (is_add) {
+                        for (std::size_t k = 0; k < n_refs; ++k) ad[k] = bd[k];
+                    } else {
+                        for (std::size_t k = 0; k < n_refs; ++k) ad[k] = -bd[k];
+                    }
+                    ad[static_cast<std::size_t>(ta)] += saved;
+                    s.d_tag[ia] = -1;
+                } else {
+                    materialize(ia);
+                    materialize(ib);
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
+                    if (is_add) {
+                        for (std::size_t k = 0; k < n_refs; ++k) ad[k] += bd[k];
+                    } else {
+                        for (std::size_t k = 0; k < n_refs; ++k) ad[k] -= bd[k];
+                    }
+                }
+                --sp;
                 break;
             }
             case Op::Mul: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                const double av = a.val, bv = b.val;
-                a.val = av * bv;
-                for (std::size_t k = 0; k < n_refs; ++k) a.d[k] = a.d[k] * bv + av * b.d[k];
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                const double av = s.vals[ia], bv = s.vals[ib];
+                s.vals[ia] = av * bv;
+                const std::int32_t ta = s.d_tag[ia];
+                const std::int32_t tb = s.d_tag[ib];
+                if (ta == -2 && tb == -2) {
+                    /* stays zero */
+                } else if (tb == -2) {
+                    scale_slot_d(ia, bv);
+                } else if (ta == -2) {
+                    s.d_tag[ia] = tb;
+                    if (tb >= 0) {
+                        s.single_d[ia] = av * s.single_d[ib];
+                    } else {
+                        double* ad = deriv_ptr(ia);
+                        const double* bd = deriv_ptr(ib);
+                        for (std::size_t k = 0; k < n_refs; ++k) ad[k] = av * bd[k];
+                    }
+                } else if (ta >= 0 && ta == tb) {
+                    s.single_d[ia] = s.single_d[ia] * bv + av * s.single_d[ib];
+                } else {
+                    materialize(ia);
+                    materialize(ib);
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
+                    for (std::size_t k = 0; k < n_refs; ++k) ad[k] = ad[k] * bv + av * bd[k];
+                }
+                --sp;
                 break;
             }
             case Op::Div: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                if (b.val == 0.0) {
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                if (s.vals[ib] == 0.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "division by zero in expression");
                 }
-                const double av = a.val, bv = b.val;
-                a.val = av / bv;
-                const double inv_b2 = 1.0 / (bv * bv);
-                for (std::size_t k = 0; k < n_refs; ++k) {
-                    a.d[k] = (a.d[k] * bv - av * b.d[k]) * inv_b2;
+                const double av = s.vals[ia], bv = s.vals[ib];
+                s.vals[ia] = av / bv;
+                const std::int32_t ta = s.d_tag[ia];
+                const std::int32_t tb = s.d_tag[ib];
+                if (ta == -2 && tb == -2) {
+                    /* stays zero */
+                } else if (tb == -2) {
+                    scale_slot_d(ia, 1.0 / bv);
+                } else if (ta == -2) {
+                    const double factor = -av / (bv * bv);
+                    s.d_tag[ia] = tb;
+                    if (tb >= 0) {
+                        s.single_d[ia] = factor * s.single_d[ib];
+                    } else {
+                        double* ad = deriv_ptr(ia);
+                        const double* bd = deriv_ptr(ib);
+                        for (std::size_t k = 0; k < n_refs; ++k) ad[k] = factor * bd[k];
+                    }
+                } else if (ta >= 0 && ta == tb) {
+                    const double inv_b2 = 1.0 / (bv * bv);
+                    s.single_d[ia] = (s.single_d[ia] * bv - av * s.single_d[ib]) * inv_b2;
+                } else {
+                    materialize(ia);
+                    materialize(ib);
+                    const double inv_b2 = 1.0 / (bv * bv);
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        ad[k] = (ad[k] * bv - av * bd[k]) * inv_b2;
+                    }
                 }
+                --sp;
                 break;
             }
             case Op::Pow: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                const double av = a.val, bv = b.val;
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                const double av = s.vals[ia], bv = s.vals[ib];
                 const double pv = std::pow(av, bv);
                 if (!std::isfinite(pv)) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite pow() in expression");
                 }
-                a.val = pv;
-                const bool b_has_deriv = std::any_of(
-                    b.d.begin(), b.d.end(), [](double v) { return v != 0.0; });
+                s.vals[ia] = pv;
                 const double d_da = (bv == 0.0) ? 0.0 : bv * std::pow(av, bv - 1.0);
-                const double d_db = b_has_deriv ? (pv * std::log(av)) : 0.0;
-                if (!std::isfinite(d_da) || (b_has_deriv && !std::isfinite(d_db))) {
-                    return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite pow() derivative");
+                if (s.d_tag[ib] == -2) {
+                    if (s.d_tag[ia] != -2) {
+                        if (!std::isfinite(d_da)) {
+                            return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite pow() derivative");
+                        }
+                        scale_slot_d(ia, d_da);
+                    }
+                } else {
+                    materialize(ia);
+                    materialize(ib);
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
+                    bool b_has_deriv = false;
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        if (bd[k] != 0.0) { b_has_deriv = true; break; }
+                    }
+                    const double d_db = b_has_deriv ? (pv * std::log(av)) : 0.0;
+                    if (!std::isfinite(d_da) || (b_has_deriv && !std::isfinite(d_db))) {
+                        return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite pow() derivative");
+                    }
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        ad[k] = d_da * ad[k] + (b_has_deriv ? d_db * bd[k] : 0.0);
+                    }
                 }
-                for (std::size_t k = 0; k < n_refs; ++k) {
-                    a.d[k] = d_da * a.d[k] + (b_has_deriv ? d_db * b.d[k] : 0.0);
-                }
+                --sp;
                 break;
             }
             case Op::Pwr: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                const double abs_a = std::abs(a.val);
-                const double sgn_a = (a.val > 0.0) ? 1.0 : ((a.val < 0.0) ? -1.0 : 0.0);
-                const double bv = b.val;
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                const double abs_a = std::abs(s.vals[ia]);
+                const double sgn_a = (s.vals[ia] > 0.0) ? 1.0 : ((s.vals[ia] < 0.0) ? -1.0 : 0.0);
+                const double bv = s.vals[ib];
                 const double pv = std::pow(abs_a, bv);
                 if (!std::isfinite(pv)) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite pwr() in expression");
                 }
-                a.val = pv;
-                const bool b_has_deriv = std::any_of(
-                    b.d.begin(), b.d.end(), [](double v) { return v != 0.0; });
+                s.vals[ia] = pv;
                 const double d_da = (bv == 0.0 || abs_a == 0.0) ? 0.0 : sgn_a * bv * std::pow(abs_a, bv - 1.0);
-                const double d_db = (b_has_deriv && abs_a > 0.0) ? (pv * std::log(abs_a)) : 0.0;
-                for (std::size_t k = 0; k < n_refs; ++k) {
-                    a.d[k] = d_da * a.d[k] + (b_has_deriv ? d_db * b.d[k] : 0.0);
+                if (s.d_tag[ib] == -2) {
+                    scale_slot_d(ia, d_da);
+                } else {
+                    materialize(ia);
+                    materialize(ib);
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
+                    bool b_has_deriv = false;
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        if (bd[k] != 0.0) { b_has_deriv = true; break; }
+                    }
+                    const double d_db = (b_has_deriv && abs_a > 0.0) ? (pv * std::log(abs_a)) : 0.0;
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        ad[k] = d_da * ad[k] + (b_has_deriv ? d_db * bd[k] : 0.0);
+                    }
                 }
+                --sp;
                 break;
             }
             case Op::Pwrs: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                const double abs_a = std::abs(a.val);
-                const double sgn_a = (a.val > 0.0) ? 1.0 : ((a.val < 0.0) ? -1.0 : 0.0);
-                const double bv = b.val;
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                const double abs_a = std::abs(s.vals[ia]);
+                const double sgn_a = (s.vals[ia] > 0.0) ? 1.0 : ((s.vals[ia] < 0.0) ? -1.0 : 0.0);
+                const double bv = s.vals[ib];
                 const double mag = std::pow(abs_a, bv);
                 const double pv = sgn_a * mag;
                 if (!std::isfinite(pv)) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite pwrs() in expression");
                 }
-                a.val = pv;
-                const bool b_has_deriv = std::any_of(
-                    b.d.begin(), b.d.end(), [](double v) { return v != 0.0; });
+                s.vals[ia] = pv;
                 const double d_da = (bv == 0.0 || abs_a == 0.0) ? 0.0 : bv * std::pow(abs_a, bv - 1.0);
-                const double d_db = (b_has_deriv && abs_a > 0.0) ? (pv * std::log(abs_a)) : 0.0;
-                for (std::size_t k = 0; k < n_refs; ++k) {
-                    a.d[k] = d_da * a.d[k] + (b_has_deriv ? d_db * b.d[k] : 0.0);
+                if (s.d_tag[ib] == -2) {
+                    scale_slot_d(ia, d_da);
+                } else {
+                    materialize(ia);
+                    materialize(ib);
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
+                    bool b_has_deriv = false;
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        if (bd[k] != 0.0) { b_has_deriv = true; break; }
+                    }
+                    const double d_db = (b_has_deriv && abs_a > 0.0) ? (pv * std::log(abs_a)) : 0.0;
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        ad[k] = d_da * ad[k] + (b_has_deriv ? d_db * bd[k] : 0.0);
+                    }
                 }
+                --sp;
                 break;
             }
             case Op::Lt:
@@ -905,399 +1228,434 @@ Diagnostic CompiledExpr::evaluate(
             case Op::Ne:
             case Op::And:
             case Op::Or: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                const double av = s.vals[ia], bv = s.vals[ib];
                 bool res = false;
                 switch (ins.op) {
-                    case Op::Lt: res = a.val < b.val; break;
-                    case Op::Le: res = a.val <= b.val; break;
-                    case Op::Gt: res = a.val > b.val; break;
-                    case Op::Ge: res = a.val >= b.val; break;
-                    case Op::Eq: res = a.val == b.val; break;
-                    case Op::Ne: res = a.val != b.val; break;
-                    case Op::And: res = (a.val != 0.0) && (b.val != 0.0); break;
-                    case Op::Or: res = (a.val != 0.0) || (b.val != 0.0); break;
+                    case Op::Lt: res = av < bv; break;
+                    case Op::Le: res = av <= bv; break;
+                    case Op::Gt: res = av > bv; break;
+                    case Op::Ge: res = av >= bv; break;
+                    case Op::Eq: res = av == bv; break;
+                    case Op::Ne: res = av != bv; break;
+                    case Op::And: res = (av != 0.0) && (bv != 0.0); break;
+                    case Op::Or: res = (av != 0.0) || (bv != 0.0); break;
                     default: break;
                 }
-                a.val = res ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                s.vals[ia] = res ? 1.0 : 0.0;
+                --sp;
+                zero_top_d();
                 break;
             }
             case Op::Select: {
-                Jet fval = std::move(stack.back());
-                stack.pop_back();
-                Jet tval = std::move(stack.back());
-                stack.pop_back();
-                auto& cond = stack.back();
-                cond = (cond.val != 0.0) ? std::move(tval) : std::move(fval);
+                if (sp < 3u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ic = sp - 3u, it = sp - 2u, iff = sp - 1u;
+                const std::size_t src = (s.vals[ic] != 0.0) ? it : iff;
+                copy_slot(ic, src);
+                sp -= 2u;
                 break;
             }
             case Op::Sin: {
-                auto& a = stack.back();
-                const double c = std::cos(a.val);
-                a.val = std::sin(a.val);
-                for (double& dk : a.d) dk *= c;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double c = std::cos(av);
+                av = std::sin(av);
+                scale_top_d(c);
                 break;
             }
             case Op::Cos: {
-                auto& a = stack.back();
-                const double s = -std::sin(a.val);
-                a.val = std::cos(a.val);
-                for (double& dk : a.d) dk *= s;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double sn = -std::sin(av);
+                av = std::cos(av);
+                scale_top_d(sn);
                 break;
             }
             case Op::Tan: {
-                auto& a = stack.back();
-                const double c = std::cos(a.val);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double c = std::cos(av);
                 const double sec2 = 1.0 / (c * c);
-                a.val = std::tan(a.val);
-                if (!std::isfinite(a.val) || !std::isfinite(sec2)) {
+                av = std::tan(av);
+                if (!std::isfinite(av) || !std::isfinite(sec2)) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "tan() singularity");
                 }
-                for (double& dk : a.d) dk *= sec2;
+                scale_top_d(sec2);
                 break;
             }
             case Op::Asin: {
-                auto& a = stack.back();
-                if (a.val < -1.0 || a.val > 1.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av < -1.0 || av > 1.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "asin() domain error");
                 }
-                const double denom = std::sqrt(std::max(1e-30, 1.0 - a.val * a.val));
-                a.val = std::asin(a.val);
-                for (double& dk : a.d) dk /= denom;
+                const double denom = std::sqrt(std::max(1e-30, 1.0 - av * av));
+                av = std::asin(av);
+                scale_top_d(1.0 / denom);
                 break;
             }
             case Op::Acos: {
-                auto& a = stack.back();
-                if (a.val < -1.0 || a.val > 1.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av < -1.0 || av > 1.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "acos() domain error");
                 }
-                const double denom = std::sqrt(std::max(1e-30, 1.0 - a.val * a.val));
-                a.val = std::acos(a.val);
-                for (double& dk : a.d) dk = -dk / denom;
+                const double denom = std::sqrt(std::max(1e-30, 1.0 - av * av));
+                av = std::acos(av);
+                scale_top_d(-1.0 / denom);
                 break;
             }
             case Op::Atan: {
-                auto& a = stack.back();
-                const double slope = 1.0 / (1.0 + a.val * a.val);
-                a.val = std::atan(a.val);
-                for (double& dk : a.d) dk *= slope;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double slope = 1.0 / (1.0 + av * av);
+                av = std::atan(av);
+                scale_top_d(slope);
                 break;
             }
             case Op::Atan2: {
-                Jet xv = std::move(stack.back());
-                stack.pop_back();
-                auto& yv = stack.back();
-                const double r2 = yv.val * yv.val + xv.val * xv.val;
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t iy = sp - 2u, ix = sp - 1u;
+                const double y0 = s.vals[iy], x0 = s.vals[ix];
+                const double r2 = y0 * y0 + x0 * x0;
                 if (r2 == 0.0) {
-                    yv.val = 0.0;
-                    std::fill(yv.d.begin(), yv.d.end(), 0.0);
+                    s.vals[iy] = 0.0;
+                    s.d_tag[iy] = -2;
                 } else {
-                    const double y0 = yv.val, x0 = xv.val;
-                    yv.val = std::atan2(y0, x0);
-                    for (std::size_t k = 0; k < n_refs; ++k) {
-                        yv.d[k] = (x0 * yv.d[k] - y0 * xv.d[k]) / r2;
+                    s.vals[iy] = std::atan2(y0, x0);
+                    if (s.d_tag[iy] != -2 || s.d_tag[ix] != -2) {
+                        materialize(iy);
+                        materialize(ix);
+                        double* yd = deriv_ptr(iy);
+                        const double* xd = deriv_ptr(ix);
+                        for (std::size_t k = 0; k < n_refs; ++k) {
+                            yd[k] = (x0 * yd[k] - y0 * xd[k]) / r2;
+                        }
                     }
                 }
+                --sp;
                 break;
             }
             case Op::Sinh: {
-                auto& a = stack.back();
-                const double ch = std::cosh(a.val);
-                a.val = std::sinh(a.val);
-                for (double& dk : a.d) dk *= ch;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double ch = std::cosh(av);
+                av = std::sinh(av);
+                scale_top_d(ch);
                 break;
             }
             case Op::Cosh: {
-                auto& a = stack.back();
-                const double sh = std::sinh(a.val);
-                a.val = std::cosh(a.val);
-                for (double& dk : a.d) dk *= sh;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double sh = std::sinh(av);
+                av = std::cosh(av);
+                scale_top_d(sh);
                 break;
             }
             case Op::Tanh: {
-                auto& a = stack.back();
-                const double th = std::tanh(a.val);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double th = std::tanh(av);
                 const double sech2 = 1.0 - th * th;
-                a.val = th;
-                for (double& dk : a.d) dk *= sech2;
+                av = th;
+                scale_top_d(sech2);
                 break;
             }
             case Op::Asinh: {
-                auto& a = stack.back();
-                const double inv = 1.0 / std::hypot(1.0, a.val);
-                a.val = std::asinh(a.val);
-                for (double& dk : a.d) dk *= inv;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double inv = 1.0 / std::hypot(1.0, av);
+                av = std::asinh(av);
+                scale_top_d(inv);
                 break;
             }
             case Op::Acosh: {
-                auto& a = stack.back();
-                if (a.val < 1.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av < 1.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "acosh() domain error (x < 1)");
                 }
-                const double denom = std::sqrt(std::max(1.0e-30, a.val * a.val - 1.0));
-                const double inv = 1.0 / denom;
-                a.val = std::acosh(a.val);
-                for (double& dk : a.d) dk *= inv;
+                const double denom = std::sqrt(std::max(1.0e-30, av * av - 1.0));
+                av = std::acosh(av);
+                scale_top_d(1.0 / denom);
                 break;
             }
             case Op::Atanh: {
-                auto& a = stack.back();
-                if (std::abs(a.val) >= 1.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (std::abs(av) >= 1.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "atanh() domain error (|x| >= 1)");
                 }
-                const double inv = 1.0 / std::max(1.0e-30, 1.0 - a.val * a.val);
-                a.val = std::atanh(a.val);
-                for (double& dk : a.d) dk *= inv;
+                const double inv = 1.0 / std::max(1.0e-30, 1.0 - av * av);
+                av = std::atanh(av);
+                scale_top_d(inv);
                 break;
             }
             case Op::Exp: {
-                auto& a = stack.back();
-                if (a.val > 700.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av > 700.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "exp() overflow in expression");
                 }
-                const double ev = std::exp(a.val);
-                a.val = ev;
-                for (double& dk : a.d) dk *= ev;
+                const double ev = std::exp(av);
+                av = ev;
+                scale_top_d(ev);
                 break;
             }
             case Op::Log: {
-                auto& a = stack.back();
-                if (a.val <= 0.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av <= 0.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "log() domain error (x <= 0)");
                 }
-                const double inv = 1.0 / a.val;
-                a.val = std::log(a.val);
-                for (double& dk : a.d) dk *= inv;
+                const double inv = 1.0 / av;
+                av = std::log(av);
+                scale_top_d(inv);
                 break;
             }
             case Op::Log10: {
-                auto& a = stack.back();
-                if (a.val <= 0.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av <= 0.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "log10() domain error (x <= 0)");
                 }
-                const double inv = 1.0 / (a.val * std::numbers::ln10);
-                a.val = std::log10(a.val);
-                for (double& dk : a.d) dk *= inv;
+                const double inv = 1.0 / (av * std::numbers::ln10);
+                av = std::log10(av);
+                scale_top_d(inv);
                 break;
             }
             case Op::Db: {
-                auto& a = stack.back();
-                const double mag = std::max(1.0e-30, std::abs(a.val));
-                const double sgn = (a.val < 0.0) ? -1.0 : ((a.val > 0.0) ? 1.0 : 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double mag = std::max(1.0e-30, std::abs(av));
+                const double sgn = (av < 0.0) ? -1.0 : ((av > 0.0) ? 1.0 : 0.0);
                 const double slope = (20.0 / (mag * std::numbers::ln10)) * sgn;
-                a.val = 20.0 * std::log10(mag);
-                for (double& dk : a.d) dk *= slope;
+                av = 20.0 * std::log10(mag);
+                scale_top_d(slope);
                 break;
             }
             case Op::Sqrt: {
-                auto& a = stack.back();
-                if (a.val < 0.0) {
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av < 0.0) {
                     return Diagnostic::error(StatusCode::NumericalFailure, "sqrt() domain error (x < 0)");
                 }
-                const double sv = std::sqrt(a.val);
+                const double sv = std::sqrt(av);
                 const double slope = (sv > 0.0) ? (0.5 / sv) : 0.0;
-                a.val = sv;
-                for (double& dk : a.d) dk *= slope;
+                av = sv;
+                scale_top_d(slope);
                 break;
             }
             case Op::Abs: {
-                auto& a = stack.back();
-                const double sgn = (a.val > 0.0) ? 1.0 : ((a.val < 0.0) ? -1.0 : 0.0);
-                a.val = std::abs(a.val);
-                for (double& dk : a.d) dk *= sgn;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double sgn = (av > 0.0) ? 1.0 : ((av < 0.0) ? -1.0 : 0.0);
+                av = std::abs(av);
+                scale_top_d(sgn);
                 break;
             }
             case Op::Sgn: {
-                auto& a = stack.back();
-                a.val = (a.val > 0.0) ? 1.0 : ((a.val < 0.0) ? -1.0 : 0.0);
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                av = (av > 0.0) ? 1.0 : ((av < 0.0) ? -1.0 : 0.0);
+                zero_top_d();
                 break;
             }
             case Op::Step: {
-                auto& a = stack.back();
-                a.val = (a.val > 0.0) ? 1.0 : ((a.val < 0.0) ? 0.0 : 0.5);
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                av = (av > 0.0) ? 1.0 : ((av < 0.0) ? 0.0 : 0.5);
+                zero_top_d();
                 break;
             }
             case Op::Uramp: {
-                auto& a = stack.back();
-                if (a.val <= 0.0) {
-                    a.val = 0.0;
-                    std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av <= 0.0) {
+                    av = 0.0;
+                    zero_top_d();
                 }
                 break;
             }
             case Op::Sqr: {
-                auto& a = stack.back();
-                const double slope = 2.0 * a.val;
-                a.val *= a.val;
-                for (double& dk : a.d) dk *= slope;
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                const double slope = 2.0 * av;
+                av *= av;
+                scale_top_d(slope);
                 break;
             }
             case Op::U2: {
-                auto& a = stack.back();
-                if (a.val <= 0.0) {
-                    a.val = 0.0;
-                    std::fill(a.d.begin(), a.d.end(), 0.0);
-                } else if (a.val >= 1.0) {
-                    a.val = 1.0;
-                    std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& av = s.vals[sp - 1u];
+                if (av <= 0.0) {
+                    av = 0.0;
+                    zero_top_d();
+                } else if (av >= 1.0) {
+                    av = 1.0;
+                    zero_top_d();
                 }
                 break;
             }
             case Op::Eq0: {
-                auto& a = stack.back();
-                a.val = (a.val == 0.0) ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = (s.vals[sp - 1u] == 0.0) ? 1.0 : 0.0;
+                zero_top_d();
                 break;
             }
             case Op::Ne0: {
-                auto& a = stack.back();
-                a.val = (a.val != 0.0) ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = (s.vals[sp - 1u] != 0.0) ? 1.0 : 0.0;
+                zero_top_d();
                 break;
             }
             case Op::Gt0: {
-                auto& a = stack.back();
-                a.val = (a.val > 0.0) ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = (s.vals[sp - 1u] > 0.0) ? 1.0 : 0.0;
+                zero_top_d();
                 break;
             }
             case Op::Ge0: {
-                auto& a = stack.back();
-                a.val = (a.val >= 0.0) ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = (s.vals[sp - 1u] >= 0.0) ? 1.0 : 0.0;
+                zero_top_d();
                 break;
             }
             case Op::Lt0: {
-                auto& a = stack.back();
-                a.val = (a.val < 0.0) ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = (s.vals[sp - 1u] < 0.0) ? 1.0 : 0.0;
+                zero_top_d();
                 break;
             }
             case Op::Le0: {
-                auto& a = stack.back();
-                a.val = (a.val <= 0.0) ? 1.0 : 0.0;
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = (s.vals[sp - 1u] <= 0.0) ? 1.0 : 0.0;
+                zero_top_d();
                 break;
             }
             case Op::Floor: {
-                auto& a = stack.back();
-                a.val = std::floor(a.val);
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = std::floor(s.vals[sp - 1u]);
+                zero_top_d();
                 break;
             }
             case Op::Ceil: {
-                auto& a = stack.back();
-                a.val = std::ceil(a.val);
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = std::ceil(s.vals[sp - 1u]);
+                zero_top_d();
                 break;
             }
             case Op::Trunc: {
-                auto& a = stack.back();
-                a.val = std::trunc(a.val);
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = std::trunc(s.vals[sp - 1u]);
+                zero_top_d();
                 break;
             }
             case Op::Nint: {
-                auto& a = stack.back();
-                a.val = round_half_to_even(a.val);
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = round_half_to_even(s.vals[sp - 1u]);
+                zero_top_d();
                 break;
             }
             case Op::Round: {
-                auto& a = stack.back();
-                a.val = std::round(a.val);
-                std::fill(a.d.begin(), a.d.end(), 0.0);
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                s.vals[sp - 1u] = std::round(s.vals[sp - 1u]);
+                zero_top_d();
                 break;
             }
             case Op::Hypot: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                const double av = a.val, bv = b.val;
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                const double av = s.vals[ia], bv = s.vals[ib];
                 const double hv = std::hypot(av, bv);
-                a.val = hv;
-                if (hv > 0.0) {
+                s.vals[ia] = hv;
+                if (hv == 0.0) {
+                    s.d_tag[ia] = -2;
+                } else if (s.d_tag[ia] != -2 || s.d_tag[ib] != -2) {
+                    materialize(ia);
+                    materialize(ib);
+                    double* ad = deriv_ptr(ia);
+                    const double* bd = deriv_ptr(ib);
                     for (std::size_t k = 0; k < n_refs; ++k) {
-                        a.d[k] = (av * a.d[k] + bv * b.d[k]) / hv;
+                        ad[k] = (av * ad[k] + bv * bd[k]) / hv;
                     }
-                } else {
-                    std::fill(a.d.begin(), a.d.end(), 0.0);
                 }
+                --sp;
                 break;
             }
             case Op::Min: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                if (b.val < a.val) a = std::move(b);
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                if (s.vals[ib] < s.vals[ia]) {
+                    copy_slot(ia, ib);
+                }
+                --sp;
                 break;
             }
             case Op::Max: {
-                Jet b = std::move(stack.back());
-                stack.pop_back();
-                auto& a = stack.back();
-                if (b.val > a.val) a = std::move(b);
+                if (sp < 2u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ia = sp - 2u, ib = sp - 1u;
+                if (s.vals[ib] > s.vals[ia]) {
+                    copy_slot(ia, ib);
+                }
+                --sp;
                 break;
             }
             case Op::Limit: {
-                Jet b2 = std::move(stack.back());
-                stack.pop_back();
-                Jet b1 = std::move(stack.back());
-                stack.pop_back();
-                auto& xv = stack.back();
+                if (sp < 3u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t ix = sp - 3u, i1 = sp - 2u, i2 = sp - 1u;
                 /* SPICE LIMIT(x, a, b) allows either order of bounds (a <= b or b < a). */
-                const bool b1_is_lo = (b1.val <= b2.val);
-                Jet& lo = b1_is_lo ? b1 : b2;
-                Jet& hi = b1_is_lo ? b2 : b1;
-                if (xv.val < lo.val) {
-                    xv = std::move(lo);
-                } else if (xv.val > hi.val) {
-                    xv = std::move(hi);
+                const bool b1_is_lo = (s.vals[i1] <= s.vals[i2]);
+                const std::size_t lo = b1_is_lo ? i1 : i2;
+                const std::size_t hi = b1_is_lo ? i2 : i1;
+                if (s.vals[ix] < s.vals[lo]) {
+                    copy_slot(ix, lo);
+                } else if (s.vals[ix] > s.vals[hi]) {
+                    copy_slot(ix, hi);
                 }
+                sp -= 2u;
                 break;
             }
             case Op::Table: {
-                auto& xv = stack.back();
+                if (sp < 1u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                double& xv = s.vals[sp - 1u];
                 const auto& tdata = tables_[ins.operand];
                 const auto& pts = tdata.points;
-                if (xv.val <= pts.front().first) {
+                if (xv <= pts.front().first) {
                     if (tdata.extrapolate && pts.size() >= 2u && pts[1].first > pts[0].first) {
                         const double slope = (pts[1].second - pts[0].second) / (pts[1].first - pts[0].first);
-                        xv.val = pts[0].second + slope * (xv.val - pts[0].first);
-                        for (double& dk : xv.d) dk *= slope;
+                        xv = pts[0].second + slope * (xv - pts[0].first);
+                        scale_top_d(slope);
                     } else {
-                        xv.val = pts.front().second;
-                        std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                        xv = pts.front().second;
+                        zero_top_d();
                     }
-                } else if (xv.val >= pts.back().first) {
+                } else if (xv >= pts.back().first) {
                     if (tdata.extrapolate && pts.size() >= 2u) {
                         const std::size_t m = pts.size();
                         const double dx = pts[m - 1u].first - pts[m - 2u].first;
                         if (dx > 0.0) {
                             const double slope = (pts[m - 1u].second - pts[m - 2u].second) / dx;
-                            xv.val = pts[m - 1u].second + slope * (xv.val - pts[m - 1u].first);
-                            for (double& dk : xv.d) dk *= slope;
+                            xv = pts[m - 1u].second + slope * (xv - pts[m - 1u].first);
+                            scale_top_d(slope);
                         } else {
-                            xv.val = pts.back().second;
-                            std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                            xv = pts.back().second;
+                            zero_top_d();
                         }
                     } else {
-                        xv.val = pts.back().second;
-                        std::fill(xv.d.begin(), xv.d.end(), 0.0);
+                        xv = pts.back().second;
+                        zero_top_d();
                     }
                 } else {
                     for (std::size_t i = 1; i < pts.size(); ++i) {
-                        if (xv.val <= pts[i].first) {
+                        if (xv <= pts[i].first) {
                             const double dx = pts[i].first - pts[i - 1].first;
                             const double dy = pts[i].second - pts[i - 1].second;
                             const double slope = (dx > 0.0) ? (dy / dx) : 0.0;
-                            xv.val = (dx > 0.0) ? (pts[i - 1].second + slope * (xv.val - pts[i - 1].first))
-                                                : pts[i].second;
-                            for (double& dk : xv.d) dk *= slope;
+                            xv = (dx > 0.0) ? (pts[i - 1].second + slope * (xv - pts[i - 1].first))
+                                            : pts[i].second;
+                            scale_top_d(slope);
                             break;
                         }
                     }
@@ -1305,21 +1663,30 @@ Diagnostic CompiledExpr::evaluate(
                 break;
             }
         }
-        if (!std::isfinite(stack.back().val)) {
+        if (sp == 0u || !std::isfinite(s.vals[sp - 1u])) {
             return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite expression intermediate");
-        }
-        for (double dk : stack.back().d) {
-            if (!std::isfinite(dk)) {
-                return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite expression derivative");
-            }
         }
     }
 
-    if (stack.size() != 1u) {
+    if (sp != 1u) {
         return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
     }
-    out_result.value = stack.back().val;
-    out_result.partials = std::move(stack.back().d);
+    out_result.value = s.vals[0];
+    out_result.partials.assign(n_refs, 0.0);
+    const std::int32_t top_tag = s.d_tag[0];
+    if (top_tag >= 0) {
+        if (!std::isfinite(s.single_d[0])) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite expression derivative");
+        }
+        out_result.partials[static_cast<std::size_t>(top_tag)] = s.single_d[0];
+    } else if (top_tag == -1) {
+        for (std::size_t k = 0; k < n_refs; ++k) {
+            if (!std::isfinite(s.derivs[k])) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite expression derivative");
+            }
+            out_result.partials[k] = s.derivs[k];
+        }
+    }
     return Diagnostic::success();
 }
 

@@ -133,12 +133,12 @@ DualN<K> d_sqrt(const DualN<K>& x) noexcept {
 /* Overflow-safe exponential with C^1 linear continuation above x_max = 40. */
 template <std::size_t K>
 DualN<K> d_safe_exp(const DualN<K>& x, double x_max = 40.0) noexcept {
+    if (x.v < -70.0) return DualN<K>::constant(0.0);
     DualN<K> r{};
     if (x.v <= x_max) {
-        const double e = std::exp(std::max(x.v, -80.0));
-        const double de = (x.v < -80.0) ? 0.0 : e;
+        const double e = std::exp(x.v);
         r.v = e;
-        for (std::size_t i = 0; i < K; ++i) r.d[i] = de * x.d[i];
+        for (std::size_t i = 0; i < K; ++i) r.d[i] = e * x.d[i];
         return r;
     }
     const double em = std::exp(x_max);
@@ -253,9 +253,20 @@ DualN<K> pn_junction_current(const DualN<K>& v, double is_amps, double nvt, doub
     if (is_amps <= 0.0) return gmin * v;
     const DualN<K> arg = v / nvt;
     if (arg.v < 0.0) {
-        /* Exact expm1 near zero for zero cancellation error. */
-        const double val = is_amps * std::expm1(std::max(arg.v, -80.0));
-        const double g = (arg.v < -80.0) ? 0.0 : (is_amps / nvt) * std::exp(arg.v);
+        double val = -is_amps;
+        double g = 0.0;
+        if (arg.v <= -80.0) {
+            val = -is_amps;
+            g = 0.0;
+        } else if (arg.v <= -40.0) {
+            val = -is_amps;
+            g = (is_amps / nvt) * std::exp(arg.v);
+        } else {
+            /* Single expm1 call near zero preserves cancellation accuracy. */
+            const double em1 = std::expm1(arg.v);
+            val = is_amps * em1;
+            g = (is_amps / nvt) * (em1 + 1.0);
+        }
         DualN<K> r{};
         r.v = val;
         for (std::size_t i = 0; i < K; ++i) r.d[i] = g * v.d[i];
@@ -281,16 +292,38 @@ DualN<K> pn_depletion_charge(const DualN<K>& v, double cj0, double vj, double mj
     const double one_m_fc = 1.0 - fc;
     if (v.v <= v_fc) {
         const double base = std::max(1.0 - v.v / vj, 1.0e-6);
-        const double q = (cj0 * vj / (1.0 - mj)) * (1.0 - std::pow(base, 1.0 - mj));
-        const double c = cj0 * std::pow(base, -mj);
+        double q = 0.0;
+        double c = 0.0;
+        if (mj == 0.5) {
+            const double sb = std::sqrt(base);
+            q = 2.0 * cj0 * vj * (1.0 - sb);
+            c = cj0 / sb;
+        } else {
+            const double p_neg = std::pow(base, -mj);
+            const double p_pos = base * p_neg;
+            q = (cj0 * vj / (1.0 - mj)) * (1.0 - p_pos);
+            c = cj0 * p_neg;
+        }
         DualN<K> r{};
         r.v = q;
         for (std::size_t i = 0; i < K; ++i) r.d[i] = c * v.d[i];
         return r;
     }
-    const double q_fc = (cj0 * vj / (1.0 - mj)) * (1.0 - std::pow(one_m_fc, 1.0 - mj));
-    const double c_fc = cj0 * std::pow(one_m_fc, -mj);
-    const double dc_fc = (cj0 * mj / vj) * std::pow(one_m_fc, -mj - 1.0);
+    double q_fc = 0.0;
+    double c_fc = 0.0;
+    double dc_fc = 0.0;
+    if (mj == 0.5) {
+        const double s_fc = std::sqrt(one_m_fc);
+        q_fc = 2.0 * cj0 * vj * (1.0 - s_fc);
+        c_fc = cj0 / s_fc;
+        dc_fc = (0.5 * cj0 / vj) / (one_m_fc * s_fc);
+    } else {
+        const double p_neg = std::pow(one_m_fc, -mj);
+        const double p_pos = one_m_fc * p_neg;
+        q_fc = (cj0 * vj / (1.0 - mj)) * (1.0 - p_pos);
+        c_fc = cj0 * p_neg;
+        dc_fc = (cj0 * mj / vj) * (p_neg / one_m_fc);
+    }
     const DualN<K> dv = v - v_fc;
     return q_fc + c_fc * dv + 0.5 * dc_fc * dv * dv;
 }
@@ -363,7 +396,24 @@ public:
         core::MosfetSpec spec,
         std::optional<UnknownId> di = std::nullopt,
         std::optional<UnknownId> si = std::nullopt)
-        : terms_{d, g, s, b, di, si}, spec_(std::move(spec)) {
+        : terms_{d, g, s, b, di, si},
+          terms4_{d, g, s, b},
+          spec_(std::move(spec)),
+          has_rd_(spec_.rd_ohms > 0.0 && terms_[4].has_value()),
+          has_rs_(spec_.rs_ohms > 0.0 && terms_[5].has_value()),
+          vth0_mag_(std::abs(spec_.vth0_volts)),
+          w_(std::max(1.0e-9, spec_.w_m - 2.0 * spec_.wd_m)),
+          l_(std::max(1.0e-9, spec_.l_m - 2.0 * spec_.ld_m)),
+          cox_(kEpsOx / spec_.tox_m),
+          c_ox_tot_(spec_.m_mult * cox_ * w_ * l_),
+          beta_l1_(spec_.m_mult * spec_.kp_a_per_v2 * (w_ / l_)),
+          rds_((spec_.rdsw_ohm_um * 1.0e-6) / w_),
+          l_scale_(std::max(0.5, l_ / 1.0e-7)),
+          cgso_(spec_.m_mult * spec_.cgso_f_per_m * w_),
+          cgdo_(spec_.m_mult * spec_.cgdo_f_per_m * w_),
+          cgbo_(spec_.m_mult * spec_.cgbo_f_per_m * l_),
+          sqrt_phi_(std::sqrt(spec_.phi_volts)),
+          sqrt_phi_bsim_(std::sqrt(std::max(0.4, spec_.phi_volts))) {
         desc_.kind_id = (spec_.level == 54)   ? "spice.mosfet.bsim4"
                         : (spec_.level == 49) ? "spice.mosfet.bsim3"
                         : (spec_.level == 6)  ? "spice.mosfet.level6"
@@ -377,71 +427,88 @@ public:
     const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
 
     Diagnostic bind_slots(const CscPattern& pat) override {
-        return bind_dense_block<6>(pat, terms_, slots_);
+        auto d = bind_dense_block<6>(pat, terms_, slots_);
+        if (!d.ok()) return d;
+        for (std::size_t r = 0u; r < 4u; ++r) {
+            for (std::size_t c = 0u; c < 4u; ++c) {
+                slots4_[r][c] = slots_[r][c];
+            }
+        }
+        return Diagnostic::success();
     }
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
+        if (!has_rd_ && !has_rs_) return evaluate_impl<4>(ctx, target);
+        return evaluate_impl<6>(ctx, target);
+    }
+
+    template <std::size_t K>
+    Diagnostic evaluate_impl(const EvalContext& ctx, StampTarget& target) {
+        using DualK = DualN<K>;
         const double sgn = spec_.is_pmos ? -1.0 : 1.0;
         const double vt = std::max(0.01, kBoltzmannQ * ctx.temperature_k);
-        const bool has_rd = (spec_.rd_ohms > 0.0 && terms_[4].has_value());
-        const bool has_rs = (spec_.rs_ohms > 0.0 && terms_[5].has_value());
+        const bool has_rd = (K == 6) && has_rd_;
+        const bool has_rs = (K == 6) && has_rs_;
 
-        /* Polarity-normalized terminal voltages in Dual6 space (0=d, 1=g, 2=s, 3=b, 4=di, 5=si). */
-        const Dual6 vd_ext = sgn * Dual6::variable(node_v(ctx.x, terms_[0]), 0);
-        const Dual6 vg_raw = sgn * Dual6::variable(node_v(ctx.x, terms_[1]), 1);
-        const Dual6 vs_ext = sgn * Dual6::variable(node_v(ctx.x, terms_[2]), 2);
-        const Dual6 vb_raw = sgn * Dual6::variable(node_v(ctx.x, terms_[3]), 3);
-        const Dual6 vd_raw = has_rd ? (sgn * Dual6::variable(node_v(ctx.x, terms_[4]), 4)) : vd_ext;
-        const Dual6 vs_raw = has_rs ? (sgn * Dual6::variable(node_v(ctx.x, terms_[5]), 5)) : vs_ext;
+        /* Polarity-normalized terminal voltages in DualK space (0=d, 1=g, 2=s, 3=b[, 4=di, 5=si]). */
+        const DualK vd_ext = sgn * DualK::variable(node_v(ctx.x, terms_[0]), 0);
+        const DualK vg_raw = sgn * DualK::variable(node_v(ctx.x, terms_[1]), 1);
+        const DualK vs_ext = sgn * DualK::variable(node_v(ctx.x, terms_[2]), 2);
+        const DualK vb_raw = sgn * DualK::variable(node_v(ctx.x, terms_[3]), 3);
+        DualK vd_raw = vd_ext;
+        DualK vs_raw = vs_ext;
+        if constexpr (K == 6) {
+            if (has_rd) vd_raw = sgn * DualK::variable(node_v(ctx.x, terms_[4]), 4);
+            if (has_rs) vs_raw = sgn * DualK::variable(node_v(ctx.x, terms_[5]), 5);
+        }
 
         /* Automatic symmetric drain/source swap for Vds < 0. */
         const bool reversed = (vd_raw.v < vs_raw.v);
-        const Dual6 vd = reversed ? vs_raw : vd_raw;
-        const Dual6 vs = reversed ? vd_raw : vs_raw;
-        const Dual6 vg = vg_raw;
-        const Dual6 vb = vb_raw;
+        const DualK vd = reversed ? vs_raw : vd_raw;
+        const DualK vs = reversed ? vd_raw : vs_raw;
+        const DualK vg = vg_raw;
+        const DualK vb = vb_raw;
 
-        const Dual6 vgs = vg - vs;
-        const Dual6 vds = vd - vs;
-        const Dual6 vbs = vb - vs;
-        const Dual6 vbd = vb - vd;
+        const DualK vgs = vg - vs;
+        const DualK vds = vd - vs;
+        const DualK vbs = vb - vs;
+        const DualK vbd = vb - vd;
 
-        const double vth0_mag = std::abs(spec_.vth0_volts);
+        const double vth0_mag = vth0_mag_;
         const double mult = spec_.m_mult;
-        const double w = std::max(1.0e-9, spec_.w_m - 2.0 * spec_.wd_m);
-        const double l = std::max(1.0e-9, spec_.l_m - 2.0 * spec_.ld_m);
-        const double cox = kEpsOx / spec_.tox_m;
+        const double w = w_;
+        const double l = l_;
+        const double cox = cox_;
+        const double c_ox_tot = c_ox_tot_;
 
-        Dual6 ids_chan = Dual6::constant(0.0);
-        Dual6 qg_int = Dual6::constant(0.0);
-        Dual6 qd_int = Dual6::constant(0.0);
-        Dual6 qs_int = Dual6::constant(0.0);
-        Dual6 qb_int = Dual6::constant(0.0);
+        DualK ids_chan = DualK::constant(0.0);
+        DualK qg_int = DualK::constant(0.0);
+        DualK qd_int = DualK::constant(0.0);
+        DualK qs_int = DualK::constant(0.0);
+        DualK qb_int = DualK::constant(0.0);
 
         if (spec_.level == 1) {
             /* Shichman-Hodges Level 1 with body effect, lambda, and Meyer channel capacitances. */
-            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
-            const Dual6 vth = vth0_mag + spec_.gamma_v12 * (d_sqrt(phi_m_vbs) - std::sqrt(spec_.phi_volts));
-            const Dual6 vov = vgs - vth;
-            const double beta = mult * spec_.kp_a_per_v2 * (w / l);
+            const DualK phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const DualK vth = vth0_mag + spec_.gamma_v12 * (d_sqrt(phi_m_vbs) - sqrt_phi_);
+            const DualK vov = vgs - vth;
 
             /* Smooth subthreshold transition width (1 mV) and exact-zero-at-Vds=0 smooth Vds_eff
              * (eliminates step discontinuity across the symmetric Vds=0 drain/source swap). */
-            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
+            const DualK vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
             constexpr double kVdsDelta = 1.0e-3;
-            const Dual6 vds_diff = vov_pos - vds - kVdsDelta;
-            const Dual6 vds_eff =
+            const DualK vds_diff = vov_pos - vds - kVdsDelta;
+            const DualK vds_eff =
                 vov_pos - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vov_pos));
-            ids_chan = beta * (vov_pos * vds_eff - 0.5 * vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * vds) +
+            ids_chan = beta_l1_ * (vov_pos * vds_eff - 0.5 * vds_eff * vds_eff) * (1.0 + spec_.lambda_per_v * vds) +
                        1.0e-12 * vds;
 
-            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx,
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (DualK-exact C = dQ/dx,
              * exact Qg + Qd + Qs + Qb = 0, continuous across cutoff/linear/saturation and Vds = 0). */
-            const double c_ox_tot = mult * cox * w * l;
-            const Dual6 q_inv = c_ox_tot * vov_pos;
-            const Dual6 sat_ratio = vds_eff / (vov_pos + 1.0e-3);
-            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
-            const Dual6 s_part = 1.0 - d_part;
+            const DualK q_inv = c_ox_tot * vov_pos;
+            const DualK sat_ratio = vds_eff / (vov_pos + 1.0e-3);
+            const DualK d_part = 0.5 - 0.1 * sat_ratio;
+            const DualK s_part = 1.0 - d_part;
             qd_int = -d_part * q_inv;
             qs_int = -s_part * q_inv;
             qb_int = -0.15 * c_ox_tot * (vg - vb);
@@ -453,42 +520,41 @@ public:
              *                   - (2/3)*gamma*((phi-Vbs+Vds_eff)^(3/2) - (phi-Vbs)^(3/2)) ]
              *          * (1 + lambda*Vds) / (1 + theta*Vov)
              */
-            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
-            const Dual6 sqrt_phi_vbs = d_sqrt(phi_m_vbs);
-            const Dual6 vth = vth0_mag + spec_.gamma_v12 * (sqrt_phi_vbs - std::sqrt(spec_.phi_volts));
-            const Dual6 vov = vgs - vth;
-            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
+            const DualK phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const DualK sqrt_phi_vbs = d_sqrt(phi_m_vbs);
+            const DualK vth = vth0_mag + spec_.gamma_v12 * (sqrt_phi_vbs - sqrt_phi_);
+            const DualK vov = vgs - vth;
+            const DualK vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
 
             /* Exact analytical Grove-Frohman saturation voltage where dI/dVds = 0. */
             const double g = spec_.gamma_v12;
-            const Dual6 disc = g * g + 4.0 * (vov_pos + phi_m_vbs + g * sqrt_phi_vbs);
-            const Dual6 u_sat = 0.5 * (-g + d_sqrt(disc));
-            Dual6 vdsat = d_smooth_floor(u_sat * u_sat - phi_m_vbs, 0.0, 1.0e-4);
+            const DualK disc = g * g + 4.0 * (vov_pos + phi_m_vbs + g * sqrt_phi_vbs);
+            const DualK u_sat = 0.5 * (-g + d_sqrt(disc));
+            DualK vdsat = d_smooth_floor(u_sat * u_sat - phi_m_vbs, 0.0, 1.0e-4);
 
-            const Dual6 kp_eff = spec_.kp_a_per_v2 / (1.0 + spec_.theta_per_v * vov_pos);
+            const DualK kp_eff = spec_.kp_a_per_v2 / (1.0 + spec_.theta_per_v * vov_pos);
             if (spec_.vmax_m_per_s > 0.0) {
-                const Dual6 mu_s = kp_eff / cox;
-                const Dual6 vc = (spec_.vmax_m_per_s * l) / mu_s;
+                const DualK mu_s = kp_eff / cox;
+                const DualK vc = (spec_.vmax_m_per_s * l) / mu_s;
                 vdsat = vdsat + vc - d_sqrt(vdsat * vdsat + vc * vc);
             }
             constexpr double kVdsDelta = 1.0e-3;
-            const Dual6 vds_diff = vdsat - vds - kVdsDelta;
-            const Dual6 vds_eff =
+            const DualK vds_diff = vdsat - vds - kVdsDelta;
+            const DualK vds_eff =
                 vdsat - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vdsat));
-            const Dual6 phi_p_vds = phi_m_vbs + vds_eff;
-            const Dual6 bulk_term =
+            const DualK phi_p_vds = phi_m_vbs + vds_eff;
+            const DualK bulk_term =
                 (2.0 / 3.0) * g * (phi_p_vds * d_sqrt(phi_p_vds) - phi_m_vbs * sqrt_phi_vbs);
-            const Dual6 beta_eff = mult * kp_eff * (w / l);
+            const DualK beta_eff = mult * kp_eff * (w / l);
             ids_chan = beta_eff * ((vov_pos + g * sqrt_phi_vbs) * vds_eff - 0.5 * vds_eff * vds_eff - bulk_term) *
                            (1.0 + spec_.lambda_per_v * vds) +
                        1.0e-12 * vds;
 
-            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx). */
-            const double c_ox_tot = mult * cox * w * l;
-            const Dual6 q_inv = c_ox_tot * vov_pos;
-            const Dual6 sat_ratio = vds_eff / (vdsat + 1.0e-3);
-            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
-            const Dual6 s_part = 1.0 - d_part;
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (DualK-exact C = dQ/dx). */
+            const DualK q_inv = c_ox_tot * vov_pos;
+            const DualK sat_ratio = vds_eff / (vdsat + 1.0e-3);
+            const DualK d_part = 0.5 - 0.1 * sat_ratio;
+            const DualK s_part = 1.0 - d_part;
             qd_int = -d_part * q_inv;
             qs_int = -s_part * q_inv;
             qb_int = -0.15 * c_ox_tot * (vg - vb);
@@ -501,50 +567,49 @@ public:
              *   - Velocity saturation Vdsat = Vdsat0 + Vc - sqrt(Vdsat0^2 + Vc^2) & lateral-field deg
              *   - Channel-length modulation via LAMBDA / KAPPA
              */
-            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
-            const Dual6 sqrt_phi_vbs = d_sqrt(phi_m_vbs);
+            const DualK phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const DualK sqrt_phi_vbs = d_sqrt(phi_m_vbs);
             const double sigma = spec_.eta_l3 * (8.15e-22 / (cox * l * l * l));
-            const Dual6 vth =
-                vth0_mag + spec_.gamma_v12 * (sqrt_phi_vbs - std::sqrt(spec_.phi_volts)) - sigma * vds;
-            const Dual6 vov = vgs - vth;
-            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
+            const DualK vth =
+                vth0_mag + spec_.gamma_v12 * (sqrt_phi_vbs - sqrt_phi_) - sigma * vds;
+            const DualK vov = vgs - vth;
+            const DualK vov_pos = d_smooth_floor(vov, 0.0, 1.0e-3);
 
-            const Dual6 f_b = spec_.gamma_v12 / (2.0 * sqrt_phi_vbs);
-            const Dual6 one_p_fb = 1.0 + f_b;
-            const Dual6 vdsat0 = vov_pos / one_p_fb;
-            const Dual6 kp_s = spec_.kp_a_per_v2 / (1.0 + spec_.theta_per_v * vov_pos);
+            const DualK f_b = spec_.gamma_v12 / (2.0 * sqrt_phi_vbs);
+            const DualK one_p_fb = 1.0 + f_b;
+            const DualK vdsat0 = vov_pos / one_p_fb;
+            const DualK kp_s = spec_.kp_a_per_v2 / (1.0 + spec_.theta_per_v * vov_pos);
 
-            Dual6 vdsat = vdsat0;
-            Dual6 vc = Dual6::constant(1.0e9);
+            DualK vdsat = vdsat0;
+            DualK vc = DualK::constant(1.0e9);
             if (spec_.vmax_m_per_s > 0.0) {
-                const Dual6 mu_s = kp_s / cox;
+                const DualK mu_s = kp_s / cox;
                 vc = (spec_.vmax_m_per_s * l) / mu_s;
                 vdsat = vdsat0 + vc - d_sqrt(vdsat0 * vdsat0 + vc * vc);
             }
             constexpr double kVdsDelta = 1.0e-3;
-            const Dual6 vds_diff = vdsat - vds - kVdsDelta;
-            const Dual6 vds_eff =
+            const DualK vds_diff = vdsat - vds - kVdsDelta;
+            const DualK vds_eff =
                 vdsat - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vdsat));
-            const Dual6 lat_deg = (spec_.vmax_m_per_s > 0.0) ? (1.0 + vds_eff / vc) : Dual6::constant(1.0);
-            const Dual6 beta_eff = (mult * kp_s * (w / l)) / lat_deg;
+            const DualK lat_deg = (spec_.vmax_m_per_s > 0.0) ? (1.0 + vds_eff / vc) : DualK::constant(1.0);
+            const DualK beta_eff = (mult * kp_s * (w / l)) / lat_deg;
 
             /* Channel-length modulation (LAMBDA plus empirical KAPPA saturation slope). */
-            Dual6 clm = 1.0 + spec_.lambda_per_v * vds;
+            DualK clm = 1.0 + spec_.lambda_per_v * vds;
             if (spec_.kappa > 0.0 && spec_.lambda_per_v == 0.0) {
-                const Dual6 dv_sat = d_smooth_floor(vds - vdsat, 0.0, 1.0e-3);
+                const DualK dv_sat = d_smooth_floor(vds - vdsat, 0.0, 1.0e-3);
                 const double xd = 3.0e-8; /* ~30 nm characteristic depletion width */
-                const Dual6 dl = xd * d_sqrt(spec_.kappa * dv_sat + 1.0e-9) - xd * std::sqrt(1.0e-9);
-                const Dual6 l_ratio = d_smooth_floor(1.0 - dl / l, 0.25, 0.02);
+                const DualK dl = xd * d_sqrt(spec_.kappa * dv_sat + 1.0e-9) - xd * std::sqrt(1.0e-9);
+                const DualK l_ratio = d_smooth_floor(1.0 - dl / l, 0.25, 0.02);
                 clm = 1.0 / l_ratio;
             }
             ids_chan = beta_eff * (vov_pos - 0.5 * one_p_fb * vds_eff) * vds_eff * clm + 1.0e-12 * vds;
 
-            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx). */
-            const double c_ox_tot = mult * cox * w * l;
-            const Dual6 q_inv = c_ox_tot * vov_pos;
-            const Dual6 sat_ratio = vds_eff / (vdsat + 1.0e-3);
-            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
-            const Dual6 s_part = 1.0 - d_part;
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (DualK-exact C = dQ/dx). */
+            const DualK q_inv = c_ox_tot * vov_pos;
+            const DualK sat_ratio = vds_eff / (vdsat + 1.0e-3);
+            const DualK d_part = 0.5 - 0.1 * sat_ratio;
+            const DualK s_part = 1.0 - d_part;
             qd_int = -d_part * q_inv;
             qs_int = -s_part * q_inv;
             qb_int = -0.15 * c_ox_tot * (vg - vb);
@@ -557,48 +622,47 @@ public:
              *   Id     = Id_sat * (u * (2 - u)) * (1 + (LAMBDA0 - LAMBDA1 * Vbs) * Vds)
              * where u = min(Vds, Vdsat) / Vdsat (smooth hyperbola for C1 derivatives).
              */
-            auto d_pow_pos = [](const Dual6& x, double p) -> Dual6 {
+            auto d_pow_pos = [](const DualK& x, double p) -> DualK {
                 const double xv = std::max(1.0e-12, x.v);
                 const double val = std::exp(p * std::log(xv));
                 const double dval = p * val / xv;
-                Dual6 r{};
+                DualK r{};
                 r.v = val;
-                for (std::size_t i = 0; i < 6u; ++i) r.d[i] = dval * x.d[i];
+                for (std::size_t i = 0; i < K; ++i) r.d[i] = dval * x.d[i];
                 return r;
             };
-            const Dual6 phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
-            const Dual6 sqrt_phi_vbs = d_sqrt(phi_m_vbs);
-            const Dual6 vth = vth0_mag +
-                              spec_.gamma_v12 * (sqrt_phi_vbs - std::sqrt(spec_.phi_volts)) +
+            const DualK phi_m_vbs = d_smooth_floor(spec_.phi_volts - vbs, 0.02, 5.0e-3);
+            const DualK sqrt_phi_vbs = d_sqrt(phi_m_vbs);
+            const DualK vth = vth0_mag +
+                              spec_.gamma_v12 * (sqrt_phi_vbs - sqrt_phi_) +
                               spec_.gamma1_l6 * (phi_m_vbs - spec_.phi_volts) -
                               spec_.sigma_l6 * vds;
-            const Dual6 vov = vgs - vth;
-            const Dual6 vov_pos = d_smooth_floor(vov, 0.0, 2.0e-3);
+            const DualK vov = vgs - vth;
+            const DualK vov_pos = d_smooth_floor(vov, 0.0, 2.0e-3);
 
             constexpr double kVovPad = 1.0e-4;
-            const Dual6 vov_p = vov_pos + kVovPad;
-            const Dual6 vdsat = std::max(1.0e-6, spec_.kv_l6) * d_pow_pos(vov_p, spec_.nv_l6);
+            const DualK vov_p = vov_pos + kVovPad;
+            const DualK vdsat = std::max(1.0e-6, spec_.kv_l6) * d_pow_pos(vov_p, spec_.nv_l6);
 
             constexpr double kVdsDelta = 1.0e-3;
-            const Dual6 vds_diff = vdsat - vds - kVdsDelta;
-            const Dual6 vds_eff =
+            const DualK vds_diff = vdsat - vds - kVdsDelta;
+            const DualK vds_eff =
                 vdsat - 0.5 * (vds_diff + d_sqrt(vds_diff * vds_diff + 4.0 * kVdsDelta * vdsat));
-            const Dual6 u_lin = vds_eff / (vdsat + kVovPad);
-            const Dual6 k_lin = u_lin * (2.0 - u_lin);
+            const DualK u_lin = vds_eff / (vdsat + kVovPad);
+            const DualK k_lin = u_lin * (2.0 - u_lin);
 
             const double pad_pow = std::pow(kVovPad, spec_.nc_l6);
-            const Dual6 id_sat =
+            const DualK id_sat =
                 mult * spec_.kc_l6 * (w / l) * (d_pow_pos(vov_p, spec_.nc_l6) - pad_pow);
-            const Dual6 clm = d_smooth_floor(
+            const DualK clm = d_smooth_floor(
                 1.0 + (spec_.lambda0_l6 - spec_.lambda1_l6 * vbs) * vds, 0.1, 0.02);
             ids_chan = id_sat * k_lin * clm + 1.0e-12 * vds;
 
-            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (Dual6-exact C = dQ/dx). */
-            const double c_ox_tot = mult * cox * w * l;
-            const Dual6 q_inv = c_ox_tot * vov_pos;
-            const Dual6 sat_ratio = vds_eff / (vdsat + 1.0e-3);
-            const Dual6 d_part = 0.5 - 0.1 * sat_ratio;
-            const Dual6 s_part = 1.0 - d_part;
+            /* Smooth charge-conserving Ward-Dutton intrinsic channel charge (DualK-exact C = dQ/dx). */
+            const DualK q_inv = c_ox_tot * vov_pos;
+            const DualK sat_ratio = vds_eff / (vdsat + 1.0e-3);
+            const DualK d_part = 0.5 - 0.1 * sat_ratio;
+            const DualK s_part = 1.0 - d_part;
             qd_int = -d_part * q_inv;
             qs_int = -s_part * q_inv;
             qb_int = -0.15 * c_ox_tot * (vg - vb);
@@ -613,12 +677,12 @@ public:
              *   - Charge-conserving Ward-Dutton intrinsic channel charge partition (Qg+Qd+Qs+Qb = 0)
              */
             const double phi_s = std::max(0.4, spec_.phi_volts);
-            const Dual6 sqrt_phi_vbs = d_sqrt(d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
-            const double sqrt_phi = std::sqrt(phi_s);
+            const DualK sqrt_phi_vbs = d_sqrt(d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
+            const double sqrt_phi = sqrt_phi_bsim_;
 
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
             const double dibl_geom = 1.0 / (1.0 + l / 1.0e-7);
-            const Dual6 vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs -
+            const DualK vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs -
                               spec_.eta0 * dibl_geom * vds;
 
             /* Subthreshold ideality factor n >= 1.05 from depletion capacitance Cdep/Cox. */
@@ -629,89 +693,83 @@ public:
             /* Exact BSIM3/BSIM4 unified Vgsteff:
              *   Strong inversion -> Vgs - Vth; Subthreshold -> exp((Vgs - Vth) / (n * vt)).
              */
-            const Dual6 num = two_n_vt * d_softplus((vgs - vth) / two_n_vt);
+            const DualK num = two_n_vt * d_softplus((vgs - vth) / two_n_vt);
             const double denom_c = 2.0 * n_sub / std::max(0.1, cdep_over_cox);
-            const Dual6 den = 1.0 + denom_c * d_safe_exp(-(vgs - vth - 2.0 * spec_.voff_volts) / two_n_vt, 35.0);
-            const Dual6 vgsteff = num / den;
+            const DualK den = 1.0 + denom_c * d_safe_exp(-(vgs - vth - 2.0 * spec_.voff_volts) / two_n_vt, 35.0);
+            const DualK vgsteff = num / den;
 
             /* Vertical-field mobility degradation u_eff. */
-            const Dual6 e_eff = (vgsteff + 2.0 * vth0_mag) / spec_.tox_m;
-            const Dual6 mob_deg = d_smooth_floor(
+            const DualK e_eff = (vgsteff + 2.0 * vth0_mag) / spec_.tox_m;
+            const DualK mob_deg = d_smooth_floor(
                 1.0 + (spec_.ua_m_per_v + spec_.uc_m_per_v2 * vbs) * e_eff + spec_.ub_m2_per_v2 * e_eff * e_eff,
                 1.0,
                 0.02);
-            const Dual6 u_eff = spec_.u0_m2_per_vs / mob_deg;
+            const DualK u_eff = spec_.u0_m2_per_vs / mob_deg;
 
             /* Bulk charge factor Abulk & velocity saturation Vdsat. */
-            const Dual6 abulk = 1.0 + spec_.k1_v12 / (2.0 * sqrt_phi_vbs);
-            const Dual6 esat_l = (2.0 * spec_.vsat_m_per_s * l) / u_eff;
-            const Dual6 vgst_2vt = vgsteff + 2.0 * vt;
-            const Dual6 vdsat = (esat_l * vgst_2vt) / (abulk * esat_l + vgst_2vt);
+            const DualK abulk = 1.0 + spec_.k1_v12 / (2.0 * sqrt_phi_vbs);
+            const DualK esat_l = (2.0 * spec_.vsat_m_per_s * l) / u_eff;
+            const DualK vgst_2vt = vgsteff + 2.0 * vt;
+            const DualK vdsat = (esat_l * vgst_2vt) / (abulk * esat_l + vgst_2vt);
 
             /* Smooth Vdseff transitioning from Vds (linear) to Vdsat (saturation). */
             const double delta = std::max(1.0e-4, spec_.delta_vds);
-            const Dual6 diff = vdsat - vds - delta;
-            const Dual6 vdseff = vdsat - 0.5 * (diff + d_sqrt(diff * diff + 4.0 * delta * vdsat));
+            const DualK diff = vdsat - vds - delta;
+            const DualK vdseff = vdsat - 0.5 * (diff + d_sqrt(diff * diff + 4.0 * delta * vdsat));
 
             /* Intrinsic channel current Ids0. */
-            const Dual6 ids0 =
+            const DualK ids0 =
                 (w / l) * u_eff * cox * vgsteff *
                 (1.0 - (abulk * vdseff) / (2.0 * vgst_2vt)) *
                 vdseff / (1.0 + vdseff / esat_l);
 
             /* Series S/D resistance Rdsw (BSIM4/BSIM3 parasitic resistance degradation). */
-            const double rds = (spec_.rdsw_ohm_um * 1.0e-6) / w;
-            const Dual6 ids_rds = ids0 / (1.0 + (rds * ids0) / (vdseff + 1.0e-4));
+            const DualK ids_rds = ids0 / (1.0 + (rds_ * ids0) / (vdseff + 1.0e-4));
 
             /* Early voltage channel-length modulation (PCLM). */
-            const double l_scale = std::max(0.5, l / 1.0e-7);
-            const Dual6 va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale + 0.5;
-            const Dual6 clm_factor = 1.0 + (vds - vdseff) / va_clm;
+            const DualK va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale_ + 0.5;
+            const DualK clm_factor = 1.0 + (vds - vdseff) / va_clm;
 
             ids_chan = mult * ids_rds * clm_factor + 1.0e-12 * vds;
 
             /* Ward-Dutton charge-conserving intrinsic channel charges (40/60 partition in saturation). */
-            const double c_ox_tot = mult * cox * w * l;
-            const Dual6 q_inv = c_ox_tot * vgsteff;
-            const Dual6 sat_ratio = vdseff / (vdsat + 1.0e-4);
-            const Dual6 d_part = 0.5 - 0.1 * sat_ratio; /* 0.5 in linear -> 0.4 in saturation */
-            const Dual6 s_part = 1.0 - d_part;          /* 0.5 in linear -> 0.6 in saturation */
+            const DualK q_inv = c_ox_tot * vgsteff;
+            const DualK sat_ratio = vdseff / (vdsat + 1.0e-4);
+            const DualK d_part = 0.5 - 0.1 * sat_ratio; /* 0.5 in linear -> 0.4 in saturation */
+            const DualK s_part = 1.0 - d_part;          /* 0.5 in linear -> 0.6 in saturation */
             qd_int = -d_part * q_inv;
             qs_int = -s_part * q_inv;
-            const Dual6 qb_dep = -0.15 * c_ox_tot * (vg - vb);
+            const DualK qb_dep = -0.15 * c_ox_tot * (vg - vb);
             qb_int = qb_dep;
             qg_int = -(qd_int + qs_int + qb_int); /* Exact Qg + Qd + Qs + Qb = 0! */
         }
 
         /* Overlap capacitances + bulk junction capacitances & diodes. */
-        const double cgso = mult * spec_.cgso_f_per_m * w;
-        const double cgdo = mult * spec_.cgdo_f_per_m * w;
-        const double cgbo = mult * spec_.cgbo_f_per_m * l;
-        const Dual6 q_gs_ov = cgso * (vg - vs);
-        const Dual6 q_gd_ov = cgdo * (vg - vd);
-        const Dual6 q_gb_ov = cgbo * (vg - vb);
-        const Dual6 q_bs_j = pn_depletion_charge(vbs, mult * spec_.cbs_farads, 0.8, 0.5);
-        const Dual6 q_bd_j = pn_depletion_charge(vbd, mult * spec_.cbd_farads, 0.8, 0.5);
+        const DualK q_gs_ov = cgso_ * (vg - vs);
+        const DualK q_gd_ov = cgdo_ * (vg - vd);
+        const DualK q_gb_ov = cgbo_ * (vg - vb);
+        const DualK q_bs_j = pn_depletion_charge(vbs, mult * spec_.cbs_farads, 0.8, 0.5);
+        const DualK q_bd_j = pn_depletion_charge(vbd, mult * spec_.cbd_farads, 0.8, 0.5);
 
-        const Dual6 ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, 1.0e-12);
-        const Dual6 ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, 1.0e-12);
+        const DualK ibs = pn_junction_current(vbs, mult * spec_.js_amps, vt, 1.0e-12);
+        const DualK ibd = pn_junction_current(vbd, mult * spec_.js_amps, vt, 1.0e-12);
 
         /* Terminal currents (passive sign convention: current entering each terminal). */
-        const Dual6 i_d_eff = ids_chan - ibd;
-        const Dual6 i_s_eff = -ids_chan - ibs;
-        const Dual6 i_b_eff = ibs + ibd;
-        const Dual6 i_g_eff = Dual6::constant(0.0);
+        const DualK i_d_eff = ids_chan - ibd;
+        const DualK i_s_eff = -ids_chan - ibs;
+        const DualK i_b_eff = ibs + ibd;
+        const DualK i_g_eff = DualK::constant(0.0);
 
-        const Dual6 q_g_eff = qg_int + q_gs_ov + q_gd_ov + q_gb_ov;
-        const Dual6 q_d_eff = qd_int - q_gd_ov - q_bd_j;
-        const Dual6 q_s_eff = qs_int - q_gs_ov - q_bs_j;
-        const Dual6 q_b_eff = qb_int - q_gb_ov + q_bs_j + q_bd_j;
+        const DualK q_g_eff = qg_int + q_gs_ov + q_gd_ov + q_gb_ov;
+        const DualK q_d_eff = qd_int - q_gd_ov - q_bd_j;
+        const DualK q_s_eff = qs_int - q_gs_ov - q_bs_j;
+        const DualK q_b_eff = qb_int - q_gb_ov + q_bs_j + q_bd_j;
 
         /* Unswap drain/source if Vds < 0, route to internal nodes when RD/RS present, and restore PMOS sign. */
-        std::array<Dual6, 6> f_terms{};
-        std::array<Dual6, 6> q_terms{};
-        const std::size_t idx_d = has_rd ? 4u : 0u;
-        const std::size_t idx_s = has_rs ? 5u : 2u;
+        std::array<DualK, K> f_terms{};
+        std::array<DualK, K> q_terms{};
+        const std::size_t idx_d = (K == 6 && has_rd) ? 4u : 0u;
+        const std::size_t idx_s = (K == 6 && has_rs) ? 5u : 2u;
 
         f_terms[idx_d] = f_terms[idx_d] + (reversed ? i_s_eff : i_d_eff);
         f_terms[1] = f_terms[1] + i_g_eff;
@@ -723,22 +781,28 @@ public:
         q_terms[idx_s] = q_terms[idx_s] + (reversed ? q_d_eff : q_s_eff);
         q_terms[3] = q_terms[3] + q_b_eff;
 
-        if (has_rd) {
-            const Dual6 i_rd = (vd_ext - vd_raw) / (spec_.rd_ohms / mult);
-            f_terms[0] = f_terms[0] + i_rd;
-            f_terms[4] = f_terms[4] - i_rd;
-        }
-        if (has_rs) {
-            const Dual6 i_rs = (vs_ext - vs_raw) / (spec_.rs_ohms / mult);
-            f_terms[2] = f_terms[2] + i_rs;
-            f_terms[5] = f_terms[5] - i_rs;
+        if constexpr (K == 6) {
+            if (has_rd) {
+                const DualK i_rd = (vd_ext - vd_raw) / (spec_.rd_ohms / mult);
+                f_terms[0] = f_terms[0] + i_rd;
+                f_terms[4] = f_terms[4] - i_rd;
+            }
+            if (has_rs) {
+                const DualK i_rs = (vs_ext - vs_raw) / (spec_.rs_ohms / mult);
+                f_terms[2] = f_terms[2] + i_rs;
+                f_terms[5] = f_terms[5] - i_rs;
+            }
         }
 
-        for (std::size_t i = 0; i < 6u; ++i) {
+        for (std::size_t i = 0; i < K; ++i) {
             f_terms[i] = sgn * f_terms[i];
             q_terms[i] = sgn * q_terms[i];
         }
-        return stamp_terminal_duals<6>(target, terms_, slots_, f_terms, q_terms);
+        if constexpr (K == 4) {
+            return stamp_terminal_duals<4>(target, terms4_, slots4_, f_terms, q_terms);
+        } else {
+            return stamp_terminal_duals<6>(target, terms_, slots_, f_terms, q_terms);
+        }
     }
 
     void commit_trial() noexcept override {}
@@ -747,8 +811,25 @@ public:
 private:
     DeviceDescriptor desc_;
     std::array<std::optional<UnknownId>, 6> terms_;
-    std::array<std::array<std::optional<SlotId>, 6>, 6> slots_;
+    std::array<std::optional<UnknownId>, 4> terms4_;
+    std::array<std::array<std::optional<SlotId>, 6>, 6> slots_{};
+    std::array<std::array<std::optional<SlotId>, 4>, 4> slots4_{};
     core::MosfetSpec spec_;
+    bool has_rd_{false};
+    bool has_rs_{false};
+    double vth0_mag_{0.0};
+    double w_{0.0};
+    double l_{0.0};
+    double cox_{0.0};
+    double c_ox_tot_{0.0};
+    double beta_l1_{0.0};
+    double rds_{0.0};
+    double l_scale_{1.0};
+    double cgso_{0.0};
+    double cgdo_{0.0};
+    double cgbo_{0.0};
+    double sqrt_phi_{0.0};
+    double sqrt_phi_bsim_{0.0};
 };
 
 /* ==================== 2. Native Gummel-Poon BJT Device (NPN / PNP) ==================== */

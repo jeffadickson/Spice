@@ -4,7 +4,9 @@
 #include "analysis/rf_steady_state.hpp"
 #include "audit/physical_audit.hpp"
 #include "core/circuit.hpp"
+#include "devices/expr_vm.hpp"
 #include "devices/linear_devices.hpp"
+#include "devices/xspice_analog_devices.hpp"
 #include "parser/spice_parser.hpp"
 
 #include <cmath>
@@ -556,7 +558,7 @@ TEST_CASE("M2h.6: Repo netlist compatibility (unit suffixes, R ac=, DISTOF1/2, M
         REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
         analysis::OpResult op;
         REQUIRE(analysis::run_op(plan, analysis::AnalysisCommonOptions{}, op).ok());
-        const double vh = op.values[find_sig(plan, "v(X1.hidden)")];
+        const double vh = op.values[find_sig(plan, "v(x1.hidden)")];
         REQUIRE(std::abs(vh - 1.0) < 1e-12);
     }
 
@@ -3340,6 +3342,437 @@ TEST_CASE("Wave 6: audits, TRNOISE RTS, TABLE exprs, compact models, Xyce Y/U, X
 
     std::error_code rm_ec;
     fs::remove_all(tmp_dir, rm_ec);
+}
+
+TEST_CASE("Wave 7: mixed-corpus SV-RNM, VAMS, fused XSPICE, d_process, .vec/.stb/.pss, solver/VM fast paths") {
+    namespace fs = std::filesystem;
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_wave7_tests";
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
+    fs::create_directories(tmp_dir, ec);
+    auto write_file = [](const fs::path& p, const std::string& content) {
+        std::ofstream ofs(p);
+        ofs << content;
+    };
+    auto find_sig = [](const devices::CompiledPlan& pl, const std::string& id) -> std::size_t {
+        for (std::size_t i = 0u; i < pl.signals.size(); ++i) {
+            if (pl.signals[i].id == id) return i;
+        }
+        return 0u;
+    };
+
+    /* 1a. SV-RNM package/nettype real port, $bound_step with unbound internal node, and trivially-copyable $display. */
+    const fs::path sv_path = tmp_dir / "w7_rnm.sv";
+    write_file(sv_path,
+        "package w7_pkg;\n"
+        "  nettype real rnet_t;\n"
+        "endpackage\n"
+        "`timescale 1ns/1ps\n"
+        "module w7_rnm(vin, vout, q);\n"
+        "  import w7_pkg::*;\n"
+        "  input vin; rnet_t vin;\n"
+        "  output vout; rnet_t vout;\n"
+        "  output q; reg q;\n"
+        "  assign vout = vin * 2.0 + 0.25;\n"
+        "  initial begin q = 1'b0; end\n"
+        "  always @(posedge q) begin q <= q; end\n"
+        "endmodule\n");
+    const fs::path va_path = tmp_dir / "w7_vco.va";
+    write_file(va_path,
+        "`include \"disciplines.vams\"\n"
+        "module w7_vco(vin, vout);\n"
+        "  input vin; output vout; electrical vin, vout;\n"
+        "  electrical fn;\n"
+        "  real x;\n"
+        "  analog begin\n"
+        "    I(fn) <+ V(fn);\n"
+        "    x = V(vin);\n"
+        "    V(vout) <+ 1.5 * x + V(fn);\n"
+        "    @(initial_step) $display(\"w7_vco_init=%g\", x);\n"
+        "    $bound_step(1e-9);\n"
+        "  end\n"
+        "endmodule\n");
+    const fs::path lp_path = tmp_dir / "w7_lp.va";
+    write_file(lp_path,
+        "`include \"disciplines.vams\"\n"
+        "module w7_lp(vin, vout);\n"
+        "  input vin; output vout; electrical vin, vout;\n"
+        "  analog begin\n"
+        "    V(vout) <+ laplace_np(V(vin), '{1.0}, '{-1.0e6, 0.0});\n"
+        "  end\n"
+        "endmodule\n");
+    const fs::path ddt_path = tmp_dir / "w7_ddt.va";
+    write_file(ddt_path,
+        "`include \"disciplines.vams\"\n"
+        "module w7_ddt(vin, vout);\n"
+        "  input vin; output vout; electrical vin, vout;\n"
+        "  analog begin\n"
+        "    V(vout) <+ 1.0e-6 * ddt(V(vin));\n"
+        "  end\n"
+        "endmodule\n");
+    {
+        const std::string deck_txt =
+            "Wave 7 VAMS/SV-RNM\n"
+            ".hdl \"" + sv_path.string() + "\"\n"
+            ".hdl \"" + va_path.string() + "\"\n"
+            ".hdl \"" + lp_path.string() + "\"\n"
+            ".hdl \"" + ddt_path.string() + "\"\n"
+            "Vin vin 0 dc 1.0 ac 1.0 PWL(0 0.0 1n 1.0 10n 1.0)\n"
+            "Xrnm vin vrnm qrnm w7_rnm\n"
+            "Xvco vin vvco w7_vco\n"
+            "Xlp vin vlp w7_lp\n"
+            "Xddt vin vddt w7_ddt\n"
+            "Rr vrnm 0 10k\n"
+            "Rq qrnm 0 10k\n"
+            "Rv vvco 0 10k\n"
+            "Rl vlp 0 10k\n"
+            "Rd vddt 0 10k\n"
+            ".ac dec 2 1e4 1e7\n"
+            ".tran 0.5n 4n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+
+        analysis::AcOptions ao{};
+        ao.frequencies_hz = {1.0e4, 1.0e6 / (2.0 * std::numbers::pi), 1.0e7};
+        analysis::AcResult ar;
+        REQUIRE(analysis::run_ac(plan, ao, ar).ok());
+        const std::size_t lp_sig = find_sig(plan, "v(vlp)");
+        const std::size_t ddt_sig = find_sig(plan, "v(vddt)");
+        REQUIRE(std::abs(std::abs(ar.points[0].values[lp_sig]) - 1.0) < 0.05);
+        REQUIRE(std::abs(std::abs(ar.points[1].values[ddt_sig]) - 1.0) < 0.05);
+
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 4.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(vvco)")] - 1.5) < 0.05);
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(vrnm)")] - 2.25) < 0.05);
+    }
+    {
+        const std::string lp_tran_txt =
+            "Wave 7 laplace_np TRAN step\n"
+            ".hdl \"" + lp_path.string() + "\"\n"
+            "Vin vin 0 PWL(0 0.0 1n 1.0 5u 1.0)\n"
+            "Xlp vin vlp w7_lp\n"
+            "Rl vlp 0 10k\n"
+            ".tran 0.05u 4u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(lp_tran_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.05e-6;
+        to.stop_s = 4.0e-6;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const std::size_t lp_sig = find_sig(plan, "v(vlp)");
+        auto sample_near = [&](double target_t) -> double {
+            std::size_t best_i = 0u;
+            double best_dt = std::abs(tr.samples[0].time_s - target_t);
+            for (std::size_t i = 1u; i < tr.samples.size(); ++i) {
+                const double dt = std::abs(tr.samples[i].time_s - target_t);
+                if (dt < best_dt) {
+                    best_dt = dt;
+                    best_i = i;
+                }
+            }
+            return tr.samples[best_i].values[lp_sig];
+        };
+        REQUIRE(std::abs(sample_near(1.0e-6) - (1.0 - std::exp(-1.0))) < 0.05);
+        REQUIRE(std::abs(sample_near(4.0e-6) - (1.0 - std::exp(-4.0))) < 0.05);
+    }
+
+    /* 1b. Standalone unbound internal node with $bound_step (single-pass eligible without $display). */
+    const fs::path vco_sp_path = tmp_dir / "w7_vco_sp.va";
+    write_file(vco_sp_path,
+        "`include \"disciplines.vams\"\n"
+        "module w7_vco_sp(vin, vout);\n"
+        "  input vin; output vout; electrical vin, vout;\n"
+        "  electrical fn;\n"
+        "  analog begin\n"
+        "    I(fn) <+ V(fn);\n"
+        "    V(vout) <+ 2.0 * V(vin) + V(fn);\n"
+        "    $bound_step(1e-9);\n"
+        "  end\n"
+        "endmodule\n");
+    {
+        const std::string deck_txt =
+            "Wave 7 VCO single-pass\n"
+            ".hdl \"" + vco_sp_path.string() + "\"\n"
+            "Vin vin 0 dc 0.75\n"
+            "X1 vin vout w7_vco_sp\n"
+            "Rl vout 0 10k\n"
+            ".tran 0.5n 2n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 2.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(vout)")] - 1.5) < 0.05);
+    }
+
+    /* 2. .vec stimulus + large O(log N) PWL + .stb probe= + .pss tstab=. */
+    const fs::path vec_path = tmp_dir / "w7_stim.vec";
+    write_file(vec_path,
+        "radix 1 1\n"
+        "io i i\n"
+        "vname a b\n"
+        "tunit ns\n"
+        "vih 1.8\n"
+        "vil 0.0\n"
+        "trise 0.2\n"
+        "tfall 0.2\n"
+        "0 0 0\n"
+        "2 1 0\n"
+        "4 1 1\n");
+    {
+        std::ostringstream pwl_ss;
+        pwl_ss << "PWL(";
+        for (int k = 0; k <= 80; ++k) {
+            pwl_ss << (k * 0.1) << "n " << ((k >= 40) ? 1.0 : 0.0) << " ";
+        }
+        pwl_ss << ")";
+        const std::string deck_txt =
+            "Wave 7 .vec and PWL\n"
+            ".vec \"" + vec_path.string() + "\"\n"
+            "Ra a 0 10k\n"
+            "Rb b 0 10k\n"
+            "Vp pnode 0 " + pwl_ss.str() + "\n"
+            "Rp pnode 0 10k\n"
+            ".tran 0.5n 8n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 8.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(a)")] - 1.8) < 0.05);
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(b)")] - 1.8) < 0.05);
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(pnode)")] - 1.0) < 0.05);
+    }
+    {
+        const std::string stb_txt =
+            "Wave 7 .stb probe=\n"
+            "Vprobe fb in 0\n"
+            "Eamp out 0 0 in 10\n"
+            "R1 out fb 1k\n"
+            "C1 fb 0 1n\n"
+            ".stb dec 4 100 10meg probe=vprobe\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(stb_txt, deck).ok());
+        REQUIRE(!deck.analyses.empty());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::StbOptions so{};
+        so.probe_source_id = "Vprobe";
+        so.frequencies_hz = {100.0, 1.0e5};
+        analysis::StbResult sr;
+        REQUIRE(analysis::run_stb(plan, so, sr).ok());
+        REQUIRE(sr.points.size() == 2u);
+        REQUIRE(std::abs(sr.points[0].loop_gain) > 5.0);
+    }
+    {
+        const std::string pss_txt =
+            "Wave 7 .pss tstab\n"
+            "Vin in 0 SIN(0 1.0 1meg)\n"
+            "R1 in out 1k\n"
+            "C1 out 0 159.15p\n"
+            ".pss fund=1meg tstab=3u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(pss_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::PssOptions po{};
+        po.fundamental_hz = 1.0e6;
+        po.tstab_s = 3.0e-6;
+        po.steps_per_period = 32u;
+        analysis::PssResult pr;
+        REQUIRE(analysis::run_pss(plan, po, pr).ok());
+        REQUIRE(pr.converged);
+        REQUIRE(pr.periodicity_error < 1.0e-6);
+    }
+
+    /* 3. Native branch-free AdcBridge/DacBridge/DDff/DJkff + fused d_tristate and cyclic PFD gate bank. */
+    {
+        core::XspiceAnalogSpec dff_spec{};
+        dff_spec.kind = core::XspiceAnalogKind::DDff;
+        REQUIRE(devices::xspice_analog_branch_count(dff_spec) == 0u);
+        core::XspiceAnalogSpec jk_spec{};
+        jk_spec.kind = core::XspiceAnalogKind::DJkff;
+        REQUIRE(devices::xspice_analog_branch_count(jk_spec) == 0u);
+
+        const std::string xsp_txt =
+            "Wave 7 fused XSPICE + branch-free FF\n"
+            "Vdin din 0 1.0\n"
+            "Vclk clk 0 PULSE(0 1 2n 0.2n 0.2n 2n 4n)\n"
+            "Ven en 0 PWL(0 0 3n 0 3.2n 1)\n"
+            "Aadc [din] [ddin] amod\n"
+            ".model amod adc_bridge(in_low=0.5 in_high=0.5)\n"
+            "Aclk [clk] [dclk] amod\n"
+            "Aen [en] [den] amod\n"
+            "Adff ddin dclk null null qd qdb dffm\n"
+            ".model dffm d_dff(ic=0)\n"
+            "Ajk ddin ddin dclk null null qj qjb jkm\n"
+            ".model jkm d_jkff(ic=0)\n"
+            "Atri ddin den tri_out trim\n"
+            ".model trim d_tristate\n"
+            "Rtri tri_out 0 1k\n"
+            "Aup_inv up_fb up_n invm\n"
+            ".model invm d_inverter\n"
+            "Aand [dclk up_n] rst_p andm\n"
+            ".model andm d_and\n"
+            "Anor [rst_p dclk] up_fb norm\n"
+            ".model norm d_nor\n"
+            "Adac [qd] [aq] dacm\n"
+            ".model dacm dac_bridge(out_low=0 out_high=3.3)\n"
+            ".tran 0.5n 8n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(xsp_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 8.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(std::abs(tr.samples.back().values[find_sig(plan, "v(aq)")] - 3.3) < 0.1);
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(tri_out)")] > 0.8);
+    }
+
+    /* 4. d_process: fail-closed missing executable + live POSIX /bin/sh echo peer. */
+    {
+        const std::string missing_txt =
+            "Wave 7 d_process missing\n"
+            "Vdin din 0 1\n"
+            "Vclk clk 0 PULSE(0 1 1n 0.1n 0.1n 1n 2n)\n"
+            "Aproc [din] clk null [dout] pm\n"
+            ".model pm d_process(process_file=\"definitely_missing_spice_peer_w7\")\n"
+            ".tran 0.5n 4n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(missing_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 4.0e-9;
+        analysis::TransientResult tr;
+        const auto diag = analysis::run_transient(plan, to, tr);
+        REQUIRE(!diag.ok());
+        REQUIRE(diag.code == core::StatusCode::Unsupported);
+    }
+#if !defined(_WIN32)
+    {
+        const fs::path echo_script = tmp_dir / "echo_peer.sh";
+        write_file(echo_script,
+            "#!/bin/sh\n"
+            "while IFS= read -r line; do\n"
+            "  printf '%s\\n' \"$line\"\n"
+            "done\n");
+        const std::string echo_txt =
+            "Wave 7 d_process echo peer\n"
+            "Vdin din 0 1\n"
+            "Vclk clk 0 PULSE(0 1 1n 0.1n 0.1n 1n 2n)\n"
+            "Aproc [din] clk null [dout] pm\n"
+            ".model pm d_process(process_file=\"/bin/sh\" process_params=[\"" + echo_script.string() + "\"])\n"
+            ".tran 0.5n 4n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(echo_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.5e-9;
+        to.stop_s = 4.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(tr.samples.back().values[find_sig(plan, "v(dout)")] > 0.8);
+    }
+#endif
+
+    /* 5a. Pure-affine CompiledExpr fast path vs non-affine sparse-derivative path. */
+    {
+        auto res_node = [](const std::string& nm, std::int32_t& out) -> bool {
+            if (nm == "a") { out = 0; return true; }
+            if (nm == "b") { out = 1; return true; }
+            if (nm == "c") { out = 2; return true; }
+            return false;
+        };
+        auto res_br = [](const std::string&, std::uint32_t&) -> bool { return false; };
+        devices::CompiledExpr affine_e;
+        REQUIRE(devices::CompiledExpr::compile("1.5 + 2.0 * (v(a)/2 - v(b)/4 + v(c)/8)", res_node, res_br, affine_e).ok());
+        devices::CompiledExpr nonlin_e;
+        REQUIRE(devices::CompiledExpr::compile("v(a) * v(b) + 3.0 * v(c)", res_node, res_br, nonlin_e).ok());
+        const std::vector<double> xs{4.0, 2.0, 8.0};
+        devices::ExprEvalResult ea, en;
+        REQUIRE(affine_e.evaluate(xs, 0.0, ea).ok());
+        REQUIRE(nonlin_e.evaluate(xs, 0.0, en).ok());
+        REQUIRE(std::abs(ea.value - 6.5) < 1.0e-12);
+        REQUIRE(ea.partials.size() == 3u);
+        REQUIRE(std::abs(ea.partials[0] - 1.0) < 1.0e-12);
+        REQUIRE(std::abs(ea.partials[1] + 0.5) < 1.0e-12);
+        REQUIRE(std::abs(ea.partials[2] - 0.25) < 1.0e-12);
+        REQUIRE(std::abs(en.value - 32.0) < 1.0e-12);
+        REQUIRE(en.partials.size() == 3u);
+        REQUIRE(std::abs(en.partials[0] - 2.0) < 1.0e-12);
+        REQUIRE(std::abs(en.partials[1] - 4.0) < 1.0e-12);
+        REQUIRE(std::abs(en.partials[2] - 3.0) < 1.0e-12);
+    }
+
+    /* 5b. Steep inductive-commutation switch-off into body diode + breakpoint sliver + store_samples=false. */
+    {
+        const std::string buck_txt =
+            "Wave 7 inductive switch commutation\n"
+            "vin vin 0 5\n"
+            "vghs ghs 0 PULSE(0 5 0 10n 10n 1.2u 2u)\n"
+            "vgls gls 0 PULSE(5 0 0 10n 10n 1.2u 2u)\n"
+            "shs vin sw ghs 0 swp\n"
+            "sls sw 0 gls 0 swp\n"
+            ".model swp sw vt=2.5 vh=0.1 ron=20m roff=1e9\n"
+            "dls 0 sw dbody\n"
+            ".model dbody d(is=1e-12 rs=10m)\n"
+            "lbuck sw lx 22u\n"
+            "rdcr lx vout 20m\n"
+            "cout vout ce 4.7u\n"
+            "resr ce 0 10m\n"
+            "rload vout 0 2\n"
+            ".tran 50n 6u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(buck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+
+        analysis::TransientOptions to{};
+        to.step_s = 50.0e-9;
+        to.stop_s = 6.0e-6;
+        to.store_samples = false;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(tr.samples.empty());
+        REQUIRE(tr.accepted_steps > 100u);
+    }
+
+    fs::remove_all(tmp_dir, ec);
 }
 
 #if !defined(SPICE_V2_USE_CATCH2)

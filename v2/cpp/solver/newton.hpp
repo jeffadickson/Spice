@@ -54,6 +54,8 @@ struct NewtonProblem {
     double alpha{0.0};                   /* 0 for DC, 1/h for BE, 2/h for Trap */
     double f_scale{1.0};                 /* 1.0 for DC/BE, 1.0 for Trap when history = F_prev - 2/h Q_prev */
     std::span<const double> history;     /* Optional length=dim additive constant vector */
+    std::vector<double>* out_f{nullptr}; /* Optional output: converged F(x) to avoid redundant re-eval */
+    std::vector<double>* out_q{nullptr}; /* Optional output: converged Q(x) to avoid redundant re-eval */
 };
 
 [[nodiscard]] core::Diagnostic solve_newton(

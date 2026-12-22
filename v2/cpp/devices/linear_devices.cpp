@@ -1243,8 +1243,8 @@ public:
     }
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
-        ExprEvalResult eval{};
-        if (auto d = expr_.evaluate(ctx.x, ctx.time_s, eval, ctx.temperature_k); !d.ok()) return d;
+        if (auto d = expr_.evaluate(ctx.x, ctx.time_s, eval_scratch_, ctx.temperature_k); !d.ok()) return d;
+        const auto& eval = eval_scratch_;
 
         if (is_flux_) {
             /* Flux-conserving L1 p n Flux={expr}: F_br = v_p - v_n, Q_br = -Phi(x), exact dQ/dx. */
@@ -1332,6 +1332,7 @@ private:
     bool is_flux_;
     bool is_inductance_;
     CompiledExpr expr_;
+    ExprEvalResult eval_scratch_{};
     std::optional<SlotId> p_br_, n_br_, br_p_, br_n_, br_br_;
     std::optional<SlotId> pp_, pn_, np_, nn_;
     std::vector<std::optional<SlotId>> br_ref_slots_;
@@ -1831,8 +1832,10 @@ public:
           cn_(cn),
           vt_(spec.vt_volts),
           vh_(spec.vh_volts),
-          ln_gon_(std::log(1.0 / spec.ron_ohms)),
-          ln_goff_(std::log(1.0 / spec.roff_ohms)),
+          gon_(1.0 / spec.ron_ohms),
+          goff_(1.0 / spec.roff_ohms),
+          ln_gon_(std::log(gon_)),
+          ln_goff_(std::log(goff_)),
           ilimit_(spec.ilimit_amps),
           is_generic_switch_(spec.is_generic_switch),
           hysteresis_(spec.hysteresis),
@@ -1880,36 +1883,58 @@ public:
         const double vc = pol * vc_raw;
         const double vt_eff = pol * vt_;
 
-        double sigma = 0.0;
-        double dsigma_dvc = 0.0;
+        double g = 0.0;
+        double dg_dvc = 0.0;
         if (!hysteresis_) {
             if (is_generic_switch_) {
                 /* Cubic Hermite log-conductance interpolation across [vt - vh, vt + vh]. */
                 const double u = (vc - vt_eff) / vh_;
                 if (u <= -1.0) {
-                    sigma = 0.0;
-                    dsigma_dvc = 0.0;
+                    g = goff_;
+                    dg_dvc = 0.0;
                 } else if (u >= 1.0) {
-                    sigma = 1.0;
-                    dsigma_dvc = 0.0;
+                    g = gon_;
+                    dg_dvc = 0.0;
                 } else {
-                    sigma = 0.5 + 0.75 * u - 0.25 * u * u * u;
-                    dsigma_dvc = pol * (0.75 - 0.75 * u * u) / vh_;
+                    const double sigma = 0.5 + 0.75 * u - 0.25 * u * u * u;
+                    const double dsigma_dvc = pol * (0.75 - 0.75 * u * u) / vh_;
+                    g = std::exp((1.0 - sigma) * ln_goff_ + sigma * ln_gon_);
+                    dg_dvc = g * (ln_gon_ - ln_goff_) * dsigma_dvc;
                 }
             } else {
-                const double u = std::clamp((vc - vt_eff) / vh_, -30.0, 30.0);
-                const double th = std::tanh(u);
-                sigma = 0.5 * (1.0 + th);
-                dsigma_dvc = pol * 0.5 * (1.0 - th * th) / vh_;
+                const double u_raw = (vc - vt_eff) / vh_;
+                if (u_raw <= -18.0) {
+                    g = goff_;
+                    dg_dvc = 0.0;
+                } else if (u_raw >= 18.0) {
+                    g = gon_;
+                    dg_dvc = 0.0;
+                } else {
+                    const double th = std::tanh(u_raw);
+                    const double sigma = 0.5 * (1.0 + th);
+                    const double dsigma_dvc = pol * 0.5 * (1.0 - th * th) / vh_;
+                    g = std::exp((1.0 - sigma) * ln_goff_ + sigma * ln_gon_);
+                    dg_dvc = g * (ln_gon_ - ln_goff_) * dsigma_dvc;
+                }
             }
         } else {
             /* Committed two-state hysteresis: switches ON at vt + vh, OFF at vt - vh. */
             const double thresh = accepted_on_ ? (vt_eff - vh_) : (vt_eff + vh_);
-            const double edge_w = std::max(1.0e-5, 0.02 * vh_);
-            const double u = std::clamp((vc - thresh) / edge_w, -30.0, 30.0);
-            const double th = std::tanh(u);
-            sigma = 0.5 * (1.0 + th);
-            dsigma_dvc = pol * 0.5 * (1.0 - th * th) / edge_w;
+            const double edge_w = std::max(1.0e-5, 0.08 * vh_);
+            const double u_raw = (vc - thresh) / edge_w;
+            if (u_raw <= -18.0) {
+                g = goff_;
+                dg_dvc = 0.0;
+            } else if (u_raw >= 18.0) {
+                g = gon_;
+                dg_dvc = 0.0;
+            } else {
+                const double th = std::tanh(u_raw);
+                const double sigma = 0.5 * (1.0 + th);
+                const double dsigma_dvc = pol * 0.5 * (1.0 - th * th) / edge_w;
+                g = std::exp((1.0 - sigma) * ln_goff_ + sigma * ln_gon_);
+                dg_dvc = g * (ln_gon_ - ln_goff_) * dsigma_dvc;
+            }
             if (!accepted_on_ && vc >= vt_eff + vh_) {
                 trial_on_ = true;
             } else if (accepted_on_ && vc <= vt_eff - vh_) {
@@ -1919,8 +1944,6 @@ public:
             }
         }
 
-        const double g = std::exp((1.0 - sigma) * ln_goff_ + sigma * ln_gon_);
-        const double dg_dvc = g * (ln_gon_ - ln_goff_) * dsigma_dvc;
         double i = g * vd;
         double di_dvd = g;
         double di_dvc = vd * dg_dvc;
@@ -1954,7 +1977,7 @@ public:
 private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_, cp_, cn_;
-    double vt_, vh_, ln_gon_, ln_goff_;
+    double vt_, vh_, gon_, goff_, ln_gon_, ln_goff_;
     double ilimit_{0.0};
     bool is_generic_switch_{false};
     bool hysteresis_{false};
@@ -2959,38 +2982,56 @@ Diagnostic compile_circuit(
     };
 
     /* 2. Assign branch current unknowns for V, L, SaturableCore, E, H, Laplace E, B_v/Flux/L, and stiff/referenced branch R. */
+    plan.branch_terminals.clear();
     std::unordered_map<std::string, UnknownId> branch_unknowns_lower;
-    auto record_branch = [&](const std::string& id, UnknownId br) {
+    auto record_branch = [&](const std::string& id,
+                             UnknownId br,
+                             std::optional<UnknownId> tp = std::nullopt,
+                             std::optional<UnknownId> tn = std::nullopt) {
         plan.branch_unknowns.emplace(id, br);
         branch_unknowns_lower.emplace(to_lower_copy(id), br);
+        plan.branch_terminals.emplace_back(tp, tn);
     };
     for (const auto& elem : circuit.elements) {
-        bool has_branch = std::holds_alternative<core::VoltageSourceSpec>(elem) ||
-                          std::holds_alternative<core::InductorSpec>(elem) ||
-                          std::holds_alternative<core::SaturableCoreSpec>(elem) ||
-                          std::holds_alternative<core::VcvsSpec>(elem) ||
-                          std::holds_alternative<core::CcvsSpec>(elem);
-        if (const auto* r = std::get_if<core::ResistorSpec>(&elem); r != nullptr && use_branch_resistor(*r)) {
-            has_branch = true;
-        }
-        if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem);
-            b != nullptr && (b->is_voltage || b->is_flux || b->is_inductance)) {
-            has_branch = true;
-        }
-        if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem); ls != nullptr && ls->is_voltage) {
-            has_branch = true;
-        }
-        if (has_branch) {
-            const auto& id = core::element_id(elem);
+        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
             const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
-            record_branch(id, br);
-            plan.signals.push_back(core::SignalDescriptor{"i(" + id + ")", "current", "A"});
+            record_branch(v->id, br, CompiledPlan::node_unknown(v->p), CompiledPlan::node_unknown(v->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + v->id + ")", "current", "A"});
+        } else if (const auto* l = std::get_if<core::InductorSpec>(&elem)) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(l->id, br, CompiledPlan::node_unknown(l->p), CompiledPlan::node_unknown(l->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + l->id + ")", "current", "A"});
+        } else if (const auto* sc = std::get_if<core::SaturableCoreSpec>(&elem)) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(sc->id, br, CompiledPlan::node_unknown(sc->p), CompiledPlan::node_unknown(sc->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + sc->id + ")", "current", "A"});
+        } else if (const auto* e = std::get_if<core::VcvsSpec>(&elem)) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(e->id, br, CompiledPlan::node_unknown(e->p), CompiledPlan::node_unknown(e->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + e->id + ")", "current", "A"});
+        } else if (const auto* h = std::get_if<core::CcvsSpec>(&elem)) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(h->id, br, CompiledPlan::node_unknown(h->p), CompiledPlan::node_unknown(h->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + h->id + ")", "current", "A"});
+        } else if (const auto* r = std::get_if<core::ResistorSpec>(&elem); r != nullptr && use_branch_resistor(*r)) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(r->id, br, CompiledPlan::node_unknown(r->p), CompiledPlan::node_unknown(r->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + r->id + ")", "current", "A"});
+        } else if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem);
+                   b != nullptr && (b->is_voltage || b->is_flux || b->is_inductance)) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(b->id, br, CompiledPlan::node_unknown(b->p), CompiledPlan::node_unknown(b->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + b->id + ")", "current", "A"});
+        } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem); ls != nullptr && ls->is_voltage) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(ls->id, br, CompiledPlan::node_unknown(ls->p), CompiledPlan::node_unknown(ls->n));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + ls->id + ")", "current", "A"});
         } else if (const auto* tl = std::get_if<core::TransmissionLineSpec>(&elem)) {
             const auto br1 = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
-            record_branch(tl->id + ":1", br1);
+            record_branch(tl->id + ":1", br1, CompiledPlan::node_unknown(tl->p1), CompiledPlan::node_unknown(tl->n1));
             plan.signals.push_back(core::SignalDescriptor{"i(" + tl->id + ":1)", "current", "A"});
             const auto br2 = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
-            record_branch(tl->id + ":2", br2);
+            record_branch(tl->id + ":2", br2, CompiledPlan::node_unknown(tl->p2), CompiledPlan::node_unknown(tl->n2));
             plan.signals.push_back(core::SignalDescriptor{"i(" + tl->id + ":2)", "current", "A"});
         } else if (const auto* xa = std::get_if<core::XspiceAnalogSpec>(&elem)) {
             const std::size_t n_br = xspice_analog_branch_count(*xa);
@@ -3055,6 +3096,7 @@ Diagnostic compile_circuit(
     /* 3. Instantiate DAE devices and collect sparse stencils. */
     std::vector<DiodeBankEntry> simd_diode_entries;
     std::vector<MosfetL1BankEntry> simd_mosfet_l1_entries;
+    std::vector<DigitalGateBankEntry> gate_bank_entries;
     for (const auto& elem : circuit.elements) {
         if (const auto* r = std::get_if<core::ResistorSpec>(&elem)) {
             auto p = CompiledPlan::node_unknown(r->p);
@@ -3319,6 +3361,10 @@ Diagnostic compile_circuit(
             for (NodeId nid : xa->ports) {
                 port_unks.push_back(CompiledPlan::node_unknown(nid));
             }
+            if (xa->kind == core::XspiceAnalogKind::DigitalGate) {
+                gate_bank_entries.push_back(DigitalGateBankEntry{xa, std::move(port_unks)});
+                continue;
+            }
             const auto br_it = xspice_branch_nodes.find(xa->id);
             const auto int_it = xspice_int_nodes.find(xa->id);
             const std::span<const UnknownId> br_span =
@@ -3343,11 +3389,19 @@ Diagnostic compile_circuit(
             const std::span<const UnknownId> br_span =
                 (br_it != vams_branch_nodes.end()) ? std::span<const UnknownId>(br_it->second) : std::span<const UnknownId>{};
             std::unique_ptr<Device> dev;
-            if (auto d = create_vams_device(*va, port_unks, br_span, coords, dev); !d.ok()) {
+            if (auto d = create_vams_device(*va, port_unks, br_span, coords, dev, &plan.circuit); !d.ok()) {
                 return d;
             }
             plan.devices.push_back(std::move(dev));
         }
+    }
+
+    if (!gate_bank_entries.empty()) {
+        auto bank = create_xspice_digital_gate_bank(gate_bank_entries, coords);
+        if (!bank) {
+            return Diagnostic::error(StatusCode::InvalidArgument, "failed to create XSPICE digital gate bank");
+        }
+        plan.devices.push_back(std::move(bank));
     }
 
     if (simd_diode_entries.size() >= 4u) {

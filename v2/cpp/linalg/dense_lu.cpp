@@ -289,9 +289,16 @@ double real_backward_error(
     if (n == 0 || values.size() != pattern.nnz() || x.size() != n || rhs.size() != n) {
         return std::numeric_limits<double>::infinity();
     }
-    std::vector<double> ax(n, 0.0);
-    std::vector<double> abs_ax(n, 0.0);
-    std::vector<double> row_norm(n, 0.0);
+    thread_local std::vector<double> ax;
+    thread_local std::vector<double> abs_ax;
+    thread_local std::vector<double> row_norm;
+    try {
+        ax.assign(n, 0.0);
+        abs_ax.assign(n, 0.0);
+        row_norm.assign(n, 0.0);
+    } catch (...) {
+        return std::numeric_limits<double>::infinity();
+    }
     double x_inf = 0.0;
     for (std::uint32_t col = 0; col < n; ++col) {
         const double xj = x[col];

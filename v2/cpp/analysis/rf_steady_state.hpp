@@ -53,6 +53,7 @@ struct HbResult {
 struct PssOptions {
     double fundamental_hz{0.0};
     std::size_t steps_per_period{64};
+    double tstab_s{0.0};
     std::size_t max_shooting_iterations{30};
     double periodic_tol{1.0e-9};
     IntegrationMethod method{IntegrationMethod::BackwardEuler};

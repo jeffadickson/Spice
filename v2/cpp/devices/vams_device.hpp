@@ -53,6 +53,7 @@ void collect_vams_breakpoints(
     std::span<const std::optional<core::UnknownId>> port_unks,
     std::span<const core::UnknownId> branch_unks,
     std::vector<std::pair<std::uint32_t, std::uint32_t>>& out_coords,
-    std::unique_ptr<dae::Device>& out_dev);
+    std::unique_ptr<dae::Device>& out_dev,
+    const core::Circuit* circuit = nullptr);
 
 }  // namespace spice::devices

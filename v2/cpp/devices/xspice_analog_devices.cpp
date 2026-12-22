@@ -7,15 +7,25 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <queue>
 #include <span>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+#if !defined(_WIN32)
+#include <csignal>
+#include <fcntl.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 namespace spice::devices {
 
@@ -2217,11 +2227,10 @@ private:
     std::optional<SlotId> s_out_br_, s_br_out_, s_br_in_;
 };
 
-/* 25. DDff (d_dff: data clk set reset out nout; 2 branch unknowns for out/nout) */
+/* 25. DDff (d_dff: data clk set reset out nout; branch-free Norton output kGout = 1000 S) */
 class DDffDevice final : public Device {
 public:
     DDffDevice(std::span<const std::optional<UnknownId>> p,
-               std::span<const UnknownId> brs,
                const XspiceAnalogSpec& spec,
                CoordList& coords)
         : data_(p.size() > 0u ? p[0] : std::nullopt),
@@ -2230,25 +2239,21 @@ public:
           reset_(p.size() > 3u ? p[3] : std::nullopt),
           out_(p.size() > 4u ? p[4] : std::nullopt),
           nout_(p.size() > 5u ? p[5] : std::nullopt),
-          br_out_(brs[0]),
-          br_nout_(brs[1]),
           set_null_(spec.port_is_null.size() > 2u && spec.port_is_null[2]),
           reset_null_(spec.port_is_null.size() > 3u && spec.port_is_null[3]),
           out_null_(spec.port_is_null.size() > 4u && spec.port_is_null[4]),
           nout_null_(spec.port_is_null.size() > 5u && spec.port_is_null[5]),
           ic_q_((std::llround(get_num(spec, "ic", 0.0)) == 1LL) ? 1.0 : 0.0),
+          set_delay_s_(get_num(spec, "set_delay", 0.0)),
+          reset_delay_s_(get_num(spec, "reset_delay", 0.0)),
           accepted_q_(ic_q_),
           trial_q_(ic_q_) {
         if (!out_null_ && out_.has_value()) {
-            add_coord(coords, out_, br_out_);
-            add_coord(coords, br_out_, out_);
+            add_coord(coords, out_, out_);
         }
-        add_coord(coords, br_out_, br_out_);
         if (!nout_null_ && nout_.has_value()) {
-            add_coord(coords, nout_, br_nout_);
-            add_coord(coords, br_nout_, nout_);
+            add_coord(coords, nout_, nout_);
         }
-        add_coord(coords, br_nout_, br_nout_);
         add_coord(coords, data_, data_);
         add_coord(coords, clk_, clk_);
         if (!set_null_) add_coord(coords, set_, set_);
@@ -2260,16 +2265,10 @@ public:
     Diagnostic bind_slots(const CscPattern& pat) override {
         bool ok = true;
         if (!out_null_ && out_.has_value()) {
-            ok = ok && bind_opt(pat, out_, br_out_, s_out_br_) && bind_opt(pat, br_out_, out_, s_br_out_) &&
-                 bind_opt(pat, br_out_, br_out_, s_br_out_diag_);
-        } else {
-            ok = ok && bind_opt(pat, br_out_, br_out_, s_br_out_dummy_);
+            ok = ok && bind_opt(pat, out_, out_, s_out_diag_);
         }
         if (!nout_null_ && nout_.has_value()) {
-            ok = ok && bind_opt(pat, nout_, br_nout_, s_nout_br_) && bind_opt(pat, br_nout_, nout_, s_br_nout_) &&
-                 bind_opt(pat, br_nout_, br_nout_, s_br_nout_diag_);
-        } else {
-            ok = ok && bind_opt(pat, br_nout_, br_nout_, s_br_nout_dummy_);
+            ok = ok && bind_opt(pat, nout_, nout_, s_nout_diag_);
         }
         ok = ok && bind_opt(pat, data_, data_, s_data_diag_) && bind_opt(pat, clk_, clk_, s_clk_diag_);
         if (!set_null_) ok = ok && bind_opt(pat, set_, set_, s_set_diag_);
@@ -2279,7 +2278,7 @@ public:
     }
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
         constexpr double kGin = 1.0e-12;
-        constexpr double kRout = 1.0e-3;
+        constexpr double kGout = 1000.0; /* Exact Norton equivalent of kRout = 1e-3 Ohm. */
         const double v_data = node_v(ctx.x, data_);
         const double v_clk = node_v(ctx.x, clk_);
         const double v_set = set_null_ ? 0.0 : node_v(ctx.x, set_);
@@ -2291,45 +2290,34 @@ public:
             return Diagnostic::error(StatusCode::NumericalFailure, "d_dff input shunt stamp failed");
         }
 
+        const bool use_prev_sr = (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && clk_initialized_);
+        const double eff_set = (use_prev_sr && set_delay_s_ > 0.0) ? accepted_set_ : v_set;
+        const double eff_rst = (use_prev_sr && reset_delay_s_ > 0.0) ? accepted_rst_ : v_rst;
         double q = accepted_q_;
-        if (!set_null_ && v_set > 0.5) {
+        if (!set_null_ && eff_set > 0.5) {
             q = 1.0;
-        } else if (!reset_null_ && v_rst > 0.5) {
+        } else if (!reset_null_ && eff_rst > 0.5) {
             q = 0.0;
-        } else if (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && clk_initialized_ && v_clk > 0.5 && accepted_clk_ <= 0.5) {
+        } else if (use_prev_sr && v_clk > 0.5 && accepted_clk_ <= 0.5) {
             q = (accepted_data_ > 0.5) ? 1.0 : 0.0;
         }
         trial_q_ = q;
         trial_clk_ = v_clk;
         trial_data_ = v_data;
+        trial_set_ = v_set;
+        trial_rst_ = v_rst;
         trial_clk_init_ = true;
 
         if (!out_null_ && out_.has_value()) {
-            const double vout = node_v(ctx.x, out_);
-            const double ibr = ctx.x[br_out_.value];
-            if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
-                !t.add_f(br_out_, vout - q - kRout * ibr) || !stamp_df(t, s_br_out_, 1.0) ||
-                !stamp_df(t, s_br_out_diag_, -kRout)) {
+            const double vout = ctx.x[out_->value];
+            if (!t.add_f(*out_, kGout * (vout - q)) || !stamp_df(t, s_out_diag_, kGout)) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "d_dff out stamp failed");
-            }
-        } else {
-            const double ibr = ctx.x[br_out_.value];
-            if (!t.add_f(br_out_, ibr) || !stamp_df(t, s_br_out_dummy_, 1.0)) {
-                return Diagnostic::error(StatusCode::NumericalFailure, "d_dff dummy out stamp failed");
             }
         }
         if (!nout_null_ && nout_.has_value()) {
-            const double vnout = node_v(ctx.x, nout_);
-            const double ibr = ctx.x[br_nout_.value];
-            if (!stamp_f(t, nout_, ibr) || !stamp_df(t, s_nout_br_, 1.0) ||
-                !t.add_f(br_nout_, vnout - (1.0 - q) - kRout * ibr) || !stamp_df(t, s_br_nout_, 1.0) ||
-                !stamp_df(t, s_br_nout_diag_, -kRout)) {
+            const double vnout = ctx.x[nout_->value];
+            if (!t.add_f(*nout_, kGout * (vnout - (1.0 - q))) || !stamp_df(t, s_nout_diag_, kGout)) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "d_dff nout stamp failed");
-            }
-        } else {
-            const double ibr = ctx.x[br_nout_.value];
-            if (!t.add_f(br_nout_, ibr) || !stamp_df(t, s_br_nout_dummy_, 1.0)) {
-                return Diagnostic::error(StatusCode::NumericalFailure, "d_dff dummy nout stamp failed");
             }
         }
         return Diagnostic::success();
@@ -2338,12 +2326,16 @@ public:
         accepted_q_ = trial_q_;
         accepted_clk_ = trial_clk_;
         accepted_data_ = trial_data_;
+        accepted_set_ = trial_set_;
+        accepted_rst_ = trial_rst_;
         clk_initialized_ = trial_clk_init_;
     }
     void rollback_trial() noexcept override {
         trial_q_ = accepted_q_;
         trial_clk_ = accepted_clk_;
         trial_data_ = accepted_data_;
+        trial_set_ = accepted_set_;
+        trial_rst_ = accepted_rst_;
         trial_clk_init_ = clk_initialized_;
     }
     void reset_history() noexcept override {
@@ -2353,21 +2345,26 @@ public:
         trial_clk_ = 0.0;
         accepted_data_ = 0.0;
         trial_data_ = 0.0;
+        accepted_set_ = 0.0;
+        trial_set_ = 0.0;
+        accepted_rst_ = 0.0;
+        trial_rst_ = 0.0;
         clk_initialized_ = false;
         trial_clk_init_ = false;
     }
 private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> data_, clk_, set_, reset_, out_, nout_;
-    UnknownId br_out_, br_nout_;
     bool set_null_, reset_null_, out_null_, nout_null_;
     double ic_q_;
+    double set_delay_s_{0.0}, reset_delay_s_{0.0};
     double accepted_q_{0.0}, trial_q_{0.0};
     double accepted_clk_{0.0}, trial_clk_{0.0};
     double accepted_data_{0.0}, trial_data_{0.0};
+    double accepted_set_{0.0}, trial_set_{0.0};
+    double accepted_rst_{0.0}, trial_rst_{0.0};
     bool clk_initialized_{false}, trial_clk_init_{false};
-    std::optional<SlotId> s_out_br_, s_br_out_, s_br_out_diag_, s_br_out_dummy_;
-    std::optional<SlotId> s_nout_br_, s_br_nout_, s_br_nout_diag_, s_br_nout_dummy_;
+    std::optional<SlotId> s_out_diag_, s_nout_diag_;
     std::optional<SlotId> s_data_diag_, s_clk_diag_, s_set_diag_, s_rst_diag_;
 };
 
@@ -2548,11 +2545,10 @@ private:
     std::optional<SlotId> s_out_br_, s_br_out_;
 };
 
-/* 28. DJkff (d_jkff: j k clk set reset out nout; 2 branch unknowns, pre-edge accepted J/K sampling) */
+/* 28. DJkff (d_jkff: j k clk set reset out nout; branch-free Norton output kGout = 1000 S) */
 class DJkffDevice final : public Device {
 public:
     DJkffDevice(std::span<const std::optional<UnknownId>> p,
-                std::span<const UnknownId> brs,
                 const XspiceAnalogSpec& spec,
                 CoordList& coords)
         : j_(p.size() > 0u ? p[0] : std::nullopt),
@@ -2562,25 +2558,21 @@ public:
           reset_(p.size() > 4u ? p[4] : std::nullopt),
           out_(p.size() > 5u ? p[5] : std::nullopt),
           nout_(p.size() > 6u ? p[6] : std::nullopt),
-          br_out_(brs[0]),
-          br_nout_(brs[1]),
           set_null_(spec.port_is_null.size() > 3u && spec.port_is_null[3]),
           reset_null_(spec.port_is_null.size() > 4u && spec.port_is_null[4]),
           out_null_(spec.port_is_null.size() > 5u && spec.port_is_null[5]),
           nout_null_(spec.port_is_null.size() > 6u && spec.port_is_null[6]),
           ic_q_((std::llround(get_num(spec, "ic", 0.0)) == 1LL) ? 1.0 : 0.0),
+          set_delay_s_(get_num(spec, "set_delay", 0.0)),
+          reset_delay_s_(get_num(spec, "reset_delay", 0.0)),
           accepted_q_(ic_q_),
           trial_q_(ic_q_) {
         if (!out_null_ && out_.has_value()) {
-            add_coord(coords, out_, br_out_);
-            add_coord(coords, br_out_, out_);
+            add_coord(coords, out_, out_);
         }
-        add_coord(coords, br_out_, br_out_);
         if (!nout_null_ && nout_.has_value()) {
-            add_coord(coords, nout_, br_nout_);
-            add_coord(coords, br_nout_, nout_);
+            add_coord(coords, nout_, nout_);
         }
-        add_coord(coords, br_nout_, br_nout_);
         add_coord(coords, j_, j_);
         add_coord(coords, k_, k_);
         add_coord(coords, clk_, clk_);
@@ -2593,16 +2585,10 @@ public:
     Diagnostic bind_slots(const CscPattern& pat) override {
         bool ok = true;
         if (!out_null_ && out_.has_value()) {
-            ok = ok && bind_opt(pat, out_, br_out_, s_out_br_) && bind_opt(pat, br_out_, out_, s_br_out_) &&
-                 bind_opt(pat, br_out_, br_out_, s_br_out_diag_);
-        } else {
-            ok = ok && bind_opt(pat, br_out_, br_out_, s_br_out_dummy_);
+            ok = ok && bind_opt(pat, out_, out_, s_out_diag_);
         }
         if (!nout_null_ && nout_.has_value()) {
-            ok = ok && bind_opt(pat, nout_, br_nout_, s_nout_br_) && bind_opt(pat, br_nout_, nout_, s_br_nout_) &&
-                 bind_opt(pat, br_nout_, br_nout_, s_br_nout_diag_);
-        } else {
-            ok = ok && bind_opt(pat, br_nout_, br_nout_, s_br_nout_dummy_);
+            ok = ok && bind_opt(pat, nout_, nout_, s_nout_diag_);
         }
         ok = ok && bind_opt(pat, j_, j_, s_j_diag_) && bind_opt(pat, k_, k_, s_k_diag_) &&
              bind_opt(pat, clk_, clk_, s_clk_diag_);
@@ -2613,7 +2599,7 @@ public:
     }
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
         constexpr double kGin = 1.0e-12;
-        constexpr double kRout = 1.0e-3;
+        constexpr double kGout = 1000.0; /* Exact Norton equivalent of kRout = 1e-3 Ohm. */
         const double v_j = node_v(ctx.x, j_);
         const double v_k = node_v(ctx.x, k_);
         const double v_clk = node_v(ctx.x, clk_);
@@ -2627,13 +2613,15 @@ public:
             return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff input shunt stamp failed");
         }
 
+        const bool use_prev_sr = (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && clk_initialized_);
+        const double eff_set = (use_prev_sr && set_delay_s_ > 0.0) ? accepted_set_ : v_set;
+        const double eff_rst = (use_prev_sr && reset_delay_s_ > 0.0) ? accepted_rst_ : v_rst;
         double q = accepted_q_;
-        if (!set_null_ && v_set > 0.5) {
+        if (!set_null_ && eff_set > 0.5) {
             q = 1.0;
-        } else if (!reset_null_ && v_rst > 0.5) {
+        } else if (!reset_null_ && eff_rst > 0.5) {
             q = 0.0;
-        } else if (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op && clk_initialized_ &&
-                   v_clk > 0.5 && accepted_clk_ <= 0.5) {
+        } else if (use_prev_sr && v_clk > 0.5 && accepted_clk_ <= 0.5) {
             const bool jh = (accepted_j_ > 0.5);
             const bool kh = (accepted_k_ > 0.5);
             if (jh && kh) q = 1.0 - accepted_q_;
@@ -2644,34 +2632,20 @@ public:
         trial_j_ = v_j;
         trial_k_ = v_k;
         trial_clk_ = v_clk;
+        trial_set_ = v_set;
+        trial_rst_ = v_rst;
         trial_clk_init_ = true;
 
         if (!out_null_ && out_.has_value()) {
-            const double vout = node_v(ctx.x, out_);
-            const double ibr = ctx.x[br_out_.value];
-            if (!stamp_f(t, out_, ibr) || !stamp_df(t, s_out_br_, 1.0) ||
-                !t.add_f(br_out_, vout - q - kRout * ibr) || !stamp_df(t, s_br_out_, 1.0) ||
-                !stamp_df(t, s_br_out_diag_, -kRout)) {
+            const double vout = ctx.x[out_->value];
+            if (!t.add_f(*out_, kGout * (vout - q)) || !stamp_df(t, s_out_diag_, kGout)) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff out stamp failed");
-            }
-        } else {
-            const double ibr = ctx.x[br_out_.value];
-            if (!t.add_f(br_out_, ibr) || !stamp_df(t, s_br_out_dummy_, 1.0)) {
-                return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff dummy out stamp failed");
             }
         }
         if (!nout_null_ && nout_.has_value()) {
-            const double vnout = node_v(ctx.x, nout_);
-            const double ibr = ctx.x[br_nout_.value];
-            if (!stamp_f(t, nout_, ibr) || !stamp_df(t, s_nout_br_, 1.0) ||
-                !t.add_f(br_nout_, vnout - (1.0 - q) - kRout * ibr) || !stamp_df(t, s_br_nout_, 1.0) ||
-                !stamp_df(t, s_br_nout_diag_, -kRout)) {
+            const double vnout = ctx.x[nout_->value];
+            if (!t.add_f(*nout_, kGout * (vnout - (1.0 - q))) || !stamp_df(t, s_nout_diag_, kGout)) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff nout stamp failed");
-            }
-        } else {
-            const double ibr = ctx.x[br_nout_.value];
-            if (!t.add_f(br_nout_, ibr) || !stamp_df(t, s_br_nout_dummy_, 1.0)) {
-                return Diagnostic::error(StatusCode::NumericalFailure, "d_jkff dummy nout stamp failed");
             }
         }
         return Diagnostic::success();
@@ -2681,6 +2655,8 @@ public:
         accepted_j_ = trial_j_;
         accepted_k_ = trial_k_;
         accepted_clk_ = trial_clk_;
+        accepted_set_ = trial_set_;
+        accepted_rst_ = trial_rst_;
         clk_initialized_ = trial_clk_init_;
     }
     void rollback_trial() noexcept override {
@@ -2688,6 +2664,8 @@ public:
         trial_j_ = accepted_j_;
         trial_k_ = accepted_k_;
         trial_clk_ = accepted_clk_;
+        trial_set_ = accepted_set_;
+        trial_rst_ = accepted_rst_;
         trial_clk_init_ = clk_initialized_;
     }
     void reset_history() noexcept override {
@@ -2699,22 +2677,27 @@ public:
         trial_k_ = 0.0;
         accepted_clk_ = 0.0;
         trial_clk_ = 0.0;
+        accepted_set_ = 0.0;
+        trial_set_ = 0.0;
+        accepted_rst_ = 0.0;
+        trial_rst_ = 0.0;
         clk_initialized_ = false;
         trial_clk_init_ = false;
     }
 private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> j_, k_, clk_, set_, reset_, out_, nout_;
-    UnknownId br_out_, br_nout_;
     bool set_null_, reset_null_, out_null_, nout_null_;
     double ic_q_;
+    double set_delay_s_{0.0}, reset_delay_s_{0.0};
     double accepted_q_{0.0}, trial_q_{0.0};
     double accepted_j_{0.0}, trial_j_{0.0};
     double accepted_k_{0.0}, trial_k_{0.0};
     double accepted_clk_{0.0}, trial_clk_{0.0};
+    double accepted_set_{0.0}, trial_set_{0.0};
+    double accepted_rst_{0.0}, trial_rst_{0.0};
     bool clk_initialized_{false}, trial_clk_init_{false};
-    std::optional<SlotId> s_out_br_, s_br_out_, s_br_out_diag_, s_br_out_dummy_;
-    std::optional<SlotId> s_nout_br_, s_br_nout_, s_br_nout_diag_, s_br_nout_dummy_;
+    std::optional<SlotId> s_out_diag_, s_nout_diag_;
     std::optional<SlotId> s_j_diag_, s_k_diag_, s_clk_diag_, s_set_diag_, s_rst_diag_;
 };
 
@@ -3741,8 +3724,6 @@ std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexc
         case XspiceAnalogKind::DOsc:
             return 1u;
         case XspiceAnalogKind::Tline:
-        case XspiceAnalogKind::DDff:
-        case XspiceAnalogKind::DJkff:
         case XspiceAnalogKind::DDlatch:
             return 2u;
         case XspiceAnalogKind::Cpline:
@@ -3771,7 +3752,16 @@ std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexc
         case XspiceAnalogKind::Memristor:
         case XspiceAnalogKind::BidiBridge:
         case XspiceAnalogKind::DToReal:
+        case XspiceAnalogKind::DigitalGate:
+        case XspiceAnalogKind::DProcess:
+        case XspiceAnalogKind::AdcBridge:
+        case XspiceAnalogKind::DDff:
+        case XspiceAnalogKind::DJkff:
             return 0u;
+        case XspiceAnalogKind::DacBridge: {
+            const double tau = get_num(spec, "tau", 0.0);
+            return (tau <= 1.0e-15) ? static_cast<std::size_t>(std::max(0.0, get_num(spec, "n_ch", 0.0))) : 0u;
+        }
     }
     return 0u;
 }
@@ -3787,6 +3777,871 @@ bool xspice_analog_has_ac_override(const core::XspiceAnalogSpec& spec) noexcept 
            spec.kind == XspiceAnalogKind::Cpline ||
            spec.kind == XspiceAnalogKind::Xfer;
 }
+
+namespace {
+
+/*
+ * Clean-room fused digital gate bank (d_nand, d_and, d_or, d_nor, d_xor, d_xnor,
+ * d_inverter, d_buffer, d_tristate).
+ *
+ * Uses Kahn's topological ordering over integer net indices and stamps only a single
+ * 1x1 Norton diagonal entry (out, out) per gate output (g_out = 1.0 S active,
+ * 1e-9 S Hi-Z for disabled d_tristate). Zero B-sources, zero tanh evaluations, and
+ * zero heap allocations in evaluate().
+ */
+class XspiceDigitalGateBankDevice final : public Device {
+public:
+    enum class GateOp : std::uint8_t {
+        And,
+        Nand,
+        Or,
+        Nor,
+        Xor,
+        Xnor,
+        Inv,
+        Buf,
+        Tristate,
+    };
+
+    struct GateRec {
+        GateOp op{GateOp::Buf};
+        std::uint32_t in_offset{0u};
+        std::uint32_t in_count{0u};
+        std::uint32_t out_net{kNoNet};
+        std::optional<UnknownId> out_unk;
+        std::optional<SlotId> out_diag;
+        double rise_delay_s{0.0};
+        double fall_delay_s{0.0};
+        bool is_cyclic{false};
+    };
+
+    static constexpr std::uint32_t kNoNet = std::numeric_limits<std::uint32_t>::max();
+
+    XspiceDigitalGateBankDevice(
+        std::span<const DigitalGateBankEntry> entries,
+        std::vector<std::pair<std::uint32_t, std::uint32_t>>& coords) {
+        desc_.kind_id = "xspice.digital_gate_bank";
+        desc_.display_name = "XSPICE Fused Digital Gate Bank";
+
+        std::unordered_map<std::uint32_t, std::uint32_t> unk_to_net;
+        auto intern_unk = [&](std::optional<UnknownId> u) -> std::uint32_t {
+            if (!u.has_value()) return kNoNet;
+            const auto [it, ins] = unk_to_net.emplace(u->value, static_cast<std::uint32_t>(net_unks_.size()));
+            if (ins) net_unks_.push_back(u);
+            return it->second;
+        };
+
+        auto parse_op = [](const std::string& s) -> GateOp {
+            if (s == "d_and") return GateOp::And;
+            if (s == "d_nand") return GateOp::Nand;
+            if (s == "d_or") return GateOp::Or;
+            if (s == "d_nor") return GateOp::Nor;
+            if (s == "d_xor") return GateOp::Xor;
+            if (s == "d_xnor") return GateOp::Xnor;
+            if (s == "d_inverter") return GateOp::Inv;
+            if (s == "d_tristate") return GateOp::Tristate;
+            return GateOp::Buf;
+        };
+
+        gates_.reserve(entries.size());
+        for (const auto& entry : entries) {
+            if (!entry.spec || entry.port_unks.size() < 2u) continue;
+            const auto op_it = entry.spec->str_params.find("gate_op");
+            const GateOp op = (op_it != entry.spec->str_params.end()) ? parse_op(op_it->second) : GateOp::Buf;
+            const std::size_t n_in = entry.port_unks.size() - 1u;
+            GateRec g{};
+            g.op = op;
+            g.in_offset = static_cast<std::uint32_t>(in_nets_.size());
+            g.in_count = static_cast<std::uint32_t>(n_in);
+            for (std::size_t k = 0u; k < n_in; ++k) {
+                in_nets_.push_back(intern_unk(entry.port_unks[k]));
+            }
+            g.out_unk = entry.port_unks.back();
+            g.out_net = intern_unk(g.out_unk);
+            g.rise_delay_s = std::max(0.0, get_num(*entry.spec, "rise_delay", 0.0));
+            g.fall_delay_s = std::max(0.0, get_num(*entry.spec, "fall_delay", g.rise_delay_s));
+            if (g.out_unk.has_value()) {
+                coords.emplace_back(g.out_unk->value, g.out_unk->value);
+            }
+            gates_.push_back(g);
+        }
+
+        const std::size_t n_nets = net_unks_.size();
+        const std::size_t n_gates = gates_.size();
+
+        /* Build single-driver map for Kahn's topological sort; multi-driven nets stay external. */
+        std::vector<std::uint32_t> driver_count(n_nets, 0u);
+        std::vector<std::uint32_t> driver_gate(n_nets, kNoNet);
+        for (std::size_t gi = 0u; gi < n_gates; ++gi) {
+            const std::uint32_t out_n = gates_[gi].out_net;
+            if (out_n != kNoNet) {
+                ++driver_count[out_n];
+                driver_gate[out_n] = static_cast<std::uint32_t>(gi);
+            }
+        }
+        net_is_single_driven_.assign(n_nets, 0u);
+        std::vector<std::vector<std::uint32_t>> fanout(n_nets);
+        for (std::size_t ni = 0u; ni < n_nets; ++ni) {
+            if (driver_count[ni] == 1u) net_is_single_driven_[ni] = 1u;
+        }
+        std::vector<std::uint32_t> in_deg(n_gates, 0u);
+        for (std::size_t gi = 0u; gi < n_gates; ++gi) {
+            const auto& g = gates_[gi];
+            for (std::uint32_t k = 0u; k < g.in_count; ++k) {
+                const std::uint32_t ni = in_nets_[g.in_offset + k];
+                if (ni != kNoNet && net_is_single_driven_[ni] != 0u) {
+                    const std::uint32_t dg = driver_gate[ni];
+                    if (dg != static_cast<std::uint32_t>(gi)) {
+                        ++in_deg[gi];
+                        fanout[ni].push_back(static_cast<std::uint32_t>(gi));
+                    }
+                }
+            }
+        }
+        std::queue<std::uint32_t> q;
+        for (std::size_t gi = 0u; gi < n_gates; ++gi) {
+            if (in_deg[gi] == 0u) q.push(static_cast<std::uint32_t>(gi));
+        }
+        topo_order_.reserve(n_gates);
+        std::vector<std::uint8_t> placed(n_gates, 0u);
+        while (!q.empty()) {
+            const std::uint32_t gi = q.front();
+            q.pop();
+            topo_order_.push_back(gi);
+            placed[gi] = 1u;
+            const std::uint32_t out_n = gates_[gi].out_net;
+            if (out_n != kNoNet) {
+                for (std::uint32_t fg : fanout[out_n]) {
+                    if (--in_deg[fg] == 0u) q.push(fg);
+                }
+            }
+        }
+        for (std::size_t gi = 0u; gi < n_gates; ++gi) {
+            if (placed[gi] == 0u) {
+                gates_[gi].is_cyclic = true;
+                cyclic_gates_.push_back(static_cast<std::uint32_t>(gi));
+                topo_order_.push_back(static_cast<std::uint32_t>(gi));
+            }
+        }
+
+        comm_net_val_.assign(n_nets, 0u);
+        comm_net_arr_.assign(n_nets, 0.0);
+        trial_net_val_.assign(n_nets, 0u);
+        trial_net_arr_.assign(n_nets, 0.0);
+
+        comm_out_.assign(n_gates, 0u);
+        trial_out_.assign(n_gates, 0u);
+        comm_en_.assign(n_gates, 1u);
+        trial_en_.assign(n_gates, 1u);
+        comm_pend_.assign(n_gates, 0u);
+        trial_pend_.assign(n_gates, 0u);
+        comm_pend_val_.assign(n_gates, 0u);
+        trial_pend_val_.assign(n_gates, 0u);
+        comm_due_.assign(n_gates, std::numeric_limits<double>::infinity());
+        trial_due_.assign(n_gates, std::numeric_limits<double>::infinity());
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        for (auto& g : gates_) {
+            if (g.out_unk.has_value()) {
+                SlotId s{};
+                if (!pat.find_slot(g.out_unk->value, g.out_unk->value, s)) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing digital gate bank CSC slot");
+                }
+                g.out_diag = s;
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const bool is_tran = (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op);
+        const std::size_t n_nets = net_unks_.size();
+        for (std::size_t ni = 0u; ni < n_nets; ++ni) {
+            if (net_is_single_driven_[ni] == 0u) {
+                const auto& u = net_unks_[ni];
+                const std::uint8_t bit = (u.has_value() && u->value < ctx.x.size() && ctx.x[u->value] >= 0.5) ? 1u : 0u;
+                trial_net_val_[ni] = bit;
+                if (is_tran && initialized_ && bit != comm_net_val_[ni]) {
+                    trial_net_arr_[ni] = ctx.time_s;
+                } else {
+                    trial_net_arr_[ni] = comm_net_arr_[ni];
+                }
+            } else {
+                trial_net_val_[ni] = comm_net_val_[ni];
+                trial_net_arr_[ni] = comm_net_arr_[ni];
+            }
+        }
+
+        auto eval_gate_logic = [&](const GateRec& g, std::uint8_t& out_en, double& max_arr) -> std::uint8_t {
+            out_en = 1u;
+            max_arr = 0.0;
+            auto get_in = [&](std::uint32_t k) -> std::uint8_t {
+                const std::uint32_t ni = in_nets_[g.in_offset + k];
+                if (ni == kNoNet) return 0u;
+                max_arr = std::max(max_arr, trial_net_arr_[ni]);
+                return trial_net_val_[ni];
+            };
+            switch (g.op) {
+                case GateOp::And: {
+                    std::uint8_t v = 1u;
+                    for (std::uint32_t k = 0u; k < g.in_count; ++k) v &= get_in(k);
+                    return v;
+                }
+                case GateOp::Nand: {
+                    std::uint8_t v = 1u;
+                    for (std::uint32_t k = 0u; k < g.in_count; ++k) v &= get_in(k);
+                    return static_cast<std::uint8_t>(v ^ 1u);
+                }
+                case GateOp::Or: {
+                    std::uint8_t v = 0u;
+                    for (std::uint32_t k = 0u; k < g.in_count; ++k) v |= get_in(k);
+                    return v;
+                }
+                case GateOp::Nor: {
+                    std::uint8_t v = 0u;
+                    for (std::uint32_t k = 0u; k < g.in_count; ++k) v |= get_in(k);
+                    return static_cast<std::uint8_t>(v ^ 1u);
+                }
+                case GateOp::Xor: {
+                    std::uint8_t v = 0u;
+                    for (std::uint32_t k = 0u; k < g.in_count; ++k) v ^= get_in(k);
+                    return v;
+                }
+                case GateOp::Xnor: {
+                    std::uint8_t v = 0u;
+                    for (std::uint32_t k = 0u; k < g.in_count; ++k) v ^= get_in(k);
+                    return static_cast<std::uint8_t>(v ^ 1u);
+                }
+                case GateOp::Inv:
+                    return (g.in_count > 0u) ? static_cast<std::uint8_t>(get_in(0u) ^ 1u) : 1u;
+                case GateOp::Buf:
+                    return (g.in_count > 0u) ? get_in(0u) : 0u;
+                case GateOp::Tristate: {
+                    const std::uint8_t d = (g.in_count > 0u) ? get_in(0u) : 0u;
+                    out_en = (g.in_count > 1u) ? get_in(1u) : 1u;
+                    return d;
+                }
+            }
+            return 0u;
+        };
+
+        auto step_gate = [&](std::uint32_t gi) {
+            const auto& g = gates_[gi];
+            std::uint8_t en = 1u;
+            double t_in = 0.0;
+            const std::uint8_t y = eval_gate_logic(g, en, t_in);
+            trial_en_[gi] = en;
+            if (!is_tran || !initialized_) {
+                trial_out_[gi] = y;
+                trial_pend_[gi] = 0u;
+                trial_due_[gi] = std::numeric_limits<double>::infinity();
+                if (g.out_net != kNoNet && net_is_single_driven_[g.out_net] != 0u) {
+                    trial_net_val_[g.out_net] = en ? y : 0u;
+                    trial_net_arr_[g.out_net] = 0.0;
+                }
+                return;
+            }
+            const std::uint8_t cur_out = comm_out_[gi];
+            if (y == cur_out) {
+                trial_out_[gi] = cur_out;
+                trial_pend_[gi] = 0u;
+                trial_due_[gi] = std::numeric_limits<double>::infinity();
+                if (g.out_net != kNoNet && net_is_single_driven_[g.out_net] != 0u) {
+                    trial_net_val_[g.out_net] = en ? cur_out : 0u;
+                    trial_net_arr_[g.out_net] = comm_net_arr_[g.out_net];
+                }
+                return;
+            }
+            const double d_s = (y != 0u) ? g.rise_delay_s : g.fall_delay_s;
+            if (comm_pend_[gi] != 0u && comm_pend_val_[gi] == y && comm_due_[gi] <= ctx.time_s + 1.0e-18) {
+                trial_out_[gi] = y;
+                trial_pend_[gi] = 0u;
+                trial_due_[gi] = std::numeric_limits<double>::infinity();
+                if (g.out_net != kNoNet && net_is_single_driven_[g.out_net] != 0u) {
+                    trial_net_val_[g.out_net] = en ? y : 0u;
+                    trial_net_arr_[g.out_net] = comm_due_[gi];
+                }
+            } else if (!g.is_cyclic && t_in + d_s <= ctx.time_s + 1.0e-18) {
+                trial_out_[gi] = y;
+                trial_pend_[gi] = 0u;
+                trial_due_[gi] = std::numeric_limits<double>::infinity();
+                if (g.out_net != kNoNet && net_is_single_driven_[g.out_net] != 0u) {
+                    trial_net_val_[g.out_net] = en ? y : 0u;
+                    trial_net_arr_[g.out_net] = t_in + d_s;
+                }
+            } else {
+                trial_out_[gi] = cur_out;
+                trial_pend_[gi] = 1u;
+                trial_pend_val_[gi] = y;
+                trial_due_[gi] = (comm_pend_[gi] != 0u && comm_pend_val_[gi] == y)
+                                     ? comm_due_[gi]
+                                     : (ctx.time_s + d_s);
+                if (g.out_net != kNoNet && net_is_single_driven_[g.out_net] != 0u) {
+                    trial_net_val_[g.out_net] = en ? cur_out : 0u;
+                    trial_net_arr_[g.out_net] = comm_net_arr_[g.out_net];
+                }
+            }
+        };
+
+        for (std::uint32_t gi : topo_order_) {
+            step_gate(gi);
+        }
+        if (!cyclic_gates_.empty()) {
+            for (int iter = 0; iter < 3; ++iter) {
+                for (std::uint32_t gi : cyclic_gates_) {
+                    step_gate(gi);
+                }
+            }
+        }
+        trial_initialized_ = true;
+
+        /* Stamp 1x1 Norton conductances at each gate output. */
+        for (std::size_t gi = 0u; gi < gates_.size(); ++gi) {
+            const auto& g = gates_[gi];
+            if (!g.out_unk.has_value()) continue;
+            const double v_out = (g.out_unk->value < ctx.x.size()) ? ctx.x[g.out_unk->value] : 0.0;
+            const bool active = (g.op != GateOp::Tristate) || (trial_en_[gi] != 0u);
+            const double g_out = active ? 1.0 : 1.0e-9;
+            const double v_tgt = active ? static_cast<double>(trial_out_[gi]) : 0.0;
+            if (!t.add_f(*g.out_unk, g_out * (v_out - v_tgt)) || !stamp_df(t, g.out_diag, g_out)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "digital gate bank stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    void commit_trial() noexcept override {
+        comm_net_val_ = trial_net_val_;
+        comm_net_arr_ = trial_net_arr_;
+        comm_out_ = trial_out_;
+        comm_en_ = trial_en_;
+        comm_pend_ = trial_pend_;
+        comm_pend_val_ = trial_pend_val_;
+        comm_due_ = trial_due_;
+        initialized_ = trial_initialized_;
+    }
+
+    void rollback_trial() noexcept override {
+        trial_net_val_ = comm_net_val_;
+        trial_net_arr_ = comm_net_arr_;
+        trial_out_ = comm_out_;
+        trial_en_ = comm_en_;
+        trial_pend_ = comm_pend_;
+        trial_pend_val_ = comm_pend_val_;
+        trial_due_ = comm_due_;
+        trial_initialized_ = initialized_;
+    }
+
+    void reset_history() noexcept override {
+        std::fill(comm_net_val_.begin(), comm_net_val_.end(), 0u);
+        std::fill(comm_net_arr_.begin(), comm_net_arr_.end(), 0.0);
+        std::fill(comm_out_.begin(), comm_out_.end(), 0u);
+        std::fill(comm_en_.begin(), comm_en_.end(), 1u);
+        std::fill(comm_pend_.begin(), comm_pend_.end(), 0u);
+        std::fill(comm_pend_val_.begin(), comm_pend_val_.end(), 0u);
+        std::fill(comm_due_.begin(), comm_due_.end(), std::numeric_limits<double>::infinity());
+        initialized_ = false;
+        rollback_trial();
+    }
+
+private:
+    DeviceDescriptor desc_;
+    std::vector<std::optional<UnknownId>> net_unks_;
+    std::vector<std::uint8_t> net_is_single_driven_;
+    std::vector<std::uint32_t> in_nets_;
+    std::vector<GateRec> gates_;
+    std::vector<std::uint32_t> topo_order_;
+    std::vector<std::uint32_t> cyclic_gates_;
+
+    std::vector<std::uint8_t> comm_net_val_, trial_net_val_;
+    std::vector<double> comm_net_arr_, trial_net_arr_;
+    std::vector<std::uint8_t> comm_out_, trial_out_;
+    std::vector<std::uint8_t> comm_en_, trial_en_;
+    std::vector<std::uint8_t> comm_pend_, trial_pend_;
+    std::vector<std::uint8_t> comm_pend_val_, trial_pend_val_;
+    std::vector<double> comm_due_, trial_due_;
+    bool initialized_{false}, trial_initialized_{false};
+};
+
+/*
+ * Clean-room XSPICE d_process external peer device (POSIX pipe/fork/execvp).
+ *
+ * Ports: [in_0 .. in_{n_in-1}] clk rst [out_0 .. out_{n_out-1}]
+ * On each rising clock edge in transient, writes one byte per input ('0'/'1') plus
+ * newline and reads n_out bytes ('0'/'1') back from the peer's stdout. If the
+ * configured process_file executable cannot be found on PATH, evaluate() returns
+ * an explicit Unsupported diagnostic rather than fabricating output.
+ */
+class DProcessDevice final : public Device {
+public:
+    DProcessDevice(
+        std::span<const std::optional<UnknownId>> p,
+        const XspiceAnalogSpec& spec,
+        std::vector<std::pair<std::uint32_t, std::uint32_t>>& coords) {
+        desc_.kind_id = "xspice.d_process";
+        desc_.display_name = "XSPICE External Digital Process";
+
+        if (const auto it = spec.str_params.find("process_file"); it != spec.str_params.end()) {
+            prog_ = it->second;
+        }
+        const auto cnt = static_cast<std::size_t>(std::max(0.0, get_num(spec, "process_params:count", 0.0)));
+        for (std::size_t i = 0u; i < cnt; ++i) {
+            if (const auto it = spec.str_params.find("process_params:" + std::to_string(i)); it != spec.str_params.end()) {
+                args_.push_back(it->second);
+            }
+        }
+        if (args_.empty()) {
+            if (const auto it = spec.str_params.find("process_params"); it != spec.str_params.end() && !it->second.empty()) {
+                args_.push_back(it->second);
+            }
+        }
+
+        const std::size_t n_in = (spec.port_group_sizes.size() >= 1u) ? spec.port_group_sizes[0] : 0u;
+        const std::size_t n_out = (spec.port_group_sizes.size() >= 4u) ? spec.port_group_sizes[3] : 0u;
+        std::size_t off = 0u;
+        for (std::size_t i = 0u; i < n_in && off < p.size(); ++i, ++off) in_unks_.push_back(p[off]);
+        if (off < p.size()) clk_unk_ = p[off++];
+        if (off < p.size()) rst_unk_ = p[off++];
+        for (std::size_t i = 0u; i < n_out && off < p.size(); ++i, ++off) {
+            out_unks_.push_back(p[off]);
+            if (p[off].has_value()) coords.emplace_back(p[off]->value, p[off]->value);
+        }
+        out_diags_.assign(out_unks_.size(), std::nullopt);
+        comm_out_.assign(out_unks_.size(), 0u);
+        trial_out_.assign(out_unks_.size(), 0u);
+    }
+
+    ~DProcessDevice() override { stop_child(); }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        for (std::size_t i = 0u; i < out_unks_.size(); ++i) {
+            if (out_unks_[i].has_value()) {
+                SlotId s{};
+                if (!pat.find_slot(out_unks_[i]->value, out_unks_[i]->value, s)) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing d_process CSC slot");
+                }
+                out_diags_[i] = s;
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        if (!ensure_spawned()) {
+            return Diagnostic::error(StatusCode::Unsupported, init_error_);
+        }
+        const bool is_tran = (ctx.mode == AnalysisMode::Transient && !ctx.is_dc_op);
+        const std::uint8_t clk_bit = (clk_unk_.has_value() && clk_unk_->value < ctx.x.size() && ctx.x[clk_unk_->value] >= 0.5) ? 1u : 0u;
+        const std::uint8_t rst_bit = (rst_unk_.has_value() && rst_unk_->value < ctx.x.size() && ctx.x[rst_unk_->value] >= 0.5) ? 1u : 0u;
+
+        trial_out_ = comm_out_;
+        trial_clk_ = clk_bit;
+        trial_init_ = true;
+        if (is_tran && rst_bit != 0u) {
+            std::fill(trial_out_.begin(), trial_out_.end(), 0u);
+        } else if (is_tran && comm_init_ && clk_bit != 0u && comm_clk_ == 0u) {
+            /* Exchange once per rising clock edge within this step (reused across Newton retries). */
+            if (!step_exchanged_ || std::abs(ctx.time_s - exchanged_time_) > 1.0e-18) {
+#if !defined(_WIN32)
+                std::string req;
+                req.reserve(in_unks_.size() + 1u);
+                for (const auto& u : in_unks_) {
+                    const bool b = (u.has_value() && u->value < ctx.x.size() && ctx.x[u->value] >= 0.5);
+                    req.push_back(b ? '1' : '0');
+                }
+                req.push_back('\n');
+                const ssize_t nw = ::write(fd_to_child_, req.data(), req.size());
+                if (nw == static_cast<ssize_t>(req.size())) {
+                    std::size_t got = 0u;
+                    std::vector<char> buf(out_unks_.size() + 1u, '0');
+                    while (got < out_unks_.size()) {
+                        char ch = 0;
+                        const ssize_t nr = ::read(fd_from_child_, &ch, 1u);
+                        if (nr <= 0) break;
+                        if (ch == '0' || ch == '1') buf[got++] = ch;
+                    }
+                    for (std::size_t i = 0u; i < got; ++i) {
+                        trial_out_[i] = (buf[i] == '1') ? 1u : 0u;
+                    }
+                }
+#endif
+                step_exchanged_ = true;
+                exchanged_time_ = ctx.time_s;
+                exchanged_out_ = trial_out_;
+            } else {
+                trial_out_ = exchanged_out_;
+            }
+        }
+
+        for (std::size_t i = 0u; i < out_unks_.size(); ++i) {
+            if (!out_unks_[i].has_value()) continue;
+            const double v_out = (out_unks_[i]->value < ctx.x.size()) ? ctx.x[out_unks_[i]->value] : 0.0;
+            const double v_tgt = static_cast<double>(trial_out_[i]);
+            if (!t.add_f(*out_unks_[i], v_out - v_tgt) || !stamp_df(t, out_diags_[i], 1.0)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "d_process stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    void commit_trial() noexcept override {
+        comm_out_ = trial_out_;
+        comm_clk_ = trial_clk_;
+        comm_init_ = trial_init_;
+    }
+
+    void rollback_trial() noexcept override {
+        trial_out_ = comm_out_;
+        trial_clk_ = comm_clk_;
+        trial_init_ = comm_init_;
+    }
+
+    void reset_history() noexcept override {
+        std::fill(comm_out_.begin(), comm_out_.end(), 0u);
+        comm_clk_ = 0u;
+        comm_init_ = false;
+        step_exchanged_ = false;
+        exchanged_time_ = -1.0;
+        rollback_trial();
+    }
+
+private:
+    static bool executable_exists(const std::string& prog) {
+#if defined(_WIN32)
+        (void)prog;
+        return false;
+#else
+        if (prog.empty()) return false;
+        if (prog.find('/') != std::string::npos) {
+            return ::access(prog.c_str(), X_OK) == 0;
+        }
+        const char* path_env = std::getenv("PATH");
+        if (!path_env) return false;
+        const std::string path_s(path_env);
+        std::size_t start = 0u;
+        while (start <= path_s.size()) {
+            const std::size_t colon = path_s.find(':', start);
+            const std::string dir = (colon == std::string::npos)
+                                        ? path_s.substr(start)
+                                        : path_s.substr(start, colon - start);
+            if (!dir.empty()) {
+                const std::string cand = dir + "/" + prog;
+                if (::access(cand.c_str(), X_OK) == 0) return true;
+            }
+            if (colon == std::string::npos) break;
+            start = colon + 1u;
+        }
+        return false;
+#endif
+    }
+
+    bool ensure_spawned() {
+        if (spawn_checked_) return init_error_.empty();
+        spawn_checked_ = true;
+#if defined(_WIN32)
+        init_error_ = "d_process: POSIX process pipes unavailable on Windows";
+        return false;
+#else
+        if (!executable_exists(prog_)) {
+            init_error_ = "d_process: executable '" + prog_ + "' not found";
+            return false;
+        }
+        int in_pipe[2]{-1, -1};
+        int out_pipe[2]{-1, -1};
+        if (::pipe(in_pipe) != 0 || ::pipe(out_pipe) != 0) {
+            if (in_pipe[0] >= 0) { ::close(in_pipe[0]); ::close(in_pipe[1]); }
+            init_error_ = "d_process: failed to create pipes";
+            return false;
+        }
+        const pid_t pid = ::fork();
+        if (pid < 0) {
+            ::close(in_pipe[0]); ::close(in_pipe[1]);
+            ::close(out_pipe[0]); ::close(out_pipe[1]);
+            init_error_ = "d_process: fork failed";
+            return false;
+        }
+        if (pid == 0) {
+            ::dup2(in_pipe[0], STDIN_FILENO);
+            ::dup2(out_pipe[1], STDOUT_FILENO);
+            ::close(in_pipe[0]); ::close(in_pipe[1]);
+            ::close(out_pipe[0]); ::close(out_pipe[1]);
+            std::vector<char*> argv;
+            argv.push_back(const_cast<char*>(prog_.c_str()));
+            for (auto& a : args_) argv.push_back(const_cast<char*>(a.c_str()));
+            argv.push_back(nullptr);
+            ::execvp(prog_.c_str(), argv.data());
+            ::_exit(127);
+        }
+        ::close(in_pipe[0]);
+        ::close(out_pipe[1]);
+        child_pid_ = static_cast<long>(pid);
+        fd_to_child_ = in_pipe[1];
+        fd_from_child_ = out_pipe[0];
+        return true;
+#endif
+    }
+
+    void stop_child() noexcept {
+#if !defined(_WIN32)
+        if (fd_to_child_ >= 0) { ::close(fd_to_child_); fd_to_child_ = -1; }
+        if (fd_from_child_ >= 0) { ::close(fd_from_child_); fd_from_child_ = -1; }
+        if (child_pid_ > 0) {
+            int st = 0;
+            const pid_t p = static_cast<pid_t>(child_pid_);
+            ::kill(p, SIGTERM);
+            ::waitpid(p, &st, 0);
+            child_pid_ = -1;
+        }
+#endif
+    }
+
+    DeviceDescriptor desc_;
+    std::string prog_;
+    std::vector<std::string> args_;
+    std::vector<std::optional<UnknownId>> in_unks_, out_unks_;
+    std::optional<UnknownId> clk_unk_, rst_unk_;
+    std::vector<std::optional<SlotId>> out_diags_;
+    std::vector<std::uint8_t> comm_out_, trial_out_, exchanged_out_;
+    std::uint8_t comm_clk_{0u}, trial_clk_{0u};
+    bool comm_init_{false}, trial_init_{false};
+    bool step_exchanged_{false};
+    double exchanged_time_{-1.0};
+    bool spawn_checked_{false};
+    std::string init_error_;
+    int fd_to_child_{-1};
+    int fd_from_child_{-1};
+    long child_pid_{-1};
+};
+
+/*
+ * Native XSPICE adc_bridge device (N channels packed as [in_p0, in_n0, out0, ...]).
+ * Stamps a branch-free 1x1 Norton smooth comparator (g_out = 1 S) using exact analytical
+ * tanh derivative without bytecode VM overhead or extra driver nodes.
+ */
+class AdcBridgeDevice final : public Device {
+public:
+    AdcBridgeDevice(
+        std::span<const std::optional<UnknownId>> p,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : vmid_(get_num(spec, "vmid", 0.5)),
+          slope_(std::max(1.0e-6, get_num(spec, "slope", 0.05))) {
+        desc_.kind_id = "xspice.adc_bridge";
+        desc_.display_name = "XSPICE Native ADC Bridge";
+        const std::size_t n_ch = p.size() / 3u;
+        ch_.reserve(n_ch);
+        for (std::size_t k = 0u; k < n_ch; ++k) {
+            Ch c{};
+            c.in_p = p[3u * k];
+            c.in_n = p[3u * k + 1u];
+            c.out = p[3u * k + 2u];
+            if (c.out.has_value()) {
+                add_coord(coords, c.out, c.out);
+                add_coord(coords, c.out, c.in_p);
+                add_coord(coords, c.out, c.in_n);
+            }
+            ch_.push_back(c);
+        }
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        for (auto& c : ch_) {
+            if (!c.out.has_value()) continue;
+            if (!bind_opt(pat, c.out, c.out, c.s_oo) ||
+                !bind_opt(pat, c.out, c.in_p, c.s_op) ||
+                !bind_opt(pat, c.out, c.in_n, c.s_on)) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing adc_bridge CSC slot");
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        const double inv_slope = 1.0 / slope_;
+        for (auto& c : ch_) {
+            if (!c.out.has_value()) continue;
+            const double vin = node_v(ctx.x, c.in_p) - node_v(ctx.x, c.in_n);
+            const double u = (vin - vmid_) * inv_slope;
+            double sig = c.last_sig;
+            double dsig = c.last_dsig;
+            if (u != c.last_u) {
+                if (u <= -12.0) {
+                    sig = 0.0;
+                    dsig = 0.0;
+                } else if (u >= 12.0) {
+                    sig = 1.0;
+                    dsig = 0.0;
+                } else {
+                    const double th = std::tanh(u);
+                    sig = 0.5 * (1.0 + th);
+                    dsig = 0.5 * (1.0 - th * th) * inv_slope;
+                }
+                c.last_u = u;
+                c.last_sig = sig;
+                c.last_dsig = dsig;
+            }
+            const double vout = ctx.x[c.out->value];
+            if (!t.add_f(*c.out, vout - sig) ||
+                !stamp_df(t, c.s_oo, 1.0) ||
+                !stamp_df(t, c.s_op, -dsig) ||
+                !stamp_df(t, c.s_on, dsig)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "adc_bridge stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    struct Ch {
+        std::optional<UnknownId> in_p, in_n, out;
+        std::optional<SlotId> s_oo, s_op, s_on;
+        double last_u{std::numeric_limits<double>::quiet_NaN()};
+        double last_sig{0.0};
+        double last_dsig{0.0};
+    };
+    DeviceDescriptor desc_;
+    double vmid_{0.5};
+    double slope_{0.05};
+    std::vector<Ch> ch_;
+};
+
+/*
+ * Native XSPICE dac_bridge device (N channels packed as [in0, out0, ...]).
+ * When tau > 1e-15 s, stamps the exact branch-free Norton RC equivalent of V(tgt) -> 1 Ohm -> out || C(tau);
+ * when tau <= 1e-15 s, stamps an ideal voltage branch per channel.
+ */
+class DacBridgeDevice final : public Device {
+public:
+    DacBridgeDevice(
+        std::span<const std::optional<UnknownId>> p,
+        std::span<const UnknownId> brs,
+        const XspiceAnalogSpec& spec,
+        CoordList& coords)
+        : out_low_(get_num(spec, "out_low", 0.0)),
+          out_span_(get_num(spec, "out_high", 1.0) - out_low_),
+          tau_(get_num(spec, "tau", 0.0)),
+          use_norton_(tau_ > 1.0e-15) {
+        desc_.kind_id = "xspice.dac_bridge";
+        desc_.display_name = "XSPICE Native DAC Bridge";
+        const std::size_t n_ch = p.size() / 2u;
+        ch_.reserve(n_ch);
+        for (std::size_t k = 0u; k < n_ch; ++k) {
+            Ch c{};
+            c.in = p[2u * k];
+            c.out = p[2u * k + 1u];
+            if (use_norton_) {
+                if (c.out.has_value()) {
+                    add_coord(coords, c.out, c.out);
+                    add_coord(coords, c.out, c.in);
+                }
+            } else {
+                c.br = brs[k];
+                add_coord(coords, c.out, c.br);
+                add_coord(coords, c.br, c.out);
+                add_coord(coords, c.br, c.in);
+            }
+            ch_.push_back(c);
+        }
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+
+    Diagnostic bind_slots(const CscPattern& pat) override {
+        for (auto& c : ch_) {
+            if (use_norton_) {
+                if (!c.out.has_value()) continue;
+                if (!bind_opt(pat, c.out, c.out, c.s_oo) ||
+                    !bind_opt(pat, c.out, c.in, c.s_oi)) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing dac_bridge Norton CSC slot");
+                }
+            } else {
+                if (!bind_opt(pat, c.out, c.br, c.s_ob) ||
+                    !bind_opt(pat, c.br, c.out, c.s_bo) ||
+                    !bind_opt(pat, c.br, c.in, c.s_bi)) {
+                    return Diagnostic::error(StatusCode::InvalidArgument, "missing dac_bridge branch CSC slot");
+                }
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& t) override {
+        for (auto& c : ch_) {
+            const double vin = node_v(ctx.x, c.in);
+            const double u = 10.0 * (vin - 0.5);
+            double vtgt = c.last_vtgt;
+            double dv = c.last_dv;
+            if (u != c.last_u) {
+                if (u <= -12.0) {
+                    vtgt = out_low_;
+                    dv = 0.0;
+                } else if (u >= 12.0) {
+                    vtgt = out_low_ + out_span_;
+                    dv = 0.0;
+                } else {
+                    const double th = std::tanh(u);
+                    vtgt = out_low_ + out_span_ * 0.5 * (1.0 + th);
+                    dv = out_span_ * 5.0 * (1.0 - th * th);
+                }
+                c.last_u = u;
+                c.last_vtgt = vtgt;
+                c.last_dv = dv;
+            }
+            if (use_norton_) {
+                if (!c.out.has_value()) continue;
+                const double vout = ctx.x[c.out->value];
+                if (!t.add_f(*c.out, vout - vtgt) ||
+                    !t.add_q(*c.out, tau_ * vout) ||
+                    !stamp_df(t, c.s_oo, 1.0) ||
+                    !stamp_df(t, c.s_oi, -dv) ||
+                    (c.s_oo.has_value() && !t.add_dq(*c.s_oo, tau_))) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "dac_bridge Norton stamp failed");
+                }
+            } else {
+                const double vout = node_v(ctx.x, c.out);
+                const double ibr = ctx.x[c.br->value];
+                if (!stamp_f(t, c.out, ibr) ||
+                    !t.add_f(*c.br, vout - vtgt) ||
+                    !stamp_df(t, c.s_ob, 1.0) ||
+                    !stamp_df(t, c.s_bo, 1.0) ||
+                    !stamp_df(t, c.s_bi, -dv)) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, "dac_bridge branch stamp failed");
+                }
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    struct Ch {
+        std::optional<UnknownId> in, out, br;
+        std::optional<SlotId> s_oo, s_oi, s_ob, s_bo, s_bi;
+        double last_u{std::numeric_limits<double>::quiet_NaN()};
+        double last_vtgt{0.0};
+        double last_dv{0.0};
+    };
+    DeviceDescriptor desc_;
+    double out_low_{0.0};
+    double out_span_{1.0};
+    double tau_{0.0};
+    bool use_norton_{false};
+    std::vector<Ch> ch_;
+};
+
+}  // namespace
 
 std::unique_ptr<dae::Device> create_xspice_analog_device(
     const core::XspiceAnalogSpec& spec,
@@ -3844,13 +4699,13 @@ std::unique_ptr<dae::Device> create_xspice_analog_device(
         case XspiceAnalogKind::Pwl:
             return std::make_unique<PwlDevice>(port_unks, branch_unks[0], spec, out_coords);
         case XspiceAnalogKind::DDff:
-            return std::make_unique<DDffDevice>(port_unks, branch_unks, spec, out_coords);
+            return std::make_unique<DDffDevice>(port_unks, spec, out_coords);
         case XspiceAnalogKind::DFdiv:
             return std::make_unique<DFdivDevice>(port_unks, branch_unks[0], spec, out_coords);
         case XspiceAnalogKind::DOsc:
             return std::make_unique<DOscDevice>(port_unks, branch_unks[0], spec, out_coords);
         case XspiceAnalogKind::DJkff:
-            return std::make_unique<DJkffDevice>(port_unks, branch_unks, spec, out_coords);
+            return std::make_unique<DJkffDevice>(port_unks, spec, out_coords);
         case XspiceAnalogKind::DDlatch:
             return std::make_unique<DDlatchDevice>(port_unks, branch_unks, spec, out_coords);
         case XspiceAnalogKind::FileSource:
@@ -3865,11 +4720,24 @@ std::unique_ptr<dae::Device> create_xspice_analog_device(
         case XspiceAnalogKind::Table2d:
         case XspiceAnalogKind::Table3d:
             return std::make_unique<TableNdDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::DProcess:
+            return std::make_unique<DProcessDevice>(port_unks, spec, out_coords);
+        case XspiceAnalogKind::AdcBridge:
+            return std::make_unique<AdcBridgeDevice>(port_unks, spec, out_coords);
+        case XspiceAnalogKind::DacBridge:
+            return std::make_unique<DacBridgeDevice>(port_unks, branch_unks, spec, out_coords);
         case XspiceAnalogKind::BidiBridge:
         case XspiceAnalogKind::DToReal:
+        case XspiceAnalogKind::DigitalGate:
             return nullptr;
     }
     return nullptr;
+}
+
+std::unique_ptr<dae::Device> create_xspice_digital_gate_bank(
+    std::span<const DigitalGateBankEntry> entries,
+    std::vector<std::pair<std::uint32_t, std::uint32_t>>& out_coords) {
+    return std::make_unique<XspiceDigitalGateBankDevice>(entries, out_coords);
 }
 
 void overwrite_xspice_analog_ac_matrix(

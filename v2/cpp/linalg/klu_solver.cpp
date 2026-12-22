@@ -81,12 +81,23 @@ public:
         ax_.assign(values.begin(), values.end());
 
         /* Attempt fast refactorization first when numeric factors already exist,
-         * falling back cleanly to fresh klu_factor if pivots shift. */
+         * checking rcond periodically (and falling back on demand via invalidate_numeric()
+         * when backward error exceeds tolerance). */
         if (numeric_ != nullptr) {
             const int ok = klu_refactor(ap_.data(), ai_.data(), ax_.data(), symbolic_, numeric_, &common_);
             if (ok != 0 && common_.status == KLU_OK) {
-                ++stats_.numeric_factorizations;
-                return core::Diagnostic::success();
+                ++refactor_count_;
+                const bool need_rcond = ((refactor_count_ & 31u) == 0u);
+                if (!need_rcond) {
+                    ++stats_.numeric_factorizations;
+                    return core::Diagnostic::success();
+                }
+                const int rc_ok = klu_rcond(symbolic_, numeric_, &common_);
+                if (rc_ok != 0 && common_.status == KLU_OK &&
+                    std::isfinite(common_.rcond) && common_.rcond >= 1.0e-13) {
+                    ++stats_.numeric_factorizations;
+                    return core::Diagnostic::success();
+                }
             }
             free_numeric();
         }
@@ -120,6 +131,8 @@ public:
         return core::Diagnostic::success();
     }
 
+    void invalidate_numeric() noexcept override { free_numeric(); }
+
     SolverStats stats() const noexcept override { return stats_; }
 
 private:
@@ -128,6 +141,7 @@ private:
             klu_free_numeric(&numeric_, &common_);
             numeric_ = nullptr;
         }
+        refactor_count_ = 0u;
     }
     void reset_handles() noexcept {
         free_numeric();
@@ -142,6 +156,7 @@ private:
     klu_symbolic* symbolic_{nullptr};
     klu_numeric* numeric_{nullptr};
     int n_{0};
+    std::uint32_t refactor_count_{0u};
     std::vector<int> ap_;
     std::vector<int> ai_;
     std::vector<double> ax_;

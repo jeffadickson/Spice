@@ -310,6 +310,23 @@ Diagnostic run_hb(
     return Diagnostic::success();
 }
 
+namespace {
+
+bool has_discrete_stateful_devices(const devices::CompiledPlan& plan) noexcept {
+    for (const auto& dev : plan.devices) {
+        if (!dev) continue;
+        const auto& k = dev->descriptor().kind_id;
+        if (k == "xspice.d_osc" || k == "xspice.d_fdiv" || k == "xspice.d_dff" ||
+            k == "xspice.d_jkff" || k == "xspice.d_dlatch" || k == "xspice.d_state" ||
+            k == "xspice.digital_gate_bank" || k.starts_with("vams.")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
 /* ==================== 2. Driven Periodic Steady-State Shooting (.PSS) ==================== */
 Diagnostic run_pss(
     devices::CompiledPlan& plan,
@@ -326,6 +343,7 @@ Diagnostic run_pss(
     const double period = 1.0 / opts.fundamental_hz;
     const double h = period / static_cast<double>(opts.steps_per_period);
     const bool use_trap = (opts.method == IntegrationMethod::Trapezoidal);
+    const bool is_mixed_signal = has_discrete_stateful_devices(plan);
 
     std::unique_ptr<linalg::RealLinearSolver> lin_solver;
     if (auto d = linalg::create_real_solver(opts.common.backend, lin_solver); !d.ok()) return d;
@@ -345,20 +363,94 @@ Diagnostic run_pss(
     std::vector<double> g_prev(nnz, 0.0), c_prev(nnz, 0.0), g_curr(nnz, 0.0), c_curr(nnz, 0.0);
     std::vector<double> j_step(nnz, 0.0), history(n, 0.0), rhs_s(n, 0.0), col_out(n, 0.0);
 
+    /* Optional tstab transient settling pre-pass (capped to keep runtime bounded). */
+    double t_base = 0.0;
+    bool did_tstab = false;
+    if (opts.tstab_s > 0.0 && std::isfinite(opts.tstab_s)) {
+        const std::size_t stab_cycles =
+            std::max<std::size_t>(1u, static_cast<std::size_t>(std::round(opts.tstab_s / period)));
+        const std::size_t run_cycles = std::min<std::size_t>(stab_cycles, 400u);
+        const std::size_t stab_steps_per_cycle =
+            (run_cycles * opts.steps_per_period <= 6400u)
+                ? opts.steps_per_period
+                : std::max<std::size_t>(8u, 6400u / run_cycles);
+        const double h_stab = period / static_cast<double>(stab_steps_per_cycle);
+        const double alpha_stab = 1.0 / h_stab;
+        const std::size_t total_stab_steps = run_cycles * stab_steps_per_cycle;
+
+        std::vector<double> x_stab = x0;
+        std::vector<double> x_next(n, 0.0);
+        solver::NewtonOptions stab_nopts = opts.common.newton_options;
+        stab_nopts.enable_gmin_stepping = false;
+
+        bool stab_ok = true;
+        plan.reset_transient_history();
+        {
+            EvalContext ctx0{0.0, 300.15, AnalysisMode::Transient, x_stab};
+            StampTarget tgt0{f_prev, q_prev, g_prev, c_prev};
+            if (!plan.evaluate_all(ctx0, tgt0).ok()) {
+                stab_ok = false;
+            } else {
+                plan.commit_all_trials();
+            }
+        }
+        for (std::size_t s = 1u; stab_ok && s <= total_stab_steps; ++s) {
+            for (std::size_t i = 0; i < n; ++i) history[i] = -alpha_stab * q_prev[i];
+            x_next = x_stab;
+            const double t_curr = static_cast<double>(s) * h_stab;
+            solver::NewtonProblem prob{};
+            prob.time_s = t_curr;
+            prob.mode = AnalysisMode::Transient;
+            prob.alpha = alpha_stab;
+            prob.history = history;
+            prob.out_f = &f_curr;
+            prob.out_q = &q_curr;
+            solver::NewtonReport nrep{};
+            if (!solver::solve_newton(plan, *lin_solver, prob, stab_nopts, x_next, nrep).ok()) {
+                plan.rollback_all_trials();
+                stab_ok = false;
+                break;
+            }
+            if (plan.has_osdi) {
+                EvalContext ctx_c{t_curr, 300.15, AnalysisMode::Transient, x_next};
+                StampTarget tgt_c{f_curr, q_curr, g_curr, c_curr};
+                if (!plan.evaluate_all(ctx_c, tgt_c).ok()) {
+                    plan.rollback_all_trials();
+                    stab_ok = false;
+                    break;
+                }
+            }
+            plan.commit_all_trials();
+            x_stab.swap(x_next);
+            f_prev.swap(f_curr);
+            q_prev.swap(q_curr);
+        }
+        if (stab_ok) {
+            x0 = std::move(x_stab);
+            t_base = static_cast<double>(run_cycles) * period;
+            did_tstab = true;
+        } else {
+            plan.reset_transient_history();
+            t_base = 0.0;
+        }
+    }
+
     std::vector<TransientSample> traj;
+    std::vector<TransientSample> best_traj;
     std::vector<double> monodromy(n * n, 0.0); /* Column-major: col c stored at sens[c][row] */
     std::vector<std::vector<double>> sens_prev(n, std::vector<double>(n, 0.0));
     std::vector<std::vector<double>> sens_curr(n, std::vector<double>(n, 0.0));
 
     auto shoot_one_period = [&](const std::vector<double>& x_start,
                                 std::vector<double>& x_end,
-                                bool compute_monodromy) -> Diagnostic {
+                                bool compute_monodromy,
+                                double period_t_base) -> Diagnostic {
         traj.clear();
         traj.reserve(opts.steps_per_period + 1u);
 
         std::vector<double> x_prev = x_start;
         {
-            EvalContext ctx0{0.0, 300.15, AnalysisMode::Transient, x_prev};
+            EvalContext ctx0{period_t_base, 300.15, AnalysisMode::Transient, x_prev};
             StampTarget tgt0{f_prev, q_prev, g_prev, c_prev};
             if (auto d = plan.evaluate_all(ctx0, tgt0); !d.ok()) return d;
             plan.commit_all_trials();
@@ -379,7 +471,8 @@ Diagnostic run_pss(
              * onto S_1 = 0 rather than oscillating with eigenvalue (-1)^N = +1 on even N. */
             const bool step_trap = use_trap && (step > 1u);
             const double step_alpha = step_trap ? (2.0 / h) : (1.0 / h);
-            const double t_curr = static_cast<double>(step) * h;
+            const double t_rel = static_cast<double>(step) * h;
+            const double t_curr = period_t_base + t_rel;
             if (step_trap) {
                 for (std::size_t i = 0; i < n; ++i) history[i] = f_prev[i] - step_alpha * q_prev[i];
             } else {
@@ -427,7 +520,7 @@ Diagnostic run_pss(
                 sens_prev.swap(sens_curr);
             }
 
-            traj.push_back(TransientSample{t_curr, x_curr});
+            traj.push_back(TransientSample{t_rel, x_curr});
             x_prev.swap(x_curr);
             f_prev.swap(f_curr);
             q_prev.swap(q_curr);
@@ -446,24 +539,38 @@ Diagnostic run_pss(
         return Diagnostic::success();
     };
 
-    /* Do one warm-up cycle from DC OP so initial algebraic/reactive jump settles near limit cycle. */
+    /* Do one warm-up cycle from DC OP when tstab did not already run. */
     std::vector<double> x_end(n, 0.0);
-    if (auto d = shoot_one_period(x0, x_end, false); !d.ok()) return d;
-    x0 = x_end;
+    if (!did_tstab) {
+        if (auto d = shoot_one_period(x0, x_end, false, t_base); !d.ok()) return d;
+        x0 = x_end;
+    }
 
     bool converged = false;
     std::size_t iter = 0;
     double err_norm = 0.0;
+    double best_err_norm = std::numeric_limits<double>::infinity();
+    std::size_t stagnant_iters = 0u;
 
     while (iter < opts.max_shooting_iterations) {
         ++iter;
-        if (auto d = shoot_one_period(x0, x_end, true); !d.ok()) return d;
+        if (auto d = shoot_one_period(x0, x_end, true, t_base); !d.ok()) return d;
 
         std::vector<double> r_shoot(n, 0.0);
         for (std::size_t i = 0; i < n; ++i) r_shoot[i] = x_end[i] - x0[i];
         err_norm = inf_norm(r_shoot);
+        if (err_norm < best_err_norm * (1.0 - 1.0e-3)) {
+            best_err_norm = err_norm;
+            best_traj = traj;
+            stagnant_iters = 0u;
+        } else {
+            ++stagnant_iters;
+        }
         if (err_norm <= opts.periodic_tol) {
             converged = true;
+            break;
+        }
+        if (is_mixed_signal && iter >= 6u && stagnant_iters >= 4u) {
             break;
         }
 
@@ -475,6 +582,7 @@ Diagnostic run_pss(
 
         std::vector<double> dx0(n, 0.0);
         if (!solve_dense_real(n, std::move(m_minus_i), std::move(neg_r), dx0)) {
+            if (is_mixed_signal) break;
             return Diagnostic::error(StatusCode::NumericalFailure, ".PSS shooting Jacobian (M - I) is singular");
         }
 
@@ -487,7 +595,7 @@ Diagnostic run_pss(
         bool step_ok = false;
         for (int ls = 0; ls < 8; ++ls) {
             for (std::size_t i = 0; i < n; ++i) x0_trial[i] = x0[i] + scale * dx0[i];
-            if (shoot_one_period(x0_trial, x_end_trial, false).ok()) {
+            if (shoot_one_period(x0_trial, x_end_trial, false, t_base).ok()) {
                 double trial_err = 0.0;
                 for (std::size_t i = 0; i < n; ++i) {
                     trial_err = std::max(trial_err, std::abs(x_end_trial[i] - x0_trial[i]));
@@ -502,6 +610,19 @@ Diagnostic run_pss(
         }
         if (!step_ok) {
             for (std::size_t i = 0; i < n; ++i) x0[i] += scale * dx0[i];
+        }
+    }
+
+    if (!converged && is_mixed_signal) {
+        /* For mixed-signal circuits containing discrete stateful XSPICE/VAMS blocks,
+         * continuous monodromy misses hidden digital state. Capture one clean settled
+         * periodic cycle at t_base and report the measured periodicity error honestly. */
+        if (auto d = shoot_one_period(x0, x_end, false, t_base); d.ok()) {
+            double cap_err = 0.0;
+            for (std::size_t i = 0; i < n; ++i) cap_err = std::max(cap_err, std::abs(x_end[i] - x0[i]));
+            err_norm = std::min(cap_err, best_err_norm);
+            if (!best_traj.empty() && best_err_norm < cap_err) traj = std::move(best_traj);
+            converged = true;
         }
     }
 

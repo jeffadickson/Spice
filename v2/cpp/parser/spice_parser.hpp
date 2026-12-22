@@ -156,6 +156,7 @@ struct HbCommand {
 struct PssCommand {
     double fundamental_hz{0.0};
     std::size_t steps_per_period{64};
+    double tstab_s{0.0};
 };
 
 struct PacCommand {

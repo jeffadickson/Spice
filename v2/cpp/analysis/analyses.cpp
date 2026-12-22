@@ -44,7 +44,8 @@ bool plan_supports_dc_audit(const devices::CompiledPlan& plan, double temperatur
                    std::holds_alternative<core::MesfetSpec>(e) ||
                    std::holds_alternative<core::SaturableCoreSpec>(e) ||
                    std::holds_alternative<core::OsdiInstanceSpec>(e) ||
-                   std::holds_alternative<core::XspiceAnalogSpec>(e)) {
+                   std::holds_alternative<core::XspiceAnalogSpec>(e) ||
+                   std::holds_alternative<core::VamsInstanceSpec>(e)) {
             return false;
         }
     }
@@ -513,7 +514,9 @@ Diagnostic run_transient(
     const double max_step =
         (opts.adaptive && opts.max_step_s > 0.0) ? opts.max_step_s : opts.step_s;
     const double min_step = std::min(opts.min_step_s, max_step);
-    const double eps = 1.0e-9 * std::min(max_step, std::max(1.0e-15, opts.stop_s));
+    const double eps = std::max(
+        1.0e-6 * std::min(max_step, std::max(1.0e-15, opts.stop_s)),
+        1.0e-11 * std::max(1.0e-15, opts.stop_s));
     std::vector<double> breakpoints = plan.collect_breakpoints(0.0, opts.stop_s);
 
     const std::uint32_t dim = plan.unknown_count();
@@ -537,7 +540,14 @@ Diagnostic run_transient(
 
     TransientResult res{};
     res.backend_name = solver->name();
-    res.samples.push_back(TransientSample{0.0, x_prev});
+    if (opts.store_samples) {
+        const double est_grid = opts.stop_s / std::max(1.0e-18, std::min(opts.step_s, max_step));
+        const std::size_t est_cap = std::min<std::size_t>(
+            opts.max_steps + 1u,
+            static_cast<std::size_t>(std::min(est_grid, 2.0e6)) + breakpoints.size() + 16u);
+        res.samples.reserve(est_cap);
+        res.samples.push_back(TransientSample{0.0, x_prev});
+    }
 
     const bool can_audit_tran =
         plan_supports_linear_ac_or_tran_audit(plan) && opts.method != IntegrationMethod::Bdf2;
@@ -589,18 +599,24 @@ Diagnostic run_transient(
         }
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
-        if (t_prev + h >= target_t - eps) {
-            const double rem = target_t - t_prev;
+        const double rem = target_t - t_prev;
+        const double snap_eps = std::min(eps, 0.05 * h);
+        if (rem <= h * (1.0 + 1.0e-3) || t_prev + h >= target_t - snap_eps) {
             if (std::abs(rem - h) > 1.0e-9 * h) {
                 h = rem;
                 truncated_to_target = true;
             }
             hit_breakpoint = target_is_bp;
+        } else if (rem < 1.5 * h) {
+            /* Split remaining distance evenly so the next step never lands on an ultra-tiny sliver. */
+            h = 0.5 * rem;
+            truncated_to_target = true;
+            hit_breakpoint = false;
         }
         if (h <= 0.0) {
             break;
         }
-        const double t_curr = (t_prev + h >= target_t - eps) ? target_t : (t_prev + h);
+        const double t_curr = (hit_breakpoint || t_prev + h >= target_t - snap_eps) ? target_t : (t_prev + h);
 
         /* Compute integration formula coefficients: F(x_n, t_n) + alpha * Q(x_n, t_n) + history = 0. */
         double alpha = 0.0;
@@ -675,6 +691,7 @@ Diagnostic run_transient(
         bool step_solve_ok = true;
         Diagnostic solve_diag = Diagnostic::success();
 
+        bool have_curr_fq = false;
         if (plan.has_nonlinear) {
             /* Use safe previous accepted state as Newton warm-start to prevent exponential overshoot. */
             x_curr = x_prev;
@@ -684,15 +701,24 @@ Diagnostic run_transient(
             prob.mode = AnalysisMode::Transient;
             prob.alpha = alpha;
             prob.history = history;
+            prob.out_f = &f_curr;
+            prob.out_q = &q_curr;
 
+            solver::NewtonOptions tran_nopts = opts.common.newton_options;
+            if ((h > min_step * 4.0) || (!force_be_retry && opts.method != IntegrationMethod::BackwardEuler)) {
+                tran_nopts.enable_gmin_stepping = false;
+                const std::size_t itl4_cap = force_be_retry ? 60u : 40u;
+                tran_nopts.max_iterations = std::min<std::size_t>(opts.common.newton_options.max_iterations, itl4_cap);
+            }
             solver::NewtonReport nrep{};
-            solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.newton_options, x_curr, nrep);
+            solve_diag = solver::solve_newton(plan, *solver, prob, tran_nopts, x_curr, nrep);
             if (!solve_diag.ok()) {
                 plan.rollback_all_trials();
                 step_solve_ok = false;
             } else {
                 res.total_newton_iterations += nrep.iterations;
                 res.worst_backward_error = std::max(res.worst_backward_error, nrep.worst_backward_error);
+                have_curr_fq = !plan.has_osdi;
             }
         } else {
             EvalContext ctx_zero{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_zero};
@@ -723,8 +749,17 @@ Diagnostic run_transient(
         }
 
         if (!step_solve_ok) {
-            /* Always allow Newton-failure step-halving down to min_step (standard SPICE transient recovery),
-             * with single-step Backward Euler damping on steep switching edges. */
+            if (solve_diag.code == core::StatusCode::Unsupported ||
+                solve_diag.code == core::StatusCode::InvalidArgument) {
+                return solve_diag;
+            }
+            /* Retry the exact same step h with L-stable Backward Euler before cutting h,
+             * then allow Newton-failure step-halving down to min_step. */
+            if (!force_be_retry && opts.method != IntegrationMethod::BackwardEuler) {
+                ++res.rejected_steps;
+                force_be_retry = true;
+                continue;
+            }
             if (h > min_step * 1.001) {
                 ++res.rejected_steps;
                 h_desired = std::max(min_step, 0.25 * h);
@@ -754,11 +789,13 @@ Diagnostic run_transient(
             }
         }
 
-        EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
-        StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
-        if (auto d = plan.evaluate_all(ctx_curr, target_curr); !d.ok()) {
-            plan.rollback_all_trials();
-            return d;
+        if (!have_curr_fq) {
+            EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
+            StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
+            if (auto d = plan.evaluate_all(ctx_curr, target_curr); !d.ok()) {
+                plan.rollback_all_trials();
+                return d;
+            }
         }
 
         if (opts.common.enable_audits && can_audit_tran && !use_bdf2_step) {
@@ -777,7 +814,9 @@ Diagnostic run_transient(
         }
 
         plan.commit_all_trials();
-        res.samples.push_back(TransientSample{t_curr, x_curr});
+        if (opts.store_samples) {
+            res.samples.push_back(TransientSample{t_curr, x_curr});
+        }
         ++res.accepted_steps;
         res.min_step_used_s = (res.accepted_steps == 1u) ? h : std::min(res.min_step_used_s, h);
         res.max_step_used_s = std::max(res.max_step_used_s, h);

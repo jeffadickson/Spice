@@ -754,14 +754,22 @@ int main(int argc, char** argv) {
                     if (deck.options.reltol.has_value()) opts.lte_reltol = *deck.options.reltol;
                     if (deck.options.vntol.has_value()) opts.lte_abstol = *deck.options.vntol;
                 }
+                const bool has_tran_postproc = std::any_of(analyses.begin(), analyses.end(), [](const auto& c) {
+                    return std::holds_alternative<spice::parser::FourCommand>(c) ||
+                           std::holds_alternative<spice::parser::FftCommand>(c);
+                });
+                opts.store_samples = !csv_out_path.empty() || !raw_out_path.empty() || !vcd_out_path.empty() ||
+                                     !deck.measurements.empty() || has_tran_postproc;
                 opts.common = common;
+                last_tran_complete_history = opts.store_samples;
                 const auto d = spice::analysis::run_transient(plan, opts, res);
                 if (!d.ok()) {
                     std::cerr << "TRAN error: " << d.message << "\n";
                     return (d.message.find("audit") != std::string::npos) ? kExitAuditError : kExitSolverError;
                 }
             }
-            json << "    {\"kind\": \"tran\", \"samples\": " << res.samples.size()
+            const std::size_t reported_samples = res.samples.empty() ? (res.accepted_steps + 1u) : res.samples.size();
+            json << "    {\"kind\": \"tran\", \"samples\": " << reported_samples
                  << ", \"accepted_steps\": " << res.accepted_steps
                  << ", \"rejected_steps\": " << res.rejected_steps << "}";
             if (!raw_out_path.empty()) {
@@ -1056,6 +1064,7 @@ int main(int argc, char** argv) {
             spice::analysis::PssOptions opts{};
             opts.fundamental_hz = pss->fundamental_hz;
             opts.steps_per_period = pss->steps_per_period;
+            opts.tstab_s = pss->tstab_s;
             opts.method = integration_method;
             opts.common = common;
             spice::analysis::PssResult res;

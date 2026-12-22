@@ -30,6 +30,8 @@ struct CompiledPlan {
     bool has_nonlinear{false};
     bool has_osdi{false};
     std::vector<std::optional<core::SlotId>> node_diag_slots;
+    /* Optional (p, n) node unknowns aligned with branch unknowns [node_unknown_count .. unknown_count). */
+    std::vector<std::pair<std::optional<core::UnknownId>, std::optional<core::UnknownId>>> branch_terminals;
 
     [[nodiscard]] std::uint32_t unknown_count() const noexcept { return pattern.dimension; }
 

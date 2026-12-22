@@ -20,7 +20,8 @@ namespace spice::devices {
  *   Potentiometer, Pswitch, Climit, Ilimit, Sidiode, Spice2Poly, MultiInputPwl,
  *   Hyst, Pwlts, InductorIc, Int, Memristor, Delay, Tline, Cpline, Xfer, Adc, Dac,
  *   Gain, Summer, Mult, Divide, Limit, Pwl, DDff, DFdiv, DOsc, DJkff, DDlatch,
- *   FileSource, DSource, DState, DRam, DVcd, Table2d, Table3d.
+ *   FileSource, DSource, DState, DRam, DVcd, Table2d, Table3d, DigitalGate (fused
+ *   topologically sorted gate bank incl. d_tristate), and DProcess (POSIX pipe peer).
  *
  * All devices satisfy universal DAE contracts with commit/rollback trial state and
  * reset_history() isolation across repeated analyses. Frequency-dependent linear
@@ -37,6 +38,15 @@ namespace spice::devices {
     std::span<const std::optional<core::UnknownId>> port_unks,
     std::span<const core::UnknownId> branch_unks,
     std::span<const core::UnknownId> internal_unks,
+    std::vector<std::pair<std::uint32_t, std::uint32_t>>& out_coords);
+
+struct DigitalGateBankEntry {
+    const core::XspiceAnalogSpec* spec{nullptr};
+    std::vector<std::optional<core::UnknownId>> port_unks;
+};
+
+[[nodiscard]] std::unique_ptr<dae::Device> create_xspice_digital_gate_bank(
+    std::span<const DigitalGateBankEntry> entries,
     std::vector<std::pair<std::uint32_t, std::uint32_t>>& out_coords);
 
 void overwrite_xspice_analog_ac_matrix(

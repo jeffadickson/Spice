@@ -40,6 +40,7 @@ public:
     [[nodiscard]] virtual core::Diagnostic solve(
         std::span<const double> rhs,
         std::span<double> out_x) = 0;
+    virtual void invalidate_numeric() noexcept {}
     [[nodiscard]] virtual SolverStats stats() const noexcept = 0;
 };
 
