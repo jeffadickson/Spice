@@ -413,7 +413,17 @@ public:
           cgdo_(spec_.m_mult * spec_.cgdo_f_per_m * w_),
           cgbo_(spec_.m_mult * spec_.cgbo_f_per_m * l_),
           sqrt_phi_(std::sqrt(spec_.phi_volts)),
-          sqrt_phi_bsim_(std::sqrt(std::max(0.4, spec_.phi_volts))) {
+          sqrt_phi_bsim_(std::sqrt(std::max(0.4, spec_.phi_volts))),
+          phi_s_bsim_(std::max(0.4, spec_.phi_volts)),
+          dibl_eta0_(spec_.eta0 / (1.0 + l_ / 1.0e-7)),
+          cdep_over_cox_(std::clamp(0.15 * spec_.k1_v12 / std::max(0.3, sqrt_phi_bsim_), 0.05, 1.5)),
+          n_sub_(std::max(1.05, 1.0 + spec_.nfactor * cdep_over_cox_)),
+          denom_c_(2.0 * n_sub_ / std::max(0.1, cdep_over_cox_)),
+          inv_tox_(1.0 / spec_.tox_m),
+          w_over_l_cox_((w_ / l_) * cox_),
+          inv_pclm_lscale_(l_scale_ / std::max(0.05, spec_.pclm)),
+          delta_bsim_(std::max(1.0e-4, spec_.delta_vds)),
+          two_vsat_l_(2.0 * spec_.vsat_m_per_s * l_) {
         desc_.kind_id = (spec_.level == 54)   ? "spice.mosfet.bsim4"
                         : (spec_.level == 49) ? "spice.mosfet.bsim3"
                         : (spec_.level == 6)  ? "spice.mosfet.level6"
@@ -445,16 +455,28 @@ public:
     template <std::size_t K>
     Diagnostic evaluate_impl(const EvalContext& ctx, StampTarget& target) {
         using DualK = DualN<K>;
+        const double v0_raw = node_v(ctx.x, terms_[0]);
+        const double v1_raw = node_v(ctx.x, terms_[1]);
+        const double v2_raw = node_v(ctx.x, terms_[2]);
+        const double v3_raw = node_v(ctx.x, terms_[3]);
+        if constexpr (K == 4) {
+            if (cache4_valid_ && ctx.temperature_k == cache4_temp_k_ &&
+                v0_raw == cache4_v_[0] && v1_raw == cache4_v_[1] &&
+                v2_raw == cache4_v_[2] && v3_raw == cache4_v_[3]) {
+                return stamp_terminal_duals<4>(target, terms4_, slots4_, cache4_f_, cache4_q_);
+            }
+        }
+
         const double sgn = spec_.is_pmos ? -1.0 : 1.0;
         const double vt = std::max(0.01, kBoltzmannQ * ctx.temperature_k);
         const bool has_rd = (K == 6) && has_rd_;
         const bool has_rs = (K == 6) && has_rs_;
 
         /* Polarity-normalized terminal voltages in DualK space (0=d, 1=g, 2=s, 3=b[, 4=di, 5=si]). */
-        const DualK vd_ext = sgn * DualK::variable(node_v(ctx.x, terms_[0]), 0);
-        const DualK vg_raw = sgn * DualK::variable(node_v(ctx.x, terms_[1]), 1);
-        const DualK vs_ext = sgn * DualK::variable(node_v(ctx.x, terms_[2]), 2);
-        const DualK vb_raw = sgn * DualK::variable(node_v(ctx.x, terms_[3]), 3);
+        const DualK vd_ext = sgn * DualK::variable(v0_raw, 0);
+        const DualK vg_raw = sgn * DualK::variable(v1_raw, 1);
+        const DualK vs_ext = sgn * DualK::variable(v2_raw, 2);
+        const DualK vb_raw = sgn * DualK::variable(v3_raw, 3);
         DualK vd_raw = vd_ext;
         DualK vs_raw = vs_ext;
         if constexpr (K == 6) {
@@ -676,30 +698,51 @@ public:
              *   - Velocity saturation (VSAT) + smooth Vdseff + Rdsw + CLM Early voltage (PCLM)
              *   - Charge-conserving Ward-Dutton intrinsic channel charge partition (Qg+Qd+Qs+Qb = 0)
              */
-            const double phi_s = std::max(0.4, spec_.phi_volts);
-            const DualK sqrt_phi_vbs = d_sqrt(d_smooth_floor(phi_s - vbs, 0.05, 5.0e-3));
-            const double sqrt_phi = sqrt_phi_bsim_;
+            const DualK sqrt_phi_vbs = d_sqrt(d_smooth_floor(phi_s_bsim_ - vbs, 0.05, 5.0e-3));
 
             /* Short-channel DIBL scaling (stronger at short L, vanishes at long L). */
-            const double dibl_geom = 1.0 / (1.0 + l / 1.0e-7);
-            const DualK vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi) - spec_.k2 * vbs -
-                              spec_.eta0 * dibl_geom * vds;
+            const DualK vth = vth0_mag + spec_.k1_v12 * (sqrt_phi_vbs - sqrt_phi_bsim_) - spec_.k2 * vbs -
+                              dibl_eta0_ * vds;
 
-            /* Subthreshold ideality factor n >= 1.05 from depletion capacitance Cdep/Cox. */
-            const double cdep_over_cox = std::clamp(0.15 * spec_.k1_v12 / std::max(0.3, sqrt_phi), 0.05, 1.5);
-            const double n_sub = std::max(1.05, 1.0 + spec_.nfactor * cdep_over_cox);
-            const double two_n_vt = 2.0 * n_sub * vt;
+            /* Cache temperature-dependent BSIM3/4 subthreshold scaling constants. */
+            if (ctx.temperature_k != bsim_temp_k_) {
+                bsim_temp_k_ = ctx.temperature_k;
+                bsim_two_n_vt_ = 2.0 * n_sub_ * vt;
+                bsim_inv_two_n_vt_ = 1.0 / bsim_two_n_vt_;
+                bsim_voff_shift_ = 2.0 * spec_.voff_volts * bsim_inv_two_n_vt_;
+                bsim_exp_voff_ = (bsim_voff_shift_ >= -70.0 && bsim_voff_shift_ <= 35.0)
+                                     ? std::exp(bsim_voff_shift_)
+                                     : -1.0;
+            }
+            const double two_n_vt = bsim_two_n_vt_;
+            const DualK x_sub = (vgs - vth) * bsim_inv_two_n_vt_;
+            const DualK y_sub = (-x_sub) + bsim_voff_shift_;
 
-            /* Exact BSIM3/BSIM4 unified Vgsteff:
-             *   Strong inversion -> Vgs - Vth; Subthreshold -> exp((Vgs - Vth) / (n * vt)).
-             */
-            const DualK num = two_n_vt * d_softplus((vgs - vth) / two_n_vt);
-            const double denom_c = 2.0 * n_sub / std::max(0.1, cdep_over_cox);
-            const DualK den = 1.0 + denom_c * d_safe_exp(-(vgs - vth - 2.0 * spec_.voff_volts) / two_n_vt, 35.0);
+            /* Exact BSIM3/BSIM4 unified Vgsteff sharing a single std::exp(x_sub.v) in the active band. */
+            DualK num{};
+            DualK den{};
+            if (bsim_exp_voff_ > 0.0 && x_sub.v >= -35.0 && x_sub.v <= 35.0 &&
+                y_sub.v >= -70.0 && y_sub.v <= 35.0) {
+                const double e_x = std::exp(x_sub.v);
+                const double sp_v = std::log1p(e_x);
+                const double sig = e_x / (1.0 + e_x);
+                const double e_y = bsim_exp_voff_ / e_x;
+                num.v = two_n_vt * sp_v;
+                den.v = 1.0 + denom_c_ * e_y;
+                const double num_scale = two_n_vt * sig;
+                const double den_scale = denom_c_ * e_y;
+                for (std::size_t i = 0; i < K; ++i) {
+                    num.d[i] = num_scale * x_sub.d[i];
+                    den.d[i] = den_scale * y_sub.d[i];
+                }
+            } else {
+                num = two_n_vt * d_softplus(x_sub);
+                den = 1.0 + denom_c_ * d_safe_exp(y_sub, 35.0);
+            }
             const DualK vgsteff = num / den;
 
             /* Vertical-field mobility degradation u_eff. */
-            const DualK e_eff = (vgsteff + 2.0 * vth0_mag) / spec_.tox_m;
+            const DualK e_eff = (vgsteff + 2.0 * vth0_mag) * inv_tox_;
             const DualK mob_deg = d_smooth_floor(
                 1.0 + (spec_.ua_m_per_v + spec_.uc_m_per_v2 * vbs) * e_eff + spec_.ub_m2_per_v2 * e_eff * e_eff,
                 1.0,
@@ -708,18 +751,17 @@ public:
 
             /* Bulk charge factor Abulk & velocity saturation Vdsat. */
             const DualK abulk = 1.0 + spec_.k1_v12 / (2.0 * sqrt_phi_vbs);
-            const DualK esat_l = (2.0 * spec_.vsat_m_per_s * l) / u_eff;
+            const DualK esat_l = two_vsat_l_ / u_eff;
             const DualK vgst_2vt = vgsteff + 2.0 * vt;
             const DualK vdsat = (esat_l * vgst_2vt) / (abulk * esat_l + vgst_2vt);
 
             /* Smooth Vdseff transitioning from Vds (linear) to Vdsat (saturation). */
-            const double delta = std::max(1.0e-4, spec_.delta_vds);
-            const DualK diff = vdsat - vds - delta;
-            const DualK vdseff = vdsat - 0.5 * (diff + d_sqrt(diff * diff + 4.0 * delta * vdsat));
+            const DualK diff = vdsat - vds - delta_bsim_;
+            const DualK vdseff = vdsat - 0.5 * (diff + d_sqrt(diff * diff + 4.0 * delta_bsim_ * vdsat));
 
             /* Intrinsic channel current Ids0. */
             const DualK ids0 =
-                (w / l) * u_eff * cox * vgsteff *
+                w_over_l_cox_ * u_eff * vgsteff *
                 (1.0 - (abulk * vdseff) / (2.0 * vgst_2vt)) *
                 vdseff / (1.0 + vdseff / esat_l);
 
@@ -727,7 +769,7 @@ public:
             const DualK ids_rds = ids0 / (1.0 + (rds_ * ids0) / (vdseff + 1.0e-4));
 
             /* Early voltage channel-length modulation (PCLM). */
-            const DualK va_clm = ((esat_l + vdsat) / std::max(0.05, spec_.pclm)) * l_scale_ + 0.5;
+            const DualK va_clm = (esat_l + vdsat) * inv_pclm_lscale_ + 0.5;
             const DualK clm_factor = 1.0 + (vds - vdseff) / va_clm;
 
             ids_chan = mult * ids_rds * clm_factor + 1.0e-12 * vds;
@@ -799,6 +841,11 @@ public:
             q_terms[i] = sgn * q_terms[i];
         }
         if constexpr (K == 4) {
+            cache4_v_ = {v0_raw, v1_raw, v2_raw, v3_raw};
+            cache4_temp_k_ = ctx.temperature_k;
+            cache4_f_ = f_terms;
+            cache4_q_ = q_terms;
+            cache4_valid_ = true;
             return stamp_terminal_duals<4>(target, terms4_, slots4_, f_terms, q_terms);
         } else {
             return stamp_terminal_duals<6>(target, terms_, slots_, f_terms, q_terms);
@@ -830,6 +877,26 @@ private:
     double cgbo_{0.0};
     double sqrt_phi_{0.0};
     double sqrt_phi_bsim_{0.0};
+    double phi_s_bsim_{0.0};
+    double dibl_eta0_{0.0};
+    double cdep_over_cox_{0.0};
+    double n_sub_{1.05};
+    double denom_c_{1.0};
+    double inv_tox_{1.0};
+    double w_over_l_cox_{0.0};
+    double inv_pclm_lscale_{1.0};
+    double delta_bsim_{1.0e-4};
+    double two_vsat_l_{0.0};
+    double bsim_temp_k_{-1.0};
+    double bsim_two_n_vt_{0.0};
+    double bsim_inv_two_n_vt_{0.0};
+    double bsim_voff_shift_{0.0};
+    double bsim_exp_voff_{-1.0};
+    bool cache4_valid_{false};
+    double cache4_temp_k_{0.0};
+    std::array<double, 4> cache4_v_{};
+    std::array<DualN<4>, 4> cache4_f_{};
+    std::array<DualN<4>, 4> cache4_q_{};
 };
 
 /* ==================== 2. Native Gummel-Poon BJT Device (NPN / PNP) ==================== */

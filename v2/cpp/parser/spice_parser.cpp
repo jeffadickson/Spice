@@ -995,6 +995,8 @@ struct ElaboratorState {
     ParseOptions parse_opts;
     std::vector<std::string> subckt_stack;
     std::vector<std::string> include_stack;
+    std::unordered_set<std::uint32_t> real_summing_nodes;
+    std::vector<LogicalLine> raw_control_script_lines;
 
     /* Resolve a relative .OSDI / pre_osdi library path against base_dir when applicable. */
     std::string resolve_osdi_path(const std::string& raw_path) const {
@@ -3715,7 +3717,8 @@ Diagnostic parse_model_directive(
         type_low == "d_xor" || type_low == "d_xnor" || type_low == "d_inverter" || type_low == "d_buffer" ||
         type_low == "d_tristate" ||
         type_low == "adc_bridge" || type_low == "dac_bridge" || type_low == "bidi_bridge" ||
-        type_low == "d_to_real" || type_low == "d_pullup" || type_low == "d_pulldown") {
+        type_low == "d_to_real" || type_low == "d_pullup" || type_low == "d_pulldown" ||
+        type_low == "real_to_v" || type_low == "real_gain" || type_low == "real_delay") {
         ModelDef def{};
         def.kind = ModelDef::Kind::Xspice;
         def.xspice_params.model_type = type_low;
@@ -3733,8 +3736,10 @@ Diagnostic parse_model_directive(
             }
             double v = 0.0;
             if (auto d = eval_value(line_no, v_raw, params, v); !d.ok()) return d;
-            if (k == "rise_delay" || k == "delay") def.xspice_params.rise_delay_s = std::max(0.0, v);
-            else if (k == "fall_delay") def.xspice_params.fall_delay_s = std::max(0.0, v);
+            if (k == "rise_delay" || k == "delay") {
+                def.xspice_params.rise_delay_s = std::max(0.0, v);
+                def.xspice_params.num_params[k] = std::max(0.0, v);
+            } else if (k == "fall_delay") def.xspice_params.fall_delay_s = std::max(0.0, v);
             else if (k == "input_load" || k == "load") def.xspice_params.input_load_f = std::max(0.0, v);
             else if (k == "in_low") def.xspice_params.in_low_v = v;
             else if (k == "in_high") def.xspice_params.in_high_v = v;
@@ -3743,10 +3748,12 @@ Diagnostic parse_model_directive(
             else if (k == "out_undef") def.xspice_params.out_undef_v = v;
             else if (k == "t_rise" || k == "rise_time") def.xspice_params.t_rise_s = std::max(0.0, v);
             else if (k == "t_fall" || k == "fall_time") def.xspice_params.t_fall_s = std::max(0.0, v);
-            else if (k == "r_out" || k == "r_load" || k == "gain" || k == "offset") {
+            else if (k == "r_out" || k == "r_load" || k == "gain" || k == "offset" ||
+                     k == "zero" || k == "one" || k == "in_offset" || k == "out_offset" ||
+                     k == "transition_time" || k == "ic") {
                 def.xspice_params.num_params[k] = v;
-            } else if (k == "inertial_delay" || k == "in_offset" || k == "drive_low" || k == "drive_high" ||
-                       k == "zero" || k == "one" || k == "direction" || k == "v_high" || k == "v_low" ||
+            } else if (k == "inertial_delay" || k == "drive_low" || k == "drive_high" ||
+                       k == "direction" || k == "v_high" || k == "v_low" ||
                        k == "enable_load") {
                 /* Accepted optional XSPICE bridge/gate/pull/tristate parameters. */
             } else {
@@ -4727,6 +4734,10 @@ Diagnostic elaborate_element_line(
                     state.circuit.elements.push_back(core::VoltageSourceSpec{
                         elem_id, np, nn, 0.0, {0.0, 0.0}, std::nullopt});
                 }
+                return Diagnostic::success();
+            }
+            /* Shorted subcircuit resistor (p == n, finite positive R, e.g. RPOT wiper tied to end): identically 0 A. */
+            if (!scope_prefix.empty() && np.value == nn.value && std::isfinite(eff_ohms) && eff_ohms > 0.0) {
                 return Diagnostic::success();
             }
             const double eff_ac_ohms = (ac_ohms_raw > 0.0) ? ((ac_ohms_raw * scale * tfactor) / mult) : 0.0;
@@ -7197,10 +7208,43 @@ Diagnostic elaborate_element_line(
             std::vector<std::string> cur_vec;
             for (std::size_t idx = 1u; idx + 1u < tokens.size(); ++idx) {
                 std::string t = tokens[idx];
-                /* Strip XSPICE port-type prefix preceding '[' (e.g. %v[, %vd[) or single-token '%vd([a b])'. */
+                /* Strip XSPICE port-type prefix preceding '[' (e.g. %v[, %vd[) or single-token '%vd([a b])',
+                 * and handle whitespace-separated '%vd (plus minus)' / '%vd [a b]'. */
                 if (!t.empty() && t.front() == '%') {
                     const std::size_t lb = t.find('[');
                     const std::size_t lp = t.find('(');
+                    if (lb == std::string::npos && lp == std::string::npos) {
+                        const std::string pfx = to_lower(t);
+                        if (pfx == "%vd" || pfx == "%id") has_diff_vec = true;
+                        if (idx + 1u < tokens.size() && !tokens[idx + 1u].empty()) {
+                            const std::string& nxt = tokens[idx + 1u];
+                            if (nxt.front() == '(') {
+                                std::vector<std::string> grp;
+                                ++idx;
+                                for (; idx + 1u < tokens.size(); ++idx) {
+                                    std::string pt = tokens[idx];
+                                    if (!pt.empty() && pt.front() == '(') pt.erase(pt.begin());
+                                    bool close_paren = false;
+                                    if (!pt.empty() && pt.back() == ')') {
+                                        pt.pop_back();
+                                        close_paren = true;
+                                    }
+                                    if (!pt.empty()) {
+                                        for (auto& sub : tokenize_spice_line(pt)) {
+                                            grp.push_back(std::move(sub));
+                                        }
+                                    }
+                                    if (close_paren) break;
+                                }
+                                if (!grp.empty()) port_groups.push_back(std::move(grp));
+                                continue;
+                            }
+                            if (nxt.front() == '[') {
+                                continue;
+                            }
+                        }
+                        continue;
+                    }
                     if (lp != std::string::npos && lb != std::string::npos && lb > lp) {
                         const std::string pfx = to_lower(t.substr(0u, lp));
                         if (pfx == "%vd" || pfx == "%id") has_diff_vec = true;
@@ -7697,13 +7741,74 @@ Diagnostic elaborate_element_line(
             }
             if (xp.model_type == "d_to_real" && port_groups.size() >= 2u) {
                 const NodeId nin = state.resolve_node(port_groups[0][0], scope_prefix, port_map);
+                const bool has_en = (port_groups.size() >= 3u && !port_groups[1].empty());
+                const NodeId nout = state.resolve_node(port_groups.back()[0], scope_prefix, port_map);
+                const bool has_z = (xp.num_params.find("zero") != xp.num_params.end());
+                const bool has_o = (xp.num_params.find("one") != xp.num_params.end());
+                if (has_z || has_o) {
+                    const double v0 = has_z ? xp.num_params.at("zero") : 0.0;
+                    const double v1 = has_o ? xp.num_params.at("one") : 1.0;
+                    const std::string din = "0.5*(1+tanh(10*(" + node_v_ref(nin) + "-0.5)))";
+                    std::string expr = fmt_num(v0) + "+(" + fmt_num(v1 - v0) + ")*" + din;
+                    if (has_en) {
+                        const NodeId nen = state.resolve_node(port_groups[1][0], scope_prefix, port_map);
+                        const std::string en_gate = "0.5*(1+tanh(10*(" + node_v_ref(nen) + "-0.5)))";
+                        expr = "(" + expr + ")*" + en_gate;
+                    }
+                    emit_buffered_b("d2r", nout, expr, xp.rise_delay_s);
+                } else {
+                    double g = 1.0;
+                    double off = 0.0;
+                    if (auto it = xp.num_params.find("gain"); it != xp.num_params.end() && it->second != 0.0) g = it->second;
+                    if (auto it = xp.num_params.find("offset"); it != xp.num_params.end()) off = it->second;
+                    const std::string expr = fmt_num(g) + "*" + node_v_ref(nin) + "+(" + fmt_num(off) + ")";
+                    emit_buffered_b("d2r", nout, expr, xp.rise_delay_s);
+                }
+                return Diagnostic::success();
+            }
+            if (xp.model_type == "real_to_v" && port_groups.size() >= 2u) {
+                const NodeId nin = state.resolve_node(port_groups[0][0], scope_prefix, port_map);
                 const NodeId nout = state.resolve_node(port_groups[1][0], scope_prefix, port_map);
                 double g = 1.0;
                 double off = 0.0;
-                if (auto it = xp.num_params.find("gain"); it != xp.num_params.end() && it->second != 0.0) g = it->second;
+                if (auto it = xp.num_params.find("gain"); it != xp.num_params.end()) g = it->second;
                 if (auto it = xp.num_params.find("offset"); it != xp.num_params.end()) off = it->second;
                 const std::string expr = fmt_num(g) + "*" + node_v_ref(nin) + "+(" + fmt_num(off) + ")";
-                emit_buffered_b("d2r", nout, expr, xp.rise_delay_s);
+                emit_buffered_b("r2v", nout, expr, xp.rise_delay_s);
+                return Diagnostic::success();
+            }
+            if (xp.model_type == "real_gain" && port_groups.size() >= 2u) {
+                const NodeId nin = state.resolve_node(port_groups[0][0], scope_prefix, port_map);
+                const NodeId nout = state.resolve_node(port_groups[1][0], scope_prefix, port_map);
+                double g = 1.0;
+                double in_off = 0.0;
+                double out_off = 0.0;
+                if (auto it = xp.num_params.find("gain"); it != xp.num_params.end()) g = it->second;
+                if (auto it = xp.num_params.find("in_offset"); it != xp.num_params.end()) in_off = it->second;
+                if (auto it = xp.num_params.find("out_offset"); it != xp.num_params.end()) out_off = it->second;
+                /* Norton current driver into a shared 1-ohm real_summing_node so parallel real_gain/real_delay outputs sum by KCL. */
+                const std::string expr = "-(" + fmt_num(g) + "*(" + node_v_ref(nin) + "+(" + fmt_num(in_off) + "))+(" + fmt_num(out_off) + "))";
+                state.circuit.elements.push_back(core::BehavioralSourceSpec{
+                    elem_id + "_rg_i", nout, NodeId{0u}, false, expr});
+                if (nout.value != 0u) state.real_summing_nodes.insert(nout.value);
+                return Diagnostic::success();
+            }
+            if (xp.model_type == "real_delay" && port_groups.size() >= 2u) {
+                core::XspiceAnalogSpec spec{};
+                spec.id = elem_id;
+                spec.kind = core::XspiceAnalogKind::RealDelay;
+                spec.num_params = xp.num_params;
+                for (const auto& grp : port_groups) {
+                    if (grp.empty()) continue;
+                    const NodeId nd = state.resolve_node(grp[0], scope_prefix, port_map);
+                    spec.ports.push_back(nd);
+                    spec.port_group_sizes.push_back(1u);
+                    spec.port_is_null.push_back(to_lower(grp[0]) == "null");
+                }
+                if (!spec.ports.empty() && spec.ports.back().value != 0u) {
+                    state.real_summing_nodes.insert(spec.ports.back().value);
+                }
+                state.circuit.elements.push_back(std::move(spec));
                 return Diagnostic::success();
             }
             if ((xp.model_type == "d_pullup" || xp.model_type == "d_pulldown") && !port_groups.empty() && !port_groups[0].empty()) {
@@ -8243,7 +8348,8 @@ Diagnostic elaborate_lines(
             }
             if (cmd == ".control") {
                 /* Scan ngspice/IHP SG13G2 .control ... .endc block for `pre_osdi <path>` directives
-                 * and skip interactive nutmeg commands so unmodified PDK decks elaborate cleanly. */
+                 * and preserve top-level script lines for fallback let/$&var/tran extraction when no
+                 * dot-analysis cards are present. */
                 for (++idx; idx < lines.size(); ++idx) {
                     const auto ctoks = tokenize_spice_line(lines[idx].text);
                     if (ctoks.empty()) continue;
@@ -8251,6 +8357,8 @@ Diagnostic elaborate_lines(
                     if (c0 == ".endc") break;
                     if (c0 == "pre_osdi" && ctoks.size() >= 2u) {
                         state.registered_osdi_libs.push_back(state.resolve_osdi_path(unquote(ctoks[1])));
+                    } else if (scope_prefix.empty()) {
+                        state.raw_control_script_lines.push_back(lines[idx]);
                     }
                 }
                 continue;
@@ -10759,6 +10867,102 @@ Diagnostic parse_spice_deck(
             oss << ifs.rdbuf();
             if (auto d = parse_spef_and_annotate(oss.str(), state.circuit, state.spef_summary); !d.ok()) {
                 return d;
+            }
+        }
+        /* Emit one 1-ohm shunt resistor per shared XSPICE real node so Norton drivers sum by KCL. */
+        for (std::uint32_t nid : state.real_summing_nodes) {
+            if (nid == 0u) continue;
+            state.circuit.elements.push_back(core::ResistorSpec{
+                "R__realnode_" + std::to_string(nid), NodeId{nid}, NodeId{0u}, 1.0, true, 0.0});
+        }
+        /* Fallback: if no dot-analysis cards exist, extract the initial un-altered analysis
+         * (with `let` and `$&var` substitution) from the top-level .control ... .endc block. */
+        if (state.analyses.empty() && !state.raw_control_script_lines.empty()) {
+            ParamMap ctl_params = state.global_params;
+            auto subst_ctl_vars = [&](const std::string& tok) -> std::string {
+                std::string out;
+                out.reserve(tok.size());
+                for (std::size_t ci = 0u; ci < tok.size(); ++ci) {
+                    if (ci + 1u < tok.size() && tok[ci] == '$' && tok[ci + 1u] == '&') {
+                        std::size_t cj = ci + 2u;
+                        while (cj < tok.size() && (std::isalnum(static_cast<unsigned char>(tok[cj])) || tok[cj] == '_')) {
+                            ++cj;
+                        }
+                        const std::string vname = to_lower(tok.substr(ci + 2u, cj - (ci + 2u)));
+                        if (const auto pit = ctl_params.find(vname); pit != ctl_params.end()) {
+                            std::ostringstream voss;
+                            voss.imbue(std::locale::classic());
+                            voss << std::setprecision(15) << pit->second;
+                            out += voss.str();
+                            ci = cj - 1u;
+                            continue;
+                        }
+                    }
+                    out.push_back(tok[ci]);
+                }
+                return out;
+            };
+            for (const auto& cl : state.raw_control_script_lines) {
+                const auto ctoks = tokenize_spice_line(cl.text);
+                if (ctoks.empty()) continue;
+                const std::string c0 = to_lower(ctoks[0]);
+                if (c0 == "alter" || c0 == "altermod" || c0 == "reset" || c0 == "run") {
+                    break;
+                }
+                if (c0 == "let" && ctoks.size() >= 2u) {
+                    std::string rest;
+                    for (std::size_t ti = 1u; ti < ctoks.size(); ++ti) {
+                        if (ti > 1u) rest.push_back(' ');
+                        rest += subst_ctl_vars(ctoks[ti]);
+                    }
+                    const std::size_t eq_p = rest.find('=');
+                    if (eq_p != std::string::npos) {
+                        const std::string lhs = to_lower(trim(rest.substr(0u, eq_p)));
+                        const std::string rhs = trim(rest.substr(eq_p + 1u));
+                        double val = 0.0;
+                        if (!lhs.empty() && eval_value(cl.line_no, rhs, ctl_params, val).ok()) {
+                            ctl_params[lhs] = val;
+                        }
+                    }
+                    continue;
+                }
+                if (c0 == "tran" && ctoks.size() >= 2u) {
+                    TranCommand tr{};
+                    std::vector<double> tnums;
+                    bool ok_tran = true;
+                    for (std::size_t ti = 1u; ti < ctoks.size(); ++ti) {
+                        const std::string tsub = subst_ctl_vars(ctoks[ti]);
+                        const std::string tlow = to_lower(tsub);
+                        if (tlow == "uic" || tlow == "noop" || tlow == "startup" || tlow == "steady") {
+                            if (tlow == "uic" || tlow == "noop") tr.uic = true;
+                            continue;
+                        }
+                        if (tsub.find('=') != std::string::npos) continue;
+                        double v = 0.0;
+                        if (!eval_value(cl.line_no, tsub, ctl_params, v).ok()) {
+                            ok_tran = false;
+                            break;
+                        }
+                        tnums.push_back(v);
+                    }
+                    if (ok_tran && !tnums.empty()) {
+                        if (tnums.size() == 1u) {
+                            tr.stop_s = tnums[0];
+                            tr.step_s = std::max(1.0e-15, tnums[0] / 100.0);
+                        } else {
+                            tr.step_s = tnums[0];
+                            tr.stop_s = tnums[1];
+                            if (tnums.size() >= 4u) tr.max_step_s = tnums[3];
+                        }
+                        if (tr.step_s > 0.0 && tr.stop_s > 0.0) {
+                            state.analyses.push_back(std::move(tr));
+                            break;
+                        }
+                    }
+                } else if (c0 == "op") {
+                    state.analyses.push_back(OpCommand{});
+                    break;
+                }
             }
         }
         state.circuit.zero_resistance_tol_ohms = state.options.zero_resistance_tol_ohms;

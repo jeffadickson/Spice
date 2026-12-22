@@ -335,6 +335,23 @@ private:
         return std::string(src_.substr(start, pos_ - start));
     }
 
+    /* Parse a SPICE node or branch name inside v(...) or i(...), allowing KiCad/EDA punctuation such as '-'. */
+    std::string parse_signal_name() {
+        skip_ws();
+        const std::size_t start = pos_;
+        while (!eof()) {
+            const unsigned char c = static_cast<unsigned char>(src_[pos_]);
+            if (std::isalnum(c) || c == '_' || c == '.' || c == ':' || c == '$' ||
+                c == '/' || c == '[' || c == ']' || c == '#' || c == '@' || c == '%' ||
+                c == '-' || c == '+') {
+                ++pos_;
+            } else {
+                break;
+            }
+        }
+        return std::string(src_.substr(start, pos_ - start));
+    }
+
     Diagnostic parse_const_number(double& out_val) {
         skip_ws();
         double sign = 1.0;
@@ -564,7 +581,7 @@ private:
         ++pos_; /* consume '(' */
 
         if (lower == "v") {
-            const std::string n1 = parse_ident();
+            const std::string n1 = parse_signal_name();
             skip_ws();
             std::int32_t u1 = -1;
             if (n1.empty() || !resolve_node_(n1, u1)) {
@@ -578,7 +595,7 @@ private:
             }
             if (peek() == ',') {
                 ++pos_;
-                const std::string n2 = parse_ident();
+                const std::string n2 = parse_signal_name();
                 skip_ws();
                 std::int32_t u2 = -1;
                 if (n2.empty() || !resolve_node_(n2, u2)) {
@@ -600,7 +617,7 @@ private:
         }
 
         if (lower == "i") {
-            const std::string br_name = parse_ident();
+            const std::string br_name = parse_signal_name();
             skip_ws();
             if (peek() != ')') {
                 return Diagnostic::error(StatusCode::InvalidArgument, "missing ')' in i()");

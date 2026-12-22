@@ -3775,6 +3775,191 @@ TEST_CASE("Wave 7: mixed-corpus SV-RNM, VAMS, fused XSPICE, d_process, .vec/.stb
     fs::remove_all(tmp_dir, ec);
 }
 
+TEST_CASE("Wave 8: XSPICE real models, shorted subckt R, i(M1), hyphenated nodes, .control fallback, BSIM4 cache") {
+    auto find_sig = [](const devices::CompiledPlan& plan, const std::string& target) -> std::size_t {
+        std::string tlow = target;
+        for (char& ch : tlow) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (std::size_t i = 0u; i < plan.signals.size(); ++i) {
+            std::string slow = plan.signals[i].id;
+            for (char& ch : slow) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            if (slow == tlow) return i;
+        }
+        return plan.signals.size();
+    };
+
+    /* 1. XSPICE real_to_v, real_gain Norton summing, real_delay clocked z^-1, 3-port d_to_real, and %vd (p n). */
+    {
+        const std::string deck_txt =
+            "Wave 8 XSPICE real filter\n"
+            "Vdin din 0 1.0\n"
+            "Ven en 0 1.0\n"
+            "Vclk clk 0 PULSE(0 1 10u 100n 100n 5u 20u)\n"
+            "Ad2r din en rx d2rm\n"
+            ".model d2rm d_to_real(zero=-1 one=1)\n"
+            ".model g1m real_gain(gain=2.0)\n"
+            "Ag1 rx x0 g1m\n"
+            "Ag2 rx x0 g2m\n"
+            ".model g2m real_gain(gain=0.5)\n"
+            "Az x0 clk xd zm1\n"
+            ".model zm1 real_delay(gain=1.0 ic=0.0)\n"
+            "Ar2v xd aout r2vm\n"
+            ".model r2vm real_to_v(gain=1.0 offset=0.0)\n"
+            "Raout aout 0 10k\n"
+            "Alim %vd (aout 0) limout limm\n"
+            ".model limm limit(out_lower_limit=-2 out_upper_limit=2 limit_range=0.05 gain=1.0)\n"
+            "Rlim limout 0 10k\n"
+            ".tran 2u 40u\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 2.0e-6;
+        to.stop_s = 40.0e-6;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        const std::size_t sx0 = find_sig(plan, "v(x0)");
+        const std::size_t sxd = find_sig(plan, "v(xd)");
+        const std::size_t slm = find_sig(plan, "v(limout)");
+        REQUIRE(sx0 < plan.signals.size());
+        REQUIRE(sxd < plan.signals.size());
+        REQUIRE(slm < plan.signals.size());
+        /* Two parallel real_gain drivers (2.0 + 0.5) on 1-ohm summing node x0 -> 2.5 V. */
+        REQUIRE(std::abs(tr.samples.back().values[sx0] - 2.5) < 0.05);
+        /* After rising clock edge at 10u, real_delay latches committed x0=2.5 V and limit clamps to 2.0 V. */
+        REQUIRE(std::abs(tr.samples.back().values[sxd] - 2.5) < 0.05);
+        REQUIRE(std::abs(tr.samples.back().values[slm] - 2.0) < 0.1);
+    }
+
+    /* 2. Shorted subcircuit resistor elision works while top-level shorted resistor fails closed. */
+    {
+        const std::string sub_ok =
+            "Wave 8 shorted subckt R\n"
+            ".subckt rpot 1 2 3\n"
+            "R1 1 2 1k\n"
+            "R2 2 3 1k\n"
+            ".ends rpot\n"
+            "V1 a 0 5\n"
+            "V2 b 0 2\n"
+            "Xp1 a b b rpot\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(sub_ok, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(a)")] - 5.0) < 1.0e-9);
+
+        const std::string top_bad =
+            "Top-level shorted R\n"
+            "V1 a 0 5\n"
+            "Rbad a a 1k\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck bad_deck;
+        REQUIRE(!parser::parse_spice_deck(top_bad, bad_deck).ok());
+    }
+
+    /* 3. MOSFET drain-current sense i(M1) in behavioral source and behavioral resistor + hyphenated node. */
+    {
+        const std::string deck_txt =
+            "Wave 8 MOSFET i(M1) and hyphenated node\n"
+            "Vd d 0 1.8\n"
+            "Vg Net-_G1-Pad1_ 0 1.2\n"
+            "Vs s 0 0\n"
+            "Vb b 0 0\n"
+            "M1 d Net-_G1-Pad1_ s b n1 W=10u L=1u\n"
+            ".model n1 nmos level=1 vto=0.5 kp=100u\n"
+            "RM 10 0 '1e6 * i(M1)'\n"
+            "VRM 10 0 1\n"
+            "BM 11 0 V='1e6 * i(M1)'\n"
+            "RBM 11 0 1k\n"
+            "BH 12 0 V='v(Net-_G1-Pad1_)'\n"
+            "RBH 12 0 1k\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        const double id_v = -op.values[find_sig(plan, "i(vd)")];
+        const double id_m = op.values[find_sig(plan, "i(m1)")];
+        REQUIRE(id_v > 1.0e-5);
+        REQUIRE(std::abs(id_m - id_v) < 1.0e-9);
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(11)")] - 1.0e6 * id_v) < 1.0e-6);
+        REQUIRE(std::abs(op.values[find_sig(plan, "v(12)")] - 1.2) < 1.0e-9);
+        REQUIRE(std::abs(-op.values[find_sig(plan, "i(vrm)")] - (1.0 / (1.0e6 * id_v))) < 1.0e-7);
+    }
+
+    /* 4. .control let/$&var/tran uic fallback when no dot-analysis cards exist. */
+    {
+        const std::string deck_txt =
+            "Wave 8 control fallback\n"
+            ".param stime=10n\n"
+            "R1 1 0 1k\n"
+            "C1 1 0 1p IC=3.0\n"
+            ".control\n"
+            "let deltime = stime/10\n"
+            "tran $&deltime $&stime uic\n"
+            "alter R1 = 2k\n"
+            "tran $&deltime $&stime uic\n"
+            "quit\n"
+            ".endc\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        REQUIRE(deck.analyses.size() == 1u);
+        const auto* tr_cmd = std::get_if<parser::TranCommand>(&deck.analyses[0]);
+        REQUIRE(tr_cmd != nullptr);
+        REQUIRE(tr_cmd->uic);
+        REQUIRE(std::abs(tr_cmd->stop_s - 10.0e-9) < 1.0e-18);
+        REQUIRE(std::abs(tr_cmd->step_s - 1.0e-9) < 1.0e-18);
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = tr_cmd->step_s;
+        to.stop_s = tr_cmd->stop_s;
+        to.startup = tr_cmd->uic ? analysis::StartupMode::Uic : analysis::StartupMode::OperatingPoint;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        REQUIRE(!tr.samples.empty());
+        REQUIRE(std::abs(tr.samples.front().values[find_sig(plan, "v(1)")] - 3.0) < 1.0e-6);
+    }
+
+    /* 5. BSIM4 cache4_ bit-identical consistency across repeated OP evaluations. */
+    {
+        const std::string deck_txt =
+            "Wave 8 BSIM4 inverter cache\n"
+            "Vdd vdd 0 1.2\n"
+            "Vin in 0 0.6\n"
+            "Mp out in vdd vdd pch W=2u L=65n\n"
+            "Mn out in 0 0 nch W=1u L=65n\n"
+            ".model nch nmos level=54 vth0=0.32 tox=1.8e-9 u0=0.04 k1=0.35 eta0=0.03 vsat=1e5 pclm=0.8\n"
+            ".model pch pmos level=54 vth0=-0.34 tox=1.8e-9 u0=0.015 k1=0.35 eta0=0.03 vsat=8e4 pclm=0.8\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan1, plan2;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan1).ok());
+        REQUIRE(devices::compile_circuit(deck.circuit, plan2).ok());
+        analysis::OpResult op1, op2;
+        REQUIRE(analysis::run_op(plan1, {}, op1).ok());
+        REQUIRE(analysis::run_op(plan1, {}, op2).ok());
+        analysis::OpResult op_fresh;
+        REQUIRE(analysis::run_op(plan2, {}, op_fresh).ok());
+        const std::size_t sout = find_sig(plan1, "v(out)");
+        REQUIRE(op1.values[sout] == op2.values[sout]);
+        REQUIRE(std::abs(op1.values[sout] - op_fresh.values[sout]) < 1.0e-12);
+    }
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

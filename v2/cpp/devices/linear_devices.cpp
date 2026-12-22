@@ -81,12 +81,20 @@ public:
         double /*scale*/,
         bool /*is_tran*/,
         double /*time_s*/) const noexcept {}
+    virtual bool seed_ungrounded_node(
+        std::span<double> /*x*/,
+        std::vector<bool>& /*seeded*/,
+        double /*scale*/,
+        bool /*is_tran*/,
+        double /*time_s*/) const noexcept { return false; }
+    virtual bool seed_isense_branch(std::span<double> /*x*/) const noexcept { return false; }
 };
 
 /* Base helper for resistors supporting DC resistance sweeps (.DC R1 ...) and branch-stamped stiff resistors. */
 class OverridableResistorDevice : public Device {
 public:
     virtual Diagnostic set_dc_resistance_override(std::optional<double> ohms) noexcept = 0;
+    virtual void seed_branch_current(std::span<double> /*x*/) const noexcept {}
 };
 
 /* 1. Resistor: F_p = G*(v_p - v_n), F_n = -F_p, Q = 0 (supports ngspice dual DC/AC resistance) */
@@ -234,6 +242,13 @@ public:
         }
         r_dc_ = *ohms;
         return Diagnostic::success();
+    }
+
+    void seed_branch_current(std::span<double> x) const noexcept override {
+        if (br_.value >= x.size() || !std::isfinite(r_dc_) || r_dc_ == 0.0) return;
+        const double vp = (p_.has_value() && p_->value < x.size()) ? x[p_->value] : 0.0;
+        const double vn = (n_.has_value() && n_->value < x.size()) ? x[n_->value] : 0.0;
+        x[br_.value] = (vp - vn) / r_dc_;
     }
 
     void commit_trial() noexcept override {}
@@ -438,6 +453,51 @@ public:
         } else if (!p_.has_value() && n_.has_value() && n_->value < x.size()) {
             x[n_->value] = -v;
         }
+    }
+    bool seed_ungrounded_node(
+        std::span<double> x,
+        std::vector<bool>& seeded,
+        double scale,
+        bool is_tran,
+        double time_s) const noexcept override {
+        double raw = 0.0;
+        if (is_tran && tran_override_.has_value()) raw = *tran_override_;
+        else if (!is_tran && dc_override_.has_value()) raw = *dc_override_;
+        else raw = core::source_value_at(spec_, time_s, is_tran);
+        const double v = scale * raw;
+        const bool has_p = p_.has_value() && p_->value < x.size() && p_->value < seeded.size();
+        const bool has_n = n_.has_value() && n_->value < x.size() && n_->value < seeded.size();
+        if (has_p && !has_n && !seeded[p_->value]) {
+            x[p_->value] = v;
+            seeded[p_->value] = true;
+            return true;
+        }
+        if (!has_p && has_n && !seeded[n_->value]) {
+            x[n_->value] = -v;
+            seeded[n_->value] = true;
+            return true;
+        }
+        if (has_p && has_n) {
+            if (seeded[p_->value] && !seeded[n_->value]) {
+                x[n_->value] = x[p_->value] - v;
+                seeded[n_->value] = true;
+                return true;
+            }
+            if (seeded[n_->value] && !seeded[p_->value]) {
+                x[p_->value] = x[n_->value] + v;
+                seeded[p_->value] = true;
+                return true;
+            }
+        }
+        return false;
+    }
+    bool seed_isense_branch(std::span<double> x) const noexcept override {
+        if (br_.value < x.size() && spec_.id.size() > 8u &&
+            spec_.id.compare(spec_.id.size() - 8u, 8u, "__isense") == 0 && x[br_.value] == 0.0) {
+            x[br_.value] = 1.0e-4;
+            return true;
+        }
+        return false;
     }
     void commit_trial() noexcept override {}
     void rollback_trial() noexcept override {}
@@ -2709,9 +2769,26 @@ void CompiledPlan::seed_grounded_voltage_sources(
     double scale,
     bool is_tran,
     double time_s) const noexcept {
-    for (const auto& [_, idx] : source_device_indices) {
-        if (const auto* src = dynamic_cast<const OverridableSourceDevice*>(devices[idx].get())) {
-            src->seed_grounded_node(x, scale, is_tran, time_s);
+    std::vector<bool> seeded(std::min(node_unknown_count, x.size()), false);
+    for (int pass = 0; pass < 4; ++pass) {
+        bool changed = false;
+        for (const auto& dev : devices) {
+            if (const auto* src = dynamic_cast<const OverridableSourceDevice*>(dev.get())) {
+                if (src->seed_ungrounded_node(x, seeded, scale, is_tran, time_s)) {
+                    changed = true;
+                }
+            }
+        }
+        if (!changed) break;
+    }
+    for (const auto& [_, idx] : resistor_device_indices) {
+        if (const auto* res = dynamic_cast<const OverridableResistorDevice*>(devices[idx].get())) {
+            res->seed_branch_current(x);
+        }
+    }
+    for (const auto& dev : devices) {
+        if (const auto* src = dynamic_cast<const OverridableSourceDevice*>(dev.get())) {
+            src->seed_isense_branch(x);
         }
     }
 }
@@ -2795,6 +2872,49 @@ Diagnostic compile_circuit(
         plan.signals.push_back(core::SignalDescriptor{"v(" + elem_id + ":" + suffix + ")", "voltage", "V"});
         return u;
     };
+
+    auto to_lower_copy = [](std::string s) {
+        for (char& ch : s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        return s;
+    };
+    std::unordered_set<std::string> branch_referenced_ids;
+    auto scan_branch_refs = [&](const std::string& expr) {
+        const std::size_t n = expr.size();
+        for (std::size_t i = 0; i < n; ++i) {
+            const bool prev_ident = (i > 0u) && (std::isalnum(static_cast<unsigned char>(expr[i - 1u])) ||
+                                                 expr[i - 1u] == '_' || expr[i - 1u] == '.');
+            if (!prev_ident && (expr[i] == 'i' || expr[i] == 'I')) {
+                std::size_t j = i + 1u;
+                while (j < n && std::isspace(static_cast<unsigned char>(expr[j]))) ++j;
+                if (j < n && expr[j] == '(') {
+                    const std::size_t close = expr.find(')', j + 1u);
+                    if (close != std::string::npos) {
+                        std::string ref = expr.substr(j + 1u, close - j - 1u);
+                        const std::size_t b = ref.find_first_not_of(" \t\r\n");
+                        const std::size_t e = ref.find_last_not_of(" \t\r\n");
+                        if (b != std::string::npos && e >= b) {
+                            branch_referenced_ids.insert(to_lower_copy(ref.substr(b, e - b + 1u)));
+                        }
+                        i = close;
+                    }
+                }
+            }
+        }
+    };
+    for (const auto& elem : circuit.elements) {
+        if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem)) {
+            scan_branch_refs(b->expression);
+        } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
+            scan_branch_refs(ls->ctrl_expression);
+        } else if (const auto* f = std::get_if<core::CccsSpec>(&elem)) {
+            branch_referenced_ids.insert(to_lower_copy(f->control_source_id));
+        } else if (const auto* h = std::get_if<core::CcvsSpec>(&elem)) {
+            branch_referenced_ids.insert(to_lower_copy(h->control_source_id));
+        } else if (const auto* w = std::get_if<core::CurrentSwitchSpec>(&elem)) {
+            branch_referenced_ids.insert(to_lower_copy(w->control_source_id));
+        }
+    }
+    std::unordered_map<std::string, UnknownId> mosfet_sense_nodes;
 
     for (const auto& elem : circuit.elements) {
         if (const auto* l = std::get_if<core::InductorSpec>(&elem)) {
@@ -2890,6 +3010,9 @@ Diagnostic compile_circuit(
             if (m->rd_ohms > 0.0) tin.n0 = alloc_internal_node(m->id, "di");
             if (m->rs_ohms > 0.0) tin.n1 = alloc_internal_node(m->id, "si");
             mosfet_int_nodes.emplace(m->id, tin);
+            if (branch_referenced_ids.contains(to_lower_copy(m->id))) {
+                mosfet_sense_nodes.emplace(m->id, alloc_internal_node(m->id, "d_sense"));
+            }
         } else if (const auto* j = std::get_if<core::JfetSpec>(&elem)) {
             plan.has_nonlinear = true;
             ThreeIntNodes tin{};
@@ -2927,42 +3050,6 @@ Diagnostic compile_circuit(
         }
     }
     plan.node_unknown_count = plan.signals.size();
-
-    auto to_lower_copy = [](std::string s) {
-        for (char& ch : s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-        return s;
-    };
-    std::unordered_set<std::string> branch_referenced_ids;
-    auto scan_branch_refs = [&](const std::string& expr) {
-        const std::size_t n = expr.size();
-        for (std::size_t i = 0; i < n; ++i) {
-            const bool prev_ident = (i > 0u) && (std::isalnum(static_cast<unsigned char>(expr[i - 1u])) ||
-                                                 expr[i - 1u] == '_' || expr[i - 1u] == '.');
-            if (!prev_ident && (expr[i] == 'i' || expr[i] == 'I')) {
-                std::size_t j = i + 1u;
-                while (j < n && std::isspace(static_cast<unsigned char>(expr[j]))) ++j;
-                if (j < n && expr[j] == '(') {
-                    const std::size_t close = expr.find(')', j + 1u);
-                    if (close != std::string::npos) {
-                        std::string ref = expr.substr(j + 1u, close - j - 1u);
-                        const std::size_t b = ref.find_first_not_of(" \t\r\n");
-                        const std::size_t e = ref.find_last_not_of(" \t\r\n");
-                        if (b != std::string::npos && e >= b) {
-                            branch_referenced_ids.insert(to_lower_copy(ref.substr(b, e - b + 1u)));
-                        }
-                        i = close;
-                    }
-                }
-            }
-        }
-    };
-    for (const auto& elem : circuit.elements) {
-        if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem)) {
-            scan_branch_refs(b->expression);
-        } else if (const auto* ls = std::get_if<core::LaplaceSourceSpec>(&elem)) {
-            scan_branch_refs(ls->ctrl_expression);
-        }
-    }
 
     double max_r_ohms = 0.0;
     for (const auto& elem : circuit.elements) {
@@ -3017,6 +3104,11 @@ Diagnostic compile_circuit(
             const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
             record_branch(r->id, br, CompiledPlan::node_unknown(r->p), CompiledPlan::node_unknown(r->n));
             plan.signals.push_back(core::SignalDescriptor{"i(" + r->id + ")", "current", "A"});
+        } else if (const auto* m = std::get_if<core::MosfetSpec>(&elem);
+                   m != nullptr && mosfet_sense_nodes.contains(m->id)) {
+            const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
+            record_branch(m->id, br, CompiledPlan::node_unknown(m->d), mosfet_sense_nodes.at(m->id));
+            plan.signals.push_back(core::SignalDescriptor{"i(" + m->id + ")", "current", "A"});
         } else if (const auto* b = std::get_if<core::BehavioralSourceSpec>(&elem);
                    b != nullptr && (b->is_voltage || b->is_flux || b->is_inductance)) {
             const auto br = UnknownId{static_cast<std::uint32_t>(plan.signals.size())};
@@ -3291,6 +3383,18 @@ Diagnostic compile_circuit(
             auto mg = CompiledPlan::node_unknown(m->g);
             auto ms = CompiledPlan::node_unknown(m->s);
             auto mb = CompiledPlan::node_unknown(m->b);
+            if (const auto sit = mosfet_sense_nodes.find(m->id); sit != mosfet_sense_nodes.end()) {
+                const UnknownId d_sense = sit->second;
+                const UnknownId br = plan.branch_unknowns.at(m->id);
+                VoltageSourceDevice::record_stencil(coords, md, d_sense, br);
+                core::VoltageSourceSpec vs{};
+                vs.id = m->id + "__isense";
+                vs.p = m->d;
+                vs.n = core::NodeId{0};
+                vs.dc_volts = 0.0;
+                plan.devices.push_back(std::make_unique<VoltageSourceDevice>(md, d_sense, br, vs));
+                md = d_sense;
+            }
             const auto& tin = mosfet_int_nodes.at(m->id);
             record_mosfet_stencil(coords, md, mg, ms, mb, tin.n0, tin.n1);
             if (enable_simd_device_batching && !tin.n0.has_value() && !tin.n1.has_value() &&

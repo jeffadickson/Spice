@@ -712,6 +712,7 @@ enum class XspiceAnalogKind : std::uint8_t {
     DProcess,
     AdcBridge,
     DacBridge,
+    RealDelay,
 };
 
 struct XspiceAnalogSpec {

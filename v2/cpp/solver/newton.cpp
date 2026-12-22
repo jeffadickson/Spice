@@ -172,7 +172,8 @@ Diagnostic run_newton_stage(
     std::size_t max_iters_override = 0u,
     double ptc_gdiag = 0.0,
     std::span<const double> ptc_x_prev = {},
-    std::size_t* out_stage_iters = nullptr) {
+    std::size_t* out_stage_iters = nullptr,
+    bool early_bail_on_stagnation = false) {
     const std::uint32_t dim = plan.unknown_count();
     SPICE_CONTRACT_PRE(x.size() == dim);
     const std::size_t max_iters = (max_iters_override > 0u) ? max_iters_override : opts.max_iterations;
@@ -180,6 +181,7 @@ Diagnostic run_newton_stage(
 
     bool state_valid = false;
     double cached_res_norm = std::numeric_limits<double>::infinity();
+    std::size_t stagnant_iters = 0u;
 
     for (std::size_t iter = 0; iter < max_iters; ++iter) {
         if (!state_valid) {
@@ -237,6 +239,7 @@ Diagnostic run_newton_stage(
         }
 
         bool used_full_step = (step_scale == 1.0);
+        bool armijo_accepted = false;
         double post_res_norm = std::numeric_limits<double>::infinity();
         state_valid = false;
 
@@ -254,7 +257,8 @@ Diagnostic run_newton_stage(
             /* Backtracking line search using fixed-weight scaled_residual_norm evaluated at the
              * current iterate x so KCL and branch rows stay commensurately scaled while
              * preserving strict descent phi'(0+) = -phi(0) < 0 along dx.
-             * Try lambda = 1.0, 0.5, ..., 2^-13 first, falling back to step_scale if needed. */
+             * Try lambda = 1.0 first; when step_scale < 0.5, jump into the voltage trust region
+             * immediately before halving to avoid burning 14 full evaluations outside trust region. */
             bool accepted = false;
             bool has_best_cand = false;
             double best_cand_merit = std::numeric_limits<double>::infinity();
@@ -282,6 +286,7 @@ Diagnostic run_newton_stage(
                         if (armijo_ok || exact_ok || noise_floor_ok || converged_ok || tran_switch_ok) {
                             x.swap(s.x_cand);
                             used_full_step = (lam == 1.0);
+                            armijo_accepted = (armijo_ok || exact_ok || noise_floor_ok || converged_ok);
                             post_res_norm = cand_norm;
                             cached_res_norm = cand_norm;
                             state_valid = !plan.has_osdi;
@@ -327,6 +332,17 @@ Diagnostic run_newton_stage(
         if (!was_limited && post_res_norm <= 1.0 && upd_norm <= 1.0 && used_full_step) {
             return Diagnostic::success();
         }
+        if (early_bail_on_stagnation) {
+            if (!was_limited && (!armijo_accepted || post_res_norm > 0.98 * res_norm) && post_res_norm > 10.0) {
+                ++stagnant_iters;
+                if (stagnant_iters >= 8u) {
+                    return Diagnostic::error(
+                        StatusCode::NumericalFailure, "Newton Stage 1 stagnated; handing off to continuation");
+                }
+            } else {
+                stagnant_iters = 0u;
+            }
+        }
     }
 
     return Diagnostic::error(
@@ -353,9 +369,17 @@ Diagnostic solve_newton(
         if (problem.out_q != nullptr) *problem.out_q = scratch.q;
     };
 
-    /* Stage 1: Direct physical Newton from caller guess (gmin = 0, source_scale = 1.0). */
+    /* Stage 1: Direct physical Newton from caller guess (gmin = 0, source_scale = 1.0).
+     * When continuation is enabled for DC/OP solves, cap Stage 1 and bail early on stagnation
+     * so stiff circuits (e.g. ring51, ISCAS85 BSIM4) reach Gmin continuation promptly. */
     std::copy(in_out_x.begin(), in_out_x.end(), scratch.x_work.begin());
-    const auto d1 = run_newton_stage(plan, linear_solver, problem, opts, 0.0, scratch.x_work, scratch, out_report);
+    const bool has_continuation =
+        (problem.alpha == 0.0) && (opts.enable_gmin_stepping || opts.enable_source_stepping);
+    const std::size_t stage1_cap =
+        has_continuation ? std::min<std::size_t>(opts.max_iterations, 40u) : opts.max_iterations;
+    const auto d1 = run_newton_stage(
+        plan, linear_solver, problem, opts, 0.0, scratch.x_work, scratch, out_report,
+        stage1_cap, 0.0, {}, nullptr, has_continuation);
     if (d1.ok()) {
         save_fq();
         std::copy(scratch.x_work.begin(), scratch.x_work.end(), in_out_x.begin());

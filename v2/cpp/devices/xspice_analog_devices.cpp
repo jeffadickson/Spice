@@ -3700,6 +3700,106 @@ private:
     std::array<std::optional<SlotId>, 3> s_op_ip_{}, s_op_in_{}, s_on_ip_{}, s_on_in_{}, s_br_ip_{}, s_br_in_{};
 };
 
+/*
+ * Clean-room XSPICE real_delay clocked z^-1 sample-and-hold (zero branch unknowns).
+ * Latches pre-edge committed input on rising edge of clk so transposed Direct Form II
+ * IIR feedback loops (e.g. xspice_c3.cir dig_filter) stay nonsingular without algebraic loops.
+ */
+class RealDelayDevice final : public Device {
+public:
+    RealDelayDevice(
+        std::span<const std::optional<UnknownId>> port_unks,
+        const XspiceAnalogSpec& spec,
+        CoordList& out_coords)
+        : gain_(get_num(spec, "gain", 1.0)),
+          ic_(get_num(spec, "ic", 0.0)),
+          comm_held_(ic_),
+          trial_held_(ic_) {
+        desc_.kind_id = "spice.xspice.real_delay";
+        desc_.display_name = "XSPICE real_delay";
+        if (port_unks.size() >= 3u) {
+            in_u_ = port_unks[0];
+            clk_u_ = port_unks[1];
+            out_u_ = port_unks[2];
+        } else if (port_unks.size() == 2u) {
+            in_u_ = port_unks[0];
+            out_u_ = port_unks[1];
+        }
+        (void)out_coords;
+    }
+
+    const DeviceDescriptor& descriptor() const noexcept override { return desc_; }
+    Diagnostic bind_slots(const CscPattern&) override { return Diagnostic::success(); }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
+        const double v_in = node_v(ctx.x, in_u_);
+        double held = ic_;
+        if (ctx.mode == AnalysisMode::Transient) {
+            if (clk_u_.has_value()) {
+                const double v_clk = node_v(ctx.x, clk_u_);
+                trial_clk_ = v_clk;
+                trial_in_ = v_in;
+                if (comm_clk_ < 0.5 && v_clk >= 0.5) {
+                    trial_held_ = comm_in_;
+                } else {
+                    trial_held_ = comm_held_;
+                }
+                held = trial_held_;
+            } else {
+                trial_in_ = v_in;
+                trial_held_ = comm_in_;
+                held = trial_held_;
+            }
+        } else {
+            trial_clk_ = node_v(ctx.x, clk_u_);
+            trial_in_ = v_in;
+            trial_held_ = ic_;
+            held = ic_;
+        }
+        if (out_u_.has_value()) {
+            if (!target.add_f(*out_u_, -gain_ * held)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, "real_delay stamp failed");
+            }
+        }
+        return Diagnostic::success();
+    }
+
+    void commit_trial() noexcept override {
+        comm_clk_ = trial_clk_;
+        comm_in_ = trial_in_;
+        comm_held_ = trial_held_;
+    }
+
+    void rollback_trial() noexcept override {
+        trial_clk_ = comm_clk_;
+        trial_in_ = comm_in_;
+        trial_held_ = comm_held_;
+    }
+
+    void reset_history() noexcept override {
+        comm_clk_ = 0.0;
+        comm_in_ = ic_;
+        comm_held_ = ic_;
+        trial_clk_ = 0.0;
+        trial_in_ = ic_;
+        trial_held_ = ic_;
+    }
+
+private:
+    DeviceDescriptor desc_;
+    std::optional<UnknownId> in_u_{};
+    std::optional<UnknownId> clk_u_{};
+    std::optional<UnknownId> out_u_{};
+    double gain_{1.0};
+    double ic_{0.0};
+    double comm_clk_{0.0};
+    double comm_in_{0.0};
+    double comm_held_{0.0};
+    double trial_clk_{0.0};
+    double trial_in_{0.0};
+    double trial_held_{0.0};
+};
+
 }  // namespace
 
 std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexcept {
@@ -3757,6 +3857,7 @@ std::size_t xspice_analog_branch_count(const core::XspiceAnalogSpec& spec) noexc
         case XspiceAnalogKind::AdcBridge:
         case XspiceAnalogKind::DDff:
         case XspiceAnalogKind::DJkff:
+        case XspiceAnalogKind::RealDelay:
             return 0u;
         case XspiceAnalogKind::DacBridge: {
             const double tau = get_num(spec, "tau", 0.0);
@@ -4726,6 +4827,8 @@ std::unique_ptr<dae::Device> create_xspice_analog_device(
             return std::make_unique<AdcBridgeDevice>(port_unks, spec, out_coords);
         case XspiceAnalogKind::DacBridge:
             return std::make_unique<DacBridgeDevice>(port_unks, branch_unks, spec, out_coords);
+        case XspiceAnalogKind::RealDelay:
+            return std::make_unique<RealDelayDevice>(port_unks, spec, out_coords);
         case XspiceAnalogKind::BidiBridge:
         case XspiceAnalogKind::DToReal:
         case XspiceAnalogKind::DigitalGate:
