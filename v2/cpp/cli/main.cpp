@@ -3,6 +3,7 @@
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
 #include "core/contracts.hpp"
+#include "core/model_pack.hpp"
 #include "core/simd.hpp"
 #include "devices/expr_vm.hpp"
 #include "devices/linear_devices.hpp"
@@ -163,6 +164,7 @@ void print_usage() {
         << "  spice_v2_cli health\n"
         << "  spice_v2_cli models\n"
         << "  spice_v2_cli compare <a.csv> <b.csv> [--rtol 1e-3] [--atol 1e-6]\n"
+        << "  spice_v2_cli verify-pack <pack_dir> --pubkey <64-hex> [--pubkey <64-hex> ...]\n"
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
@@ -203,7 +205,7 @@ int main(int argc, char** argv) {
     }
     if (cmd == "capabilities") {
         std::cout << "{\n"
-                  << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\"],\n"
+                  << "  \"analyses\": [\"op\",\"dc\",\"ac\",\"tran\",\"tf\",\"noise\",\"sens\",\"dcmatch\",\"sp\",\"stb\",\"pz\",\"four\",\"disto\",\"fft\",\"mc\",\"hb\",\"pss\",\"pac\",\"pxf\",\"pnoise\",\"pstb\",\"envelope\",\"qpss\",\"qpac\",\"qpxf\",\"qpnoise\"],\n"
                   << "  \"models\": [\"diode\",\"tunnel_diode\",\"bjt\",\"mosfet_l1\",\"mosfet_l2\",\"mosfet_l3\",\"bsim3\",\"bsim4\",\"vdmos\",\"jfet\",\"mesfet\",\"igbt\",\"scr\",\"triac\",\"saturable_core\",\"ltra\",\"cpl\",\"urc\",\"osdi\"],\n"
                   << "  \"waveforms\": [\"dc\",\"pulse\",\"sin\",\"pwl\",\"pwl_file\",\"pwl_repeat\",\"pwl_relative\",\"exp\",\"sffm\",\"am\",\"trnoise\"],\n"
                   << "  \"behavioral\": [\"B\",\"DDT\",\"IDT\",\"SDT\",\"TEMP\",\"FUNC_IN_B\",\"E_VALUE\",\"G_VALUE\",\"E_TABLE\",\"G_TABLE\",\"E_POLY\",\"G_POLY\",\"F_POLY\",\"H_POLY\",\"E_LAPLACE\",\"G_LAPLACE\",\"E_FREQ\",\"G_FREQ\",\"R_EXPR\",\"C_EXPR\",\"Q_EXPR\",\"L_EXPR\",\"FLUX_EXPR\",\"IF\",\"LIMIT\",\"TABLE\"],\n"
@@ -298,8 +300,32 @@ int main(int argc, char** argv) {
             << "External Compiled Verilog-A:\n"
             << "  .OSDI + .MODEL <name> OSDI(lib=... model=...) -> usable from X, M, Q, J cards (OSDI 0.3/0.4 ABI)\n"
             << "Dialects & Scripting: SPICE3f5/ngspice/Xyce/Spectre subset, .PARAM/.CSPARAM, .FUNC, .IF/.ELSEIF/.ELSE/.ENDIF, .STEP, multi-.TEMP, full .MEAS, IEEE 1481 SPEF\n"
-            << "Analyses: .OP, .DC (1D/2D), .AC, .TRAN, .TF, .NOISE, .SENS, .DCMATCH, .SP, .STB, .PZ, .FOUR, .FFT, .MC, .HB, .PSS, .PAC, .PXF, .PNOISE\n";
+            << "Analyses: .OP, .DC (1D/2D), .AC, .TRAN, .TF, .NOISE, .SENS, .DCMATCH, .SP, .STB, .PZ, .FOUR, .DISTO, .FFT, .MC, .HB, .PSS, .PAC, .PXF, .PNOISE, .PSTB, .ENVELOPE, .QPSS, .QPAC, .QPXF, .QPNOISE\n";
         return kExitOk;
+    }
+    if (cmd == "verify-pack") {
+        if (argc < 3) {
+            std::cerr << "error: verify-pack requires <pack_dir> --pubkey <64-hex>\n";
+            return kExitUsage;
+        }
+        const std::string pack_dir = argv[2];
+        std::vector<std::string> pubkeys;
+        for (int i = 3; i < argc; ++i) {
+            const std::string arg = argv[i];
+            if (arg == "--pubkey" && i + 1 < argc) {
+                pubkeys.push_back(argv[++i]);
+            } else {
+                std::cerr << "error: unrecognized verify-pack option '" << arg << "'\n";
+                return kExitUsage;
+            }
+        }
+        if (pubkeys.empty()) {
+            std::cerr << "error: verify-pack requires at least one --pubkey <64-hex>\n";
+            return kExitUsage;
+        }
+        const auto res = spice::core::verify_model_pack(pack_dir, pubkeys);
+        std::cout << spice::core::model_pack_result_to_json(res) << "\n";
+        return res.valid ? kExitOk : kExitParseOrValidate;
     }
 
     if (cmd != "check" && cmd != "run") {
@@ -991,16 +1017,32 @@ int main(int argc, char** argv) {
                  << ", \"thd_defined\": " << (res.thd_defined ? "true" : "false")
                  << ", \"thd_percent\": " << (res.thd_defined ? json_number(res.thd_percent) : std::string("null")) << "}";
         } else if (const auto* disto = std::get_if<spice::parser::DistoCommand>(&acmd)) {
-            spice::analysis::AcOptions opts{};
+            spice::analysis::DistoOptions opts{};
             opts.frequencies_hz = disto->frequencies_hz;
+            opts.f2_over_f1 = disto->f2_over_f1;
             opts.common = common;
-            spice::analysis::AcResult res;
-            if (auto d = spice::analysis::run_ac(plan, opts, res); !d.ok()) {
+            spice::analysis::DistoResult res;
+            if (auto d = spice::analysis::run_disto(plan, opts, res); !d.ok()) {
                 std::cerr << "DISTO error: " << d.message << "\n";
                 return kExitSolverError;
             }
             json << "    {\"kind\": \"disto\", \"points\": " << res.points.size()
-                 << ", \"two_tone\": " << (disto->f2_over_f1.has_value() ? "true" : "false") << "}";
+                 << ", \"two_tone\": " << (disto->f2_over_f1.has_value() ? "true" : "false")
+                 << ", \"input_source\": \"" << json_escape(res.input_source_id) << "\"";
+            if (!res.points.empty()) {
+                const auto& p0 = res.points.front();
+                json << ", \"hd2_db\": " << json_number(p0.hd2_db)
+                     << ", \"hd3_db\": " << json_number(p0.hd3_db)
+                     << ", \"hd2_ratio\": " << json_number(p0.hd2_ratio)
+                     << ", \"hd3_ratio\": " << json_number(p0.hd3_ratio);
+                if (p0.has_two_tone) {
+                    json << ", \"im2_db\": " << json_number(p0.im2_db)
+                         << ", \"im3_db\": " << json_number(p0.im3_db)
+                         << ", \"iip2_v\": " << json_number(p0.iip2_v)
+                         << ", \"iip3_v\": " << json_number(p0.iip3_v);
+                }
+            }
+            json << "}";
         } else if (const auto* fft = std::get_if<spice::parser::FftCommand>(&acmd)) {
             if (!last_tran.has_value()) {
                 std::cerr << "FFT error: .FFT requires a .TRAN analysis in the deck\n";
@@ -1456,6 +1498,67 @@ int main(int argc, char** argv) {
             json << "    {\"kind\": \"qpnoise\", \"onoise_v_per_sqrt_hz\": " << json_number(last_res.onoise_v_per_sqrt_hz)
                  << ", \"total_psd_v2_per_hz\": " << json_number(last_res.total_psd_v2_per_hz)
                  << ", \"points\": " << freqs.size() << "}";
+        } else if (const auto* pstb = std::get_if<spice::parser::PstbCommand>(&acmd)) {
+            if (!last_hb.has_value()) {
+                std::cerr << "PSTB error: .PSTB requires a preceding .HB analysis in the deck\n";
+                return kExitParseOrValidate;
+            }
+            spice::analysis::PstbOptions opts{};
+            opts.probe_source_id = pstb->probe_source_id;
+            opts.frequencies_hz = pstb->frequencies_hz;
+            opts.sideband_index = pstb->sideband_index;
+            opts.common = common;
+            spice::analysis::PstbResult res;
+            if (auto d = spice::analysis::run_pstb(plan, *last_hb, opts, res); !d.ok()) {
+                std::cerr << "PSTB error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"pstb\", \"points\": " << res.points.size()
+                 << ", \"sideband\": " << res.sideband_index;
+            if (res.unity_gain_freq_hz.has_value()) {
+                json << ", \"ugf_hz\": " << json_number(*res.unity_gain_freq_hz);
+            }
+            if (res.phase_margin_deg.has_value()) {
+                json << ", \"phase_margin_deg\": " << json_number(*res.phase_margin_deg);
+            }
+            if (res.gain_margin_db.has_value()) {
+                json << ", \"gain_margin_db\": " << json_number(*res.gain_margin_db);
+            }
+            json << "}";
+        } else if (const auto* env = std::get_if<spice::parser::EnvelopeCommand>(&acmd)) {
+            spice::analysis::EnvelopeOptions opts{};
+            opts.carrier_hz = env->carrier_hz;
+            opts.harmonics = env->harmonics;
+            opts.step_s = env->step_s;
+            opts.t_stop_s = env->t_stop_s;
+            opts.common = common;
+            spice::analysis::EnvelopeResult res;
+            if (auto d = spice::analysis::run_envelope(plan, opts, res); !d.ok()) {
+                std::cerr << "ENVELOPE error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"envelope\", \"carrier_hz\": " << json_number(res.carrier_hz)
+                 << ", \"harmonics\": " << res.harmonics
+                 << ", \"samples\": " << res.samples.size() << "}";
+        } else if (const auto* qpxf = std::get_if<spice::parser::QpxfCommand>(&acmd)) {
+            if (!last_qpss.has_value()) {
+                std::cerr << "QPXF error: .QPXF requires a preceding .QPSS analysis in the deck\n";
+                return kExitParseOrValidate;
+            }
+            spice::analysis::QpxfOptions opts{};
+            opts.small_signal_freq_hz = qpxf->small_signal_freq_hz;
+            opts.out_p = qpxf->out_p;
+            opts.out_n = qpxf->out_n;
+            opts.out_k1 = qpxf->out_k1;
+            opts.out_k2 = qpxf->out_k2;
+            opts.common = common;
+            spice::analysis::QpxfResult res;
+            if (auto d = spice::analysis::run_qpxf(plan, *last_qpss, opts, res); !d.ok()) {
+                std::cerr << "QPXF error: " << d.message << "\n";
+                return kExitSolverError;
+            }
+            json << "    {\"kind\": \"qpxf\", \"output_freq_hz\": " << json_number(res.output_frequency_hz)
+                 << ", \"transfers\": " << res.transfers.size() << "}";
         }
     }
 

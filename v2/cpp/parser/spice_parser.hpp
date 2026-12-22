@@ -212,6 +212,27 @@ struct QpnoiseCommand {
     int in_k2{0};
 };
 
+struct PstbCommand {
+    std::string probe_source_id;
+    std::vector<double> frequencies_hz;
+    int sideband_index{0};
+};
+
+struct EnvelopeCommand {
+    double carrier_hz{0.0};
+    std::size_t harmonics{3};
+    double step_s{0.0};
+    double t_stop_s{0.0};
+};
+
+struct QpxfCommand {
+    double small_signal_freq_hz{0.0};
+    core::NodeId out_p{0};
+    core::NodeId out_n{0};
+    int out_k1{0};
+    int out_k2{0};
+};
+
 using AnalysisCommand = std::variant<
     OpCommand,
     DcCommand,
@@ -235,7 +256,10 @@ using AnalysisCommand = std::variant<
     PnoiseCommand,
     QpssCommand,
     QpacCommand,
-    QpnoiseCommand>;
+    QpnoiseCommand,
+    PstbCommand,
+    EnvelopeCommand,
+    QpxfCommand>;
 
 /* Declarative post-processing measurement:
  *   .MEAS TRAN|DC|AC|OP <name> MAX|MIN|AVG|RMS|INTEG|PP <sig> [FROM=<x0>] [TO=<x1>]

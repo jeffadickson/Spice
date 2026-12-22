@@ -1981,4 +1981,974 @@ Diagnostic run_qpnoise(
     return Diagnostic::success();
 }
 
+namespace {
+
+bool eq_ci_rf(const std::string& a, const std::string& b) noexcept {
+    if (a.size() != b.size()) return false;
+    for (std::size_t k = 0; k < a.size(); ++k) {
+        auto ca = static_cast<unsigned char>(a[k]);
+        auto cb = static_cast<unsigned char>(b[k]);
+        if (ca >= 'A' && ca <= 'Z') ca = static_cast<unsigned char>(ca + ('a' - 'A'));
+        if (cb >= 'A' && cb <= 'Z') cb = static_cast<unsigned char>(cb + ('a' - 'A'));
+        if (ca != cb) return false;
+    }
+    return true;
+}
+
+double max_abs_real_vec(const std::vector<double>& v) noexcept {
+    double m = 0.0;
+    for (double x : v) m = std::max(m, std::abs(x));
+    return m;
+}
+
+void csc_matvec_real(
+    const core::CscPattern& pat,
+    const std::vector<double>& vals,
+    const std::vector<double>& x,
+    std::vector<double>& out_y) {
+    out_y.assign(pat.dimension, 0.0);
+    for (std::uint32_t c = 0; c < pat.dimension; ++c) {
+        const double xc = x[c];
+        if (xc == 0.0) continue;
+        for (std::size_t slot = pat.col_ptr[c]; slot < pat.col_ptr[c + 1u]; ++slot) {
+            out_y[pat.row_idx[slot]] += vals[slot] * xc;
+        }
+    }
+}
+
+/* Dense partial-pivoting LU factorization + solve for reusing Y_conv across multiple RHS vectors. */
+struct ComplexDenseLu {
+    std::size_t n{0};
+    std::vector<Complex> lu;
+    std::vector<std::size_t> piv;
+
+    bool factor(std::size_t dim, std::vector<Complex> mat) {
+        n = dim;
+        lu = std::move(mat);
+        piv.resize(n);
+        for (std::size_t i = 0; i < n; ++i) piv[i] = i;
+        for (std::size_t k = 0; k < n; ++k) {
+            std::size_t p = k;
+            double max_v = std::abs(lu[k * n + k]);
+            for (std::size_t i = k + 1u; i < n; ++i) {
+                const double v = std::abs(lu[i * n + k]);
+                if (v > max_v) {
+                    max_v = v;
+                    p = i;
+                }
+            }
+            if (!std::isfinite(max_v) || max_v < 1.0e-18) return false;
+            if (p != k) {
+                std::swap(piv[k], piv[p]);
+                for (std::size_t j = 0; j < n; ++j) std::swap(lu[k * n + j], lu[p * n + j]);
+            }
+            const Complex diag = lu[k * n + k];
+            for (std::size_t i = k + 1u; i < n; ++i) {
+                const Complex f = lu[i * n + k] / diag;
+                lu[i * n + k] = f;
+                for (std::size_t j = k + 1u; j < n; ++j) lu[i * n + j] -= f * lu[k * n + j];
+            }
+        }
+        return true;
+    }
+
+    bool solve(const std::vector<Complex>& b, std::vector<Complex>& out_x) const {
+        std::vector<Complex> y(n);
+        for (std::size_t i = 0; i < n; ++i) y[i] = b[piv[i]];
+        for (std::size_t i = 0; i < n; ++i) {
+            Complex s = y[i];
+            for (std::size_t j = 0; j < i; ++j) s -= lu[i * n + j] * y[j];
+            y[i] = s;
+        }
+        out_x.assign(n, Complex{0.0, 0.0});
+        for (std::size_t ii = n; ii-- > 0;) {
+            Complex s = y[ii];
+            for (std::size_t j = ii + 1u; j < n; ++j) s -= lu[ii * n + j] * out_x[j];
+            out_x[ii] = s / lu[ii * n + ii];
+            if (!std::isfinite(out_x[ii].real()) || !std::isfinite(out_x[ii].imag())) return false;
+        }
+        return true;
+    }
+};
+
+double ratio_to_db(double ratio) noexcept {
+    return 20.0 * std::log10(std::max(ratio, 1.0e-15));
+}
+
+}  // namespace
+
+/* ==================== 8. Volterra Distortion Analysis (.DISTO) ==================== */
+Diagnostic run_disto(
+    devices::CompiledPlan& plan,
+    const DistoOptions& opts,
+    DistoResult& out_result) {
+    if (opts.frequencies_hz.empty()) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO requires at least one frequency");
+    }
+    if (opts.f2_over_f1.has_value() && !(*opts.f2_over_f1 > 0.0 && *opts.f2_over_f1 < 1.0)) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO f2_over_f1 must satisfy 0 < r < 1");
+    }
+
+    const std::uint32_t dim = plan.unknown_count();
+    const std::size_t nnz = plan.pattern.nnz();
+    if (dim == 0u) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO requires at least one unknown");
+    }
+
+    /* Resolve output port nodes; auto-select 'out' or last non-ground node when omitted. */
+    core::NodeId out_p = opts.out_p;
+    core::NodeId out_n = opts.out_n;
+    if (out_p.value >= plan.circuit.nodes.size() || out_n.value >= plan.circuit.nodes.size()) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO output node index out of range");
+    }
+    if (out_p == out_n) {
+        if (out_p.value != 0u) {
+            return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO output positive and negative nodes must differ");
+        }
+        for (std::size_t i = 1u; i < plan.circuit.nodes.size(); ++i) {
+            if (eq_ci_rf(plan.circuit.nodes[i], "out")) {
+                out_p = core::NodeId{static_cast<std::uint32_t>(i)};
+                break;
+            }
+        }
+        if (out_p.value == 0u && plan.circuit.nodes.size() > 1u) {
+            out_p = core::NodeId{static_cast<std::uint32_t>(plan.circuit.nodes.size() - 1u)};
+        }
+        out_n = core::NodeId{0};
+        if (out_p == out_n) {
+            return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO found no non-ground output node");
+        }
+    }
+
+    /* Resolve input independent source (prefer matching id, then non-zero AC source, then first source). */
+    std::string input_src_id = opts.input_source_id;
+    double src_ac_mag = 0.0;
+    std::vector<Complex> rhs_unit(dim, Complex{0.0, 0.0});
+    bool found_src = false;
+    auto bind_source = [&](bool require_id, bool require_ac) {
+        if (found_src) return;
+        for (const auto& elem : plan.circuit.elements) {
+            if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
+                if (require_id && !eq_ci_rf(v->id, input_src_id)) continue;
+                const double mag = std::abs(v->ac_phasor);
+                if (require_ac && mag <= 0.0) continue;
+                const auto br = plan.branch_unknowns.at(v->id);
+                rhs_unit[br.value] = Complex{1.0, 0.0};
+                input_src_id = v->id;
+                src_ac_mag = mag;
+                found_src = true;
+                return;
+            }
+            if (const auto* c = std::get_if<core::CurrentSourceSpec>(&elem)) {
+                if (require_id && !eq_ci_rf(c->id, input_src_id)) continue;
+                const double mag = std::abs(c->ac_phasor);
+                if (require_ac && mag <= 0.0) continue;
+                if (auto u = devices::CompiledPlan::node_unknown(c->p)) {
+                    rhs_unit[u->value] -= Complex{c->m_mult, 0.0};
+                }
+                if (auto u = devices::CompiledPlan::node_unknown(c->n)) {
+                    rhs_unit[u->value] += Complex{c->m_mult, 0.0};
+                }
+                input_src_id = c->id;
+                src_ac_mag = mag;
+                found_src = true;
+                return;
+            }
+        }
+    };
+    if (!input_src_id.empty()) {
+        bind_source(true, false);
+        if (!found_src) {
+            return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO unknown input source '" + input_src_id + "'");
+        }
+    } else {
+        bind_source(false, true);
+        bind_source(false, false);
+        if (!found_src) {
+            return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO requires at least one independent V/I source");
+        }
+    }
+
+    const double amp = (opts.input_amplitude > 0.0) ? opts.input_amplitude
+                                                    : ((src_ac_mag > 0.0) ? src_ac_mag : 1.0);
+
+    /* Converge DC operating point and capture baseline Jacobians G0, C0. */
+    AnalysisCommonOptions op_opts = opts.common;
+    op_opts.enable_audits = false;
+    OpResult op{};
+    if (auto d = run_op(plan, op_opts, op); !d.ok()) return d;
+    const std::vector<double> x0 = op.values;
+
+    std::vector<double> f_tmp(dim, 0.0), q_tmp(dim, 0.0);
+    std::vector<double> g0(nnz, 0.0), c0(nnz, 0.0);
+    {
+        EvalContext ctx{0.0, opts.common.temperature_k, AnalysisMode::AcLinearize, x0};
+        StampTarget tgt{f_tmp, q_tmp, g0, c0};
+        if (auto d = plan.evaluate_all(ctx, tgt); !d.ok()) return d;
+    }
+
+    /* Scratch buffers for directional finite differences of exact analytical Jacobians G(x), C(x). */
+    std::vector<double> x_pert(dim, 0.0);
+    std::vector<double> g_pp(nnz, 0.0), c_pp(nnz, 0.0);
+    std::vector<double> g_pm(nnz, 0.0), c_pm(nnz, 0.0);
+    std::vector<double> g_mp(nnz, 0.0), c_mp(nnz, 0.0);
+    std::vector<double> g_mm(nnz, 0.0), c_mm(nnz, 0.0);
+    std::vector<double> mv_a(dim, 0.0), mv_b(dim, 0.0), mv_c(dim, 0.0), mv_d(dim, 0.0);
+
+    auto eval_gc = [&](std::vector<double>& g_out, std::vector<double>& c_out) -> Diagnostic {
+        EvalContext ctx{0.0, opts.common.temperature_k, AnalysisMode::AcLinearize, x_pert};
+        StampTarget tgt{f_tmp, q_tmp, g_out, c_out};
+        return plan.evaluate_all(ctx, tgt);
+    };
+
+    /* D^2 F[u, v] and D^2 Q[u, v] for real vectors via O(h^2) central difference of G, C. */
+    auto d2_real = [&](const std::vector<double>& u,
+                       const std::vector<double>& v,
+                       std::vector<double>& out_f,
+                       std::vector<double>& out_q) -> Diagnostic {
+        out_f.assign(dim, 0.0);
+        out_q.assign(dim, 0.0);
+        const double nu = max_abs_real_vec(u);
+        const double nv = max_abs_real_vec(v);
+        if (nu < 1.0e-30 || nv < 1.0e-30) return Diagnostic::success();
+        const double h = 1.0e-5 / nu;
+        for (std::size_t i = 0; i < dim; ++i) x_pert[i] = x0[i] + h * u[i];
+        if (auto d = eval_gc(g_pp, c_pp); !d.ok()) return d;
+        for (std::size_t i = 0; i < dim; ++i) x_pert[i] = x0[i] - h * u[i];
+        if (auto d = eval_gc(g_mm, c_mm); !d.ok()) return d;
+        const double inv_2h = 0.5 / h;
+        csc_matvec_real(plan.pattern, g_pp, v, mv_a);
+        csc_matvec_real(plan.pattern, g_mm, v, mv_b);
+        for (std::size_t i = 0; i < dim; ++i) out_f[i] = (mv_a[i] - mv_b[i]) * inv_2h;
+        csc_matvec_real(plan.pattern, c_pp, v, mv_a);
+        csc_matvec_real(plan.pattern, c_mm, v, mv_b);
+        for (std::size_t i = 0; i < dim; ++i) out_q[i] = (mv_a[i] - mv_b[i]) * inv_2h;
+        return Diagnostic::success();
+    };
+
+    /* D^3 F[u, v, w] and D^3 Q[u, v, w] for real vectors via 4-point central difference of G, C. */
+    auto d3_real = [&](const std::vector<double>& u,
+                       const std::vector<double>& v,
+                       const std::vector<double>& w,
+                       std::vector<double>& out_f,
+                       std::vector<double>& out_q) -> Diagnostic {
+        out_f.assign(dim, 0.0);
+        out_q.assign(dim, 0.0);
+        const double nu = max_abs_real_vec(u);
+        const double nv = max_abs_real_vec(v);
+        const double nw = max_abs_real_vec(w);
+        if (nu < 1.0e-30 || nv < 1.0e-30 || nw < 1.0e-30) return Diagnostic::success();
+        constexpr double kDelta3 = 5.0e-4;
+        const double hu = kDelta3 / nu;
+        const double hv = kDelta3 / nv;
+        for (std::size_t i = 0; i < dim; ++i) x_pert[i] = x0[i] + hu * u[i] + hv * v[i];
+        if (auto d = eval_gc(g_pp, c_pp); !d.ok()) return d;
+        for (std::size_t i = 0; i < dim; ++i) x_pert[i] = x0[i] + hu * u[i] - hv * v[i];
+        if (auto d = eval_gc(g_pm, c_pm); !d.ok()) return d;
+        for (std::size_t i = 0; i < dim; ++i) x_pert[i] = x0[i] - hu * u[i] + hv * v[i];
+        if (auto d = eval_gc(g_mp, c_mp); !d.ok()) return d;
+        for (std::size_t i = 0; i < dim; ++i) x_pert[i] = x0[i] - hu * u[i] - hv * v[i];
+        if (auto d = eval_gc(g_mm, c_mm); !d.ok()) return d;
+        const double scale = 1.0 / (4.0 * hu * hv);
+        csc_matvec_real(plan.pattern, g_pp, w, mv_a);
+        csc_matvec_real(plan.pattern, g_pm, w, mv_b);
+        csc_matvec_real(plan.pattern, g_mp, w, mv_c);
+        csc_matvec_real(plan.pattern, g_mm, w, mv_d);
+        for (std::size_t i = 0; i < dim; ++i) out_f[i] = (mv_a[i] - mv_b[i] - mv_c[i] + mv_d[i]) * scale;
+        csc_matvec_real(plan.pattern, c_pp, w, mv_a);
+        csc_matvec_real(plan.pattern, c_pm, w, mv_b);
+        csc_matvec_real(plan.pattern, c_mp, w, mv_c);
+        csc_matvec_real(plan.pattern, c_mm, w, mv_d);
+        for (std::size_t i = 0; i < dim; ++i) out_q[i] = (mv_a[i] - mv_b[i] - mv_c[i] + mv_d[i]) * scale;
+        return Diagnostic::success();
+    };
+
+    auto split_complex = [&](const std::vector<Complex>& z, std::vector<double>& re, std::vector<double>& im) {
+        re.resize(dim);
+        im.resize(dim);
+        for (std::size_t i = 0; i < dim; ++i) {
+            re[i] = z[i].real();
+            im[i] = z[i].imag();
+        }
+    };
+
+    auto eval_n2 = [&](double omega,
+                       const std::vector<Complex>& u,
+                       const std::vector<Complex>& v,
+                       std::vector<Complex>& out_n2) -> Diagnostic {
+        std::vector<double> ur, ui, vr, vi, fr, qr;
+        split_complex(u, ur, ui);
+        split_complex(v, vr, vi);
+        out_n2.assign(dim, Complex{0.0, 0.0});
+        const Complex jw{0.0, omega};
+        auto accum = [&](const std::vector<double>& a, const std::vector<double>& b, double s_re, double s_im) -> Diagnostic {
+            if (max_abs_real_vec(a) < 1.0e-30 || max_abs_real_vec(b) < 1.0e-30) return Diagnostic::success();
+            if (auto d = d2_real(a, b, fr, qr); !d.ok()) return d;
+            const Complex weight{s_re, s_im};
+            for (std::size_t i = 0; i < dim; ++i) out_n2[i] += weight * (fr[i] + jw * qr[i]);
+            return Diagnostic::success();
+        };
+        if (auto d = accum(ur, vr, +1.0, 0.0); !d.ok()) return d;
+        if (auto d = accum(ui, vi, -1.0, 0.0); !d.ok()) return d;
+        if (auto d = accum(ur, vi, 0.0, +1.0); !d.ok()) return d;
+        if (auto d = accum(ui, vr, 0.0, +1.0); !d.ok()) return d;
+        return Diagnostic::success();
+    };
+
+    auto eval_n3 = [&](double omega,
+                       const std::vector<Complex>& u,
+                       const std::vector<Complex>& v,
+                       const std::vector<Complex>& w,
+                       std::vector<Complex>& out_n3) -> Diagnostic {
+        std::vector<double> ur, ui, vr, vi, wr, wi, fr, qr;
+        split_complex(u, ur, ui);
+        split_complex(v, vr, vi);
+        split_complex(w, wr, wi);
+        out_n3.assign(dim, Complex{0.0, 0.0});
+        const Complex jw{0.0, omega};
+        auto accum = [&](const std::vector<double>& a,
+                         const std::vector<double>& b,
+                         const std::vector<double>& c,
+                         double s_re,
+                         double s_im) -> Diagnostic {
+            if (max_abs_real_vec(a) < 1.0e-30 || max_abs_real_vec(b) < 1.0e-30 || max_abs_real_vec(c) < 1.0e-30) {
+                return Diagnostic::success();
+            }
+            if (auto d = d3_real(a, b, c, fr, qr); !d.ok()) return d;
+            const Complex weight{s_re, s_im};
+            for (std::size_t i = 0; i < dim; ++i) out_n3[i] += weight * (fr[i] + jw * qr[i]);
+            return Diagnostic::success();
+        };
+        if (auto d = accum(ur, vr, wr, +1.0, 0.0); !d.ok()) return d;
+        if (auto d = accum(ui, vi, wr, -1.0, 0.0); !d.ok()) return d;
+        if (auto d = accum(ur, vi, wi, -1.0, 0.0); !d.ok()) return d;
+        if (auto d = accum(ui, vr, wi, -1.0, 0.0); !d.ok()) return d;
+        if (auto d = accum(ur, vr, wi, 0.0, +1.0); !d.ok()) return d;
+        if (auto d = accum(ur, vi, wr, 0.0, +1.0); !d.ok()) return d;
+        if (auto d = accum(ui, vr, wr, 0.0, +1.0); !d.ok()) return d;
+        if (auto d = accum(ui, vi, wi, 0.0, -1.0); !d.ok()) return d;
+        return Diagnostic::success();
+    };
+
+    auto conj_vec = [&](const std::vector<Complex>& v) {
+        std::vector<Complex> out(v.size());
+        for (std::size_t i = 0; i < v.size(); ++i) out[i] = std::conj(v[i]);
+        return out;
+    };
+
+    auto port_val = [&](const std::vector<Complex>& v) noexcept -> Complex {
+        Complex val{0.0, 0.0};
+        if (auto u = devices::CompiledPlan::node_unknown(out_p)) val += v[u->value];
+        if (auto u = devices::CompiledPlan::node_unknown(out_n)) val -= v[u->value];
+        return val;
+    };
+
+    /* Single symbolic analysis reused across every frequency and harmonic solve. */
+    std::unique_ptr<linalg::ComplexLinearSolver> solver;
+    if (auto d = linalg::create_complex_solver(opts.common.backend, solver); !d.ok()) return d;
+    if (auto d = solver->analyze(plan.pattern); !d.ok()) return d;
+    std::vector<Complex> a_vals(nnz, Complex{0.0, 0.0});
+
+    auto solve_at_omega = [&](double omega, const std::vector<Complex>& rhs, std::vector<Complex>& sol) -> Diagnostic {
+        for (std::size_t k = 0; k < nnz; ++k) a_vals[k] = Complex{g0[k], omega * c0[k]};
+        plan.overwrite_frequency_dependent_ac(omega, a_vals);
+        if (auto d = solver->factor(a_vals); !d.ok()) return d;
+        return solver->solve(rhs, sol);
+    };
+
+    DistoResult res{};
+    res.backend_name = solver->name();
+    res.input_source_id = input_src_id;
+    res.out_p = out_p;
+    res.out_n = out_n;
+    res.input_amplitude = amp;
+    res.points.reserve(opts.frequencies_hz.size());
+
+    std::vector<Complex> x1_w1(dim), x1_w2(dim), h2_2w1(dim), h3_3w1(dim), h2_sum(dim), h2_diff(dim), h3_im3(dim);
+    std::vector<Complex> n2_a, n2_b, n3_a, rhs_tmp(dim);
+
+    for (double f1_hz : opts.frequencies_hz) {
+        if (!std::isfinite(f1_hz) || f1_hz <= 0.0) {
+            return Diagnostic::error(StatusCode::InvalidArgument, ".DISTO frequencies must be finite and > 0");
+        }
+        const double w1 = 2.0 * std::numbers::pi * f1_hz;
+        DistoPoint pt{};
+        pt.f1_hz = f1_hz;
+
+        /* 1st-order response X1(w1). */
+        if (auto d = solve_at_omega(w1, rhs_unit, x1_w1); !d.ok()) return d;
+
+        /* 2nd harmonic H2(2*w1): Y(2w1) H2 = -1/4 N2(2w1; X1, X1). */
+        if (auto d = eval_n2(2.0 * w1, x1_w1, x1_w1, n2_a); !d.ok()) return d;
+        rhs_tmp.resize(dim);
+        for (std::size_t i = 0; i < dim; ++i) rhs_tmp[i] = -0.25 * n2_a[i];
+        if (auto d = solve_at_omega(2.0 * w1, rhs_tmp, h2_2w1); !d.ok()) return d;
+
+        /* 3rd harmonic H3(3*w1): Y(3w1) H3 = -(1/2 N2(3w1; X1, H2) + 1/24 N3(3w1; X1, X1, X1)). */
+        if (auto d = eval_n2(3.0 * w1, x1_w1, h2_2w1, n2_a); !d.ok()) return d;
+        if (auto d = eval_n3(3.0 * w1, x1_w1, x1_w1, x1_w1, n3_a); !d.ok()) return d;
+        for (std::size_t i = 0; i < dim; ++i) rhs_tmp[i] = -(0.5 * n2_a[i] + (1.0 / 24.0) * n3_a[i]);
+        if (auto d = solve_at_omega(3.0 * w1, rhs_tmp, h3_3w1); !d.ok()) return d;
+
+        const Complex v1_u = port_val(x1_w1);
+        const Complex v2_u = port_val(h2_2w1);
+        const Complex v3_u = port_val(h3_3w1);
+        pt.v1_fundamental = amp * v1_u;
+        pt.v2_hd2 = (amp * amp) * v2_u;
+        pt.v3_hd3 = (amp * amp * amp) * v3_u;
+        const double mag_v1 = std::abs(pt.v1_fundamental);
+        if (mag_v1 > 1.0e-30) {
+            pt.hd2_ratio = std::abs(pt.v2_hd2) / mag_v1;
+            pt.hd3_ratio = std::abs(pt.v3_hd3) / mag_v1;
+        }
+        pt.hd2_db = ratio_to_db(pt.hd2_ratio);
+        pt.hd3_db = ratio_to_db(pt.hd3_ratio);
+
+        /* Two-tone Volterra IM2 (f1 +/- f2), IM3 (2*f1 - f2), IIP2, and IIP3. */
+        if (opts.f2_over_f1.has_value()) {
+            const double f2_hz = f1_hz * (*opts.f2_over_f1);
+            const double w2 = 2.0 * std::numbers::pi * f2_hz;
+            const double w_sum = w1 + w2;
+            const double w_diff = w1 - w2;
+            const double w_im3 = 2.0 * w1 - w2;
+            pt.has_two_tone = true;
+            pt.f2_hz = f2_hz;
+
+            if (auto d = solve_at_omega(w2, rhs_unit, x1_w2); !d.ok()) return d;
+            const std::vector<Complex> x1_w2_conj = conj_vec(x1_w2);
+
+            if (auto d = eval_n2(w_sum, x1_w1, x1_w2, n2_a); !d.ok()) return d;
+            for (std::size_t i = 0; i < dim; ++i) rhs_tmp[i] = -0.5 * n2_a[i];
+            if (auto d = solve_at_omega(w_sum, rhs_tmp, h2_sum); !d.ok()) return d;
+
+            if (auto d = eval_n2(w_diff, x1_w1, x1_w2_conj, n2_a); !d.ok()) return d;
+            for (std::size_t i = 0; i < dim; ++i) rhs_tmp[i] = -0.5 * n2_a[i];
+            if (auto d = solve_at_omega(w_diff, rhs_tmp, h2_diff); !d.ok()) return d;
+
+            if (auto d = eval_n2(w_im3, x1_w2_conj, h2_2w1, n2_a); !d.ok()) return d;
+            if (auto d = eval_n2(w_im3, x1_w1, h2_diff, n2_b); !d.ok()) return d;
+            if (auto d = eval_n3(w_im3, x1_w1, x1_w1, x1_w2_conj, n3_a); !d.ok()) return d;
+            for (std::size_t i = 0; i < dim; ++i) {
+                rhs_tmp[i] = -(0.5 * n2_a[i] + 0.5 * n2_b[i] + 0.125 * n3_a[i]);
+            }
+            if (auto d = solve_at_omega(w_im3, rhs_tmp, h3_im3); !d.ok()) return d;
+
+            const Complex v_im2_diff_u = port_val(h2_diff);
+            const Complex v_im2_sum_u = port_val(h2_sum);
+            const Complex v_im3_u = port_val(h3_im3);
+            pt.v_im2_diff = (amp * amp) * v_im2_diff_u;
+            pt.v_im2_sum = (amp * amp) * v_im2_sum_u;
+            pt.v_im3 = (amp * amp * amp) * v_im3_u;
+            if (mag_v1 > 1.0e-30) {
+                pt.im2_ratio = std::abs(pt.v_im2_diff) / mag_v1;
+                pt.im2_sum_ratio = std::abs(pt.v_im2_sum) / mag_v1;
+                pt.im3_ratio = std::abs(pt.v_im3) / mag_v1;
+            }
+            pt.im2_db = ratio_to_db(pt.im2_ratio);
+            pt.im3_db = ratio_to_db(pt.im3_ratio);
+            const double mag_v1_u = std::abs(v1_u);
+            if (std::abs(v_im2_sum_u) > 1.0e-30) pt.iip2_v = mag_v1_u / std::abs(v_im2_sum_u);
+            if (std::abs(v_im3_u) > 1.0e-30) pt.iip3_v = std::sqrt(mag_v1_u / std::abs(v_im3_u));
+        }
+
+        res.points.push_back(pt);
+    }
+
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
+/* ==================== 9. Periodic Stability Analysis (.PSTB) ==================== */
+Diagnostic run_pstb(
+    devices::CompiledPlan& plan,
+    const HbResult& hb_operating_point,
+    const PstbOptions& opts,
+    PstbResult& out_result) {
+    if (opts.frequencies_hz.empty()) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".PSTB requires at least one frequency");
+    }
+    const int h_int = static_cast<int>(hb_operating_point.harmonics);
+    if (opts.sideband_index < -h_int || opts.sideband_index > h_int) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".PSTB sideband_index out of [-H, +H] range");
+    }
+    const core::VoltageSourceSpec* probe = nullptr;
+    for (const auto& elem : plan.circuit.elements) {
+        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem);
+            v != nullptr && eq_ci_rf(v->id, opts.probe_source_id)) {
+            probe = v;
+            break;
+        }
+    }
+    if (probe == nullptr) {
+        return Diagnostic::error(
+            StatusCode::InvalidArgument, ".PSTB probe source '" + opts.probe_source_id + "' not found (must be a V source)");
+    }
+    const auto probe_br = plan.branch_unknowns.at(probe->id);
+    const auto probe_p = devices::CompiledPlan::node_unknown(probe->p);
+    if (!probe_p.has_value()) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".PSTB probe positive terminal must be a non-ground node");
+    }
+
+    PstbResult res{};
+    res.fundamental_hz = hb_operating_point.fundamental_hz;
+    res.sideband_index = opts.sideband_index;
+    res.points.reserve(opts.frequencies_hz.size());
+
+    for (double f_hz : opts.frequencies_hz) {
+        ConversionMatrixData cm{};
+        if (auto d = build_conversion_matrix(plan, hb_operating_point, f_hz, opts.common.temperature_k, cm); !d.ok()) {
+            return d;
+        }
+        ComplexDenseLu lu;
+        if (!lu.factor(cm.dim, std::move(cm.y_conv))) {
+            return Diagnostic::error(StatusCode::NumericalFailure, ".PSTB conversion matrix is singular");
+        }
+        const std::size_t sb_idx = static_cast<std::size_t>(opts.sideband_index + h_int);
+        const std::size_t row_p = static_cast<std::size_t>(probe_p->value) * cm.s_count + sb_idx;
+        const std::size_t row_br = static_cast<std::size_t>(probe_br.value) * cm.s_count + sb_idx;
+
+        std::vector<Complex> rhs_v(cm.dim, Complex{0.0, 0.0});
+        std::vector<Complex> rhs_i(cm.dim, Complex{0.0, 0.0});
+        rhs_v[row_br] = Complex{1.0, 0.0};
+        rhs_i[row_p] = Complex{1.0, 0.0};
+
+        std::vector<Complex> xv, xi;
+        if (!lu.solve(rhs_v, xv) || !lu.solve(rhs_i, xi)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, ".PSTB conversion solve failed");
+        }
+
+        const Complex a11 = xv[row_p];
+        const Complex a12 = xi[row_p];
+        const Complex a21 = xv[row_br];
+        const Complex a22 = xi[row_br];
+        const Complex delta = a11 * a22 - a12 * a21;
+        const Complex num = a11 + a22 - 2.0 * delta;
+        const Complex den = Complex{1.0, 0.0} - num;
+        const Complex t_gain = (std::abs(den) > 1.0e-30) ? (num / den) : Complex{1.0e30, 0.0};
+        const double mag_db = 20.0 * std::log10(std::max(std::abs(t_gain), 1.0e-30));
+        const double phase_deg = std::arg(t_gain) * 180.0 / std::numbers::pi;
+        res.points.push_back(PstbPoint{f_hz, t_gain, mag_db, phase_deg});
+    }
+
+    for (std::size_t k = 1u; k < res.points.size(); ++k) {
+        const auto& p0 = res.points[k - 1u];
+        const auto& p1 = res.points[k];
+        if (!res.unity_gain_freq_hz.has_value() && p0.magnitude_db >= 0.0 && p1.magnitude_db <= 0.0 &&
+            p0.magnitude_db > p1.magnitude_db) {
+            const double frac = p0.magnitude_db / (p0.magnitude_db - p1.magnitude_db);
+            const double lf0 = std::log10(std::max(p0.frequency_hz, 1.0e-30));
+            const double lf1 = std::log10(std::max(p1.frequency_hz, 1.0e-30));
+            res.unity_gain_freq_hz = std::pow(10.0, lf0 + frac * (lf1 - lf0));
+            double ph0 = p0.phase_deg;
+            double ph1 = p1.phase_deg;
+            if (ph1 - ph0 > 180.0) ph1 -= 360.0;
+            if (ph1 - ph0 < -180.0) ph1 += 360.0;
+            res.phase_margin_deg = 180.0 + (ph0 + frac * (ph1 - ph0));
+        }
+        if (!res.phase_crossover_freq_hz.has_value()) {
+            const double d0 = p0.phase_deg < 0.0 ? (p0.phase_deg + 180.0) : (p0.phase_deg - 180.0);
+            const double d1 = p1.phase_deg < 0.0 ? (p1.phase_deg + 180.0) : (p1.phase_deg - 180.0);
+            if (p0.phase_deg < -90.0 && p1.phase_deg > 90.0) {
+                const double span = (p0.phase_deg + 180.0) + (180.0 - p1.phase_deg);
+                const double frac = (span > 0.0) ? ((p0.phase_deg + 180.0) / span) : 0.5;
+                const double lf0 = std::log10(std::max(p0.frequency_hz, 1.0e-30));
+                const double lf1 = std::log10(std::max(p1.frequency_hz, 1.0e-30));
+                res.phase_crossover_freq_hz = std::pow(10.0, lf0 + frac * (lf1 - lf0));
+                res.gain_margin_db = -(p0.magnitude_db + frac * (p1.magnitude_db - p0.magnitude_db));
+            } else if ((d0 > 0.0 && d1 < 0.0) && std::abs(p0.phase_deg) > 90.0 && std::abs(p1.phase_deg) > 90.0) {
+                const double frac = d0 / (d0 - d1);
+                res.phase_crossover_freq_hz = p0.frequency_hz + frac * (p1.frequency_hz - p0.frequency_hz);
+                res.gain_margin_db = -(p0.magnitude_db + frac * (p1.magnitude_db - p0.magnitude_db));
+            }
+        }
+    }
+
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
+/* ==================== 10. Circuit Envelope Analysis (.ENVELOPE) ==================== */
+Diagnostic run_envelope(
+    devices::CompiledPlan& plan,
+    const EnvelopeOptions& opts,
+    EnvelopeResult& out_result) {
+    if (!std::isfinite(opts.carrier_hz) || opts.carrier_hz <= 0.0 || opts.harmonics == 0u) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".ENVELOPE requires positive carrier_hz and harmonics >= 1");
+    }
+    if (!std::isfinite(opts.t_stop_s) || opts.t_stop_s <= 0.0 || !std::isfinite(opts.step_s) || opts.step_s <= 0.0) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".ENVELOPE requires positive t_stop_s and step_s");
+    }
+    if (!plan.tline_device_indices.empty()) {
+        return Diagnostic::error(StatusCode::Unsupported, ".ENVELOPE does not support delay T-lines");
+    }
+
+    const std::size_t n = plan.unknown_count();
+    const std::size_t h_max = opts.harmonics;
+    const std::size_t k_modes = 2u * h_max + 1u;
+    const std::size_t n_hb = n * k_modes;
+    const std::size_t nnz = plan.pattern.nnz();
+    const bool use_sparse_env = (n_hb > 400u);
+    const std::uint64_t nnz_hb_u64 =
+        static_cast<std::uint64_t>(nnz) * static_cast<std::uint64_t>(k_modes) * static_cast<std::uint64_t>(k_modes);
+    if (use_sparse_env && (n_hb > 25000u || nnz_hb_u64 > 4'000'000ULL)) {
+        return Diagnostic::error(StatusCode::ResourceExhausted, ".ENVELOPE Fourier-Newton budget exceeded");
+    }
+
+    const double omega0 = 2.0 * std::numbers::pi * opts.carrier_hz;
+    const double period = 1.0 / opts.carrier_hz;
+
+    std::vector<double> gamma(k_modes * k_modes, 0.0);
+    std::vector<double> gamma_inv(k_modes * k_modes, 0.0);
+    std::vector<double> omega_gamma_inv(k_modes * k_modes, 0.0);
+    std::vector<double> omega_mat(k_modes * k_modes, 0.0);
+    std::vector<double> tau(k_modes, 0.0);
+
+    for (std::size_t m = 0; m < k_modes; ++m) {
+        const double th = 2.0 * std::numbers::pi * static_cast<double>(m) / static_cast<double>(k_modes);
+        tau[m] = period * static_cast<double>(m) / static_cast<double>(k_modes);
+        gamma[m * k_modes + 0u] = 1.0;
+        gamma_inv[0u * k_modes + m] = 1.0 / static_cast<double>(k_modes);
+        for (std::size_t h = 1u; h <= h_max; ++h) {
+            const std::size_t ic = 2u * h - 1u;
+            const std::size_t is = 2u * h;
+            const double c = std::cos(static_cast<double>(h) * th);
+            const double s = std::sin(static_cast<double>(h) * th);
+            gamma[m * k_modes + ic] = c;
+            gamma[m * k_modes + is] = s;
+            const double scale = 2.0 / static_cast<double>(k_modes);
+            gamma_inv[ic * k_modes + m] = scale * c;
+            gamma_inv[is * k_modes + m] = scale * s;
+            const double hw = static_cast<double>(h) * omega0;
+            omega_gamma_inv[ic * k_modes + m] = +hw * scale * s;
+            omega_gamma_inv[is * k_modes + m] = -hw * scale * c;
+            if (m == 0u) {
+                omega_mat[ic * k_modes + is] = +hw;
+                omega_mat[is * k_modes + ic] = -hw;
+            }
+        }
+    }
+
+    /* Build carrier-cycle-aligned slow-time grid so the carrier phase remains locked at every envelope sample. */
+    std::vector<double> env_times;
+    env_times.push_back(0.0);
+    std::int64_t prev_cyc = 0;
+    const std::size_t max_steps = 4096u;
+    for (std::size_t step_idx = 1u; step_idx <= max_steps; ++step_idx) {
+        const double t_raw = static_cast<double>(step_idx) * opts.step_s;
+        if (t_raw > opts.t_stop_s + 0.5 * opts.step_s) break;
+        const std::int64_t cyc = std::max<std::int64_t>(
+            prev_cyc + 1,
+            static_cast<std::int64_t>(std::llround(t_raw * opts.carrier_hz)));
+        const double t_snapped = static_cast<double>(cyc) * period;
+        env_times.push_back(t_snapped);
+        prev_cyc = cyc;
+        if (t_snapped >= opts.t_stop_s - 0.5 * period) break;
+    }
+
+    /* Seed DC mode from OP. */
+    std::vector<double> x_hat(n_hb, 0.0);
+    {
+        AnalysisCommonOptions op_opts = opts.common;
+        op_opts.enable_audits = false;
+        OpResult op{};
+        if (run_op(plan, op_opts, op).ok()) {
+            for (std::size_t i = 0; i < n; ++i) x_hat[i * k_modes + 0u] = op.values[i];
+        }
+    }
+
+    std::vector<std::vector<double>> x_t(k_modes, std::vector<double>(n, 0.0));
+    std::vector<std::vector<double>> f_t(k_modes, std::vector<double>(n, 0.0));
+    std::vector<std::vector<double>> q_t(k_modes, std::vector<double>(n, 0.0));
+    std::vector<std::vector<double>> g_t(k_modes, std::vector<double>(nnz, 0.0));
+    std::vector<std::vector<double>> c_t(k_modes, std::vector<double>(nnz, 0.0));
+    std::vector<double> q_hat(n_hb, 0.0);
+    std::vector<double> q_hat_prev(n_hb, 0.0);
+    std::vector<double> residual(n_hb, 0.0);
+    std::vector<double> neg_res(n_hb, 0.0);
+    std::vector<double> dx(n_hb, 0.0);
+    std::vector<double> x_trial(n_hb, 0.0);
+    std::vector<double> r_trial(n_hb, 0.0);
+    std::vector<double> q_trial(n_hb, 0.0);
+    std::vector<double> blk(k_modes * k_modes, 0.0);
+
+    std::vector<double> jac;
+    core::CscPattern hb_pat;
+    std::vector<double> hb_vals;
+    std::unique_ptr<linalg::RealLinearSolver> hb_solver;
+    if (use_sparse_env) {
+        hb_pat.dimension = static_cast<std::uint32_t>(n_hb);
+        hb_pat.col_ptr.resize(n_hb + 1u, 0u);
+        hb_pat.row_idx.reserve(static_cast<std::size_t>(nnz_hb_u64));
+        std::size_t out_col = 0u;
+        for (std::uint32_t col = 0; col < plan.unknown_count(); ++col) {
+            const std::size_t c_begin = plan.pattern.col_ptr[col];
+            const std::size_t c_end = plan.pattern.col_ptr[col + 1u];
+            for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                hb_pat.col_ptr[out_col] = hb_pat.row_idx.size();
+                for (std::size_t slot = c_begin; slot < c_end; ++slot) {
+                    const std::uint32_t r_base = plan.pattern.row_idx[slot] * static_cast<std::uint32_t>(k_modes);
+                    for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                        hb_pat.row_idx.push_back(r_base + static_cast<std::uint32_t>(k1));
+                    }
+                }
+                ++out_col;
+            }
+        }
+        hb_pat.col_ptr[n_hb] = hb_pat.row_idx.size();
+        if (auto d = linalg::create_real_solver(opts.common.backend, hb_solver); !d.ok()) return d;
+        if (auto d = hb_solver->analyze(hb_pat); !d.ok()) return d;
+        hb_vals.assign(hb_pat.nnz(), 0.0);
+    } else {
+        jac.assign(n_hb * n_hb, 0.0);
+    }
+
+    auto eval_env_residual = [&](double t_env,
+                                 double alpha_be,
+                                 const std::vector<double>& xh,
+                                 std::vector<double>& out_r,
+                                 std::vector<double>& out_qhat) -> Diagnostic {
+        for (std::size_t m = 0; m < k_modes; ++m) {
+            const std::span<const double> gamma_row(gamma.data() + m * k_modes, k_modes);
+            for (std::size_t i = 0; i < n; ++i) {
+                x_t[m][i] = simd::dot(gamma_row, std::span<const double>(xh.data() + i * k_modes, k_modes));
+            }
+            EvalContext ctx{t_env + tau[m], opts.common.temperature_k, AnalysisMode::Transient, x_t[m]};
+            StampTarget tgt{f_t[m], q_t[m], g_t[m], c_t[m]};
+            if (auto d = plan.evaluate_all(ctx, tgt); !d.ok()) return d;
+        }
+        out_r.assign(n_hb, 0.0);
+        out_qhat.assign(n_hb, 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t k = 0; k < k_modes; ++k) {
+                double f_k = 0.0;
+                double q_k = 0.0;
+                double wq_k = 0.0;
+                for (std::size_t m = 0; m < k_modes; ++m) {
+                    const double gi = gamma_inv[k * k_modes + m];
+                    f_k += gi * f_t[m][i];
+                    q_k += gi * q_t[m][i];
+                    wq_k += omega_gamma_inv[k * k_modes + m] * q_t[m][i];
+                }
+                const std::size_t idx = i * k_modes + k;
+                out_qhat[idx] = q_k;
+                out_r[idx] = f_k + wq_k + alpha_be * (q_k - q_hat_prev[idx]);
+            }
+        }
+        return Diagnostic::success();
+    };
+
+    EnvelopeResult res{};
+    res.converged = true;
+    res.carrier_hz = opts.carrier_hz;
+    res.harmonics = h_max;
+    res.samples.reserve(env_times.size());
+
+    for (std::size_t si = 0; si < env_times.size(); ++si) {
+        const double t_env = env_times[si];
+        const double alpha_be = (si == 0u) ? 0.0 : (1.0 / (t_env - env_times[si - 1u]));
+
+        if (auto d = eval_env_residual(t_env, alpha_be, x_hat, residual, q_hat); !d.ok()) return d;
+        double res_norm = inf_norm(residual);
+        bool step_conv = (res_norm <= opts.residual_tol);
+        std::size_t iter = 0u;
+
+        while (!step_conv && iter < opts.max_iterations) {
+            ++iter;
+            if (!use_sparse_env) std::fill(jac.begin(), jac.end(), 0.0);
+
+            for (std::uint32_t col = 0; col < plan.unknown_count(); ++col) {
+                const std::size_t c_begin = plan.pattern.col_ptr[col];
+                const std::size_t c_end = plan.pattern.col_ptr[col + 1u];
+                for (std::size_t slot = c_begin; slot < c_end; ++slot) {
+                    const std::size_t local_slot = slot - c_begin;
+                    const double g0_s = g_t[0][slot];
+                    const double c0_s = c_t[0][slot];
+                    bool is_const = true;
+                    for (std::size_t m = 1u; m < k_modes; ++m) {
+                        if (g_t[m][slot] != g0_s || c_t[m][slot] != c0_s) {
+                            is_const = false;
+                            break;
+                        }
+                    }
+                    if (is_const) {
+                        for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                            for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                                blk[k1 * k_modes + k2] =
+                                    ((k1 == k2) ? (g0_s + alpha_be * c0_s) : 0.0) +
+                                    c0_s * omega_mat[k1 * k_modes + k2];
+                            }
+                        }
+                    } else {
+                        for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                            for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                                double acc = 0.0;
+                                for (std::size_t m = 0; m < k_modes; ++m) {
+                                    const double gi = gamma_inv[k1 * k_modes + m];
+                                    acc += (gi * g_t[m][slot] +
+                                            (omega_gamma_inv[k1 * k_modes + m] + alpha_be * gi) * c_t[m][slot]) *
+                                           gamma[m * k_modes + k2];
+                                }
+                                blk[k1 * k_modes + k2] = acc;
+                            }
+                        }
+                    }
+                    if (use_sparse_env) {
+                        const std::size_t col_hb_base = static_cast<std::size_t>(col) * k_modes;
+                        const std::size_t row_off = local_slot * k_modes;
+                        for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                            const std::size_t dst_base = hb_pat.col_ptr[col_hb_base + k2] + row_off;
+                            for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                                hb_vals[dst_base + k1] = blk[k1 * k_modes + k2];
+                            }
+                        }
+                    } else {
+                        const std::uint32_t row = plan.pattern.row_idx[slot];
+                        for (std::size_t k1 = 0; k1 < k_modes; ++k1) {
+                            const std::size_t r_idx = static_cast<std::size_t>(row) * k_modes + k1;
+                            for (std::size_t k2 = 0; k2 < k_modes; ++k2) {
+                                const std::size_t c_idx = static_cast<std::size_t>(col) * k_modes + k2;
+                                jac[r_idx * n_hb + c_idx] += blk[k1 * k_modes + k2];
+                            }
+                        }
+                    }
+                }
+            }
+
+            for (std::size_t i = 0; i < n_hb; ++i) neg_res[i] = -residual[i];
+            if (use_sparse_env) {
+                if (!hb_solver->factor(hb_vals).ok() || !hb_solver->solve(neg_res, dx).ok()) {
+                    return Diagnostic::error(StatusCode::NumericalFailure, ".ENVELOPE sparse Jacobian is singular");
+                }
+            } else if (!solve_dense_real(n_hb, jac, neg_res, dx)) {
+                return Diagnostic::error(StatusCode::NumericalFailure, ".ENVELOPE Jacobian is singular");
+            }
+
+            double step_scale = 1.0;
+            const double max_dx = inf_norm(dx);
+            if (max_dx > 0.5) step_scale = 0.5 / max_dx;
+            bool accepted = false;
+            double trial_norm = res_norm;
+            for (int ls = 0; ls < 12; ++ls) {
+                for (std::size_t i = 0; i < n_hb; ++i) x_trial[i] = x_hat[i] + step_scale * dx[i];
+                if (eval_env_residual(t_env, alpha_be, x_trial, r_trial, q_trial).ok()) {
+                    trial_norm = inf_norm(r_trial);
+                    if (trial_norm < res_norm || trial_norm <= opts.residual_tol) {
+                        accepted = true;
+                        break;
+                    }
+                }
+                step_scale *= 0.5;
+            }
+            if (!accepted) {
+                for (std::size_t i = 0; i < n_hb; ++i) x_trial[i] = x_hat[i] + step_scale * dx[i];
+                if (auto d = eval_env_residual(t_env, alpha_be, x_trial, r_trial, q_trial); !d.ok()) return d;
+                trial_norm = inf_norm(r_trial);
+            }
+            x_hat.swap(x_trial);
+            residual.swap(r_trial);
+            q_hat.swap(q_trial);
+            res_norm = trial_norm;
+            if (res_norm <= opts.residual_tol && step_scale * max_dx <= opts.update_tol) {
+                step_conv = true;
+            }
+        }
+        if (!step_conv) {
+            return Diagnostic::error(StatusCode::NumericalFailure, ".ENVELOPE failed to converge at slow-time step");
+        }
+
+        q_hat_prev = q_hat;
+        EnvelopeSample samp{};
+        samp.time_s = t_env;
+        samp.iterations = iter;
+        samp.phasors.assign(n, std::vector<Complex>(h_max + 1u, Complex{0.0, 0.0}));
+        for (std::size_t i = 0; i < n; ++i) {
+            samp.phasors[i][0] = Complex{x_hat[i * k_modes + 0u], 0.0};
+            for (std::size_t h = 1u; h <= h_max; ++h) {
+                samp.phasors[i][h] = Complex{x_hat[i * k_modes + (2u * h - 1u)], -x_hat[i * k_modes + (2u * h)]};
+            }
+        }
+        res.samples.push_back(std::move(samp));
+    }
+
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
+/* ==================== 11. Quasi-Periodic Transfer Function (.QPXF) ==================== */
+Diagnostic run_qpxf(
+    devices::CompiledPlan& plan,
+    const QpssResult& qpss_op,
+    const QpxfOptions& opts,
+    QpxfResult& out_result) {
+    if (opts.out_p.value >= plan.circuit.nodes.size() || opts.out_n.value >= plan.circuit.nodes.size() ||
+        opts.out_p == opts.out_n) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "invalid .QPXF output port nodes");
+    }
+    const int h1_int = static_cast<int>(qpss_op.harms1);
+    const int h2_int = static_cast<int>(qpss_op.harms2);
+    if (opts.out_k1 < -h1_int || opts.out_k1 > h1_int || opts.out_k2 < -h2_int || opts.out_k2 > h2_int) {
+        return Diagnostic::error(StatusCode::InvalidArgument, ".QPXF output lattice index out of range");
+    }
+
+    ConversionMatrix2DData cm{};
+    if (auto d = build_2d_conversion_matrix(plan, qpss_op, opts.small_signal_freq_hz, opts.common.temperature_k, cm); !d.ok()) {
+        return d;
+    }
+
+    const std::size_t out_idx =
+        static_cast<std::size_t>(opts.out_k1 + h1_int) * cm.s2 + static_cast<std::size_t>(opts.out_k2 + h2_int);
+    std::vector<Complex> e_out(cm.dim, Complex{0.0, 0.0});
+    if (auto u = devices::CompiledPlan::node_unknown(opts.out_p)) {
+        e_out[static_cast<std::size_t>(u->value) * cm.l_count + out_idx] = Complex{1.0, 0.0};
+    }
+    if (auto u = devices::CompiledPlan::node_unknown(opts.out_n)) {
+        e_out[static_cast<std::size_t>(u->value) * cm.l_count + out_idx] = Complex{-1.0, 0.0};
+    }
+
+    std::vector<Complex> z;
+    if (!solve_dense_complex(cm.dim, transpose_dense_complex(cm.dim, cm.y_conv), std::move(e_out), z)) {
+        return Diagnostic::error(StatusCode::NumericalFailure, ".QPXF adjoint conversion matrix is singular");
+    }
+
+    QpxfResult res{};
+    res.output_frequency_hz =
+        opts.small_signal_freq_hz +
+        static_cast<double>(opts.out_k1) * qpss_op.f1_hz +
+        static_cast<double>(opts.out_k2) * qpss_op.f2_hz;
+
+    for (const auto& elem : plan.circuit.elements) {
+        if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
+            const auto br = plan.branch_unknowns.at(v->id);
+            for (std::size_t idx = 0; idx < cm.l_count; ++idx) {
+                const int k1 = static_cast<int>(idx / cm.s2) - h1_int;
+                const int k2 = static_cast<int>(idx % cm.s2) - h2_int;
+                const double f_in = opts.small_signal_freq_hz +
+                                    static_cast<double>(k1) * qpss_op.f1_hz +
+                                    static_cast<double>(k2) * qpss_op.f2_hz;
+                res.transfers.push_back(QpxfSourceTransfer{
+                    v->id, k1, k2, f_in, z[static_cast<std::size_t>(br.value) * cm.l_count + idx]});
+            }
+        } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
+            for (std::size_t idx = 0; idx < cm.l_count; ++idx) {
+                const int k1 = static_cast<int>(idx / cm.s2) - h1_int;
+                const int k2 = static_cast<int>(idx % cm.s2) - h2_int;
+                Complex gain{0.0, 0.0};
+                if (auto u = devices::CompiledPlan::node_unknown(i->p)) {
+                    gain -= z[static_cast<std::size_t>(u->value) * cm.l_count + idx] * i->m_mult;
+                }
+                if (auto u = devices::CompiledPlan::node_unknown(i->n)) {
+                    gain += z[static_cast<std::size_t>(u->value) * cm.l_count + idx] * i->m_mult;
+                }
+                const double f_in = opts.small_signal_freq_hz +
+                                    static_cast<double>(k1) * qpss_op.f1_hz +
+                                    static_cast<double>(k2) * qpss_op.f2_hz;
+                res.transfers.push_back(QpxfSourceTransfer{i->id, k1, k2, f_in, gain});
+            }
+        }
+    }
+
+    out_result = std::move(res);
+    return Diagnostic::success();
+}
+
 }  // namespace spice::analysis

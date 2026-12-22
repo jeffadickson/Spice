@@ -10542,6 +10542,100 @@ Diagnostic elaborate_lines(
                 }
             }
             state.analyses.push_back(std::move(qpn));
+        } else if (cmd == ".pstb") {
+            /* .PSTB <LIN|DEC|OCT|LIST> <n> <f1> <f2> [PROBE=<vsrc>] [SB=<k>] */
+            if (tokens.size() < 4u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".PSTB requires <LIN|DEC|OCT|LIST> ... PROBE=<vsrc> [SB=0]");
+            }
+            PstbCommand pstb{};
+            std::size_t next_i = 0u;
+            if (auto d = parse_freq_spec_tokens(line.line_no, tokens, 1u, pstb.frequencies_hz, next_i); !d.ok()) {
+                return d;
+            }
+            for (std::size_t i = next_i; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq != std::string::npos) {
+                    const std::string k = to_lower(tokens[i].substr(0, eq));
+                    const std::string vstr = tokens[i].substr(eq + 1u);
+                    if (k == "probe" || k == "probe_source" || k == "src") {
+                        pstb.probe_source_id = vstr;
+                    } else if (k == "sb" || k == "sideband") {
+                        double sb_val = 0.0;
+                        if (auto d = eval_value(line.line_no, vstr, local_params, sb_val); !d.ok()) return d;
+                        pstb.sideband_index = static_cast<int>(std::llround(sb_val));
+                    }
+                } else if (pstb.probe_source_id.empty()) {
+                    pstb.probe_source_id = tokens[i];
+                }
+            }
+            if (pstb.probe_source_id.empty()) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".PSTB requires PROBE=<vsrc>");
+            }
+            state.analyses.push_back(std::move(pstb));
+        } else if (cmd == ".envelope") {
+            /* .ENVELOPE <carrier_hz> <step_s> <t_stop_s> [H=3] */
+            if (tokens.size() < 4u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".ENVELOPE requires <carrier_hz> <step_s> <t_stop_s> [H=3]");
+            }
+            EnvelopeCommand env{};
+            if (auto d = eval_value(line.line_no, tokens[1], local_params, env.carrier_hz); !d.ok()) return d;
+            if (auto d = eval_value(line.line_no, tokens[2], local_params, env.step_s); !d.ok()) return d;
+            if (auto d = eval_value(line.line_no, tokens[3], local_params, env.t_stop_s); !d.ok()) return d;
+            for (std::size_t i = 4u; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                const std::string vstr = (eq == std::string::npos) ? tokens[i] : tokens[i].substr(eq + 1u);
+                double h_val = 3.0;
+                if (auto d = eval_value(line.line_no, vstr, local_params, h_val); !d.ok()) return d;
+                env.harmonics = static_cast<std::size_t>(std::max(1.0, std::round(h_val)));
+            }
+            state.analyses.push_back(std::move(env));
+        } else if (cmd == ".qpxf") {
+            /* .QPXF <f_small_hz> v(out[,ref]) [OUTLATTICE=(k1,k2)] */
+            if (tokens.size() < 3u) {
+                return line_err(line.line_no, StatusCode::InvalidArgument, ".QPXF requires <f_small_hz> v(out[,ref]) [OUTLATTICE=(k1,k2)]");
+            }
+            QpxfCommand qpxf{};
+            if (auto d = eval_value(line.line_no, tokens[1], local_params, qpxf.small_signal_freq_hz); !d.ok()) return d;
+            if (auto d = parse_voltage_port_token(line.line_no, tokens[2], scope_prefix, port_map, state, qpxf.out_p, qpxf.out_n); !d.ok()) return d;
+            auto parse_lat = [&](const std::string& raw, int& out_a, int& out_b) -> bool {
+                std::string s = trim(raw);
+                if (s.size() >= 2u && s.front() == '(' && s.back() == ')') {
+                    s = trim(s.substr(1u, s.size() - 2u));
+                }
+                const std::size_t comma = s.find(',');
+                if (comma != std::string::npos) {
+                    double va = 0.0, vb = 0.0;
+                    if (!eval_value(line.line_no, trim(s.substr(0, comma)), local_params, va).ok() ||
+                        !eval_value(line.line_no, trim(s.substr(comma + 1u)), local_params, vb).ok()) {
+                        return false;
+                    }
+                    out_a = static_cast<int>(std::llround(va));
+                    out_b = static_cast<int>(std::llround(vb));
+                    return true;
+                }
+                double va = 0.0;
+                if (!eval_value(line.line_no, s, local_params, va).ok()) return false;
+                out_a = out_b = static_cast<int>(std::llround(va));
+                return true;
+            };
+            for (std::size_t i = 3u; i < tokens.size(); ++i) {
+                const std::size_t eq = tokens[i].find('=');
+                if (eq == std::string::npos) continue;
+                const std::string k = to_lower(tokens[i].substr(0, eq));
+                std::string vstr = tokens[i].substr(eq + 1u);
+                if (vstr.find('(') != std::string::npos && vstr.find(')') == std::string::npos) {
+                    while (i + 1u < tokens.size()) {
+                        vstr += tokens[++i];
+                        if (vstr.find(')') != std::string::npos) break;
+                    }
+                }
+                if (k == "outlattice" || k == "sb") {
+                    if (!parse_lat(vstr, qpxf.out_k1, qpxf.out_k2)) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "invalid outlattice in .QPXF");
+                    }
+                }
+            }
+            state.analyses.push_back(std::move(qpxf));
         } else if (cmd == ".temp") {
             if (tokens.size() < 2u) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, ".TEMP requires temperature in Celsius");

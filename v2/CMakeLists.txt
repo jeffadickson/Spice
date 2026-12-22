@@ -82,6 +82,7 @@ add_library(spice_core STATIC
     cpp/core/simd_dispatch.cpp
     cpp/core/types.cpp
     cpp/core/circuit.cpp
+    cpp/core/model_pack.cpp
 )
 target_include_directories(spice_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/cpp>
@@ -404,6 +405,7 @@ if(SPICE_V2_BUILD_TESTS)
     )
     target_link_libraries(spice_v2_m4_mixed_tests PRIVATE
         spice_mixed
+        spice_capi
         spice_v2_warnings
     )
     if(Catch2_FOUND)

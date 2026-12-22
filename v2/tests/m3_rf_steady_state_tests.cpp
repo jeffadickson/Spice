@@ -764,6 +764,313 @@ TEST_CASE("Wave 10: sparse KLU .HB solves N*(2H+1) > 1500 RC ladder and nonlinea
     }
 }
 
+TEST_CASE("Wave 11: M3 RF closure (.DISTO Volterra, .PSTB vs .STB, .ENVELOPE AM tracking, .QPXF reciprocity, parser)", "[m3][wave11][disto][pstb][envelope][qpxf]") {
+    /* 1. .DISTO on analytical cubic B-source: V(out) = V(in) + 0.1*V(in)^2 + 0.05*V(in)^3 */
+    {
+        const std::string deck =
+            "disto_cubic\n"
+            "Vin in 0 DC 0 AC 0.2\n"
+            "Bout out 0 V={V(in) + 0.1*V(in)*V(in) + 0.05*V(in)*V(in)*V(in)}\n"
+            "Rl out 0 1k\n"
+            ".OP\n"
+            ".END\n";
+        parser::ParsedDeck parsed;
+        REQUIRE(parser::parse_spice_deck(deck, parsed).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(parsed.circuit, plan).ok());
+
+        analysis::DistoOptions opts{};
+        opts.frequencies_hz = {1.0e5};
+        opts.f2_over_f1 = 0.9;
+        opts.input_source_id = "Vin";
+        analysis::DistoResult res;
+        REQUIRE(analysis::run_disto(plan, opts, res).ok());
+        REQUIRE(res.points.size() == 1u);
+        const auto& pt = res.points[0];
+        REQUIRE(approx(std::abs(pt.v1_fundamental), 0.2, 1.0e-6, 1.0e-2));
+        REQUIRE(approx(std::abs(pt.v2_hd2), 0.002, 1.0e-6, 1.0e-2));
+        REQUIRE(approx(pt.hd2_ratio, 0.01, 1.0e-6, 1.0e-2));
+        REQUIRE(approx(std::abs(pt.v3_hd3), 0.0001, 1.0e-7, 1.0e-2));
+        REQUIRE(approx(pt.hd3_ratio, 0.0005, 1.0e-7, 1.0e-2));
+        REQUIRE(pt.has_two_tone);
+        REQUIRE(approx(std::abs(pt.v_im2_diff), 0.004, 1.0e-6, 1.0e-2));
+        REQUIRE(approx(std::abs(pt.v_im2_sum), 0.004, 1.0e-6, 1.0e-2));
+        REQUIRE(approx(pt.im2_ratio, 0.02, 1.0e-6, 1.0e-2));
+        REQUIRE(approx(std::abs(pt.v_im3), 0.0003, 1.0e-7, 1.0e-2));
+        REQUIRE(approx(pt.im3_ratio, 0.0015, 1.0e-7, 1.0e-2));
+        REQUIRE(approx(pt.iip2_v, 10.0, 1.0e-4, 1.0e-2));
+        REQUIRE(approx(pt.iip3_v, std::sqrt(80.0 / 3.0), 1.0e-4, 1.0e-2));
+    }
+
+    /* 2. .DISTO on forward-biased diode vs .HB small-signal 2nd harmonic */
+    {
+        const std::string deck =
+            "disto_diode\n"
+            ".MODEL DMOD D(IS=1e-14 N=1)\n"
+            "V1 in 0 DC 0.7 AC 0.002\n"
+            "R1 in out 1k\n"
+            "D1 out 0 DMOD\n"
+            ".OP\n"
+            ".END\n";
+        parser::ParsedDeck parsed;
+        REQUIRE(parser::parse_spice_deck(deck, parsed).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(parsed.circuit, plan).ok());
+
+        analysis::DistoOptions opts{};
+        opts.frequencies_hz = {1.0e5};
+        opts.f2_over_f1 = 0.9;
+        opts.input_source_id = "V1";
+        analysis::DistoResult d_res;
+        REQUIRE(analysis::run_disto(plan, opts, d_res).ok());
+        const auto& pt = d_res.points[0];
+        REQUIRE(std::isfinite(pt.hd2_ratio) && pt.hd2_ratio > 0.0);
+        REQUIRE(std::isfinite(pt.hd3_ratio) && pt.hd3_ratio > 0.0);
+        REQUIRE(std::isfinite(pt.im3_ratio) && pt.im3_ratio > 0.0);
+        REQUIRE(std::isfinite(pt.iip3_v) && pt.iip3_v > 0.0);
+
+        const std::string hb_deck =
+            "hb_diode_cmp\n"
+            ".MODEL DMOD D(IS=1e-14 N=1)\n"
+            "V1 in 0 DC 0.7 SIN(0.7 0.002 1e5)\n"
+            "R1 in out 1k\n"
+            "D1 out 0 DMOD\n"
+            ".END\n";
+        parser::ParsedDeck hb_parsed;
+        REQUIRE(parser::parse_spice_deck(hb_deck, hb_parsed).ok());
+        devices::CompiledPlan hb_plan;
+        REQUIRE(devices::compile_circuit(hb_parsed.circuit, hb_plan).ok());
+        analysis::HbOptions hb_opts{};
+        hb_opts.fundamental_hz = 1.0e5;
+        hb_opts.harmonics = 4u;
+        analysis::HbResult hb_res;
+        REQUIRE(analysis::run_hb(hb_plan, hb_opts, hb_res).ok());
+        const std::size_t idx_out = find_signal(hb_plan, "v(out)");
+        REQUIRE(idx_out < hb_plan.signals.size());
+        const double hb_hd2 = std::abs(hb_res.phasors[idx_out][2]) / std::abs(hb_res.phasors[idx_out][1]);
+        REQUIRE(approx(pt.hd2_ratio, hb_hd2, 1.0e-5, 2.0e-2));
+    }
+
+    /* 3. .PSTB vs .STB exact parity on LTI feedback loop + nonlinear pumped .PSTB convergence */
+    {
+        const std::string deck =
+            "pstb_lti\n"
+            "Vprobe fb p_in 0\n"
+            "Eamp out 0 0 p_in 100\n"
+            "R1 out n1 1k\n"
+            "C1 n1 0 15.9154943e-9\n"
+            "R2 n1 fb 1k\n"
+            "C2 fb 0 1.59154943e-9\n"
+            "Rref p_in 0 1e9\n"
+            ".END\n";
+        parser::ParsedDeck parsed;
+        REQUIRE(parser::parse_spice_deck(deck, parsed).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(parsed.circuit, plan).ok());
+
+        const std::vector<double> freqs = {1.0e2, 1.0e3, 1.0e4, 5.0e4, 1.0e5, 5.0e5, 1.0e6};
+        analysis::StbOptions stb_opts{};
+        stb_opts.probe_source_id = "Vprobe";
+        stb_opts.frequencies_hz = freqs;
+        analysis::StbResult stb_res;
+        REQUIRE(analysis::run_stb(plan, stb_opts, stb_res).ok());
+
+        analysis::HbOptions hb_opts{};
+        hb_opts.fundamental_hz = 1.0e5;
+        hb_opts.harmonics = 2u;
+        analysis::HbResult hb_res;
+        REQUIRE(analysis::run_hb(plan, hb_opts, hb_res).ok());
+
+        analysis::PstbOptions pstb_opts{};
+        pstb_opts.probe_source_id = "Vprobe";
+        pstb_opts.frequencies_hz = freqs;
+        pstb_opts.sideband_index = 0;
+        analysis::PstbResult pstb_res;
+        REQUIRE(analysis::run_pstb(plan, hb_res, pstb_opts, pstb_res).ok());
+        REQUIRE(pstb_res.points.size() == stb_res.points.size());
+        for (std::size_t i = 0; i < freqs.size(); ++i) {
+            REQUIRE(std::abs(pstb_res.points[i].loop_gain - stb_res.points[i].loop_gain) < 1.0e-6);
+        }
+        REQUIRE(stb_res.unity_gain_freq_hz.has_value() == pstb_res.unity_gain_freq_hz.has_value());
+        if (stb_res.unity_gain_freq_hz.has_value()) {
+            REQUIRE(approx(*pstb_res.unity_gain_freq_hz, *stb_res.unity_gain_freq_hz, 1.0e-4, 1.0e-4));
+            REQUIRE(approx(*pstb_res.phase_margin_deg, *stb_res.phase_margin_deg, 1.0e-4, 1.0e-4));
+        }
+
+        /* Nonlinear periodically pumped diode loop */
+        const std::string nl_deck =
+            "pstb_nl\n"
+            ".MODEL D1 D(IS=1e-14 N=1)\n"
+            "Vlo lo 0 DC 0.6 SIN(0.6 0.1 1e5)\n"
+            "Rlo lo dnode 100\n"
+            "D1 dnode 0 D1\n"
+            "Vprobe fb p_in 0\n"
+            "Eamp out 0 0 p_in 10\n"
+            "R1 out fb 1k\n"
+            "C1 fb 0 1n\n"
+            "Rref p_in 0 1e9\n"
+            ".END\n";
+        parser::ParsedDeck nl_parsed;
+        REQUIRE(parser::parse_spice_deck(nl_deck, nl_parsed).ok());
+        devices::CompiledPlan nl_plan;
+        REQUIRE(devices::compile_circuit(nl_parsed.circuit, nl_plan).ok());
+        analysis::HbResult nl_hb;
+        REQUIRE(analysis::run_hb(nl_plan, hb_opts, nl_hb).ok());
+        analysis::PstbResult nl_pstb;
+        REQUIRE(analysis::run_pstb(nl_plan, nl_hb, pstb_opts, nl_pstb).ok());
+        REQUIRE(nl_pstb.points.size() == freqs.size());
+        REQUIRE(std::isfinite(nl_pstb.points[0].magnitude_db));
+    }
+
+    /* 4. .ENVELOPE AM carrier tracking */
+    {
+        const double fc = 1.0e6;
+        const double fm = 1.0e4;
+        const std::string deck =
+            "env_am\n"
+            "Vam in 0 B=0\n"
+            ".END\n";
+        (void)deck;
+        const std::string am_deck =
+            "env_am\n"
+            "Bam in 0 V={(1.0 + 0.5*sin(6.283185307179586*1e4*time))*cos(6.283185307179586*1e6*time)}\n"
+            "R1 in out 1k\n"
+            "R2 out 0 1k\n"
+            ".END\n";
+        parser::ParsedDeck parsed;
+        REQUIRE(parser::parse_spice_deck(am_deck, parsed).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(parsed.circuit, plan).ok());
+
+        analysis::EnvelopeOptions opts{};
+        opts.carrier_hz = fc;
+        opts.harmonics = 2u;
+        opts.step_s = 5.0e-6;
+        opts.t_stop_s = 1.0e-4;
+        analysis::EnvelopeResult env_res;
+        REQUIRE(analysis::run_envelope(plan, opts, env_res).ok());
+        REQUIRE(env_res.converged);
+        REQUIRE(env_res.samples.size() >= 10u);
+        const std::size_t idx_out = find_signal(plan, "v(out)");
+        REQUIRE(idx_out < plan.signals.size());
+        double max_env = 0.0;
+        double min_env = 1.0e9;
+        for (const auto& s : env_res.samples) {
+            const double amp_meas = std::abs(s.phasors[idx_out][1]);
+            const double amp_exp = 0.5 * (1.0 + 0.5 * std::sin(2.0 * std::numbers::pi * fm * s.time_s));
+            REQUIRE(approx(amp_meas, amp_exp, 1.0e-3, 2.0e-2));
+            max_env = std::max(max_env, amp_meas);
+            min_env = std::min(min_env, amp_meas);
+        }
+        REQUIRE(max_env > 0.72);
+        REQUIRE(min_env < 0.28);
+        (void)fc;
+    }
+
+    /* 5. .QPXF adjoint vs .QPAC reciprocity on two-tone nonlinear diode mixer */
+    {
+        const std::string deck =
+            "qpxf_mixer\n"
+            ".MODEL D1 D(IS=1e-14 N=1 CJO=1p)\n"
+            "Vlo in 0 DC 0.4 SIN(0.4 0.3 1e6)\n"
+            "Vrf in2 in DC 0 SIN(0 0.2 1.3e6)\n"
+            "R1 in2 out 500\n"
+            "D1 out 0 D1\n"
+            "C1 out 0 50p\n"
+            ".END\n";
+        parser::ParsedDeck parsed;
+        REQUIRE(parser::parse_spice_deck(deck, parsed).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(parsed.circuit, plan).ok());
+
+        analysis::QpssOptions qpss_opts{};
+        qpss_opts.f1_hz = 1.0e6;
+        qpss_opts.f2_hz = 1.3e6;
+        qpss_opts.harms1 = 1u;
+        qpss_opts.harms2 = 1u;
+        analysis::QpssResult qpss_res;
+        REQUIRE(analysis::run_qpss(plan, qpss_opts, qpss_res).ok());
+
+        const double f_small = 5.0e4;
+        const std::size_t idx_out = find_signal(plan, "v(out)");
+        REQUIRE(idx_out < plan.signals.size());
+        core::NodeId n_out{0};
+        for (std::size_t i = 0; i < plan.circuit.nodes.size(); ++i) {
+            if (plan.circuit.nodes[i] == "out") n_out = core::NodeId{static_cast<std::uint32_t>(i)};
+        }
+        REQUIRE(n_out.value != 0u);
+
+        analysis::QpacOptions qpac_opts{};
+        qpac_opts.small_signal_freq_hz = f_small;
+        qpac_opts.input_source_id = "Vrf";
+        qpac_opts.in_k1 = 0;
+        qpac_opts.in_k2 = 0;
+        analysis::QpacResult qpac_res;
+        REQUIRE(analysis::run_qpac(plan, qpss_res, qpac_opts, qpac_res).ok());
+
+        std::complex<double> qpac_gain{0.0, 0.0};
+        for (const auto& sb : qpac_res.sidebands) {
+            if (sb.k1 == 1 && sb.k2 == -1) {
+                qpac_gain = sb.values[idx_out];
+                break;
+            }
+        }
+
+        analysis::QpxfOptions qpxf_opts{};
+        qpxf_opts.small_signal_freq_hz = f_small;
+        qpxf_opts.out_p = n_out;
+        qpxf_opts.out_n = core::NodeId{0};
+        qpxf_opts.out_k1 = 1;
+        qpxf_opts.out_k2 = -1;
+        analysis::QpxfResult qpxf_res;
+        REQUIRE(analysis::run_qpxf(plan, qpss_res, qpxf_opts, qpxf_res).ok());
+
+        bool found = false;
+        std::complex<double> qpxf_gain{0.0, 0.0};
+        for (const auto& tr : qpxf_res.transfers) {
+            if (tr.source_id == "Vrf" && tr.in_k1 == 0 && tr.in_k2 == 0) {
+                qpxf_gain = tr.transfer_gain;
+                found = true;
+                break;
+            }
+        }
+        REQUIRE(found);
+        REQUIRE(std::abs(qpxf_gain - qpac_gain) < 1.0e-8);
+    }
+
+    /* 6. Parser smoke check for .DISTO, .PSTB, .ENVELOPE, .QPXF */
+    {
+        const std::string deck =
+            "rf_parse_smoke\n"
+            "V1 in 0 1\n"
+            "Vprobe in out 0\n"
+            "R1 out 0 1k\n"
+            ".DISTO DEC 5 1k 100k 0.9\n"
+            ".PSTB DEC 5 100 100k PROBE=Vprobe SB=0\n"
+            ".ENVELOPE 1Meg 5u 100u H=2\n"
+            ".QPXF 50k v(out) OUTLATTICE=(1,-1)\n"
+            ".END\n";
+        parser::ParsedDeck parsed;
+        REQUIRE(parser::parse_spice_deck(deck, parsed).ok());
+        bool saw_disto = false, saw_pstb = false, saw_env = false, saw_qpxf = false;
+        for (const auto& a : parsed.analyses) {
+            if (const auto* d = std::get_if<parser::DistoCommand>(&a)) {
+                saw_disto = d->f2_over_f1.has_value() && d->frequencies_hz.size() >= 5u;
+            } else if (const auto* p = std::get_if<parser::PstbCommand>(&a)) {
+                saw_pstb = (p->probe_source_id == "Vprobe" && p->sideband_index == 0 && p->frequencies_hz.size() >= 5u);
+            } else if (const auto* e = std::get_if<parser::EnvelopeCommand>(&a)) {
+                saw_env = (approx(e->carrier_hz, 1.0e6, 1.0, 1.0e-9) && e->harmonics == 2u);
+            } else if (const auto* q = std::get_if<parser::QpxfCommand>(&a)) {
+                saw_qpxf = (approx(q->small_signal_freq_hz, 5.0e4, 1.0, 1.0e-9) && q->out_k1 == 1 && q->out_k2 == -1);
+            }
+        }
+        REQUIRE(saw_disto);
+        REQUIRE(saw_pstb);
+        REQUIRE(saw_env);
+        REQUIRE(saw_qpxf);
+    }
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

@@ -5,6 +5,7 @@
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
 #include "core/circuit.hpp"
+#include "core/model_pack.hpp"
 #include "devices/linear_devices.hpp"
 #include "linalg/solver.hpp"
 #include "parser/spice_parser.hpp"
@@ -1441,6 +1442,42 @@ spice_status_t spice_run_pz_json(
     } catch (const std::exception& ex) {
         engine->last_error = ex.what();
         return SPICE_STATUS_INTERNAL_ERROR;
+    } catch (...) {
+        return SPICE_STATUS_INTERNAL_ERROR;
+    }
+}
+
+spice_status_t spice_verify_model_pack_json(
+    const char* pack_dir_utf8,
+    const char* trusted_pubkey_hex_utf8,
+    char* out_json_utf8,
+    size_t out_json_capacity) {
+    if (pack_dir_utf8 == nullptr || trusted_pubkey_hex_utf8 == nullptr ||
+        out_json_utf8 == nullptr || out_json_capacity == 0u) {
+        return SPICE_STATUS_INVALID_ARGUMENT;
+    }
+    try {
+        std::vector<std::string> keys;
+        std::string cur;
+        for (const char* p = trusted_pubkey_hex_utf8;; ++p) {
+            const char ch = *p;
+            if (ch == '\0' || ch == ',' || ch == ';' || ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
+                if (!cur.empty()) {
+                    keys.push_back(cur);
+                    cur.clear();
+                }
+                if (ch == '\0') break;
+            } else {
+                cur.push_back(ch);
+            }
+        }
+        const auto res = spice::core::verify_model_pack(pack_dir_utf8, keys);
+        const std::string json = spice::core::model_pack_result_to_json(res);
+        const std::size_t n = std::min(json.size(), out_json_capacity - 1u);
+        std::memcpy(out_json_utf8, json.data(), n);
+        out_json_utf8[n] = '\0';
+        if (json.size() >= out_json_capacity) return SPICE_STATUS_RESOURCE_EXHAUSTED;
+        return res.valid ? SPICE_STATUS_OK : SPICE_STATUS_INVALID_ARGUMENT;
     } catch (...) {
         return SPICE_STATUS_INTERNAL_ERROR;
     }

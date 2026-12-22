@@ -388,6 +388,12 @@ SPICE_CAPI_EXPORT spice_status_t spice_run_pz_json(
     char* out_json_utf8,
     size_t out_json_capacity);
 
+SPICE_CAPI_EXPORT spice_status_t spice_verify_model_pack_json(
+    const char* pack_dir_utf8,
+    const char* trusted_pubkey_hex_utf8,
+    char* out_json_utf8,
+    size_t out_json_capacity);
+
 #ifdef __cplusplus
 }
 #endif
