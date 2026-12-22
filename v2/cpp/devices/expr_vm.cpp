@@ -731,6 +731,48 @@ private:
         if (lower == "if" || lower == "ternary_fcn") return parse_ternary_fn(CompiledExpr::Op::Select);
         if (lower == "limit" || lower == "clamp") return parse_ternary_fn(CompiledExpr::Op::Limit);
 
+        auto parse_variadic_fn = [&](CompiledExpr::Op op,
+                                     std::size_t min_args,
+                                     std::initializer_list<double> defaults) -> Diagnostic {
+            const std::size_t max_args = min_args + defaults.size();
+            std::size_t argc = 0u;
+            skip_ws();
+            if (peek() != ')') {
+                while (true) {
+                    if (argc >= max_args) {
+                        return Diagnostic::error(StatusCode::InvalidArgument, "too many arguments in function " + raw);
+                    }
+                    if (auto d = parse_ternary(depth + 1); !d.ok()) return d;
+                    ++argc;
+                    skip_ws();
+                    if (peek() == ',') {
+                        ++pos_;
+                        continue;
+                    }
+                    break;
+                }
+            }
+            if (peek() != ')') {
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing ')' in function " + raw);
+            }
+            ++pos_;
+            if (argc < min_args) {
+                return Diagnostic::error(StatusCode::InvalidArgument, "too few arguments in function " + raw);
+            }
+            std::size_t idx = 0u;
+            for (double def_val : defaults) {
+                if (min_args + idx >= argc) {
+                    if (auto d = emit({CompiledExpr::Op::PushConst, 0, def_val}); !d.ok()) return d;
+                }
+                ++idx;
+            }
+            return emit({op, 0, 0.0});
+        };
+        if (lower == "spice_pulse") return parse_variadic_fn(CompiledExpr::Op::SpicePulse, 6u, {0.0});
+        if (lower == "spice_sin") return parse_variadic_fn(CompiledExpr::Op::SpiceSin, 3u, {0.0, 0.0, 0.0});
+        if (lower == "spice_exp") return parse_variadic_fn(CompiledExpr::Op::SpiceExp, 2u, {0.0, 1.0, 1.0e30, 1.0});
+        if (lower == "spice_sffm") return parse_variadic_fn(CompiledExpr::Op::SpiceSffm, 5u, {});
+
         return Diagnostic::error(StatusCode::InvalidArgument, "unsupported function: " + raw);
     }
 
@@ -1632,6 +1674,125 @@ Diagnostic CompiledExpr::evaluate(
                     copy_slot(ix, hi);
                 }
                 sp -= 2u;
+                break;
+            }
+            case Op::SpicePulse: {
+                if (sp < 7u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t i0 = sp - 7u;
+                const double v1 = s.vals[i0];
+                const double v2 = s.vals[i0 + 1u];
+                const double td = s.vals[i0 + 2u];
+                const double tr = s.vals[i0 + 3u];
+                const double tf = s.vals[i0 + 4u];
+                const double pw = s.vals[i0 + 5u];
+                const double per = s.vals[i0 + 6u];
+                double w = 0.0;
+                if (time_s > td) {
+                    double t = time_s - td;
+                    if (per > 0.0) {
+                        t = std::fmod(t, per);
+                        if (t < 0.0) t += per;
+                    }
+                    if (tr > 0.0 && t < tr) {
+                        w = t / tr;
+                    } else if (t < tr + pw) {
+                        w = 1.0;
+                    } else if (tf > 0.0 && t < tr + pw + tf) {
+                        w = 1.0 - (t - (tr + pw)) / tf;
+                    }
+                }
+                s.vals[i0] = (1.0 - w) * v1 + w * v2;
+                if (s.d_tag[i0] != -2 || s.d_tag[i0 + 1u] != -2) {
+                    materialize(i0);
+                    materialize(i0 + 1u);
+                    double* d0 = deriv_ptr(i0);
+                    const double* d1 = deriv_ptr(i0 + 1u);
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        d0[k] = (1.0 - w) * d0[k] + w * d1[k];
+                    }
+                }
+                sp -= 6u;
+                break;
+            }
+            case Op::SpiceSin: {
+                if (sp < 6u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t i0 = sp - 6u;
+                const double v0 = s.vals[i0];
+                const double va = s.vals[i0 + 1u];
+                const double freq = s.vals[i0 + 2u];
+                const double td = s.vals[i0 + 3u];
+                const double theta = s.vals[i0 + 4u];
+                const double phi_rad = s.vals[i0 + 5u] * (std::numbers::pi / 180.0);
+                double k_sin = std::sin(phi_rad);
+                if (time_s >= td) {
+                    const double dt = time_s - td;
+                    k_sin = std::exp(-theta * dt) * std::sin(2.0 * std::numbers::pi * freq * dt + phi_rad);
+                }
+                s.vals[i0] = v0 + k_sin * va;
+                if (s.d_tag[i0] != -2 || s.d_tag[i0 + 1u] != -2) {
+                    materialize(i0);
+                    materialize(i0 + 1u);
+                    double* d0 = deriv_ptr(i0);
+                    const double* d1 = deriv_ptr(i0 + 1u);
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        d0[k] = d0[k] + k_sin * d1[k];
+                    }
+                }
+                sp -= 5u;
+                break;
+            }
+            case Op::SpiceExp: {
+                if (sp < 6u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t i0 = sp - 6u;
+                const double v1 = s.vals[i0];
+                const double v2 = s.vals[i0 + 1u];
+                const double td1 = s.vals[i0 + 2u];
+                const double tau1 = s.vals[i0 + 3u];
+                const double td2 = s.vals[i0 + 4u];
+                const double tau2 = s.vals[i0 + 5u];
+                double g = 0.0;
+                if (time_s > td1) {
+                    const double rise = (tau1 > 0.0) ? (1.0 - std::exp(-(time_s - td1) / tau1)) : 1.0;
+                    g = rise;
+                    if (time_s > td2) {
+                        const double fall = (tau2 > 0.0) ? (1.0 - std::exp(-(time_s - td2) / tau2)) : 1.0;
+                        g -= fall;
+                    }
+                }
+                s.vals[i0] = (1.0 - g) * v1 + g * v2;
+                if (s.d_tag[i0] != -2 || s.d_tag[i0 + 1u] != -2) {
+                    materialize(i0);
+                    materialize(i0 + 1u);
+                    double* d0 = deriv_ptr(i0);
+                    const double* d1 = deriv_ptr(i0 + 1u);
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        d0[k] = (1.0 - g) * d0[k] + g * d1[k];
+                    }
+                }
+                sp -= 5u;
+                break;
+            }
+            case Op::SpiceSffm: {
+                if (sp < 5u) return Diagnostic::error(StatusCode::InvalidArgument, "malformed expression bytecode stack");
+                const std::size_t i0 = sp - 5u;
+                const double v0 = s.vals[i0];
+                const double va = s.vals[i0 + 1u];
+                const double fc = s.vals[i0 + 2u];
+                const double mdi = s.vals[i0 + 3u];
+                const double fm = s.vals[i0 + 4u];
+                constexpr double kTwoPi = 2.0 * std::numbers::pi;
+                const double k_sffm = std::sin(kTwoPi * fc * time_s + mdi * std::sin(kTwoPi * fm * time_s));
+                s.vals[i0] = v0 + k_sffm * va;
+                if (s.d_tag[i0] != -2 || s.d_tag[i0 + 1u] != -2) {
+                    materialize(i0);
+                    materialize(i0 + 1u);
+                    double* d0 = deriv_ptr(i0);
+                    const double* d1 = deriv_ptr(i0 + 1u);
+                    for (std::size_t k = 0; k < n_refs; ++k) {
+                        d0[k] = d0[k] + k_sffm * d1[k];
+                    }
+                }
+                sp -= 4u;
                 break;
             }
             case Op::Table: {

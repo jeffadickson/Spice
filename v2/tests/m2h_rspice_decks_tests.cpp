@@ -3960,6 +3960,194 @@ TEST_CASE("Wave 8: XSPICE real models, shorted subckt R, i(M1), hyphenated nodes
     }
 }
 
+TEST_CASE("Wave 9: compact MOSFET levels, FBH/LPNP BJT, behavioral C+TC, spice_* expr waveforms, .DC LIST2, .DCVOLT, .PREPROCESS, .INCL") {
+    namespace fs = std::filesystem;
+    auto near = [](double a, double b, double tol) { return std::abs(a - b) <= tol; };
+    const fs::path tmp_dir = fs::temp_directory_path() / "spice_v2_wave9_tests";
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
+    fs::create_directories(tmp_dir / "SubDir");
+
+    /* 1. Compact MOSFET levels (70470, 108, 10240, 1031, 260, 301, 10 w/ vbs0pd, 1 w/ TEMPMODEL=QUADRATIC + ALPHANINT) + heatcapacity. */
+    {
+        const std::string deck_txt =
+            "Wave 9 compact MOSFETs and passive heatcapacity\n"
+            ".model p70470 pmos level=70470 vth0=-0.3 tox=2e-9 toxqm=2e-9 w0flk=1e-6 gidlmod=1 alphagb1=0.35 betagb1=1e-5\n"
+            ".model n108 nmos level=108 vth0=0.3 dlcigs=1e-9 dlcigd=1e-9 bg0sub=1.12 easub=4.05 eot=1e-9 epsrsub=11.9 nfinmin=1 nfinmax=10 ni0sub=1e16 phig=4.5 tbgasub=4.7e-4 tbgbsub=636 toxp=1.2e-9 lrdsw=0 lvsat=0 etabox=0\n"
+            ".model n10240 nmos level=10240 vth0=0.35 agidlo=1e-12 tboxo=25e-9 tsio=7e-9 toxeo=1.2e-9 toxpo=1.5e-9 swign=1 swscale=1 swshe=0\n"
+            ".model n1031 nmos level=1031 vth0=0.35 swjunasym=1 tr=27 dta=0 swgeo=1 qmc=1 lvaro=-1e-8\n"
+            ".model n260 nmos level=260 tnom=27 vto=0.5 kp=100u\n"
+            ".model n301 nmos level=301 sign=1 tg=-1 scale=1.0 xl=0 xw=0 cox=8.58e-3 gammag=18.4 vto=0.4 phif=0.45 kp=390u e0=438e6 e1=159e6 zc=1e-6 thc=0 ddits=0.1 avto=0 akp=0 agamma=0 aclm=0.85 wdl=0 ldw=0 leta0=1e6 leta=1.3 leta2=0 weta=1 ncs=0.5 etad=0.75 sigmad=1 lr=100e-9 qlr=580e-6 nlr=0.1 flr=2 qwr=500e-6 nwr=0.012\n"
+            ".model n10 nmos level=10 vth0=0.4 vbs0pd=0 vbs0fd=0.5 alphagb1=0.35 alphagb2=0.43 betagb1=1e-5 betagb2=1e-5 toxqm=2e-9 w0flk=0 gidlmod=0\n"
+            ".model p1 pmos level=1 tnom=15 tempmodel=quadratic uo=466.5 vto=-1.45 tox=1.1e-7 kp=2.3e-5 alphanint=1.3e-11 alphanoxt=0\n"
+            ".model cu r(level=1 r=100 heatcapacity=3.4e6)\n"
+            "Vdd vdd 0 1.2\n"
+            "Vg g 0 0.9\n"
+            "M1 d1 g vdd vdd p70470 w=1u l=65n\nR1 d1 0 10k\n"
+            "M2 d2 g 0 0 n108 l=30n tfin=15n nfin=2\nR2 vdd d2 10k\n"
+            "M3 d3 g 0 0 n10240 w=1u l=0.1u asource=5e-12 adrain=5e-12 psource=10u pdrain=10u factuo=1.0\nR3 vdd d3 10k\n"
+            "M4 d4 g 0 0 n1031 w=1u l=0.1u\nR4 vdd d4 10k\n"
+            "M5 d5 g 0 0 n260 w=1u l=1u\nR5 vdd d5 10k\n"
+            "M6 d6 g 0 0 n301 w=0.5u l=0.15u\nR6 vdd d6 10k\n"
+            "M7 d7 g 0 0 n10 w=2u l=0.2u\nR7 vdd d7 10k\n"
+            "M8 d8 0 vdd vdd p1 w=10u l=1u\nR8 d8 0 10k\n"
+            "Rcu vdd ncu cu\nRcu2 ncu 0 100\n"
+            ".preprocess replaceground true\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        for (const char* sig : {"v(d1)", "v(d2)", "v(d3)", "v(d4)", "v(d5)", "v(d6)", "v(d7)", "v(d8)", "v(ncu)"}) {
+            REQUIRE(std::isfinite(op.values[find_sig(plan, sig)]));
+        }
+        REQUIRE(near(op.values[find_sig(plan, "v(ncu)")], 0.6, 1.0e-6));
+    }
+
+    /* 2. BJT LPNP, FBH HBT LEVEL=23, and VBIC ismin/ispmin/rbpmin. */
+    {
+        const std::string deck_txt =
+            "Wave 9 BJT models\n"
+            ".model p_lat lpnp (is=100f bf=60)\n"
+            ".model q_fbh npn level=23 jse=1e-18 jsc=1e-18 bf=80 br=5 vaf=50 rci0=1.0 cmin=1e-18\n"
+            ".model q_vbic npn level=11 is=1e-16 ismin=1e-34 ispmin=1e-34 rbpmin=0 bf=100\n"
+            "Vcc vcc 0 3.0\n"
+            "Ib1 b1 0 10u\nQ1 c1 b1 vcc p_lat\nRc1 c1 0 1k\n"
+            "Ib2 0 b2 10u\nQ2 c2 b2 0 q_fbh\nRc2 vcc c2 1k\n"
+            "Ib3 0 b3 10u\nQ3 c3 b3 0 q_vbic\nRc3 vcc c3 1k\n"
+            ".op\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::OpResult op;
+        REQUIRE(analysis::run_op(plan, {}, op).ok());
+        REQUIRE(op.values[find_sig(plan, "v(c1)")] > 0.1);
+        REQUIRE(op.values[find_sig(plan, "v(c2)")] < 2.9);
+        REQUIRE(op.values[find_sig(plan, "v(c3)")] < 2.9);
+    }
+
+    /* 3. Behavioral capacitor C={...} with trailing TC1= temp= and true/false literals. */
+    {
+        const std::string deck_txt =
+            "Wave 9 behavioral cap TC1 temp\n"
+            ".param dtemp=10 flag=true\n"
+            "V1 1 0 PULSE(0 1 0 1u 1u 100m)\n"
+            "R1 1 2 1k\n"
+            "C1 2 0 C={1u * (flag + 0*V(1))} TC1=0.1 temp={27+dtemp}\n"
+            ".tran 50u 2m\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 50.0e-6;
+        to.stop_s = 2.0e-3;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        /* Effective C = 1u * (1 + 0.1 * 10) = 2uF -> tau = 2ms -> at t = 2ms, v(2) ~= 1 - e^-1 = 0.6321. */
+        const double v_end = tr.samples.back().values[find_sig(plan, "v(2)")];
+        REQUIRE(near(v_end, 1.0 - std::exp(-1.0), 0.03));
+    }
+
+    /* 4. expr_vm spice_pulse, spice_sin, spice_exp, spice_sffm + FD Jacobian wrt amplitude expressions. */
+    {
+        const std::string deck_txt =
+            "Wave 9 spice_* expr waveforms\n"
+            "Va a 0 0.2\n"
+            "Vb b 0 1.2\n"
+            "Bp p 0 V={spice_pulse(v(a), v(b), 1n, 1n, 1n, 4n)}\n"
+            "Bs s 0 V={spice_sin(v(a), v(b), 100Meg, 0, 0, 0)}\n"
+            "Be e 0 V={spice_exp(v(a), v(b), 1n, 2n, 5n, 2n)}\n"
+            "Bf f 0 V={spice_sffm(v(a), v(b), 100Meg, 0.5, 50Meg)}\n"
+            "Rp p 0 1k\nRs s 0 1k\nRe e 0 1k\nRf f 0 1k\n"
+            ".tran 0.25n 10n\n"
+            ".end\n";
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(deck_txt, deck).ok());
+        devices::CompiledPlan plan;
+        REQUIRE(devices::compile_circuit(deck.circuit, plan).ok());
+        analysis::TransientOptions to{};
+        to.step_s = 0.25e-9;
+        to.stop_s = 10.0e-9;
+        analysis::TransientResult tr;
+        REQUIRE(analysis::run_transient(plan, to, tr).ok());
+        const std::size_t ip = find_sig(plan, "v(p)");
+        const std::size_t is = find_sig(plan, "v(s)");
+        const std::size_t ie = find_sig(plan, "v(e)");
+        const std::size_t ifm = find_sig(plan, "v(f)");
+        bool found_25 = false;
+        for (const auto& smp : tr.samples) {
+            if (std::abs(smp.time_s - 2.5e-9) < 0.05e-9) {
+                found_25 = true;
+                REQUIRE(near(smp.values[ip], 1.2, 1.0e-3));
+                REQUIRE(near(smp.values[is], 1.4, 1.0e-2));
+                const double e_exp = 0.2 + 1.0 * (1.0 - std::exp(-(2.5 - 1.0) / 2.0));
+                REQUIRE(near(smp.values[ie], e_exp, 0.05));
+                const double f_exp = 0.2 + 1.2 * std::sin(2.0 * std::numbers::pi * 0.25 + 0.5 * std::sin(2.0 * std::numbers::pi * 0.125));
+                REQUIRE(near(smp.values[ifm], f_exp, 0.08));
+                verify_plan_jacobian_fd(plan, smp.values, smp.time_s, 1.0e-6);
+            }
+        }
+        REQUIRE(found_25);
+    }
+
+    /* 5. .INCL with backslash + case-insensitive filename fallback, .DCVOLT (kv & positional), and 2D .DC LIST2 via CLI. */
+    {
+        const fs::path inc_file = tmp_dir / "SubDir" / "MyModel.inc";
+        {
+            std::ofstream ofs(inc_file);
+            ofs << "Rinc out 0 2k\n";
+        }
+        const fs::path cir_file = tmp_dir / "dc_list2.cir";
+        const fs::path json_file = tmp_dir / "dc_list2.json";
+        {
+            std::ofstream ofs(cir_file);
+            ofs << "Wave 9 INCL backslash, DCVOLT, DC LIST2\n"
+                   ".INCL \"subdir\\mymodel.INC\"\n"
+                   ".dcvolt v(c1)=1.5 2 0.5\n"
+                   "V1 in 0 1\n"
+                   "V2 scale 0 1\n"
+                   "R1 in out 2k\n"
+                   "C1 c1 0 1p\n"
+                   "Rc1 c1 0 100k\n"
+                   "C2 2 0 1p\n"
+                   "Rc2 2 0 100k\n"
+                   "B2 out2 0 V={v(out) * v(scale)}\n"
+                   ".dc V1 0 1 0.5 V2 LIST 0.5 2.0\n"
+                   ".end\n";
+        }
+        parser::ParseOptions popts{};
+        popts.base_dir = tmp_dir.string();
+        std::ifstream cifs(cir_file);
+        std::ostringstream coss;
+        coss << cifs.rdbuf();
+        parser::ParsedDeck deck;
+        REQUIRE(parser::parse_spice_deck(coss.str(), deck, popts).ok());
+        REQUIRE(deck.options.initial_conditions.size() == 2u);
+        const auto* dc = std::get_if<parser::DcCommand>(&deck.analyses[0]);
+        REQUIRE(dc != nullptr);
+        REQUIRE(dc->sweep_values2.size() == 2u);
+        REQUIRE(near(dc->sweep_values2[0], 0.5, 1.0e-12));
+        REQUIRE(near(dc->sweep_values2[1], 2.0, 1.0e-12));
+        REQUIRE(run_shell_cmd("\"" + std::string(SPICE_V2_CLI_PATH) + "\" run \"" + cir_file.string() +
+                              "\" --json \"" + json_file.string() + "\"") == 0);
+        std::ifstream jifs(json_file);
+        std::ostringstream joss;
+        joss << jifs.rdbuf();
+        const std::string j = joss.str();
+        REQUIRE(j.find("\"points\": 6") != std::string::npos);
+        REQUIRE(j.find("v(out2)") != std::string::npos);
+    }
+
+    fs::remove_all(tmp_dir, ec);
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

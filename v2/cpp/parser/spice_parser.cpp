@@ -620,6 +620,14 @@ private:
                     out = 1.0e-12;
                     return true;
                 }
+                if (ident == "true") {
+                    out = 1.0;
+                    return true;
+                }
+                if (ident == "false") {
+                    out = 0.0;
+                    return true;
+                }
                 err = "unresolved parameter '" + ident + "'";
                 return false;
             }
@@ -2460,8 +2468,9 @@ Diagnostic parse_model_directive(
         const bool is_mapped_compact =
             (prescan_level == 44 || prescan_level == 70 || prescan_level == 77 ||
              prescan_level == 102 || prescan_level == 103 || prescan_level == 107 ||
-             prescan_level == 110 || prescan_level == 111 || prescan_level == 301 ||
-             prescan_level == 70450);
+             prescan_level == 108 || prescan_level == 110 || prescan_level == 111 ||
+             prescan_level == 260 || prescan_level == 301 || prescan_level == 1031 ||
+             prescan_level == 10240 || prescan_level == 70450 || prescan_level == 70470);
         if (prescan_level == 14 || is_mapped_compact) prescan_level = 54;
         if (prescan_level == 18) {
             /* Xyce LEVEL=18 Power VDMOS: route to native VdmosSpec with Xyce parameter aliases. */
@@ -2547,6 +2556,10 @@ Diagnostic parse_model_directive(
                 /* Accept BSIM3/BSIM4 dotted version tags like version=3.3.0 or version=4.8.2. */
                 continue;
             }
+            if (k == "tempmodel") {
+                /* Accept MOSFET TEMPMODEL string tags such as QUADRATIC, LINEAR, or DEFAULT. */
+                continue;
+            }
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "level") {
@@ -2556,7 +2569,8 @@ Diagnostic parse_model_directive(
                     lvl = 49;
                 }
                 if (lvl == 14 || lvl == 44 || lvl == 70 || lvl == 77 || lvl == 102 || lvl == 103 ||
-                    lvl == 107 || lvl == 110 || lvl == 111 || lvl == 301 || lvl == 70450) {
+                    lvl == 107 || lvl == 108 || lvl == 110 || lvl == 111 || lvl == 260 || lvl == 301 ||
+                    lvl == 1031 || lvl == 10240 || lvl == 70450 || lvl == 70470) {
                     lvl = 54;
                 }
                 if (lvl != 1 && lvl != 2 && lvl != 3 && lvl != 6 && lvl != 49 && lvl != 54) {
@@ -2565,7 +2579,7 @@ Diagnostic parse_model_directive(
                         StatusCode::Unsupported,
                         "unsupported MOSFET LEVEL=" + std::to_string(lvl) +
                             " in .MODEL '" + model_name +
-                            "' (supported native levels: 1, 2, 3, 6, 4/5/8/9/10/49/55-57 BSIM/BSIM3SOI, 14/54 BSIM4, 18 VDMOS, mapped 44/70/77/102/103/107/110/111/301/70450; or use .OSDI)");
+                            "' (supported native levels: 1, 2, 3, 6, 4/5/8/9/10/49/55-57 BSIM/BSIM3SOI, 14/54 BSIM4, 18 VDMOS, mapped 44/70/77/102/103/107/108/110/111/260/301/1031/10240/70450/70470; or use .OSDI)");
                 }
                 def.mosfet_template.level = lvl;
             } else if (k == "vto" || k == "vt0" || k == "vth0") {
@@ -2724,7 +2738,7 @@ Diagnostic parse_model_directive(
                     "rg", "rb", "rds", "cbd", "cbs", "cgbo", "cgdo", "cgso", "jsw", "n",
                     "tt", "bv", "ibv", "l", "w", "ad", "as", "pd", "ps", "nrd", "nrs",
                     "xl", "xw", "del", "delvto", "mulu0", "tlev", "tlevc", "eg", "xti",
-                    "bex", "tcv", "fex", "nlev", "gdsnoi", "vfb", "m", "scale"
+                    "bex", "tcv", "fex", "nlev", "gdsnoi", "vfb", "m", "scale", "alphanint", "alphanoxt"
                 };
                 return kL123Params.find(k) != kL123Params.end();
             }()) {
@@ -2806,7 +2820,9 @@ Diagnostic parse_model_directive(
                     "csdmin", "vsdfb", "vsdth", "delvt", "ckappa", "noif",
                     "llc", "lwc", "lwlc", "wlc", "wwc", "wwlc",
                     "lmin", "lmax", "wmin", "wmax",
-                    "nofffd", "vofffd", "moinfd"
+                    "nofffd", "vofffd", "moinfd",
+                    "vbs0pd", "vbs0fd", "alphagb1", "alphagb2", "betagb1", "betagb2",
+                    "toxqm", "w0flk", "gidlmod"
                 };
                 if (kBsimParams.find(k) != kBsimParams.end()) return true;
                 if (k.size() > 2u && (k[0] == 'l' || k[0] == 'w' || k[0] == 'p')) {
@@ -2816,7 +2832,7 @@ Diagnostic parse_model_directive(
             }()) {
                 /* Accepted canonical BSIM1/2/3v3/3SOI/4.5 foundry parameter. */
             } else if (is_mapped_compact && [&]() -> bool {
-                /* Mapped compact MOSFET models (BSIM6/PSP102/PSP103/BSIMCMG/EKV3/B4SOI).
+                /* Mapped compact MOSFET models (BSIM6/PSP102/PSP103/PSP1031/BSIMCMG/EKV26/EKV3/B4SOI/L_UTSOI).
                  * Approximation maps into built-in BSIM4; use .OSDI for exact foundry model evaluation. */
                 static const std::unordered_set<std::string_view> kMappedCompactParams = {
                     /* Common / BSIM6 (77) */
@@ -2842,14 +2858,16 @@ Diagnostic parse_model_directive(
                     "vfbcvl", "vfbcvlexp", "vfbcvw", "vfbcvwexp", "vfbcvwl", "vfbcvwlexp",
                     "vsatcv", "vsatcvl", "vsatcvlexp", "vsatcvw", "vsatcvwexp",
                     "vsatl", "vsatlexp", "vsatw", "vsatwexp", "wdvtp0", "wdvtp1", "wpsat", "wptwg", "wwide",
-                    /* BSIMCMG (107/110/111) */
+                    /* BSIMCMG (107/108/110/111) */
                     "bulkmod", "cfd", "cfs", "cgbl", "cgeomod", "coremod", "deltavsat", "deltaw", "deltawcv",
                     "dlbin", "eotacc", "eotbox", "epsrsp", "fpitch", "hfin", "iimod", "k1rsce", "ksativ",
                     "lcdscd", "lcdscdr", "mexp", "nbody", "rshd", "rshs", "sdterm", "tfin", "tgidl", "tmexp",
                     "toxg", "up", "utl", "vasat", "vasatcv", "vsat1",
-                    /* B4SOI (70/70450) */
+                    "bg0sub", "dlcigs", "easub", "eot", "epsrsub", "nfinmax", "nfinmin", "ni0sub", "phig",
+                    "tbgasub", "tbgbsub", "toxp", "lrdsw", "lvsat", "l", "w", "ld", "wd", "etabox",
+                    /* B4SOI (70/70450/70470) */
                     "alphagb1", "alphagb2", "betagb1", "betagb2", "cigsd", "gidlmod", "toxqm", "w0flk",
-                    /* PSP102/PSP103 (102/103) */
+                    /* PSP102/PSP103 (102/103/1031) */
                     "a1l", "a1o", "a1w", "a2o", "a3l", "a3o", "a3w", "a4l", "a4o", "a4w",
                     "agidldw", "agidlw", "alp1l1", "alp1l2", "alp1lexp", "alp1w",
                     "alp2l1", "alp2l2", "alp2lexp", "alp2w", "alpl", "alplexp", "alpw",
@@ -2891,8 +2909,28 @@ Diagnostic parse_model_directive(
                     "wbet", "wot", "wseg", "wsegp", "wvarl", "wvaro", "wvarw",
                     "xcorl", "xcorlw", "xcoro", "xcorw",
                     "xjungat", "xjungatd", "xjunsti", "xjunstid",
-                    /* EKV (44/301) common keys */
-                    "cox", "xk", "if0", "ispec", "q0", "theta", "ucrit", "lambda", "vp", "gamma", "phi", "vto"
+                    /* EKV (44/260/301) common keys */
+                    "cox", "xk", "if0", "ispec", "q0", "theta", "ucrit", "lambda", "vp", "gamma", "phi", "vto",
+                    "sign", "tg", "scale", "gammag", "aqma", "aqmi", "phif", "e0", "e1", "zc", "thc", "ddits",
+                    "avto", "akp", "agamma", "aclm", "wdl", "ldw", "leta0", "leta", "leta2", "weta", "ncs",
+                    "etad", "sigmad", "lr", "qlr", "nlr", "flr", "qwr", "nwr", "bex", "cjf", "eb", "gammaov",
+                    "href", "kg", "kjf", "lovig", "rlx", "tcv", "tcvl", "tcvw", "tcvwl", "te0ex", "te1ex",
+                    "teta", "tlambda", "ucex", "vfbov", "xb", "kp",
+                    /* L_UTSOI (10240) common keys */
+                    "agidlo", "alp1lexp2", "alpbo", "alpl1", "alpl2", "alplexp2", "axl2", "axlexp2",
+                    "betnbo", "cfdlbo", "cfdll", "cfdlw", "cfdo", "cfrdo", "cfro", "cgbovo", "cicfo",
+                    "cico", "covdlbo", "covdlo", "covdlw", "csbio", "csdbpo", "csdo", "csfio", "csthrbo",
+                    "csthro", "ctho", "dgidldl", "dgidll", "dgidlo", "dvfbovo", "efo", "fifw", "fnovinvdw",
+                    "fnovinvw", "fntexcl", "fntexclexp", "ftho", "gc2cho", "gc2ovacco", "gc2ovinvo",
+                    "gc3cho", "gc3ovacco", "gc3ovinvo", "gcdovl", "gcovinvfno", "gcvdovo", "igovaccdw",
+                    "igovaccw", "igovinvdw", "igovinvw", "lkuo", "lkvtho", "lambtho", "lodetao", "ncho",
+                    "nfaw", "nfebo", "nfeo", "niginvo", "nsdaco", "nsddco", "pkuo", "pkvtho", "pncew",
+                    "pscebo", "pscedlbo", "pscel", "pscelexp", "pscew", "rsigo", "rthl", "rthlw", "rtho",
+                    "rthw", "stcfl", "stcsl", "stcslw", "stcsw", "stetao", "stigfno", "stralpha", "strdcfl",
+                    "strdvfbo", "strlambda", "strruo", "strrvsat", "strtho", "strtruo", "strwdvfbo",
+                    "stthecso", "swign", "swscale", "swshe", "swstress", "swsubdep", "tboxo", "thecso",
+                    "thersgo", "tmax", "toxeo", "toxpo", "tsio", "vfbbo", "vfbl2", "vfblbo", "vfblexp",
+                    "vfblexp2", "vpgo", "wkuo", "wkvtho", "xcorbo", "xcorlexp", "xgeo"
                 };
                 if (kMappedCompactParams.find(k) != kMappedCompactParams.end()) return true;
                 if (k.size() > 2u && (k[0] == 'l' || k[0] == 'w' || k[0] == 'p')) {
@@ -2918,10 +2956,10 @@ Diagnostic parse_model_directive(
         return Diagnostic::success();
     }
 
-    if (type_low == "npn" || type_low == "pnp") {
+    if (type_low == "npn" || type_low == "pnp" || type_low == "lpnp") {
         ModelDef def{};
         def.kind = ModelDef::Kind::Bjt;
-        def.bjt_template.is_pnp = (type_low == "pnp");
+        def.bjt_template.is_pnp = (type_low == "pnp" || type_low == "lpnp");
         int prescan_level = 1;
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
@@ -2934,6 +2972,7 @@ Diagnostic parse_model_directive(
         }
         const bool is_vbic = (prescan_level == 4 || prescan_level == 9 || prescan_level == 11 ||
                               prescan_level == 12 || prescan_level == 13);
+        const bool is_fbh_hbt = (prescan_level == 23);
         const bool is_hicum_mextram = (prescan_level == 230 || prescan_level == 231 ||
                                        prescan_level == 232 || prescan_level == 234 ||
                                        prescan_level == 504);
@@ -3051,10 +3090,10 @@ Diagnostic parse_model_directive(
             else if (k == "level") {
                 const int lvl = static_cast<int>(std::llround(v));
                 if (lvl != 1 && lvl != 2 && lvl != 4 && lvl != 9 && lvl != 11 && lvl != 12 && lvl != 13 &&
-                    lvl != 230 && lvl != 231 && lvl != 232 && lvl != 234 && lvl != 504) {
+                    lvl != 23 && lvl != 230 && lvl != 231 && lvl != 232 && lvl != 234 && lvl != 504) {
                     return line_err(
                         line_no, StatusCode::InvalidArgument,
-                        "unsupported BJT .MODEL level (supported built-in: LEVEL=1/2 Gummel-Poon, 4/9/11/12/13 VBIC mapping, 230/231/232/234/504 HICUM/MEXTRAM mapping; use OSDI for others)");
+                        "unsupported BJT .MODEL level (supported built-in: LEVEL=1/2 Gummel-Poon, 4/9/11/12/13 VBIC mapping, 23 FBH HBT mapping, 230/231/232/234/504 HICUM/MEXTRAM mapping; use OSDI for others)");
                 }
             }
             else if (k == "iss" || k == "ns" || k == "nkf" || k == "nk" || k == "csub" ||
@@ -3092,8 +3131,21 @@ Diagnostic parse_model_directive(
                 /* Accepted canonical SPICE3f5/ngspice Gummel-Poon and VBIC auxiliary/temp/SOA parameter. */
             } else if (is_vbic && (k == "gmin" || k == "sw_noise" || k == "sw_et" || k == "cmin" ||
                                    k == "imax" || k == "minr" || k == "scale" || k == "version" ||
-                                   k == "type" || k == "selft")) {
+                                   k == "type" || k == "selft" || k == "ismin" || k == "ispmin" ||
+                                   k == "rbpmin")) {
                 /* Accepted VBIC 1.3 (LEVEL=11/12/13) control/convergence parameters. */
+            } else if (is_fbh_hbt && [&]() -> bool {
+                static const std::unordered_set<std::string_view> kFbhHbtParams = {
+                    "ab", "afb", "afe", "ahc", "bvceo", "bvebo", "cmin", "cpb", "cpc", "cq", "cth",
+                    "fb", "ffeb", "ffee", "j0", "jk", "jsc", "jse", "jsee", "jsf", "jsr",
+                    "kb", "kbeta", "kc", "kfb", "kfe", "kjc", "lb", "lc", "le", "mc", "mjc", "mje",
+                    "nc", "ne", "nee", "rb2", "rbbxx", "rbxx", "rci0", "rcxx", "rjk", "rth",
+                    "tft", "thcs", "trx", "vces", "vg", "vgb", "vgbb", "vgc", "vgr", "vjc", "vje",
+                    "xcjc", "xj0", "n", "l", "w", "gmin"
+                };
+                return kFbhHbtParams.find(k) != kFbhHbtParams.end();
+            }()) {
+                /* Accepted FBH HBT (LEVEL=23) mapped-approximation parameters (use OSDI for exact model). */
             } else if (is_hicum_mextram && [&]() -> bool {
                 static const std::unordered_set<std::string_view> kHicumMextramParams = {
                     /* HICUM L0/L2 (LEVEL=230/231/232/234) */
@@ -3669,7 +3721,7 @@ Diagnostic parse_model_directive(
                      k == "di" || k == "thick" || k == "cap" || k == "rend" || k == "vc1" || k == "vc2" ||
                      k == "level" || k == "r" || k == "c" || k == "l" || k == "scale" || k == "m" ||
                      k == "noise" || k == "noisy" || k == "ef" || k == "wf" || k == "lf" || k == "tce" ||
-                     k == "temp" || k == "dtemp" || k == "resistivity" ||
+                     k == "temp" || k == "dtemp" || k == "resistivity" || k == "heatcapacity" ||
                      k == "bv_max" || k == "v_max" || k == "i_max" || k == "p_max" || k == "rth0" || k == "cth0" ||
                      k == "c0" || k == "c1" || k == "c2" || k == "l0" || k == "l1" || k == "l2") {
                 /* Accept standard SPICE3f5/ngspice/foundry passive .MODEL attributes. */
@@ -4762,18 +4814,107 @@ Diagnostic elaborate_element_line(
                 while (eq_p < tail_c_low.size() && std::isspace(static_cast<unsigned char>(tail_c_low[eq_p]))) ++eq_p;
                 if (eq_p < tail_c_low.size() && tail_c_low[eq_p] == '=') {
                     const bool is_q = (tail_c_low[0] == 'q');
-                    std::string expr = strip_braces(trim(tail_c_trim.substr(eq_p + 1u)));
-                    while (expr.size() >= 2u && expr.front() == '\'' && expr.back() == '\'') {
+                    const std::string rhs_all = trim(tail_c_trim.substr(eq_p + 1u));
+                    std::string expr_raw;
+                    std::string rest_tail;
+                    bool delimited = false;
+                    if (!rhs_all.empty() && rhs_all[0] == '{') {
+                        int depth = 0;
+                        std::size_t close_p = std::string::npos;
+                        for (std::size_t ci = 0u; ci < rhs_all.size(); ++ci) {
+                            if (rhs_all[ci] == '{') ++depth;
+                            else if (rhs_all[ci] == '}') {
+                                --depth;
+                                if (depth == 0) {
+                                    close_p = ci;
+                                    break;
+                                }
+                            }
+                        }
+                        if (close_p != std::string::npos) {
+                            expr_raw = rhs_all.substr(0u, close_p + 1u);
+                            rest_tail = trim(rhs_all.substr(close_p + 1u));
+                            delimited = true;
+                        }
+                    } else if (!rhs_all.empty() && (rhs_all[0] == '\'' || rhs_all[0] == '"')) {
+                        const char qch = rhs_all[0];
+                        const std::size_t close_p = rhs_all.find(qch, 1u);
+                        if (close_p != std::string::npos) {
+                            expr_raw = rhs_all.substr(0u, close_p + 1u);
+                            rest_tail = trim(rhs_all.substr(close_p + 1u));
+                            delimited = true;
+                        }
+                    } else {
+                        const std::size_t ws_p = rhs_all.find_first_of(" \t");
+                        if (ws_p != std::string::npos) {
+                            expr_raw = rhs_all.substr(0u, ws_p);
+                            rest_tail = trim(rhs_all.substr(ws_p + 1u));
+                        } else {
+                            expr_raw = rhs_all;
+                        }
+                    }
+                    if (!delimited && !rest_tail.empty()) {
+                        const auto chk_toks = tokenize_spice_line(rest_tail);
+                        bool all_kv = !chk_toks.empty();
+                        for (const auto& t : chk_toks) {
+                            if (t.find('=') == std::string::npos) {
+                                all_kv = false;
+                                break;
+                            }
+                        }
+                        if (!all_kv) {
+                            expr_raw = rhs_all;
+                            rest_tail.clear();
+                        }
+                    }
+                    if (expr_raw.empty()) expr_raw = rhs_all;
+
+                    double tc1 = 0.0;
+                    double tc2 = 0.0;
+                    double m_mult = 1.0;
+                    double inst_temp_c = state.options.temperature_c;
+                    double inst_tnom_c = state.options.tnom_c;
+                    double dtemp_c = 0.0;
+                    if (!rest_tail.empty()) {
+                        const auto mod_toks = tokenize_spice_line(rest_tail);
+                        for (const auto& mt : mod_toks) {
+                            const std::size_t meq = mt.find('=');
+                            if (meq == std::string::npos) continue;
+                            const std::string mk = to_lower(mt.substr(0, meq));
+                            double mv = 0.0;
+                            if (auto d = eval_value(line.line_no, mt.substr(meq + 1u), params, mv); !d.ok()) return d;
+                            if (mk == "tc1" || mk == "tc") tc1 = mv;
+                            else if (mk == "tc2") tc2 = mv;
+                            else if (mk == "temp") inst_temp_c = mv;
+                            else if (mk == "dtemp") dtemp_c = mv;
+                            else if (mk == "tnom") inst_tnom_c = mv;
+                            else if (mk == "m") m_mult *= mv;
+                            else if (mk == "ic") {
+                                /* Accepted initial condition modifier on behavioral capacitor. */
+                            }
+                        }
+                    }
+                    const double dt = (inst_temp_c + dtemp_c) - inst_tnom_c;
+                    const double scale = m_mult * (1.0 + tc1 * dt + tc2 * dt * dt);
+
+                    std::string expr = strip_braces(trim(expr_raw));
+                    while (expr.size() >= 2u && ((expr.front() == '\'' && expr.back() == '\'') ||
+                                                  (expr.front() == '"' && expr.back() == '"'))) {
                         expr = trim(expr.substr(1u, expr.size() - 2u));
                     }
                     if (!is_q) {
                         double const_c = 0.0;
                         if (eval_value(line.line_no, expr, params, const_c).ok()) {
-                            state.circuit.elements.push_back(core::CapacitorSpec{elem_id, np, nn, const_c, std::nullopt});
+                            state.circuit.elements.push_back(core::CapacitorSpec{elem_id, np, nn, const_c * scale, std::nullopt});
                             return Diagnostic::success();
                         }
                     }
                     expr = state.rewrite_behavioral_expr(expr, scope_prefix, port_map, &params);
+                    if (std::abs(scale - 1.0) > 1.0e-15 && std::isfinite(scale)) {
+                        std::ostringstream soss;
+                        soss << std::setprecision(15) << "(" << expr << ")*(" << scale << ")";
+                        expr = soss.str();
+                    }
                     core::BehavioralSourceSpec bspec{};
                     bspec.id = elem_id;
                     bspec.p = np;
@@ -6031,8 +6172,8 @@ Diagnostic elaborate_element_line(
                 if (k == "w") spec.w_m = v * state.options.scale;
                 else if (k == "l") spec.l_m = v * state.options.scale;
                 else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
-                else if (k == "ad") inst_ad = std::max(0.0, v * state.options.scale * state.options.scale);
-                else if (k == "as") inst_as = std::max(0.0, v * state.options.scale * state.options.scale);
+                else if (k == "ad" || k == "adrain") inst_ad = std::max(0.0, v * state.options.scale * state.options.scale);
+                else if (k == "as" || k == "asource") inst_as = std::max(0.0, v * state.options.scale * state.options.scale);
                 else if (k == "tfin") inst_tfin = std::max(0.0, v);
                 else if (k == "hfin") inst_hfin = std::max(0.0, v);
                 else if (k == "nfin") inst_nfin = std::max(0.0, v);
@@ -6041,8 +6182,9 @@ Diagnostic elaborate_element_line(
                      * keep W total for BSIM4/BSIM3 (LEVEL 49/54) and multiply m_mult on LEVEL 1. */
                     if (spec.level == 1 && v > 0.0) spec.m_mult *= v;
                 } else if (k == "delvto") delvto = v;
-                else if (k == "mulu0" && v > 0.0) mulu0 = v;
-                else if (k == "pd" || k == "ps" || k == "nrd" || k == "nrs" ||
+                else if ((k == "mulu0" || k == "factuo") && v > 0.0) mulu0 = v;
+                else if (k == "pd" || k == "ps" || k == "pdrain" || k == "psource" ||
+                         k == "nrd" || k == "nrs" ||
                          k == "sa" || k == "sb" || k == "sd" || k == "sc" ||
                          k == "sca" || k == "scb" || k == "scc" ||
                          k == "ngcon" || k == "temp" || k == "dtemp" || k == "geomod" || k == "rgeomod" ||
@@ -6051,7 +6193,7 @@ Diagnostic elaborate_element_line(
                          k == "debug" || k == "nrb" || k == "rbody" || k == "bjtoff" || k == "rth0" ||
                          k == "cth0" || k == "nbc" || k == "nseg" || k == "pdbcp" || k == "psbcp" ||
                          k == "agbcp" || k == "aebcp" || k == "vbsusr" || k == "tnodeout" || k == "soimod" ||
-                         k == "frbody" || k == "delvto" || k == "mulu0" || k == "sw_et") {
+                         k == "frbody" || k == "delvto" || k == "mulu0" || k == "factuo" || k == "sw_et") {
                     /* Accept standard foundry BSIM3/BSIM4/BSIM3SOI/FinFET layout & STI/well-proximity instance attributes. */
                 } else {
                     return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported MOSFET instance parameter '" + k + "'");
@@ -8097,7 +8239,10 @@ Diagnostic load_include_file(
     ElaboratorState& state,
     SplicedPass1Collector& collector) {
     namespace fs = std::filesystem;
-    fs::path p = unquote(raw_path);
+    std::string clean_raw = unquote(raw_path);
+    std::replace(clean_raw.begin(), clean_raw.end(), '\\', '/');
+    fs::path rel_p = clean_raw;
+    fs::path p = rel_p;
     if (p.is_relative() && !state.parse_opts.base_dir.empty()) {
         p = fs::path(state.parse_opts.base_dir) / p;
     }
@@ -8111,6 +8256,53 @@ Diagnostic load_include_file(
         return line_err(line_no, StatusCode::InvalidArgument, "cyclic .INCLUDE/.LIB of '" + norm + "'");
     }
     std::ifstream ifs(p);
+    if (!ifs) {
+        /* Fallback: segment-by-segment case-insensitive path lookup (Windows-authored netlists on Linux). */
+        std::error_code ec;
+        fs::path cur;
+        fs::path rem;
+        if (rel_p.is_relative() && !state.parse_opts.base_dir.empty() && fs::is_directory(state.parse_opts.base_dir, ec)) {
+            cur = fs::path(state.parse_opts.base_dir);
+            rem = rel_p.lexically_normal();
+        } else if (p.has_parent_path() && fs::is_directory(p.parent_path(), ec)) {
+            cur = p.parent_path();
+            rem = p.filename();
+        }
+        if (!cur.empty() && !rem.empty()) {
+            bool matched = true;
+            for (const auto& part : rem) {
+                const std::string ps = part.string();
+                if (ps.empty() || ps == ".") continue;
+                if (ps == "..") {
+                    cur = cur.parent_path();
+                    continue;
+                }
+                fs::path exact = cur / part;
+                if (fs::exists(exact, ec)) {
+                    cur = exact;
+                    continue;
+                }
+                const std::string want_low = to_lower(ps);
+                bool found_seg = false;
+                if (fs::is_directory(cur, ec)) {
+                    for (const auto& ent : fs::directory_iterator(cur, ec)) {
+                        if (to_lower(ent.path().filename().string()) == want_low) {
+                            cur = ent.path();
+                            found_seg = true;
+                            break;
+                        }
+                    }
+                }
+                if (!found_seg) {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched && fs::is_regular_file(cur, ec)) {
+                ifs.open(cur);
+            }
+        }
+    }
     if (!ifs) {
         return line_err(line_no, StatusCode::InvalidArgument, "cannot open .INCLUDE/.LIB file '" + norm + "'");
     }
@@ -8309,7 +8501,7 @@ Diagnostic elaborate_lines(
                 if (auto d = parse_func_directive(line.line_no, line.text, state.user_funcs); !d.ok()) return d;
                 continue;
             }
-            if (cmd == ".include" || cmd == ".inc") {
+            if (cmd == ".include" || cmd == ".inc" || cmd == ".incl") {
                 if (tokens.size() < 2u) {
                     return line_err(line.line_no, StatusCode::InvalidArgument, ".INCLUDE requires file path");
                 }
@@ -8949,7 +9141,7 @@ Diagnostic elaborate_lines(
         const auto raw_tokens = tokenize_spice_line(line.text);
         if (raw_tokens.empty()) continue;
         const std::string cmd = to_lower(raw_tokens[0]);
-        if (!scope_prefix.empty() && cmd != ".ic" && cmd != ".nodeset" &&
+        if (!scope_prefix.empty() && cmd != ".ic" && cmd != ".dcvolt" && cmd != ".nodeset" &&
             cmd != ".options" && cmd != ".option" && cmd != ".opt") {
             return line_err(line.line_no, StatusCode::InvalidArgument, "analysis/control directive '" + cmd + "' not allowed inside .SUBCKT");
         }
@@ -9058,7 +9250,30 @@ Diagnostic elaborate_lines(
                     }
                     break;
                 }
-                if (di + 3u < tokens.size()) {
+                if (di + 2u < tokens.size() && to_lower(tokens[di + 1u]) == "list") {
+                    dc.source2_id = tokens[di];
+                    di += 2u;
+                    while (di < tokens.size()) {
+                        const std::size_t oeq = tokens[di].find('=');
+                        if (oeq != std::string::npos) {
+                            const std::string ok = to_lower(tokens[di].substr(0, oeq));
+                            if (ok == "restart" || ok == "sweep" || ok == "data") {
+                                ++di;
+                                continue;
+                            }
+                        }
+                        double v2 = 0.0;
+                        if (auto d = eval_value(line.line_no, tokens[di++], local_params, v2); !d.ok()) return d;
+                        dc.sweep_values2.push_back(v2);
+                    }
+                    if (dc.sweep_values2.empty()) {
+                        return line_err(line.line_no, StatusCode::InvalidArgument,
+                                        ".DC secondary LIST requires at least one value");
+                    }
+                    dc.start2 = dc.sweep_values2.front();
+                    dc.stop2 = dc.sweep_values2.back();
+                    dc.step2 = 1.0;
+                } else if (di + 3u < tokens.size()) {
                     dc.source2_id = tokens[di];
                     if (auto d = eval_value(line.line_no, tokens[di + 1u], local_params, dc.start2); !d.ok()) return d;
                     if (auto d = eval_value(line.line_no, tokens[di + 2u], local_params, dc.stop2); !d.ok()) return d;
@@ -9850,22 +10065,35 @@ Diagnostic elaborate_lines(
                 st.list_values = std::move(temps);
                 state.steps.push_back(std::move(st));
             }
-        } else if (cmd == ".ic" || cmd == ".nodeset") {
+        } else if (cmd == ".ic" || cmd == ".dcvolt" || cmd == ".nodeset") {
+            const bool is_ic = (cmd == ".ic" || cmd == ".dcvolt");
             for (std::size_t i = 1u; i < tokens.size(); ++i) {
                 const std::size_t eq = tokens[i].find('=');
-                if (eq == std::string::npos) continue;
+                if (eq == std::string::npos) {
+                    if (cmd == ".dcvolt" && i + 1u < tokens.size()) {
+                        double val = 0.0;
+                        if (eval_value(line.line_no, tokens[i + 1u], local_params, val).ok()) {
+                            NodeId np{0}, nn{0};
+                            if (auto d = parse_voltage_port_token(line.line_no, tokens[i], scope_prefix, port_map, state, np, nn); !d.ok()) return d;
+                            state.options.initial_conditions.emplace_back(np, val);
+                            ++i;
+                            continue;
+                        }
+                    }
+                    continue;
+                }
                 const std::string lhs = trim(tokens[i].substr(0, eq));
                 const std::string lhs_low = to_lower(lhs);
                 double val = 0.0;
                 if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), local_params, val); !d.ok()) return d;
-                if (cmd == ".ic" && lhs_low.size() >= 4u && lhs_low[0] == 'i' && lhs_low[1] == '(' && lhs_low.back() == ')') {
+                if (is_ic && lhs_low.size() >= 4u && lhs_low[0] == 'i' && lhs_low[1] == '(' && lhs_low.back() == ')') {
                     const std::string elem_ref = ElaboratorState::scoped_id(trim(lhs.substr(2u, lhs.size() - 3u)), scope_prefix);
                     state.options.initial_currents.emplace_back(elem_ref, val);
                     continue;
                 }
                 NodeId np{0}, nn{0};
                 if (auto d = parse_voltage_port_token(line.line_no, lhs, scope_prefix, port_map, state, np, nn); !d.ok()) return d;
-                if (cmd == ".ic") state.options.initial_conditions.emplace_back(np, val);
+                if (is_ic) state.options.initial_conditions.emplace_back(np, val);
                 else state.options.nodesets.emplace_back(np, val);
             }
         } else if (cmd == ".save" || cmd == ".esave" || cmd == ".probe" || cmd == ".print" || cmd == ".plot") {
@@ -10252,8 +10480,8 @@ Diagnostic elaborate_lines(
         } else if (cmd == ".width" || cmd == ".protect" || cmd == ".unprotect" ||
                    cmd == ".noop" || cmd == ".nprint" || cmd == ".prot" || cmd == ".unprot" ||
                    cmd == ".sampling" || cmd == ".embeddedsampling" || cmd == ".lin" ||
-                   cmd == ".result" || cmd == ".assert") {
-            /* Standard HSPICE/PSpice/Xyce/RSpice formatting, sampling, and RF linear-network modifiers. */
+                   cmd == ".result" || cmd == ".assert" || cmd == ".preprocess") {
+            /* Standard HSPICE/PSpice/Xyce/RSpice formatting, sampling, preprocess, and RF linear-network modifiers. */
         } else {
             return line_err(line.line_no, StatusCode::Unsupported, "unsupported SPICE directive '" + tokens[0] + "'");
         }

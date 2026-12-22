@@ -581,14 +581,22 @@ int main(int argc, char** argv) {
                 }
                 last_dc = std::move(res);
             } else if (dc->source2_id.has_value()) {
-                const double dir2 = (dc->stop2 >= dc->start2) ? 1.0 : -1.0;
-                const double s2 = std::abs(dc->step2) * dir2;
-                if (s2 == 0.0) {
-                    std::cerr << "DC error: secondary sweep step cannot be zero\n";
-                    return kExitParseOrValidate;
+                std::vector<double> outer_vals;
+                if (!dc->sweep_values2.empty()) {
+                    outer_vals = dc->sweep_values2;
+                } else {
+                    const double dir2 = (dc->stop2 >= dc->start2) ? 1.0 : -1.0;
+                    const double s2 = std::abs(dc->step2) * dir2;
+                    if (s2 == 0.0) {
+                        std::cerr << "DC error: secondary sweep step cannot be zero\n";
+                        return kExitParseOrValidate;
+                    }
+                    for (double v2 = dc->start2; (dir2 > 0.0 ? v2 <= dc->stop2 + 1e-12 : v2 >= dc->stop2 - 1e-12); v2 += s2) {
+                        outer_vals.push_back(v2);
+                    }
                 }
                 spice::analysis::DcSweepResult combined{};
-                for (double v2 = dc->start2; (dir2 > 0.0 ? v2 <= dc->stop2 + 1e-12 : v2 >= dc->stop2 - 1e-12); v2 += s2) {
+                for (double v2 : outer_vals) {
                     if (auto d = plan.set_dc_source_override(*dc->source2_id, v2); !d.ok()) {
                         std::cerr << "DC error: " << d.message << "\n";
                         return kExitSolverError;

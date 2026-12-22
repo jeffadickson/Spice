@@ -55,6 +55,7 @@ struct DcCommand {
     double start2{0.0};
     double stop2{0.0};
     double step2{0.0};
+    std::vector<double> sweep_values2; /* Non-empty for secondary LIST sweeps */
 };
 
 struct AcCommand {
