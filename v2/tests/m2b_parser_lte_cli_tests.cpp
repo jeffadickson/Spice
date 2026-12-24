@@ -168,6 +168,14 @@ TEST_CASE("Variable-step BDF2 and adaptive LTE transient achieve 2nd-order accur
         const double v_end = res.samples.back().values[out_idx];
         const double v_exact = 5.0 * std::exp(-2.0);
         const double err = std::abs(v_end - v_exact);
+        // ARCH-QUAL-041. A ceiling below the nominal interval must
+        // reproduce the same decay and error order without adaptive LTE.
+        opts.max_step_s = h;
+        opts.step_s = 4e-4;
+        analysis::TransientResult capped;
+        REQUIRE(analysis::run_transient(plan, opts, capped).ok());
+        REQUIRE(capped.samples.size() == res.samples.size());
+        REQUIRE(std::abs(capped.samples.back().values[out_idx] - v_end) < 1e-12);
         if (h > 1.5e-4) err_coarse = err;
         else err_fine = err;
     }

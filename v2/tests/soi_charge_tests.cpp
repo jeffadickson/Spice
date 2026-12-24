@@ -136,6 +136,26 @@ int main(int argc, char **argv)
             prior_f = f[row];
             prior_t = sample.time_s;
         }
+        // ARCH-QUAL-041. A declared ceiling must survive retries and
+        // PULSE breakpoints without changing the nominal drive timing.
+        spice::analysis::TransientResult bounded{};
+        for (double limit : {4e-12, 1.25e-12})
+        {
+            tr.max_step_s = limit;
+            if (!spice::analysis::run_transient(plan, tr, bounded).ok() ||
+                bounded.samples.empty() || bounded.samples.back().time_s != tr.stop_s ||
+                bounded.max_step_used_s > limit * (1 + 1e-10))
+                return 19;
+            for (std::size_t k = 1; k < bounded.samples.size(); ++k)
+            {
+                const auto dt = bounded.samples[k].time_s - bounded.samples[k - 1].time_s;
+                if (!(dt > 0 && dt <= limit * (1 + 1e-10)))
+                    return 20;
+            }
+        }
+        tr.max_step_s = -1e-12;
+        if (spice::analysis::run_transient(plan, tr, bounded).ok())
+            return 21;
         std::cout << family << " gate balance C " << worst_balance << "\n";
         if (worst_balance > 1e-22)
             ++failures;

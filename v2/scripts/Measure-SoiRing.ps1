@@ -66,7 +66,13 @@ for($i=0;$i -lt $count;$i++){
     $sum+=$errorV*$errorV
 }
 if(![double]::IsFinite($sum)){throw 'RMS overflow'}
+# Match by ordinal after startup. Pairing nearest edges can hide a
+# cycle slip. Keep both counts and report signed native minus oracle.
+$paired=[math]::Min($native.Edges.Count,$reference.Edges.Count)
 [pscustomobject]@{
+    PairedEdges=$paired
+    FirstLagPs=if($paired){1e12*($native.Edges[0]-$reference.Edges[0])}
+    LastPairedLagPs=if($paired){1e12*($native.Edges[$paired-1]-$reference.Edges[$paired-1])}
     ReferenceSamples=$count
     OutputRmsVolts=[math]::Sqrt($sum/$count)
     ReferenceEdges=$reference.Edges.Count

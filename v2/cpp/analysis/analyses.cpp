@@ -448,10 +448,12 @@ Diagnostic run_transient(
         return Diagnostic::error(
             StatusCode::InvalidArgument, "transient step_s and stop_s must be finite and positive");
     }
+    if (!std::isfinite(opts.min_step_s) || opts.min_step_s <= 0.0 ||
+        !std::isfinite(opts.max_step_s) || opts.max_step_s < 0.0) {
+        return Diagnostic::error(StatusCode::InvalidArgument, "invalid transient step bounds");
+    }
     if (opts.adaptive) {
-        if (!std::isfinite(opts.min_step_s) || opts.min_step_s <= 0.0 ||
-            !std::isfinite(opts.max_step_s) || opts.max_step_s < 0.0 ||
-            !std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
+        if (!std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
             !std::isfinite(opts.lte_abstol) || opts.lte_abstol <= 0.0 ||
             !std::isfinite(opts.lte_current_abstol) || opts.lte_current_abstol <= 0.0) {
             return Diagnostic::error(
@@ -461,8 +463,10 @@ Diagnostic run_transient(
 
     plan.resolve_pulse_timing(opts.step_s, opts.stop_s);
     plan.reset_transient_history();
-    const double max_step =
-        (opts.adaptive && opts.max_step_s > 0.0) ? opts.max_step_s : opts.step_s;
+    // TMAX limits integration, never the nominal PULSE defaults. Only
+    // adaptive runs may grow beyond the requested nominal interval.
+    const double max_step = opts.max_step_s == 0.0 ? opts.step_s :
+        (opts.adaptive ? opts.max_step_s : std::min(opts.step_s, opts.max_step_s));
     const double min_step = std::min(opts.min_step_s, max_step);
     // A one-second scale floor can swallow a complete sub-picosecond analysis.
     const double eps = 1.0e-12 * opts.stop_s;
@@ -567,7 +571,7 @@ Diagnostic run_transient(
     // modify them. Per-instance charges are independent of M multiplicity.
     struct ChargeHistory {
         const dae::Device* device;
-        std::vector<double> last, older, oldest;
+        std::vector<double> last, older, oldest, current;
     };
     std::vector<ChargeHistory> histories;
     if (soi_trap) {
@@ -575,9 +579,15 @@ Diagnostic run_transient(
             const auto q = device->trial_charges();
             if (!q.empty()) {
                 std::vector<double> seed(q.begin(), q.end());
-                histories.push_back({device.get(), seed, seed, seed});
+                histories.push_back({device.get(), seed, seed, seed, std::vector<double>(q.size())});
             }
         }
+    }
+    // External capacitive loads also store charge, independently of
+    // the compact model. Include them in the same local error budget.
+    if (soi_trap) {
+        for (const auto& el : plan.circuit.elements)
+            if (auto cap = std::get_if<core::CapacitorSpec>(&el)) caps.push_back(cap);
     }
     const bool restart_grid = charge_control || soi_trap;
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
@@ -798,8 +808,6 @@ Diagnostic run_transient(
                 continue;
             }
         }
-        force_be_retry = false;
-
         // Backward Euler uses the second divided difference of charge.
         // Trapezoidal integration uses the third. Compare in amperes,
         // retaining accepted history unchanged across a rejected trial.
@@ -816,29 +824,33 @@ Diagnostic run_transient(
         if (restart_grid && res.accepted_steps > 0) {
             const double k = t_prev - t_prev2;
             const double l = t_prev2 - t_prev3;
-            auto limit_step = [&](double q, double p, double r, double oldest) {
+            auto limit_step = [&](double q, double p, double r, double oldest, const double* prior) {
                 const double i = (q - p) / h, j = (p - r) / k;
                 const double d2 = (i - j) / (h + k);
                 const double error = use_be_step ? std::abs(d2) / 2.0 :
                     std::abs(d2 - (j - (r - oldest) / l) / (k + l)) / (12.0 * (h + k + l));
-                const double tolerance = std::max(1e-12 + 1e-3 * std::max(std::abs(i), std::abs(j)),
+                // Divided differences use secants, but the tolerance
+                // scales with the actual endpoint displacement currents.
+                const double previous = prior ? *prior : j;
+                const double current = prior && !use_be_step ? 2.0 * i - previous : i;
+                const double tolerance = std::max(1e-12 + 1e-3 * std::max(std::abs(current), std::abs(previous)),
                     1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
                 const double limit = 7.0 * tolerance / std::max(error, 1e-12);
                 proposal = std::min(proposal, use_be_step ? limit : std::sqrt(limit));
             };
-            if (charge_control) {
+            if (charge_control || soi_trap) {
                 for (const auto* cap : caps) {
                     auto charge = [&](const auto& x) {
                         auto v = [&](core::NodeId n) { return n.is_ground() ? 0.0 : x[n.value - 1]; };
                         return cap->farads * (v(cap->p) - v(cap->n));
                     };
-                    limit_step(charge(x_curr), charge(x_prev), charge(x_prev2), charge(x_prev3));
+                    limit_step(charge(x_curr), charge(x_prev), charge(x_prev2), charge(x_prev3), nullptr);
                 }
             }
             for (const auto& state : histories) {
                 const auto trial = state.device->trial_charges();
                 for (std::size_t i = 0; i < trial.size(); ++i)
-                    limit_step(trial[i], state.last[i], state.older[i], state.oldest[i]);
+                    limit_step(trial[i], state.last[i], state.older[i], state.oldest[i], &state.current[i]);
             }
             if (proposal <= 0.9 * h) {
                 plan.rollback_all_trials();
@@ -910,10 +922,15 @@ Diagnostic run_transient(
 
         for (auto& state : histories) {
             const auto trial = state.device->trial_charges();
+            for (std::size_t i = 0; i < trial.size(); ++i) {
+                const double slope = (trial[i] - state.last[i]) / h;
+                state.current[i] = use_be_step ? slope : 2.0 * slope - state.current[i];
+            }
             state.oldest.swap(state.older);
             state.older.swap(state.last);
             std::copy(trial.begin(), trial.end(), state.last.begin());
         }
+        force_be_retry = false; // Only an accepted step can complete recovery.
         plan.commit_all_trials();
         res.samples.push_back(TransientSample{t_curr, x_curr});
         ++res.accepted_steps;

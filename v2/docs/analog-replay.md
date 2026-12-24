@@ -733,3 +733,133 @@ Local E:/Artifacts/Spice-V2-history-37e2324 evidence, SHA-256
 - ring-dd.csv C880B83B1068473E44C30B78772C4796F22075CF63936E8A575D2A0079C64117
 - ring-fd.csv 18E67CA8B0B446C2FD84A262D8F59C9C2D19DDD12E5963FBF6956E336BBA4A04
 - ring-pd.json DC349159FB01DC2C6AD8E1D4A340979C4646A6B932A8FC394689CC9E6A93825C
+
+## Oscillator phase and resolution (ARCH-QUAL-041, proposed)
+
+Baseline f862a3e, same 113 input hashes and same full-map thresholds
+(1e-4 relative plus 1 uV or 1 nA absolute). No new original passes.
+In the 30 s run 76 exited successfully, 34 rejected and three rings
+timed out. Of the 76, 18 agreed, 20 mismatched and 38 lacked original
+RAW comparisons. Separate control captures gave 23 agreements, one
+mismatch and one unmapped result. Thirteen still lacked that evidence.
+ngspice-47+ had 108 zero exits, three nonzero and two timeouts.
+Four LTRA/TXL comparisons had fewer missed values with TMAX honored
+but still lacked internal signals. PD was not extended this time.
+
+### Why timestep selection matters
+
+Source inspection at RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074,
+crates/rspice-core/src/engine/transient/truncation.rs
+(`b3soi_ngspice_truncation_limit`), shows accepted-step history and
+companion coefficients for gate, body and drain. ngspice CKTterr
+uses integrated endpoint currents for its current tolerance and
+charge divided differences for curvature. V2 had used interval means
+for both and skipped the external 1 pF load in SOI truncation.
+We retained V2's post-collapse electrical charge rows, including the
+derived source when present. We now use accepted endpoint currents
+for compact models, include external capacitor secants in the error
+budget, and preserve BE recovery through a rejected trial. No phase
+alignment, circuit-specific timestep or modified tolerances. RSpice
+was inspected only. Both V2 providers and ngspice share model ancestry.
+
+Extended 50 ns originals, linear interpolation on the oracle time grid.
+Signed lag is V2 minus ngspice at the last common ordinal 1 V rising
+crossing from 3 ns onward. RMS is sample-weighted V(out) in volts.
+
+| Ring | V2 edges before → after / reference | Last lag ps before → after | RMS before → after | Last period ps after / reference | Missed scalar comparisons after |
+|---|---|---|---|---|---|
+| DD | 20 → 19 / 19 | −746.26 → −281.53 | 0.799088 → 0.422900 | 2465.97 / 2507.55 | 427252 / 565800 |
+| FD | 22 → 21 / 21 | −809.53 → +86.73 | 0.913045 → 0.437507 | 2234.58 / 2247.59 | 91821 / 228180 |
+
+DD accepted 3677 steps with 1408 retries and still logged a recovered
+GbPtr NaN at a trial. FD accepted 3715 with 1375 retries. Both complete
+traces were finite. Neither met the original all-signal criterion.
+
+### Separate TMAX diagnostics
+
+Only the fourth .tran argument changed, with explicit zero start.
+Keep 0.2 ns as the nominal interval. Stock runs above remain unchanged.
+Last complete ngspice periods in ps follow.
+
+| TMAX ps | DD | FD |
+|---|---:|---:|
+| stock | 2507.55 | 2247.59 |
+| 10 | 2413.20 | 2173.20 |
+| 5 | 2382.68 | 2146.00 |
+| 4 | 2378.74 | untested |
+| 3 | 2373.59 | untested |
+| 2.5 | aborted 5.27129 ns | 2138.56 |
+| 1.25 | aborted 5.26562 ns | 2136.71 |
+
+DD failed on ve#branch at both finer steps. The completed sequence
+does not establish a converged limit. Compared to the 5 ps reference,
+**uncapped** V2 RMS actually worsened from 1.133 to 1.338 V DD and
+1.084 to 1.360 V FD. Better stock tracking alone is insufficient.
+With **both** engines capped at 5 ps, DD had 20 edges, last lag
+−29.37 ps, period 2378.45 ps and RMS 0.111265 V. FD had 22 edges,
+last lag −0.62 ps, period 2145.97 ps and RMS 0.003497 V.
+Still 1203613/1642296 DD and 135493/600840 FD scalar misses.
+Comparing 5 ps V2 to 3 ps DD and 1.25 ps FD raised RMS to
+0.367 and 0.563 V respectively. These are resolution diagnostics.
+
+With both capped at 2.5 ps the fresh CMake CLI completed FD with
+20016 accepted intervals and zero retries. The last paired edge was
+0.144 ps late across 22 edges. Last period 2138.557 ps, RMS 0.001653 V,
+224798/1200840 scalar misses. The small lag on this shared grid does
+not eliminate the difference between the 2.5 and 1.25 ps references.
+
+### Reproduction and checks
+
+Use the trusted snapshot, provider setup and original comparison commands
+above. For this repeat the native run used probe.exe (MSVC 19.44
+/O2 /MD /EHsc /std:c++latest /DNDEBUG rebuild of analyses.cpp linked
+against the unchanged f862a3e Release objects). Oracle-only pass used
+the same harness with a 440 s ring allowance, 30 s elsewhere. Extended
+original DD and FD and 5 ps runs used probe.exe with a 1500 s limit.
+Fresh CMake Release build used Ninja and the built-in SparseLu.
+
+```powershell
+# From the checkout with the existing provider environment, ngspice
+# executable, trusted corpus and fresh artifact directory configured.
+foreach ($dir in $run,$corpus,$env:SPICE_V2_SOI_OSDI_DIR) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+& ./v2/tests/SoiRingPhase.ps1 -Output $run
+foreach ($id in 'dd','fd') {
+    $case = Join-Path $run "max5-$id"
+    & ./v2/scripts/Refine-SoiRing.ps1 -Corpus $corpus -Ngspice $ng -Output $case -Family $id -MaxPs 5
+    if (!(Test-Path -LiteralPath $case -PathType Container)) { throw $case }
+    & $cli run "$case/step.cir" --json "$case/run.json" --csv "$case/run.csv"
+    if ($LASTEXITCODE) { throw $id }
+    & ./v2/scripts/Measure-SoiRing.ps1 -Csv "$case/run.csv" -Raw "$case/step.raw"
+}
+```
+
+- CTest -j 2 --timeout 600 --output-on-failure -E public_qualification
+  passed 18/18 including 3000 parser mutations (seed 0x5EED2026).
+  Rebuilt and reran m2b_parser_lte after adding the capped analytical
+  decay check, 1/1 passed. SoiRingPhase passed synthetic unequal
+  edge counts and three malformed traces.
+- spice_v2_soi_charge_tests passed 264 derivative checks, charge
+  balance, bounded-step checks, negative limit and deterministic
+  retry replay. A targeted mutant ignoring nonadaptive TMAX failed
+  with exit 19. SoiQualification.ps1 passed nine comparisons
+  (42129 DC, 364 AC and 4420 transient values) and nine bad cards.
+- Focused LLVM coverage from the SOI charge executable measured
+  analyses.cpp at 46.10% lines and 30.63% branches, osdi_loader.cpp
+  at 47.99% and 33.03%. No whole-system, PowerShell, upstream or
+  provider coverage. No broad mutation or public qualification run.
+
+Local E:/Artifacts/Spice-V2-phase-f862a3e, SHA-256
+
+- probe.exe 9B450A1A53F97E3EBB254F43A25C6A73E0AEE77F64A6ACCC2C5D5FF5A888CF7A
+- b/spice_v2_cli.exe 444A6E218841CFB29EDA5D54EB464A423E4201D0690F9CE9BB1AD56EBE16F2E7
+- ngspice_con.exe 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- native/comparison.csv CB5460F0CE9E73AB31CD24CBD3D1EC6E18FA8F5D63D73DB28521B6826D00AA96
+- ring-dd.csv 04B3EA2EBADE2ABC691397A18A4B37083AC9EB9E0076F9EE5BC18B22BAE8751D
+- ring-fd.csv FFF000CFD8A4FE5834D97336346CDC6F3FBD15106AAF0425B615D1D410DEEB4C
+- cap-dd.csv 6BB40BDD277A50BC8FD79FD505B3C5360AA5389DD0516AD088C98C119D95EFE1
+- cap-fd.csv 8D72B4660D0F20451A9F685DEE49183A53FE814C152F156B2439F2B9529F38D1
+- max3-dd/step.raw E3CB0414677AD535893F24F8A9B9AAE28C18392286A00BD9363059EFA9F2AE63
+- max1.25-fd/step.raw CF70F60EE2ADF9B65D3B880103EB6CAF1CCDF801A01E913B692FCDCFBF02AEA4
+- fine-fd.csv E6364821C67F28783CD0F464692560985C36359194DCA439BABC098DDF4557A1

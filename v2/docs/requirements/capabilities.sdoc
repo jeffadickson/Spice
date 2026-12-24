@@ -658,6 +658,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-036
 
 [REQUIREMENT]
+UID: ARCH-QUAL-041
+STATUS: Proposed
+TITLE: Transient resolution and oscillator phase evidence
+STATEMENT: >>>
+A positive transient maximum timestep shall bound integration through startup, retries and source corners independently of adaptive mode. Nominal pulse defaults shall retain the requested print interval. SOI step selection shall account for external capacitive loads and accepted model displacement currents. Qualification shall report unshifted output error, edge counts and signed same-ordinal crossing lag separately for original and timestep-refined references. Incomplete intervals and refined decks shall never earn an original-deck pass.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp, tests/soi_charge_tests.cpp, scripts/Refine-SoiRing.ps1, scripts/Measure-SoiRing.ps1 and docs/analog-replay.md. A finer completed simulation alone does not demonstrate a converged reference.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-040
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
