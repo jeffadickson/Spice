@@ -562,6 +562,8 @@ Diagnostic run_transient(
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name.starts_with("b3soi");
         });
+    if (opts.limit_soi_growth && !soi_trap)
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI growth control requires B3SOI trap without --adaptive");
     if (soi_trap && (!std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
                      !std::isfinite(opts.lte_abstol) || opts.lte_abstol <= 0.0))
         return Diagnostic::error(StatusCode::InvalidArgument, "invalid SOI voltage tolerances");
@@ -874,8 +876,12 @@ Diagnostic run_transient(
                         std::max(voltage_peak[i], std::abs(x_curr[i]));
                     norm = std::max(norm, lte_scale * std::abs(x_curr[i] - x_pred[i]) / scale);
                 }
-                if (norm > 0.0)
+                if (norm > 0.0) {
+                    // Damp overshoot only on the next proposal. The cap is
+                    // above h, so it cannot turn a rejection into acceptance.
+                    if (opts.limit_soi_growth) proposal = std::min(proposal, 1.5 * h);
                     proposal = std::min(proposal, 0.85 * h * std::pow(norm, -1.0 / (order + 1)));
+                }
             }
             if (proposal <= 0.9 * h) {
                 plan.rollback_all_trials();

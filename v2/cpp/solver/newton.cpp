@@ -210,6 +210,10 @@ Diagnostic run_newton_stage(
             double best_cand_norm = std::numeric_limits<double>::infinity();
             std::vector<double> best_cand;
 
+            // The accepted probe already evaluated iter+1 at exactly
+            // the next bias. Only stateful OSDI instances can enable
+            // limiting or advance limiter state on the next evaluation.
+            const bool reusable = !plan.has_stateful_osdi;
             auto try_lambda = [&](double lam) -> bool {
                 std::copy(x.begin(), x.end(), s.x_cand.begin());
                 simd::axpy(s.x_cand, lam, s.dx);
@@ -227,7 +231,7 @@ Diagnostic run_newton_stage(
                             used_full_step = (lam == 1.0);
                             post_res_norm = cand_norm;
                             cached_res_norm = cand_norm;
-                            state_valid = !plan.has_osdi;
+                            state_valid = reusable;
                             return true;
                         }
                     }
@@ -259,7 +263,7 @@ Diagnostic run_newton_stage(
                     }
                     post_res_norm = scaled_residual_norm(plan, s.res, x, opts);
                     cached_res_norm = post_res_norm;
-                    state_valid = !plan.has_osdi;
+                    state_valid = reusable;
                 } else {
                     return Diagnostic::error(
                         StatusCode::NumericalFailure, "Newton line search failed to find finite candidate");

@@ -2693,6 +2693,7 @@ Diagnostic compile_circuit(
                 return d;
             }
             std::vector<UnknownId> internals;
+            plan.has_stateful_osdi |= prep.uses_state;
             internals.reserve(prep.uncollapsed_internal_nodes.size());
             for (std::size_t k = 0; k < prep.uncollapsed_internal_nodes.size(); ++k) {
                 internals.push_back(alloc_internal_node(o->id, prep.uncollapsed_internal_names[k]));

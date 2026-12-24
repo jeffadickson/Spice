@@ -140,7 +140,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive]\n";
+           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth]\n";
 }
 
 }  // namespace
@@ -311,6 +311,7 @@ int main(int argc, char** argv) {
     std::string resume_in_path;
     bool enable_audits = true;
     bool adaptive = false;
+    bool limit_soi_growth = false;
     std::string method_override;
     spice::parser::Dialect dialect = spice::parser::Dialect::Auto;
 
@@ -324,6 +325,8 @@ int main(int argc, char** argv) {
             enable_audits = false;
         } else if (arg == "--adaptive") {
             adaptive = true;
+        } else if (arg == "--limit-soi-growth") {
+            limit_soi_growth = true;
         } else if (arg == "--json" && i + 1 < argc) {
             json_out_path = argv[++i];
         } else if (arg == "--csv" && i + 1 < argc) {
@@ -747,6 +750,7 @@ int main(int argc, char** argv) {
                 opts.startup = tr->uic ? spice::analysis::StartupMode::Uic
                                        : spice::analysis::StartupMode::OperatingPoint;
                 opts.adaptive = adaptive;
+                opts.limit_soi_growth = limit_soi_growth;
                 opts.common = common;
                 const auto d = spice::analysis::run_transient(plan, opts, res);
                 if (!d.ok()) {

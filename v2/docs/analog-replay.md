@@ -972,3 +972,106 @@ the new DD 3 ps counts and RMS above. Of 18 transient pairs in the
 30 s corpus, six gave identical counts, ten had incompatible dimensions
 and two differed at endpoints. Keep the existing original comparison
 for corpus scoring. No PowerShell coverage was collected.
+
+## Newton reuse and timestep retry profile (ARCH-QUAL-044)
+
+The default path keeps the accepted Newton probe at the same bias and
+iteration when every OSDI instance has zero states. A single stateful
+instance disables this reuse because the primary evaluation may enable
+limiting. This cache lasts only within a Newton solve.
+
+For a B3SOI trapezoidal transient, try
+`spice_v2_cli run ring51.cir --limit-soi-growth --csv bounded.csv --json bounded.json`.
+Omit the flag for normal replay. A positive Milne voltage defect caps
+the next proposed step at 1.5 times the current step. The original
+charge and voltage limits, rollback and source corner rules still apply.
+Combining with generic adaptive control fails validation. This is an
+experiment because phase error and total work can increase.
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 uses growth limits
+according to source activity in `crates/rspice-core/src/engine/transient/state_recovery.rs`
+and handles charge retries in `transient.rs`. We tested the 1.5 factor
+with our own voltage estimator and retained strict error rejection.
+
+### Windows diagnostic replay against 2d23505
+
+Use the FD and DD bsim3soi ring51 folders from the 113-deck snapshot,
+including their original model files. In separate copies shorten only
+`.tran 0.2n 50n` to `.tran 0.2n 6n`. For refined oracle runs append
+`0 3p` or, for FD only, `0 1.25p`. Run
+`ngspice_con -n -b -r ring51.raw -o ring51.log ring51.cir` with
+SPICE_ASCIIRAWFILE=1 and the CLI above with SPICE_V2_SOI_OSDI_DIR set.
+Local evidence is under E:/Artifacts/Spice-V2-retry-2d23505. Diagnostic
+builds timed solve attempts around Newton and classified rejections
+before and after applying the voltage limit. These shortened runs do
+not change original-deck status.
+
+| 6 ns | Accepted | Rejected | Newton iterations | Wall seconds |
+|---|---:|---:|---:|---:|
+| FD baseline | 2076 | 691 | 12269 | 38.04 |
+| FD reuse | 2076 | 691 | 12269 | 81.59 |
+| FD reuse with cap | 2082 | 637 | 12178 | 61.79 |
+| DD baseline | 4202 | 1653 | 25140 | 399.45 |
+| DD reuse | 4202 | 1653 | 25140 | 391.91 |
+| DD reuse with cap | 4255 | 1577 | 25004 | 457.44 |
+
+All baseline rejections followed successful Newton convergence and came
+from voltage control. These solves consumed 5.414 s FD and 92.782 s DD.
+The cap saved 130 retries but added 59 accepted steps. Stock ngspice
+took 1.388 s FD and 9.079 s DD. The debug RSpice case runner with
+live references took 17.485 s FD and 11.934 s DD without a comparable
+print table. Adding only `.print tran v(out)` gave 18.447 s and 38.460 s
+with one and seven reported mismatches respectively. This includes
+harness work and uses its own comparison. Runs overlapped other work.
+These are observations without confidence intervals or speedup claims.
+
+For a shorter MSVC Release CLI check, stop FD at 1 ns and retain both
+CSV and JSON. In baseline/reuse/reuse/baseline order, process CPU times
+were 4.750, 4.063, 3.891 and 4.656 s. Wall times were 8.367, 11.999,
+15.759 and 13.451 s. All four CSV hashes matched. Two bounded runs
+still rejected 85 steps each and added three accepted steps.
+
+### Accuracy checks
+
+Default 6 ns CSV files matched baseline byte for byte, including the grid.
+SHA-256 FD `bd08e9bd44e01d92ba55979754a68af278b9adf6123c4dee18645a2d4f050ed9`
+and DD `01b90390ec47ccd2e1902369eaa6952006b76ca4c89827128d978fcac34ba254`.
+Compare all mapped signals by linear interpolation at ngspice times
+with relative 1e-4 plus absolute 1e-6 V or 1e-9 A. The final reference
+time is one binary64 unit above 6 ns. The independent C# check used
+the last sample at that endpoint. WaveDiff rejected the original span.
+For a separate diagnostic only, copies advanced the last timestamp by
+one unit without changing any values before `wavediff --spice CSV RAW`.
+
+| Reference | Default misses | Capped misses | Values | Default / capped output RMS (V) |
+|---|---:|---:|---:|---:|
+| FD stock | 9480 | 9487 | 25200 | 0.330302 / 0.330843 |
+| FD 3 ps | 31743 | 31661 | 120840 | 0.042327 / 0.043297 |
+| FD 1.25 ps | 76334 | 75946 | 288840 | 0.095462 / 0.094467 |
+| DD stock | 44652 | 44704 | 61500 | 0.387643 / 0.388018 |
+| DD 3 ps | 223136 | 223145 | 330296 | 0.305807 / 0.305681 |
+
+Neither ring agrees. Keep the cap disabled for default qualification.
+The analytic loaded RC ramp at relative tolerance 1e-5 improved peak
+error for all three families. DD retries fell from 28 to 25 and FD
+from four to three. PD rose from 12 to 13.
+
+### Verification scope
+
+Build with `cmake -S v2 -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release`
+and `cmake --build $build -j 3`. Run
+`ctest --test-dir $build -j 2 --timeout 600 --output-on-failure -E public_qualification`.
+Two CLI tests failed during the initial overlapping rebuild. Both passed
+on the completed build, 18/18 including 3000 fuzz cases (0x5EED2026).
+Run `spice_v2_soi_charge_tests $provider $corpus` separately and
+`v2/tests/SoiQualification.ps1 -Engine $cli -Corpus $corpus -Provider $provider -Ngspice $ng -Output $fresh`.
+The charge test passed and the SOI gate found nine matching fixtures
+and rejected nine invalid inputs. Two targeted compiled mutations
+were detected (ignore stateful devices, disable growth cap).
+StrictDoc 0.30.4 parsed six requirement files.
+
+LLVM source coverage from the SOI charge executable alone, line / branch
+percentages, was 55.14 / 34.15 for newton.cpp, 49.48 / 35.76 for
+analyses.cpp, 18.00 / 13.28 for linear_devices.cpp and 48.04 / 33.21 for
+osdi_loader.cpp. CLI coverage was unmeasured. No full 113-deck replay
+or public qualification was performed for this change.

@@ -700,6 +700,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-041
 
 [REQUIREMENT]
+UID: ARCH-QUAL-044
+STATUS: Proposed
+TITLE: Preserve Newton state and bound growth on request
+STATEMENT: >>>
+Reuse the accepted line-search evaluation at the next Newton iteration only for the same bias and iteration and when no OSDI device needs limiter state. Default replay shall retain the accepted time grid and signal values. On request, bound growth to 1.5 times the current step for a positive voltage defect in the B3SOI trapezoidal controller. Preserve charge limits, rejection thresholds, rollback, breakpoint restarts and minimum-step failure. Reject incompatible transient modes.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/osdi/osdi_loader.cpp through cpp/devices/linear_devices.cpp to cpp/solver/newton.cpp. See cpp/analysis/analyses.cpp, cpp/cli/main.cpp, tests/m2b_nonlinear_osdi_tests.cpp, tests/m2d_osdi_v04_tests.cpp, tests/soi_charge_tests.cpp and docs/analog-replay.md. A smaller retry count alone does not establish waveform agreement.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-042
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

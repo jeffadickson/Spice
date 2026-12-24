@@ -988,6 +988,7 @@ Diagnostic prepare_osdi_instance(
     out_prepared.desc = desc;
     out_prepared.num_terminals = desc->num_terminals;
     out_prepared.num_nodes = desc->num_nodes;
+    out_prepared.uses_state = desc->num_states != 0;
     out_prepared.setup_temperature_k = temperature_k;
     out_prepared.m_mult = m_mult;
     out_prepared.model_data = std::move(model_data);

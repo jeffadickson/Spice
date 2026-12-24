@@ -29,6 +29,8 @@ struct CompiledPlan {
     std::size_t node_unknown_count{0};
     bool has_nonlinear{false};
     bool has_osdi{false};
+    // A single stateful instance prevents reuse of a probe Jacobian.
+    bool has_stateful_osdi{false};
     std::vector<std::optional<core::SlotId>> node_diag_slots;
 
     [[nodiscard]] std::uint32_t unknown_count() const noexcept { return pattern.dimension; }

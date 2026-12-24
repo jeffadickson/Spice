@@ -77,6 +77,8 @@ struct PreparedOsdiInstance {
     const void* desc{nullptr};
     std::uint32_t num_terminals{0};
     std::uint32_t num_nodes{0};
+    // Stateful instances may enable voltage limiting outside a line search.
+    bool uses_state{false};
     double setup_temperature_k{300.15};
     double m_mult{1.0}; /* Parallel device multiplicity ($mfactor / m / mult) when not consumed by Verilog-A param */
     std::vector<std::uint8_t> model_data;

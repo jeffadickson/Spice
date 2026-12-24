@@ -456,6 +456,7 @@ TEST_CASE("Generic OSDI 0.3 dynamic loader executes compiled shared library in O
     REQUIRE(devices::compile_circuit(c, plan).ok());
     REQUIRE(plan.has_nonlinear);
     REQUIRE(plan.has_osdi);
+    REQUIRE(!plan.has_stateful_osdi);
 
     // 2a. DC OP matches exact Shockley equation with area scaling.
     analysis::AnalysisCommonOptions op_opts;

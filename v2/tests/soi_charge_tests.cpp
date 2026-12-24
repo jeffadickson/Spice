@@ -188,33 +188,58 @@ int main(int argc, char **argv)
             return 24;
         const auto y = static_cast<std::size_t>(out - load_plan.signals.begin());
         tr.max_step_s = 0;
-        double coarse_error = 0;
-        for (double tolerance : {1e-3, 1e-5})
+        double tight_reference_error = 0;
+        std::size_t default_retries = 0;
+        for (bool limited : {false, true})
         {
-            tr.lte_reltol = tolerance;
-            spice::analysis::TransientResult waveform{};
-            if (!spice::analysis::run_transient(load_plan, tr, waveform).ok() ||
-                waveform.samples.empty() || waveform.samples.back().time_s != tr.stop_s)
-                return 25;
-            double peak_error = 0;
-            for (const auto &sample : waveform.samples)
+            tr.limit_soi_growth = limited;
+            double coarse_error = 0;
+            for (double tolerance : {1e-3, 1e-5})
             {
-                auto ramp = [&](double start_ps) {
-                    const double t = std::max(0.0, sample.time_s * 1e12 - start_ps);
-                    return 0.02 * (t + 10 * std::expm1(-t / 10));
-                };
-                const double exact = ramp(20) - ramp(120) - ramp(170) + ramp(270);
-                const double error = std::abs(sample.values[y] - exact);
-                if (!std::isfinite(error))
-                    return 26;
-                peak_error = std::max(peak_error, error);
+                tr.lte_reltol = tolerance;
+                spice::analysis::TransientResult waveform{};
+                if (!spice::analysis::run_transient(load_plan, tr, waveform).ok() ||
+                    waveform.samples.empty() || waveform.samples.back().time_s != tr.stop_s)
+                    return 25;
+                double peak_error = 0;
+                for (const auto &sample : waveform.samples)
+                {
+                    auto ramp = [&](double start_ps) {
+                        const double t = std::max(0.0, sample.time_s * 1e12 - start_ps);
+                        return 0.02 * (t + 10 * std::expm1(-t / 10));
+                    };
+                    const double exact = ramp(20) - ramp(120) - ramp(170) + ramp(270);
+                    const double error = std::abs(sample.values[y] - exact);
+                    if (!std::isfinite(error))
+                        return 26;
+                    peak_error = std::max(peak_error, error);
+                }
+                std::cout << family << " limited " << limited << " retries " << waveform.rejected_steps
+                          << " RC tolerance " << tolerance << " peak V " << peak_error << "\n";
+                if (tolerance == 1e-3)
+                    coarse_error = peak_error;
+                else
+                {
+                    if (peak_error >= coarse_error || peak_error > 1e-3)
+                        ++failures;
+                    // At tight tolerance the FD and DD ramps exercise
+                    // overshoot. PD can trade more retries for lower error.
+                    if (!limited)
+                    {
+                        default_retries = waveform.rejected_steps;
+                        tight_reference_error = peak_error;
+                    }
+                    else if (peak_error > tight_reference_error ||
+                             (family != "pd" && waveform.rejected_steps >= default_retries))
+                        ++failures;
+                }
             }
-            std::cout << family << " RC tolerance " << tolerance << " peak V " << peak_error << "\n";
-            if (tolerance == 1e-3)
-                coarse_error = peak_error;
-            else if (peak_error >= coarse_error || peak_error > 1e-3)
-                ++failures;
         }
+        tr.adaptive = true;
+        if (spice::analysis::run_transient(load_plan, tr, bounded).ok())
+            return 28;
+        tr.adaptive = false;
+        tr.limit_soi_growth = false;
         tr.lte_reltol = 0;
         if (spice::analysis::run_transient(load_plan, tr, bounded).ok())
             return 27;

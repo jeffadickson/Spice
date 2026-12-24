@@ -189,6 +189,7 @@ TEST_CASE("OSDI 0.4 Tiny Tapeout IHP SG13G2 flow: .control pre_osdi, implicit .M
     devices::CompiledPlan plan;
     REQUIRE(devices::compile_circuit(parsed.circuit, plan).ok());
     REQUIRE(plan.has_osdi);
+    REQUIRE(plan.has_stateful_osdi);
 
     analysis::OpResult op{};
     REQUIRE(analysis::run_op(plan, {}, op).ok());

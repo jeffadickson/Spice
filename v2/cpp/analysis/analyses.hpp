@@ -112,6 +112,8 @@ struct TransientOptions {
     double lte_abstol{1.0e-6}; // Node voltage (V)
     double lte_current_abstol{1.0e-9}; // MNA branch current (A)
     AnalysisCommonOptions common{};
+    // Limit growth on voltage-controlled B3SOI trap steps (ARCH-QUAL-044).
+    bool limit_soi_growth{false};
 };
 
 struct TransientSample {
