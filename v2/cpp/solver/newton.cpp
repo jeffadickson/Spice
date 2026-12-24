@@ -409,6 +409,48 @@ Diagnostic solve_newton(
         }
     }
 
+    // Pseudo-time relaxation of the physical DC equations, with a
+    // diagonal conductance to the last accepted node potentials.
+    if (opts.enable_gmin_stepping && problem.alpha == 0.0 && problem.history.empty()) {
+        std::vector<double> anchor(dim, 0.0), history(dim, 0.0);
+        plan.seed_grounded_voltage_sources(anchor, 1.0, is_tran_mode, problem.time_s);
+        // In siemens. Bound artificial stages separately from the caller's
+        // per-stage Newton budget. Never feed a rejected iterate forward.
+        double shunt = 0.01;
+        NewtonProblem relaxed = problem;
+        relaxed.history = history;
+        for (int step = 0; step < 96 && shunt <= 1.0; ++step) {
+            for (std::size_t i = 0; i < plan.node_unknown_count; ++i)
+                history[i] = -shunt * anchor[i];
+            auto trial = anchor;
+            plan.rollback_all_trials();
+            NewtonOptions bounded = opts;
+            bounded.max_iterations = std::min<std::size_t>(24, opts.max_iterations);
+            if (!run_newton_stage(plan, linear_solver, relaxed, bounded, shunt, trial, scratch, out_report, false).ok()) {
+                shunt *= 2.0;
+                continue;
+            }
+            double change = 0.0;
+            for (std::size_t i = 0; i < plan.node_unknown_count; ++i)
+                change = std::max(change, std::abs(trial[i] - anchor[i]));
+            anchor = std::move(trial);
+            if (change < 0.05 || shunt < 1e-8) {
+                auto physical = anchor;
+                // Only the original unanchored equations can authorize publication.
+                plan.rollback_all_trials();
+                if (run_newton_stage(plan, linear_solver, problem, opts, 0.0, physical,
+                                     scratch, out_report, false).ok()) {
+                    in_out_x = std::move(physical);
+                    out_report.converged = true;
+                    out_report.final_gmin_siemens = 0.0;
+                    return Diagnostic::success();
+                }
+            }
+            shunt *= change < 0.1 ? 0.4 : 0.85;
+        }
+        plan.rollback_all_trials();
+    }
+
     out_report.converged = false;
     return Diagnostic::error(
         StatusCode::NumericalFailure, "Newton and continuation recovery failed to converge");

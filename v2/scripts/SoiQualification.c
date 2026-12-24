@@ -156,7 +156,13 @@ double *SMPmakeElt(SMPmatrix *m, int r, int c)
 }
 int NIintegrate(CKTcircuit *ckt, double *g, double *i, double cap, int state)
 {
-    return E_BADPARM;
+    // Probe the kernel's transient Jacobian with zero history. The host
+    // integrates the returned terminal charges using its actual time step.
+    if (state < 0 || state >= STATES - 1 || cap != 0.0 || !(ckt->CKTmode & MODETRAN))
+        return E_BADPARM;
+    ckt->CKTstate0[state + 1] = ckt->CKTag[0] * ckt->CKTstate0[state];
+    *g = *i = 0.0;
+    return OK;
 }
 static const IFparm *fields[FIELDS];
 static void *access_param(void *inst, void *model, uint32_t id, uint32_t flags)
@@ -322,7 +328,9 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     memcpy(d, &frame.initial, sizeof *d);
     memset(frame.state, 0, sizeof frame.state);
     memset(frame.rhs, 0, sizeof frame.rhs);
-    ckt->CKTmode = MODEDCOP | MODEINITFLOAT;
+    // Floating-body DC bias constraints must not clamp a transient trial.
+    const bool dynamic = info->abstime > 0.0;
+    ckt->CKTmode = MODEINITFLOAT | (dynamic ? 0 : MODEDCOP);
     for (unsigned r = 0; r <= s->count; r++)
         memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
     for (unsigned i = 0; i < s->count; i++)
@@ -357,10 +365,22 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
         memset(s->c, 0, s->count * s->count * sizeof(double));
         return 0;
     }
-    // Small-signal initialization returns terminal Q without integrating.
-    // At omega=1 rad/s the imaginary admittance is dQ/dV in farads.
-    ckt->CKTmode = MODEINITSMSIG | MODEAC;
-    ckt->CKTomega = 1;
+    // The transient and AC paths do not stamp identical derivatives.
+    // Recover C from (G + a*C) - G at a fixed probe rate in reciprocal
+    // seconds. A picosecond scale keeps femtofarads visible alongside mS.
+    const double rate = 1e12;
+    if (dynamic)
+    {
+        ckt->CKTmode = MODETRAN | MODEINITFLOAT;
+        ckt->CKTag[0] = rate;
+        for (unsigned r = 0; r <= s->count; r++)
+            memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+    }
+    else
+    {
+        ckt->CKTmode = MODEINITSMSIG | MODEAC;
+        ckt->CKTomega = 1;
+    }
     if (K(load)((GENmodel *)m, ckt))
         return BAD;
     memset(s->q, 0, sizeof s->q);
@@ -371,6 +391,17 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     if (d->K(bNode) > 0)
         s->q[d->K(bNode) - 1] = body_q;
     s->q[2] = -(s->q[0] + s->q[1] + s->q[3] + body_q);
+    if (dynamic)
+    {
+        for (unsigned r = 0; r < s->count; r++)
+            for (unsigned c = 0; c < s->count; c++)
+            {
+                unsigned idx = r * s->count + c;
+                s->c[idx] = (frame.stamp[r + 1][c + 1][0] - s->g[idx]) / rate;
+            }
+        return 0;
+    }
+    // At omega = 1 rad/s the imaginary admittance is dQ/dV in farads.
     for (unsigned r = 0; r <= s->count; r++)
         memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
     if (K(acLoad)((GENmodel *)m, ckt))

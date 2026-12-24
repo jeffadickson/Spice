@@ -413,3 +413,97 @@ passed 18/18 targets including the 3,000 mutated input suite (seed
 The test build depended on the running CLI and hit LNK1104. Serializing
 the relink after the native replay resolved it. A separate PD ring51
 run with verified-cli.exe and the original deck also timed out at 240 s.
+
+### Nonlinear startup and SOI ring51 (ARCH-QUAL-035, ARCH-QUAL-036)
+
+Base 88fb63ce, Windows x64 MSVC 19.44 Release, ngspice-47+.
+The 113 original path/hash pairs match between native and reference.
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 source review in
+crates/rspice-core/src/engine/convergence/continuation.rs identified
+staged Gmin, adaptive source stepping and pseudo-transient recovery
+ending in a physical solve. In rspice-core-devices/src/device/mosfet/b3soi,
+fd.rs uses an algebraic body, dd.rs separates the DC SmartVbs clamp
+from transient charge and pd.rs documents DC limitations. This informed
+the fallback and device-mode checks. No new RSpice timing or parity claim.
+
+After existing recovery, the solver can relax zero-history DC equations
+toward previously accepted voltages. It starts at 10 mS and limits retries
+to 96 stages and 1 S. Each successful publication still requires the
+unmodified circuit. Positive-time SOI derivatives use the kernel transient
+stamp minus its conductive stamp, divided by a probe rate of 1e12/s.
+The actual timestep and accepted charge remain host responsibilities.
+The qualification adapter uses ngspice kernels at
+e8285746c73a8229cf922487c8ccfcf6bea61bce, so this exercises integration
+against a related implementation.
+
+| Original input | Native result | Comparison |
+| --- | --- | --- |
+| general/mosmem | 102 samples through 2 us | 1,165 of 1,950 outside bounds |
+| general and transient fourbitadder | 8 samples through 6 ns each | 9,071 of 15,930 outside per file |
+| DD ring51 | OP solved, failed first transient step down to 1 fs | ngspice 3,450 rows |
+| FD ring51 | 30 s timeout, extended probe finished 50 ns with 1,279 accepted and 633 rejected steps | 136,094 of 228,180 outside, all signals mapped |
+| PD ring51 | 30 s timeout, extended probe finished 201 DC points and 2,447 transient samples | ngspice 201 DC and 6,229 transient rows |
+
+Extended probes bring the execution total to 78/113. With the same
+provider directory, run the CLI on the original FD ring with --csv
+and --json, and PD with --json only. Allow more than the 30 s gate.
+FD took about 261 s and PD about 727 s by output file timestamps.
+PD reported 2,446 accepted steps and 1,217 rejections. Multi-analysis
+CSV is unsupported, so the PD summary establishes execution only.
+The two adder files have identical SHA-256. At the first sample, memory
+V(5) was 2.66872416 V versus 2.66851127 V, adder V(9) 0.01783838 V
+versus 0.01783980 V. Both meet the voltage bound. Throughout, the
+comparison uses 1e-4 relative plus 1 uV or 1 nA absolute. The FD kernel
+logged a NaN diagnostic during recovery. The accepted trace was finite.
+DD smaller startup steps and an exploratory derivative approximation
+did not resolve the update failure. Neither is a qualified fix.
+
+30 s native totals moved from 73 to 76 completed, with 34 rejected,
+one numerical failure and two timeouts. Original RAW agreement stayed
+at 15 with 23 mismatches and 38 completions lacking usable original
+RAW. Separate control capture still gave 23 agreements, one mismatch,
+one unmapped and 13 unavailable. The reference including extended
+DD and PD retries had 108 zero exits, three nonzero XSPICE exits and
+two mesa12 timeouts. No new waveform agreement.
+
+Reproduce using the checked paths from the SOI workflow above with
+fresh output children on E: and a Release build of v2. Build the SOI
+providers with Build-SoiQualification.ps1 before running and point
+SPICE_V2_SOI_OSDI_DIR to their directory. The oracle pass used the
+previous CLI for its discarded native side. For timed-out ring references
+run ngspice -n -b -r with the same original input in its own directory
+and record the actual exit in the reference table.
+
+```powershell
+& ./v2/scripts/Run-OriginalCorpus.ps1 -Corpus $corpus -Engine $cli -Ngspice $ng -Output "$run/ref"
+& ./v2/scripts/Run-OriginalCorpus.ps1 -Corpus $corpus -Engine $cli -Output "$run/native"
+& ./v2/scripts/Compare-OriginalCorpus.ps1 -Run "$run/native" -Reference "$run/ref" -Corpus $corpus
+& ./v2/scripts/Compare-ControlPoints.ps1 -Run "$run/native" -Corpus $corpus -Output "$run/control" -Ngspice $ng
+& ./v2/tests/NonlinearStartup.ps1 -Corpus $corpus -Engine $cli -Output $run
+& ./v2/tests/SoiQualification.ps1 -Corpus $corpus -Engine $cli -Provider $run -Ngspice $ng -Output $run
+```
+
+CTest -j 2 --timeout 600 --output-on-failure -E public_qualification
+passed 18/18 including 3,000 mutated inputs with seed 0x5EED2026.
+StrictDoc 0.30.4 parsed six documents. The startup regression checks
+bias, time, stimuli and failure without publication for impossible KCL.
+The previous CLI fails the memory case with exit 4. No broad mutation
+campaign or full public suite. Focused SOI qualification on the probe
+passed three DC and three AC comparisons (42,129 values and 364
+components), nine negatives and DD RampVg2 execution. The extended
+probe relinked the same newton.cpp with unchanged prior Release objects.
+LLVM 23 focused profiling measured newton.cpp 84.53% lines and 67.68%
+branches, SoiQualification.c 82.08% and 68.69%. Profiling links warned
+LNK4098. Scripts, upstream kernels and whole-system coverage unmeasured.
+
+Local evidence in E:/Artifacts/Spice-V2-convergence-88fb63c, SHA-256
+
+- b/spice_v2_cli.exe B47FDDD1969F3DCD61DBD2EB35FDA9CC900F6A8405E71707B357AF6BDDB59A40
+- probe.exe 6153FFBBBE8A0763E12E49CE3C9D7358F8ACC4C5F27778C4CF4BFF65E980C83F
+- ngspice_con.exe 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- native/runs.csv 49B749B874FFA643D1AFB270DF90591C5623A0F11B65D1ABC9C7322FA67A0899
+- ref/runs.csv C288567B507A3C4B34A01D1AF404D912D20DFEAAB7EBE9B73BB30CF19C776EFE
+- native/comparison.csv EAAA33FF433D9A8678122D1BD93481A20838CF8EE8AA873F0324DEE4BAE192DF
+- control/capture.csv 8031D83B38B6588DD882EDE5846FD108ABCEB2470C8CAE6C069D139EC669885B
+- probe-bsim3soipd__ring51.json 9BBD3726D6AD8A438A5A4A8F89774A81301FF110410761EC43010B79CDD4C7BA
+- probe-bsim3soifd__ring51.csv 571A3B07903CE79A05CFFA54622BFB568B8F20907C575CB54A06BD589F4CC1DC

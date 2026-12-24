@@ -574,6 +574,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-028
 
 [REQUIREMENT]
+UID: ARCH-QUAL-035
+STATUS: Proposed
+TITLE: Recover nonlinear operating points with pseudo-transient continuation
+STATEMENT: >>>
+After conventional continuation fails, a zero-alpha solve with Gmin recovery enabled and no history may use bounded artificial node conductances to previously converged voltages. Failed stages shall not advance the anchor. No artificial branch constraints or accepted device history shall be added. Publish only after solving the full-source unanchored circuit with the original update and residual checks. Exercise cross-coupled MOS and bipolar logic startup and reject an inconsistent circuit.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/solver/newton.cpp to tests/NonlinearStartup.ps1 and docs/analog-replay.md. Completion alone does not establish waveform agreement.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-028
+
+[REQUIREMENT]
+UID: ARCH-QUAL-036
+STATUS: Proposed
+TITLE: Extract transient SOI charge derivatives in the active bias mode
+STATEMENT: >>>
+Keep operating-point-only body constraints out of positive-time device evaluations. Separate the transient charge Jacobian from the conductive stamp without advancing the host integration history. Preserve small-signal evaluation, explicit diagnostic modes and terminal charge balance. Exercise the three original ring oscillators including the PD DC request and distinguish incomplete time spans from numerical agreement.
+<<<
+COMMENT: >>>
+Inferred. Trace scripts/SoiQualification.c to tests/SoiQualification.ps1, scripts/Run-OriginalCorpus.ps1 and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-030
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
