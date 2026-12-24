@@ -507,3 +507,102 @@ Local evidence in E:/Artifacts/Spice-V2-convergence-88fb63c, SHA-256
 - control/capture.csv 8031D83B38B6588DD882EDE5846FD108ABCEB2470C8CAE6C069D139EC669885B
 - probe-bsim3soipd__ring51.json 9BBD3726D6AD8A438A5A4A8F89774A81301FF110410761EC43010B79CDD4C7BA
 - probe-bsim3soifd__ring51.csv 571A3B07903CE79A05CFFA54622BFB568B8F20907C575CB54A06BD589F4CC1DC
+
+### DD charge conditioning and RC accuracy (ARCH-QUAL-037 and ARCH-QUAL-038)
+
+Base 0c19083, Windows x64 MSVC 19.44 Release. Reuse the SOI workflow
+above with a fresh build directory and output root. The reviewed source
+trees remain unmodified. This is a qualification-only ngspice-derived
+provider. Rebuild with Build-SoiQualification.ps1 to pick up the new DD
+algebra. The build checks the pin and four source expressions, then
+compiles a local b3soiddld.generated.c. No vendor source is checked in.
+
+Source review at RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074
+
+- crates/rspice-core/src/engine/transient/truncation.rs uses
+  per-device charge divided differences. Compare ngspice e8285746
+  src/spicelib/analysis/cktterr.c and dctran.c for integration order,
+  startup and breakpoint timing. No RSpice execution or timing claim.
+- crates/rspice-core-devices/src/device/mosfet/b3soi/dd/eval.rs
+  explains cancellation in the depletion partition and substrate moment.
+  For a surface potential phi and increment v, compute the square-root
+  difference as v divided by the sum of roots. Expanding the third and
+  fifth powers in this increment prevents loss of the small residual.
+  The rounded kernel coefficient 0.6666666666 matters even at low bias.
+  We change the charge values in DD CAPMOD 3 while retaining the original
+  kernel derivative stamps. This leaves derivative consistency as a
+  qualification limit. No tolerance or Newton iteration change.
+
+The default trap controller for linear RC circuits with an omitted
+SPICE pulse rise and operating-point startup now uses capacitor charge
+differences, BE startup/restart and balanced final intervals. The
+estimator uses interval-average currents, 1e-3 relative, 1 pA absolute,
+10 fC charge floor and a truncation multiplier of seven. This is a
+bounded subset, not general device LTE or deck option handling.
+The original general/rc.cir progressed from 125 misses to one remaining
+current miss before balancing, then zero across all 86 times and 258
+signal values, with one rejected step. Independent analytic ramp and
+KCL checks cover three time scales on dense and sparse LU.
+
+The previous DD oscillator failed on its first step. The extended
+run now reaches 50 ns with 1,290 accepted steps and 639 retries.
+The provider logged a GbPtr NaN diagnostic during recovery. Verify
+the accepted trace separately. The CLI comparison now recognizes the
+extra MOS prefix in hierarchical ngspice body names. Without that
+mapping 104 internal signals were omitted from comparison. The external
+signals alone already missed 94,887 of 207,000 checks.
+With all 164 signals mapped, an independent C# interpolation check
+found 447,539 misses in 565,800 comparisons (3,450 reference times).
+The bounds were unchanged at 1e-4 relative plus 1 uV or 1 nA. The
+Release binary reproduced the extended diagnostic CSV byte for byte.
+
+All 113 original hashes matched the fresh ngspice-47+ pass (108
+zero exits, three XSPICE errors, two mesa12 timeouts). In 30 s per
+native invocation, 76 completed, 34 were rejected and all three SOI
+rings timed out. Original RAW agreements rose from 15 to 16 with no
+losses. There were 22 mismatches and 38 completions without a usable
+original RAW. Separate instrumented control captures were unchanged
+at 23 agreements, one mismatch, one unmapped and 13 unavailable.
+DD takes the fresh execution count to 77 when extended. FD and PD
+completed on the previous extended run only. They were not repeated
+beyond 30 s here.
+
+Repeat with SPICE_V2_SOI_OSDI_DIR set to the provider build directory.
+The oracle-only pass used the original runner with the discarded
+native invocation omitted and a 440 s ring timeout. The ordinary
+native runner keeps its 30 s bound. For the extended comparison use
+Compare-Grid from Compare-OriginalCorpus.ps1 with the saved CSV, the
+matching bsim3soidd__ring51.cir.raw and original deck text.
+
+```powershell
+& ./v2/scripts/Run-OriginalCorpus.ps1 -Corpus $corpus -Engine $cli -Output "$run/final"
+& ./v2/scripts/Compare-OriginalCorpus.ps1 -Run "$run/final" -Reference "$run/ref" -Corpus $corpus
+& ./v2/scripts/Compare-ControlPoints.ps1 -Run "$run/final" -Corpus $corpus -Output "$run/finalcontrol" -Ngspice $ng
+& $cli run "$corpus/bsim3soidd/ring51.cir" --csv "$run/final-dd.csv" --json "$run/final-dd.json"
+& ./v2/tests/SoiBodyMapping.ps1 -Output $run
+```
+
+CTest -j 2 --timeout 600 --output-on-failure -E public_qualification
+passed 18/18, including 3,000 fuzz cases (0x5EED2026). The full public
+suite was excluded. SoiQualification.ps1 passed all six comparisons
+(42,129 DC values, 364 AC components), nine negatives and DD ramp
+execution. Four body mapping tests include wrong path, leaf and value.
+The prior solver failed the RC regression. Removing the rounded
+coefficient correction failed the small-increment test. No broad
+mutation campaign. StrictDoc 0.30.4 read all six documents.
+LLVM focused coverage from the ten M2a tests measured analyses.cpp
+66.67% lines, 50.87% branches and SoiCharge.h 15/15 lines with no
+instrumented branches. Scripts, upstream code and system coverage
+were not measured.
+
+Local E:/Artifacts/Spice-V2-accuracy-0c19083 evidence, SHA-256
+
+- b/spice_v2_cli.exe 6C0360562FC745D486AC0E6B4E857D44F4DC7E8A2F9F831EE643AD693B0BD330
+- b3soidd.osdi 9390A8EE5976DDC37EF100C6F646A16A8E6F7C7C0E95972D9D0FD331813BFF9F
+- generated DD kernel CFE533FB10A6E1639AD320288AC0D0D35D3B4B643E39F3900ED9EBFFC39682AA
+- final/runs.csv 5DDE0C2BC19F504A74069CE49854F0094CBB6A578C57364D084285031BD98452
+- ref/runs.csv 7307F1C79A6898E86441720113A64C167B579622471656665DA58A0771B5E213
+- final/general__rc.cir.csv 51F8E4FDC0E68A272A8D6175EDF61CDE26CC495C024C31EFBA41E75040C3C57D
+- final-dd.csv 2BF16154EC8276BB2C43A629B75AE2021BBDFC0977A29731CFA127A3B2A71AE7
+- final/comparison.csv C9A4F5EC17E5E09BAD2299BC27003E771CD45B7E06BA561802A694BEC5D7B00B
+- finalcontrol/capture.csv 8031D83B38B6588DD882EDE5846FD108ABCEB2470C8CAE6C069D139EC669885B

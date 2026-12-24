@@ -602,6 +602,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-030
 
 [REQUIREMENT]
+UID: ARCH-QUAL-037
+STATUS: Proposed
+TITLE: Preserve DD charge precision near cutoff
+STATEMENT: >>>
+The qualification provider shall evaluate DD CAPMOD 3 partition and bulk moments without directly subtracting nearly equal powers of surface potentials. Retain the source coefficient and the solver update and residual criteria. Check against independent small-increment values and run the original 51-stage DD oscillator through 50 ns. Map hierarchical body voltages individually and report waveform disagreement independently of convergence.
+<<<
+COMMENT: >>>
+Inferred. Trace scripts/Build-SoiQualification.ps1, scripts/SoiCharge.h and scripts/Compare-OriginalCorpus.ps1 to tests/m2a_linear_engine_tests.cpp and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-036
+
+[REQUIREMENT]
+UID: ARCH-QUAL-038
+STATUS: Proposed
+TITLE: Resolve implicit pulse edges in linear RC transient analysis
+STATEMENT: >>>
+For operating-point startup and default trapezoidal integration of linear RC networks with an omitted SPICE pulse rise, estimate truncation error separately for each capacitor. Retry failed estimates without advancing history, respect source corners and the stop time, and fail at the minimum step if accuracy cannot be met. Preserve explicit pulse timing and the separately selected adaptive controller. Check ramp response, branch current and complete original RAW coverage.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp to tests/m2a_linear_engine_tests.cpp and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-028
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

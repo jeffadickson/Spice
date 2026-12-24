@@ -24,9 +24,29 @@ try {
         $flags=@('/nologo','/std:c11','/O2','/MD','/D_CRT_SECURE_NO_WARNINGS','/DHAVE_CONFIG_H',"/I$Source/visualc/src/include","/I$Source/src/include","/I$dir","/I$PSScriptRoot/../cpp/osdi")
         $objects=foreach($suffix in '','mpar','ld','set','temp','check','acld'){
             $file="$dir/$id$suffix.c"
+            # Keep the pinned checkout immutable. Apply the equivalent DD
+            # charge algebra only in the local build tree, failing on drift.
+            if($id -eq 'b3soidd' -and $suffix -eq 'ld'){
+                $sourceText=[IO.File]::ReadAllText($file)
+                $expressions=@{
+                    'T5   = T1*VdsCV - T2;'='T5 = dd_partition(Vgsteff,K1,sqrtPhis,sqrtPhisd,VdsCV,CONST_2OV3);'
+                    'T6   = T3*VcsCV - T4;'='T6 = dd_partition(Vgsteff,K1,sqrtPhis,sqrtPhisc,VcsCV,CONST_2OV3);'
+                    'Nomi  = K1*(CONST_2OV3*T1*T0 - 0.4*T2 - T3);'='Nomi = dd_bulk_moment(Vgsteff,K1,sqrtPhis,sqrtPhisc,VcsCV,CONST_2OV3);'
+                    'Denomi = T4*VdsCV - T5;'='Denomi = dd_partition(Vgsteff,K1,sqrtPhis,sqrtPhisd,VdsCV,CONST_2OV3);'
+                }
+                foreach($entry in $expressions.GetEnumerator()){
+                    if($sourceText.IndexOf($entry.Key) -lt 0 -or $sourceText.IndexOf($entry.Key) -ne $sourceText.LastIndexOf($entry.Key)){
+                        throw "Unexpected DD charge expression: $($entry.Key)"
+                    }
+                    $sourceText=$sourceText.Replace($entry.Key,$entry.Value)
+                }
+                $file=Join-Path $Output 'b3soiddld.generated.c'
+                $helper=[IO.File]::ReadAllText("$PSScriptRoot/SoiCharge.h")
+                [IO.File]::WriteAllText($file,$helper+"`n"+$sourceText)
+            }
             $obj="$id$suffix.obj"
-            if(!(Test-Path -LiteralPath $obj) -or (Get-Item $file).LastWriteTimeUtc -gt (Get-Item $obj).LastWriteTimeUtc){
-                & cl.exe @flags /c $file | Out-Host
+            if($file.EndsWith('.generated.c') -or !(Test-Path -LiteralPath $obj) -or (Get-Item $file).LastWriteTimeUtc -gt (Get-Item $obj).LastWriteTimeUtc){
+                & cl.exe @flags /c "/Fo$obj" $file | Out-Host
                 if($LASTEXITCODE){throw $file}
             }
             $obj

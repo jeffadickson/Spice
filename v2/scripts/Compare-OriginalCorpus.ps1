@@ -94,6 +94,12 @@ function Compare-Grid($native,$raw,$source){
         # OSDI internal nodes use a colon where Berkeley RAW uses a hash.
         if($name -notin $names -and $name -match "^v\(m[^()#]+#[a-z0-9]+\)$"){
             $internal=$name.Replace("#",":")
+            # ngspice prefixes a flattened MOS path with its device class.
+            # V2 retains the instance path and MOS leaf without that prefix.
+            if($internal -match '^v\(m\.(x[^():]+\.m[^.():]+):body\)$' -and $internal -notin $names){
+                $pathName="v($($Matches[1]):Body)"
+                if($pathName -in $names){$internal=$pathName}
+            }
             if($internal -in $names -or ($complex -and "${internal}_re" -in $names -and "${internal}_im" -in $names)){$name=$internal}
         }
         if(!$i){

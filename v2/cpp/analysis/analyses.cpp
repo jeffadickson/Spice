@@ -526,7 +526,31 @@ Diagnostic run_transient(
             const auto* mos = std::get_if<core::MosfetSpec>(&element);
             return mos && mos->level == 6;
         });
+    // An omitted PULSE rise defaults to the nominal interval. For linear
+    // RC decks this otherwise samples only the two ends of the entire ramp.
+    // Estimate error per capacitor: nodal charge can cancel at junctions.
+    std::vector<const core::CapacitorSpec*> caps;
+    bool implicit_edge = false;
+    if (!opts.adaptive && !plan.has_nonlinear && opts.method == IntegrationMethod::Trapezoidal &&
+        opts.startup == StartupMode::OperatingPoint) {
+        auto implicit_pulse = [](const auto& source) {
+            if (!source.transient_waveform) return false;
+            const auto* pulse = std::get_if<core::PulseWaveform>(&*source.transient_waveform);
+            return pulse && !pulse->xyce_defaults && pulse->supplied_fields < 4;
+        };
+        for (const auto& el : plan.circuit.elements) {
+            if (auto cap = std::get_if<core::CapacitorSpec>(&el)) caps.push_back(cap);
+            else if (auto vs = std::get_if<core::VoltageSourceSpec>(&el)) implicit_edge |= implicit_pulse(*vs);
+            else if (auto cs = std::get_if<core::CurrentSourceSpec>(&el)) implicit_edge |= implicit_pulse(*cs);
+            else if (!std::holds_alternative<core::ResistorSpec>(el)) {
+                caps.clear();
+                break;
+            }
+        }
+    }
+    const bool charge_control = implicit_edge && !caps.empty();
     double h_desired = std::min(opts.step_s, max_step);
+    if (charge_control) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     std::size_t bp_idx = 0;
     bool force_be_retry = false;
 
@@ -575,6 +599,11 @@ Diagnostic run_transient(
             const unsigned shift = steps_since_restart == 0u ? 0u : static_cast<unsigned>(steps_since_restart - 1u);
             h = std::min(h, (max_step / 16.0) * static_cast<double>(1u << shift));
         }
+        // Avoid a tiny last interval and an ill-conditioned history ratio
+        // by sharing the remaining span between the last two steps.
+        if (charge_control && t_prev + h < target_t - eps &&
+            t_prev + 1.9 * h > target_t && target_t - t_prev >= 2.0 * min_step)
+            h = 0.5 * (target_t - t_prev);
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
         if (t_prev + h >= target_t - eps) {
@@ -596,6 +625,7 @@ Diagnostic run_transient(
             // DC history contains no displacement current. A trapezoidal
             // restart would double the first ramp current, then alternate it
             // with zero. Seed nonlinear charge history after startup and edges.
+            (charge_control && (res.accepted_steps < 2 || steps_since_restart == 0)) ||
             force_be_retry || (plan.has_nonlinear && steps_since_restart == 0u) ||
             (opts.method == IntegrationMethod::BackwardEuler) ||
             (opts.method == IntegrationMethod::Bdf2 && steps_since_restart == 0u);
@@ -740,6 +770,38 @@ Diagnostic run_transient(
         }
         force_be_retry = false;
 
+        // Backward Euler uses the second divided difference of charge.
+        // Trapezoidal integration uses the third. Compare in amperes,
+        // retaining accepted history unchanged across a rejected trial.
+        double proposal = 2.0 * h;
+        if (charge_control && res.accepted_steps > 0) {
+            const double k = t_prev - t_prev2;
+            const double l = t_prev2 - t_prev3;
+            for (const auto* cap : caps) {
+                auto charge = [&](const auto& x) {
+                    auto v = [&](core::NodeId n) { return n.is_ground() ? 0.0 : x[n.value - 1]; };
+                    return cap->farads * (v(cap->p) - v(cap->n));
+                };
+                const double q = charge(x_curr), p = charge(x_prev), r = charge(x_prev2);
+                const double i = (q - p) / h, j = (p - r) / k;
+                const double d2 = (i - j) / (h + k);
+                const double error = use_be_step ? std::abs(d2) / 2.0 :
+                    std::abs(d2 - (j - (r - charge(x_prev3)) / l) / (k + l)) / (12.0 * (h + k + l));
+                const double tolerance = std::max(1e-12 + 1e-3 * std::max(std::abs(i), std::abs(j)),
+                    1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
+                const double limit = 7.0 * tolerance / std::max(error, 1e-12);
+                proposal = std::min(proposal, use_be_step ? limit : std::sqrt(limit));
+            }
+            if (proposal <= 0.9 * h) {
+                plan.rollback_all_trials();
+                if (h <= min_step) return Diagnostic::error(StatusCode::NumericalFailure,
+                    "capacitor truncation error at minimum step");
+                ++res.rejected_steps;
+                h_desired = std::max(min_step, proposal);
+                continue;
+            }
+        }
+
         /* Adaptive LTE acceptance test (ARCH-EQ-004). */
         double err_norm = 0.0;
         // With two accepted points, the quadratic divided difference estimates
@@ -805,7 +867,12 @@ Diagnostic run_transient(
         res.max_step_used_s = std::max(res.max_step_used_s, h);
 
         /* Advance step-size proposal only on non-truncated steps so breakpoints don't collapse h. */
-        if (control_chords && !have_slope) {
+        if (charge_control) {
+            // Restart with BE at a corner, using the pre-cut proposal.
+            const double next = hit_breakpoint ? 0.1 * h_desired :
+                (res.accepted_steps == 1 ? h : proposal);
+            h_desired = std::clamp(next, min_step, max_step);
+        } else if (control_chords && !have_slope) {
             // Limit the first extrapolation before a measured error is available.
             h_desired = std::clamp(2.0 * h, min_step, max_step);
         } else if (control_error && !truncated_to_target) {

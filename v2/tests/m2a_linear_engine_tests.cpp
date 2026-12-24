@@ -74,6 +74,58 @@ Circuit make_rc_lowpass(double r_ohms, double c_farads, double v_dc, Complex v_a
 
 }  // namespace
 
+// ARCH-QUAL-037. Integer-rational evaluation of the original DD power
+// differences at phi=1, g=1e-6, k=1/2, coefficient 6666666666/10^10.
+// The last input loses almost the entire result in direct double subtraction.
+#include "../scripts/SoiCharge.h"
+TEST_CASE("DD bulk charge retains small root increments", "[m2a][soi]") {
+    struct Reference { double v, partition, moment; };
+    for (const auto ref : {
+             Reference{2.0001e-4, -2.4802313382333305e-8, -1.2402005113678718e-8},
+             Reference{2.00000001e-8, 1.9751000097676667e-14, 9.873500096985001e-15},
+             Reference{2.000000000001e-12, 2.0000975000010003e-18, 9.998487499009998e-19}}) {
+        const double s = std::sqrt(1.0 + ref.v);
+        const double p = dd_partition(1e-6, 0.5, 1.0, s, ref.v, 0.6666666666);
+        const double m = dd_bulk_moment(1e-6, 0.5, 1.0, s, ref.v, 0.6666666666);
+        REQUIRE(std::abs(p / ref.partition - 1.0) < 1e-9);
+        REQUIRE(std::abs(m / ref.moment - 1.0) < 1e-9);
+    }
+}
+
+// ARCH-QUAL-038. The analytic unit ramp response is continuous at the
+// corner. Check the whole trace across time scales and both linear solvers.
+TEST_CASE("Implicit PULSE rise resolves RC curvature and preserves KCL", "[m2a]") {
+    for (double tau : {1.0, 1e-3, 1e-6}) {
+        auto ckt = make_rc_lowpass(1.0, tau, 0.0, {});
+        PulseWaveform ramp{};
+        ramp.v2 = 1.0;
+        ramp.supplied_fields = 2;
+        std::get<VoltageSourceSpec>(ckt.elements[0]).transient_waveform = ramp;
+        CompiledPlan plan{};
+        REQUIRE(compile_circuit(ckt, plan).ok());
+        const auto out = find_signal(plan, "v(out)");
+        const auto current = find_signal(plan, "i(V1)");
+        for (auto backend : {BackendPreference::DenseLu, BackendPreference::SparseLu}) {
+            TransientOptions opts{};
+            opts.common.backend = backend;
+            opts.step_s = tau / 10;
+            opts.stop_s = 7 * tau;
+            TransientResult result{};
+            REQUIRE(run_transient(plan, opts, result).ok());
+            REQUIRE(result.rejected_steps > 0);
+            REQUIRE(result.samples.size() > 71);
+            REQUIRE(result.samples.back().time_s == opts.stop_s);
+            for (const auto& point : result.samples) {
+                const double t = point.time_s / tau;
+                const double exact = t <= 0.1 ? 10 * (t + std::expm1(-t)) :
+                    1 + 10 * std::expm1(-0.1) * std::exp(0.1 - t);
+                REQUIRE(std::abs(point.values[out] - exact) < 4e-4);
+                REQUIRE(std::abs(point.values[out] - std::min(1.0, 10 * t) - point.values[current]) < 1e-11);
+            }
+        }
+    }
+}
+
 TEST_CASE("RC lowpass matches analytic OP, AC, and BE/Trapezoidal transient on DenseLu and SparseLu", "[m2a]") {
     constexpr double R = 1000.0;
     constexpr double C = 1.0e-6;
