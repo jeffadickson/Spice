@@ -17,10 +17,9 @@ constexpr int kSparseMaxRefine = 3;
 
 /*
  * Pure C++20 left-looking Gilbert-Peierls sparse LU solver with partial pivoting
- * (real64 & complex64). Runs O(nnz(L+U)) per factorization and O(nnz(L+U)) per
- * solve, enabling 1,000-10,000+ unknown circuit solves in milliseconds even when
- * external SuiteSparse KLU is not linked, and providing a second independent
- * sparse reference alongside KLU (ARCH-GOAL-002, ARCH-LIN-002).
+ * (real64 & complex64). Numeric work depends on fill and pivot order.
+ * Keep a bounded symbolic prefix for successive matrices of the same
+ * analyzed pattern (ARCH-LIN-003).
  */
 template <typename Scalar>
 class SparseLuImpl final {
@@ -32,6 +31,9 @@ public:
             factored_ = false;
             return diag;
         }
+        reach_.clear();
+        l_cols_.clear();
+        u_cols_.clear();
         pattern_ = pattern;
         n_ = pattern.dimension;
         analyzed_ = true;
@@ -65,64 +67,90 @@ public:
          * row_perm_[orig_row] = pivot_step (or kUnassigned if row not yet pivoted). */
         constexpr std::uint32_t kUnassigned = std::numeric_limits<std::uint32_t>::max();
         row_perm_.assign(n_, kUnassigned);
-        inv_row_perm_.assign(n_, kUnassigned);
-
-        l_cols_.assign(n_, {});
-        u_cols_.assign(n_, {});
-        u_diag_.assign(n_, Scalar{0});
+        // Reuse only the reach order, never a numeric pivot or a factor.
+        // A failed attempt cannot supply a complete symbolic trace.
+        bool replay = factored_;
+        factored_ = false;
+        inv_row_perm_.resize(n_);
+        l_cols_.resize(n_);
+        u_cols_.resize(n_);
+        u_diag_.resize(n_);
+        // Cancellation can make symbolic reach much denser than the
+        // factors. Retain at most 32 row indices per input entry overall.
+        const auto prior_columns = reach_.size();
+        std::size_t remaining = 32 * pattern_.nnz();
+        Reach scratch;
 
         std::vector<Scalar> work(n_, Scalar{0});
         std::vector<std::uint32_t> visited_stamp(n_, 0);
         std::vector<std::uint32_t> stack;
-        std::vector<std::uint32_t> topo;
         std::vector<std::uint32_t> dfs_pos(n_, 0);
-        std::uint32_t stamp = 0;
-
         for (std::uint32_t col = 0; col < n_; ++col) {
-            ++stamp;
-            topo.clear();
+            const auto stamp = col + 1;
+            replay = replay && col < prior_columns;
+            if (remaining && col == reach_.size()) reach_.emplace_back();
+            auto& [topo, candidates] = remaining ? reach_[col] : scratch;
+            if (replay) {
+                for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k)
+                    work[pattern_.row_idx[k]] = values[k];
+            } else {
+                topo.clear();
+                candidates.clear();
+                /* Symbolic reach in L for column `col` (DFS over already-pivoted rows). */
+                for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k) {
+                    const std::uint32_t row = pattern_.row_idx[k];
+                    work[row] = values[k];
+                    if (visited_stamp[row] == stamp) continue;
 
-            /* Symbolic reach in L for column `col` (DFS over already-pivoted rows). */
-            for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k) {
-                const std::uint32_t row = pattern_.row_idx[k];
-                work[row] = values[k];
-                if (visited_stamp[row] == stamp) continue;
+                    const std::uint32_t p = row_perm_[row];
+                    if (p == kUnassigned) {
+                        visited_stamp[row] = stamp;
+                        continue;
+                    }
 
-                const std::uint32_t p = row_perm_[row];
-                if (p == kUnassigned) {
+                    /* Iterative DFS from pivoted row `row` (factor column `p`). */
+                    stack.clear();
+                    stack.push_back(row);
                     visited_stamp[row] = stamp;
-                    continue;
-                }
+                    dfs_pos[row] = 0;
 
-                /* Iterative DFS from pivoted row `row` (factor column `p`). */
-                stack.clear();
-                stack.push_back(row);
-                visited_stamp[row] = stamp;
-                dfs_pos[row] = 0;
-
-                while (!stack.empty()) {
-                    const std::uint32_t cur_row = stack.back();
-                    const std::uint32_t cur_p = row_perm_[cur_row];
-                    const auto& lcol = l_cols_[cur_p];
-                    std::uint32_t& pos = dfs_pos[cur_row];
-                    bool pushed = false;
-                    while (pos < lcol.size()) {
-                        const std::uint32_t next_row = lcol[pos++].first;
-                        if (visited_stamp[next_row] != stamp) {
-                            visited_stamp[next_row] = stamp;
-                            if (row_perm_[next_row] != kUnassigned) {
-                                dfs_pos[next_row] = 0;
-                                stack.push_back(next_row);
-                                pushed = true;
-                                break;
+                    while (!stack.empty()) {
+                        const std::uint32_t cur_row = stack.back();
+                        const std::uint32_t cur_p = row_perm_[cur_row];
+                        const auto& lcol = l_cols_[cur_p];
+                        std::uint32_t& pos = dfs_pos[cur_row];
+                        bool pushed = false;
+                        while (pos < lcol.size()) {
+                            const std::uint32_t next_row = lcol[pos++].first;
+                            if (visited_stamp[next_row] != stamp) {
+                                visited_stamp[next_row] = stamp;
+                                if (row_perm_[next_row] != kUnassigned) {
+                                    dfs_pos[next_row] = 0;
+                                    stack.push_back(next_row);
+                                    pushed = true;
+                                    break;
+                                }
                             }
                         }
-                    }
-                    if (!pushed) {
-                        topo.push_back(cur_row);
-                        stack.pop_back();
+                        if (!pushed) {
+                            topo.push_back(cur_row);
+                            stack.pop_back();
+                        }
                     }
                 }
+
+                // Preserve first-encounter order for ties, including zero
+                // candidates that may become nonzero on the next Newton step.
+                auto collect = [&](std::uint32_t row) {
+                    if (row_perm_[row] == kUnassigned && visited_stamp[row] == stamp) {
+                        candidates.push_back(row);
+                        visited_stamp[row] = 0;
+                    }
+                };
+                for (std::size_t idx = topo.size(); idx-- > 0;)
+                    for (const auto& entry : l_cols_[row_perm_[topo[idx]]]) collect(entry.first);
+                for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k)
+                    collect(pattern_.row_idx[k]);
             }
 
             /* Numeric sparse triangular solve: L * x = A(:, col) in reverse post-order. */
@@ -142,7 +170,8 @@ public:
 
             /* Collect all rows touched during reach: pivoted ones go to U, unpivoted to L. */
             auto& ucol = u_cols_[col];
-            auto& lcol = l_cols_[col];
+            auto& lcol = lower_scratch_;
+            ucol.clear();
             ucol.reserve(topo.size());
 
             for (std::size_t idx = topo.size(); idx-- > 0;) {
@@ -152,40 +181,25 @@ public:
                     ucol.emplace_back(row_perm_[r], val);
                 }
                 work[r] = Scalar{0};
-                /* Also collect unpivoted neighbors reached from `l_cols_[p]`. */
-                const std::uint32_t p = row_perm_[r];
-                for (const auto& [l_row, _] : l_cols_[p]) {
-                    if (row_perm_[l_row] == kUnassigned && visited_stamp[l_row] == stamp) {
-                        const Scalar lv = work[l_row];
-                        const double av = std::abs(lv);
-                        if (av > max_abs) {
-                            max_abs = av;
-                            pivot_row = l_row;
-                        }
-                        if (lv != Scalar{0}) {
-                            lcol.emplace_back(l_row, lv);
-                        }
-                        work[l_row] = Scalar{0};
-                        visited_stamp[l_row] = 0; /* Consume once */
-                    }
+            }
+            // The next column depends on the pivot and ordered nonzero
+            // lower rows. Cancellation can remove an edge without a pivot change.
+            std::size_t count = 0;
+            for (const auto row : candidates) {
+                const Scalar value = work[row];
+                work[row] = Scalar{0};
+                const double magnitude = std::abs(value);
+                if (magnitude > max_abs) {
+                    max_abs = magnitude;
+                    pivot_row = row;
+                }
+                if (value != Scalar{0}) {
+                    if (count == lcol.size()) lcol.emplace_back(row, value);
+                    else lcol[count] = {row, value};
+                    ++count;
                 }
             }
-            for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k) {
-                const std::uint32_t r = pattern_.row_idx[k];
-                if (row_perm_[r] == kUnassigned && visited_stamp[r] == stamp) {
-                    const Scalar lv = work[r];
-                    const double av = std::abs(lv);
-                    if (av > max_abs) {
-                        max_abs = av;
-                        pivot_row = r;
-                    }
-                    if (lv != Scalar{0}) {
-                        lcol.emplace_back(r, lv);
-                    }
-                    work[r] = Scalar{0};
-                    visited_stamp[r] = 0;
-                }
-            }
+            lcol.resize(count);
 
             if (pivot_row == kUnassigned || !std::isfinite(max_abs) || max_abs <= kSparsePivotTol) {
                 factored_ = false;
@@ -193,6 +207,7 @@ public:
                     core::StatusCode::NumericalFailure, "singular matrix in SparseLu");
             }
 
+            replay = replay && inv_row_perm_[col] == pivot_row;
             row_perm_[pivot_row] = col;
             inv_row_perm_[col] = pivot_row;
 
@@ -210,6 +225,21 @@ public:
             u_diag_[col] = pivot_val;
             for (auto& entry : lcol) {
                 entry.second /= pivot_val;
+            }
+            const auto& prior = l_cols_[col];
+            replay = replay && std::equal(lcol.begin(), lcol.end(), prior.begin(), prior.end(),
+                                          [](const auto& a, const auto& b) { return a.first == b.first; });
+            l_cols_[col].assign(lcol.begin(), lcol.end());
+
+            if (remaining) {
+                const auto cost = topo.capacity() + candidates.capacity();
+                if (cost >= remaining) {
+                    reach_.resize(cost == remaining ? col + 1 : col);
+                    remaining = 0;
+                    replay = false;
+                } else {
+                    remaining -= cost;
+                }
             }
         }
 
@@ -336,6 +366,12 @@ private:
     std::vector<std::uint32_t> inv_row_perm_;
     std::vector<std::vector<std::pair<std::uint32_t, Scalar>>> l_cols_;
     std::vector<std::vector<std::pair<std::uint32_t, Scalar>>> u_cols_;
+    struct Reach {
+        std::vector<std::uint32_t> topo;
+        std::vector<std::uint32_t> candidates;
+    };
+    std::vector<Reach> reach_;
+    std::vector<std::pair<std::uint32_t, Scalar>> lower_scratch_;
     std::vector<Scalar> u_diag_;
     SolverStats stats_;
 };

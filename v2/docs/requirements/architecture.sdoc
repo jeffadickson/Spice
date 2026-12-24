@@ -306,6 +306,20 @@ RELATIONS:
   VALUE: ARCH-GOAL-005
 
 [REQUIREMENT]
+UID: ARCH-LIN-006
+STATUS: Proposed
+TITLE: Ordered symbolic reuse across nonlinear updates
+STATEMENT: >>>
+For an unchanged CSC pattern the built-in sparse LU solver may replay symbolic column reach only while the preceding pivot rows and ordered lower-factor row indices match. Recompute all numeric values and reselect pivots on every factorization. Bound retained reach storage in proportion to input size. Rebuild after a changed prefix, failed factorization or reanalysis. Prebound device Jacobian scatter shall preserve accumulation order per matrix, omit grounded entries and retain numerical checks.
+<<<
+COMMENT: >>>
+Inferred. See cpp/linalg/sparse_lu.cpp, cpp/osdi/osdi_loader.cpp, tests/m2a_linear_engine_tests.cpp and docs/analog-replay.md. Compare complete waveform samples and grid as well as separate device, factor and solve measurements.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-LIN-003
+
+[REQUIREMENT]
 UID: ARCH-LIN-004
 STATUS: Proposed
 TITLE: Independent numerical solver verification

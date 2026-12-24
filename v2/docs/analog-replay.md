@@ -1075,3 +1075,84 @@ percentages, was 55.14 / 34.15 for newton.cpp, 49.48 / 35.76 for
 analyses.cpp, 18.00 / 13.28 for linear_devices.cpp and 48.04 / 33.21 for
 osdi_loader.cpp. CLI coverage was unmeasured. No full 113-deck replay
 or public qualification was performed for this change.
+
+## Sparse factorization and device profile (ARCH-LIN-006)
+
+Starting at 68c0c79, use the same MSVC /O2 Release build and providers
+as ARCH-QUAL-044. RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074
+(`crates/rspice-matrix/src/sparse.rs`) separates symbolic analysis and
+numeric refactorization and can fall back on pivot growth. Its native
+SOI devices can reuse a linearization under bypass tolerances
+(`crates/rspice-core/src/circuit/nonlinear.rs`). Our generic OSDI
+interface has no equivalent model-specific error contract. Instead we
+precompute the resistive and reactive scatter lists and keep all model
+evaluations. Duplicate slots retain accumulation order in each matrix.
+
+The built-in CPU sparse solver caches the ordered reach of each column
+while its predecessors retain the same pivots and ordered lower rows.
+A cancellation can remove a row even without a pivot change. At the
+first difference we recompute subsequent reach. We still recompute
+all numeric factors, compare pivot magnitudes in the original order
+and check backward error. A budget of 32 stored row indices per input
+nonzero across the matrix limits the cached prefix. Further columns
+share scratch space. KLU and dense solvers are unchanged.
+
+### Reproduction and scope
+
+Use the 6 ns ring copies above, then make separate 1 ns copies changing
+only the stop time. Run `spice_v2_cli run ring51.cir --csv out.csv --json out.json`
+without the growth cap. Check SHA-256 on each complete CSV, including
+timestamps. In a separate profiling build, accumulate steady-clock
+elapsed time and call counts around `plan.evaluate_all`, `linear_solver.factor`
+and `linear_solver.solve` in newton.cpp. This measures Newton work only.
+Device time includes stamping. Other costs include startup, transient
+history evaluation, residual checks and export. Timers and raw results
+are local under E:/Artifacts/Spice-V2-lu-68c0c79.
+
+| 1 ns profile | Calls per run | Baseline seconds | Revised seconds |
+|---|---:|---:|---:|
+| FD device evaluation | 2214 | 1.822 | 1.792 |
+| FD factor | 1804 | 0.431 | 0.202 |
+| FD solve | 1804 | 0.028 | 0.025 |
+| DD device evaluation | 3035 | 3.503 | 3.959 |
+| DD factor | 2457 | 21.175 | 11.567 |
+| DD solve | 2457 | 0.357 | 0.327 |
+
+Separate uninstrumented runs in baseline, revised, revised, baseline
+order. Each pair below gives wall / process CPU seconds. The machine
+was shared with verification jobs. Two samples per build do not support
+a confidence interval or a general speed ranking.
+
+| Ring | Baseline | Revised | Revised | Baseline |
+|---|---:|---:|---:|---:|
+| FD | 8.116 / 3.719 | 5.067 / 3.297 | 4.780 / 3.656 | 8.102 / 3.922 |
+| DD | 27.540 / 22.047 | 19.710 / 14.656 | 20.417 / 14.766 | 30.123 / 22.859 |
+
+The same 1 ns ngspice-47+ ASCII raw command took 1.354 s FD and
+1.564 s DD. RSpice debug case runner with live references computed
+66 time points per circuit but lacked a comparable print table. With
+only `.print tran v(out)` added, wall time including harness work was
+3.231 s FD and 4.571 s DD. Its own comparison reported zero FD and
+ten DD mismatches at relative 1e-4 and absolute 1e-9. This limited
+output is different from the full-map comparison. V2 still missed
+1781/3720 FD and 8481/10332 DD values under the ARCH-QUAL-044 bounds.
+No new deck agreement or full 50 ns qualification is claimed.
+
+All eight 1 ns CLI results matched their respective baseline CSV hashes.
+FD retained 324 accepted steps and 85 retries. DD retained 430 and 142.
+Both instrumented 6 ns runs also reproduced the ARCH-QUAL-044 default
+CSV hashes exactly. FD took 31.062 s and DD 203.542 s. DD still spent
+118.806 s in factorization and 36.194 s in device evaluation. There is
+no consistent measured reduction in isolated device evaluation time.
+
+### Checks
+
+Repeat the CMake, CTest and SOI commands under ARCH-QUAL-044. The 18
+suites passed including 3000 seeded fuzz cases, as did SOI charge replay,
+nine ngspice fixtures and nine invalid-input checks. The extended M2a
+suite passed separately with all 12 tests including a 256-row complex
+chain and 128 real refactors (seed 0x51A2). A compiled mutation ignoring
+the lower-row check failed the analytical solution test. StrictDoc 0.30.4
+parsed six files. LLVM coverage from M2a and the SOI charge test combined
+was 89.54% lines / 85.42% branches in sparse_lu.cpp and 48.32% / 33.39%
+in osdi_loader.cpp. No whole-program coverage or public qualification.

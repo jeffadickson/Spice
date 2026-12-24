@@ -409,10 +409,12 @@ public:
                 StatusCode::InvalidArgument, "OSDI state_idx_off exceeds instance_size", instance_id_);
         }
 
-        /* Pre-bind every OSDI Jacobian entry to its post-collapse CSC SlotId (or nullopt if grounded). */
+        /* Pre-bind ungrounded OSDI Jacobian entries to post-collapse CSC slots. */
         jac_resist_buf_.assign(desc_->num_jacobian_entries, 0.0);
         jac_react_buf_.assign(desc_->num_jacobian_entries, 0.0);
-        jac_slots_.resize(desc_->num_jacobian_entries);
+        resist_scatter_.clear();
+        react_scatter_.clear();
+        local_x_.resize(unique_unknowns_.size() + 1u);
 
         for (std::uint32_t j = 0; j < desc_->num_jacobian_entries; ++j) {
             const auto& entry = desc_->jacobian_entries[j];
@@ -428,9 +430,12 @@ public:
                     return Diagnostic::error(
                         StatusCode::InvalidArgument, "OSDI Jacobian CSC slot missing from pattern", instance_id_);
                 }
-                jac_slots_[j] = slot;
-            } else {
-                jac_slots_[j] = std::nullopt;
+                // Preserve descriptor order within each matrix, including
+                // repeated slots after node collapse. Ground has no CSC slot.
+                if (entry.flags & SPICE_OSDI_JACOBIAN_ENTRY_RESIST)
+                    resist_scatter_.push_back({j, slot});
+                if (entry.flags & SPICE_OSDI_JACOBIAN_ENTRY_REACT)
+                    react_scatter_.push_back({j, slot});
             }
         }
 
@@ -451,7 +456,7 @@ public:
         }
 
         const std::size_t local_dim = unique_unknowns_.size() + 1u;
-        local_x_.assign(local_dim, 0.0);
+        local_x_[0] = 0.0; // Ground sink. The loop overwrites every other slot.
         for (std::size_t k = 0; k < unique_unknowns_.size(); ++k) {
             const std::uint32_t u = unique_unknowns_[k].value;
             if (u >= ctx.x.size() || !std::isfinite(ctx.x[u])) {
@@ -560,21 +565,15 @@ public:
             desc_->load_jacobian_react(instance_data_.data(), model_data_.data(), 1.0);
         }
 
-        for (std::uint32_t j = 0; j < desc_->num_jacobian_entries; ++j) {
-            if (!jac_slots_[j].has_value()) continue;
-            const auto flags = desc_->jacobian_entries[j].flags;
-            if ((flags & SPICE_OSDI_JACOBIAN_ENTRY_RESIST) != 0u) {
-                if (!target.add_df(*jac_slots_[j], m_mult_ * jac_resist_buf_[j])) {
-                    return Diagnostic::error(
-                        StatusCode::NumericalFailure, "nonfinite OSDI resist Jacobian", instance_id_);
-                }
-            }
-            if ((flags & SPICE_OSDI_JACOBIAN_ENTRY_REACT) != 0u) {
-                if (!target.add_dq(*jac_slots_[j], m_mult_ * jac_react_buf_[j])) {
-                    return Diagnostic::error(
-                        StatusCode::NumericalFailure, "nonfinite OSDI react Jacobian", instance_id_);
-                }
-            }
+        for (const auto& [source, slot] : resist_scatter_) {
+            if (!target.add_df(slot, m_mult_ * jac_resist_buf_[source]))
+                return Diagnostic::error(
+                    StatusCode::NumericalFailure, "nonfinite OSDI resist Jacobian", instance_id_);
+        }
+        for (const auto& [source, slot] : react_scatter_) {
+            if (!target.add_dq(slot, m_mult_ * jac_react_buf_[source]))
+                return Diagnostic::error(
+                    StatusCode::NumericalFailure, "nonfinite OSDI react Jacobian", instance_id_);
         }
 
         return Diagnostic::success();
@@ -751,7 +750,11 @@ private:
     std::vector<double> qlim_local_;
     std::vector<double> jac_resist_buf_;
     std::vector<double> jac_react_buf_;
-    std::vector<std::optional<SlotId>> jac_slots_;
+    struct ScatterEntry {
+        std::uint32_t source;
+        SlotId slot;
+    };
+    std::vector<ScatterEntry> resist_scatter_, react_scatter_;
     double setup_temp_k_{300.15};
     double m_mult_{1.0};
     bool bound_{false};

@@ -10,6 +10,7 @@
 #include <complex>
 #include <iostream>
 #include <numbers>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -563,6 +564,76 @@ TEST_CASE("Flat C ABI executes OP, AC, and transient end-to-end with contiguous 
 
     spice_circuit_destroy(ckt);
     spice_engine_destroy(eng);
+}
+
+TEST_CASE("Sparse LU replay tracks pivot changes, cancellation and failed factors", "[m2a][sparse]") {
+    std::unique_ptr<RealLinearSolver> solver;
+    REQUIRE(create_real_solver(BackendPreference::SparseLu, solver).ok());
+    // An edge from row 0 to row 2 can appear without changing the pivot.
+    // Column 1 must then reach row 2 even though it has no such input entry.
+    const CscPattern pattern{3, {0, 2, 4, 6}, {0, 2, 0, 1, 1, 2}};
+    REQUIRE(solver->analyze(pattern).ok());
+    std::mt19937 rng(0x51A2u);
+    for (int i = 0; i < 128; ++i) {
+        const double a = 2 + rng() % 8;
+        const double b = i % 4 == 0 ? 0.0 : (i % 4 == 1 ? 1.0 : 12.0);
+        const std::vector<double> matrix{a, b, 1, 3, 1, 4};
+        // Independent right-hand side for x = (1,-2,3).
+        const std::vector<double> rhs{a - 2, -3, b + 12};
+        std::vector<double> x(3);
+        REQUIRE(solver->factor(matrix).ok());
+        REQUIRE(solver->solve(rhs, x).ok());
+        REQUIRE(std::abs(x[0] - 1) < 1e-12);
+        REQUIRE(std::abs(x[1] + 2) < 1e-12);
+        REQUIRE(std::abs(x[2] - 3) < 1e-12);
+        if (i % 13 == 12) {
+            auto singular = matrix;
+            singular[4] = singular[5] = 0;
+            REQUIRE(!solver->factor(singular).ok());
+            REQUIRE(!solver->solve(rhs, x).ok());
+        }
+    }
+    // Reanalyze a different graph of the same size.
+    REQUIRE(solver->analyze(CscPattern{3, {0, 1, 2, 3}, {0, 1, 2}}).ok());
+    const std::vector<double> diag{2, 3, 4};
+    std::vector<double> x(3);
+    REQUIRE(!solver->solve(diag, x).ok());
+    REQUIRE(solver->factor(diag).ok());
+    REQUIRE(solver->solve(diag, x).ok());
+    REQUIRE(x == std::vector<double>(3, 1.0));
+}
+
+TEST_CASE("Complex sparse reach falls back to scratch on a long chain", "[m2a][sparse]") {
+    // Each column touches row zero, which reaches every preceding pivot
+    // along the subdiagonal. Structural zeros make reach quadratic while
+    // the actual factors and the persistent cache remain linear in n.
+    constexpr std::uint32_t n = 256;
+    CscPattern pattern{n, {0}, {}};
+    std::vector<Complex> values;
+    for (std::uint32_t j = 0; j < n; ++j) {
+        if (j != 0) {
+            pattern.row_idx.push_back(0);
+            values.emplace_back(0);
+        }
+        pattern.row_idx.push_back(j);
+        values.emplace_back(2, 1);
+        if (j + 1 < n) {
+            pattern.row_idx.push_back(j + 1);
+            values.emplace_back(0.25, 0);
+        }
+        pattern.col_ptr.push_back(values.size());
+    }
+    std::unique_ptr<ComplexLinearSolver> solver;
+    REQUIRE(create_complex_solver(BackendPreference::SparseLu, solver).ok());
+    REQUIRE(solver->analyze(pattern).ok());
+    for (double scale : {1.0, 2.0, 0.5}) {
+        values.front() = Complex{2, 1} * scale;
+        std::vector<Complex> rhs(n, Complex{2.25, 1}), x(n);
+        rhs.front() = values.front();
+        REQUIRE(solver->factor(values).ok());
+        REQUIRE(solver->solve(rhs, x).ok());
+        for (const auto z : x) REQUIRE(std::abs(z - Complex(1)) < 1e-12);
+    }
 }
 
 #if !defined(SPICE_V2_USE_CATCH2)
