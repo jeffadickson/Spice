@@ -336,3 +336,80 @@ PD RampVg2 and the two MOS6 originals). Separate instrumentation of
 SoiQualification.c during the AC suite covered 84.28% lines and 69.32%
 branches. Profiling links warned LNK4098. No upstream kernel, script or
 whole-engine coverage claimed.
+
+### SOI body and transient recovery, Meyer resolution and conditional checks
+
+ARCH-QUAL-032 through ARCH-QUAL-034 build on 08f7697. The same 113
+deck hashes produced 73 native completions (previously 71), 34 rejections,
+five numerical failures and one 30 s timeout. Both additions are executions.
+Results below distinguish full RAW comparisons from supplemental captures.
+
+- The PD kernel consumes D G S E B T P in positional order. When P is
+  absent its setup creates an internal floating body. At Vg = 1.5 V,
+  Vb = 0.5 V, the t4 internal voltage is 0.0230461963 V and I(Vb) is zero.
+  Substituting the previous adapter that bound node five to P reproduces
+  3,846 errors in 14,949 values. All three t4 sweeps now agree on 42,129
+  values and the three gate AC fixtures agree on 364 components. No
+  seven-terminal contact or independent device-equation claim.
+- DD RampVg2 previously stalled at t = 0. A diagnostic row was one Newton
+  iteration behind the physical solution. After a failed solve the retry
+  rolls back trial state, seeds prescribed voltages and allows finite
+  voltage-limited OSDI steps across a temporary residual increase. The final
+  full step and residual and update gates still apply. The original DD ramp
+  finishes 1,001 steps to 1 ns with 2,304 misses in 55,566 comparisons.
+- Fixed trap with incremental Meyer charge limits growth after a source
+  corner and retries large node swings before history commit. The 0.1 V
+  subdivision threshold is a heuristic with a minimum-step floor. It adds
+  work and does not establish an error bound. Simpleinv misses fell from
+  245 to 230 of 1,570 and mos6inv from 4,182 to 4,063 of 13,860. Both
+  remain mismatches. An exploratory adaptive run reached the LTE floor.
+- The original nested if-elseif program uses both equality spellings, an
+  inline dollar comment, branch current and redirected print. Both engines
+  pass the 300 ohm assertion. V2 captures print in stderr without writing a
+  deck-selected path. The branch vector follows positive-terminal current.
+- DD and FD ring51, both fourbitadder paths and mosmem fail Newton recovery.
+  PD ring51 exceeded the native time budget. The ngspice reference had four
+  30 s timeouts. Only PD ring51 finished on a 180 s retry. DD ring51 and
+  both mesa12 variants remain timeouts. Three XSPICE commands exited 1.
+
+Raw evidence stays in E:/Artifacts/Spice-V2-soifix-08f7697. Use the
+preceding provider build and replay procedure with reference for fresh
+ngspice output and full for the final V2 rerun. Retry timed-out oracle
+commands with unchanged arguments and a 180 s cap, preserving partial
+outputs. The comparator uses 1e-4 relative plus 1e-6 V or 1e-9 A.
+The CLI used for the replay was preserved as verified-cli.exe before
+relinking test dependencies. SHA-256 digests
+
+- CLI 8FE45FF37B0DA5C20A291E1AC21D4A4BDCD03D1B0765E68C7AAB7BE4D9754A3A
+- ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- full/runs.csv 025609FF84304CE4FAD19902B92181AE9EE925CD72EA13570006A790A5A5FE01
+- reference/runs.csv 8AD211DC928C720D6786B433E73010D0A70251BB19F4FCF10EE725935617BFEB
+- full/comparison.csv 3B026606193CEB5194FD7D7702E896268E8FF728DA20472CFF0A9BA9DFE922FA
+- control/capture.csv 8031D83B38B6588DD882EDE5846FD108ABCEB2470C8CAE6C069D139EC669885B
+
+Original RAW results were 15 agreements (previously 14), 20 mismatches
+and 38 completed decks without usable original RAW. Of those 38, separate
+instrumented control captures yielded 23 agreements (previously 22),
+one mismatch (temper-2), one unmapped (temper-1) and 13 without capture.
+The newly captured conditional matched both OP values. No prior RAW
+agreement was lost. On simpleinv and mos6inv the cost rose from 301
+accepted steps each to 425 and 903 with 108 and 733 rejections respectively.
+This calls for better step prediction and device-local error estimates.
+
+StrictDoc 0.30.4 SDReader parsed all six requirements files. The focused
+Qualification.ps1 branch and MOS6 blocks passed 72 assertions in Release.
+SoiQualification.ps1 passed the six comparisons, nine invalid inputs and
+the DD ramp completion check. Restoring the old PD binding was the targeted
+mutation. No broad mutation run. LLVM 23 profiling of the focused checks and
+deck probes across analyses.cpp, newton.cpp, spice_parser.cpp and
+control_checks.hpp measured 28.82% lines and 19.13% branches. The separate
+instrumented provider with the previous host covered 84.38% lines and
+70.79% branches of SoiQualification.c. Profiling links warned LNK4098.
+No script, vendor kernel or whole-system coverage measurement.
+
+CTest -j 2 --timeout 600 --output-on-failure -E public_qualification
+passed 18/18 targets including the 3,000 mutated input suite (seed
+0x5EED2026). Only the focused public CLI blocks above were rerun.
+The test build depended on the running CLI and hit LNK1104. Serializing
+the relink after the native replay resolved it. A separate PD ring51
+run with verified-cli.exe and the original deck also timed out at 240 s.

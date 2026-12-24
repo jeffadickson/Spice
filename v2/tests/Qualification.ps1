@@ -13,13 +13,13 @@ function Assert-Condition($Condition,$Reason){
     if(!$Condition){throw $Reason}
     $script:count++
 }
-function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false){
+function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false,[int]$ExpectedExit=3){
     $base=Join-Path $Output $Id
     if(Test-Path -LiteralPath "$base.cir"){throw "Use fresh output: $base"}
     [IO.File]::WriteAllText("$base.cir","Qualification $Id`n$Body`n.end`n")
     & $Engine run "$base.cir" --json "$base.json" --csv "$base.csv" > "$base.out" 2> "$base.err"
     if($Reject){
-        Assert-Condition ($LASTEXITCODE -eq 3 -and !(Test-Path -LiteralPath "$base.csv")) "$Id must reject without publishing"
+        Assert-Condition ($LASTEXITCODE -eq $ExpectedExit -and !(Test-Path -LiteralPath "$base.csv")) "$Id must reject without publishing"
         return
     }
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
@@ -131,6 +131,12 @@ foreach($test in 'valid','early','shape','unknown','ambiguous','stale'){
     $doc=Get-Content -LiteralPath "$base.json" -Raw|ConvertFrom-Json
     Assert-Condition ($doc.control_plots.Count -eq 2 -and $doc.control_scalars.bias -eq 2 -and $doc.control_scalars.delta -eq 0 -and $doc.control_scalars.r -eq 1000 -and ($doc.control_plots[1].frequency -join ',') -eq '1,2') 'plot binding'
 }
+# Branch vectors must retain passive sign convention and redirection stays in memory.
+$branch="V1 a 0 2`nR1 a 0 1k`n.control`nop`nlet z=-2/v1#branch`nprint z > report.txt`nif abs(z-1000)>1e-8`nquit 1`nend`n.endc"
+$null=Invoke-Deck 'branch-current' $branch
+Invoke-Deck 'branch-unknown' ($branch.Replace('v1#','v2#')) $true 1
+Invoke-Deck 'branch-path' ($branch.Replace('report.txt','../report.txt')) $true 1
+Invoke-Deck 'broken-equality' "V1 a 0 2`n.if (1 === 1)`nR1 a 0 1k`n.endif`n.op" $true
 $reduce="compose vals values 1 4 -5`necho `$&vals`nif vecmax(abs(vals)) > 4 and vecmin(vals) eq -5`nquit 0`nend`nquit 1"
 $check=@(Invoke-Deck 'reduce-in-if' "$fixture`n.control`nop`n$reduce`n.endc")
 Assert-Condition ($check.Count -eq 4) 'vector reduction in predicate'
@@ -162,6 +168,14 @@ Assert-Condition ($gateTime.Count -ge 11) 'Meyer ramp length'
 foreach($point in $gateTime|Select-Object -Skip 1){
     Assert-Condition ([math]::Abs([double]$point.'i(Vg)'/(-1e8*$cg)-1) -lt 1e-7) 'Meyer ramp displacement current'
 }
+# A coarse ramp must be subdivided before committing path-dependent charge.
+$fast=@(Invoke-Deck 'meyer-fast' "$($gate.Replace('1n 2.1','1n 3'))`n.tran 500p 1n")
+for($i=1;$i -lt $fast.Count;$i++){
+    $swing=[double]$fast[$i].'v(g)' - [double]$fast[$i-1].'v(g)'
+    Assert-Condition ($swing -gt 0 -and $swing -le 0.10000001) 'Meyer voltage resolution'
+    Assert-Condition ([math]::Abs([double]$fast[$i].'i(Vg)'/(-1e9*$cg)-1) -lt 1e-6) 'Meyer retry current'
+}
+Assert-Condition ([math]::Abs([double]$fast[-1].'v(g)'-3) -lt 1e-9) 'Meyer ramp completed'
 # ARCH-QUAL-030. The deck cannot choose a trusted host directory.
 $savedSoi=$env:SPICE_V2_SOI_OSDI_DIR
 try {

@@ -40,13 +40,37 @@ m1 d g s e n1 w=10u l=0.25u
             if($LASTEXITCODE -notin 3,4 -or (Test-Path -LiteralPath "$base.json")){throw "expected rejection $base ($LASTEXITCODE)"}
         }
     }
+    # Exercise all bias pairs, including the internal body and contact current.
+    # The fifth node does not imply a physical P contact on the PD parser path.
+    foreach($family in 'fd','dd','pd'){
+        $file=Join-Path $Corpus "bsim3soi$family/t4.cir"
+        Copy-Item -LiteralPath $file -Destination "$inputDir/body-$family.cir"
+    }
     $run=Join-Path $Output 'ac-results'
     & "$PSScriptRoot/../scripts/Run-OriginalCorpus.ps1" -Corpus $inputDir -Engine $Engine -Output $run -Ngspice $Ngspice|Out-Null
     $results=@(& "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $run -Reference $run)
-    if($results.Count -ne 3){throw 'Incomplete AC suite'}
+    if($results.Count -ne 6){throw 'Incomplete AC/body suite'}
     foreach($row in $results){
-        $expected=if($row.deck -eq 'fd.cir'){112}else{126}
+        $expected=switch($row.deck){
+            'fd.cir' {112}
+            'body-pd.cir' {14949}
+            'body-dd.cir' {13590}
+            'body-fd.cir' {13590}
+            default {126}
+        }
         if($row.result -ne "agree 0/$expected missing="){throw "$($row.deck) $($row.result)"}
+    }
+    # Regression for a stalled t=0 solve. This checks completion and the
+    # imposed gate pulse. Body waveform agreement is a separate corpus gate.
+    $ramp=Join-Path $Corpus 'bsim3soidd/RampVg2.cir'
+    $base=Join-Path $Output 'dd-ramp'
+    & $Engine run $ramp --csv "$base.csv" --json "$base.json" *> "$base.log"
+    if($LASTEXITCODE){throw "DD ramp failed ($LASTEXITCODE)"}
+    $points=Import-Csv -LiteralPath "$base.csv"
+    if($points.Count -lt 1001 -or $null -eq $points[0].'v(m1:Body)' -or
+       [double]$points[0].time_s -ne 0 -or [math]::Abs([double]$points[-1].time_s-1e-9) -gt 1e-20 -or
+       [math]::Abs(($points | Measure-Object -Property 'v(g)' -Maximum).Maximum-2) -gt 1e-8){
+        throw 'Incomplete DD ramp'
     }
     $results
 } finally {

@@ -114,7 +114,13 @@ class ControlChecks {
                 auto j = i+1;
                 while (j < expr.size() && (std::isalnum(static_cast<unsigned char>(expr[j])) || expr[j]=='_')) ++j;
                 const auto id = expr.substr(i,j-i);
-                if ((id == "vecmax" || id == "vecmin") && expr[j] == '(') {
+                if (expr.compare(j, 7, "#branch") == 0) {
+                    // ngspice's branch vector uses the same positive-terminal sign as i(source).
+                    const auto key = "i(" + id + ")";
+                    if (!ready_ || !columns_.contains(key)) throw std::runtime_error("unknown branch " + id);
+                    bind(columns_.at(key));
+                    j += 7;
+                } else if ((id == "vecmax" || id == "vecmin") && expr[j] == '(') {
                     // Reduce only the parenthesized operand, so comparisons
                     // outside it see one scalar independent of vector length.
                     const auto begin = ++j;
@@ -263,7 +269,20 @@ class ControlChecks {
                     throw std::runtime_error("control check failed: quit " + c.arg);
                 stopped_ = true;
             } else if (c.op == "echo") std::cerr << expand(c.arg, true) << '\n';
-            else if (c.op == "print") std::cerr << c.arg << " = " << number(eval(c.arg)) << '\n';
+            else if (c.op == "print") {
+                // Keep redirected output in the captured report. The deck must
+                // never get filesystem access. Only a bare filename is accepted.
+                auto display = c.arg;
+                if (const auto pos = display.find(" > "); pos != display.npos) {
+                    const auto file = trim(display.substr(pos + 3));
+                    if (file.empty() || file.front() == '.' ||
+                        file.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-") != file.npos)
+                        throw std::runtime_error("invalid print destination");
+                    display = trim(display.substr(0, pos));
+                    std::cerr << "[captured " << file << "] ";
+                }
+                std::cerr << display << " = " << number(eval(display)) << '\n';
+            }
             else throw std::runtime_error("unexpected command " + c.op);
         }
     }

@@ -519,6 +519,13 @@ Diagnostic run_transient(
     // switch inside them, invalidating a smooth chord estimate across the event.
     // Keep their existing multistep LTE policy until event localization is available.
     const bool control_chords = opts.adaptive && !plan.has_nonlinear;
+    // Incremental Meyer charge integrates endpoint capacitances along the
+    // voltage path. Resolve that path even on a coarse requested output grid.
+    const bool resolve_charge = !opts.adaptive && opts.method == IntegrationMethod::Trapezoidal &&
+        std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& element) {
+            const auto* mos = std::get_if<core::MosfetSpec>(&element);
+            return mos && mos->level == 6;
+        });
     double h_desired = std::min(opts.step_s, max_step);
     std::size_t bp_idx = 0;
     bool force_be_retry = false;
@@ -544,14 +551,20 @@ Diagnostic run_transient(
             h = std::min(h, std::max(min_step, span * opts.lte_reltol));
         }
         // Resolve the right-hand current after the DC operating point.
-        // Subdivide once, retaining the first requested fixed-grid endpoint.
-        // A binary subdivision also works when the timescale is sub-picosecond.
+        // Limit growth after the BE seed. A jump straight to the nominal
+        // interval aliases fast displacement currents and excites trap ringing.
+        // Keep the first nominal sample and shorten again at source edges.
         if (plan.has_nonlinear && opts.method == IntegrationMethod::Trapezoidal) {
-            if (t_prev == 0.0) {
-                const double span = std::min(h, target_t);
-                if (span >= 2.0 * min_step) h = std::max(min_step, span / 128.0);
-            } else if (!opts.adaptive && t_prev < opts.step_s && opts.step_s - t_prev >= min_step) {
-                h = std::min(h, opts.step_s - t_prev);
+            if (t_prev == 0.0 || (resolve_charge && steps_since_restart == 0u)) {
+                const double span = std::min(h, target_t - t_prev);
+                if (span >= 2.0 * min_step) h = std::max(min_step, span / (resolve_charge ? 100.0 : 128.0));
+            } else if (!opts.adaptive) {
+                if (resolve_charge) {
+                    const double previous = t_prev - t_prev2;
+                    h = std::min(h, (steps_since_restart == 1u ? 1.0 : 2.0) * previous);
+                }
+                if (t_prev < opts.step_s && opts.step_s - t_prev >= min_step)
+                    h = std::min(h, opts.step_s - t_prev);
             }
         }
         // A source corner can jump the displacement current. Resolve its right
@@ -710,6 +723,20 @@ Diagnostic run_transient(
                 continue;
             }
             return solve_diag;
+        }
+        // A fast transition can span an entire channel region in a single
+        // nominal interval. Subdivide before committing nonlinear history.
+        // This is a resolution guard, not an LTE acceptance test.
+        if (resolve_charge && h > min_step * 1.001) {
+            double swing = 0.0;
+            for (std::size_t i = 0; i < plan.node_unknown_count; ++i)
+                swing = std::max(swing, std::abs(x_curr[i] - x_prev[i]));
+            if (swing > 0.1) {
+                plan.rollback_all_trials();
+                ++res.rejected_steps;
+                h_desired = std::max(min_step, h * std::clamp(0.08 / swing, 0.25, 0.5));
+                continue;
+            }
         }
         force_be_retry = false;
 

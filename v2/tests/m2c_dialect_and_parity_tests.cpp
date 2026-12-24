@@ -72,7 +72,7 @@ TEST_CASE(".FUNC user functions and nested .IF/.ELSEIF/.ELSE/.ENDIF elaborate de
         "R1 in out {rbase}\n"
         ".IF (mode == 1)\n"
         "R2 out 0 {rbase}\n"
-        ".ELSEIF (mode == 2)\n"
+        ".ELSEIF (mode = 2) $ selected\n"
         "R2 out 0 {scale(par(2k, 2k))}\n"
         ".ELSE\n"
         "R2 out 0 {3 * rbase}\n"

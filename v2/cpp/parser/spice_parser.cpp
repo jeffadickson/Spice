@@ -383,8 +383,11 @@ private:
         if (!parse_add(out, err)) return false;
         for (;;) {
             skip_ws();
-            if (pos_ + 1u < src_.size() && src_[pos_] == '=' && src_[pos_ + 1u] == '=') {
-                pos_ += 2u;
+            // In a value expression SPICE accepts both '=' and '==' for equality.
+            // Assignment is handled by the enclosing parameter declaration.
+            if (pos_ < src_.size() && src_[pos_] == '=') {
+                ++pos_;
+                if (pos_ < src_.size() && src_[pos_] == '=') ++pos_;
                 double rhs = 0.0;
                 if (!parse_add(rhs, err)) return false;
                 out = (out == rhs) ? 1.0 : 0.0;
@@ -6427,7 +6430,10 @@ Diagnostic elaborate_lines(
                 IfFrame fr{};
                 fr.parent_active = parent_on;
                 if (parent_on) {
-                    std::string expr = trim(line.text.substr(tokens[0].size()));
+                    // Dollar comments belong to the netlist condition only.
+                    // Preserve dollar substitutions in control programs.
+                    const auto comment = line.text.find_first_of("$", tokens[0].size());
+                    std::string expr = trim(line.text.substr(0, comment).substr(tokens[0].size()));
                     double cond = 0.0;
                     if (auto d = eval_value(line.line_no, expr, local_params, cond); !d.ok()) return d;
                     fr.cur_active = (cond != 0.0);
@@ -6444,7 +6450,10 @@ Diagnostic elaborate_lines(
                 if (!fr.parent_active || fr.branch_taken) {
                     fr.cur_active = false;
                 } else {
-                    std::string expr = trim(line.text.substr(tokens[0].size()));
+                    // Dollar comments belong to the netlist condition only.
+                    // Preserve dollar substitutions in control programs.
+                    const auto comment = line.text.find_first_of("$", tokens[0].size());
+                    std::string expr = trim(line.text.substr(0, comment).substr(tokens[0].size()));
                     double cond = 0.0;
                     if (auto d = eval_value(line.line_no, expr, local_params, cond); !d.ok()) return d;
                     fr.cur_active = (cond != 0.0);

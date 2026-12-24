@@ -532,6 +532,48 @@ RELATIONS:
   VALUE: ARCH-QUAL-028
 
 [REQUIREMENT]
+UID: ARCH-QUAL-032
+STATUS: Proposed
+TITLE: Preserve positional SOI body semantics
+STATEMENT: >>>
+For the pinned BSIM3SOI providers, preserve the distinction between the fifth external node and a P contact. Diagnose a PD five-terminal card whose missing P contact causes a floating internal body. Compare all mapped voltages and branch currents for nested gate and body DC sweeps across FD, DD and PD.
+<<<
+COMMENT: >>>
+Inferred. Trace scripts/SoiQualification.c to tests/SoiQualification.ps1 and docs/analog-replay.md. This does not qualify seven-terminal cards.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-030
+
+[REQUIREMENT]
+UID: ARCH-QUAL-033
+STATUS: Proposed
+TITLE: Nonlinear transient restart and retry
+STATEMENT: >>>
+For fixed trapezoidal integration with incremental Meyer charge, subdivide node swings above 0.1 V down to the minimum step and resolve the right side of source corners with a short first-order seed and bounded subsequent growth. Retry failed transient Newton solves with prescribed grounded voltages at the current time without advancing accepted charge or relaxing convergence bounds. Measure waveform discrepancies against independent reference samples.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp and cpp/solver/newton.cpp to tests/Qualification.ps1 and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-028
+
+[REQUIREMENT]
+UID: ARCH-QUAL-034
+STATUS: Proposed
+TITLE: Branch assertions in conditional netlists
+STATEMENT: >>>
+Accept single and double equality operators in conditional values, resolve source #branch vectors using the sign of i(source), and capture a redirected scalar print without granting the input filesystem access. Reject missing branches and invalid destinations.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/parser/spice_parser.cpp and cpp/cli/control_checks.hpp to tests/m2c_dialect_and_parity_tests.cpp, tests/Qualification.ps1 and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-028
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

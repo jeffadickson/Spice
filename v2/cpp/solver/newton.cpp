@@ -135,7 +135,8 @@ Diagnostic run_newton_stage(
     double gmin,
     std::vector<double>& x,
     NewtonScratch& s,
-    NewtonReport& report) {
+    NewtonReport& report,
+    bool monotone = true) {
     const std::uint32_t dim = plan.unknown_count();
     SPICE_CONTRACT_PRE(x.size() == dim);
     SPICE_CONTRACT_PRE(opts.max_iterations > 0);
@@ -221,7 +222,7 @@ Diagnostic run_newton_stage(
                             best_cand_norm = cand_norm;
                             best_cand = s.x_cand;
                         }
-                        if (cand_norm <= res_norm * (1.0 - 1.0e-4 * lam) || cand_norm <= 1.0) {
+                        if (!monotone || cand_norm <= res_norm * (1.0 - 1.0e-4 * lam) || cand_norm <= 1.0) {
                             x.swap(s.x_cand);
                             used_full_step = (lam == 1.0);
                             post_res_norm = cand_norm;
@@ -234,7 +235,10 @@ Diagnostic run_newton_stage(
                 return false;
             };
 
-            double lambda = 1.0;
+            // Auxiliary output rows can lag their physical controls by one iteration.
+            // A recovery pass may cross that residual increase, still requiring
+            // an unscaled final update and the same physical residual checks.
+            double lambda = monotone ? 1.0 : step_scale;
             for (int ls = 0; ls < 14; ++ls) {
                 if (try_lambda(lambda)) {
                     accepted = true;
@@ -305,10 +309,14 @@ Diagnostic solve_newton(
      * e.g. ln(v(1)) or R='1k*v(200)' hitting domain/zero-divisor errors before sources are stamped),
      * retry direct physical Newton seeded from grounded independent voltage sources. */
     const bool is_tran_mode = (problem.mode == dae::AnalysisMode::Transient);
-    if (problem.alpha == 0.0 && out_report.iterations <= 2u) {
+    // At a transient edge the previous solution can be far from the new
+    // prescribed voltages. Retry on the exact source manifold before
+    // perturbing the network, retaining the accepted charge history.
+    if (is_tran_mode || plan.has_osdi || (problem.alpha == 0.0 && out_report.iterations <= 2u)) {
+        plan.rollback_all_trials();
         std::vector<double> x_seed = in_out_x;
         plan.seed_grounded_voltage_sources(x_seed, 1.0, is_tran_mode, problem.time_s);
-        if (auto d = run_newton_stage(plan, linear_solver, problem, opts, 0.0, x_seed, scratch, out_report);
+        if (auto d = run_newton_stage(plan, linear_solver, problem, opts, 0.0, x_seed, scratch, out_report, !plan.has_osdi);
             d.ok()) {
             in_out_x = std::move(x_seed);
             out_report.converged = true;

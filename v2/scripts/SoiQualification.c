@@ -255,9 +255,13 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
                                        .K(sNode) = 3,
                                        .K(eNode) = 4,
 #ifdef PD_KERNEL
-                                       .K(bNodeExt) = -1,
+                                       // The PD input order is D G S E B T P. With P absent,
+                                       // upstream setup allocates a floating body even when B is supplied.
+                                       .K(bNodeExt) = s->pins == 5 ? 5 : -1,
                                        .K(tempNodeExt) = -1,
-                                       .K(pNodeExt) = s->pins == 5 ? 5 : -1};
+                                       .K(pNodeExt) = -1};
+        if (s->pins == 5)
+            fprintf(stderr, "BSIM3SOI PD: fifth node alone leaves the body floating (no P contact).\n");
 #else
                                        .K(bNodeExt) = s->pins == 5 ? 5 : -1,
                                        .K(tempNodeExt) = -1,
