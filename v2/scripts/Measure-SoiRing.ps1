@@ -1,0 +1,76 @@
+# ARCH-QUAL-040. Supplement the full signal comparison with unshifted
+# output error and crossing times. A similar period cannot award agreement.
+param([Parameter(Mandatory)][string]$Csv,[Parameter(Mandatory)][string]$Raw)
+$ErrorActionPreference='Stop'
+foreach($file in $Csv,$Raw){
+    if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw $file}
+}
+function Read-Finite([string]$field){
+    $value=[double]::Parse($field,[cultureinfo]::InvariantCulture)
+    if(![double]::IsFinite($value)){throw 'Nonfinite ring sample'}
+    $value
+}
+function Add-Sample($trace,[double]$time,[double]$volts){
+    $last=$trace.Time.Count-1
+    if($last -ge 0){
+        $prior=$trace.Time[$last]
+        $v0=$trace.Volts[$last]
+        if($time -le $prior){throw 'Non-increasing ring axis'}
+        if($volts -ge 1 -and $v0 -lt 1){
+            $cross=$prior+($time-$prior)*(1-$v0)/($volts-$v0)
+            if($cross -ge 3e-9){$trace.Edges.Add($cross)}
+        }
+    }
+    $trace.Time.Add($time)
+    $trace.Volts.Add($volts)
+}
+function New-Trace{
+    @{Time=[Collections.Generic.List[double]]::new()
+      Volts=[Collections.Generic.List[double]]::new()
+      Edges=[Collections.Generic.List[double]]::new()}
+}
+$native=New-Trace
+$reference=New-Trace
+foreach($row in Import-Csv -LiteralPath $Csv){
+    Add-Sample $native (Read-Finite $row.time_s) (Read-Finite $row.'v(out)')
+}
+$lines=[IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Raw).Path)
+if($lines[4] -ne 'Flags: real' -or $lines[5] -notmatch '^No. Variables:\s+(\d+)'){throw 'Expected real RAW'}
+$cols=[int]$Matches[1]
+if($lines[6] -notmatch '^No. Points:\s+(\d+)'){throw 'Missing point count'}
+$count=[int]$Matches[1]
+if($cols -lt 2 -or $lines.Count -ne 9+$cols+$count*$cols -or $lines[8+$cols] -ne 'Values:' -or
+   $lines[8] -notmatch '^\s*0\s+time\s+time\s*$'){throw 'Expected one complete transient'}
+$out=@(for($j=1;$j -lt $cols;$j++){
+    if($lines[8+$j] -match "^\s*$j\s+v\(out\)\s+voltage\s*$"){$j}
+})
+if($out.Count -ne 1){throw 'Missing or duplicate output'}
+for($i=0;$i -lt $count;$i++){
+    $offset=9+$cols+$i*$cols
+    $pair=$lines[$offset].Trim() -split '\s+'
+    if($pair.Count -ne 2 -or [int]$pair[0] -ne $i){throw 'Bad RAW row'}
+    Add-Sample $reference (Read-Finite $pair[1]) (Read-Finite $lines[$offset+$out[0]])
+}
+foreach($trace in $native,$reference){
+    if($trace.Time.Count -lt 2 -or $trace.Time[0] -ne 0 -or
+       [math]::Abs($trace.Time[-1]-50e-9) -gt 5e-20){throw 'Expected the complete 50 ns ring51 interval'}
+}
+$right=1
+$sum=0.0
+for($i=0;$i -lt $count;$i++){
+    $t=$reference.Time[$i]
+    while($right -lt $native.Time.Count-1 -and $native.Time[$right] -lt $t){$right++}
+    $left=$right-1
+    $weight=[math]::Clamp(($t-$native.Time[$left])/($native.Time[$right]-$native.Time[$left]),0.0,1.0)
+    $errorV=$native.Volts[$left]+$weight*($native.Volts[$right]-$native.Volts[$left])-$reference.Volts[$i]
+    $sum+=$errorV*$errorV
+}
+if(![double]::IsFinite($sum)){throw 'RMS overflow'}
+[pscustomobject]@{
+    ReferenceSamples=$count
+    OutputRmsVolts=[math]::Sqrt($sum/$count)
+    ReferenceEdges=$reference.Edges.Count
+    NativeEdges=$native.Edges.Count
+    ReferenceLastPeriodPs=if($reference.Edges.Count -ge 2){1e12*($reference.Edges[-1]-$reference.Edges[-2])}
+    NativeLastPeriodPs=if($native.Edges.Count -ge 2){1e12*($native.Edges[-1]-$native.Edges[-2])}
+}

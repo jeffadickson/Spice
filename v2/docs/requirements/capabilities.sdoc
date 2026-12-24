@@ -630,6 +630,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-028
 
 [REQUIREMENT]
+UID: ARCH-QUAL-039
+STATUS: Proposed
+TITLE: Check SOI transient charge derivatives at the converged bias
+STATEMENT: >>>
+For the DD qualification model include the channel partition dependence on back-gate voltage in the transient charge Jacobian. Retain the reference AC linearization for small-signal analysis. Compare all electrical charge rows against independent centered differences for four gate biases in each DD, FD and PD fixture. Verify that returning to an unperturbed bias after rollback restores its charge and matrix.
+<<<
+COMMENT: >>>
+Inferred. Trace scripts/Build-SoiQualification.ps1 through cpp/osdi/osdi_loader.cpp to tests/soi_charge_tests.cpp and docs/analog-replay.md. The finite bias grid does not establish validity at all operating points.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-036
+
+[REQUIREMENT]
+UID: ARCH-QUAL-040
+STATUS: Proposed
+TITLE: Preserve accepted SOI charge history across rejected steps
+STATEMENT: >>>
+In default trapezoidal SOI runs, retain accepted displacement currents separately from the Newton residual. Estimate charge error per device before cancellation between devices. Seed startup and source corners with backward Euler, bound step growth and advance history only after acceptance. Exercise retries, same-plan replay and integrated gate current balance. Compare charge-enabled ramps and original diagnostic traces separately against ngspice. Keep phase error and missing observations visible for oscillators.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/dae/device.hpp and cpp/osdi/osdi_loader.cpp through cpp/analysis/analyses.cpp to tests/soi_charge_tests.cpp, tests/SoiQualification.ps1 and docs/analog-replay.md. Explicit adaptive mode and other integration methods remain separate.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-036
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

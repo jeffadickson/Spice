@@ -29,6 +29,14 @@ try {
             if($id -eq 'b3soidd' -and $suffix -eq 'ld'){
                 $sourceText=[IO.File]::ReadAllText($file)
                 $expressions=@{
+                    # Qe1 contains T5*Xc. In the transient Jacobian include
+                    # the chain through the effective gate, body and channel
+                    # voltages. Keep the reference AC matrix for AC replay.
+                    'dQe1_dVe = dQbf0_dVe + T6 * (dVbs0_dVe - dVbsdio_dVe);'=@'
+dQe1_dVe = dQbf0_dVe + T6 * (dVbs0_dVe - dVbsdio_dVe);
+if (ckt->CKTmode & MODETRAN)
+    dQe1_dVe += T5 * (dXc_dVc*dVcs_dVe + dXc_dVb*dVbseff_dVe + dXc_dVg*dVgsteff_dVe);
+'@
                     'T5   = T1*VdsCV - T2;'='T5 = dd_partition(Vgsteff,K1,sqrtPhis,sqrtPhisd,VdsCV,CONST_2OV3);'
                     'T6   = T3*VcsCV - T4;'='T6 = dd_partition(Vgsteff,K1,sqrtPhis,sqrtPhisc,VcsCV,CONST_2OV3);'
                     'Nomi  = K1*(CONST_2OV3*T1*T0 - 0.4*T2 - T3);'='Nomi = dd_bulk_moment(Vgsteff,K1,sqrtPhis,sqrtPhisc,VcsCV,CONST_2OV3);'

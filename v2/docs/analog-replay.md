@@ -606,3 +606,130 @@ Local E:/Artifacts/Spice-V2-accuracy-0c19083 evidence, SHA-256
 - final-dd.csv 2BF16154EC8276BB2C43A629B75AE2021BBDFC0977A29731CFA127A3B2A71AE7
 - final/comparison.csv C9A4F5EC17E5E09BAD2299BC27003E771CD45B7E06BA561802A694BEC5D7B00B
 - finalcontrol/capture.csv 8031D83B38B6588DD882EDE5846FD108ABCEB2470C8CAE6C069D139EC669885B
+
+### SOI charge and waveform replay (ARCH-QUAL-039, ARCH-QUAL-040)
+
+Baseline 37e2324, MSVC 19.44 x64 Release, ngspice-47+.
+Source review of RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074
+covered crates/rspice-core-devices/src/device/mosfet/b3soi/dd/eval.rs,
+the DD and FD charge/accept paths, and
+crates/rspice-core/src/engine/transient/truncation.rs. The DD
+back-gate charge contains a partition factor Xc. Differentiating that
+product adds a chain through the effective gate, body and channel
+voltages. The pinned ngspice kernel omits that term. The local DD
+build now adds it in MODETRAN only. Keep the reference AC path separate.
+No new RSpice run or independent device implementation claim.
+
+The default SOI trapezoidal path uses two first-order startup steps,
+balanced approaches to source breakpoints and a first-order restart.
+Store accepted displacement current explicitly. A static residual at
+convergence should not supply fictitious history to a zero-charge
+diagnostic row. Trial evaluation exposes electrical charges only on
+the internal C++ Device boundary. Retain three charge levels per
+instance before circuit-wide cancellation, rotating after acceptance.
+RSpice tracks qb, qg, qd with companion current. This implementation
+uses non-ground local electrical slots after pin collapse and interval
+average currents in the existing charge error estimate. It is not
+an exact reproduction of every model's integration controller. The
+explicit adaptive path is unchanged. Rebuild all native modules after
+the internal virtual interface change.
+
+| Original RampVg2 | Previous misses | Current misses | Values |
+| --- | ---: | ---: | ---: |
+| DD | 2,304 | 1,406 | 55,566 |
+| FD | 569 | 0 | 54,537 |
+| PD | 69 | 0 | 2,058 |
+
+These original diagnostic cards use DEBUG=-1 which suppresses charge
+stamping. The new agreements come from grid handling. DD still fails
+on nine internal diagnostic vectors despite agreement on the body
+potential. A separate ngspice diagnostic with abstol=1e-12 reltol=1e-8
+vntol=1e-10 itl4=100 eliminated the observed misses at the same sample
+indices. This suggests sensitivity to iteration termination and does
+not qualify the original deck.
+
+The 113-file rerun increased original RAW agreements from 16 to 18.
+No prior agreement was lost. There were 20 mismatches, 38 completions
+without a usable original RAW, 34 rejected files and three 30 s ring
+timeouts. Separate control capture remained at 23 agreements, one
+mismatch, one unmapped and 13 unavailable. The ngspice reference
+pass had 108 zero exits, three errors and two timeouts. Comparisons
+retain 1e-4 relative plus 1 uV or 1 nA absolute.
+
+Extended 50 ns oscillators, using all reference timestamps and
+unshifted linear interpolation. RMS is over the reference samples
+of V(out), in volts. Edges are rising 1 V crossings after 3 ns.
+
+| Ring | Accepted / rejected | Misses before | Misses now | RMS before / now | Edges ngspice / V2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FD | 5,555 / 3,185 | 136,094 / 228,180 | 123,538 / 228,180 | 0.934 / 0.913 | 21 / 22 |
+| DD | 4,518 / 2,152 | 447,539 / 565,800 | 447,355 / 565,800 | 0.435 / 0.799 | 19 / 20 |
+
+The DD phase error regressed despite the small decline in mismatch
+count. A DD trial logged a GbPtr NaN diagnostic during recovery.
+The accepted CSV was finite. Two separate ngspice runs changed only
+TMAX on each original .tran card. The last complete DD period was
+2,508 ps stock, 2,413 ps at 10 ps maximum and 2,383 ps at 5 ps
+maximum. FD was 2,248, 2,173 and 2,146 ps respectively. Native
+periods were about 2,423 and 2,178 ps. Reference step sensitivity
+is substantial. No phase alignment or refined reference was used to
+award agreement.
+
+PD completed 201 DC points and 7,076 transient samples, with 7,075
+accepted and 3,414 rejected steps. The multi-analysis summary is not
+a waveform comparison. The extended probes gave 79/113 executions,
+with no extra agreements beyond the 18 original RAW and 23 separate
+control captures. Wall times were 141 s FD, 335 s DD and 520 s PD
+with two workers and competing jobs. These are not speed benchmarks.
+
+Verification used the previous section's commands with the new
+build and provider, native instead of final and control instead of
+finalcontrol. The reviewed ngspice pin is unchanged. Rebuild the
+provider with Build-SoiQualification.ps1 before running. In the same
+checked directories, the additional commands are
+
+```powershell
+& "$run/b/spice_v2_soi_charge_tests.exe" $run $corpus
+& ./v2/tests/SoiQualification.ps1 -Engine $cli -Corpus $corpus -Provider $run -Ngspice $ng -Output $run
+foreach($id in 'fd','dd'){
+    & $cli run "$corpus/bsim3soi$id/ring51.cir" --csv "$run/ring-$id.csv" --json "$run/ring-$id.json"
+    & ./v2/scripts/Measure-SoiRing.ps1 -Csv "$run/ring-$id.csv" -Raw "$run/ref/bsim3soi${id}__ring51.cir.raw"
+}
+& $cli run "$corpus/bsim3soipd/ring51.cir" --json "$run/ring-pd.json"
+```
+
+- The C++ test checked 264 voltage derivatives by centered differences
+  (10 uV perturbation, 1 aF absolute threshold) at Vg = 0.8, 1.0,
+  1.2 and 1.4 V with Vd = 1.5 V. Worst error 1.07e-20 F or less.
+  The old DD provider failed all four bias checks. DD error at 1.2 V
+  fell from 5.84e-16 F to 1.43e-21 F.
+- Each coarse transient forced at least one retry and reproduced all
+  samples on the same plan. Worst integrated gate imbalance 6.53e-28 C
+  or less. Deleting the prior displacement term in a local mutant
+  produced errors above 1e-14 C in all three families.
+- Nine auxiliary decks agreed on 42,129 DC values, 364 AC components
+  and 4,420 charge-enabled transient values with a 1 mV gate pulse.
+  Nine malformed device cards failed as expected. For exploratory
+  0 to 2 V ramps with 10 ps steps, FD missed 145/576 and PD 208/648.
+  The DD oracle stopped at a timestep failure. Small-pulse coverage
+  does not qualify large-signal switching.
+- Measure-SoiRing rejected a NaN, duplicate time, short trace and absent
+  output. CTest -j 2 --timeout 600 --output-on-failure -E public_qualification
+  passed 18/18 including 3,000 fuzz inputs (0x5EED2026). The full public
+  suite and broad mutation campaigns were not run. StrictDoc 0.30.4
+  parsed all six documents. LLVM focused coverage from the charge test
+  was 44.71% lines and 27.97% branches of analyses.cpp, 47.99% and
+  33.03% of osdi_loader.cpp. No coverage figures for PowerShell,
+  upstream kernels, provider C code or the whole system.
+
+Local E:/Artifacts/Spice-V2-history-37e2324 evidence, SHA-256
+
+- b/spice_v2_cli.exe 3E12653E17B43B34571061BB6CE249C1FFE5CB520CE30E7A5FEAD8242105B38D
+- b3soidd.osdi 65E177F2A6B2BA9C412D2471009E2A11F68B74280FA8A3AF1FC8DB9BDD79F3FD
+- native/runs.csv 5DDE0C2BC19F504A74069CE49854F0094CBB6A578C57364D084285031BD98452
+- ref/runs.csv 7307F1C79A6898E86441720113A64C167B579622471656665DA58A0771B5E213
+- native/comparison.csv DFDA4D2E7807704AD4188CCCD4E4604D44723785093179443438347A760DBA8A
+- control/capture.csv 8031D83B38B6588DD882EDE5846FD108ABCEB2470C8CAE6C069D139EC669885B
+- ring-dd.csv C880B83B1068473E44C30B78772C4796F22075CF63936E8A575D2A0079C64117
+- ring-fd.csv 18E67CA8B0B446C2FD84A262D8F59C9C2D19DDD12E5963FBF6956E336BBA4A04
+- ring-pd.json DC349159FB01DC2C6AD8E1D4A340979C4646A6B932A8FC394689CC9E6A93825C

@@ -639,6 +639,13 @@ public:
         }
     }
 
+    std::span<const double> trial_charges() const noexcept override {
+        // Qualification SOI nodes are electrical. Slot zero collects
+        // grounded pins and cannot be treated as an independent terminal.
+        if (!device_desc_.kind_id.starts_with("osdi.b3soi") || q_local_.empty()) return {};
+        return std::span<const double>(q_local_).subspan(1);
+    }
+
     void commit_trial() noexcept override {
         accepted_instance_data_ = instance_data_;
         accepted_state_ = next_state_;

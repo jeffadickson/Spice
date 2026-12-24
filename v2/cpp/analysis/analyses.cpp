@@ -550,7 +550,37 @@ Diagnostic run_transient(
     }
     const bool charge_control = implicit_edge && !caps.empty();
     double h_desired = std::min(opts.step_s, max_step);
-    if (charge_control) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
+    // Charge-sensitive compact models need a short startup interval and
+    // bounded growth after each source corner, even on the default grid.
+    const bool soi_trap = plan.has_osdi && !opts.adaptive &&
+        opts.method == IntegrationMethod::Trapezoidal &&
+        std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
+            const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
+            return device && device->model_name.starts_with("b3soi");
+        });
+    // Keep the accepted displacement current separately from the static
+    // residual. In particular, a diagnostic equation with zero charge must
+    // not inherit a small Newton residual as alternating trapezoidal history.
+    std::vector<double> displacement(soi_trap ? dim : 0, 0.0);
+    // Sample each device before circuit-wide cancellation. The integrator
+    // owns the three accepted charge levels; rejected evaluations never
+    // modify them. Per-instance charges are independent of M multiplicity.
+    struct ChargeHistory {
+        const dae::Device* device;
+        std::vector<double> last, older, oldest;
+    };
+    std::vector<ChargeHistory> histories;
+    if (soi_trap) {
+        for (const auto& device : plan.devices) {
+            const auto q = device->trial_charges();
+            if (!q.empty()) {
+                std::vector<double> seed(q.begin(), q.end());
+                histories.push_back({device.get(), seed, seed, seed});
+            }
+        }
+    }
+    const bool restart_grid = charge_control || soi_trap;
+    if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     std::size_t bp_idx = 0;
     bool force_be_retry = false;
 
@@ -578,7 +608,7 @@ Diagnostic run_transient(
         // Limit growth after the BE seed. A jump straight to the nominal
         // interval aliases fast displacement currents and excites trap ringing.
         // Keep the first nominal sample and shorten again at source edges.
-        if (plan.has_nonlinear && opts.method == IntegrationMethod::Trapezoidal) {
+        if (plan.has_nonlinear && !soi_trap && opts.method == IntegrationMethod::Trapezoidal) {
             if (t_prev == 0.0 || (resolve_charge && steps_since_restart == 0u)) {
                 const double span = std::min(h, target_t - t_prev);
                 if (span >= 2.0 * min_step) h = std::max(min_step, span / (resolve_charge ? 100.0 : 128.0));
@@ -601,7 +631,7 @@ Diagnostic run_transient(
         }
         // Avoid a tiny last interval and an ill-conditioned history ratio
         // by sharing the remaining span between the last two steps.
-        if (charge_control && t_prev + h < target_t - eps &&
+        if (restart_grid && t_prev + h < target_t - eps &&
             t_prev + 1.9 * h > target_t && target_t - t_prev >= 2.0 * min_step)
             h = 0.5 * (target_t - t_prev);
         bool truncated_to_target = false;
@@ -625,7 +655,7 @@ Diagnostic run_transient(
             // DC history contains no displacement current. A trapezoidal
             // restart would double the first ramp current, then alternate it
             // with zero. Seed nonlinear charge history after startup and edges.
-            (charge_control && (res.accepted_steps < 2 || steps_since_restart == 0)) ||
+            (restart_grid && (res.accepted_steps < 2 || steps_since_restart == 0)) ||
             force_be_retry || (plan.has_nonlinear && steps_since_restart == 0u) ||
             (opts.method == IntegrationMethod::BackwardEuler) ||
             (opts.method == IntegrationMethod::Bdf2 && steps_since_restart == 0u);
@@ -651,7 +681,7 @@ Diagnostic run_transient(
             /* Trapezoidal: F_n + (2/h) Q_n + (F_{n-1} - (2/h) Q_{n-1}) = 0. */
             alpha = 2.0 / h;
             for (std::uint32_t i = 0; i < dim; ++i) {
-                history[i] = f_prev[i] - alpha * q_prev[i];
+                history[i] = (soi_trap ? -displacement[i] : f_prev[i]) - alpha * q_prev[i];
             }
         }
 
@@ -774,28 +804,46 @@ Diagnostic run_transient(
         // Trapezoidal integration uses the third. Compare in amperes,
         // retaining accepted history unchanged across a rejected trial.
         double proposal = 2.0 * h;
-        if (charge_control && res.accepted_steps > 0) {
+        EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
+        StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
+        if (soi_trap) {
+            // Re-evaluate at the converged bias, never at a line-search probe.
+            if (auto d = plan.evaluate_all(ctx_curr, target_curr); !d.ok()) {
+                plan.rollback_all_trials();
+                return d;
+            }
+        }
+        if (restart_grid && res.accepted_steps > 0) {
             const double k = t_prev - t_prev2;
             const double l = t_prev2 - t_prev3;
-            for (const auto* cap : caps) {
-                auto charge = [&](const auto& x) {
-                    auto v = [&](core::NodeId n) { return n.is_ground() ? 0.0 : x[n.value - 1]; };
-                    return cap->farads * (v(cap->p) - v(cap->n));
-                };
-                const double q = charge(x_curr), p = charge(x_prev), r = charge(x_prev2);
+            auto limit_step = [&](double q, double p, double r, double oldest) {
                 const double i = (q - p) / h, j = (p - r) / k;
                 const double d2 = (i - j) / (h + k);
                 const double error = use_be_step ? std::abs(d2) / 2.0 :
-                    std::abs(d2 - (j - (r - charge(x_prev3)) / l) / (k + l)) / (12.0 * (h + k + l));
+                    std::abs(d2 - (j - (r - oldest) / l) / (k + l)) / (12.0 * (h + k + l));
                 const double tolerance = std::max(1e-12 + 1e-3 * std::max(std::abs(i), std::abs(j)),
                     1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
                 const double limit = 7.0 * tolerance / std::max(error, 1e-12);
                 proposal = std::min(proposal, use_be_step ? limit : std::sqrt(limit));
+            };
+            if (charge_control) {
+                for (const auto* cap : caps) {
+                    auto charge = [&](const auto& x) {
+                        auto v = [&](core::NodeId n) { return n.is_ground() ? 0.0 : x[n.value - 1]; };
+                        return cap->farads * (v(cap->p) - v(cap->n));
+                    };
+                    limit_step(charge(x_curr), charge(x_prev), charge(x_prev2), charge(x_prev3));
+                }
+            }
+            for (const auto& state : histories) {
+                const auto trial = state.device->trial_charges();
+                for (std::size_t i = 0; i < trial.size(); ++i)
+                    limit_step(trial[i], state.last[i], state.older[i], state.oldest[i]);
             }
             if (proposal <= 0.9 * h) {
                 plan.rollback_all_trials();
                 if (h <= min_step) return Diagnostic::error(StatusCode::NumericalFailure,
-                    "capacitor truncation error at minimum step");
+                    "charge truncation error at minimum step");
                 ++res.rejected_steps;
                 h_desired = std::max(min_step, proposal);
                 continue;
@@ -838,11 +886,11 @@ Diagnostic run_transient(
             }
         }
 
-        EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
-        StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
-        if (auto d = plan.evaluate_all(ctx_curr, target_curr); !d.ok()) {
-            plan.rollback_all_trials();
-            return d;
+        if (!soi_trap) {
+            if (auto d = plan.evaluate_all(ctx_curr, target_curr); !d.ok()) {
+                plan.rollback_all_trials();
+                return d;
+            }
         }
 
         if (opts.common.enable_audits && can_audit_tran) {
@@ -860,6 +908,12 @@ Diagnostic run_transient(
             merged_audit.merge_worst(step_audit);
         }
 
+        for (auto& state : histories) {
+            const auto trial = state.device->trial_charges();
+            state.oldest.swap(state.older);
+            state.older.swap(state.last);
+            std::copy(trial.begin(), trial.end(), state.last.begin());
+        }
         plan.commit_all_trials();
         res.samples.push_back(TransientSample{t_curr, x_curr});
         ++res.accepted_steps;
@@ -867,7 +921,7 @@ Diagnostic run_transient(
         res.max_step_used_s = std::max(res.max_step_used_s, h);
 
         /* Advance step-size proposal only on non-truncated steps so breakpoints don't collapse h. */
-        if (charge_control) {
+        if (restart_grid) {
             // Restart with BE at a corner, using the pre-cut proposal.
             const double next = hit_breakpoint ? 0.1 * h_desired :
                 (res.accepted_steps == 1 ? h : proposal);
@@ -888,6 +942,13 @@ Diagnostic run_transient(
             h_desired = std::min(max_step, 2.0 * h);
         }
 
+        if (soi_trap) {
+            // Do this only after acceptance. BE resets the old slope at
+            // startup, retry or breakpoint; trapezoidal steps reuse it.
+            for (std::size_t i = 0; i < dim; ++i)
+                displacement[i] = alpha * (q_curr[i] - q_prev[i]) -
+                    (use_be_step ? 0.0 : displacement[i]);
+        }
         /* Rotate multi-step history buffers. */
         x_prev3.swap(x_prev2);
         t_prev3 = t_prev2;

@@ -161,6 +161,11 @@ public:
 
     /* Reset any transient history/hysteresis state before starting a fresh transient run. */
     virtual void reset_history() noexcept {}
+
+    /* Optional per-instance charges (C) for integration error control.
+     * Read after a successful evaluation, before the next trial. Entries
+     * keep their order for the lifetime of the bound plan. */
+    [[nodiscard]] virtual std::span<const double> trial_charges() const noexcept { return {}; }
 };
 
 }  // namespace spice::dae

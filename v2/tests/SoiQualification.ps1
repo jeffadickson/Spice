@@ -32,6 +32,11 @@ m1 d g s e n1 w=10u l=0.25u
 .end
 "@
         [IO.File]::WriteAllText("$inputDir/$family.cir",$deck+"`n")
+        # Unlike the diagnostic DEBUG=-1 ramps, these cards stamp
+        # displacement currents. Include rise, plateau and falling edge.
+        $active=$deck.Replace('dc 1.2 ac 1','pulse(1.2 1.201 20p 100p 100p 50p 400p)').
+            Replace('gmin=1e-25','gmin=1e-20').Replace('.ac dec 1 1k 1g','.tran 2p 300p')
+        [IO.File]::WriteAllText("$inputDir/charge-$family.cir",$active+"`n")
         # Do not admit an unbound field, invalid dimension or host option override.
         foreach($bad in 'w=-1u','w=1u unknown_field=1','w=1u junction_gmin=1'){
             $base=Join-Path $inputDir "$family-$($bad.Length)"
@@ -49,10 +54,13 @@ m1 d g s e n1 w=10u l=0.25u
     $run=Join-Path $Output 'ac-results'
     & "$PSScriptRoot/../scripts/Run-OriginalCorpus.ps1" -Corpus $inputDir -Engine $Engine -Output $run -Ngspice $Ngspice|Out-Null
     $results=@(& "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $run -Reference $run)
-    if($results.Count -ne 6){throw 'Incomplete AC/body suite'}
+    if($results.Count -ne 9){throw 'Incomplete AC/body/charge suite'}
     foreach($row in $results){
         $expected=switch($row.deck){
             'fd.cir' {112}
+            'charge-fd.cir' {1360}
+            'charge-dd.cir' {1530}
+            'charge-pd.cir' {1530}
             'body-pd.cir' {14949}
             'body-dd.cir' {13590}
             'body-fd.cir' {13590}

@@ -1,0 +1,146 @@
+// Qualification-only centered differences at the actual DC solution.
+// No iteration history from a perturbed bias may leak into another probe.
+#include "analysis/analyses.hpp"
+#include "parser/spice_parser.hpp"
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+
+int main(int argc, char **argv)
+{
+    if (argc != 3)
+        return 2;
+    spice::parser::ParseOptions opts{};
+    opts.soi_provider_dir = argv[1];
+    int failures = 0;
+    for (const std::string family : {"dd", "fd", "pd"})
+    {
+        for (double bias : {0.8, 1.0, 1.2, 1.4})
+        {
+            opts.base_dir = std::string(argv[2]) + "/bsim3soi" + family;
+            spice::parser::ParsedDeck deck{};
+            const auto input = "charge\nvd d 0 1.5\nvg g 0 " + std::to_string(bias) +
+                               "\nvs s 0 0\nve e 0 0\n"
+                               "m1 d g s e n1 w=10u l=0.25u\n.option gmin=1e-20\n.include nmos" +
+                               family + ".mod\n.op\n.end\n";
+            if (!spice::parser::parse_spice_deck(input, deck, opts).ok())
+                return 3;
+            spice::devices::CompiledPlan plan{};
+            if (!spice::devices::compile_circuit(deck.circuit, plan).ok())
+                return 4;
+            spice::analysis::OpResult op{};
+            if (!spice::analysis::run_op(plan, {}, op).ok())
+                return 5;
+            std::vector<double> f(op.values.size()), q(f.size()), g(plan.pattern.nnz()), c(g.size());
+            auto eval = [&](const std::vector<double> &x) {
+                spice::dae::StampTarget target{f, q, g, c};
+                plan.rollback_all_trials();
+                return plan.evaluate_all({1e-10, 300.15, spice::dae::AnalysisMode::Transient, x}, target).ok();
+            };
+            if (!eval(op.values))
+                return 6;
+            const auto stamp = c;
+            const auto base = q;
+            constexpr double h = 1e-5; // volts
+            double worst = 0.0;
+            int count = 0;
+            for (std::size_t j = 0; j < plan.node_unknown_count; ++j)
+            {
+                auto x = op.values;
+                x[j] += h;
+                if (!eval(x))
+                    return 7;
+                const auto plus = q;
+                x[j] -= 2 * h;
+                if (!eval(x))
+                    return 8;
+                for (auto k = plan.pattern.col_ptr[j]; k < plan.pattern.col_ptr[j + 1]; ++k)
+                {
+                    const auto i = plan.pattern.row_idx[k];
+                    if (i >= plan.node_unknown_count)
+                        continue;
+                    const double numerical = (plus[i] - q[i]) / (2 * h);
+                    const double delta = std::abs(stamp[k] - numerical);
+                    if (!std::isfinite(delta))
+                        return 9;
+                    worst = std::max(worst, delta);
+                    if (delta > 1e-18)
+                        std::cout << i << "," << j << " " << stamp[k] << " " << numerical << "\n";
+                    ++count;
+                }
+            }
+            if (!eval(op.values) || base != q || stamp != c)
+                return 10;
+            std::cout << family << " " << bias << " checked " << count << " worst F " << worst << "\n";
+            if (worst > 1e-18 || count != (family == "fd" ? 16 : 25))
+                ++failures;
+        }
+        // A coarse drive forces charge-error rejections. Replay on the
+        // same plan to catch stale displacement current or trial history.
+        spice::parser::ParsedDeck pulse{};
+        const auto step = "switch\nvd d 0 1.5\nvg g 0 pulse(0 2 20p 100p 100p 50p 400p)\n"
+                          "vs s 0 0\nve e 0 0\nm1 d g s e n1 w=10u l=0.25u\n"
+                          ".option gmin=1e-20\n.include nmos" +
+                          family + ".mod\n.tran 50p 300p\n.end\n";
+        if (!spice::parser::parse_spice_deck(step, pulse, opts).ok())
+            return 11;
+        spice::devices::CompiledPlan plan{};
+        if (!spice::devices::compile_circuit(pulse.circuit, plan).ok())
+            return 12;
+        spice::analysis::TransientOptions tr{};
+        tr.step_s = 50e-12;
+        tr.stop_s = 300e-12;
+        spice::analysis::TransientResult first{}, second{};
+        if (!spice::analysis::run_transient(plan, tr, first).ok() || first.rejected_steps == 0 ||
+            first.samples.empty() || first.samples.back().time_s != tr.stop_s)
+            return 13;
+        if (!spice::analysis::run_transient(plan, tr, second).ok() || first.rejected_steps != second.rejected_steps ||
+            first.samples.size() != second.samples.size())
+            return 14;
+        for (std::size_t k = 0; k < first.samples.size(); ++k)
+        {
+            if (first.samples[k].time_s != second.samples[k].time_s ||
+                first.samples[k].values != second.samples[k].values)
+                return 15;
+        }
+        // Independently integrate the gate KCL residual over each accepted
+        // interval. Rejected steps must contribute no extra charge. At
+        // corners and the two startup intervals BE uses the right endpoint.
+        const auto gate = std::find_if(plan.signals.begin(), plan.signals.end(),
+                                      [](const auto &s) { return s.id == "v(g)"; });
+        if (gate == plan.signals.end())
+            return 16;
+        const auto row = static_cast<std::size_t>(gate - plan.signals.begin());
+        std::vector<double> f(plan.unknown_count()), q(f.size()), g(plan.pattern.nnz()), c(g.size());
+        double prior_q = 0, prior_f = 0, prior_t = 0, worst_balance = 0;
+        for (std::size_t k = 0; k < first.samples.size(); ++k)
+        {
+            const auto &sample = first.samples[k];
+            spice::dae::StampTarget target{f, q, g, c};
+            plan.rollback_all_trials();
+            if (!plan.evaluate_all({sample.time_s, 300.15, spice::dae::AnalysisMode::Transient, sample.values},
+                                   target).ok())
+                return 17;
+            if (k > 0)
+            {
+                const bool restart = k <= 2 || std::abs(prior_t - 20e-12) < 1e-22 ||
+                                     std::abs(prior_t - 120e-12) < 1e-22 || std::abs(prior_t - 170e-12) < 1e-22 ||
+                                     std::abs(prior_t - 270e-12) < 1e-22;
+                const double average = restart ? f[row] : (prior_f + f[row]) * 0.5;
+                const double imbalance = q[row] - prior_q + (sample.time_s - prior_t) * average;
+                if (!std::isfinite(imbalance))
+                    return 18;
+                worst_balance = std::max(worst_balance, std::abs(imbalance));
+            }
+            prior_q = q[row];
+            prior_f = f[row];
+            prior_t = sample.time_s;
+        }
+        std::cout << family << " gate balance C " << worst_balance << "\n";
+        if (worst_balance > 1e-22)
+            ++failures;
+        std::cout << family << " replayed " << first.accepted_steps << " steps after " << first.rejected_steps
+                  << " retries\n";
+    }
+    return failures;
+}

@@ -232,6 +232,10 @@ target_link_libraries(spice_v2_cli PRIVATE
 
 if(SPICE_V2_BUILD_TESTS)
     enable_testing()
+    # Requires separately reviewed model cards and provider modules.
+    add_executable(spice_v2_soi_charge_tests tests/soi_charge_tests.cpp)
+    target_include_directories(spice_v2_soi_charge_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp)
+    target_link_libraries(spice_v2_soi_charge_tests PRIVATE spice_parser spice_analysis spice_v2_warnings)
     find_program(QUALIFICATION_PWSH pwsh)
     if(QUALIFICATION_PWSH AND TARGET spice_v2_cli)
         add_test(NAME spice_v2_public_qualification COMMAND "${QUALIFICATION_PWSH}"
