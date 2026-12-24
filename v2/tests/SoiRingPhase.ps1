@@ -1,5 +1,5 @@
 # ARCH-QUAL-041. Reproducible timing checks without a provider installation.
-param([Parameter(Mandatory)][string]$Output)
+param([Parameter(Mandatory)][string]$Output,[string]$WaveDiff)
 $ErrorActionPreference='Stop'
 if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
 $csv=Join-Path $Output 'lag.csv'
@@ -13,7 +13,8 @@ $rows|Set-Content -LiteralPath $csv
   'No. Points: 6','Variables:','0 time time','1 v(out) voltage','Values:',
   '0 0','0','1 3e-9','0','2 5e-9','2','3 13e-9','0','4 15e-9','2','5 50e-9','0') |
     Set-Content -LiteralPath $raw
-$m=& $measure -Csv $csv -Raw $raw
+$m=& $measure -Csv $csv -Raw $raw -WaveDiff $WaveDiff
+if($WaveDiff -and ($m.SignalChecks -ne 6 -or $m.SignalMismatches -le 0)){throw "Missing full signal result"}
 if($m.ReferenceEdges -ne 2 -or $m.NativeEdges -ne 3 -or $m.PairedEdges -ne 2 -or
    [math]::Abs($m.FirstLagPs-1000) -gt 1e-8 -or [math]::Abs($m.LastPairedLagPs-2000) -gt 1e-8 -or
    $m.OutputRmsVolts -le 0){throw 'Incorrect crossing count, ordinal lag or RMS'}

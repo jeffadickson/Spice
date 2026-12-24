@@ -1,6 +1,6 @@
 # ARCH-QUAL-040. Supplement the full signal comparison with unshifted
 # output error and crossing times. A similar period cannot award agreement.
-param([Parameter(Mandatory)][string]$Csv,[Parameter(Mandatory)][string]$Raw)
+param([Parameter(Mandatory)][string]$Csv,[Parameter(Mandatory)][string]$Raw,[string]$WaveDiff)
 $ErrorActionPreference='Stop'
 foreach($file in $Csv,$Raw){
     if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw $file}
@@ -69,7 +69,7 @@ if(![double]::IsFinite($sum)){throw 'RMS overflow'}
 # Match by ordinal after startup. Pairing nearest edges can hide a
 # cycle slip. Keep both counts and report signed native minus oracle.
 $paired=[math]::Min($native.Edges.Count,$reference.Edges.Count)
-[pscustomobject]@{
+$metrics=[pscustomobject]@{
     PairedEdges=$paired
     FirstLagPs=if($paired){1e12*($native.Edges[0]-$reference.Edges[0])}
     LastPairedLagPs=if($paired){1e12*($native.Edges[$paired-1]-$reference.Edges[$paired-1])}
@@ -80,3 +80,25 @@ $paired=[math]::Min($native.Edges.Count,$reference.Edges.Count)
     ReferenceLastPeriodPs=if($reference.Edges.Count -ge 2){1e12*($reference.Edges[-1]-$reference.Edges[-2])}
     NativeLastPeriodPs=if($native.Edges.Count -ge 2){1e12*($native.Edges[-1]-$native.Edges[-2])}
 }
+# Optional WF-TOOLS-02 cross-check. Never upgrade a partial map to a pass.
+if($WaveDiff){
+    if(!(Test-Path -LiteralPath $WaveDiff -PathType Leaf)){throw 'Missing wavediff executable'}
+    $PSNativeCommandUseErrorActionPreference=$false
+    $report=@(& $WaveDiff --spice $Csv $Raw)
+    $code=$LASTEXITCODE
+    if($code -notin 0,1 -or $report.Count -ne $cols -or
+       $report[-1] -notmatch '^SPICE mismatches=(\d+)/(\d+)$'){throw 'Invalid wavediff report'}
+    $missed=[long]$Matches[1]
+    $total=[long]$Matches[2]
+    if($total -ne [long]$count*($cols-1) -or $missed -gt $total -or
+       (($code -eq 0) -ne ($missed -eq 0))){throw 'Inconsistent wavediff count or exit status'}
+    $outputRow=@($report | Where-Object {$_ -match '^v\(out\) '})
+    if($outputRow.Count -ne 1 -or $outputRow[0] -notmatch ' rms=(\S+) max='){throw 'Missing wavediff output RMS'}
+    $other=Read-Finite $Matches[1]
+    if([math]::Abs($other-$metrics.OutputRmsVolts) -gt 1e-12*[math]::Max(1,$other)){
+        throw 'WaveDiff and independent output RMS disagree'
+    }
+    $metrics|Add-Member -NotePropertyName SignalMismatches -NotePropertyValue $missed
+    $metrics|Add-Member -NotePropertyName SignalChecks -NotePropertyValue $total
+}
+$metrics

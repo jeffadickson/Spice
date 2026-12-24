@@ -672,6 +672,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-040
 
 [REQUIREMENT]
+UID: ARCH-QUAL-042
+STATUS: Proposed
+TITLE: Automatic voltage resolution for charge-controlled SOI transients
+STATEMENT: >>>
+On default trapezoidal SOI transients, limit each proposed step by both local device charge and the voltage predictor defect when accepted history permits. Use separate peak scales for node voltages. Rejected trials shall not raise the stored peak. Restart after source corners without extrapolating across them and reduce the restart interval when relative tolerance is tightened. Preserve explicit TMAX. Verify a lightly loaded driven node against its analytical response, compare full unmodified oscillator traces against original and refined references separately, and report the added step cost.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp through tests/soi_charge_tests.cpp and scripts/Measure-SoiRing.ps1 to docs/analog-replay.md. A local estimate does not bound accumulated phase error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-041
+
+[REQUIREMENT]
+UID: ARCH-QUAL-043
+STATUS: Proposed
+TITLE: Independent analog comparison for oscillator reports
+STATEMENT: >>>
+When given a WaveDiff executable, Measure-SoiRing shall require a complete real transient comparison on the reference time grid. Report mismatch and sample counts only when exit status, dimensions and independently calculated output RMS are consistent. Reject unsupported inputs and incomplete reports. Keep the original corpus agreement calculation independent.
+<<<
+COMMENT: >>>
+Inferred. Trace scripts/Measure-SoiRing.ps1 and tests/SoiRingPhase.ps1 to docs/analog-replay.md and WaveForge WF-TOOLS-02.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-041
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

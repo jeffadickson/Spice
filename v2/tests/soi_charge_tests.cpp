@@ -136,6 +136,21 @@ int main(int argc, char **argv)
             prior_f = f[row];
             prior_t = sample.time_s;
         }
+        // With displacement disabled this circuit is algebraic. Changes
+        // in diagnostic outputs must not trigger integration retries.
+        if (family != "pd")
+        {
+            auto diagnostic = step;
+            diagnostic.insert(diagnostic.find("0.25u") + 5, " debug=-1");
+            spice::parser::ParsedDeck static_deck{};
+            spice::devices::CompiledPlan static_plan{};
+            spice::analysis::TransientResult trace{};
+            if (!spice::parser::parse_spice_deck(diagnostic, static_deck, opts).ok() ||
+                !spice::devices::compile_circuit(static_deck.circuit, static_plan).ok() ||
+                !spice::analysis::run_transient(static_plan, tr, trace).ok() ||
+                trace.samples.empty() || trace.samples.back().time_s != tr.stop_s || trace.rejected_steps != 0)
+                return 28;
+        }
         // ARCH-QUAL-041. A declared ceiling must survive retries and
         // PULSE breakpoints without changing the nominal drive timing.
         spice::analysis::TransientResult bounded{};
@@ -156,6 +171,53 @@ int main(int argc, char **argv)
         tr.max_step_s = -1e-12;
         if (spice::analysis::run_transient(plan, tr, bounded).ok())
             return 21;
+        // ARCH-QUAL-042. A 1 fF load on the SOI gate drive stays below
+        // the charge floor. Compare its voltage with the exact sum of
+        // delayed unit-ramp responses of a 10 ps first-order network.
+        spice::parser::ParsedDeck loaded{};
+        auto loaded_step = step;
+        loaded_step.insert(loaded_step.find(".option"), "r1 g y 10k\nc1 y 0 1f\n");
+        if (!spice::parser::parse_spice_deck(loaded_step, loaded, opts).ok())
+            return 22;
+        spice::devices::CompiledPlan load_plan{};
+        if (!spice::devices::compile_circuit(loaded.circuit, load_plan).ok())
+            return 23;
+        const auto out = std::find_if(load_plan.signals.begin(), load_plan.signals.end(),
+                                      [](const auto &s) { return s.id == "v(y)"; });
+        if (out == load_plan.signals.end())
+            return 24;
+        const auto y = static_cast<std::size_t>(out - load_plan.signals.begin());
+        tr.max_step_s = 0;
+        double coarse_error = 0;
+        for (double tolerance : {1e-3, 1e-5})
+        {
+            tr.lte_reltol = tolerance;
+            spice::analysis::TransientResult waveform{};
+            if (!spice::analysis::run_transient(load_plan, tr, waveform).ok() ||
+                waveform.samples.empty() || waveform.samples.back().time_s != tr.stop_s)
+                return 25;
+            double peak_error = 0;
+            for (const auto &sample : waveform.samples)
+            {
+                auto ramp = [&](double start_ps) {
+                    const double t = std::max(0.0, sample.time_s * 1e12 - start_ps);
+                    return 0.02 * (t + 10 * std::expm1(-t / 10));
+                };
+                const double exact = ramp(20) - ramp(120) - ramp(170) + ramp(270);
+                const double error = std::abs(sample.values[y] - exact);
+                if (!std::isfinite(error))
+                    return 26;
+                peak_error = std::max(peak_error, error);
+            }
+            std::cout << family << " RC tolerance " << tolerance << " peak V " << peak_error << "\n";
+            if (tolerance == 1e-3)
+                coarse_error = peak_error;
+            else if (peak_error >= coarse_error || peak_error > 1e-3)
+                ++failures;
+        }
+        tr.lte_reltol = 0;
+        if (spice::analysis::run_transient(load_plan, tr, bounded).ok())
+            return 27;
         std::cout << family << " gate balance C " << worst_balance << "\n";
         if (worst_balance > 1e-22)
             ++failures;

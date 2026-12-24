@@ -562,6 +562,9 @@ Diagnostic run_transient(
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name.starts_with("b3soi");
         });
+    if (soi_trap && (!std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
+                     !std::isfinite(opts.lte_abstol) || opts.lte_abstol <= 0.0))
+        return Diagnostic::error(StatusCode::InvalidArgument, "invalid SOI voltage tolerances");
     // Keep the accepted displacement current separately from the static
     // residual. In particular, a diagnostic equation with zero charge must
     // not inherit a small Newton residual as alternating trapezoidal history.
@@ -589,6 +592,12 @@ Diagnostic run_transient(
         for (const auto& el : plan.circuit.elements)
             if (auto cap = std::get_if<core::CapacitorSpec>(&el)) caps.push_back(cap);
     }
+    // The charge floor can hide fast switching on lightly loaded nodes.
+    // Scale voltage error with the accepted peak on each node so a
+    // zero crossing cannot collapse the relative error budget.
+    std::vector<double> voltage_peak(soi_trap ? plan.node_unknown_count : 0);
+    for (std::size_t i = 0; i < voltage_peak.size(); ++i)
+        voltage_peak[i] = std::abs(x_prev[i]);
     const bool restart_grid = charge_control || soi_trap;
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     std::size_t bp_idx = 0;
@@ -852,10 +861,26 @@ Diagnostic run_transient(
                 for (std::size_t i = 0; i < trial.size(); ++i)
                     limit_step(trial[i], state.last[i], state.older[i], state.oldest[i], &state.current[i]);
             }
+            // ARCH-QUAL-042. Milne estimates the local voltage defect
+            // from the variable-step predictor. Combine with the charge
+            // limit before acceptance. The predictor restarts at corners.
+            // A purely algebraic diagnostic has no integration defect.
+            // Inspect the converged dQ/dx rather than matching model flags.
+            if (soi_trap && can_estimate_lte &&
+                std::any_of(c_vals.begin(), c_vals.end(), [](double c) { return c != 0.0; })) {
+                double norm = 0.0;
+                for (std::size_t i = 0; i < voltage_peak.size(); ++i) {
+                    const double scale = opts.lte_abstol + opts.lte_reltol *
+                        std::max(voltage_peak[i], std::abs(x_curr[i]));
+                    norm = std::max(norm, lte_scale * std::abs(x_curr[i] - x_pred[i]) / scale);
+                }
+                if (norm > 0.0)
+                    proposal = std::min(proposal, 0.85 * h * std::pow(norm, -1.0 / (order + 1)));
+            }
             if (proposal <= 0.9 * h) {
                 plan.rollback_all_trials();
                 if (h <= min_step) return Diagnostic::error(StatusCode::NumericalFailure,
-                    "charge truncation error at minimum step");
+                    "transient truncation error at minimum step");
                 ++res.rejected_steps;
                 h_desired = std::max(min_step, proposal);
                 continue;
@@ -930,6 +955,8 @@ Diagnostic run_transient(
             state.older.swap(state.last);
             std::copy(trial.begin(), trial.end(), state.last.begin());
         }
+        for (std::size_t i = 0; i < voltage_peak.size(); ++i)
+            voltage_peak[i] = std::max(voltage_peak[i], std::abs(x_curr[i]));
         force_be_retry = false; // Only an accepted step can complete recovery.
         plan.commit_all_trials();
         res.samples.push_back(TransientSample{t_curr, x_curr});
@@ -940,7 +967,13 @@ Diagnostic run_transient(
         /* Advance step-size proposal only on non-truncated steps so breakpoints don't collapse h. */
         if (restart_grid) {
             // Restart with BE at a corner, using the pre-cut proposal.
-            const double next = hit_breakpoint ? 0.1 * h_desired :
+            // At a source corner the predictor has no usable slope.
+            // BE local error scales as h^2. Reduce the conventional
+            // one-tenth restart for stricter relative accuracy requests.
+            const double restart = soi_trap
+                ? 0.1 * std::sqrt(std::min(1.0, opts.lte_reltol / TransientOptions{}.lte_reltol))
+                : 0.1;
+            const double next = hit_breakpoint ? restart * h_desired :
                 (res.accepted_steps == 1 ? h : proposal);
             h_desired = std::clamp(next, min_step, max_step);
         } else if (control_chords && !have_slope) {

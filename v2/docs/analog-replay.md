@@ -863,3 +863,112 @@ Local E:/Artifacts/Spice-V2-phase-f862a3e, SHA-256
 - max3-dd/step.raw E3CB0414677AD535893F24F8A9B9AAE28C18392286A00BD9363059EFA9F2AE63
 - max1.25-fd/step.raw CF70F60EE2ADF9B65D3B880103EB6CAF1CCDF801A01E913B692FCDCFBF02AEA4
 - fine-fd.csv E6364821C67F28783CD0F464692560985C36359194DCA439BABC098DDF4557A1
+
+## Automatic SOI step selection (ARCH-QUAL-042, proposed)
+
+The charge floor can hide switching on a small load. In the default
+SOI trapezoidal path the variable-step Milne voltage estimate now
+limits the proposal together with the existing charge estimate. Each
+node has its own accepted peak. A rejected trial cannot increase that
+peak. The scale in volts is the absolute tolerance plus the relative
+tolerance times the larger of the accepted peak and trial magnitude.
+The 0.85 safety factor and order-dependent exponent follow the existing
+adaptive controller. At an input corner a smaller relative tolerance
+also reduces the first backward-Euler step by the square root of the
+tolerance ratio. Explicit TMAX remains a ceiling. These are local
+controls and give no bound on accumulated phase.
+
+On the first pass a purely algebraic FD diagnostic lost agreement
+(244/54537 misses). There is no integration error to control when
+the converged charge Jacobian is zero. Skipping the voltage estimate
+in that case restored the FD result and the previous DD diagnostic
+mismatch count. The original circuits and tolerances were unchanged.
+
+### Original comparison versus resolution diagnostics
+
+Baseline acbc7cf. Same corpus, providers, ngspice-47+ and scripts as
+ARCH-QUAL-041. The new Release CLI completed 76 of 113 originals within
+30 s each. There were 34 rejections and three ring timeouts. The
+18 agreements, 20 mismatches, 38 without original RAW evidence and
+supplemental control results (23 agreeing, one mismatch, one unmapped)
+are unchanged. Both comparison CSVs are byte-identical to the baseline.
+The new oracle run returned 108 zero exits, three nonzero and two
+timeouts. No new original pass.
+
+The extended FD job used the initial MSVC /O2 probe linked
+with acbc7cf objects. The final validation scope and corner scaling
+edits leave default tolerances unchanged. The later algebraic guard
+is inactive throughout both oscillators because of their explicit
+1 pF load. The 30 s corpus used the final build. PD was not extended.
+No time shift or rescaling. See ARCH-QUAL-041 for reference limitations.
+
+FD used 20884 accepted steps and 8119 retries over 50 ns, versus
+3715 and 1375 previously. At 2139.10 ps its last period is closer
+to the 1.25 ps reference (2136.71 ps) than the previous 2234.58 ps.
+The last common rising-edge lag fell from +1745.24 to +49.93 ps
+and RMS from 1.34654 to 0.21278 V (779164/2400840 misses).
+Against the 5 ps reference RMS fell from 1.36019 to 0.47777 V.
+Against stock it rose from 0.43751 to 1.30292 V, with 22 versus
+21 rising edges (157808/228180 misses). Refined accuracy and stock
+agreement measure different things here.
+
+The first extended DD probe exceeded 1500 s. A standalone final Release
+rerun completed in 1947.09 s (3000 s limit). It used 44105 accepted
+steps and 17841 retries, up from 3677 and 1408. FD took 562.41 s.
+Timing included different background loads. Neither is a speed benchmark.
+DD last period was 2370.78 ps versus the 3 ps reference at 2373.59 ps.
+The last common edge moved from +1358.82 to -45.84 ps and RMS fell from
+1.38210 to 0.20466 V (2003787/2736340 misses). Against 5 ps the new
+RMS was 0.48355 V. Stock RMS worsened from 0.42290 to 1.31294 V
+(492759/565800 misses, 20 versus 19 edges). These improvements on
+the finest completed references do not establish a converged solution.
+
+### Regression evidence
+
+Use the preceding build and comparison commands with a fresh E: root.
+Run `spice_v2_soi_charge_tests <provider-dir> <corpus>` and compare
+the original CSV against each RAW with Measure-SoiRing.ps1 as above.
+No TMAX was added to the native oscillator inputs in this experiment.
+
+- An independent 10 kOhm / 1 fF load driven by the gate pulse was
+  checked against the sum of four delayed analytical ramp responses.
+  Peak accepted-sample errors in DD/FD/PD were 5.405/5.473/2.067 mV
+  at default relative tolerance and 72.69/72.58/72.43 uV at 1e-5.
+  This measures accepted samples only. The first version without
+  restart scaling missed the 1 mV tight-test threshold in all three.
+  A targeted mutation disabling voltage control also failed all three
+  at 3.94 to 4.06 mV. No broad mutation campaign.
+- The final charge test passed including diagnostic retries, invalid
+  tolerance, replay, balance and 264 centered derivative checks.
+  SoiQualification.ps1 passed nine negative checks and nine comparisons
+  covering 42129 DC values, 364 AC components and 4420 transient values.
+- The first CTest pass overlapped CLI linking and hit a file-sharing
+  error in m2f. After linking, CTest -j 2 --timeout 600 --output-on-failure
+  -E public_qualification passed 18/18 including 3000 malformed/fuzz
+  cases (0x5EED2026). StrictDoc 0.30.4 read six documents.
+  Focused LLVM charge-test coverage of analyses.cpp was 48.79% lines,
+  33.38% branches. No whole-system, upstream or PowerShell coverage.
+
+E:/Artifacts/Spice-V2-auto-acbc7cf, SHA-256
+
+- b/spice_v2_cli.exe 4235E7E6B6BDEE039E5A56C1F36D28C6825AB718F23F1791BBFE78000C4C2360
+- probe.exe 345B7890B3EA3BC6F640A9CB095ADF5CF41CFF17D7773685AE3AF913602334A0
+- verified/comparison.csv CB5460F0CE9E73AB31CD24CBD3D1EC6E18FA8F5D63D73DB28521B6826D00AA96
+- ring-fd.csv CBF956E901DF6145A921C53D53FCAE0BBCC222EBD25852130B78752EA83F9A47
+- solo-dd.csv 3B3948808CBC07FAAABF6F61FAECACC4E84B3A279608A5276950FC54234C2951
+
+### Optional WaveForge cross-check (ARCH-QUAL-043)
+
+With the native WaveForge WF-TOOLS-02 build (local eada53f), use
+`./v2/scripts/Measure-SoiRing.ps1 -Csv $csv -Raw $raw -WaveDiff $exe`.
+The executable path must be trusted. The original PowerShell timing and
+RMS analysis stays independent. The native tool streams the full voltage
+and current map and returns counts. A difference (exit 1) is evidence,
+an incompatible or malformed input (exit 2) fails the request. Without
+the optional path the original phase-only schema remains unchanged.
+Tested with tests/SoiRingPhase.ps1 -Output $fresh -WaveDiff $exe, the
+FD 1.25 ps and previous DD stock pair. The native tool also reproduced
+the new DD 3 ps counts and RMS above. Of 18 transient pairs in the
+30 s corpus, six gave identical counts, ten had incompatible dimensions
+and two differed at endpoints. Keep the existing original comparison
+for corpus scoring. No PowerShell coverage was collected.
