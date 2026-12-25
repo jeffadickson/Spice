@@ -636,6 +636,47 @@ TEST_CASE("Complex sparse reach falls back to scratch on a long chain", "[m2a][s
     }
 }
 
+TEST_CASE("Degree ordering restores original unknowns and reanalyzes", "[m2a][sparse]") {
+    // Node zero is the hub. Complex and real solves must return x in
+    // circuit order even when the hub is eliminated last.
+    const CscPattern star{4, {0, 4, 6, 8, 10}, {0, 1, 2, 3, 0, 1, 0, 2, 0, 3}};
+    std::unique_ptr<RealLinearSolver> real;
+    std::unique_ptr<ComplexLinearSolver> ac;
+    REQUIRE(create_real_solver(BackendPreference::SparseDegree, real).ok());
+    REQUIRE(create_complex_solver(BackendPreference::SparseDegree, ac).ok());
+    REQUIRE(real->name() == "sparse_degree");
+    REQUIRE(real->analyze(star).ok());
+    REQUIRE(ac->analyze(star).ok());
+    std::mt19937 rng(0xDE6u);
+    for (int trial = 0; trial < 64; ++trial) {
+        const double d = 5 + rng() % 9;
+        const std::vector<double> a{d, -1, -2, -3, 1, 2, 1, 3, 1, 4};
+        const std::vector<double> rhs{d + 9, 3, 7, 13};
+        std::vector<double> x(4);
+        REQUIRE(real->factor(a).ok());
+        REQUIRE(real->solve(rhs, x).ok());
+        REQUIRE(real_backward_error(star, a, x, rhs) < 1e-13);
+        std::vector<Complex> z(4), ca(a.begin(), a.end()), cr(rhs.begin(), rhs.end());
+        ca[0] += Complex(0, 1);
+        cr[0] += Complex(0, 1);
+        REQUIRE(ac->factor(ca).ok());
+        REQUIRE(ac->solve(cr, z).ok());
+        for (std::size_t i = 0; i < 4; ++i) {
+            REQUIRE(std::abs(x[i] - double(i + 1)) < 1e-12);
+            REQUIRE(std::abs(z[i] - double(i + 1)) < 1e-12);
+        }
+    }
+    REQUIRE(real->analyze(CscPattern{2, {0, 1, 2}, {0, 1}}).ok());
+    const std::vector<double> rhs{4, 6};
+    std::vector<double> x(2);
+    REQUIRE(!real->solve(rhs, x).ok());
+    REQUIRE(real->factor(std::vector<double>{2, 2}).ok());
+    REQUIRE(real->solve(rhs, x).ok());
+    REQUIRE(x[0] == 2 && x[1] == 3);
+    REQUIRE(!real->factor(std::vector<double>{0, 0}).ok());
+    REQUIRE(!real->solve(rhs, x).ok());
+}
+
 #if !defined(SPICE_V2_USE_CATCH2)
 int main() {
     for (const auto& [name, fn] : test_registry()) {

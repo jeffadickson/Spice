@@ -76,7 +76,8 @@ enum class BackendPreference {
     Auto,     /* KLU if linked, otherwise SparseLu */
     Klu,      /* Strict SuiteSparse KLU; fails Unsupported if not linked */
     SparseLu, /* Pure C++20 left-looking sparse LU */
-    DenseLu   /* Dense partial-pivoting reference solver */
+    DenseLu,  /* Dense partial-pivoting reference solver */
+    SparseDegree /* Built-in LU with static degree column ordering */
 };
 
 [[nodiscard]] bool klu_is_linked() noexcept;

@@ -1156,3 +1156,111 @@ the lower-row check failed the analytical solution test. StrictDoc 0.30.4
 parsed six files. LLVM coverage from M2a and the SOI charge test combined
 was 89.54% lines / 85.42% branches in sparse_lu.cpp and 48.32% / 33.39%
 in osdi_loader.cpp. No whole-program coverage or public qualification.
+
+## Column ordering and converged device stamps (ARCH-LIN-007, ARCH-QUAL-045)
+
+Run `spice_v2_cli run ring51.cir --degree-order --reuse-soi-stamps --csv result.csv --json result.json`
+to try both options. Omit either flag to isolate it. Defaults stay unchanged.
+Use natural ordering for reproducible regression traces. Checkpoint sessions
+reject these options. This is a batch CLI and internal C++ experiment.
+
+* `--degree-order` selects built-in real and complex sparse LU. Count incoming
+  and outgoing structural entries, defer high-degree columns and keep ties
+  stable. Preserve the original matrix for the residual and restore physical
+  unknown coordinates after triangular solves, including corrections.
+  Different elimination order can change rounding, pivots and adaptive steps.
+* `--reuse-soi-stamps` asserts that the supplied stateless B3SOI modules
+  are independent of the iteration number. Only enable it for modules
+  with this property. The ABI cannot establish that property from the
+  state count alone. A direct, unlimited, converged full Newton step may
+  supply its F, Q, dF/dx and dQ/dx at exactly the same bias and time for
+  integration. Consume them once. Retry and rollback still use the same
+  error checks. Recovery stages re-evaluate. The transient JSON field
+  `stamp_reuses` includes trials rejected by truncation control. Stateful
+  modules, mixed OSDI families and nonstandard integration modes are excluded.
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 uses maximum matching,
+block triangular form and within-block AMD in `crates/rspice-matrix/src/klu.rs`.
+Its DD bypass in `crates/rspice-core-devices/src/device/mosfet/b3soi/dd.rs`
+checks changes in branch voltages and predicted drain and body currents.
+This build lacks SuiteSparse KLU, and the generic OSDI interface lacks
+those model-specific current predictors. We used the standard library
+for static ordering and avoided predicting a new bias from older stamps.
+No additional library or license dependency is required.
+
+### Diagnostic runs from 9842d59
+
+Repeat the ARCH-LIN-006 MSVC Release commands with the four flag
+combinations. The first pass ran ordering, both, reuse, baseline.
+The second reversed the order after moving validation before history reset.
+The machine was shared with other verification jobs. Display both
+observations in seconds. Two observations cannot establish a stable
+speed ratio. The runs used the default timestep controller.
+
+| 1 ns ring | Mode | CPU seconds | Wall seconds |
+|---|---|---:|---:|
+| FD | Baseline | 3.875 / 6.031 | 5.866 / 29.795 |
+| FD | Reuse | 3.578 / 5.438 | 4.446 / 16.786 |
+| FD | Degree | 3.750 / 3.875 | 7.464 / 9.050 |
+| FD | Both | 3.453 / 4.000 | 4.473 / 10.236 |
+| DD | Baseline | 15.875 / 16.000 | 28.231 / 29.578 |
+| DD | Reuse | 15.141 / 14.359 | 35.167 / 21.536 |
+| DD | Degree | 6.063 / 6.547 | 8.499 / 11.894 |
+| DD | Both | 5.391 / 6.063 | 12.379 / 10.203 |
+
+On the same 1 ns input, ngspice-47+ ASCII raw took 2.271 s FD and
+1.848 s DD. RSpice debug case runner with live references computed
+the transient but had no comparable print table. Adding only
+`.print tran v(out)` produced 66 points per run, 4.940 s FD with
+zero reported mismatches and 6.712 s DD with ten. This includes harness
+time and checks just the requested output. Use the comparison controls
+and tolerances in ARCH-LIN-006. V2 exports all signals.
+
+Compared with full evaluation at the same ordering, bypass produced
+byte-identical 1 ns CSVs. Natural FD/DD reused 409/572 evaluations.
+Ordered FD/DD reused 409/571. The original 1 ns mismatch counts
+against ngspice stayed at 1781/3720 FD and 8481/10332 DD across modes.
+The 6 ns ordered CSVs also matched each other with bypass off and on
+(2786 FD and 5831 DD reuses). Natural ordering with bypass reproduced the
+ARCH-QUAL-044 6 ns CSV hashes exactly (2767 FD and 5855 DD reuses).
+
+### Accuracy relative to ngspice
+
+At 6 ns the ordered FD run accepted 2076 steps with 710 retries. DD
+accepted 4195 with 1636 retries. Default counts are in ARCH-QUAL-044.
+Keep the one-unit endpoint treatment, interpolation and voltage and
+current tolerances from that check. The following numbers count every
+signal. RMS is for v(out) only, in volts.
+
+| Reference | Natural misses | Ordered misses | Values | Natural / ordered RMS |
+|---|---:|---:|---:|---:|
+| FD stock | 9480 | 9474 | 25200 | 0.330302 / 0.330067 |
+| FD 3 ps | 31743 | 31703 | 120840 | 0.042327 / 0.042262 |
+| FD 1.25 ps | 76334 | 76366 | 288840 | 0.095462 / 0.095509 |
+| DD stock | 44652 | 44651 | 61500 | 0.387643 / 0.387662 |
+| DD 3 ps | 223136 | 223223 | 330296 | 0.305807 / 0.305809 |
+
+The ordering changes floating-point elimination and step selection.
+The refined DD and finest FD comparisons regressed slightly. Neither
+ring qualifies, and these shortened traces do not establish agreement
+on the original 50 ns decks.
+
+### Verification
+
+Use the ARCH-QUAL-044 build and test commands. Repeat the nine generated
+SOI cases with both switches added to the CLI run arguments before
+running Compare-OriginalCorpus. Both sets of nine agreed with ngspice.
+All 18 CTest suites passed, including 3000 seeded parser fuzz inputs.
+M2a checked original coordinates for real and complex star matrices
+(64 trials, seed 0xDE6), reanalysis and singular factors. The charge test
+checked bypass on/off and incompatible adaptive mode. Removing the
+inverse permutation failed the backward-error test and disabling stamp
+publication failed the replay test (exit 30). StrictDoc 0.30.4 parsed
+all six files.
+
+LLVM coverage from M2a and the SOI charge tests (lines / branches)
+was 90.15% / 86.71% for sparse_lu.cpp, 84.78% / 87.50% for the compiled
+factory code in klu_solver.cpp, 78.08% / 62.17% for analyses.cpp and
+56.27% / 36.21% for newton.cpp. External KLU was absent. CLI coverage
+was unmeasured. No public qualification or full corpus rerun. Logs
+and waveforms are in E:/Artifacts/Spice-V2-order-9842d59.

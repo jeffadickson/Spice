@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <vector>
 
 namespace spice::linalg {
@@ -24,6 +25,10 @@ constexpr int kSparseMaxRefine = 3;
 template <typename Scalar>
 class SparseLuImpl final {
 public:
+    explicit SparseLuImpl(bool ordered) : ordered_(ordered) {}
+
+    std::string name() const { return ordered_ ? "sparse_degree" : "sparse_lu"; }
+
     core::Diagnostic analyze(const core::CscPattern& pattern) {
         auto diag = pattern.validate();
         if (!diag.ok()) {
@@ -36,6 +41,18 @@ public:
         u_cols_.clear();
         pattern_ = pattern;
         n_ = pattern.dimension;
+        // Static incidence degree defers highly connected columns. Keep
+        // rows in physical order for partial pivoting and the original
+        // matrix for residuals. Ties retain the input column order.
+        if (ordered_) {
+            std::vector<std::size_t> degree(n_, 0);
+            for (auto row : pattern.row_idx) ++degree[row];
+            order_.resize(n_);
+            std::iota(order_.begin(), order_.end(), 0u);
+            for (auto col : order_) degree[col] += pattern.col_ptr[col + 1] - pattern.col_ptr[col];
+            std::stable_sort(order_.begin(), order_.end(),
+                             [&](auto a, auto b) { return degree[a] < degree[b]; });
+        }
         analyzed_ = true;
         factored_ = false;
         ++stats_.symbolic_analyses;
@@ -86,18 +103,19 @@ public:
         std::vector<std::uint32_t> stack;
         std::vector<std::uint32_t> dfs_pos(n_, 0);
         for (std::uint32_t col = 0; col < n_; ++col) {
+            const auto input_col = ordered_ ? order_[col] : col;
             const auto stamp = col + 1;
             replay = replay && col < prior_columns;
             if (remaining && col == reach_.size()) reach_.emplace_back();
             auto& [topo, candidates] = remaining ? reach_[col] : scratch;
             if (replay) {
-                for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k)
+                for (std::size_t k = pattern_.col_ptr[input_col]; k < pattern_.col_ptr[input_col + 1]; ++k)
                     work[pattern_.row_idx[k]] = values[k];
             } else {
                 topo.clear();
                 candidates.clear();
                 /* Symbolic reach in L for column `col` (DFS over already-pivoted rows). */
-                for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k) {
+                for (std::size_t k = pattern_.col_ptr[input_col]; k < pattern_.col_ptr[input_col + 1]; ++k) {
                     const std::uint32_t row = pattern_.row_idx[k];
                     work[row] = values[k];
                     if (visited_stamp[row] == stamp) continue;
@@ -149,7 +167,7 @@ public:
                 };
                 for (std::size_t idx = topo.size(); idx-- > 0;)
                     for (const auto& entry : l_cols_[row_perm_[topo[idx]]]) collect(entry.first);
-                for (std::size_t k = pattern_.col_ptr[col]; k < pattern_.col_ptr[col + 1]; ++k)
+                for (std::size_t k = pattern_.col_ptr[input_col]; k < pattern_.col_ptr[input_col + 1]; ++k)
                     collect(pattern_.row_idx[k]);
             }
 
@@ -332,6 +350,11 @@ private:
                 out_x[u_row] -= u_val * x_col;
             }
         }
+        // Restore physical unknown order for both solves and refinement.
+        if (ordered_) {
+            for (std::uint32_t col = 0; col < n_; ++col) y[order_[col]] = out_x[col];
+            std::copy(y.begin(), y.end(), out_x.begin());
+        }
     }
 
     void compute_residual(
@@ -357,6 +380,8 @@ private:
         }
     }
 
+    bool ordered_;
+    std::vector<std::uint32_t> order_;
     core::CscPattern pattern_;
     std::uint32_t n_{0};
     bool analyzed_{false};
@@ -378,7 +403,8 @@ private:
 
 class SparseRealSolver final : public RealLinearSolver {
 public:
-    std::string name() const override { return "sparse_lu"; }
+    explicit SparseRealSolver(bool ordered) : impl_(ordered) {}
+    std::string name() const override { return impl_.name(); }
     core::Diagnostic analyze(const core::CscPattern& pattern) override { return impl_.analyze(pattern); }
     core::Diagnostic factor(std::span<const double> values) override { return impl_.factor(values); }
     core::Diagnostic solve(std::span<const double> rhs, std::span<double> out_x) override {
@@ -392,7 +418,8 @@ private:
 
 class SparseComplexSolver final : public ComplexLinearSolver {
 public:
-    std::string name() const override { return "sparse_lu"; }
+    explicit SparseComplexSolver(bool ordered) : impl_(ordered) {}
+    std::string name() const override { return impl_.name(); }
     core::Diagnostic analyze(const core::CscPattern& pattern) override { return impl_.analyze(pattern); }
     core::Diagnostic factor(std::span<const Complex> values) override { return impl_.factor(values); }
     core::Diagnostic solve(std::span<const Complex> rhs, std::span<Complex> out_x) override {
@@ -406,12 +433,12 @@ private:
 
 }  // namespace
 
-std::unique_ptr<RealLinearSolver> make_sparse_real_solver() {
-    return std::make_unique<SparseRealSolver>();
+std::unique_ptr<RealLinearSolver> make_sparse_real_solver(bool ordered) {
+    return std::make_unique<SparseRealSolver>(ordered);
 }
 
-std::unique_ptr<ComplexLinearSolver> make_sparse_complex_solver() {
-    return std::make_unique<SparseComplexSolver>();
+std::unique_ptr<ComplexLinearSolver> make_sparse_complex_solver(bool ordered) {
+    return std::make_unique<SparseComplexSolver>(ordered);
 }
 
 }  // namespace spice::linalg

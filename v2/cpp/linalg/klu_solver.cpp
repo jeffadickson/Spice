@@ -14,8 +14,8 @@ namespace spice::linalg {
 
 std::unique_ptr<RealLinearSolver> make_dense_real_solver();
 std::unique_ptr<ComplexLinearSolver> make_dense_complex_solver();
-std::unique_ptr<RealLinearSolver> make_sparse_real_solver();
-std::unique_ptr<ComplexLinearSolver> make_sparse_complex_solver();
+std::unique_ptr<RealLinearSolver> make_sparse_real_solver(bool ordered);
+std::unique_ptr<ComplexLinearSolver> make_sparse_complex_solver(bool ordered);
 
 #if defined(SPICE_V2_HAS_KLU)
 namespace {
@@ -300,8 +300,9 @@ core::Diagnostic create_real_solver(
         case BackendPreference::DenseLu:
             out_solver = make_dense_real_solver();
             return core::Diagnostic::success();
+        case BackendPreference::SparseDegree:
         case BackendPreference::SparseLu:
-            out_solver = make_sparse_real_solver();
+            out_solver = make_sparse_real_solver(preference == BackendPreference::SparseDegree);
             return core::Diagnostic::success();
         case BackendPreference::Klu:
 #if defined(SPICE_V2_HAS_KLU)
@@ -315,7 +316,7 @@ core::Diagnostic create_real_solver(
 #if defined(SPICE_V2_HAS_KLU)
             out_solver = std::make_unique<KluRealSolver>();
 #else
-            out_solver = make_sparse_real_solver();
+            out_solver = make_sparse_real_solver(false);
 #endif
             return core::Diagnostic::success();
     }
@@ -330,8 +331,9 @@ core::Diagnostic create_complex_solver(
         case BackendPreference::DenseLu:
             out_solver = make_dense_complex_solver();
             return core::Diagnostic::success();
+        case BackendPreference::SparseDegree:
         case BackendPreference::SparseLu:
-            out_solver = make_sparse_complex_solver();
+            out_solver = make_sparse_complex_solver(preference == BackendPreference::SparseDegree);
             return core::Diagnostic::success();
         case BackendPreference::Klu:
 #if defined(SPICE_V2_HAS_KLU)
@@ -345,7 +347,7 @@ core::Diagnostic create_complex_solver(
 #if defined(SPICE_V2_HAS_KLU)
             out_solver = std::make_unique<KluComplexSolver>();
 #else
-            out_solver = make_sparse_complex_solver();
+            out_solver = make_sparse_complex_solver(false);
 #endif
             return core::Diagnostic::success();
     }

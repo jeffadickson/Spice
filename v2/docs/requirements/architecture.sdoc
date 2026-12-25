@@ -320,6 +320,20 @@ RELATIONS:
   VALUE: ARCH-LIN-003
 
 [REQUIREMENT]
+UID: ARCH-LIN-007
+STATUS: Proposed
+TITLE: Explicit sparse column ordering
+STATEMENT: >>>
+On explicit selection, the built-in real and complex sparse LU solvers shall rank columns by ascending sum of structural row and column counts, retaining input order on ties. Recompute the ordering on analysis. Restore circuit coordinates before reporting solutions, checking residuals or applying refinement. Retain numeric pivot selection, failure invalidation and the default backend policy.
+<<<
+COMMENT: >>>
+Inferred. See cpp/linalg/sparse_lu.cpp, cpp/linalg/klu_solver.cpp, cpp/cli/main.cpp, tests/m2a_linear_engine_tests.cpp and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-LIN-006
+
+[REQUIREMENT]
 UID: ARCH-LIN-004
 STATUS: Proposed
 TITLE: Independent numerical solver verification

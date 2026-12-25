@@ -461,6 +461,28 @@ Diagnostic run_transient(
         }
     }
 
+    // Validate mode and provider eligibility before changing trial history.
+    const bool soi_trap = plan.has_osdi && !opts.adaptive &&
+        opts.method == IntegrationMethod::Trapezoidal &&
+        std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
+            const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
+            return device && device->model_name.starts_with("b3soi");
+        });
+    if (opts.reuse_soi_stamps &&
+        (!soi_trap || plan.has_stateful_osdi ||
+         std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
+             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
+             return device && !device->model_name.starts_with("b3soi");
+         })))
+        return Diagnostic::error(StatusCode::InvalidArgument,
+                                 "stamp reuse requires stateless B3SOI trap without --adaptive or other OSDI models");
+    solver::ConvergedStamps stamps;
+    if (opts.limit_soi_growth && !soi_trap)
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI growth control requires B3SOI trap without --adaptive");
+    if (soi_trap && (!std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
+                     !std::isfinite(opts.lte_abstol) || opts.lte_abstol <= 0.0))
+        return Diagnostic::error(StatusCode::InvalidArgument, "invalid SOI voltage tolerances");
+
     plan.resolve_pulse_timing(opts.step_s, opts.stop_s);
     plan.reset_transient_history();
     // TMAX limits integration, never the nominal PULSE defaults. Only
@@ -556,17 +578,6 @@ Diagnostic run_transient(
     double h_desired = std::min(opts.step_s, max_step);
     // Charge-sensitive compact models need a short startup interval and
     // bounded growth after each source corner, even on the default grid.
-    const bool soi_trap = plan.has_osdi && !opts.adaptive &&
-        opts.method == IntegrationMethod::Trapezoidal &&
-        std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
-            const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
-            return device && device->model_name.starts_with("b3soi");
-        });
-    if (opts.limit_soi_growth && !soi_trap)
-        return Diagnostic::error(StatusCode::InvalidArgument, "SOI growth control requires B3SOI trap without --adaptive");
-    if (soi_trap && (!std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
-                     !std::isfinite(opts.lte_abstol) || opts.lte_abstol <= 0.0))
-        return Diagnostic::error(StatusCode::InvalidArgument, "invalid SOI voltage tolerances");
     // Keep the accepted displacement current separately from the static
     // residual. In particular, a diagnostic equation with zero charge must
     // not inherit a small Newton residual as alternating trapezoidal history.
@@ -756,6 +767,7 @@ Diagnostic run_transient(
             prob.mode = AnalysisMode::Transient;
             prob.alpha = alpha;
             prob.history = history;
+            if (opts.reuse_soi_stamps) prob.converged_stamps = &stamps;
 
             solver::NewtonReport nrep{};
             solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.step_newton(), x_curr, nrep);
@@ -825,8 +837,15 @@ Diagnostic run_transient(
         double proposal = 2.0 * h;
         EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
         StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
-        if (soi_trap) {
-            // Re-evaluate at the converged bias, never at a line-search probe.
+        if (stamps.valid) {
+            // Consume once, before either LTE test. Commit/rollback is unchanged.
+            f_curr.swap(stamps.f);
+            q_curr.swap(stamps.q);
+            g_vals.swap(stamps.g);
+            c_vals.swap(stamps.c);
+            stamps.valid = false;
+            ++res.stamp_reuses;
+        } else if (soi_trap) {
             if (auto d = plan.evaluate_all(ctx_curr, target_curr); !d.ok()) {
                 plan.rollback_all_trials();
                 return d;

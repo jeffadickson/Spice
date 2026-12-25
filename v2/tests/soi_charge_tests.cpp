@@ -103,6 +103,26 @@ int main(int argc, char **argv)
                 first.samples[k].values != second.samples[k].values)
                 return 15;
         }
+        // Reject stale trial stamps by comparing every sample on the same
+        // plan, including all retries and a return to ordinary evaluation.
+        if (first.stamp_reuses != 0) return 29;
+        for (const bool reuse : {true, false}) {
+            tr.reuse_soi_stamps = reuse;
+            spice::analysis::TransientResult replay{};
+            if (!spice::analysis::run_transient(plan, tr, replay).ok() ||
+                (replay.stamp_reuses > 0) != reuse || replay.rejected_steps != first.rejected_steps ||
+                replay.samples.size() != first.samples.size())
+                return 30;
+            for (std::size_t k = 0; k < first.samples.size(); ++k)
+                if (replay.samples[k].time_s != first.samples[k].time_s ||
+                    replay.samples[k].values != first.samples[k].values)
+                    return 31;
+        }
+        tr.reuse_soi_stamps = true;
+        tr.adaptive = true;
+        if (spice::analysis::run_transient(plan, tr, second).ok()) return 32;
+        tr.adaptive = false;
+        tr.reuse_soi_stamps = false;
         // Independently integrate the gate KCL residual over each accepted
         // interval. Rejected steps must contribute no extra charge. At
         // corners and the two startup intervals BE uses the right endpoint.

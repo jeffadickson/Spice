@@ -114,6 +114,8 @@ struct TransientOptions {
     AnalysisCommonOptions common{};
     // Limit growth on voltage-controlled B3SOI trap steps (ARCH-QUAL-044).
     bool limit_soi_growth{false};
+    // Opt-in assertion that the stateless B3SOI provider ignores $simparam("iteration").
+    bool reuse_soi_stamps{false};
 };
 
 struct TransientSample {
@@ -129,6 +131,7 @@ struct TransientResult {
     std::size_t total_newton_iterations{0};
     std::size_t accepted_steps{0};
     std::size_t rejected_steps{0};
+    std::size_t stamp_reuses{0}; // Includes trials subsequently rejected by LTE.
     double min_step_used_s{0.0};
     double max_step_used_s{0.0};
     std::optional<audit::AuditReport> audit;

@@ -295,6 +295,7 @@ Diagnostic solve_newton(
     const std::uint32_t dim = plan.unknown_count();
     if (in_out_x.size() != dim) in_out_x.assign(dim, 0.0);
 
+    if (problem.converged_stamps) problem.converged_stamps->valid = false;
     out_report = NewtonReport{};
     NewtonScratch scratch;
     scratch.resize(dim, plan.pattern.nnz());
@@ -303,6 +304,16 @@ Diagnostic solve_newton(
     std::vector<double> x = in_out_x;
     if (auto d = run_newton_stage(plan, linear_solver, problem, opts, 0.0, x, scratch, out_report);
         d.ok()) {
+        // The final full-step residual and update tests succeeded at x.
+        // Recovery stages, limiters and other analysis modes always re-evaluate.
+        if (auto* stamps = problem.converged_stamps;
+            stamps && problem.mode == dae::AnalysisMode::Transient && !plan.has_stateful_osdi && !scratch.step_limited) {
+            stamps->f.swap(scratch.f);
+            stamps->q.swap(scratch.q);
+            stamps->g.swap(scratch.g);
+            stamps->c.swap(scratch.c);
+            stamps->valid = true;
+        }
         in_out_x = std::move(x);
         out_report.converged = true;
         out_report.final_gmin_siemens = 0.0;

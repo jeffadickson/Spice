@@ -714,6 +714,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-042
 
 [REQUIREMENT]
+UID: ARCH-QUAL-045
+STATUS: Proposed
+TITLE: Same-bias transient device bypass
+STATEMENT: >>>
+For an explicitly asserted iteration-independent stateless B3SOI provider, trapezoidal integration may consume the final physical Newton stamps once at the same time and solution. Reject incompatible modes and other OSDI families. Recovery and limiting require fresh evaluation. Preserve error tests and rollback. Report reuse counts including rejected trials. Verify against full evaluation with identical ordering.
+<<<
+COMMENT: >>>
+Inferred. See cpp/solver/newton.cpp, cpp/analysis/analyses.cpp, cpp/cli/main.cpp, tests/soi_charge_tests.cpp and docs/analog-replay.md. Generic OSDI does not guarantee iteration independence.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-044
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

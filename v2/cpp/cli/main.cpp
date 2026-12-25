@@ -140,7 +140,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth]\n";
+           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth] [--degree-order] [--reuse-soi-stamps]\n";
 }
 
 }  // namespace
@@ -312,6 +312,8 @@ int main(int argc, char** argv) {
     bool enable_audits = true;
     bool adaptive = false;
     bool limit_soi_growth = false;
+    bool degree_order = false;
+    bool reuse_soi_stamps = false;
     std::string method_override;
     spice::parser::Dialect dialect = spice::parser::Dialect::Auto;
 
@@ -327,6 +329,10 @@ int main(int argc, char** argv) {
             adaptive = true;
         } else if (arg == "--limit-soi-growth") {
             limit_soi_growth = true;
+        } else if (arg == "--degree-order") {
+            degree_order = true;
+        } else if (arg == "--reuse-soi-stamps") {
+            reuse_soi_stamps = true;
         } else if (arg == "--json" && i + 1 < argc) {
             json_out_path = argv[++i];
         } else if (arg == "--csv" && i + 1 < argc) {
@@ -450,6 +456,11 @@ int main(int argc, char** argv) {
         return kExitParseOrValidate;
     }
     spice::analysis::AnalysisCommonOptions common{};
+    if ((degree_order || reuse_soi_stamps) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+        std::cerr << "error: ordering and bypass are unavailable for checkpoint sessions\n";
+        return 2;
+    }
+    if (degree_order) common.backend = spice::linalg::BackendPreference::SparseDegree;
     common.enable_audits = enable_audits;
     if (deck.options.reltol.has_value()) {
         common.newton_options.reltol = *deck.options.reltol;
@@ -751,6 +762,7 @@ int main(int argc, char** argv) {
                                        : spice::analysis::StartupMode::OperatingPoint;
                 opts.adaptive = adaptive;
                 opts.limit_soi_growth = limit_soi_growth;
+                opts.reuse_soi_stamps = reuse_soi_stamps;
                 opts.common = common;
                 const auto d = spice::analysis::run_transient(plan, opts, res);
                 if (!d.ok()) {
@@ -760,7 +772,9 @@ int main(int argc, char** argv) {
             }
             json << "    {\"kind\": \"tran\", \"samples\": " << res.samples.size()
                  << ", \"accepted_steps\": " << res.accepted_steps
-                 << ", \"rejected_steps\": " << res.rejected_steps << "}";
+                 << ", \"rejected_steps\": " << res.rejected_steps;
+            if (reuse_soi_stamps) json << ", \"stamp_reuses\": " << res.stamp_reuses;
+            json << "}";
             if (!raw_out_path.empty()) {
                 std::ofstream rofs(raw_out_path);
                 if (!rofs) {
