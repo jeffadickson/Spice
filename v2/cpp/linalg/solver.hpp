@@ -77,10 +77,12 @@ enum class BackendPreference {
     Klu,      /* Strict SuiteSparse KLU; fails Unsupported if not linked */
     SparseLu, /* Pure C++20 left-looking sparse LU */
     DenseLu,  /* Dense partial-pivoting reference solver */
-    SparseDegree /* Built-in LU with static degree column ordering */
+    SparseDegree, /* Built-in LU with static degree column ordering */
+    SparseAmd     /* SuiteSparse AMD column ordering, built-in numeric LU */
 };
 
 [[nodiscard]] bool klu_is_linked() noexcept;
+[[nodiscard]] bool amd_is_linked() noexcept;
 
 [[nodiscard]] core::Diagnostic create_real_solver(
     BackendPreference preference,

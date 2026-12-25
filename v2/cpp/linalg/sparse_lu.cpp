@@ -1,5 +1,9 @@
 #include "linalg/solver.hpp"
 
+#if defined(SPICE_V2_HAS_AMD)
+#include <amd.h>
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -25,9 +29,12 @@ constexpr int kSparseMaxRefine = 3;
 template <typename Scalar>
 class SparseLuImpl final {
 public:
-    explicit SparseLuImpl(bool ordered) : ordered_(ordered) {}
+    explicit SparseLuImpl(BackendPreference ordering) : ordering_(ordering) {}
 
-    std::string name() const { return ordered_ ? "sparse_degree" : "sparse_lu"; }
+    std::string name() const {
+        if (ordering_ == BackendPreference::SparseAmd) return "sparse_amd";
+        return ordering_ == BackendPreference::SparseDegree ? "sparse_degree" : "sparse_lu";
+    }
 
     core::Diagnostic analyze(const core::CscPattern& pattern) {
         auto diag = pattern.validate();
@@ -44,7 +51,39 @@ public:
         // Static incidence degree defers highly connected columns. Keep
         // rows in physical order for partial pivoting and the original
         // matrix for residuals. Ties retain the input column order.
-        if (ordered_) {
+        analyzed_ = factored_ = false;
+        order_.clear();
+#if defined(SPICE_V2_HAS_AMD)
+        if (ordering_ == BackendPreference::SparseAmd) {
+            // AMD forms the structural union A + transpose(A). Its output
+            // maps elimination positions to original columns. Numeric LU
+            // still selects rows independently by partial pivoting.
+            constexpr auto max_index = std::numeric_limits<int>::max();
+            if (n_ > static_cast<std::uint32_t>(max_index) || pattern.nnz() > static_cast<std::size_t>(max_index))
+                return core::Diagnostic::error(core::StatusCode::ResourceExhausted, "AMD index range exceeded");
+            // Validated CSC offsets end at nnz and each row is below n.
+            const auto narrow = [](auto index) { return static_cast<int>(index); };
+            std::vector<int> pointers(pattern.col_ptr.size()), rows(pattern.nnz());
+            std::transform(pattern.col_ptr.begin(), pattern.col_ptr.end(), pointers.begin(), narrow);
+            std::transform(pattern.row_idx.begin(), pattern.row_idx.end(), rows.begin(), narrow);
+            if (rows.empty()) rows.push_back(0); // AMD requires a non-null array even for an empty pattern.
+            std::vector<int> permutation(n_);
+            const int status = amd_order(static_cast<int>(n_), pointers.data(), rows.data(),
+                                         permutation.data(), nullptr, nullptr);
+            if (status != AMD_OK)
+                return core::Diagnostic::error(status == AMD_OUT_OF_MEMORY ? core::StatusCode::ResourceExhausted
+                                                                           : core::StatusCode::NumericalFailure,
+                                               "AMD ordering failed");
+            std::vector<bool> seen(n_);
+            for (const auto index : permutation) {
+                if (index < 0 || static_cast<std::uint32_t>(index) >= n_ || seen[index])
+                    return core::Diagnostic::error(core::StatusCode::NumericalFailure, "invalid AMD permutation");
+                seen[index] = true;
+                order_.push_back(static_cast<std::uint32_t>(index));
+            }
+        }
+#endif
+        if (ordering_ == BackendPreference::SparseDegree) {
             std::vector<std::size_t> degree(n_, 0);
             for (auto row : pattern.row_idx) ++degree[row];
             order_.resize(n_);
@@ -103,7 +142,7 @@ public:
         std::vector<std::uint32_t> stack;
         std::vector<std::uint32_t> dfs_pos(n_, 0);
         for (std::uint32_t col = 0; col < n_; ++col) {
-            const auto input_col = ordered_ ? order_[col] : col;
+            const auto input_col = order_.empty() ? col : order_[col];
             const auto stamp = col + 1;
             replay = replay && col < prior_columns;
             if (remaining && col == reach_.size()) reach_.emplace_back();
@@ -351,7 +390,7 @@ private:
             }
         }
         // Restore physical unknown order for both solves and refinement.
-        if (ordered_) {
+        if (!order_.empty()) {
             for (std::uint32_t col = 0; col < n_; ++col) y[order_[col]] = out_x[col];
             std::copy(y.begin(), y.end(), out_x.begin());
         }
@@ -380,7 +419,7 @@ private:
         }
     }
 
-    bool ordered_;
+    BackendPreference ordering_;
     std::vector<std::uint32_t> order_;
     core::CscPattern pattern_;
     std::uint32_t n_{0};
@@ -403,7 +442,7 @@ private:
 
 class SparseRealSolver final : public RealLinearSolver {
 public:
-    explicit SparseRealSolver(bool ordered) : impl_(ordered) {}
+    explicit SparseRealSolver(BackendPreference ordered) : impl_(ordered) {}
     std::string name() const override { return impl_.name(); }
     core::Diagnostic analyze(const core::CscPattern& pattern) override { return impl_.analyze(pattern); }
     core::Diagnostic factor(std::span<const double> values) override { return impl_.factor(values); }
@@ -418,7 +457,7 @@ private:
 
 class SparseComplexSolver final : public ComplexLinearSolver {
 public:
-    explicit SparseComplexSolver(bool ordered) : impl_(ordered) {}
+    explicit SparseComplexSolver(BackendPreference ordered) : impl_(ordered) {}
     std::string name() const override { return impl_.name(); }
     core::Diagnostic analyze(const core::CscPattern& pattern) override { return impl_.analyze(pattern); }
     core::Diagnostic factor(std::span<const Complex> values) override { return impl_.factor(values); }
@@ -433,11 +472,11 @@ private:
 
 }  // namespace
 
-std::unique_ptr<RealLinearSolver> make_sparse_real_solver(bool ordered) {
+std::unique_ptr<RealLinearSolver> make_sparse_real_solver(BackendPreference ordered) {
     return std::make_unique<SparseRealSolver>(ordered);
 }
 
-std::unique_ptr<ComplexLinearSolver> make_sparse_complex_solver(bool ordered) {
+std::unique_ptr<ComplexLinearSolver> make_sparse_complex_solver(BackendPreference ordered) {
     return std::make_unique<SparseComplexSolver>(ordered);
 }
 

@@ -450,11 +450,22 @@ public:
             return Diagnostic::error(StatusCode::InvalidArgument, "OSDI device not bound", instance_id_);
         }
 
+        // Consume the old cache before any callback can fail.
+        const bool previous_valid = cache_valid_;
+        cache_valid_ = false;
         /* If analysis temperature changed (e.g. .TEMP / .STEP TEMP), re-run setup_instance seamlessly. */
         if (std::abs(ctx.temperature_k - setup_temp_k_) > 1.0e-6) {
             if (auto d = re_setup_temperature(ctx.temperature_k); !d.ok()) return d;
         }
 
+        // A trial can change elsewhere without changing this device.
+        // Compare exact local inputs (including signed zero), never a
+        // predicted current or a tolerance window. Only the immediately
+        // preceding successful, unlimited evaluation is eligible.
+        const bool eligible = ctx.device_bypasses && ctx.mode == AnalysisMode::Transient &&
+                              desc_->num_states == 0u && device_desc_.kind_id.starts_with("osdi.b3soi");
+        bool identical = eligible && previous_valid && ctx.newton_iter > cached_iteration_ &&
+                         ctx.time_s == cached_time_ && ctx.temperature_k == cached_temp_;
         const std::size_t local_dim = unique_unknowns_.size() + 1u;
         local_x_[0] = 0.0; // Ground sink. The loop overwrites every other slot.
         for (std::size_t k = 0; k < unique_unknowns_.size(); ++k) {
@@ -462,7 +473,17 @@ public:
             if (u >= ctx.x.size() || !std::isfinite(ctx.x[u])) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite input to OSDI eval", instance_id_);
             }
+            identical = identical && std::memcmp(&local_x_[k + 1u], &ctx.x[u], sizeof(double)) == 0;
             local_x_[k + 1u] = ctx.x[u];
+        }
+        if (identical) {
+            auto status = scatter(target, false);
+            if (status.ok()) {
+                ++*ctx.device_bypasses;
+                cached_iteration_ = ctx.newton_iter;
+                cache_valid_ = true;
+            }
+            return status;
         }
 
         const double analysis_code = (ctx.mode == AnalysisMode::Transient) ? 2.0
@@ -539,22 +560,6 @@ public:
             }
         }
 
-        for (std::size_t k = 0; k < unique_unknowns_.size(); ++k) {
-            const UnknownId unk = unique_unknowns_[k];
-            const std::size_t loc = k + 1u;
-            if (!target.add_f(unk, m_mult_ * f_local_[loc]) || !target.add_q(unk, m_mult_ * q_local_[loc])) {
-                return Diagnostic::error(
-                    StatusCode::NumericalFailure, "nonfinite OSDI residual contribution", instance_id_);
-            }
-            if (load_lim) {
-                if (!target.add_f_lim(unk, m_mult_ * flim_local_[loc]) ||
-                    !target.add_q_lim(unk, m_mult_ * qlim_local_[loc])) {
-                    return Diagnostic::error(
-                        StatusCode::NumericalFailure, "nonfinite OSDI limiting RHS contribution", instance_id_);
-                }
-            }
-        }
-
         /* Load resist Jacobian -> target.df_dx, react Jacobian (alpha=1) -> target.dq_dx. */
         std::fill(jac_resist_buf_.begin(), jac_resist_buf_.end(), 0.0);
         std::fill(jac_react_buf_.begin(), jac_react_buf_.end(), 0.0);
@@ -565,18 +570,14 @@ public:
             desc_->load_jacobian_react(instance_data_.data(), model_data_.data(), 1.0);
         }
 
-        for (const auto& [source, slot] : resist_scatter_) {
-            if (!target.add_df(slot, m_mult_ * jac_resist_buf_[source]))
-                return Diagnostic::error(
-                    StatusCode::NumericalFailure, "nonfinite OSDI resist Jacobian", instance_id_);
+        auto status = scatter(target, load_lim);
+        if (eligible && status.ok() && ret_flags == 0u) {
+            cached_time_ = ctx.time_s;
+            cached_temp_ = ctx.temperature_k;
+            cached_iteration_ = ctx.newton_iter;
+            cache_valid_ = true;
         }
-        for (const auto& [source, slot] : react_scatter_) {
-            if (!target.add_dq(slot, m_mult_ * jac_react_buf_[source]))
-                return Diagnostic::error(
-                    StatusCode::NumericalFailure, "nonfinite OSDI react Jacobian", instance_id_);
-        }
-
-        return Diagnostic::success();
+        return status;
     }
 
     void evaluate_noise(
@@ -646,24 +647,59 @@ public:
     }
 
     void commit_trial() noexcept override {
+        cache_valid_ = false;
         accepted_instance_data_ = instance_data_;
         accepted_state_ = next_state_;
         prev_state_ = next_state_;
     }
 
     void rollback_trial() noexcept override {
+        cache_valid_ = false;
         instance_data_ = accepted_instance_data_;
         next_state_ = accepted_state_;
         prev_state_ = accepted_state_;
     }
 
     void reset_history() noexcept override {
+        cache_valid_ = false;
         std::fill(prev_state_.begin(), prev_state_.end(), 0.0);
         std::fill(next_state_.begin(), next_state_.end(), 0.0);
         std::fill(accepted_state_.begin(), accepted_state_.end(), 0.0);
     }
 
 private:
+    // Cached and freshly computed stamps share finite checks and ordering.
+    Diagnostic scatter(StampTarget& target, bool load_lim) const {
+        for (std::size_t k = 0; k < unique_unknowns_.size(); ++k) {
+            const UnknownId unk = unique_unknowns_[k];
+            const std::size_t loc = k + 1u;
+            if (!target.add_f(unk, m_mult_ * f_local_[loc]) || !target.add_q(unk, m_mult_ * q_local_[loc])) {
+                return Diagnostic::error(
+                    StatusCode::NumericalFailure, "nonfinite OSDI residual contribution", instance_id_);
+            }
+            if (load_lim) {
+                if (!target.add_f_lim(unk, m_mult_ * flim_local_[loc]) ||
+                    !target.add_q_lim(unk, m_mult_ * qlim_local_[loc])) {
+                    return Diagnostic::error(
+                        StatusCode::NumericalFailure, "nonfinite OSDI limiting RHS contribution", instance_id_);
+                }
+            }
+        }
+
+        for (const auto& [source, slot] : resist_scatter_) {
+            if (!target.add_df(slot, m_mult_ * jac_resist_buf_[source]))
+                return Diagnostic::error(
+                    StatusCode::NumericalFailure, "nonfinite OSDI resist Jacobian", instance_id_);
+        }
+        for (const auto& [source, slot] : react_scatter_) {
+            if (!target.add_dq(slot, m_mult_ * jac_react_buf_[source]))
+                return Diagnostic::error(
+                    StatusCode::NumericalFailure, "nonfinite OSDI react Jacobian", instance_id_);
+        }
+
+        return Diagnostic::success();
+    }
+
     Diagnostic write_instance_bindings(std::vector<std::uint8_t>& inst_buf) {
         std::memcpy(
             inst_buf.data() + desc_->node_mapping_offset,
@@ -758,6 +794,9 @@ private:
     double setup_temp_k_{300.15};
     double m_mult_{1.0};
     bool bound_{false};
+    bool cache_valid_{false};
+    double cached_time_{0.0}, cached_temp_{0.0};
+    std::size_t cached_iteration_{0};
 };
 
 }  // namespace

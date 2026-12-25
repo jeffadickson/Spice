@@ -728,6 +728,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-044
 
 [REQUIREMENT]
+UID: ARCH-QUAL-046
+STATUS: Proposed
+TITLE: Exact per-device bypass across Newton iterations
+STATEMENT: >>>
+For explicitly selected deterministic, iteration-independent stateless B3SOI transient models, bypass evaluation only at unchanged local input bits, temperature and trial time on an advancing Newton iteration. Reapply complete residual, charge and derivative contributions in order. Invalidate on failed evaluation, limiting, rollback, reset and commit. Count device hits independently of converged-step reuse. Preserve solve acceptance tests, history and outputs under the same ordering.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/cli/main.cpp, cpp/analysis/analyses.cpp, cpp/solver/newton.cpp, cpp/dae/device.hpp and cpp/osdi/osdi_loader.cpp to tests/soi_charge_tests.cpp and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-045
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

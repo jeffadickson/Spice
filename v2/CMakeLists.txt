@@ -118,6 +118,22 @@ elseif(SPICE_V2_KLU_FALLBACK)
     target_link_libraries(spice_linalg PRIVATE ${SPICE_KLU_LIBRARY})
 endif()
 
+# AMD is also useful without KLU. Only link the external library when
+# available, and keep natural/degree ordering usable in standalone builds.
+find_package(AMD CONFIG QUIET)
+if(TARGET SuiteSparse::AMD)
+    target_link_libraries(spice_linalg PRIVATE SuiteSparse::AMD)
+    target_compile_definitions(spice_linalg PRIVATE SPICE_V2_HAS_AMD=1)
+else()
+    find_path(SPICE_AMD_INCLUDE_DIR NAMES amd.h PATH_SUFFIXES suitesparse)
+    find_library(SPICE_AMD_LIBRARY NAMES amd)
+    if(SPICE_AMD_INCLUDE_DIR AND SPICE_AMD_LIBRARY)
+        target_include_directories(spice_linalg SYSTEM PRIVATE ${SPICE_AMD_INCLUDE_DIR})
+        target_link_libraries(spice_linalg PRIVATE ${SPICE_AMD_LIBRARY})
+        target_compile_definitions(spice_linalg PRIVATE SPICE_V2_HAS_AMD=1)
+    endif()
+endif()
+
 # 4. Generic OSDI 0.3/0.4 dynamic model loader (ARCH-MOD-001, ARCH-MOD-002).
 add_library(spice_osdi STATIC
     cpp/osdi/osdi_loader.cpp

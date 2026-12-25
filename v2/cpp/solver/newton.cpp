@@ -90,7 +90,7 @@ Diagnostic evaluate_residual_and_jacobian(
     SPICE_CONTRACT_PRE(gmin >= 0.0);
 
     EvalContext ctx{problem.time_s, problem.temperature_k, problem.mode, x,
-                    newton_iter, enable_limiting, is_line_search_probe};
+                    newton_iter, enable_limiting, is_line_search_probe, problem.device_bypasses};
     s.step_limited = false;
     StampTarget target{s.f, s.q, s.g, s.c, s.f_lim, s.q_lim, &s.step_limited};
     if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;

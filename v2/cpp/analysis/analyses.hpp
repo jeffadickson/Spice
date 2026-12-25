@@ -116,6 +116,8 @@ struct TransientOptions {
     bool limit_soi_growth{false};
     // Opt-in assertion that the stateless B3SOI provider ignores $simparam("iteration").
     bool reuse_soi_stamps{false};
+    // Assert deterministic, iteration-independent B3SOI stamps at identical local bias.
+    bool bypass_soi_devices{false};
 };
 
 struct TransientSample {
@@ -131,6 +133,7 @@ struct TransientResult {
     std::size_t total_newton_iterations{0};
     std::size_t accepted_steps{0};
     std::size_t rejected_steps{0};
+    std::size_t device_bypasses{0}; // Individual device calls avoided across Newton iterations.
     std::size_t stamp_reuses{0}; // Includes trials subsequently rejected by LTE.
     double min_step_used_s{0.0};
     double max_step_used_s{0.0};

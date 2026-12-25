@@ -636,15 +636,16 @@ TEST_CASE("Complex sparse reach falls back to scratch on a long chain", "[m2a][s
     }
 }
 
-TEST_CASE("Degree ordering restores original unknowns and reanalyzes", "[m2a][sparse]") {
+static void verify_permuted_solve(BackendPreference backend) {
     // Node zero is the hub. Complex and real solves must return x in
     // circuit order even when the hub is eliminated last.
     const CscPattern star{4, {0, 4, 6, 8, 10}, {0, 1, 2, 3, 0, 1, 0, 2, 0, 3}};
     std::unique_ptr<RealLinearSolver> real;
     std::unique_ptr<ComplexLinearSolver> ac;
-    REQUIRE(create_real_solver(BackendPreference::SparseDegree, real).ok());
-    REQUIRE(create_complex_solver(BackendPreference::SparseDegree, ac).ok());
-    REQUIRE(real->name() == "sparse_degree");
+    REQUIRE(create_real_solver(backend, real).ok());
+    REQUIRE(create_complex_solver(backend, ac).ok());
+    REQUIRE(real->name() == (backend == BackendPreference::SparseAmd ? "sparse_amd" : "sparse_degree"));
+    REQUIRE(ac->name() == real->name());
     REQUIRE(real->analyze(star).ok());
     REQUIRE(ac->analyze(star).ok());
     std::mt19937 rng(0xDE6u);
@@ -675,6 +676,22 @@ TEST_CASE("Degree ordering restores original unknowns and reanalyzes", "[m2a][sp
     REQUIRE(x[0] == 2 && x[1] == 3);
     REQUIRE(!real->factor(std::vector<double>{0, 0}).ok());
     REQUIRE(!real->solve(rhs, x).ok());
+}
+
+TEST_CASE("Degree ordering restores original unknowns and reanalyzes", "[m2a][sparse]") {
+    verify_permuted_solve(BackendPreference::SparseDegree);
+}
+
+TEST_CASE("AMD restores original unknowns or explicitly refuses when unavailable", "[m2a][sparse]") {
+    if (amd_is_linked()) {
+        verify_permuted_solve(BackendPreference::SparseAmd);
+    } else {
+        std::unique_ptr<RealLinearSolver> real;
+        std::unique_ptr<ComplexLinearSolver> ac;
+        REQUIRE(!create_real_solver(BackendPreference::SparseAmd, real).ok());
+        REQUIRE(!create_complex_solver(BackendPreference::SparseAmd, ac).ok());
+        REQUIRE(!real && !ac);
+    }
 }
 
 #if !defined(SPICE_V2_USE_CATCH2)

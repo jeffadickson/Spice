@@ -468,7 +468,7 @@ Diagnostic run_transient(
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name.starts_with("b3soi");
         });
-    if (opts.reuse_soi_stamps &&
+    if ((opts.reuse_soi_stamps || opts.bypass_soi_devices) &&
         (!soi_trap || plan.has_stateful_osdi ||
          std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
              const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
@@ -768,6 +768,7 @@ Diagnostic run_transient(
             prob.alpha = alpha;
             prob.history = history;
             if (opts.reuse_soi_stamps) prob.converged_stamps = &stamps;
+            if (opts.bypass_soi_devices) prob.device_bypasses = &res.device_bypasses;
 
             solver::NewtonReport nrep{};
             solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.step_newton(), x_curr, nrep);

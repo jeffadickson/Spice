@@ -334,6 +334,20 @@ RELATIONS:
   VALUE: ARCH-LIN-006
 
 [REQUIREMENT]
+UID: ARCH-LIN-008
+STATUS: Proposed
+TITLE: Approximate minimum degree ordering
+STATEMENT: >>>
+When requested, use SuiteSparse AMD on the structural union of the CSC pattern and its transpose. Validate the integer range and permutation, preserve partial pivot selection, and restore physical coordinates for real and complex solutions and iterative refinement. Reanalyze on structural changes. Explicit AMD requests shall fail if the ordering provider is unavailable. Leave natural and static degree policies independent.
+<<<
+COMMENT: >>>
+Inferred. Trace CMakeLists.txt, cpp/linalg/sparse_lu.cpp, cpp/linalg/klu_solver.cpp and cpp/cli/main.cpp to tests/m2a_linear_engine_tests.cpp and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-LIN-007
+
+[REQUIREMENT]
 UID: ARCH-LIN-004
 STATUS: Proposed
 TITLE: Independent numerical solver verification

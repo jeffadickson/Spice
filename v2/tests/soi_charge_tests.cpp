@@ -39,6 +39,27 @@ int main(int argc, char **argv)
             };
             if (!eval(op.values))
                 return 6;
+            // A remote branch may move while all local voltages stay fixed.
+            // Check the actual device counter as well as the complete stamps.
+            auto local = op.values;
+            std::size_t hits = 0;
+            auto probe = [&](std::size_t iteration, double t = 1e-10) {
+                spice::dae::StampTarget target{f, q, g, c};
+                return plan.evaluate_all({t, 300.15, spice::dae::AnalysisMode::Transient, local,
+                                          iteration, false, true, &hits}, target).ok();
+            };
+            if (!probe(0) || hits != 0) return 33;
+            const auto expected_f = f, expected_g = g, expected_q = q, expected_c = c;
+            if (!probe(1) || hits != 1 || f != expected_f || g != expected_g || q != expected_q || c != expected_c)
+                return 34;
+            local.back() += 1e-9; // Voltage source current is outside the model input vector.
+            if (!probe(2) || hits != 2) return 35;
+            local[0] = std::nextafter(local[0], 10.0);
+            if (!probe(3) || hits != 2 || !probe(4, 2e-10) || hits != 2) return 36;
+            plan.rollback_all_trials();
+            if (!probe(5, 2e-10) || hits != 2) return 37;
+            plan.commit_all_trials();
+            if (!probe(6, 2e-10) || hits != 2 || !eval(op.values)) return 38;
             const auto stamp = c;
             const auto base = q;
             constexpr double h = 1e-5; // volts
@@ -106,7 +127,9 @@ int main(int argc, char **argv)
         // Reject stale trial stamps by comparing every sample on the same
         // plan, including all retries and a return to ordinary evaluation.
         if (first.stamp_reuses != 0) return 29;
-        for (const bool reuse : {true, false}) {
+        for (const unsigned mode : {1u, 2u, 3u, 0u}) {
+            const bool reuse = (mode & 1u) != 0;
+            tr.bypass_soi_devices = (mode & 2u) != 0;
             tr.reuse_soi_stamps = reuse;
             spice::analysis::TransientResult replay{};
             if (!spice::analysis::run_transient(plan, tr, replay).ok() ||
@@ -118,8 +141,11 @@ int main(int argc, char **argv)
                     replay.samples[k].values != first.samples[k].values)
                     return 31;
         }
-        tr.reuse_soi_stamps = true;
+        tr.bypass_soi_devices = true;
         tr.adaptive = true;
+        if (spice::analysis::run_transient(plan, tr, second).ok()) return 39;
+        tr.bypass_soi_devices = false;
+        tr.reuse_soi_stamps = true;
         if (spice::analysis::run_transient(plan, tr, second).ok()) return 32;
         tr.adaptive = false;
         tr.reuse_soi_stamps = false;

@@ -1264,3 +1264,131 @@ factory code in klu_solver.cpp, 78.08% / 62.17% for analyses.cpp and
 56.27% / 36.21% for newton.cpp. External KLU was absent. CLI coverage
 was unmeasured. No public qualification or full corpus rerun. Logs
 and waveforms are in E:/Artifacts/Spice-V2-order-9842d59.
+
+## AMD and exact Newton device bypass (ARCH-LIN-008, ARCH-QUAL-046)
+
+Use `--amd-order` to order the symmetrized structure once per pattern
+with SuiteSparse AMD. V2 keeps its own sparse numeric LU, row pivoting,
+refinement and physical signal order. Select only one ordering. An
+explicit AMD request fails when the library is absent. CMake can use
+`SuiteSparse::AMD` or an explicit `SPICE_AMD_INCLUDE_DIR` and
+`SPICE_AMD_LIBRARY`. Keep the matching runtime on PATH for dynamic builds.
+This test linked AMD 2.2 from the KLU directory of ngspice source
+e8285746c73a8229cf922487c8ccfcf6bea61bce separately, without KLU.
+No external source or binary is bundled here.
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 uses block triangular
+form with AMD (crates/rspice-matrix/src/klu.rs). Its native B3SOI DD
+device checks terminal changes and predicted drain and body currents
+before bypass (rspice-core-devices/src/device/mosfet/b3soi/dd.rs).
+V2 has no such current predictors through generic OSDI. It applies AMD
+to the whole matrix and restricts bypass to exact local inputs.
+
+Use `--bypass-soi-devices` only with deterministic, iteration-independent
+stateless B3SOI providers and the SOI trap controller. This switch asserts
+that the provider ignores the changing Newton iteration parameter.
+It skips an individual evaluation when every local unknown is bitwise
+unchanged on an advancing iteration at the same temperature and trial
+time. Other nodes can move. The same residual, charge and Jacobian
+entries go through the usual finite checks. A failed evaluation, device
+flag, rollback, commit or reset breaks reuse. Transient JSON counts
+`device_bypasses` separately from `--reuse-soi-stamps`, which skips
+the final whole-plan evaluation after convergence. These switches
+exclude checkpoint/resume. Defaults remain unchanged.
+
+### Release measurements from 41da06c plus this change
+
+Repeat the ARCH-LIN-006 Windows MSVC Release setup with the AMD
+paths above. Run `spice_v2_cli run ring51.cir --csv trace.csv --json run.json`
+on the 1 ns FD and DD diagnostics with the indicated flags. First pass
+used AMD, both, bypass, baseline (41da06c). Second pass reversed the
+order and used this build with no switches as baseline. Each paired
+CSV matched across passes. Times are seconds on a busy shared machine.
+
+| Ring | Mode | CPU, passes 1 / 2 | Wall, passes 1 / 2 | Bypassed devices |
+|---|---|---:|---:|---:|
+| FD | Natural | 4.094 / 4.438 | 15.730 / 9.794 | 0 |
+| FD | Bypass | 4.375 / 4.125 | 11.800 / 15.463 | 3817 |
+| FD | AMD | 4.109 / 4.141 | 17.448 / 7.405 | 0 |
+| FD | Both | 3.969 / 4.484 | 9.339 / 14.015 | 6030 |
+| DD | Natural | 16.281 / 15.578 | 37.881 / 31.879 | 0 |
+| DD | Bypass | 15.406 / 14.750 | 38.922 / 31.962 | 662 |
+| DD | AMD | 6.703 / 5.750 | 42.901 / 15.842 | 0 |
+| DD | Both | 6.563 / 7.219 | 19.924 / 31.173 | 3356 |
+
+AMD reduced DD CPU time substantially versus natural. Static degree
+took 3.969 s FD and 6.672 s DD CPU in a separate observation. There is
+no reliable advantage over static degree here. Bypass alone reduced
+DD CPU in both pairs but its incremental benefit with AMD was inconsistent.
+
+A further sequential run on the same busy host gave these 1 ns wall
+seconds. ngspice-47+ used `-n -b -r serial.raw -o serial-ng.log ring51.cir`
+with ASCII raw output. RSpice was the debug case runner including its
+live reference, with only `.print tran v(out)` added to get a comparison.
+Its 1e-4 relative and 1e-9 absolute check reported zero FD and ten DD
+mismatches. V2 emitted all signals. These are different workloads.
+They cannot rank standalone solver kernels. In the earlier run ngspice
+took 0.547 / 1.250 s and the printed RSpice harness took 3.031 / 4.526 s,
+illustrating the contention.
+
+| Ring | V2 AMD | V2 AMD + bypass | ngspice | RSpice harness |
+|---|---:|---:|---:|---:|
+| FD | 6.932 | 10.675 | 4.407 | 8.338 |
+| DD | 15.814 | 16.343 | 4.870 | 7.884 |
+
+### Accuracy
+
+Against stock ngspice, 1 ns counts stayed at 1781/3720 FD and
+8481/10332 DD outside tolerance. Bypass preserved every CSV byte at
+each ordering. At 6 ns the AMD runs with and without bypass were also
+byte-identical. FD accepted 2077 steps with 729 retries and skipped
+17676 individual evaluations. DD accepted 4203 with 1637 retries and
+skipped 26539. Compare all mapped reference signals by linear interpolation
+as in ARCH-QUAL-044, using 1e-4 relative plus 1e-6 V or 1e-9 A absolute.
+Only the final endpoint roundoff allowance applies. Reuse the frozen
+6 ns ngspice references and natural results from that check.
+
+| Reference | Natural misses | AMD misses | Values | Natural / AMD v(out) RMS error (V) |
+|---|---:|---:|---:|---:|
+| FD stock | 9480 | 9474 | 25200 | 0.330302 / 0.330061 |
+| FD 3 ps | 31743 | 31694 | 120840 | 0.042327 / 0.042253 |
+| FD 1.25 ps | 76334 | 76376 | 288840 | 0.095462 / 0.095511 |
+| DD stock | 44652 | 44656 | 61500 | 0.387643 / 0.387712 |
+| DD 3 ps | 223136 | 223229 | 330296 | 0.305807 / 0.305814 |
+
+The DD and finest FD regressions preclude an accuracy-neutral claim for
+AMD. Neither oscillator qualifies. No original 50 ns or full corpus claim.
+
+### Verification and scope
+
+Use the ARCH-QUAL-044 test commands plus the nine SOI qualification
+decks with both switches passed to the CLI. All nine agreed with
+ngspice. CTest passed 18/18 excluding public qualification. The SOI
+charge executable also passed. The no-AMD M2a build passed 14 tests
+including unavailable-provider refusal. Conflicting ordering flags
+returned 2. The seeded real/complex star system test (64 trials per
+ordering, 0xDE6) caught a collapsed AMD permutation. Removing the
+local bias comparison failed the one-ULP test (exit 36). These are two
+targeted mutations. No exhaustive mutation run.
+
+LLVM instrumented translation units linked to M2a and SOI charge tests
+gave line / branch percentages below. CLI, external libraries and
+uncompiled KLU paths are outside these measurements.
+
+| File | Line % | Branch % |
+|---|---:|---:|
+| sparse_lu.cpp | 89.64 | 83.33 |
+| klu_solver.cpp | 84.48 | 84.38 |
+| analyses.cpp | 78.10 | 62.39 |
+| newton.cpp | 56.27 | 36.21 |
+| osdi_loader.cpp | 49.95 | 35.86 |
+
+StrictDoc 0.30.4 parsed six files. Local logs and waveforms are under
+E:/Artifacts/Spice-V2-amd-41da06c. SHA-256 for the tested binaries follows.
+
+```text
+current.exe 4E15EFA199DA85EB081243937B89228DA7501B94C1A498FBA644385FFBB8C203
+amd.dll D7ACF3CE539DCCD18065A078CF9AB6617CC9DEF1379A3C7D6AE3A6ACCA915933
+ngspice_con.exe 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+rspice-ngspice-case-runner.exe 4F54523100FB57FFF20B4944A755812D4B5129D2E6E0EB1BDC43B0A50AC739F8
+```

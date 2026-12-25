@@ -140,7 +140,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth] [--degree-order] [--reuse-soi-stamps]\n";
+           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth] [--degree-order | --amd-order] [--reuse-soi-stamps] [--bypass-soi-devices]\n";
 }
 
 }  // namespace
@@ -313,6 +313,8 @@ int main(int argc, char** argv) {
     bool adaptive = false;
     bool limit_soi_growth = false;
     bool degree_order = false;
+    bool amd_order = false;
+    bool bypass_soi_devices = false;
     bool reuse_soi_stamps = false;
     std::string method_override;
     spice::parser::Dialect dialect = spice::parser::Dialect::Auto;
@@ -331,6 +333,10 @@ int main(int argc, char** argv) {
             limit_soi_growth = true;
         } else if (arg == "--degree-order") {
             degree_order = true;
+        } else if (arg == "--amd-order") {
+            amd_order = true;
+        } else if (arg == "--bypass-soi-devices") {
+            bypass_soi_devices = true;
         } else if (arg == "--reuse-soi-stamps") {
             reuse_soi_stamps = true;
         } else if (arg == "--json" && i + 1 < argc) {
@@ -456,7 +462,12 @@ int main(int argc, char** argv) {
         return kExitParseOrValidate;
     }
     spice::analysis::AnalysisCommonOptions common{};
-    if ((degree_order || reuse_soi_stamps) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+    if (amd_order && degree_order) {
+        std::cerr << "error: select only one matrix ordering\n";
+        return 2;
+    }
+    if (amd_order) common.backend = spice::linalg::BackendPreference::SparseAmd;
+    if ((degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
         std::cerr << "error: ordering and bypass are unavailable for checkpoint sessions\n";
         return 2;
     }
@@ -763,6 +774,7 @@ int main(int argc, char** argv) {
                 opts.adaptive = adaptive;
                 opts.limit_soi_growth = limit_soi_growth;
                 opts.reuse_soi_stamps = reuse_soi_stamps;
+                opts.bypass_soi_devices = bypass_soi_devices;
                 opts.common = common;
                 const auto d = spice::analysis::run_transient(plan, opts, res);
                 if (!d.ok()) {
@@ -773,6 +785,7 @@ int main(int argc, char** argv) {
             json << "    {\"kind\": \"tran\", \"samples\": " << res.samples.size()
                  << ", \"accepted_steps\": " << res.accepted_steps
                  << ", \"rejected_steps\": " << res.rejected_steps;
+            if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
             if (reuse_soi_stamps) json << ", \"stamp_reuses\": " << res.stamp_reuses;
             json << "}";
             if (!raw_out_path.empty()) {

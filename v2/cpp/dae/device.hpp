@@ -58,6 +58,8 @@ struct EvalContext {
     std::size_t newton_iter{0};       /* Newton iteration index (0 triggers OSDI INIT_LIM) */
     bool enable_limiting{false};      /* True during Newton iterations; false for AC/FD */
     bool is_line_search_probe{false}; /* True during backtracking probe (preserve Newton prev_state) */
+    // Non-null only for explicitly iteration-independent transient providers.
+    std::size_t* device_bypasses{nullptr};
 };
 
 /*
