@@ -12,7 +12,7 @@
 // ARCH-QUAL-049. Integrate KCL on the hidden body independently of the
 // solver's companion current. P carries current but has no stored charge.
 enum class Drive { Gate, Contact, Reversed, Mixed, Loaded };
-static int check_dd_contact(spice::parser::ParseOptions opts, const std::string& corpus, Drive drive)
+static int check_dd_contact(spice::parser::ParseOptions opts, const std::string& corpus, Drive drive, bool check_refinement = false)
 {
     std::ifstream file(corpus + "/bsim3soidd/nmosdd.mod");
     std::string card{std::istreambuf_iterator<char>(file), {}};
@@ -46,6 +46,20 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
     spice::analysis::TransientResult wave{};
     if (!spice::analysis::run_transient(plan, tr, wave).ok() || wave.samples.empty() ||
         wave.samples.back().time_s != tr.stop_s) return 55;
+    // ARCH-QUAL-054. Exercise the same hidden-body conservation audit on
+    // the refined trajectory, including a reversed source orientation.
+    if (check_refinement) {
+        tr.soi_contact_lte = true;
+        spice::analysis::TransientResult refined{};
+        if (spice::analysis::run_transient(plan, tr, refined).ok() != contact_only) return 68;
+        if (contact_only) {
+            if (refined.samples.size() <= wave.samples.size() || refined.rejected_steps == 0 ||
+                refined.samples.back().time_s != tr.stop_s) return 69;
+            wave = std::move(refined);
+            tr.lte_current_abstol = 0;
+            if (spice::analysis::run_transient(plan, tr, refined).ok()) return 70;
+        }
+    }
     std::vector<double> f(plan.unknown_count()), q(f.size()), g(plan.pattern.nnz()), c(g.size());
     double last_t = 0, last_f = 0, last_q = 0, worst = 0, swing = 0;
     unsigned corners = 0;
@@ -96,6 +110,8 @@ int main(int argc, char **argv)
     opts.soi_provider_dir = argv[1];
     for (auto drive : {Drive::Gate, Drive::Contact, Drive::Reversed, Drive::Mixed, Drive::Loaded})
         if (const int error = check_dd_contact(opts, argv[2], drive)) return error;
+    for (auto drive : {Drive::Gate, Drive::Contact, Drive::Reversed, Drive::Mixed, Drive::Loaded})
+        if (const int error = check_dd_contact(opts, argv[2], drive, true)) return error;
     int failures = 0;
     for (const std::string family : {"dd", "fd", "pd"})
     {

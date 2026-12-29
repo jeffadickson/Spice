@@ -523,6 +523,32 @@ Diagnostic run_transient(
         return Diagnostic::error(StatusCode::InvalidArgument, "invalid SOI voltage tolerances");
 
     plan.resolve_pulse_timing(opts.step_s, opts.stop_s);
+    // A resistive DD contact separates the charge-storing body from P.
+    // At a source corner, sample the new displacement current at startup
+    // resolution before growing the step. Never enlarge a tighter proposal.
+    const bool has_dd_contact = soi_trap &&
+        std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
+            const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
+            return device && device->model_name == "b3soidd_resistive";
+        });
+    const bool contact_only = has_dd_contact && only_dd_contact_pulses(plan);
+    const bool resolve_contact = has_dd_contact && !contact_only;
+    std::vector<std::size_t> contact_currents;
+    if (opts.soi_contact_lte) {
+        if (!contact_only || !std::isfinite(opts.lte_current_abstol) || opts.lte_current_abstol <= 0)
+            return Diagnostic::error(StatusCode::InvalidArgument,
+                "contact LTE requires resistive DD contact-only pulses, trap and positive current tolerance");
+        // Classification above ensures every transient voltage source drives
+        // only contact pins. Read its signed MNA current, independent of orientation.
+        for (const auto& element : plan.circuit.elements) {
+            const auto* source = std::get_if<core::VoltageSourceSpec>(&element);
+            if (!source || !source->transient_waveform) continue;
+            const auto branch = plan.branch_unknowns.find(source->id);
+            if (branch == plan.branch_unknowns.end())
+                return Diagnostic::error(StatusCode::InvalidArgument, "missing contact source current");
+            contact_currents.push_back(branch->second.value);
+        }
+    }
     plan.reset_transient_history();
     // TMAX limits integration, never the nominal PULSE defaults. Only
     // adaptive runs may grow beyond the requested nominal interval.
@@ -652,14 +678,6 @@ Diagnostic run_transient(
         voltage_peak[i] = std::abs(x_prev[i]);
     const bool restart_grid = charge_control || soi_trap;
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
-    // A resistive DD contact separates the charge-storing body from P.
-    // At a source corner, sample the new displacement current at startup
-    // resolution before growing the step. Never enlarge a tighter proposal.
-    const bool resolve_contact = soi_trap &&
-        std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
-            const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
-            return device && device->model_name == "b3soidd_resistive";
-        }) && !only_dd_contact_pulses(plan);
     const double startup_step = h_desired;
     std::size_t bp_idx = 0;
     bool recovered_lte = false;
@@ -956,6 +974,19 @@ Diagnostic run_transient(
                     proposal = std::min(proposal, 0.85 * h * factor);
                     if (opts.soi_pi && !use_be_step)
                         voltage_ratio = std::min(2.0, 0.85 * factor);
+                }
+            }
+            // ARCH-QUAL-054. The algebraic P current has no charge state.
+            // Estimate its linear interpolation defect from adjacent secants
+            // within one ramp. Never mix slopes across a source breakpoint.
+            if (!contact_currents.empty() && steps_since_restart > 0) {
+                for (const auto i : contact_currents) {
+                    const double bend = (x_curr[i] - x_prev[i]) - (h / k) * (x_prev[i] - x_prev2[i]);
+                    const double defect = std::abs(bend) * (0.25 * h / (h + k));
+                    const double scale = opts.lte_current_abstol + opts.lte_reltol *
+                        std::max(std::abs(x_curr[i]), std::abs(x_prev[i]));
+                    if (defect > 0)
+                        proposal = std::min(proposal, 0.85 * h * std::sqrt(scale / defect));
                 }
             }
             if (proposal <= 0.9 * h) {

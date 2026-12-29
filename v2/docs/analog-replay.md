@@ -1964,3 +1964,68 @@ and decreased 1.1% in run two. Two trials cannot exclude a regression.
 Extra display output was excluded from the solver timings. Local evidence
 under Spice-V2-interp-d91e67c includes finaltime.log and revtime.log.
 Release CLI SHA-256 C5E21FAA959A9D449A1183580C01968E4E1929461E745153022A8ADB1D046D6A.
+
+## ARCH-QUAL-054 DD contact current resolution
+
+Base fd9acfc, Windows x64 MSVC 19.44 Release. RSpice source
+29c28a022625fd7cc2c56ead1cce2d3066663074,
+crates/rspice-core/src/engine/transient/truncation.rs,
+b3soi_ngspice_truncation_limit monitors qb, qg and qd. It does not
+supply a separate current error estimator for the uncharged P contact.
+V2 already checks terminal charges. This experiment reuses the adaptive
+chord estimate for the algebraic source current. It does not change
+device charge equations or use interpolated display points.
+
+Repeat tests/SoiDdContact.ps1 as above. On pulse/2.cir compare
+
+```text
+spice_v2_cli run 2.cir --csv default.csv --json default.json
+spice_v2_cli run 2.cir --soi-contact-lte --csv contact.csv --json contact.json
+```
+
+Use a single uncheckpointed trapezoidal transient with continuous
+ground-referenced PULSE sources confined to resistive DD contacts.
+No external loads, gate pulses or other dynamic drive. For intervals
+k then h and corresponding current increments d0 and d1, estimate
+midpoint error as abs(d1 - h/k * d0) * h / (4 * (h+k)). Compare with
+1 nA plus 0.001 times the larger absolute endpoint current by default.
+Limit the next proposal to 0.85 h times the square root of tolerance
+over error. Apply the existing rejection threshold and reset the slope
+at source corners. This is a local estimate, not a global error bound.
+
+The coarse pulse spans a current peak between 59 and 61 ps. Refinement
+accepted 178 intervals with 8 retries versus 169 with none. At the
+same reference times as ARCH-QUAL-052, using native rows only, each
+pair below gives default / contact control. ngspice 47+ tolerance
+remains 1 nA or 1 uV absolute plus 0.0001 relative.
+
+| Reference | Misses | i(vp) peak error nA | i(vp) RMS error nA |
+|---|---:|---:|---:|
+| 2 ps | 0 / 9 of 1870 | 0.056 / 1.483 | 0.018 / 0.308 |
+| 0.5 ps | 59 / 24 of 6820 | 46.72 / 11.88 | 3.055 / 0.642 |
+| 0.125 ps | 230 / 78 of 26620 | 53.85 / 22.24 | 3.209 / 0.871 |
+
+The optional mode loses stock agreement. Finer comparisons still fail.
+These generated fixtures do not add an original corpus pass.
+Run spice_v2_soi_charge_tests with provider and corpus directories.
+Both contact polarities reached 300 ps with peak hidden-body charge
+imbalance 2.33e-29 C. Loaded, mixed, gate drive and zero absolute
+current tolerance were rejected for this mode. A single mutation
+disabling the defect limit failed with code 69. LLVM 23 clang-cl
+coverage of analyses.cpp in the SOI charge executable was 540/983
+lines and 359/816 branches. CLI and provider code were unmeasured.
+
+CTest -j2 --timeout 600 passed 19/19 including the seeded parser and
+interpolation tests listed above. StrictDoc 0.30.4 parsed all six files.
+Additional CLI checks rejected adaptive, BE and checkpoint combinations
+without CSV output.
+
+Median wall time in ms for CLI run with native CSV and JSON on the
+2 ps pulse, one warmup per mode then nine rotating triples, old /
+new default / contact refinement. During compilation and differential
+testing the medians were 1210 / 1480 / 1421. Repeating after CTest
+finished gave 298 / 289 / 280. Default CSV matched the old binary
+byte for byte. Startup and I/O are included. The variability precludes
+a solver speedup claim. No oscillator or full corpus rerun in this slice.
+Evidence directory Spice-V2-charge-fd9acfc on the artifact drive.
+Release CLI SHA-256 5CA53E83AD382CC97BC20AB45CADD9CB32BEA547FE9E315F92111620B175843C.

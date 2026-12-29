@@ -85,13 +85,31 @@ try {
         if($step -eq '2'){
             & $Engine run "$drives/2.cir" --csv "$runs/dense.csv" --csv-subdivide 8 *> "$runs/dense.log"
             if($LASTEXITCODE){throw 'Pulse CSV projection failed'}
+            # ARCH-QUAL-054. Use the unchanged coarse deck, with no
+            # display projection. Count actual accepted steps separately.
+            & $Engine run "$drives/2.cir" --soi-contact-lte --csv "$runs/contact.csv" --json "$runs/contact.json" *> "$runs/contact.log"
+            if($LASTEXITCODE){throw 'Contact refinement failed'}
+            $meta=(Get-Content -LiteralPath "$runs/contact.json" -Raw|ConvertFrom-Json).analyses[0]
+            if(!$meta.soi_contact_lte -or $meta.rejected_steps -lt 1 -or $meta.samples -ne @(Import-Csv -LiteralPath "$runs/contact.csv").Count){
+                throw 'Missing contact refinement evidence'
+            }
         }
         $row=@($matched|Where-Object deck -eq "$step.cir")
         if($row.Count -ne 1 -or $row[0].result -ne "agree 0/$($counts[$step]) missing="){throw "Pulse failure at $step ps"}
         [pscustomobject]@{deck="pulse $step ps";result=$row[0].result}
+        $contact=Compare-Grid "$runs/contact.csv" "$runs/$step.cir.raw" $null
+        [pscustomobject]@{deck="contact LTE vs $step ps";result=$contact}
         if($step -ne '2'){
             $cross=Compare-Grid "$runs/2.cir.csv" "$runs/$step.cir.raw" $null
             [pscustomobject]@{deck="2 ps vs $step ps";result=$cross}
+            # Check for improvement on the complete refined maps without
+            # turning a smaller mismatch count into an agreement verdict.
+            $pattern='^(?:agree|mismatch) (\d+)/'+$counts[$step]+' missing=$'
+            if($cross -notmatch $pattern){throw 'Incomplete coarse comparison'}
+            $misses=[int]$Matches[1]
+            if($contact -notmatch $pattern -or [int]$Matches[1] -ge $misses){
+                throw "No contact improvement at $step ps"
+            }
             $dense=Compare-Grid "$runs/dense.csv" "$runs/$step.cir.raw" $null
             [pscustomobject]@{deck="dense vs $step ps";result=$dense}
         }

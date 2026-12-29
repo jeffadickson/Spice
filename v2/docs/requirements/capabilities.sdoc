@@ -826,6 +826,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-051
 
 [REQUIREMENT]
+UID: ARCH-QUAL-054
+STATUS: Proposed
+TITLE: Refine algebraic DD body-contact currents on smooth drive intervals
+STATEMENT: >>>
+An optional trapezoidal transient mode shall estimate the midpoint interpolation defect of each directly pulsed resistive DD contact source from consecutive unequal intervals. Scale in amperes with positive finite current absolute and relative tolerances. Discard the prior slope across a source corner. Preserve tighter charge and voltage limits, accepted history on rejection and source orientation. Reject unsupported topology, method, analysis combinations and checkpoint use. Keep default output unchanged and report stock and refined mismatches separately.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp and cpp/cli/main.cpp to tests/soi_charge_tests.cpp and tests/SoiDdContact.ps1. See docs/analog-replay.md for the measured tradeoff. This estimator does not bound an unresolved discontinuity.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-051
+
+[REQUIREMENT]
 UID: ARCH-QUAL-053
 STATUS: Proposed
 TITLE: Bound SOI proposal growth after truncation retries

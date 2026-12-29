@@ -142,7 +142,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -314,6 +314,7 @@ int main(int argc, char** argv) {
     bool enable_audits = true;
     bool adaptive = false;
     unsigned subdivisions = 1;
+    bool soi_contact_lte = false;
     bool soi_retry_growth = false;
     bool soi_pi = false;
     bool limit_soi_growth = false;
@@ -346,6 +347,8 @@ int main(int argc, char** argv) {
             }
         } else if (arg == "--soi-retry-growth") {
             soi_retry_growth = true;
+        } else if (arg == "--soi-contact-lte") {
+            soi_contact_lte = true;
         } else if (arg == "--soi-pi") {
             soi_pi = true;
         } else if (arg == "--limit-soi-growth") {
@@ -497,13 +500,13 @@ int main(int argc, char** argv) {
     }
     if (amd_order) common.backend = spice::linalg::BackendPreference::SparseAmd;
     if (btf_order) common.backend = spice::linalg::BackendPreference::SparseBtfAmd;
-    if (soi_retry_growth && (analyses.size() != 1 ||
+    if ((soi_contact_lte || soi_retry_growth) && (analyses.size() != 1 ||
         !std::holds_alternative<spice::parser::TranCommand>(analyses.front()))) {
-        std::cerr << "error: SOI retry growth requires a single transient\n";
+        std::cerr << "error: SOI step control requires a single transient\n";
         return kExitUsage;
     }
-    if ((soi_retry_growth || soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
-        std::cerr << "error: ordering, bypass and SOI PI are unavailable for checkpoint sessions\n";
+    if ((soi_contact_lte || soi_retry_growth || soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+        std::cerr << "error: ordering, bypass and SOI step controls are unavailable for checkpoint sessions\n";
         return 2;
     }
     if (degree_order) common.backend = spice::linalg::BackendPreference::SparseDegree;
@@ -807,6 +810,7 @@ int main(int argc, char** argv) {
                 opts.startup = tr->uic ? spice::analysis::StartupMode::Uic
                                        : spice::analysis::StartupMode::OperatingPoint;
                 opts.adaptive = adaptive;
+                opts.soi_contact_lte = soi_contact_lte;
                 opts.soi_retry_growth = soi_retry_growth;
                 opts.soi_pi = soi_pi;
                 opts.limit_soi_growth = limit_soi_growth;
@@ -826,6 +830,7 @@ int main(int argc, char** argv) {
             if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
+            if (soi_contact_lte) json << ", \"soi_contact_lte\": true";
             if (soi_retry_growth) json << ", \"soi_retry_growth\": true";
             if (subdivisions > 1) json << ", \"csv_subdivisions\": " << subdivisions;
             if (reuse_soi_stamps) json << ", \"stamp_reuses\": " << res.stamp_reuses;
