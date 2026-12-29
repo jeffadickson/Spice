@@ -119,6 +119,7 @@ struct TransientOptions {
     // Assert deterministic, iteration-independent B3SOI stamps at identical local bias.
     bool bypass_soi_devices{false};
     bool predict_soi_devices{false}; // Experimental tangent prediction with exact final evaluation.
+    bool soi_retry_growth{false}; // Limit only the proposal following a recovered LTE rejection.
     bool soi_pi{false}; // Dampen SOI timestep proposals using accepted error history.
 };
 

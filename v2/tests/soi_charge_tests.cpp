@@ -219,6 +219,27 @@ int main(int argc, char **argv)
                 first.samples[k].values != second.samples[k].values)
                 return 15;
         }
+        // ARCH-QUAL-053. Retry growth is local to one solve. Check the
+        // complete accepted grid and reject competing controllers.
+        auto retry = tr;
+        retry.soi_retry_growth = true;
+        spice::analysis::TransientResult limited_wave{}, repeat_wave{};
+        if (!spice::analysis::run_transient(plan, retry, limited_wave).ok() ||
+            !spice::analysis::run_transient(plan, retry, repeat_wave).ok() ||
+            limited_wave.samples.empty() || limited_wave.samples.back().time_s != retry.stop_s ||
+            limited_wave.rejected_steps == 0 || limited_wave.rejected_steps != repeat_wave.rejected_steps ||
+            limited_wave.samples.size() != repeat_wave.samples.size()) return 64;
+        for (std::size_t i = 0; i < limited_wave.samples.size(); ++i) {
+            if (limited_wave.samples[i].time_s != repeat_wave.samples[i].time_s ||
+                limited_wave.samples[i].values != repeat_wave.samples[i].values) return 65;
+        }
+        std::cout << family << " retry growth " << limited_wave.accepted_steps
+                  << " accepted " << limited_wave.rejected_steps << " retries\n";
+        retry.soi_pi = true;
+        if (spice::analysis::run_transient(plan, retry, repeat_wave).ok()) return 66;
+        retry.soi_pi = false;
+        retry.limit_soi_growth = true;
+        if (spice::analysis::run_transient(plan, retry, repeat_wave).ok()) return 67;
         // Reject stale trial stamps by comparing every sample on the same
         // plan, including all retries and a return to ordinary evaluation.
         if (first.stamp_reuses != 0) return 29;

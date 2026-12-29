@@ -812,6 +812,34 @@ RELATIONS:
   VALUE: ARCH-QUAL-049
 
 [REQUIREMENT]
+UID: ARCH-QUAL-052
+STATUS: Proposed
+TITLE: Shape-preserving display samples for transient CSV
+STATEMENT: >>>
+For a single non-checkpointed transient, optional CSV subdivision shall retain accepted knots in order and insert bounded monotone Hermite samples between them without using reference data. Use nonuniform secants, horizontal tangents at extrema and local secants at endpoints and source breakpoints. Reject unsupported factors, collapsed times and oversized projections. Keep the default CSV, solver history, reported accepted sample count, RAW output and parity decisions independent of this display projection. Record the requested factor in JSON.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/output_segment.hpp and cpp/cli/main.cpp to tests/cpp26_contracts_simd_tests.cpp, tests/Qualification.ps1 and docs/analog-replay.md. Display samples cannot certify unresolved dynamics.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-051
+
+[REQUIREMENT]
+UID: ARCH-QUAL-053
+STATUS: Proposed
+TITLE: Bound SOI proposal growth after truncation retries
+STATEMENT: >>>
+An optional SOI trapezoidal controller shall cap the next proposal at 1.5 times the accepted interval following a truncation rejection. Retain tighter proposals, source corner resets, rollback, minimum step and all error tests. Clear retry history after acceptance. Reject simultaneous PI, fixed growth, adaptive or checkpoint use. Report unshifted ordinal phase, waveform error and measured runtime separately against stock and refined references.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.hpp, cpp/analysis/analyses.cpp and cpp/cli/main.cpp to tests/soi_charge_tests.cpp, scripts/Measure-SoiRing.ps1 and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-048
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

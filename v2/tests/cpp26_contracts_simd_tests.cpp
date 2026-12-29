@@ -1,3 +1,4 @@
+#include "analysis/output_segment.hpp"
 #include "core/circuit.hpp"
 #include "core/contracts.hpp"
 #include "core/simd.hpp"
@@ -245,6 +246,35 @@ void test_simd_kernels_all_alignments_and_nonfinite() {
             CHECK(!std::isfinite(spice::simd::max_abs(a)));
             CHECK(!std::isfinite(spice::simd::scaled_residual_inf_norm(a, b, 10, 1e-12, 1e-10, 1e-8)));
             CHECK(!std::isfinite(spice::simd::scaled_update_inf_norm(b, a, 10, 1e-10, 1e-12, 1e-8)));
+        }
+    }
+}
+
+// ARCH-QUAL-052. Unequal intervals have slopes 1, 2, 0. The first
+// interior tangent is 9/7 and the plateau requires a horizontal tangent.
+void test_output_interpolation() {
+    spice::analysis::TransientResult trace{};
+    trace.samples = {{0, {0}}, {1, {1}}, {3, {5}}, {4, {5}}};
+    const auto segment = spice::analysis::output_segment(trace, 1, 0, false, false);
+    CHECK(std::abs(segment.at(0.5) - (3.0 + 9.0 / 28)) < 1e-14);
+    CHECK(spice::analysis::output_segment(trace, 1, 0, true, true).at(0.5) == 3);
+    CHECK(spice::analysis::output_segment(trace, 2, 0, false, false).at(0.3) == 5);
+    std::mt19937_64 rng(20261229);
+    std::uniform_real_distribution<double> value(-10, 10);
+    for (int trial = 0; trial < 1000; ++trial) {
+        double time = 0;
+        for (auto& row : trace.samples) {
+            time += std::exp(value(rng));
+            row = {time, {value(rng)}};
+        }
+        const auto cubic = spice::analysis::output_segment(trace, 1, 0, false, false);
+        CHECK(cubic.at(0) == trace.samples[1].values[0]);
+        CHECK(cubic.at(1) == trace.samples[2].values[0]);
+        double last = cubic.at(0);
+        for (int part = 1; part <= 32; ++part) {
+            const double y = cubic.at(part / 32.0);
+            CHECK(std::isfinite(y) && (cubic.right >= cubic.left ? y >= last : y <= last));
+            last = y;
         }
     }
 }
@@ -539,6 +569,7 @@ int main() {
     test_cpp26_language_and_library_features();
     test_cpp26_contracts_semantics_and_observer();
     test_simd_kernels_all_alignments_and_nonfinite();
+    test_output_interpolation();
     test_simd_seeded_property_trials();
     test_dense_lu_and_newton_integration_zero_contract_violations();
     test_newton_physical_failure_witness();

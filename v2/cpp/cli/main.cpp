@@ -1,4 +1,6 @@
 #include "analysis/analyses.hpp"
+#include "analysis/output_segment.hpp"
+#include <charconv>
 #include "analysis/live_session.hpp"
 #include "analysis/m2c_analyses.hpp"
 #include "analysis/rf_steady_state.hpp"
@@ -138,9 +140,9 @@ void print_usage() {
         << "  spice_v2_cli compare <a.csv> <b.csv> [--rtol 1e-3] [--atol 1e-6]\n"
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
-           "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
+           "[--json <out.json>] [--csv <out.csv>] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -311,6 +313,8 @@ int main(int argc, char** argv) {
     std::string resume_in_path;
     bool enable_audits = true;
     bool adaptive = false;
+    unsigned subdivisions = 1;
+    bool soi_retry_growth = false;
     bool soi_pi = false;
     bool limit_soi_growth = false;
     bool degree_order = false;
@@ -332,6 +336,16 @@ int main(int argc, char** argv) {
             enable_audits = false;
         } else if (arg == "--adaptive") {
             adaptive = true;
+        } else if (arg == "--csv-subdivide" && i + 1 < argc) {
+            const std::string_view field(argv[++i]);
+            const auto* end = field.data() + field.size();
+            const auto parsed = std::from_chars(field.data(), end, subdivisions);
+            if (parsed.ec != std::errc{} || parsed.ptr != end || subdivisions < 2 || subdivisions > 32) {
+                std::cerr << "error: CSV subdivision must be an integer from 2 to 32\n";
+                return kExitUsage;
+            }
+        } else if (arg == "--soi-retry-growth") {
+            soi_retry_growth = true;
         } else if (arg == "--soi-pi") {
             soi_pi = true;
         } else if (arg == "--limit-soi-growth") {
@@ -470,6 +484,12 @@ int main(int argc, char** argv) {
         std::cerr << "error: CSV requires one analysis without .STEP, DATA or .ALTER\n";
         return kExitParseOrValidate;
     }
+    if (subdivisions > 1 && (csv_out_path.empty() || analyses.size() != 1 ||
+        !std::holds_alternative<spice::parser::TranCommand>(analyses.front()) ||
+        !checkpoint_out_path.empty() || !resume_in_path.empty())) {
+        std::cerr << "error: CSV subdivision requires a single uncheckpointed transient and --csv\n";
+        return kExitUsage;
+    }
     spice::analysis::AnalysisCommonOptions common{};
     if (amd_order + degree_order + btf_order > 1) {
         std::cerr << "error: select only one matrix ordering\n";
@@ -477,7 +497,12 @@ int main(int argc, char** argv) {
     }
     if (amd_order) common.backend = spice::linalg::BackendPreference::SparseAmd;
     if (btf_order) common.backend = spice::linalg::BackendPreference::SparseBtfAmd;
-    if ((soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+    if (soi_retry_growth && (analyses.size() != 1 ||
+        !std::holds_alternative<spice::parser::TranCommand>(analyses.front()))) {
+        std::cerr << "error: SOI retry growth requires a single transient\n";
+        return kExitUsage;
+    }
+    if ((soi_retry_growth || soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
         std::cerr << "error: ordering, bypass and SOI PI are unavailable for checkpoint sessions\n";
         return 2;
     }
@@ -782,6 +807,7 @@ int main(int argc, char** argv) {
                 opts.startup = tr->uic ? spice::analysis::StartupMode::Uic
                                        : spice::analysis::StartupMode::OperatingPoint;
                 opts.adaptive = adaptive;
+                opts.soi_retry_growth = soi_retry_growth;
                 opts.soi_pi = soi_pi;
                 opts.limit_soi_growth = limit_soi_growth;
                 opts.reuse_soi_stamps = reuse_soi_stamps;
@@ -800,6 +826,8 @@ int main(int argc, char** argv) {
             if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
+            if (soi_retry_growth) json << ", \"soi_retry_growth\": true";
+            if (subdivisions > 1) json << ", \"csv_subdivisions\": " << subdivisions;
             if (reuse_soi_stamps) json << ", \"stamp_reuses\": " << res.stamp_reuses;
             json << "}";
             if (!raw_out_path.empty()) {
@@ -822,10 +850,47 @@ int main(int argc, char** argv) {
                 csv << "time_s";
                 for (const auto& sig : plan.signals) csv << "," << sig.id;
                 csv << "\n";
-                for (const auto& s : res.samples) {
+                if (subdivisions > 1) {
+                    // The CSV stream is buffered until success. Bound the extra
+                    // rows and use round-trip times for closely spaced knots.
+                    constexpr std::size_t max_cells = 10'000'000;
+                    if (res.samples.size() > max_cells / subdivisions / (1 + plan.signals.size())) {
+                        std::cerr << "error: subdivided CSV exceeds output budget\n";
+                        return kExitUsage;
+                    }
+                    csv << std::setprecision(17);
+                }
+                const auto corners = subdivisions > 1 ? plan.collect_breakpoints(0, tr->stop_s) : std::vector<double>{};
+                auto corner = [&](double t) {
+                    const auto eps = tr->stop_s * 1e-12;
+                    const auto it = std::lower_bound(corners.begin(), corners.end(), t - eps);
+                    return it != corners.end() && *it <= t + eps;
+                };
+                std::vector<spice::analysis::OutputSegment> segments;
+                for (std::size_t i = 0; i < res.samples.size(); ++i) {
+                    const auto& s = res.samples[i];
                     csv << s.time_s;
                     for (double v : s.values) csv << "," << v;
                     csv << "\n";
+                    if (subdivisions == 1 || i + 1 == res.samples.size()) continue;
+                    const double end = res.samples[i + 1].time_s;
+                    const bool left = corner(s.time_s), right = corner(end);
+                    segments.clear();
+                    for (std::size_t col = 0; col < s.values.size(); ++col)
+                        segments.push_back(spice::analysis::output_segment(res, i, col, left, right));
+                    double prior = s.time_s;
+                    for (unsigned part = 1; part < subdivisions; ++part) {
+                        const double u = static_cast<double>(part) / subdivisions;
+                        const double t = std::lerp(s.time_s, end, u);
+                        if (!(prior < t && t < end)) {
+                            std::cerr << "error: insufficient time resolution for CSV subdivision\n";
+                            return kExitUsage;
+                        }
+                        csv << t;
+                        for (const auto& segment : segments) csv << "," << segment.at(u);
+                        csv << "\n";
+                        prior = t;
+                    }
                 }
                 csv_written = true;
             }

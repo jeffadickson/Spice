@@ -511,6 +511,8 @@ Diagnostic run_transient(
         return Diagnostic::error(StatusCode::InvalidArgument,
                                  "stamp reuse requires stateless B3SOI trap without --adaptive or other OSDI models");
     solver::ConvergedStamps stamps;
+    if (opts.soi_retry_growth && (!soi_trap || opts.soi_pi || opts.limit_soi_growth))
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI retry growth requires SOI trap without other growth controls");
     if (opts.soi_pi && (!soi_trap || opts.limit_soi_growth))
         return Diagnostic::error(StatusCode::InvalidArgument,
                                  "SOI PI requires B3SOI trap without adaptive or fixed growth controls");
@@ -660,6 +662,7 @@ Diagnostic run_transient(
         }) && !only_dd_contact_pulses(plan);
     const double startup_step = h_desired;
     std::size_t bp_idx = 0;
+    bool recovered_lte = false;
     bool force_be_retry = false;
     double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
 
@@ -960,6 +963,7 @@ Diagnostic run_transient(
                 if (h <= min_step) return Diagnostic::error(StatusCode::NumericalFailure,
                     "transient truncation error at minimum step");
                 ++res.rejected_steps;
+                recovered_lte = opts.soi_retry_growth;
                 h_desired = std::max(min_step, proposal);
                 continue;
             }
@@ -1064,6 +1068,10 @@ Diagnostic run_transient(
                 }
                 prior_voltage_ratio = hit_breakpoint ? 0.0 : voltage_ratio;
             }
+            // Avoid immediately doubling back into the rejected interval.
+            // Never change acceptance, restart seeds or a tighter LTE bound.
+            if (recovered_lte && !hit_breakpoint) selected = std::min(selected, 1.5 * h);
+            recovered_lte = false;
             h_desired = std::clamp(selected, min_step, max_step);
         } else if (control_chords && !have_slope) {
             // Limit the first extrapolation before a measured error is available.

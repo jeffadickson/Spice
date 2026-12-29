@@ -1869,3 +1869,98 @@ launch order between pairs. Base / candidate wall seconds were
 and 52.516 / 52.266. Mean wall time was 0.83% higher on the candidate.
 Two pairs under contention cannot establish a stable performance delta.
 All four CSV hashes matched ARCH-QUAL-049. Floating ring phase is unchanged.
+
+## Coarse output and retry recovery (ARCH-QUAL-052 and ARCH-QUAL-053)
+
+On base d91e67c, MSVC 19.44 Release, both experiments default off.
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 separates linear output
+interpolation from accepted points in crates/rspice-core/src/analysis/transient.rs.
+Its engine/transient/step_control.rs limits growth around recovery events
+and truncation.rs tracks individual terminal charges. This was source review.
+The two V2 experiments below use different algorithms.
+
+### CSV projection
+
+Use `run pulse.cir --csv display.csv --csv-subdivide 8 --json run.json`
+for a single transient without checkpointing. Factors 2 through 32 insert
+samples at equal fractions of each accepted interval, subject to a conservative
+10 million cell budget. JSON samples still counts the original knots.
+Use the original CSV for comparison and measurements. The optional output
+uses weighted harmonic interior tangents as in the
+[SciPy PCHIP notes](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.PchipInterpolator.html).
+V2 uses local secants at boundaries and source corners. The four-point
+stencil works directly on accepted rows without a Python runtime or a
+second spline representation. Interpolating signals independently does
+not impose KCL on synthetic samples.
+
+Repeat tests/SoiDdContact.ps1 as in ARCH-QUAL-051 with ngspice 47+.
+Nine contact cases agreed on both grids. The 300 ps pulse agreed on each
+matching grid (0/1870, 0/6820, 0/26620). Comparing the same 2 ps solution
+against finer oracle times gave the following linear / 8x projection results.
+Use linear evaluation between CSV rows at each reference time for i(vp).
+RMS weights every reference sample equally.
+
+| Reference | All missed / total | Peak nA | RMS nA |
+|---|---:|---:|---:|
+| 0.5 ps | 59 / 60 of 6820 | 46.72 / 43.05 | 3.055 / 3.157 |
+| 0.125 ps | 230 / 247 of 26620 | 53.85 / 50.63 | 3.209 / 3.277 |
+
+Peak error improved near 59.6 ps. RMS and miss counts worsened.
+Subdivision cannot recover unresolved current dynamics.
+
+### Retry growth
+
+Repeat the 6 ns ring51 commands above with `--btf-amd-order --reuse-soi-stamps`
+and add `--soi-retry-growth` only to the candidate. After a truncation
+rejection the next successful non-corner recovery caps growth at 1.5x
+for one proposal. Corner restart takes precedence. Use SOI trap without
+PI, fixed growth, adaptive or checkpoint options. Compare via
+`Measure-SoiRing.ps1 -Csv retry.csv -Raw ring51.raw -StopNs 6` and
+repeat for previously frozen ngspice TMAX refinements. Unshifted
+baseline / retry results follow. Stock refers to the original step
+settings on the shortened deck. DD stock has only one paired rise.
+
+| Reference | Last lag ps | Output RMS V |
+|---|---:|---:|
+| DD stock | -29.6936 / -29.6930 | 0.387722 / 0.387528 |
+| DD 3 ps | -2.3319 / -2.2302 | 0.305816 / 0.305782 |
+| FD stock | -54.4258 / -54.5331 | 0.330086 / 0.330633 |
+| FD 3 ps | -1.6310 / -1.7383 | 0.042268 / 0.043555 |
+| FD 0.625 ps | +3.3250 / +3.2177 | 0.113005 / 0.111612 |
+
+DD accepted/rejected steps changed from 4212/1646 to 4188/1559,
+FD from 2077/713 to 2071/658. DD finer aborted references were excluded.
+The FD ranking depends on the oracle grid. Neither ring qualifies.
+No full-length deck or corpus pass is inferred.
+
+### Verification
+
+Build spice_v2_cli and tests with CMake Release and Ninja -j4.
+CTest -j2 --timeout 600 passed 19/19 including the 3000 parser mutations
+(seed 0x5EED2026) and 1000 monotonicity trials (seed 20261229).
+Qualification.ps1 passed 2300 assertions. Run spice_v2_soi_charge_tests
+with provider and corpus directories for DD, FD and PD replay and
+incompatible-controller checks. A separate constant-unit-tangent mutant
+failed the nonuniform cubic midpoint check. No exhaustive mutation run.
+LLVM 23 clang-cl instrumented SOI charge and C++26 test targets measured
+29/29 lines and 14/18 branches in output_segment.hpp and 515/957 lines
+and 332/786 branches in analyses.cpp. CLI and other linked libraries
+were outside that coverage scope.
+
+Two concurrent triples per family, with launch order reversed on repeat.
+Columns give old / new default / retry seconds, including native CSV
+and JSON. The first triple overlapped other verification work.
+
+| Run | Wall | CPU |
+|---|---:|---:|
+| DD 1 | 130.106 / 130.017 / 126.316 | 60.672 / 61.484 / 59.453 |
+| DD 2 | 106.472 / 106.102 / 104.234 | 66.750 / 66.875 / 66.766 |
+| FD 1 | 41.901 / 43.750 / 41.416 | 27.219 / 27.094 / 26.734 |
+| FD 2 | 35.367 / 34.969 / 33.224 | 26.844 / 27.484 / 26.969 |
+
+Repeat CSV hashes matched for all modes. Old and new default were byte
+identical in each family. Default FD wall time increased 4.4% in run one
+and decreased 1.1% in run two. Two trials cannot exclude a regression.
+Extra display output was excluded from the solver timings. Local evidence
+under Spice-V2-interp-d91e67c includes finaltime.log and revtime.log.
+Release CLI SHA-256 C5E21FAA959A9D449A1183580C01968E4E1929461E745153022A8ADB1D046D6A.

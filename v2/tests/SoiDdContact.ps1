@@ -72,7 +72,7 @@ try {
     New-Item -ItemType Directory -Path $drives|Out-Null
     if(!(Test-Path -LiteralPath $drives -PathType Container)){throw $drives}
     Copy-Item -LiteralPath "$root/stock/both.mod" -Destination $drives
-    $counts=@{'2'=1870;'0.5'=6820;'0.125'=26620}
+    $counts=[ordered]@{'2'=1870;'0.5'=6820;'0.125'=26620}
     foreach($step in $counts.Keys){
         [IO.File]::WriteAllText("$drives/$step.cir",$pulse.Replace('.tran 2p',".tran $($step)p")+[Environment]::NewLine)
     }
@@ -81,12 +81,19 @@ try {
     $matched=@(& "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $runs -Reference $runs)
     if($matched.Count -ne $counts.Count){throw 'Missing DD contact pulse analysis'}
     foreach($step in $counts.Keys){
+        # Keep projected samples diagnostic. Only native grids qualify a pulse.
+        if($step -eq '2'){
+            & $Engine run "$drives/2.cir" --csv "$runs/dense.csv" --csv-subdivide 8 *> "$runs/dense.log"
+            if($LASTEXITCODE){throw 'Pulse CSV projection failed'}
+        }
         $row=@($matched|Where-Object deck -eq "$step.cir")
         if($row.Count -ne 1 -or $row[0].result -ne "agree 0/$($counts[$step]) missing="){throw "Pulse failure at $step ps"}
         [pscustomobject]@{deck="pulse $step ps";result=$row[0].result}
         if($step -ne '2'){
             $cross=Compare-Grid "$runs/2.cir.csv" "$runs/$step.cir.raw" $null
             [pscustomobject]@{deck="2 ps vs $step ps";result=$cross}
+            $dense=Compare-Grid "$runs/dense.csv" "$runs/$step.cir.raw" $null
+            [pscustomobject]@{deck="dense vs $step ps";result=$dense}
         }
     }
     # ARCH-QUAL-050. Saturated DD contacts can drive a gmin-only

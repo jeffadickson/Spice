@@ -25,6 +25,29 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false,[int]$Expect
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-052. CSV projection must not add solver steps, change accepted
+# history or smooth through the corners of the prescribed voltage ramp.
+$ramp=Join-Path $Output 'projection'
+$accepted=@(Invoke-Deck 'projection' "V1 in 0 pulse(0 1 1n 2n 2n 1n 10n)`nR1 in 0 1k`n.tran 0.5n 7n")
+& $Engine run "$ramp.cir" --csv "$ramp-dense.csv" --csv-subdivide 4 --json "$ramp-dense.json" *> "$ramp-dense.log"
+Assert-Condition ($LASTEXITCODE -eq 0) 'CSV projection failed'
+$projected=@(Import-Csv -LiteralPath "$ramp-dense.csv")
+$metadata=(Get-Content -LiteralPath "$ramp-dense.json" -Raw|ConvertFrom-Json).analyses[0]
+Assert-Condition ($projected.Count -eq 4*($accepted.Count-1)+1 -and $metadata.samples -eq $accepted.Count -and
+    $metadata.csv_subdivisions -eq 4) 'projection confused output samples and accepted steps'
+for($j=0;$j -lt $projected.Count;$j++){
+    $t=1e9*[double]$projected[$j].time_s
+    $v=[double]$projected[$j].'v(in)'
+    $expected=[math]::Clamp(($t-1)/2,0.0,1.0)-[math]::Clamp(($t-4)/2,0.0,1.0)
+    Assert-Condition ([math]::Abs($expected-$v) -lt 1e-10) 'projection crossed a ramp corner'
+    if($j%4 -eq 0){
+        Assert-Condition ([math]::Abs($t-1e9*[double]$accepted[$j/4].time_s) -lt 1e-11) 'lost original knot'
+    }
+}
+foreach($bad in '0','1','33','2.5','-2','4x','4294967296'){
+    & $Engine run "$ramp.cir" --csv "$ramp-bad.csv" --csv-subdivide $bad *> "$ramp-bad.log"
+    Assert-Condition ($LASTEXITCODE -eq 2 -and !(Test-Path -LiteralPath "$ramp-bad.csv")) 'invalid subdivision accepted'
+}
 # ARCH-QUAL-026. Two instances use a local model and definition. A subsequent
 # top-level instance must still see the original 3k and 4k resistances.
 $scoped=@'
