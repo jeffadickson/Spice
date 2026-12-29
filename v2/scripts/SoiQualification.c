@@ -351,6 +351,19 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     frame.state[d->K(vbd)] = sign * (frame.v[d->K(bNode)] - frame.v[1]);
     frame.state[d->K(vp)] = frame.v[d->K(pNode)];
     frame.state[d->K(vbs)] = sign * (frame.v[d->K(bNode)] - frame.v[3]);
+#ifdef DD_KERNEL
+    // The body-to-source shunt can balance a saturated contact at an
+    // enormous finite bias. If adding one thermal voltage (kT/q) leaves
+    // the junction bias unchanged, the diode law cannot resolve that
+    // scale in binary64. Reject the trial rather than clipping the body.
+    if (d->K(bodyMod) == 1)
+    {
+        const double vbs = frame.state[d->K(vbs)];
+        const double vbd = frame.state[d->K(vbd)];
+        if (vbs + m->K(vtm) == vbs || vbd + m->K(vtm) == vbd)
+            return BAD;
+    }
+#endif
     if (K(load)((GENmodel *)m, ckt))
         return BAD;
     for (unsigned r = 0; r < s->count; r++)

@@ -1736,3 +1736,76 @@ Measure-SoiRing.ps1 -StopNs 6 on the unchanged ARCH-QUAL-048 references
 gave -29.694 ps lag for the single stock pair and -2.332 ps for the
 last of two refined 3 ps pairs. Unshifted output RMS remained 0.387722
 and 0.305816 V. Neither waveform agrees. RSpice review was source only.
+
+### ARCH-QUAL-050 DD operating-point integrity
+
+Base 571d95f, same MSVC x64 Release, AMD/BTF and external SOI build,
+ngspice-47+ and N1 card as ARCH-QUAL-049. Repeat those commands with a
+fresh build and output, using ctest --test-dir $new -j2 --timeout 600
+--output-on-failure for all 19 CTests. Rebuild the provider too. Replacing
+only the CLI leaves the old device behavior in place.
+
+At P = 0.1 V and 0.24 V the original standalone OP returned B =
+-7.87915545924519e19 and -3.69500350249764e18 V. The DD kernel adds
+a body-source shunt of 1e-6 times the configured 1e-20 S GMIN.
+Multiplying those voltages by 1e-26 S accounts for the negative of
+the remaining body current to the displayed precision. A finite result
+can therefore balance numerically while losing even the thermal voltage
+scale. The old transient failed at the first integration step.
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 dd.rs and dd/eval.rs
+and ngspice b3soiddld.c separate resistive contact behavior from the
+floating-body DC floor. Reusing that floor for a contact would change
+the device equations. Instead reject a resistive DD trial when either
+junction bias rounds to itself after adding kT/q. This is a precision
+guard, not a model validity bound. The solver evaluates a failed relaxed
+anchor once without the artificial continuation shunt. It reports signed
+KCL in A and trial voltage in V, without publishing the anchor. This
+diagnostic does not establish that a root cannot exist.
+
+| P (V) | Stock / refined initial B (V) | Last relaxed trial, physical B residual (A) |
+|---|---:|---:|
+| 0.10 | -65.25093477 / -65.25093477 | 7.879187e-7 |
+| 0.24 | -22.14703884 / -22.14703884 | 3.695224e-8 |
+
+Both ngspice runs used transient OP recovery after DC stepping failed.
+Changing TMAX to 0.5 ps did not independently validate the shared startup.
+At the 0.1 V oracle's initial B, probing V2 with the prescribed terminal
+voltages gave 7.87938e-7 A on the body row. These cases remain unresolved.
+Both OP and transient startup now exit 4 without CSV/JSON publication.
+The unshunted reverse diode test independently checks the expected 1 mA
+residual, signal identity and unchanged solver input on repeated failure.
+
+SoiDdContact.ps1 now includes combined contacts at 0.25, 0.26, 0.27,
+0.28, 0.35 and 0.40 V alongside the three original 0.30 V cases.
+All nine matched stock (0/16830 misses) and refined (0/61182) at the
+ARCH-QUAL-049 bounds. The six additional generated cases also passed on
+the previous binary. No new original corpus passes. The prior nine SOI
+comparisons and accepted-charge checks passed separately.
+
+A harder diagnostic replaces the combined deck's gate pulse with 1.2 V DC
+and uses VP pulse(0.3 0.1 20p 100p 100p 50p 400p). Matching native and
+oracle .tran steps of 2, 0.5 and 0.125 ps over 300 ps produced 14/1870,
+4/6820 and 2/26620 misses respectively. The contact can enter the low
+bias region dynamically. Current discrepancies remain under investigation.
+
+19/19 CTests passed including seeded parser fuzz (0x5EED2026) and SIMD
+properties (50 trials, seed 20261130). StrictDoc 0.30.4 parsed all six documents. Removing the guard
+by loading the previous DD module reproduced the false OP success, caught
+by the exit/output gate. LLVM 23 clang-cl /Od profile generation and
+coverage mapping for CLI transients at 0.1, 0.24, 0.245, 0.3 and 0.4 V
+covered 316/381 lines and 121/188 branches of newton.cpp, 314/364 lines
+and 160/230 branches of the DD adapter. No vendor or PowerShell coverage.
+SHA-256 CLI 1BDF478F951B3100627C38C24584D414A1E708490AD7C7898476D5126546DAF9
+and DD C33D1D440002F9B489B84A69E6CD674AE97C47147544A3D1C56276E60DCF40A8.
+
+Repeat the 6 ns DD ring baseline command from ARCH-QUAL-048 with stamp
+reuse and BTF AMD. The sequential run took 36.463 s base and 49.148 s
+candidate (33.516 and 43.656 CPU seconds) under changing load. To compare
+under shared contention, run both concurrently in separate output files,
+candidate launched first then base launched first in the second pair.
+Base / candidate wall seconds were 56.555 / 56.606 and 54.062 / 54.177.
+CPU seconds were 51.828 / 52.219 and 49.719 / 49.688. The paired
+candidate mean wall time was 0.15% higher. These short trials cannot
+exclude a small regression. All six CSV hashes matched ARCH-QUAL-049,
+with the same unresolved oscillator phase errors.

@@ -355,6 +355,40 @@ void test_dense_lu_and_newton_integration_zero_contract_violations() {
     CHECK(spice::core::contracts::violation_count() == 0u);
 }
 
+// ARCH-QUAL-050. Reverse saturation cannot supply a 1 mA sink.
+// A relaxed anchor balances through its numerical shunt. Reporting the
+// augmented residual instead of the physical one would hide this failure.
+void test_newton_physical_failure_witness() {
+    spice::core::Circuit circuit{};
+    const auto out = circuit.get_or_add_node("out");
+    const auto ground = spice::core::NodeId{0};
+    spice::core::DiodeSpec diode{};
+    diode.id = "D1";
+    diode.p = out;
+    diode.n = ground;
+    diode.is_amps = 1e-15;
+    diode.gmin_siemens = 0; // No physical parallel path in this test.
+    diode.n_emission = 1;
+    diode.vt_volts = 0.025851991;
+    circuit.elements.push_back(diode);
+    circuit.elements.push_back(spice::core::CurrentSourceSpec{"I1", out, ground, 1e-3, {}, std::nullopt});
+    spice::devices::CompiledPlan plan;
+    CHECK(spice::devices::compile_circuit(circuit, plan).ok());
+    std::unique_ptr<spice::linalg::RealLinearSolver> solver;
+    CHECK(spice::linalg::create_real_solver(spice::linalg::BackendPreference::Auto, solver).ok());
+    CHECK(solver->analyze(plan.pattern).ok());
+    std::vector<double> x(plan.unknown_count(), 0.0);
+    const auto original = x;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        spice::solver::NewtonReport report{};
+        const auto failure = spice::solver::solve_newton(plan, *solver, {}, {}, x, report);
+        CHECK(failure.code == spice::core::StatusCode::NumericalFailure);
+        CHECK(failure.subject == "v(out)");
+        CHECK(failure.message.find("1.000000e-03 A") != std::string::npos);
+        CHECK(!report.converged && x == original);
+    }
+}
+
 void test_simd_exp_and_batched_diode_mosfet_equivalence() {
     /* 1. Verify < 1 ULP double precision of spice::simd::exp_batch over [-80, 40]. */
     std::vector<double> xs(241), out_simd(241);
@@ -507,6 +541,7 @@ int main() {
     test_simd_kernels_all_alignments_and_nonfinite();
     test_simd_seeded_property_trials();
     test_dense_lu_and_newton_integration_zero_contract_violations();
+    test_newton_physical_failure_witness();
     test_simd_exp_and_batched_diode_mosfet_equivalence();
 
     if (g_failures == 0) {

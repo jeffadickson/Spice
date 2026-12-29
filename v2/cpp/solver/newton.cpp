@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <vector>
 
@@ -436,6 +437,7 @@ Diagnostic solve_newton(
         plan.seed_grounded_voltage_sources(anchor, 1.0, is_tran_mode, problem.time_s);
         // In siemens. Bound artificial stages separately from the caller's
         // per-stage Newton budget. Never feed a rejected iterate forward.
+        bool have_anchor = false;
         double shunt = 0.01;
         NewtonProblem relaxed = problem;
         relaxed.history = history;
@@ -454,6 +456,7 @@ Diagnostic solve_newton(
             for (std::size_t i = 0; i < plan.node_unknown_count; ++i)
                 change = std::max(change, std::abs(trial[i] - anchor[i]));
             anchor = std::move(trial);
+            have_anchor = true;
             if (change < 0.05 || shunt < 1e-8) {
                 auto physical = anchor;
                 // Only the original unanchored equations can authorize publication.
@@ -467,6 +470,27 @@ Diagnostic solve_newton(
                 }
             }
             shunt *= change < 0.1 ? 0.4 : 0.85;
+        }
+        // A relaxed solution may balance only through the artificial shunt.
+        // Diagnose that point once against physical KCL, with no limiting,
+        // prediction or history. Never promote the probe to a solution.
+        plan.rollback_all_trials();
+        if (have_anchor && problem.f_scale == 1.0 && plan.node_unknown_count > 0 &&
+            plan.signals.size() >= plan.node_unknown_count &&
+            evaluate_residual_and_jacobian(plan, problem, 0.0, anchor, 0, false, true, scratch).ok()) {
+            const auto nodes = std::span<const double>(scratch.res).first(plan.node_unknown_count);
+            const auto worst = std::max_element(nodes.begin(), nodes.end(),
+                [](double a, double b) { return std::abs(a) < std::abs(b); });
+            const auto row = static_cast<std::size_t>(worst - nodes.begin());
+            if (std::abs(*worst) > opts.iabstol) {
+                const auto& id = plan.signals[row].id;
+                plan.rollback_all_trials();
+                out_report.converged = false;
+                return Diagnostic::error(StatusCode::NumericalFailure,
+                    std::format("Newton and continuation recovery failed to converge, last relaxed trial "
+                                "without artificial shunt: largest KCL residual at {} = {:.6e} A (node {:.6e} V)",
+                                id, *worst, anchor[row]), id);
+            }
         }
         plan.rollback_all_trials();
     }

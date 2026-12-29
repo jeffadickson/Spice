@@ -30,12 +30,20 @@ m1 d g s e p n1 w=10u l=0.25u
 $saved=$env:SPICE_V2_SOI_OSDI_DIR
 try {
     $env:SPICE_V2_SOI_OSDI_DIR=(Resolve-Path -LiteralPath $Provider).Path
+    # Recheck both sides of the nominal bias on the same model.
+    $biases=@{}
+    foreach($bias in '0.25','0.26','0.27','0.28','0.35','0.4'){
+        $key="contact-$bias"
+        $variants[$key]=$variants.both
+        $biases[$key]=$bias
+    }
     foreach($kind in 'stock','fine'){
         $inputDir=Join-Path $root $kind
         New-Item -ItemType Directory -Path $inputDir|Out-Null
         if(!(Test-Path -LiteralPath $inputDir -PathType Container)){throw $inputDir}
         foreach($key in $variants.Keys){
             $text=$deck.Replace('contact.mod',"$key.mod")
+            if($biases.ContainsKey($key)){$text=$text.Replace('p 0 0.3',"p 0 $($biases[$key])")}
             if($kind -eq 'fine'){$text=$text.Replace('.tran 2p 300p','.tran 2p 300p 0 0.5p')}
             [IO.File]::WriteAllText("$inputDir/$key.mod",$card.Replace($fields,$variants[$key]))
             [IO.File]::WriteAllText("$inputDir/$key.cir",$text+[Environment]::NewLine)
@@ -47,13 +55,39 @@ try {
     $stock="$root/stock-run"
     . "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $stock -Reference $stock
     $rows=@(Import-Csv -LiteralPath "$stock/comparison.csv")
-    if($rows.Count -ne 3 -or @($rows|Where-Object result -ne 'agree 0/1870 missing=').Count){throw 'Stock failure'}
+    if($rows.Count -ne $variants.Count -or @($rows|Where-Object result -ne 'agree 0/1870 missing=').Count){throw 'Stock failure'}
     $fine=@(Import-Csv -LiteralPath "$root/fine-run/runs.csv")
-    if($fine.Count -ne 3 -or @($fine|Where-Object oracle -ne '0').Count){throw 'Incomplete refined oracle'}
+    if($fine.Count -ne $variants.Count -or @($fine|Where-Object oracle -ne '0').Count){throw 'Incomplete refined oracle'}
     foreach($key in $variants.Keys){
         $result=Compare-Grid "$stock/$key.cir.csv" "$root/fine-run/$key.cir.raw" $null
         if($result -ne 'agree 0/6798 missing='){throw "$key refined $result"}
         [pscustomobject]@{deck="$key refined";result=$result}
+    }
+    # ARCH-QUAL-050. Saturated DD contacts can drive a gmin-only
+    # equilibrium beyond binary64 thermal resolution. Refuse both OP
+    # and transient startup before publishing any analysis samples.
+    foreach($bias in '0.1','0.24'){
+        foreach($analysis in 'op','tran'){
+            $base="$root/stock/reject-$bias-$analysis"
+            $inputText=$deck.Replace('contact.mod','both.mod').Replace('p 0 0.3',"p 0 $bias")
+            if($analysis -eq 'op'){
+                $inputText=$inputText.Replace('pulse(1.2 1.201 20p 100p 100p 50p 400p)','1.2').Replace('.tran 2p 300p','.op')
+            }
+            [IO.File]::WriteAllText("$base.invalid",$inputText)
+            & $Engine run "$base.invalid" --csv "$base.csv" --json "$base.json" *> "$base.log"
+            if($LASTEXITCODE -ne 4 -or (Test-Path -LiteralPath "$base.csv") -or (Test-Path -LiteralPath "$base.json")){
+                throw "Expected numerical failure before output at $bias V ($analysis)"
+            }
+            $message=Get-Content -LiteralPath "$base.log" -Raw
+            if($message -notmatch 'largest KCL residual at v\(m1:Body\) = ([0-9.e+-]+) A'){
+                throw "Missing body-current evidence at $bias V ($analysis)"
+            }
+            $amps=[double]::Parse($Matches[1],[cultureinfo]::InvariantCulture)
+            $expected=if($bias -eq '0.1'){7.88e-7}else{3.70e-8}
+            if(![double]::IsFinite($amps) -or [math]::Abs($amps-$expected) -gt 0.01*$expected){
+                throw "Unexpected physical body residual $amps A"
+            }
+        }
     }
     foreach($bad in 'rbsh=-1','rbody=-1','rbsh=1 RBSH=0','rbody=1 RBODY=2','debug=-1'){
         $invalid=$deck.Replace('.include contact.mod',$card.Replace($fields,$bad))

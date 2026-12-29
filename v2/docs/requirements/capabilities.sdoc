@@ -784,6 +784,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-039
 
 [REQUIREMENT]
+UID: ARCH-QUAL-050
+STATUS: Proposed
+TITLE: Reject unresolved DD junction biases and identify physical current imbalance
+STATEMENT: >>>
+A resistive DD body trial shall fail if the body-source or body-drain bias cannot resolve addition of one model thermal voltage in binary64. Do not clip or publish that trial. After unsuccessful pseudo-time recovery of a static operating point, if a relaxed anchor exists and a fresh physical evaluation succeeds, report the node with largest absolute KCL residual above the absolute current tolerance, its signed residual in amperes and trial potential in volts. Exclude artificial shunts and history from this diagnostic. Preserve the failed status, roll back the probe and leave the caller's solution unchanged. No extra diagnostic evaluation shall run on successful solves.
+<<<
+COMMENT: >>>
+Inferred. Trace scripts/SoiQualification.c and cpp/solver/newton.cpp to tests/SoiDdContact.ps1, tests/cpp26_contracts_simd_tests.cpp and docs/analog-replay.md. A numerical resolution check cannot establish physical validity of all other bias points.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-049
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
