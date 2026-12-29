@@ -2204,3 +2204,102 @@ and reproduced VSIN/vsin.cir agreement. StrictDoc 0.30.4 parsed six
 documents. LLVM 23 focused sine coverage (line / branch) was 34.47% /
 24.36% in analyses.cpp and 54.63% / 5.15% in circuit.cpp. No PowerShell
 coverage measurement or full mutation campaign.
+
+## ARCH-QUAL-057 — 41-deck replay, diode perimeter and BJT Early effect
+
+Base 4261bf9, same unmodified selection and tolerances as ARCH-QUAL-056.
+Verified deck hashes against the RSpice checkout. Its
+crates/rspice-core-devices/src/device/semiconductor/diode.rs separates
+perimeter saturation, NS and the saturation sum used for breakdown
+matching. Its bjt/intrinsic/charge.rs protects the reciprocal Early term
+near zero. V2 retains its own denominator guard with a C1 quadratic
+transition from 0.08 to 0.12, restoring the exact slope above 0.12.
+The signed derivative propagates through the existing dual numbers.
+DC sidewall conduction alone does not qualify CJSW, MJSW, PHP or FCS
+charge, temperature dependence, RSW or Xyce internal N(D1:Cd) printing.
+
+Replay with the same release build procedure, CLI timeout 480 s,
+oracle 30 s and two workers per pass. As before, use the streaming
+comparison on the three largest grids. Ngspice produced 24 complete
+references, 15 errors and two timeouts. Compare all mapped voltages and
+source currents, both components for AC. Diagnostic copies insert
+.options reltol=1e-9 abstol=1e-15 vntol=1e-12 itl1=500 itl2=500
+before .end for ngspice alone. V2 always uses the original input.
+
+| Original case | Previous stock misses | Stock misses now | Tighter reference misses |
+| --- | ---: | ---: | ---: |
+| diffpair_spiceMan | 131 | 82/1782 | 0/1782 |
+| diffpair_spiceManLIN | 200 | 0/2200 | 0/2200 |
+| rca3040 | 28 | 0/4242 | 0/4242 |
+| diode_with_sidewall, _fcs, _mjsw, _php (each) | 26 | 8/244 | 0/244 |
+| diode_with_sidewall_ns | 32 | 8/244 | 0/244 |
+| diode_with_sidewall_nbv | 46 | 20/212 | 0/212 |
+
+Of 41 inputs, 34 still execute, 11 agree (previously 8), 11 disagree,
+12 have no usable oracle and seven are blocked. The third new pass,
+BJT_ANALYTIC/ramp_test1, went from 255533/1600016 misses to zero.
+Cross-checking old V2 against fresh RAW and updated V2 against prior
+RAW reproduced those counts. The 11 passing decks cover 5,834,558
+scalar checks. The tighter reference diagnostic covers all 9,656
+targeted checks with zero misses, without changing acceptance bounds.
+
+At 1 V, VMON current on the basic case is 0.163918245 A in V2,
+0.163815162 A stock and 0.163918490 A refined. The earlier RSpice
+harness also reported a stock mismatch there (0.163918490 A).
+At -25 V in the NBV case V2 gives -9.925444439 A, stock -9.890557466 A
+and refined -9.925444465 A. A separate physical check with V2 thermal voltage
+8.617333262e-5 V/K times 300.15 K gives the 1 V residual
+1.5e-15 * expm1((1 - I * 1 ohm) / VT) + 1e-12 * (1 - I * 1 ohm) - I.
+Using full precision currents this is below 1 pA in V2 vs about
+758 uA for stock. This diagnostic uses V2 constants, not a claim of
+identical constants in both engines. Preserve the stock failures. RSpice's
+selected AC outputs passed its earlier harness. That result does
+not establish agreement on every complex component in this replay.
+
+### Transient export performance
+
+On Windows x64 with E: storage, /O2 /Ob2, the prior CLI took 13.75 s
+without CSV vs 175.21 s with CSV on VSIN/bug510.cir (3.41 vs 10.25 CPU s).
+The CLI now uses general-format to_chars, avoids a full string copy and
+writes preformatted native line endings in binary mode on normal transients.
+No timestep or output decimation changes. Timed the release CLI with
+run <deck> --json <file> --csv <file> and ngspice -n -b -r <ascii-raw>
+-o <log> <deck> sequentially using process start/exit and CPU time.
+
+| bug510 in run order | Wall s | CPU s |
+| --- | ---: | ---: |
+| Updated | 8.26 | 3.72 |
+| ngspice | 14.00 | 9.14 |
+| Previous | 94.58 | 9.78 |
+| Updated | 15.58 | 4.52 |
+
+All three V2 CSVs were byte-identical (61,188,358 bytes, SHA-256
+B8729FD2A5C0FA4B3BED578EFEE112D6E63A1CFEE256127D4220CA35EB160D94).
+Wall times vary substantially. Different export formats and the earlier
+RSpice runner timeout preclude a solver speed ranking. Subdivided output
+retains its separate high precision formatter. V2 still buffers CSV in RAM.
+
+Release CLI SHA-256
+6F5BEF2AE66C8ED84000EEDABED50A10CE2E406B47DFF497942A4DE51AF308C0,
+ngspice 47+ SHA-256
+12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F.
+Local evidence under Spice-V2-sidewall-4261bf9 includes ref/runs.csv,
+final/comparison.csv, bench.txt and the nine *.fine.raw diagnostics.
+StrictDoc 0.30.4 parsed all six requirements files. A targeted mutant
+removing multiplicity from perimeter saturation failed the edge DC test.
+
+Ninja Release build, ctest -j2 --timeout 800 passed 19/19, including
+3,000 parser fuzz inputs (0x5EED2026) and interpolation properties
+(20261229). LLVM 23 clang-cl /Od focused run of the ARCH-QUAL-057
+CLI checks and VSIN/vsin.cir measured line / branch percentages below.
+These are whole source files for a narrow exercise, excluding PowerShell
+and external libraries. No full mutation sweep was run.
+
+| File | Lines % | Branches % |
+| --- | ---: | ---: |
+| linear_devices.cpp | 19.94 | 15.10 |
+| semiconductor_devices.cpp | 17.89 | 13.75 |
+| circuit.cpp | 56.42 | 12.13 |
+| physical_audit.cpp | 27.40 | 25.33 |
+| spice_parser.cpp | 12.82 | 7.00 |
+| main.cpp | 15.92 | 13.80 |

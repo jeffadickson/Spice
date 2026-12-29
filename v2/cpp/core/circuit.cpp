@@ -632,6 +632,9 @@ Diagnostic Circuit::validate(std::uint64_t max_unknowns) const {
                         !std::isfinite(d_spec.tt_s) || d_spec.tt_s < 0.0 ||
                         !std::isfinite(d_spec.gmin_siemens) || d_spec.gmin_siemens < 0.0 ||
                         !std::isfinite(d_spec.area) || d_spec.area <= 0.0 ||
+                        !std::isfinite(d_spec.perimeter_m) || d_spec.perimeter_m < 0.0 ||
+                        !std::isfinite(d_spec.jsw_a_per_m) || d_spec.jsw_a_per_m < 0.0 ||
+                        (d_spec.side_emission && (!std::isfinite(*d_spec.side_emission) || *d_spec.side_emission <= 0.0)) ||
                         !std::isfinite(d_spec.m_mult) || d_spec.m_mult <= 0.0 ||
                         !std::isfinite(d_spec.rs_ohms) || d_spec.rs_ohms < 0.0 ||
                         !std::isfinite(d_spec.bv_volts) || d_spec.bv_volts < 0.0 ||

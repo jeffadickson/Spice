@@ -1993,6 +1993,8 @@ Diagnostic parse_model_directive(
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "is") def.diode_template.is_amps = v;
             else if (k == "n") def.diode_template.n_emission = v;
+            else if (k == "jsw" || k == "isw") def.diode_template.jsw_a_per_m = v;
+            else if (k == "ns") def.diode_template.side_emission = v;
             else if (k == "vt") {
                 def.diode_template.vt_volts = v;
                 def.diode_template.vt_explicit = true;
@@ -2033,7 +2035,7 @@ Diagnostic parse_model_directive(
                      k == "ikr" || k == "jtw" || k == "jt" || k == "nlev" || k == "ibvl" ||
                      k == "nbvl" || k == "pj" || k == "lm" || k == "lp" || k == "wm" || k == "wp" ||
                      k == "xom" || k == "xm" || k == "xp" || k == "tbreak" || k == "vpk" ||
-                     k == "ipk" || k == "jsw" || k == "isw" || k == "fcs" || k == "ns" ||
+                     k == "ipk" || k == "fcs" ||
                      k == "fcsw" || k == "vjsw" || k == "cjsw") {
                 ignored(k); /* Accepted canonical SPICE3f5/ngspice diode level/sidewall/temp/SOA parameter. */
             } else {
@@ -4615,7 +4617,8 @@ Diagnostic elaborate_element_line(
                     if (auto d = eval_value(line.line_no, tokens[i].substr(eq + 1u), params, v); !d.ok()) return d;
                     if (k == "area") spec.area = v;
                     else if (k == "m" || k == "mult" || k == "mfactor") spec.m_mult *= v;
-                    else if (k == "temp" || k == "dtemp" || k == "ic" || k == "pj" || k == "l" || k == "w") {
+                    else if (k == "pj") spec.perimeter_m = v;
+                    else if (k == "temp" || k == "dtemp" || k == "ic" || k == "l" || k == "w") {
                         if (state.audit) state.audit->instances.back().at(elem_id).ignored.push_back(tokens[i]);
                     } else {
                         return line_err(line.line_no, StatusCode::InvalidArgument,

@@ -266,6 +266,10 @@ struct DiodeSpec {
     double vp_volts{0.065};       /* Peak tunneling voltage V_p (V) */
     double iv_amps{0.0};          /* Valley excess current I_v (A) */
     double vv_volts{0.35};        /* Valley voltage V_v (V) */
+    // Sidewall saturation scales with perimeter and multiplicity, independently of AREA.
+    double perimeter_m{0.0};
+    double jsw_a_per_m{0.0};
+    std::optional<double> side_emission{}; // Omitted NS shares the bottom emission coefficient.
     double vex_volts{0.06};       /* Excess current exponential scale V_ex (V) */
     bool gmin_explicit{false}; // A local model override, including zero, takes precedence.
 };

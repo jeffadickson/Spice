@@ -766,7 +766,10 @@ public:
             return is_nom * std::pow(ratio, spec_.xti / std::max(0.1, n_em)) * std::exp(arg);
         };
 
-        const double is_eff = scale * scale_is(spec_.is_amps, spec_.n_emission);
+        const double ns = spec_.side_emission.value_or(spec_.n_emission);
+        const double edge = spec_.perimeter_m * spec_.m_mult * scale_is(spec_.jsw_a_per_m, ns);
+        const double bottom = scale * scale_is(spec_.is_amps, spec_.n_emission);
+        const double is_eff = bottom + (spec_.side_emission ? 0.0 : edge);
         const double isr_eff = scale * scale_is(spec_.isr_amps, spec_.nr);
 
         double vj_t = spec_.vj_volts;
@@ -807,6 +810,15 @@ public:
             id_raw = is_eff * std::expm1(kExpMaxArg) + gd_raw * (vd - v_lim);
         }
 
+        // Explicit NS gives the edge a separate slope behind the same series resistor.
+        if (spec_.side_emission && edge > 0.0) {
+            const double u = vd / (ns * vt);
+            const double capped = std::min(u, kExpMaxArg);
+            const double slope = edge * std::exp(capped);
+            id_raw += edge * std::expm1(capped) + slope * (u - capped);
+            gd_raw += slope / (ns * vt);
+        }
+
         /* 2. High-level injection knee (IKF): I_fwd = I_raw / sqrt(1 + max(I_raw, 0) / I_kf). */
         double id_shockley = id_raw;
         double gd_shockley = gd_raw;
@@ -840,7 +852,10 @@ public:
         double gd_bv = 0.0;
         if (bv_t > 0.0) {
             const double nbv_vt = spec_.nbv * vt;
-            const double ibv_eff = scale * spec_.ibv_amps;
+            // Match BV against total saturation. Without a distinct NS only
+            // the bottom junction carries avalanche, so use its share of IBV.
+            const double fraction = edge > 0.0 && !spec_.side_emission ? bottom / (bottom + edge) : 1.0;
+            const double ibv_eff = scale * spec_.ibv_amps * fraction;
             const double barg = -(vd + bv_t) / nbv_vt;
             if (barg > -60.0) {
                 if (barg <= kExpMaxArg) {

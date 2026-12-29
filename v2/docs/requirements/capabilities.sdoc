@@ -882,6 +882,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-055
 
 [REQUIREMENT]
+UID: ARCH-QUAL-057
+STATUS: Proposed
+TITLE: Sidewall conduction, Early charge and transient export
+STATEMENT: >>>
+At nominal temperature, scale diode bottom saturation by AREA and edge saturation by PJ independently, applying multiplicity to both. Use bottom emission by default and explicit positive NS for a separate edge slope. For shared emission, match breakdown against total saturation with avalanche carried by the bottom fraction. Reject negative perimeter or saturation and nonpositive NS. Preserve the exact Gummel-Poon Early denominator and its derivative above the numerical guard band. Normal transient CSV shall retain the accepted sample order, all signals and 15 significant digit formatting. Report write failures. Distinguish tighter reference diagnostics from unmodified oracle comparisons.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/parser/spice_parser.cpp, cpp/core/circuit.*, cpp/devices/linear_devices.cpp and semiconductor_devices.cpp, cpp/audit/physical_audit.cpp and cpp/cli/main.cpp to tests/Qualification.ps1 and docs/analog-replay.md. Sidewall depletion charge is outside this DC conduction check.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-056
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

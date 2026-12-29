@@ -1064,7 +1064,12 @@ public:
         Dual7 inv_q1 = Dual7::constant(1.0);
         if (spec_.vaf_volts > 0.0) inv_q1 = inv_q1 - vbc / spec_.vaf_volts;
         if (spec_.var_volts > 0.0) inv_q1 = inv_q1 - vbe / spec_.var_volts;
-        const Dual7 q1 = 1.0 / d_smooth_floor(inv_q1, 0.1, 0.02);
+        // Keep the Early denominator and its AC derivative exact outside
+        // the guard band. A global soft floor biases even ordinary forward gain.
+        const Dual7 early = inv_q1.v >= 0.12 ? inv_q1 :
+            inv_q1.v <= 0.08 ? Dual7::constant(0.1) :
+            0.1 + (inv_q1 - 0.08) * (inv_q1 - 0.08) / 0.08;
+        const Dual7 q1 = 1.0 / early;
 
         Dual7 q2 = Dual7::constant(0.0);
         if (spec_.ikf_amps > 0.0) q2 = q2 + ifwd / (scale * spec_.ikf_amps);

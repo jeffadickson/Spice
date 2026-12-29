@@ -25,6 +25,35 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false,[int]$Expect
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-057. Independent area and perimeter, including a separate NS
+# and the default shared exponent. The voltage clamp makes dI/dV observable.
+foreach($edgeCase in @(@('shared','',1.2),@('distinct','NS=0.8',0.8),@('unit','NS=1',1.0))){
+    $id,$card,$ns=$edgeCase
+    $body="V1 p 0 0.4 AC 1`nD1 p 0 dm AREA=2 PJ=0.5 M=3`n.model dm D(IS=1e-13 N=1.2 JSW=2e-13 $card)"
+    $dc=@(Invoke-Deck "edge-$id" "$body`n.dc V1 0.35 0.45 0.05")
+    $ac=@(Invoke-Deck "edge-ac-$id" "$body`n.ac lin 2 1 2")
+    Assert-Condition ($dc.Count -eq 3 -and $ac.Count -eq 2) 'missing edge sweep'
+    $thermal=8.617333262e-5*300.15
+    foreach($row in $dc){
+        $v=[double]$row.sweep
+        $want=6e-13*([math]::Exp($v/(1.2*$thermal))-1)+3e-13*([math]::Exp($v/($ns*$thermal))-1)
+        Assert-Condition ($null -ne $row.'i(V1)' -and [math]::Abs([double]$row.'i(V1)'+$want) -lt 2e-11) 'edge DC scaling'
+    }
+    $g=6e-13*[math]::Exp(0.4/(1.2*$thermal))/(1.2*$thermal)+3e-13*[math]::Exp(0.4/($ns*$thermal))/($ns*$thermal)
+    Assert-Condition ([math]::Abs([double]$ac[0].'i(V1)_re'+$g) -lt 2e-10) 'edge AC derivative'
+}
+foreach($bad in 'NS=0','JSW=-1'){
+    Invoke-Deck "invalid-$bad" "V1 p 0 0`nD1 p 0 dm`n.model dm D($bad)`n.op" $true
+}
+Invoke-Deck 'invalid-pj' "V1 p 0 0`nD1 p 0 dm PJ=-1`n.model dm D(IS=1e-14)`n.op" $true
+# At the breakdown voltage the bottom supplies two thirds of IBV.
+$reverse=@(Invoke-Deck 'edge-bv' "V1 p 0 0`nD1 p 0 dm PJ=0.5`n.model dm D(IS=1e-15 JSW=1e-15 BV=15 NBV=0.3 IBV=1m)`n.dc V1 -15 -14 1")
+Assert-Condition ($reverse.Count -eq 2 -and [math]::Abs([double]$reverse[0].'i(V1)'-2e-3/3) -lt 3e-11) 'edge avalanche share'
+# With the emitter and base clamped, the collector admittance is If/VAF.
+$early=@(Invoke-Deck 'early-slope' "Vc c 0 5 AC 1`nVb b 0 0.65`nQ1 c b 0 qm`n.model qm NPN(IS=1e-14 VAF=50 BF=100)`n.ac lin 2 1 2")
+$go=1e-14*[math]::Exp(0.65/$thermal)/50
+Assert-Condition ($early.Count -eq 2 -and [math]::Abs([double]$early[0].'i(Vc)_re'+$go) -lt 1e-11) 'Early derivative'
+
 # ARCH-QUAL-056. A negative delay advances both phase and damping.
 # Check a voltage source and the dual current drive independently of ngspice.
 foreach($kind in 'V','I'){
