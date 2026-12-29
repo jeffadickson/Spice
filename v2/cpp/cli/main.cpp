@@ -548,6 +548,9 @@ int main(int argc, char** argv) {
 
     std::ostringstream csv;
     csv << std::setprecision(15);
+    // Large transient exports use explicit native line endings and a binary
+    // write to avoid thousands of Windows CRT text translation flushes.
+    bool binary_csv = false;
     bool csv_written = false;
 
     std::optional<spice::analysis::OpResult> last_op;
@@ -852,9 +855,15 @@ int main(int argc, char** argv) {
                 vofs << spice::analysis::format_vcd(plan, res);
             }
             if (!csv_written && !csv_out_path.empty()) {
+                binary_csv = subdivisions == 1;
+#ifdef _WIN32
+                const char* row_end = binary_csv ? "\r\n" : "\n";
+#else
+                const char* row_end = "\n";
+#endif
                 csv << "time_s";
                 for (const auto& sig : plan.signals) csv << "," << sig.id;
-                csv << "\n";
+                csv << row_end;
                 if (subdivisions > 1) {
                     // The CSV stream is buffered until success. Bound the extra
                     // rows and use round-trip times for closely spaced knots.
@@ -874,10 +883,28 @@ int main(int argc, char** argv) {
                 std::vector<spice::analysis::OutputSegment> segments;
                 for (std::size_t i = 0; i < res.samples.size(); ++i) {
                     const auto& s = res.samples[i];
+                    if (binary_csv) {
+                        // General format preserves the 15 significant digit contract.
+                        auto number = [&](double value) {
+                            char buf[64];
+                            const auto result = std::to_chars(buf, buf + sizeof buf, value,
+                                                              std::chars_format::general, 15);
+                            if (result.ec != std::errc{}) return false;
+                            csv.write(buf, result.ptr - buf);
+                            return true;
+                        };
+                        if (!number(s.time_s)) return kExitUsage;
+                        for (double v : s.values) {
+                            csv.put(',');
+                            if (!number(v)) return kExitUsage;
+                        }
+                        csv << row_end;
+                        continue;
+                    }
                     csv << s.time_s;
                     for (double v : s.values) csv << "," << v;
                     csv << "\n";
-                    if (subdivisions == 1 || i + 1 == res.samples.size()) continue;
+                    if (i + 1 == res.samples.size()) continue;
                     const double end = res.samples[i + 1].time_s;
                     const bool left = corner(s.time_s), right = corner(end);
                     segments.clear();
@@ -1779,12 +1806,18 @@ int main(int argc, char** argv) {
     }
 
     if (!csv_out_path.empty() && csv_written) {
-        std::ofstream ofs(csv_out_path);
+        std::ofstream ofs(csv_out_path, binary_csv ? std::ios::binary : std::ios::out);
         if (!ofs) {
             std::cerr << "error: failed to write CSV output '" << csv_out_path << "'\n";
             return kExitUsage;
         }
-        ofs << csv.str();
+        const auto bytes = csv.view();
+        ofs.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        ofs.close();
+        if (!csv || !ofs) {
+            std::cerr << "error: incomplete CSV output\n";
+            return kExitUsage;
+        }
     }
 
     return kExitOk;
