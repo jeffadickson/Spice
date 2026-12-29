@@ -756,6 +756,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-046
 
 [REQUIREMENT]
+UID: ARCH-QUAL-048
+STATUS: Proposed
+TITLE: Accepted-error SOI timestep control and ordinal phase evidence
+STATEMENT: >>>
+An opt-in proportional-integral proposal for B3SOI trapezoidal integration shall retain the existing voltage and charge rejection rules and may only decrease an accepted next-step proposal before clamping. It shall use accepted voltage history, forget stale estimates on restart, respect breakpoints and TMAX, and reject incompatible adaptive, fixed-growth or checkpoint modes. Phase diagnostics shall require complete specified intervals and report ordinal rising-edge lag without time alignment. Stock and refined oracle results, aborted runs and performance observations shall remain distinct.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp and cpp/cli/main.cpp to tests/soi_charge_tests.cpp, scripts/Measure-SoiRing.ps1, tests/SoiRingPhase.ps1 and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-044
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

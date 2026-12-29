@@ -230,18 +230,23 @@ int main(int argc, char **argv)
         // ARCH-QUAL-041. A declared ceiling must survive retries and
         // PULSE breakpoints without changing the nominal drive timing.
         spice::analysis::TransientResult bounded{};
-        for (double limit : {4e-12, 1.25e-12})
+        // Both proposal policies must preserve the source edges and TMAX.
+        for (bool pi : {true, false})
         {
-            tr.max_step_s = limit;
-            if (!spice::analysis::run_transient(plan, tr, bounded).ok() ||
-                bounded.samples.empty() || bounded.samples.back().time_s != tr.stop_s ||
-                bounded.max_step_used_s > limit * (1 + 1e-10))
-                return 19;
-            for (std::size_t k = 1; k < bounded.samples.size(); ++k)
+            tr.soi_pi = pi;
+            for (double limit : {4e-12, 1.25e-12})
             {
-                const auto dt = bounded.samples[k].time_s - bounded.samples[k - 1].time_s;
-                if (!(dt > 0 && dt <= limit * (1 + 1e-10)))
-                    return 20;
+                tr.max_step_s = limit;
+                if (!spice::analysis::run_transient(plan, tr, bounded).ok() ||
+                    bounded.samples.empty() || bounded.samples.back().time_s != tr.stop_s ||
+                    bounded.max_step_used_s > limit * (1 + 1e-10))
+                    return 19;
+                for (std::size_t k = 1; k < bounded.samples.size(); ++k)
+                {
+                    const auto dt = bounded.samples[k].time_s - bounded.samples[k - 1].time_s;
+                    if (!(dt > 0 && dt <= limit * (1 + 1e-10)))
+                        return 20;
+                }
             }
         }
         tr.max_step_s = -1e-12;
@@ -266,9 +271,11 @@ int main(int argc, char **argv)
         tr.max_step_s = 0;
         double tight_reference_error = 0;
         std::size_t default_retries = 0;
-        for (bool limited : {false, true})
+        for (int policy : {0, 1, 2})
         {
+            const bool limited = policy == 1;
             tr.limit_soi_growth = limited;
+            tr.soi_pi = policy == 2;
             double coarse_error = 0;
             for (double tolerance : {1e-3, 1e-5})
             {
@@ -290,7 +297,7 @@ int main(int argc, char **argv)
                         return 26;
                     peak_error = std::max(peak_error, error);
                 }
-                std::cout << family << " limited " << limited << " retries " << waveform.rejected_steps
+                std::cout << family << " policy " << policy << " retries " << waveform.rejected_steps
                           << " RC tolerance " << tolerance << " peak V " << peak_error << "\n";
                 if (tolerance == 1e-3)
                     coarse_error = peak_error;
@@ -300,7 +307,34 @@ int main(int argc, char **argv)
                         ++failures;
                     // At tight tolerance the FD and DD ramps exercise
                     // overshoot. PD can trade more retries for lower error.
-                    if (!limited)
+                    if (tr.soi_pi)
+                    {
+                        if (peak_error >= tight_reference_error || waveform.rejected_steps >= default_retries)
+                            return 51;
+                        // The 10 ps RC ramp crosses 1 V between 79.97 and
+                        // 79.98 ps by substitution in the closed form above.
+                        // Detect the first rising edge without shifting time.
+                        double crossing_ps = -1.0;
+                        for (std::size_t k = 1; k < waveform.samples.size(); ++k) {
+                            const auto& a = waveform.samples[k - 1];
+                            const auto& b = waveform.samples[k];
+                            if (a.values[y] < 1.0 && b.values[y] >= 1.0) {
+                                crossing_ps = 1e12 * (a.time_s + (b.time_s - a.time_s) *
+                                    (1.0 - a.values[y]) / (b.values[y] - a.values[y]));
+                                break;
+                            }
+                        }
+                        if (!(std::abs(crossing_ps - 79.975) < 0.05)) return 46;
+                        std::cout << family << " PI rising edge ps " << crossing_ps << "\n";
+                        spice::analysis::TransientResult repeat{};
+                        if (!spice::analysis::run_transient(load_plan, tr, repeat).ok() ||
+                            repeat.samples.size() != waveform.samples.size() ||
+                            repeat.rejected_steps != waveform.rejected_steps) return 47;
+                        for (std::size_t k = 0; k < repeat.samples.size(); ++k)
+                            if (repeat.samples[k].time_s != waveform.samples[k].time_s ||
+                                repeat.samples[k].values != waveform.samples[k].values) return 48;
+                    }
+                    else if (!limited)
                     {
                         default_retries = waveform.rejected_steps;
                         tight_reference_error = peak_error;
@@ -311,7 +345,13 @@ int main(int argc, char **argv)
                 }
             }
         }
+        tr.limit_soi_growth = true;
+        if (spice::analysis::run_transient(load_plan, tr, bounded).ok()) return 49;
+        tr.limit_soi_growth = false;
         tr.adaptive = true;
+        if (spice::analysis::run_transient(load_plan, tr, bounded).ok()) return 50;
+        tr.soi_pi = false;
+        tr.limit_soi_growth = true;
         if (spice::analysis::run_transient(load_plan, tr, bounded).ok())
             return 28;
         tr.adaptive = false;

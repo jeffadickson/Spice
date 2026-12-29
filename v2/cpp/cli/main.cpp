@@ -140,7 +140,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -311,6 +311,7 @@ int main(int argc, char** argv) {
     std::string resume_in_path;
     bool enable_audits = true;
     bool adaptive = false;
+    bool soi_pi = false;
     bool limit_soi_growth = false;
     bool degree_order = false;
     bool amd_order = false;
@@ -331,6 +332,8 @@ int main(int argc, char** argv) {
             enable_audits = false;
         } else if (arg == "--adaptive") {
             adaptive = true;
+        } else if (arg == "--soi-pi") {
+            soi_pi = true;
         } else if (arg == "--limit-soi-growth") {
             limit_soi_growth = true;
         } else if (arg == "--degree-order") {
@@ -474,8 +477,8 @@ int main(int argc, char** argv) {
     }
     if (amd_order) common.backend = spice::linalg::BackendPreference::SparseAmd;
     if (btf_order) common.backend = spice::linalg::BackendPreference::SparseBtfAmd;
-    if ((btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
-        std::cerr << "error: ordering and bypass are unavailable for checkpoint sessions\n";
+    if ((soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+        std::cerr << "error: ordering, bypass and SOI PI are unavailable for checkpoint sessions\n";
         return 2;
     }
     if (degree_order) common.backend = spice::linalg::BackendPreference::SparseDegree;
@@ -779,6 +782,7 @@ int main(int argc, char** argv) {
                 opts.startup = tr->uic ? spice::analysis::StartupMode::Uic
                                        : spice::analysis::StartupMode::OperatingPoint;
                 opts.adaptive = adaptive;
+                opts.soi_pi = soi_pi;
                 opts.limit_soi_growth = limit_soi_growth;
                 opts.reuse_soi_stamps = reuse_soi_stamps;
                 opts.bypass_soi_devices = bypass_soi_devices;

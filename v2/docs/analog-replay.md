@@ -1526,3 +1526,123 @@ do not qualify the original 50 ns decks.
 Raw logs and waveforms remain in E:/Artifacts/Spice-V2-btf-652896e.
 Final CLI SHA-256 47DC36929995EEC9EAF8072B57348014592AC21FF8A033497472A1106F8A2E27.
 BTF DLL SHA-256 AC0F691F884BF2F6B44CE22D4B5690E5B2E7222727D6348625A4FA0011A5F198.
+
+## SOI accepted-error timestep control (ARCH-QUAL-048, proposed)
+
+Use `--soi-pi` on a B3SOI trapezoidal transient to damp the next
+proposal with the last two accepted voltage error estimates. Do not
+combine with generic adaptive control, fixed SOI growth limiting or a
+checkpoint session. Default step selection is unchanged.
+
+At RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 inspect
+`crates/rspice-core/src/engine/transient/truncation.rs` for endpoint
+current tolerances, charge differences and order-dependent step roots.
+`state_recovery.rs` limits growth according to source activity and
+integration mode. V2 keeps its own charge and voltage tests. This
+experiment changes only what happens after acceptance.
+
+For a usable trap estimate let r = min(2, 0.85 / cbrt(voltage norm)).
+The additional ceiling on the next interval is h times r^0.7 divided
+by previous_r^0.4. The gains are experimental. Do not apply the filter
+until a second estimate is available. Rejection cannot publish an
+estimate. A breakpoint, BE restart or missing estimate clears history.
+The original rejection threshold, source corner handling, TMAX, step
+floor, Newton criteria and model equations still apply.
+
+### Ring diagnostics
+
+Repeat the ARCH-LIN-009 Release setup on base 99c0f2b. Shorten only
+the original ring51 stop time to 6 ns as in ARCH-QUAL-044. Use
+
+```text
+spice_v2_cli run ring51.cir --btf-amd-order --reuse-soi-stamps --csv base.csv --json base.json
+spice_v2_cli run ring51.cir --btf-amd-order --reuse-soi-stamps --soi-pi --csv pi.csv --json pi.json
+ngspice_con -n -b -r ring51.raw -o ring51.log ring51.cir
+```
+
+Use ASCII raw and repeat the oracle with only TMAX changed via
+`.tran 0.2n 6n 0 <limit>`. Use `Measure-SoiRing.ps1 -Csv pi.csv -Raw ring51.raw -StopNs 6`
+on completed runs. The script still defaults to 50 ns. Require both
+time axes to cover the specified interval. Pair 1 V rising edges
+in order after 3 ns. Lag below is the last paired V2 edge minus the
+reference edge in ps. No time shifts. RMS is unaligned v(out) in V.
+Misses cover all mapped signals at the reference times with the
+ARCH-LIN-008 bounds. Each pair is baseline / PI.
+
+| Reference | Last lag ps | RMS V | Misses | Values |
+|---|---:|---:|---:|---:|
+| FD stock | -54.4258 / -55.4775 | .330086 / .335116 | 9475 / 9446 | 25200 |
+| FD 3 ps | -1.6310 / -2.6827 | .042268 / .058603 | 31704 / 31424 | 120840 |
+| FD 1.25 ps | 2.6583 / 1.6067 | .095504 / .079491 | 76370 / 71801 | 288840 |
+| FD 0.625 ps | 3.3250 / 2.2733 | .113005 / .097540 | 154592 / 146770 | 576840 |
+| DD stock | -29.6936 / -30.0085 | .387722 / .393949 | 44655 / 44811 | 61500 |
+| DD 3 ps | -2.3319 / -3.3370 | .305816 / .303545 | 223284 / 224428 | 330296 |
+
+V2 produced two edges in each run. Stock DD had only one reference
+edge, so its lag describes the first edge only. Other completed
+references had two. ngspice-47+ aborted DD at 2, 1.25 and 0.625 ps
+near 5.271, 5.266 and 5.137 ns respectively (timestep too small,
+ve#branch). All three partial files were rejected. The two finest
+FD comparisons improved, while stock and 3 ps edge errors increased.
+Neither ring qualifies. A two-edge diagnostic cannot demonstrate
+long-term phase stability.
+
+### Cost and retries
+
+In pass one, use the previous Release binary and a probe linked with
+the rebuilt analysis and CLI objects (MSVC /O2 /Ob2 and prior Release
+libraries). In pass two, use the fresh Release build for both policies
+in reverse order. Both CSVs reproduced their respective SHA-256 hashes
+across builds on each circuit. All times below are seconds.
+
+| Ring | Mode | Accepted | Retries | CPU 1 / 2 | Wall 1 / 2 |
+|---|---|---:|---:|---:|---:|
+| FD | Base | 2077 | 713 | 22.844 / 22.906 | 50.449 / 44.044 |
+| FD | PI | 2308 | 501 | 22.203 / 22.313 | 31.107 / 52.608 |
+| DD | Base | 4212 | 1646 | 54.359 / 53.875 | 104.004 / 63.226 |
+| DD | PI | 4865 | 1100 | 53.031 / 53.359 | 102.836 / 94.785 |
+
+PI trades retries for more accepted steps. Total attempted solves
+increased on both decks. Measured process CPU declined slightly in
+each pass but wall times were inconsistent under concurrent work.
+There is no established speedup. Keep the controller opt-in.
+
+Stock ngspice-47+ wall time was 3.384 s FD and 20.176 s DD. Completed
+refined runs took 5.639, 6.644 and 8.496 s FD at 3, 1.25 and 0.625 ps,
+and 54.616 s DD at 3 ps. The RSpice debug harness with live ngspice
+and only an added `.print tran v(out)` took 25.879 s FD and 34.772 s DD
+and reported one and seven mismatches respectively (1e-4 relative,
+1e-9 absolute). This is an output-only harness comparison with different
+work and reporting overhead from V2 all-signal export.
+
+### Verification
+
+* MSVC 19.44 x64 Release via CMake/Ninja. CTest passed 18/18
+  (`ctest --test-dir <build> -j2 --timeout 600 --output-on-failure -E public_qualification`),
+  including 3000 mutated parser inputs at seed 0x5EED2026.
+  The separate SOI charge executable passed the DD/FD/PD analytic
+  ramp, deterministic replay, TMAX and incompatible-mode checks.
+  At 1e-5 relative tolerance the predicted 1 V RC crossing was
+  79.9755 / 79.9752 / 79.9752 ps against the analytic bracket
+  79.97 to 79.98 ps. Retries fell from 28/4/12 to 16/2/9 while
+  peak voltage errors fell below 55 microvolts. Removing the PI
+  ceiling was detected by the tight RC test (exit 51).
+* Replayed the nine SOI cases through Run-OriginalCorpus with
+  `--btf-amd-order --reuse-soi-stamps --soi-pi` and compared with
+  ngspice via Compare-OriginalCorpus. Nine agreed. CLI combinations
+  with adaptive, fixed growth or BE returned 4 and checkpoint returned 2.
+* SoiRingPhase.ps1 passed both intervals and five negative checks.
+  Measure-SoiRing rejected all three actual incomplete DD references.
+  StrictDoc 0.30.4 parsed six files. No full corpus or GPU run.
+* LLVM coverage of analyses.cpp with the SOI charge executable was
+  51.64% lines and 38.75% branches. CLI, PowerShell and provider code
+  were unmeasured. Targeted mutation only.
+
+Evidence under E:/Artifacts/Spice-V2-phase-99c0f2b. SHA-256 follows.
+
+```text
+baseline 47DC36929995EEC9EAF8072B57348014592AC21FF8A033497472A1106F8A2E27
+probe EC5554E30F4B9E31564736314140505B13B77BC3183D650AFBD178D74AC48333
+release BD3C754439281794A3FD2C06C00073788C3AD49754CF69B370F3994C28F0AAAF
+ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+```

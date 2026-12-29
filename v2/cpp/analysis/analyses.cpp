@@ -477,6 +477,9 @@ Diagnostic run_transient(
         return Diagnostic::error(StatusCode::InvalidArgument,
                                  "stamp reuse requires stateless B3SOI trap without --adaptive or other OSDI models");
     solver::ConvergedStamps stamps;
+    if (opts.soi_pi && (!soi_trap || opts.limit_soi_growth))
+        return Diagnostic::error(StatusCode::InvalidArgument,
+                                 "SOI PI requires B3SOI trap without adaptive or fixed growth controls");
     if (opts.limit_soi_growth && !soi_trap)
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI growth control requires B3SOI trap without --adaptive");
     if (soi_trap && (!std::isfinite(opts.lte_reltol) || opts.lte_reltol <= 0.0 ||
@@ -615,6 +618,7 @@ Diagnostic run_transient(
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     std::size_t bp_idx = 0;
     bool force_be_retry = false;
+    double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
 
     while (t_prev + eps < opts.stop_s) {
         if (res.accepted_steps + res.rejected_steps >= opts.max_steps) {
@@ -837,6 +841,7 @@ Diagnostic run_transient(
         // Trapezoidal integration uses the third. Compare in amperes,
         // retaining accepted history unchanged across a rejected trial.
         double proposal = 2.0 * h;
+        double voltage_ratio = 0.0;
         EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
         StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
         if (stamps.valid) {
@@ -901,7 +906,10 @@ Diagnostic run_transient(
                     // Damp overshoot only on the next proposal. The cap is
                     // above h, so it cannot turn a rejection into acceptance.
                     if (opts.limit_soi_growth) proposal = std::min(proposal, 1.5 * h);
-                    proposal = std::min(proposal, 0.85 * h * std::pow(norm, -1.0 / (order + 1)));
+                    const double factor = std::pow(norm, -1.0 / (order + 1));
+                    proposal = std::min(proposal, 0.85 * h * factor);
+                    if (opts.soi_pi && !use_be_step)
+                        voltage_ratio = std::min(2.0, 0.85 * factor);
                 }
             }
             if (proposal <= 0.9 * h) {
@@ -1002,7 +1010,18 @@ Diagnostic run_transient(
                 : 0.1;
             const double next = hit_breakpoint ? restart * h_desired :
                 (res.accepted_steps == 1 ? h : proposal);
-            h_desired = std::clamp(next, min_step, max_step);
+            double selected = next;
+            if (opts.soi_pi) {
+                // Filter only an accepted proposal. Use the normalized
+                // voltage step ratios so the third-order root is applied
+                // once. Charge and voltage ceilings remain authoritative.
+                if (!hit_breakpoint && voltage_ratio > 0 && prior_voltage_ratio > 0) {
+                    const double pi = std::pow(voltage_ratio, 0.7) / std::pow(prior_voltage_ratio, 0.4);
+                    selected = std::min(next, h * pi);
+                }
+                prior_voltage_ratio = hit_breakpoint ? 0.0 : voltage_ratio;
+            }
+            h_desired = std::clamp(selected, min_step, max_step);
         } else if (control_chords && !have_slope) {
             // Limit the first extrapolation before a measured error is available.
             h_desired = std::clamp(2.0 * h, min_step, max_step);

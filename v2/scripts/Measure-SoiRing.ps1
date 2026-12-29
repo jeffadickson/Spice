@@ -1,6 +1,7 @@
 # ARCH-QUAL-040. Supplement the full signal comparison with unshifted
 # output error and crossing times. A similar period cannot award agreement.
-param([Parameter(Mandatory)][string]$Csv,[Parameter(Mandatory)][string]$Raw,[string]$WaveDiff)
+param([Parameter(Mandatory)][string]$Csv,[Parameter(Mandatory)][string]$Raw,[string]$WaveDiff,
+      [ValidateSet(6,50)][int]$StopNs=50)
 $ErrorActionPreference='Stop'
 foreach($file in $Csv,$Raw){
     if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw $file}
@@ -51,9 +52,12 @@ for($i=0;$i -lt $count;$i++){
     if($pair.Count -ne 2 -or [int]$pair[0] -ne $i){throw 'Bad RAW row'}
     Add-Sample $reference (Read-Finite $pair[1]) (Read-Finite $lines[$offset+$out[0]])
 }
+# Require the caller to identify a shortened diagnostic. Never infer
+# completion from the last row of a potentially aborted oracle file.
+$stop=$StopNs * 1e-9
 foreach($trace in $native,$reference){
     if($trace.Time.Count -lt 2 -or $trace.Time[0] -ne 0 -or
-       [math]::Abs($trace.Time[-1]-50e-9) -gt 5e-20){throw 'Expected the complete 50 ns ring51 interval'}
+       [math]::Abs($trace.Time[-1]-$stop) -gt $stop * 1e-12){throw "Expected the complete $StopNs ns ring51 interval"}
 }
 $right=1
 $sum=0.0

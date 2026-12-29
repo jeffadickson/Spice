@@ -25,4 +25,16 @@ foreach($last in '49e-9,0','21e-9,0','50e-9,NaN'){
     try{& $measure -Csv $csv -Raw $raw|Out-Null}catch{$rejected=$true}
     if(!$rejected){throw "Accepted malformed sample $last"}
 }
-'Ordinal phase and three malformed traces checked'
+# Matching truncated files are still incomplete. A shorter interval
+# requires explicit selection and must finish at the requested stop.
+@("time_s,v(out)","0,0","6e-9,2") | Set-Content -LiteralPath $csv
+$short=(Get-Content -LiteralPath $raw -Raw).Replace("50e-9","6e-9").Replace("13e-9","5.2e-9").Replace("15e-9","5.5e-9")
+$short | Set-Content -LiteralPath $raw -NoNewline
+& $measure -Csv $csv -Raw $raw -StopNs 6 | Out-Null
+foreach($interval in 50,6){
+    if($interval -eq 6){$short.Replace("6e-9","5.8e-9") | Set-Content -LiteralPath $raw -NoNewline}
+    $rejected=$false
+    try{& $measure -Csv $csv -Raw $raw -StopNs $interval | Out-Null}catch{$rejected=$true}
+    if(!$rejected){throw "Accepted partial $interval ns interval"}
+}
+"Ordinal phase, explicit 6 ns selection, three malformed traces and two incomplete runs checked"
