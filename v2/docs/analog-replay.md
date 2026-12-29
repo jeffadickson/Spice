@@ -2515,3 +2515,86 @@ and paired readback ran with both Release and GCC 16.2 -O0 --coverage
 adapter builds. gcov -bn reported line / branch taken at least once
 of 88.89 / 48.05 percent for provider.cpp and 99.06 / 52.68 for
 bridge.cpp. These are separate from the LLVM solver measurements.
+
+## ARCH-QUAL-060 — native WaveDiff IPC verification, 2026-12-29
+
+This supersedes the CSV readback step in ARCH-QUAL-059. Use
+[WaveForge 8e174b2](https://github.com/jeffadickson/WaveForge/commit/8e174b252792bad426f621e977641c8afd2005d7)
+or a compatible native build with WF_ARROW enabled. From the WaveForge
+root, with existing absolute E: scratch and Arrow prefix paths, use
+
+```powershell
+foreach ($p in 'reader-cpp',$run,$arrowRoot) {
+    if (!(Test-Path -LiteralPath $p -PathType Container)) { throw $p }
+}
+cmake -S reader-cpp -B "$run/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWF_AVX2=ON -DWF_ARROW=ON "-DWF_ARROW_ROOT=$arrowRoot"
+if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$run/build" -PathType Container)) { throw 'configure' }
+cmake --build "$run/build" --target wavediff wavecat spice-arrow-fixture -j2
+if ($LASTEXITCODE) { throw 'build' }
+ctest --test-dir "$run/build" -R '^wavediff' --output-on-failure
+```
+
+Keep the UCRT64 and Arrow runtime directories on PATH. From Spice,
+use the original solver and ngspice commands above, omitting the CSV
+solve and -Csv parameter unless benchmarking. Use .arrow filenames.
+For a standalone check with no paired plot or bridge dependency, run
+
+```powershell
+& $waveDiff --spice "$d.arrow" "$d.raw" --reference-grid --rel 1e-4 --volts 1e-6 --amps 1e-9 --threads 2 --json
+```
+
+Verify-ArrowTransient.ps1 checks the discovered channels, compares the
+entire recording, then uses --plot-binary on that same recording.
+Only the paired WFAP1-to-WaveformIO plot uses spice-wave. There is no
+automatic CSV fallback. The driven RC regression verified 120,024
+values and 40,008 paired points with no CSV argument.
+
+### Fresh runs
+
+Spice 9977cfa and unchanged decks and ngspice-47+ binary from
+ARCH-QUAL-059. Solver CLI SHA-256
+F3ACDF41D09A919D5D3513A706EF326DD9301648E3479140A5D0C320F28B3432,
+provider E34AA9937F86F2A0B9BCE4A94BACC663E24650A8353CDE4B42D2FB61DEDB4C77,
+WaveDiff 3EBB2E2EE35D929F773C0E79AAA11AD096D06CA5238AF1E05E82274D7868FE9F.
+Windows x64, GCC 16.2 WaveDiff, Apache Arrow 26.0.0. Release flags
+include -O3, loop and SLP vectorization and -mavx2. SIMD utilization
+was not measured.
+
+| Deck | Output | Run wall s | Run CPU s | Peak MB | WaveDiff wall s |
+|---|---|---:|---:|---:|---:|
+| Breakdown | Arrow | 84.18 | 49.64 | 13.61 | 15.66 |
+| | CSV | 94.13 | 61.30 | 1188.54 | 18.81 |
+| | ngspice ASCII RAW | 192.43 | 106.81 | 11.24 | reference |
+| Forward | Arrow | 54.37 | 48.23 | 13.61 | 7.05 |
+| | CSV | 58.45 | 53.39 | 1188.63 | 7.82 |
+| | ngspice ASCII RAW | 161.65 | 117.58 | 10.60 | reference |
+
+Each timing is one observation with variable concurrent compilation
+and verification load. Peak process working sets sampled at 250 ms in
+decimal MB. Simulation includes startup and writing its own output.
+WaveDiff timing includes startup, full JSON comparison and loading
+the report, excluding discovery and paired plot export. CSV was a
+separate solver run, never a conversion. No confidence interval or
+general speed ranking. ngspice warned about missing spinit with -n.
+
+Each solver file had 10,000,003 samples. Each comparison checked
+10,000,008 reference times and all three signals, no alignment,
+1e-4 relative plus 1e-6 V or 1e-9 A absolute. Both formats had zero
+misses on both decks. Direct Arrow peak errors on breakdown were
+4.187e-8 V (rounded up) and zero A. Forward was below 2.78e-16 V
+and 1.23e-28 A. Both selected plots read back 10,000,008 paired
+points with zero misses. These are near-DC throughput cases, not a
+test of rapidly varying diode charge.
+
+Local evidence on E:/Artifacts/Spice-WaveDiff-native-9977cfa includes
+benchmark.ps1, *.time, *.verify.txt, verify-*/arrow.json, paired IPC
+files and the independent CSV reports. StrictDoc 0.30.4 parsed all
+six Spice documents. PowerShell coverage was not instrumented. Native
+reader coverage, mutation and fixture scope are in WaveForge
+docs/verification/wavetools.md. No changes to solver numerics.
+
+The timed WaveDiff was built in an isolated checkout before the
+concurrent WaveForge changes landed. The same reader sources re-linked
+on 52d61a1 (SHA-256 of final executable
+697499CFE0DA5B62CD946FB1C97735666F4166E1F3AD541AF7C785F3F2DC6E64)
+produced byte-identical Arrow reports on both decks (*-final.json).

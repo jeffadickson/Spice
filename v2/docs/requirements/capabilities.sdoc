@@ -925,6 +925,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-058
 
 [REQUIREMENT]
+UID: ARCH-QUAL-060
+STATUS: Proposed
+TITLE: Compare transient IPC files without decimal conversion
+STATEMENT: >>>
+Verify every recorded signal directly against its original ngspice ASCII RAW counterpart on the reference grid through Arrow-enabled WaveDiff. The Arrow report and selected WaveformIO comparison shall require no CSV input, output or fallback. Keep independently generated solver CSV optional as a benchmark control.
+<<<
+COMMENT: >>>
+Inferred. Trace scripts/Verify-ArrowTransient.ps1 to WaveForge WF-TOOLS-06 and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-059
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
