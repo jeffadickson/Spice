@@ -63,6 +63,32 @@ try {
         if($result -ne 'agree 0/6798 missing='){throw "$key refined $result"}
         [pscustomobject]@{deck="$key refined";result=$result}
     }
+    # ARCH-QUAL-051. Sweep P through the low-bias region from a valid
+    # operating point. Compare identical analysis requests, then report
+    # coarse-versus-refined interpolation separately (not a parity pass).
+    $pulse=$deck.Replace('pulse(1.2 1.201 20p 100p 100p 50p 400p)','1.2').
+        Replace('p 0 0.3','p 0 pulse(0.3 0.1 20p 100p 100p 50p 400p)').Replace('contact.mod','both.mod')
+    $drives=Join-Path $root 'pulse'
+    New-Item -ItemType Directory -Path $drives|Out-Null
+    if(!(Test-Path -LiteralPath $drives -PathType Container)){throw $drives}
+    Copy-Item -LiteralPath "$root/stock/both.mod" -Destination $drives
+    $counts=@{'2'=1870;'0.5'=6820;'0.125'=26620}
+    foreach($step in $counts.Keys){
+        [IO.File]::WriteAllText("$drives/$step.cir",$pulse.Replace('.tran 2p',".tran $($step)p")+[Environment]::NewLine)
+    }
+    $runs="$drives-run"
+    & "$PSScriptRoot/../scripts/Run-OriginalCorpus.ps1" -Corpus $drives -Engine $Engine -Output $runs -Ngspice $Ngspice|Out-Null
+    $matched=@(& "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $runs -Reference $runs)
+    if($matched.Count -ne $counts.Count){throw 'Missing DD contact pulse analysis'}
+    foreach($step in $counts.Keys){
+        $row=@($matched|Where-Object deck -eq "$step.cir")
+        if($row.Count -ne 1 -or $row[0].result -ne "agree 0/$($counts[$step]) missing="){throw "Pulse failure at $step ps"}
+        [pscustomobject]@{deck="pulse $step ps";result=$row[0].result}
+        if($step -ne '2'){
+            $cross=Compare-Grid "$runs/2.cir.csv" "$runs/$step.cir.raw" $null
+            [pscustomobject]@{deck="2 ps vs $step ps";result=$cross}
+        }
+    }
     # ARCH-QUAL-050. Saturated DD contacts can drive a gmin-only
     # equilibrium beyond binary64 thermal resolution. Refuse both OP
     # and transient startup before publishing any analysis samples.

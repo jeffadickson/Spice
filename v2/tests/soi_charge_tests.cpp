@@ -11,7 +11,8 @@
 
 // ARCH-QUAL-049. Integrate KCL on the hidden body independently of the
 // solver's companion current. P carries current but has no stored charge.
-static int check_dd_contact(spice::parser::ParseOptions opts, const std::string& corpus)
+enum class Drive { Gate, Contact, Reversed, Mixed, Loaded };
+static int check_dd_contact(spice::parser::ParseOptions opts, const std::string& corpus, Drive drive)
 {
     std::ifstream file(corpus + "/bsim3soidd/nmosdd.mod");
     std::string card{std::istreambuf_iterator<char>(file), {}};
@@ -19,9 +20,16 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
     const auto pos = card.find(fields);
     if (pos == std::string::npos) return 52;
     card.replace(pos, fields.size(), "RBODY = 100 RBSH = 1000");
-    const auto input = "DD contact\nvd d 0 1.5\nvg g 0 pulse(1.2 1.201 20p 100p 100p 50p 400p)\n"
-                       "ve e 0 0\nvs s 0 0\nvp p 0 0.3\nm1 d g s e p n1 w=10u l=0.25u\n" +
-                       card + "\n.option gmin=1e-20\n.tran 2p 300p\n.end\n";
+    const bool contact_only = drive == Drive::Contact || drive == Drive::Reversed;
+    std::string input = "DD contact\nvd d 0 1.5\n";
+    input += drive == Drive::Gate || drive == Drive::Mixed
+        ? "vg g 0 pulse(1.2 1.201 20p 100p 100p 50p 400p)\n" : "vg g 0 1.2\n";
+    input += "ve e 0 0\nvs s 0 0\n";
+    if (drive == Drive::Gate) input += "vp p 0 0.3\n";
+    else if (drive == Drive::Reversed) input += "vp 0 p pulse(-0.3 -0.1 20p 100p 100p 50p 400p)\n";
+    else input += "vp p 0 pulse(0.3 0.1 20p 100p 100p 50p 400p)\n";
+    if (drive == Drive::Loaded) input += "cp p 0 1f\n";
+    input += "m1 d g s e p n1 w=10u l=0.25u\n" + card + "\n.option gmin=1e-20\n.tran 2p 300p\n.end\n";
     spice::parser::ParsedDeck deck{};
     spice::devices::CompiledPlan plan{};
     if (!spice::parser::parse_spice_deck(input, deck, opts).ok() ||
@@ -49,15 +57,18 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
                                 sample.values}, target).ok()) return 56;
         // All five pins have independent voltage sources, so no charge
         // disappears into the eliminated ground equation.
-        const double total = std::accumulate(q.begin(), q.end(), 0.0);
-        if (!(std::abs(total) < 1e-27 && q[p] == 0 && std::abs(q[b]) > 1e-18 &&
-              std::abs(sample.values[b] - sample.values[p]) > 1e-3)) return 57;
+        // A grounded load stores its own charge on P, separate from Qb.
+        const double load = drive == Drive::Loaded ? 1e-15 * sample.values[p] : 0;
+        const double total = std::accumulate(q.begin(), q.end(), 0.0) - load;
+        if (!(std::abs(total) < 1e-27 && q[p] == load && std::abs(q[b]) > 1e-18 &&
+              ((drive != Drive::Gate && k != 0) || std::abs(sample.values[b] - sample.values[p]) > 1e-3))) return 57;
         if (k) {
             const double dt = sample.time_s - last_t;
             bool restart = k <= 2;
             for (double edge : {20e-12, 120e-12, 170e-12, 270e-12}) {
                 if (std::abs(last_t - edge) < 1e-22) {
-                    if (!(dt > 0 && dt <= tr.step_s / 100 + 1e-22)) return 58;
+                    const double seed = tr.step_s / (contact_only ? 10 : 100);
+                    if (!(std::abs(dt - seed) <= 1e-22)) return 58;
                     ++corners;
                     restart = true;
                 }
@@ -83,7 +94,8 @@ int main(int argc, char **argv)
         return 2;
     spice::parser::ParseOptions opts{};
     opts.soi_provider_dir = argv[1];
-    if (const int error = check_dd_contact(opts, argv[2])) return error;
+    for (auto drive : {Drive::Gate, Drive::Contact, Drive::Reversed, Drive::Mixed, Drive::Loaded})
+        if (const int error = check_dd_contact(opts, argv[2], drive)) return error;
     int failures = 0;
     for (const std::string family : {"dd", "fd", "pd"})
     {

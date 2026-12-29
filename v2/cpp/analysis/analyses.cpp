@@ -15,6 +15,40 @@ using dae::EvalContext;
 using dae::StampTarget;
 using linalg::Complex;
 
+// P has no displacement charge of its own. A continuous pulse confined
+// to resistive contacts changes body current smoothly at a slope corner.
+// Keep the normal BE restart there. A shared gate, external load or
+// unclassified drive can create a current jump, so retain the finer seed.
+bool only_dd_contact_pulses(const devices::CompiledPlan& plan) {
+    enum class Drive { None, Pulse, Contact };
+    std::vector<Drive> drives(plan.node_unknown_count + 1, Drive::None);
+    for (const auto& element : plan.circuit.elements) {
+        if (std::holds_alternative<core::OsdiInstanceSpec>(element)) continue;
+        const auto* source = std::get_if<core::VoltageSourceSpec>(&element);
+        if (!source || source->p.is_ground() == source->n.is_ground()) return false;
+        if (!source->transient_waveform) continue;
+        const auto* pulse = std::get_if<core::PulseWaveform>(&*source->transient_waveform);
+        if (!pulse || !(pulse->rise_s > 0 && pulse->fall_s > 0) ||
+            (pulse->period_s > 0 && pulse->period_s < pulse->rise_s + pulse->width_s + pulse->fall_s))
+            return false;
+        const auto node = source->p.is_ground() ? source->n : source->p;
+        if (drives[node.value] != Drive::None) return false;
+        drives[node.value] = Drive::Pulse;
+    }
+    for (const auto& element : plan.circuit.elements) {
+        const auto* device = std::get_if<core::OsdiInstanceSpec>(&element);
+        if (!device) continue;
+        for (std::size_t i = 0; i < device->terminals.size(); ++i) {
+            const auto node = device->terminals[i].value;
+            if (drives[node] == Drive::None) continue;
+            if (device->model_name != "b3soidd_resistive" || i != 4) return false;
+            drives[node] = Drive::Contact;
+        }
+    }
+    return std::find(drives.begin(), drives.end(), Drive::Contact) != drives.end() &&
+           std::find(drives.begin(), drives.end(), Drive::Pulse) == drives.end();
+}
+
 struct OverrideGuard {
     devices::CompiledPlan& plan;
     std::string source_id;
@@ -623,7 +657,7 @@ Diagnostic run_transient(
         std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name == "b3soidd_resistive";
-        });
+        }) && !only_dd_contact_pulses(plan);
     const double startup_step = h_desired;
     std::size_t bp_idx = 0;
     bool force_be_retry = false;

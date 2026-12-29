@@ -1809,3 +1809,63 @@ CPU seconds were 51.828 / 52.219 and 49.719 / 49.688. The paired
 candidate mean wall time was 0.15% higher. These short trials cannot
 exclude a small regression. All six CSV hashes matched ARCH-QUAL-049,
 with the same unresolved oscillator phase errors.
+
+### ARCH-QUAL-051 DD pulse restart
+
+Base 7eb82a9. Repeat the ARCH-QUAL-050 Windows x64 Release build,
+19 CTests, standalone charge test, SoiQualification.ps1 and
+SoiDdContact.ps1 with fresh E: output and the same DD provider and
+ngspice-47+ executable. CLI SHA-256
+F38BB72D0E5FDDD8E242052ECD95D8FD80909F9B091878DB7B990A7222D03A23.
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 separates source
+activity from breakpoint control in engine/transient/step_control.rs.
+Its DD charge equations in device/mosfet/b3soi/dd/eval.rs put stored
+body charge on B. This was source review only. In V2, one resistive
+DD instance used to shorten every source restart to startup resolution.
+At P a finite ramp changes contact current continuously. When only
+grounded voltage pulses drive those contacts, use the standard BE
+restart. Keep the smaller cap for direct gate drive or uncertain coupling.
+Classify once per transient. No changes to the kernel, LTE rules,
+comparison bounds, accepted history, or signal mapping.
+
+The same combined-contact VP pulse as ARCH-QUAL-050 now has 169
+accepted intervals instead of 181 at 2 ps, with no rejected trials.
+All 11 voltages and currents were compared without shifting the time axis.
+The drive starts at a valid 0.3 V operating point. This does not solve
+the separate 0.1 V DC problem.
+
+| Requested step on both engines | Before misses | After misses | Comparisons |
+|---|---:|---:|---:|
+| 2 ps | 14 | 0 | 1870 |
+| 0.5 ps | 4 | 0 | 6820 |
+| 0.125 ps | 2 | 0 | 26620 |
+
+These are three resolutions of one generated fixture, zero additional
+original decks. The nine fixed-bias contacts still passed stock and
+TMAX-refined references. Nine prior SOI comparisons passed separately.
+
+Cross-grid accuracy remains open. Using linear interpolation from the
+2 ps trace to the 0.5 and 0.125 ps references, all-signal misses rose
+from 42 to 59 and 181 to 230 respectively. For i(vp) alone, the peak
+absolute errors fell from 55.18 to 46.72 nA and 68.46 to 53.85 nA near
+59.7 ps. Unweighted RMS fell from 3.224 to 3.055 nA and 3.362 to
+3.209 nA. These statistics do not replace the pointwise gate.
+
+Forward and reversed contact drives retained a 200 fs first interval at
+each of four corners. Gate, mixed and 1 fF loaded drives retained 20 fs.
+Worst accepted body imbalance across all five was 2.12e-29 C.
+Linking the new test against the previous analysis library caught the
+old restart at exit 58. LLVM 23 clang-cl /Od with profile generation
+and coverage mapping on the standalone charge test measured analyses.cpp
+at 509/951 lines and 322/774 branches. No PowerShell or kernel coverage
+in that run. StrictDoc 0.30.4 parsed six documents.
+All 19 CTests passed including 3000 malformed parser trials (0x5EED2026)
+and 50 SIMD property trials (20261130).
+
+Repeat the ARCH-QUAL-050 concurrent 6 ns DD ring benchmark, reversing
+launch order between pairs. Base / candidate wall seconds were
+72.636 / 73.194 and 64.120 / 64.697. CPU seconds were 55.219 / 55.922
+and 52.516 / 52.266. Mean wall time was 0.83% higher on the candidate.
+Two pairs under contention cannot establish a stable performance delta.
+All four CSV hashes matched ARCH-QUAL-049. Floating ring phase is unchanged.

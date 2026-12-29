@@ -774,7 +774,7 @@ UID: ARCH-QUAL-049
 STATUS: Proposed
 TITLE: DD body storage behind a resistive fifth terminal
 STATEMENT: >>>
-For a five-terminal level 56 device with positive RBODY or RBSH the qualification provider shall keep contact P separate from internal body B. Body charge shall enter B, contact P shall store no charge and the source shall close terminal charge conservation. A zero-resistance tie and a floating four-terminal body shall retain their existing topology. Reject negative or duplicate body resistances and unsupported resistive diagnostic expansion. In the SOI trapezoidal path cap the first post-corner proposal at startup resolution subject to the existing minimum step. Preserve tighter proposals, rollback and rejection limits. Verify accepted body charge balance and compare all voltages and currents on the same native time trace against separate stock and refined references.
+For a five-terminal level 56 device with positive RBODY or RBSH the qualification provider shall keep contact P separate from internal body B. Body charge shall enter B, contact P shall store no charge and the source shall close terminal charge conservation. A zero-resistance tie and a floating four-terminal body shall retain their existing topology. Reject negative or duplicate body resistances and unsupported resistive diagnostic expansion. In the SOI trapezoidal path cap the first post-corner proposal at startup resolution subject to the existing minimum step, except for the continuous resistive contact drives in ARCH-QUAL-051. Preserve tighter proposals, rollback and rejection limits. Verify accepted body charge balance and compare all voltages and currents on the same native time trace against separate stock and refined references.
 <<<
 COMMENT: >>>
 Inferred. Trace cpp/parser/spice_parser.cpp, scripts/SoiQualification.c and cpp/analysis/analyses.cpp to tests/soi_charge_tests.cpp, tests/SoiDdContact.ps1, tests/SoiQualification.ps1 and docs/analog-replay.md. The tests cover finite bias cases only.
@@ -792,6 +792,20 @@ A resistive DD body trial shall fail if the body-source or body-drain bias canno
 <<<
 COMMENT: >>>
 Inferred. Trace scripts/SoiQualification.c and cpp/solver/newton.cpp to tests/SoiDdContact.ps1, tests/cpp26_contracts_simd_tests.cpp and docs/analog-replay.md. A numerical resolution check cannot establish physical validity of all other bias points.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-049
+
+[REQUIREMENT]
+UID: ARCH-QUAL-051
+STATUS: Proposed
+TITLE: Separate resistive contact pulses from direct charge drive
+STATEMENT: >>>
+Use the normal SOI trapezoidal breakpoint restart for continuous finite-slope PULSE voltage drives confined to the charge-free external P terminals of resistive DD devices. Require grounded independent voltage sources and no elements other than those sources and OSDI devices. Inspect both source polarities and every connection of the driven nodes. Retain the smaller startup bound for mixed or ambiguous drives, overlapping pulses, shared charge-bearing terminals and external loads. Preserve the backward Euler restart, timestep ceilings, rejection and charge balance rules. Compare all mapped signals at identical requested steps. Report coarse-trace interpolation against finer references separately.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp to tests/soi_charge_tests.cpp, tests/SoiDdContact.ps1 and docs/analog-replay.md. Matching grids alone do not establish timestep-independent accuracy.
 <<<
 RELATIONS:
 - TYPE: Parent
