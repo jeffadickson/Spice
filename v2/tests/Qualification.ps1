@@ -25,6 +25,101 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false,[int]$Expect
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-058. Source functions must retain SI suffixes, parameter
+# substitution and time dependence, including discontinuity boundaries.
+$waveBody=@'
+.param high=2
+B1 a 0 v={spice_pulse(0,high,0,1u,1u,1u,4u)}
+B2 b 0 v={spice_sin(1,2,250k,0,0)}
+B3 c 0 v={spice_exp(0,1,0,1u,2u,1u)}
+B4 d 0 v={spice_sffm(0,1,250k,0.5,125k)}
+.tran 0.1u 4u
+.options timeint method=7
+'@
+$signals=@(Invoke-Deck 'time-functions' $waveBody)
+Assert-Condition ($signals.Count -ge 41) 'incomplete waveform grid'
+foreach($row in $signals){
+    $t=[double]$row.time_s*1e6
+    $pulse=2*[math]::Max(0.0,[math]::Min(1.0,[math]::Min($t,3-$t)))
+    $phi=[math]::PI*$t/2
+    $exp=1-[math]::Exp(-$t)
+    if($t -gt 2){$exp-=1-[math]::Exp(2-$t)}
+    Assert-Condition ([math]::Abs([double]$row.'v(a)'-$pulse) -lt 1e-9 -and
+        [math]::Abs([double]$row.'v(b)'-(1+2*[math]::Sin($phi))) -lt 1e-9 -and
+        [math]::Abs([double]$row.'v(c)'-$exp) -lt 1e-9 -and
+        [math]::Abs([double]$row.'v(d)'-[math]::Sin($phi+0.5*[math]::Sin($phi/2))) -lt 1e-9) 'source identity'
+}
+Invoke-Deck 'bad-wave-arity' $waveBody.Replace('0,high,0','high,0') $true
+Invoke-Deck 'bad-wave-freq' $waveBody.Replace('250k','-250k') $true
+Invoke-Deck 'bad-method' $waveBody.Replace('method=7','method=77') $true
+foreach($limit in '0','5','20000001','4x','100'){
+    $base7=Join-Path $Output "limit-$limit"
+    & $Engine run "$Output/time-functions.cir" --max-transient-steps $limit --csv "$base7.csv" *> "$base7.log"
+    $expected=if($limit -eq '5'){4}elseif($limit -eq '100'){0}else{2}
+    Assert-Condition ($LASTEXITCODE -eq $expected -and (Test-Path -LiteralPath "$base7.csv") -eq ($expected -eq 0)) 'step budget'
+}
+$short=@(Invoke-Deck 'exact-short' "V1 a 0 0`nR1 a b 0`nR2 b 0 1k`n.dc V1 0 5 1")
+Assert-Condition ($short.Count -eq 6 -and [double]$short[-1].'v(b)' -eq 5 -and
+    [math]::Abs([double]$short[-1].'i(R1)'-0.005) -lt 1e-14) 'short constraint'
+Invoke-Deck 'omitted-r' "V1 a 0 1`nR1 a b 1k`nR2 b 0`n.dc V1 1 1 1" $true
+foreach($mode in 'ngspice','xyce'){
+    & $Engine run "$Output/omitted-r.cir" --dialect $mode --csv "$Output/$mode.csv" *> "$Output/$mode.log"
+    $want=if($mode -eq 'ngspice'){1.0}else{0.5}
+    Assert-Condition ($LASTEXITCODE -eq 0 -and [double](Import-Csv "$Output/$mode.csv").'v(b)' -eq $want -and
+        (Select-String -LiteralPath "$Output/$mode.log" -Pattern 'warning: R2' -Quiet)) 'dialect warning'
+}
+# beta(T)=1m + (T/100)^2 m. Compare with an independently evaluated card.
+$jf="V1 d 0 0`nJ1 d 0 0 jm TEMP=50`n.dc V1 1 2 1`n"
+$cards=".model jm NJF(TEMPMODEL=QUADRATIC TNOM=0 BETA=1m)`n.model jm NJF(TEMPMODEL=QUADRATIC TNOM=100 BETA=2m)`n.model jm NJF(TEMPMODEL=QUADRATIC TNOM=200 BETA=5m)"
+$curve=@(Invoke-Deck 'quadratic' ($jf+$cards))
+$control=@(Invoke-Deck 'temperature-control' ($jf+'.model jm NJF(TNOM=50 BETA=1.25m)'))
+Assert-Condition ($curve.Count -eq 2 -and [math]::Abs([double]$curve[0].'i(V1)'-[double]$control[0].'i(V1)') -lt 1e-12) 'quadratic interpolation'
+Invoke-Deck 'duplicate-knot' ($jf+$cards.Replace('TNOM=200','TNOM=100')) $true
+Invoke-Deck 'missing-temperature' ($jf.Replace(' TEMP=50','')+$cards) $true
+
+# Exercise streaming comparison without large fixtures. Both endpoints
+# must exist and the interpolated midpoint must meet the normal tolerance.
+if (!('Spice.Qualification.TransientGrid' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot '../scripts/TransientGrid.cs')
+}
+$nativeGrid=Join-Path $Output 'linear.csv'
+$rawGrid=Join-Path $Output 'linear.raw'
+$linear="time_s,v(a),i(V1)`n0,0,0`n1,1,-0.001"
+$reference=@'
+Title: grid
+Date: test
+Command: test
+Plotname: Transient Analysis
+Flags: real
+No. Variables: 3
+No. Points: 3
+Variables:
+0 time time
+1 i(v1) current
+2 v(a) voltage
+Values:
+0 0
+0
+0
+1 0.5
+-0.0005
+0.5
+2 1
+-0.001
+1
+'@
+[IO.File]::WriteAllText($nativeGrid,$linear)
+[IO.File]::WriteAllText($rawGrid,$reference)
+Assert-Condition ([Spice.Qualification.TransientGrid]::Compare($nativeGrid,$rawGrid) -eq 'agree 0/6') 'stream map'
+[IO.File]::WriteAllText($rawGrid,$reference.Replace('-0.0005','-0.0006'))
+Assert-Condition ([Spice.Qualification.TransientGrid]::Compare($nativeGrid,$rawGrid) -eq 'mismatch 1/6') 'stream mismatch'
+foreach($invalid in $reference.Replace('2 v(a)','2 v(x)'),$reference.Replace('1 0.5','1 0'),$reference.TrimEnd().Substring(0,$reference.TrimEnd().Length-1),$reference.Replace('-0.001','NaN')){
+    [IO.File]::WriteAllText($rawGrid,$invalid)
+    $caught=$false
+    try{[void][Spice.Qualification.TransientGrid]::Compare($nativeGrid,$rawGrid)}catch{$caught=$true}
+    Assert-Condition $caught 'stream must reject malformed or missing data'
+}
+
 # ARCH-QUAL-057. Independent area and perimeter, including a separate NS
 # and the default shared exponent. The voltage clamp makes dI/dV observable.
 foreach($edgeCase in @(@('shared','',1.2),@('distinct','NS=0.8',0.8),@('unit','NS=1',1.0))){

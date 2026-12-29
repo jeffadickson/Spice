@@ -896,6 +896,21 @@ RELATIONS:
   VALUE: ARCH-QUAL-056
 
 [REQUIREMENT]
+UID: ARCH-QUAL-058
+STATUS: Proposed
+TITLE: Dialect-specific execution and long transient qualification
+STATEMENT: >>>
+Preserve an explicit zero-ohm branch as a measurable ideal short for a plain resistor. Reject a missing value by default. Explicit ngspice mode shall warn and omit a bare valueless resistor, and explicit Xyce mode shall warn and use 1 kOhm. Recognize one square for geometry-free ngspice sheet models with default dimensions and no narrowing. Map TIMEINT METHOD=7 to trapezoidal integration. Evaluate constant-argument spice_pulse, spice_sin, spice_exp and spice_sffm with the independent-source conventions. For three same-family JFET cards with distinct TNOM and explicit instance TEMP, interpolate quadratic coefficients bounded by the knot range. Reject malformed calls and ambiguous knots.
+The run CLI shall permit an explicit transient attempt budget of 1 to 20000000 without changing the default, sampling grid or comparison tolerances. For simple long transient comparisons, validate all reference signals, times and complete endpoints while retaining only adjacent CSV samples. Reject missing, nonfinite or incomplete data.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/parser/spice_parser.*, cpp/devices/expr_vm.*, cpp/cli/main.cpp and scripts/Compare-OriginalCorpus.ps1 with scripts/TransientGrid.cs to tests/Qualification.ps1 and docs/analog-replay.md. Execution does not imply print-expression compatibility or qualification of an alternative dialect.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-057
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

@@ -2303,3 +2303,72 @@ and external libraries. No full mutation sweep was run.
 | physical_audit.cpp | 27.40 | 25.33 |
 | spice_parser.cpp | 12.82 | 7.00 |
 | main.cpp | 15.92 | 13.80 |
+
+## ARCH-QUAL-058 — execution across the same 41 original inputs
+
+Base 04c969a. Reused the ARCH-QUAL-056 selection at RSpice
+29c28a022625fd7cc2c56ead1cce2d3066663074 and verified SHA-256 against
+the source checkout. The release CLI ran the original files with
+`run <deck> --dialect ngspice --max-transient-steps 11000000 --json <out> --csv <out>`.
+The run script retried four multi-analysis cases in JSON mode without
+these flags. No input or timestep edits. The normal non-checkpoint
+transient budget stays at one million accepted plus rejected steps.
+Only the two long transients needed the higher allowance. Explicit
+ngspice mode is required for recovery from the missing resistor.
+The other four newly executable decks also completed with default flags
+and identical CSV hashes. Do not infer unconditional default support.
+
+Run the ngspice 47+ ASCII oracle as in ARCH-QUAL-056 with a 1200 s
+timeout instead of 30 s. Compare-OriginalCorpus.ps1 -Run <native>
+-Reference <oracle> -Corpus <selection> streams large simple transient
+plots via TransientGrid.cs. The grid comparison retains the 1e-4
+relative plus 1 uV or 1 nA tests. Verify declared point counts,
+strictly increasing times, both endpoints and every oracle column.
+Native execution rose from 34 to 41, agreement from 11 to 14 with
+65,834,615 passing scalar checks across the 14 matches. Twelve disagree
+and 15 lack usable references. Agreement covers saved signals, not
+every dialect-specific print expression.
+
+| Deck | Evidence and boundaries |
+| --- | --- |
+| breakdown_model, forward_model | Each matched 30,000,024 checks at 10,000,008 ngspice points against 10,000,003 native samples. Neither requests UIC. Operating-point startup puts the capacitor near 0 V and 0.2 V respectively. This does not demonstrate the intended IC-driven trajectories. |
+| DefaultValueWarning | 9/9 in ngspice mode. Warn and omit the invalid bare resistor and use one square for default sheet geometry. Default mode rejects omission. Explicit Xyce mode uses 1 kOhm for a bare omitted value. No claim for all Xyce model defaults. |
+| resistor_lv3 | Five of 18 values differ. V2 imposes zero voltage with a branch unknown, giving 5 mA at 5 V through 1 kOhm. Stock clamps to 1 pOhm and reports 4.8828125 mA. |
+| sources | All 1,002 sample rows checked against 1, 2, 3 and 4 mV cancellation, maximum absolute error 2.20e-16 V. Only constant arguments and the tested arities are supported. Independent source breakpoints are shared on this deck. Standalone behavioral calls do not schedule extra corners. |
+| pjfet_temp | 64 DC points. Three TNOM knots with explicit TEMP, clamped quadratic interpolation, existing reduced level-2 channel model. No independent numerical oracle for this deck. |
+| rc_osc | TIMEINT METHOD=7 selects trapezoidal integration. Zero first step uses the existing TSTOP/100 fallback. Peak absolute error against the analytical RC sine response was 194.5 uV over 101 samples. No claim of Xyce variable-order controller equivalence. |
+
+The last three have no stock reference. See the Xyce 7.6 Reference
+Guide, model interpolation and Table 2-4, at
+https://xyce.sandia.gov/files/xyce/Xyce_Reference_Guide_7.6.pdf .
+RSpice guidance included rspice-core-netlist/src/netlist/ast.rs,
+rspice-core/src/circuit/storage/passive.rs and
+rspice-core-devices/src/device/behavioral.rs. Its debug ngspice case
+runner passed 9 of 41 by its own selected-signal criteria, including
+resistor_lv3. It rejected QUADRATIC and reported the two-million-point
+limit on both long decks. The runner uses live references, 1e-4 relative,
+1e-9 absolute, a 10000 ms case limit and 30 s process timeout.
+
+### Wall times under shared load
+
+Rotated the three tools for three rounds each on diffpair_spiceManLIN,
+rca3040, resistor, resistor_neg, vpulse and vsin. Median process elapsed
+over 18 invocations each was 342.92 ms V2, 350.56 ms ngspice and
+1207.51 ms for the RSpice debug harness including reference work.
+All 18 V2 outputs agreed. This does not rank standalone RSpice.
+Separate two-worker batch times for breakdown and forward respectively
+were 158.70 and 163.48 s V2 vs 125.25 and 144.34 s ngspice. These are
+single runs with different output formats and concurrent jobs.
+
+CTest Release passed 19/19 including the seeded fuzz and property checks
+from ARCH-QUAL-057. StrictDoc 0.30.4 parsed six documents. A targeted
+mutation freezing expression waveform time at zero was caught. Focused
+LLVM 23 line / branch coverage was 16.48 / 15.38 percent for main.cpp,
+23.46 / 24.24 for expr_vm.cpp and 15.37 / 8.27 for spice_parser.cpp.
+PowerShell and the Add-Type C# comparator were not coverage-instrumented.
+No exhaustive mutation run. See local Spice-V2-blockers-04c969a on E:
+for Run.ps1, Oracle.ps1, final/comparison.csv, rsp.csv, micro.csv,
+tests.log and report.log. CLI SHA-256
+41733918905DA61149F403A296F327E5C5C4D3CA0425A7B85374B07402B249B0.
+Oracle hash unchanged from ARCH-QUAL-057. RSpice harness SHA-256
+4F54523100FB57FFF20B4944A755812D4B5129D2E6E0EB1BDC43B0A50AC739F8.

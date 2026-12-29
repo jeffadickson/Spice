@@ -189,7 +189,16 @@ $report=foreach($row in Import-Csv -LiteralPath "$Run/runs.csv"){
             if((Get-FileHash -LiteralPath $file).Hash -ne $row.sha256){throw "source hash"}
             $source=[IO.File]::ReadAllText($file)
         }
-        Compare-Grid $csv $raw $source}catch{"unavailable $($_.Exception.Message)"}}
+        # Keep multi-million-point simple transient plots out of Import-Csv.
+        # Special signal translations continue to use the general comparator.
+        if ((Get-Item -LiteralPath $csv).Length -gt 8MB -and
+            (Get-Content -LiteralPath $csv -First 1).StartsWith("time_s,") -and
+            !((Get-Content -LiteralPath $raw -First 128) -match "v\(@")) {
+            if (!("Spice.Qualification.TransientGrid" -as [type])) {
+                Add-Type -Path (Join-Path $PSScriptRoot "TransientGrid.cs")
+            }
+            [Spice.Qualification.TransientGrid]::Compare($csv,$raw)
+        } else {Compare-Grid $csv $raw $source}}catch{"unavailable $($_.Exception.Message)"}}
     [pscustomobject]@{deck=$row.deck;result=$result}
 }
 if($report.Count -ne $refs.Count){throw 'Deck count mismatch'}

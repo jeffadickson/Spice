@@ -923,6 +923,8 @@ struct InstanceNames {
 };
 
 struct ElaboratorState {
+    std::vector<std::string> warnings;
+    std::unordered_map<std::string, std::vector<core::JfetSpec>> quadratic_jfets;
     std::vector<InstanceNames> instance_names;
     std::vector<std::string> control_lines;
     ModelInventory* audit{nullptr};
@@ -2777,12 +2779,18 @@ Diagnostic parse_model_directive(
         bool has_delta = false;
         bool has_theta = false;
         def.jfet_template.is_pjf = (type_low == "pjf");
+        bool quadratic = false, explicit_tnom = false;
         for (const auto& kv : kv_tokens) {
             const std::size_t eq = kv.find('=');
             if (eq == std::string::npos) {
                 return line_err(line_no, StatusCode::InvalidArgument, "expected key=value in .MODEL " + type_tok);
             }
             const std::string k = to_lower(kv.substr(0, eq));
+            if (k == "tempmodel" && to_lower(kv.substr(eq + 1u)) == "quadratic") {
+                quadratic = true;
+                continue;
+            }
+            if (k == "tnom") explicit_tnom = true;
             double v = 0.0;
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "vto" || k == "vt0") def.jfet_template.vto_volts = v;
@@ -2826,6 +2834,20 @@ Diagnostic parse_model_directive(
         }
         if ((has_delta || has_theta) && def.jfet_template.level != 2)
             return line_err(line_no, StatusCode::Unsupported, "DELTA and THETA require JFET level 2");
+        if (quadratic) {
+            auto& cards = state.quadratic_jfets[model_name];
+            const auto& next = def.jfet_template;
+            if (!explicit_tnom || next.tnom_c <= -273.15 || cards.size() >= 3 ||
+                (cards.empty() && state.models.contains(model_name)))
+                return line_err(line_no, StatusCode::InvalidArgument, "expected three JFET cards with TNOM");
+            for (const auto& prior : cards) {
+                if (prior.tnom_c == next.tnom_c || prior.level != next.level || prior.is_pjf != next.is_pjf)
+                    return line_err(line_no, StatusCode::InvalidArgument, "inconsistent quadratic JFET model");
+            }
+            cards.push_back(next);
+        } else if (state.quadratic_jfets.contains(model_name)) {
+            return line_err(line_no, StatusCode::InvalidArgument, "mixed JFET temperature models");
+        }
         state.models[model_name] = std::move(def);
         return Diagnostic::success();
     }
@@ -3769,6 +3791,19 @@ Diagnostic elaborate_element_line(
 
     switch (prefix) {
         case 'R': {
+            // A missing value is not an electrical short. Only recover under
+            // an explicit dialect, keeping the normal parser fail-closed.
+            if (tokens.size() == 3 && state.parse_opts.dialect == Dialect::Ngspice) {
+                state.warnings.push_back(elem_id + ": omitted value, ignoring invalid resistor (ngspice)");
+                return Diagnostic::success();
+            }
+            if (tokens.size() == 3 && state.parse_opts.dialect == Dialect::Xyce) {
+                state.warnings.push_back(elem_id + ": omitted value, using 1000 ohms (Xyce)");
+                const auto p = state.resolve_node(tokens[1], scope_prefix, port_map);
+                const auto n = state.resolve_node(tokens[2], scope_prefix, port_map);
+                state.circuit.elements.push_back(core::ResistorSpec{elem_id, p, n, 1000.0});
+                return Diagnostic::success();
+            }
             if (auto d = req_tokens(4u, "Resistor"); !d.ok()) return d;
             const NodeId np = state.resolve_node(tokens[1], scope_prefix, port_map);
             const NodeId nn = state.resolve_node(tokens[2], scope_prefix, port_map);
@@ -3954,6 +3989,7 @@ Diagnostic elaborate_element_line(
             auto tce = mp.tce;
             double ac_ohms_raw = 0.0;
             double geom_l = 0.0, geom_w = mp.defw;
+            bool geom_l_set = false;
             bool geom_w_set = false;
             bool noiseless = false;
             for (std::size_t i = opt_idx; i < tokens.size(); ++i) {
@@ -3992,7 +4028,7 @@ Diagnostic elaborate_element_line(
                 else if (k == "temp" || k == "dtemp") temp_c = (k == "dtemp") ? (state.options.temperature_c + v) : v;
                 else if (k == "m" || k == "mult" || k == "mfactor") mult *= v;
                 else if (k == "scale") scale = v;
-                else if (k == "l") geom_l = v * state.options.scale;
+                else if (k == "l") { geom_l = v * state.options.scale; geom_l_set = true; }
                 else if (k == "w") { geom_w = v * state.options.scale; geom_w_set = true; }
                 else if (k == "r") { ohms = v; has_ohms = true; }
                 else if (k == "noisy" || k == "noise") { noiseless = (v == 0.0); }
@@ -4011,6 +4047,10 @@ Diagnostic elaborate_element_line(
             if (!has_ohms) {
                 if (has_model && mp.rsh > 0.0 && geom_l > 0.0 && (geom_w - mp.narrow) > 0.0) {
                     ohms = mp.rsh * geom_l / (geom_w - mp.narrow);
+                } else if (has_model && mp.rsh > 0.0 && !geom_l_set && !geom_w_set &&
+                           !mp.default_value && mp.narrow == 0.0 && mp.defw == 10e-6 &&
+                           state.parse_opts.dialect == Dialect::Ngspice) {
+                    ohms = mp.rsh; // Equal default dimensions give one square.
                 } else if (has_model && mp.default_value.has_value()) {
                     ohms = *mp.default_value;
                 } else {
@@ -4024,6 +4064,12 @@ Diagnostic elaborate_element_line(
             const double tfactor = tce ? std::pow(1.01, *tce * dt) : 1.0 + tc1 * dt + tc2 * dt * dt;
             if (tfactor <= 0.0) {
                 return line_err(line.line_no, StatusCode::InvalidArgument, "resistor temperature scaling produced non-positive resistance");
+            }
+            // Exact short as an MNA constraint. Preserve a measurable branch
+            // current instead of introducing an ill-conditioned huge conductance.
+            if (ohms == 0.0 && !has_model && tokens.size() == 4 && np.value != nn.value) {
+                state.circuit.elements.push_back(core::VoltageSourceSpec{elem_id, np, nn, 0.0, {}, std::nullopt});
+                return Diagnostic::success();
             }
             const double eff_ohms = (ohms * scale * tfactor) / mult;
             const double eff_ac_ohms = (ac_ohms_raw > 0.0) ? ((ac_ohms_raw * scale * tfactor) / mult) : 0.0;
@@ -5423,6 +5469,33 @@ Diagnostic elaborate_element_line(
                     else if (k == "temp") spec.instance_temp_c = v;
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported JFET instance parameter '" + k + "'");
                 }
+            }
+            if (const auto it = state.quadratic_jfets.find(mname); it != state.quadratic_jfets.end()) {
+                const auto& cards = it->second;
+                if (cards.size() != 3 || !spec.instance_temp_c || *spec.instance_temp_c <= -273.15)
+                    return line_err(line.line_no, StatusCode::InvalidArgument, "quadratic JFET requires three cards and instance TEMP");
+                // Lagrange interpolation in degrees C, bounded by the measured
+                // range of each coefficient. Anchor at TEMP to avoid a second
+                // application of ordinary temperature scaling in the device.
+                using J = core::JfetSpec;
+                const double temp = *spec.instance_temp_c;
+                for (auto field : {&J::vto_volts, &J::beta_a_per_v2, &J::lambda_per_v, &J::rd_ohms,
+                                   &J::rs_ohms, &J::is_amps, &J::n_emission, &J::cgs_farads, &J::cgd_farads,
+                                   &J::pb_volts, &J::fc, &J::kf, &J::af, &J::delta_per_watt}) {
+                    double value = 0.0;
+                    for (const auto& knot : cards) {
+                        double term = knot.*field;
+                        for (const auto& other : cards) {
+                            if (&other != &knot) term *= (temp - other.tnom_c) / (knot.tnom_c - other.tnom_c);
+                        }
+                        value += term;
+                    }
+                    if (!std::isfinite(value))
+                        return line_err(line.line_no, StatusCode::InvalidArgument, "JFET interpolation overflow");
+                    const auto bounds = std::minmax({cards[0].*field, cards[1].*field, cards[2].*field});
+                    spec.*field = std::clamp(value, bounds.first, bounds.second);
+                }
+                spec.tnom_c = temp;
             }
             state.circuit.elements.push_back(std::move(spec));
             return Diagnostic::success();
@@ -7586,7 +7659,8 @@ Diagnostic elaborate_lines(
                 const std::string k = to_lower(tokens[i].substr(0, eq));
                 const std::string v = to_lower(tokens[i].substr(eq + 1u));
                 if (k == "method") {
-                    if (v == "trap" || v == "trapezoidal") state.options.method = "trap";
+                    if (v == "trap" || v == "trapezoidal" ||
+                        (v == "7" && to_lower(tokens[1]) == "timeint")) state.options.method = "trap";
                     else if (v == "be" || v == "euler") state.options.method = "be";
                     else if (v == "gear" || v == "bdf2") state.options.method = "bdf2";
                     else return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported .OPTIONS method=" + v);
@@ -8392,6 +8466,7 @@ Diagnostic elaborate_with_inventory(const std::string& netlist_text, ParsedDeck&
     ParsedDeck result{};
     result.title = !title.empty() ? title : base_state.circuit.name;
     result.circuit = std::move(base_state.circuit);
+    result.warnings = std::move(base_state.warnings);
     result.control_lines = std::move(base_state.control_lines);
     if (!result.control_lines.empty()) {
         // Only expose values from the elaborated circuit, never raw card text.

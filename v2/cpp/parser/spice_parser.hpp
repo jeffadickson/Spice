@@ -306,6 +306,8 @@ using ScalarFunctions = std::unordered_map<std::string, ScalarFunction>;
     double& value, std::string& error);
 
 struct ParsedDeck {
+    // Dialect recoveries are explicit so hosts can report omitted elements.
+    std::vector<std::string> warnings;
     // Opt-in CLI postprocessing only. Other frontends reject unconsumed instructions.
     std::vector<std::string> control_lines;
     // Read-only, elaborated SI values for CLI control probes.

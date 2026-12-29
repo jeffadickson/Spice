@@ -142,7 +142,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -313,6 +313,7 @@ int main(int argc, char** argv) {
     std::string resume_in_path;
     bool enable_audits = true;
     bool adaptive = false;
+    std::size_t max_steps = spice::analysis::TransientOptions{}.max_steps;
     unsigned subdivisions = 1;
     bool soi_contact_lte = false;
     bool soi_retry_growth = false;
@@ -335,6 +336,15 @@ int main(int argc, char** argv) {
         }
         if (arg == "--no-audit") {
             enable_audits = false;
+        } else if (cmd == "run" && arg == "--max-transient-steps" && i + 1 < argc) {
+            // Resource policy only. Never enlarge h or discard accepted samples.
+            const std::string_view field(argv[++i]);
+            const auto* end = field.data() + field.size();
+            const auto parsed = std::from_chars(field.data(), end, max_steps);
+            if (parsed.ec != std::errc{} || parsed.ptr != end || max_steps == 0 || max_steps > 20000000) {
+                std::cerr << "error: transient step budget must be 1..20000000\n";
+                return kExitUsage;
+            }
         } else if (arg == "--adaptive") {
             adaptive = true;
         } else if (arg == "--csv-subdivide" && i + 1 < argc) {
@@ -435,6 +445,7 @@ int main(int argc, char** argv) {
         return kExitParseOrValidate;
     }
 
+    for (const auto& warning : deck.warnings) std::cerr << "warning: " << warning << "\n";
     if (!spef_in_path.empty()) {
         std::string spef_text;
         if (!read_file(spef_in_path, spef_text)) {
@@ -806,6 +817,7 @@ int main(int argc, char** argv) {
                 }
             } else {
                 spice::analysis::TransientOptions opts{};
+                opts.max_steps = max_steps;
                 opts.step_s = tr->step_s;
                 opts.stop_s = tr->stop_s;
                 opts.max_step_s = tr->max_step_s;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/types.hpp"
+#include "core/circuit.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -42,6 +42,7 @@ public:
     enum class Op : std::uint8_t {
         PushConst,
         PushTime,
+        PushWaveform, // operand indexes immutable time-only source functions
         PushTemp,
         PushUnknown, /* operand = index into referenced_unknowns_ */
         Neg,
@@ -125,6 +126,7 @@ private:
     std::vector<Instruction> code_;
     std::vector<core::UnknownId> referenced_unknowns_;
     std::vector<std::vector<std::pair<double, double>>> tables_;
+    std::vector<core::Waveform> waveforms_;
 };
 
 }  // namespace spice::devices

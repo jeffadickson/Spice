@@ -89,13 +89,14 @@ public:
         const CompiledExpr::ResolveBranchFn& resolve_branch,
         std::vector<CompiledExpr::Instruction>& code,
         std::vector<UnknownId>& refs,
-        std::vector<std::vector<std::pair<double, double>>>& tables)
+        std::vector<std::vector<std::pair<double, double>>>& tables,
+        std::vector<core::Waveform>& waveforms)
         : src_(src),
           resolve_node_(resolve_node),
           resolve_branch_(resolve_branch),
           code_(code),
           refs_(refs),
-          tables_(tables) {}
+          tables_(tables), waveforms_(waveforms) {}
 
     Diagnostic parse() {
         skip_ws();
@@ -524,6 +525,38 @@ private:
             return emit({CompiledExpr::Op::PushUnknown, slot, 0.0});
         }
 
+        // Constant source arguments (including parenthesized .PARAM values)
+        // have no unknown derivatives. Reuse independent source validation and
+        // evaluation rather than duplicating waveform math in the AD stack.
+        if (lower == "spice_pulse" || lower == "spice_sin" ||
+            lower == "spice_exp" || lower == "spice_sffm") {
+            double a[7]{};
+            const unsigned count = lower == "spice_pulse" ? 7 : lower == "spice_exp" ? 6 : 5;
+            for (unsigned i = 0; i < count; ++i) {
+                skip_ws();
+                const bool wrapped = peek() == '(';
+                if (wrapped) ++pos_;
+                if (auto d = parse_const_number(a[i]); !d.ok()) return d;
+                skip_ws();
+                if (wrapped) {
+                    if (peek() != ')') return Diagnostic::error(StatusCode::InvalidArgument, "expected scalar waveform argument");
+                    ++pos_;
+                    skip_ws();
+                }
+                if (peek() != (i + 1 == count ? ')' : ','))
+                    return Diagnostic::error(StatusCode::InvalidArgument, "invalid waveform argument count");
+                ++pos_;
+            }
+            core::Waveform wave;
+            if (lower == "spice_pulse") wave = core::PulseWaveform{a[0],a[1],a[2],a[3],a[4],a[5],a[6],std::nullopt};
+            else if (lower == "spice_sin") wave = core::SineWaveform{a[0],a[1],a[2],a[3],a[4],0.0,std::nullopt};
+            else if (lower == "spice_exp") wave = core::ExpWaveform{a[0],a[1],a[2],a[3],a[4],a[5]};
+            else wave = core::SffmWaveform{a[0],a[1],a[2],a[3],a[4]};
+            if (auto d = core::validate_waveform(wave, raw); !d.ok()) return d;
+            const auto index = static_cast<std::uint32_t>(waveforms_.size());
+            waveforms_.push_back(std::move(wave));
+            return emit({CompiledExpr::Op::PushWaveform, index, 0.0});
+        }
         if (lower == "table") {
             return parse_table_call(depth);
         }
@@ -622,6 +655,7 @@ private:
     std::vector<CompiledExpr::Instruction>& code_;
     std::vector<UnknownId>& refs_;
     std::vector<std::vector<std::pair<double, double>>>& tables_;
+    std::vector<core::Waveform>& waveforms_;
 };
 
 }  // namespace
@@ -633,7 +667,7 @@ Diagnostic CompiledExpr::compile(
     CompiledExpr& out_expr) {
     CompiledExpr expr;
     ExprParser parser(
-        source, resolve_node, resolve_branch, expr.code_, expr.referenced_unknowns_, expr.tables_);
+        source, resolve_node, resolve_branch, expr.code_, expr.referenced_unknowns_, expr.tables_, expr.waveforms_);
     if (auto d = parser.parse(); !d.ok()) return d;
     out_expr = std::move(expr);
     return Diagnostic::success();
@@ -661,6 +695,9 @@ Diagnostic CompiledExpr::evaluate(
         switch (ins.op) {
             case Op::PushConst:
                 stack.push_back(make_const(ins.imm));
+                break;
+            case Op::PushWaveform:
+                stack.push_back(make_const(core::evaluate_waveform(waveforms_[ins.operand], time_s)));
                 break;
             case Op::PushTime:
                 stack.push_back(make_const(time_s));
