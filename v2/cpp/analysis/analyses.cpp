@@ -49,6 +49,26 @@ bool only_dd_contact_pulses(const devices::CompiledPlan& plan) {
            std::find(drives.begin(), drives.end(), Drive::Pulse) == drives.end();
 }
 
+// A purely resistive sine drive has no dynamic state to trigger LTE
+// refinement. Use the SPICE startup ramp and implicit TSTOP/50 ceiling
+// on coarse grids only. Keep explicit TMAX and other waveform policies.
+bool coarse_resistive_sine(const devices::CompiledPlan& plan, const TransientOptions& opts) {
+    if (opts.adaptive || opts.max_step_s != 0.0 || opts.step_s <= opts.stop_s / 50.0)
+        return false;
+    bool driven = false;
+    for (const auto& element : plan.circuit.elements) {
+        if (std::holds_alternative<core::ResistorSpec>(element)) continue;
+        const auto* voltage = std::get_if<core::VoltageSourceSpec>(&element);
+        const auto* current = std::get_if<core::CurrentSourceSpec>(&element);
+        if (!voltage && !current) return false;
+        const auto& waveform = voltage ? voltage->transient_waveform : current->transient_waveform;
+        if (!waveform) continue;
+        if (!std::holds_alternative<core::SineWaveform>(*waveform)) return false;
+        driven = true;
+    }
+    return driven;
+}
+
 struct OverrideGuard {
     devices::CompiledPlan& plan;
     std::string source_id;
@@ -563,7 +583,8 @@ Diagnostic run_transient(
     plan.reset_transient_history();
     // TMAX limits integration, never the nominal PULSE defaults. Only
     // adaptive runs may grow beyond the requested nominal interval.
-    const double max_step = opts.max_step_s == 0.0 ? opts.step_s :
+    const bool sine_grid = coarse_resistive_sine(plan, opts);
+    const double max_step = sine_grid ? opts.stop_s / 50.0 : opts.max_step_s == 0.0 ? opts.step_s :
         (opts.adaptive ? opts.max_step_s : std::min(opts.step_s, opts.max_step_s));
     const double min_step = std::min(opts.min_step_s, max_step);
     // A one-second scale floor can swallow a complete sub-picosecond analysis.
@@ -687,7 +708,7 @@ Diagnostic run_transient(
     std::vector<double> voltage_peak(soi_trap ? plan.node_unknown_count : 0);
     for (std::size_t i = 0; i < voltage_peak.size(); ++i)
         voltage_peak[i] = std::abs(x_prev[i]);
-    const bool restart_grid = charge_control || soi_trap;
+    const bool restart_grid = charge_control || soi_trap || sine_grid;
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     const double startup_step = h_desired;
     std::size_t bp_idx = 0;

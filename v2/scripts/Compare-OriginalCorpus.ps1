@@ -121,7 +121,7 @@ function Compare-Grid($native,$raw,$source){
             $pair=$lines[$offset].Trim() -split '\s+'
             if([int]$pair[0] -ne $i){throw 'point index'}
             $x=Read-Number $pair[1].Split(',')[0]
-            if([math]::Abs($times[$i]-$x) -gt 1e-12*[math]::Max(1,[math]::Abs($x))){throw 'grid axis'}
+            if([math]::Abs($times[$i]-$x) -gt 1e-12*[math]::Max(1.0,[math]::Abs($x))){throw 'grid axis'}
             foreach($col in $map.Keys){
                 $name=$map[$col]
                 $components=$lines[$offset+$col].Trim().Split(',')

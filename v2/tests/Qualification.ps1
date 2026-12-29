@@ -25,6 +25,27 @@ function Invoke-Deck([string]$Id,[string]$Body,[bool]$Reject=$false,[int]$Expect
     Assert-Condition ($LASTEXITCODE -eq 0) "$Id failed: $(Get-Content -LiteralPath "$base.err")"
     Import-Csv -LiteralPath "$base.csv"
 }
+# ARCH-QUAL-056. A negative delay advances both phase and damping.
+# Check a voltage source and the dual current drive independently of ngspice.
+foreach($kind in 'V','I'){
+    $source=if($kind -eq 'V'){'V1 out 0'}else{'I1 0 out'}
+    $trace=@(Invoke-Deck "advanced-$kind" "$source SIN(0 2 100k -2.5u 1e4)`nR1 out 0 1`n.tran 1u 10u")
+    Assert-Condition ($trace.Count -eq 59 -and [double]$trace[0].time_s -eq 0 -and
+        [math]::Abs([double]$trace[-1].time_s-1e-5) -lt 1e-16) 'coarse sine grid'
+    $prior=-1.0
+    foreach($row in $trace){
+        $t=[double]$row.time_s
+        $want=2*[math]::Cos(2*[math]::PI*1e5*$t)*[math]::Exp(-1e4*($t+2.5e-6))
+        Assert-Condition ($t -gt $prior -and $null -ne $row.'v(out)' -and
+            [math]::Abs([double]$row.'v(out)'-$want) -lt 1e-11) 'signed delay, damping or time order'
+        $prior=$t
+    }
+}
+$explicit=@(Invoke-Deck 'sine-explicit' "V1 out 0 SIN(0 1 100k -1u)`nR1 out 0 1`n.tran 1u 10u 0 0.5u")
+Assert-Condition ($explicit.Count -eq 21) 'explicit TMAX overridden'
+Invoke-Deck 'bad-sine-frequency' "V1 out 0 SIN(0 1 -1k -1u)`nR1 out 0 1`n.tran 1u 10u" $true
+Invoke-Deck 'bad-pulse-delay' "V1 out 0 PULSE(0 1 -1u 1u 1u 1u 10u)`nR1 out 0 1`n.tran 1u 10u" $true
+
 # ARCH-QUAL-052. CSV projection must not add solver steps, change accepted
 # history or smooth through the corners of the prescribed voltage ramp.
 $ramp=Join-Path $Output 'projection'

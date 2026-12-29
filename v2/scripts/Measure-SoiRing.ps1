@@ -69,6 +69,12 @@ $right=1
 $sum=0.0
 $lateSum=0.0
 $lateCount=0
+# Track the unshifted reference-grid error before the phase window.
+# Missing threshold crossings and a zero peak have no event time.
+$earlySum=0.0
+$earlyPeak=0.0
+$earlyTime=$null
+$earlyFirst=$null
 for($i=0;$i -lt $count;$i++){
     $t=$reference.Time[$i]
     while($right -lt $native.Time.Count-1 -and $native.Time[$right] -lt $t){$right++}
@@ -77,6 +83,12 @@ for($i=0;$i -lt $count;$i++){
     $errorV=$native.Volts[$left]+$weight*($native.Volts[$right]-$native.Volts[$left])-$reference.Volts[$i]
     $sum+=$errorV*$errorV
     if($t -ge 3e-9){$lateSum+=$errorV*$errorV;$lateCount++}
+    else{
+        $earlySum+=$errorV*$errorV
+        $absolute=[math]::Abs($errorV)
+        if($absolute -gt $earlyPeak){$earlyPeak=$absolute;$earlyTime=1e9*$t}
+        if($null -eq $earlyFirst -and $absolute -gt 0.01){$earlyFirst=1e9*$t}
+    }
 }
 if(![double]::IsFinite($sum)){throw 'RMS overflow'}
 # Match by ordinal after startup. Pairing nearest edges can hide a
@@ -84,6 +96,10 @@ if(![double]::IsFinite($sum)){throw 'RMS overflow'}
 $paired=[math]::Min($native.Edges.Count,$reference.Edges.Count)
 $falls=[math]::Min($native.Falls.Count,$reference.Falls.Count)
 $metrics=[pscustomobject]@{
+    StartupFirst10mVNs=$earlyFirst
+    StartupPeakVolts=$earlyPeak
+    StartupPeakNs=$earlyTime
+    StartupRmsVolts=[math]::Sqrt($earlySum/($count-$lateCount))
     NativeFalls=$native.Falls.Count
     ReferenceFalls=$reference.Falls.Count
     PairedFalls=$falls

@@ -868,6 +868,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-054
 
 [REQUIREMENT]
+UID: ARCH-QUAL-056
+STATUS: Proposed
+TITLE: Pretrigger sine sources and startup measurement
+STATEMENT: >>>
+Finite negative SIN delay shall advance phase and damping at transient initialization and subsequent samples. Preserve rejection of negative frequency and negative PULSE delay. For a nonadaptive purely resistive network driven only by independent sine and constant sources, when nominal step exceeds TSTOP/50 and TMAX is omitted, apply the startup ramp with a TSTOP/50 ceiling. Keep explicit TMAX authoritative. Compare high frequency axes in double precision. Report initial oscillator error before 3 ns separately from the subsequent phase window, leaving absent threshold events unspecified.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/core/circuit.cpp and cpp/analysis/analyses.cpp to tests/Qualification.ps1. Trace scripts/Compare-OriginalCorpus.ps1 and scripts/Measure-SoiRing.ps1 to tests/SoiBodyMapping.ps1, tests/SoiRingPhase.ps1 and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-055
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

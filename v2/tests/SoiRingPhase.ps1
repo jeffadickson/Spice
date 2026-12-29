@@ -27,6 +27,17 @@ if($m.NativeFalls -ne 3 -or $m.ReferenceFalls -ne 2 -or $m.PairedFalls -ne 2 -or
    [math]::Abs($m.PostStartupRmsVolts-$m.OutputRmsVolts*[math]::Sqrt(6/5)) -gt 1e-12){
     throw 'Incorrect falling-edge timing, cycle drift or post-startup RMS'
 }
+if($null -ne $m.StartupFirst10mVNs -or $null -ne $m.StartupPeakNs -or $m.StartupRmsVolts -ne 0){
+    throw 'Fabricated startup event'
+}
+# Inject a known signed discrepancy at t=0, then restore the original fixture.
+$rows[1]='0,-0.125'
+$rows|Set-Content -LiteralPath $csv
+$early=& $measure -Csv $csv -Raw $raw
+if($early.StartupPeakVolts -ne 0.125 -or $early.StartupRmsVolts -ne 0.125 -or
+    $early.StartupPeakNs -ne 0 -or $early.StartupFirst10mVNs -ne 0 -or
+    $early.PostStartupRmsVolts -eq 0){throw 'Startup measurement failed'}
+$rows[1]='0,0'
 foreach($last in '49e-9,0','21e-9,0','50e-9,NaN'){
     $rows[-1]=$last
     $rows|Set-Content -LiteralPath $csv

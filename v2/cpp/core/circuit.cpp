@@ -66,7 +66,7 @@ Diagnostic validate_waveform(const Waveform& wf, const std::string& subject) {
             [&](const SineWaveform& w) -> Diagnostic {
                 if (!std::isfinite(w.offset) || !std::isfinite(w.amplitude) || !std::isfinite(w.freq_hz) ||
                     !std::isfinite(w.delay_s) || !std::isfinite(w.damping_per_s) ||
-                    !std::isfinite(w.phase_deg) || w.freq_hz < 0.0 || w.delay_s < 0.0) {
+                    !std::isfinite(w.phase_deg) || w.freq_hz < 0.0) {
                     return Diagnostic::error(
                         StatusCode::InvalidArgument, "invalid SIN waveform parameters", subject);
                 }
@@ -187,6 +187,8 @@ double evaluate_waveform(const Waveform& wf, double time_s) noexcept {
                 if (time_s < w.delay_s) {
                     return w.offset + w.amplitude * std::sin(phase_rad);
                 }
+                // SIN may start before t=0. Include the elapsed time in both
+                // phase and damping, including the transient operating point.
                 double dt = time_s - w.delay_s;
                 if (w.ncycles.has_value() && w.freq_hz > 0.0) {
                     const double max_dt = static_cast<double>(*w.ncycles) / w.freq_hz;

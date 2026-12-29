@@ -42,3 +42,25 @@ foreach($case in @(
     if($row.result -ne $case.status){throw "Unexpected comparison $($row.result)"}
 }
 'Four hierarchical body mapping checks passed'
+# ARCH-QUAL-056. Frequencies beyond Int32 must still compare in hertz.
+@"
+Title: AC axis
+Date: fixture
+Command: fixture
+Plotname: AC Analysis
+Flags: complex
+No. Variables: 2
+No. Points: 1
+Variables:
+0 frequency frequency
+1 v(out) voltage
+Values:
+0 3000000000,0
+0.25,-0.5
+"@ | Set-Content -LiteralPath "$dir/body.cir.raw"
+foreach($hz in 3.0e9,3.1e9){
+    "freq_hz,v(out)_re,v(out)_im`n$hz,0.25,-0.5"|Set-Content -LiteralPath "$dir/body.cir.csv"
+    $row=& "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $dir -Reference $dir
+    $expected=if($hz -eq 3.0e9){'agree 0/2 missing='}else{'unavailable grid axis'}
+    if($row.result -ne $expected){throw "Incorrect high frequency comparison $($row.result)"}
+}

@@ -2142,3 +2142,65 @@ contact. After the ring tests they were 9.633 / 8.778 ms default and
 refinement. Both controls remain opt-in. Local evidence lives under
 Spice-V2-kink-0e484ef on the artifact drive. Release CLI SHA-256
 EF11400BDA9E995D7F50731AC5CED7F7D4A769C6C20CDF54FF678742BB1B1F31.
+
+## ARCH-QUAL-056 — sine startup and unshifted ring diagnostics
+
+Base 9e44883, RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074.
+Select top-level *.cir in tests/xyce/Netlists under ACtests, BJT_ANALYTIC,
+CAPACITOR, DIODE, DIODE_ANALYTIC, INDUCTOR, IPULSE, NJFET_DC, PJFET_DC,
+RESISTOR, SOURCES, VPULSE, VCVS, VSIN and ISIN. Exclude exact stems
+ErrorMessageTest, diffpair_spiceManOld, lowpass_old, RC_simple, reg0,
+njfet-2109, pjfet-2108 and vcvs. This is a separate 41-input sample.
+Run byte-identical decks with Run-OriginalCorpus.ps1, release CLI and
+ngspice 47+ (-n -b -r with SPICE_ASCIIRAWFILE=1). Compare-OriginalCorpus.ps1
+uses 1e-4 relative plus 1 uV or 1 nA. For ramp_test1 and both VSIN bug
+cases a local streaming cross-check read the time, voltage and branch
+current columns in order, interpolating at every RAW point with those
+same bounds. Unchanged results were checked by CSV SHA-256.
+
+VSIN/vsin.cir formerly failed validation. Permitting signed delay alone
+left 114/118 mismatches. Applying the implicit ceiling and startup ramp
+to coarse resistive sine drives gave 0/118 mismatches including t=0.
+Qualification.ps1 checks voltage and current sources against the damped
+cosine identity, explicit TMAX and invalid inputs. A targeted mutation
+clamping negative delay to zero failed the waveform assertion.
+The AC axis fix exposes 28/4242 mismatches in ACtests/rca3040.cir
+previously obscured by integer conversion. Six sidewall diode cases
+disagree. IPULSE and ISIN need a dialect check on the 1A suffix.
+
+Measure-SoiRing.ps1 on retained 6 ns ring51 traces from 9e44883 with
+retry growth, BTF/AMD and SOI stamp reuse. Unshifted v(out) RMS in V
+before / from 3 ns, sampled at each oracle time:
+
+| Ring | Stock | TMAX 3 ps | First error above 10 mV, refined |
+| --- | --- | --- | --- |
+| DD | 0.47131 / 0.35577 | 0.43172 / 0.01230 | 0.7915 ns |
+| FD | 0.45111 / 0.29222 | 0.05976 / 0.01338 | 0.9325 ns |
+
+Through 1.4 ns the refined comparison at stage 25 peaked below 7.4 mV
+for both rings. Stage 50 reached 2.116 V DD and 0.765 V FD of error.
+Investigate propagation between these taps during supply startup.
+No phase alignment, new ring solve or floating-body closure is claimed.
+
+V2 completed 33 before and 34 after, with 7 then 8 agreeing. The eight
+agreeing decks cover 4,228,100 signal checks. Fourteen disagreed, twelve
+completed without a usable oracle and seven did not complete (five
+rejections and two step limits). Two VSIN million-point cases timed out
+at 240 s under contention, then completed serially with 480 s limits.
+Their V2 elapsed times were 140.51 and 109.60 s versus 13.07 and 14.47 s
+for ngspice. Across the five common passes, median process times were
+1707 ms V2, 414 ms ngspice and 2047 ms RSpice. These are single runs
+under varying contention. The debug RSpice case runner includes live
+reference work and uses its own selected signals and 10 s limit. Its ten
+passes include three AC and two resistor cases V2 did not match.
+These timings cannot establish a speedup or isolate solver cost.
+
+Local evidence under Spice-V2-startup-9e44883 on the artifact drive
+includes summary.csv, Grid3.cs, startup.csv and tests.log. Incremental
+MSVC release CLI SHA-256
+61A2564125F0CD20A9F30AFF94A5ABC355D209226ADC2AF605E7EB5159FCD741.
+Independent Ninja Release rebuild (ctest -j2 --timeout 600) passed 19/19
+and reproduced VSIN/vsin.cir agreement. StrictDoc 0.30.4 parsed six
+documents. LLVM 23 focused sine coverage (line / branch) was 34.47% /
+24.36% in analyses.cpp and 54.63% / 5.15% in circuit.cpp. No PowerShell
+coverage measurement or full mutation campaign.
