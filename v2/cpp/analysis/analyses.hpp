@@ -120,7 +120,7 @@ struct TransientOptions {
     bool bypass_soi_devices{false};
     bool predict_soi_devices{false}; // Experimental tangent prediction with exact final evaluation.
     bool soi_contact_lte{false}; // Bound interpolation error in directly driven DD contact currents.
-    bool soi_retry_growth{false}; // Limit only the proposal following a recovered LTE rejection.
+    bool soi_retry_growth{false}; // Limit two proposals after LTE recovery, stopping at a source corner.
     bool soi_pi{false}; // Dampen SOI timestep proposals using accepted error history.
 };
 

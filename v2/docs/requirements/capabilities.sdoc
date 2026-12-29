@@ -844,7 +844,7 @@ UID: ARCH-QUAL-053
 STATUS: Proposed
 TITLE: Bound SOI proposal growth after truncation retries
 STATEMENT: >>>
-An optional SOI trapezoidal controller shall cap the next proposal at 1.5 times the accepted interval following a truncation rejection. Retain tighter proposals, source corner resets, rollback, minimum step and all error tests. Clear retry history after acceptance. Reject simultaneous PI, fixed growth, adaptive or checkpoint use. Report unshifted ordinal phase, waveform error and measured runtime separately against stock and refined references.
+An optional SOI trapezoidal controller shall cap each of the next two proposals at 1.5 times its accepted interval following a truncation rejection. Retain tighter proposals, source corner resets, rollback, minimum step and all error tests. Renew on rejection and clear at a source corner or after two acceptances. Reject simultaneous PI, fixed growth, adaptive or checkpoint use. Report unshifted ordinal phase, waveform error and measured runtime separately against stock and refined references.
 <<<
 COMMENT: >>>
 Inferred. Trace cpp/analysis/analyses.hpp, cpp/analysis/analyses.cpp and cpp/cli/main.cpp to tests/soi_charge_tests.cpp, scripts/Measure-SoiRing.ps1 and docs/analog-replay.md.
@@ -852,6 +852,20 @@ Inferred. Trace cpp/analysis/analyses.hpp, cpp/analysis/analyses.cpp and cpp/cli
 RELATIONS:
 - TYPE: Parent
   VALUE: ARCH-QUAL-048
+
+[REQUIREMENT]
+UID: ARCH-QUAL-055
+STATUS: Proposed
+TITLE: Locate sharp DD contact current bends and distinguish oscillator drift
+STATEMENT: >>>
+For contact LTE, project the accepted and trial contact Jacobian rows along the trial voltage chord. For a reversal or more than twofold change in slope, use a bounded interior tangent intersection to refine unresolved current bends above the absolute current tolerance. Never publish rejected derivatives or alter the constitutive law. For floating SOI diagnostics report unshifted rising and falling edges, equal-ordinal drift per cycle when available, and RMS from 3 ns alongside full RMS. Do not infer parity from these diagnostics.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.cpp to tests/soi_charge_tests.cpp and tests/SoiDdContact.ps1. See scripts/Measure-SoiRing.ps1, tests/SoiRingPhase.ps1 and docs/analog-replay.md for ARCH-QUAL-053 comparisons.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-054
 
 [REQUIREMENT]
 UID: ARCH-QUAL-011

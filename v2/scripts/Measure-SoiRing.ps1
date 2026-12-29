@@ -20,6 +20,11 @@ function Add-Sample($trace,[double]$time,[double]$volts){
         if($volts -ge 1 -and $v0 -lt 1){
             $cross=$prior+($time-$prior)*(1-$v0)/($volts-$v0)
             if($cross -ge 3e-9){$trace.Edges.Add($cross)}
+        }elseif($volts -lt 1 -and $v0 -ge 1){
+            # Use the same threshold convention in both directions. A
+            # sampled plateau at 1 V belongs to the high state.
+            $cross=$prior+($time-$prior)*(1-$v0)/($volts-$v0)
+            if($cross -ge 3e-9){$trace.Falls.Add($cross)}
         }
     }
     $trace.Time.Add($time)
@@ -28,6 +33,7 @@ function Add-Sample($trace,[double]$time,[double]$volts){
 function New-Trace{
     @{Time=[Collections.Generic.List[double]]::new()
       Volts=[Collections.Generic.List[double]]::new()
+      Falls=[Collections.Generic.List[double]]::new()
       Edges=[Collections.Generic.List[double]]::new()}
 }
 $native=New-Trace
@@ -61,6 +67,8 @@ foreach($trace in $native,$reference){
 }
 $right=1
 $sum=0.0
+$lateSum=0.0
+$lateCount=0
 for($i=0;$i -lt $count;$i++){
     $t=$reference.Time[$i]
     while($right -lt $native.Time.Count-1 -and $native.Time[$right] -lt $t){$right++}
@@ -68,12 +76,24 @@ for($i=0;$i -lt $count;$i++){
     $weight=[math]::Clamp(($t-$native.Time[$left])/($native.Time[$right]-$native.Time[$left]),0.0,1.0)
     $errorV=$native.Volts[$left]+$weight*($native.Volts[$right]-$native.Volts[$left])-$reference.Volts[$i]
     $sum+=$errorV*$errorV
+    if($t -ge 3e-9){$lateSum+=$errorV*$errorV;$lateCount++}
 }
 if(![double]::IsFinite($sum)){throw 'RMS overflow'}
 # Match by ordinal after startup. Pairing nearest edges can hide a
 # cycle slip. Keep both counts and report signed native minus oracle.
 $paired=[math]::Min($native.Edges.Count,$reference.Edges.Count)
+$falls=[math]::Min($native.Falls.Count,$reference.Falls.Count)
 $metrics=[pscustomobject]@{
+    NativeFalls=$native.Falls.Count
+    ReferenceFalls=$reference.Falls.Count
+    PairedFalls=$falls
+    FirstFallLagPs=if($falls){1e12*($native.Falls[0]-$reference.Falls[0])}
+    LastPairedFallLagPs=if($falls){1e12*($native.Falls[$falls-1]-$reference.Falls[$falls-1])}
+    # Compare equal ordinal spans even when only one trace has an extra edge.
+    RiseDriftPerCyclePs=if($paired -ge 2){
+        1e12*(($native.Edges[$paired-1]-$native.Edges[0])-($reference.Edges[$paired-1]-$reference.Edges[0]))/($paired-1)
+    }
+    PostStartupRmsVolts=[math]::Sqrt($lateSum/$lateCount)
     PairedEdges=$paired
     FirstLagPs=if($paired){1e12*($native.Edges[0]-$reference.Edges[0])}
     LastPairedLagPs=if($paired){1e12*($native.Edges[$paired-1]-$reference.Edges[$paired-1])}

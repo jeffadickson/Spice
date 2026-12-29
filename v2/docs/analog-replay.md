@@ -2029,3 +2029,116 @@ byte for byte. Startup and I/O are included. The variability precludes
 a solver speedup claim. No oscillator or full corpus rerun in this slice.
 Evidence directory Spice-V2-charge-fd9acfc on the artifact drive.
 Release CLI SHA-256 5CA53E83AD382CC97BC20AB45CADD9CB32BEA547FE9E315F92111620B175843C.
+
+## ARCH-QUAL-055 Contact bends and floating ring drift
+
+Base 0e484ef, x64 MSVC 19.44 Release. At RSpice
+29c28a022625fd7cc2c56ead1cce2d3066663074 the actual DD stamp in
+crates/rspice-core-devices/src/device/mosfet/b3soi/dd.rs uses a linear
+body-tie conductance. The overview still lists this as deferred.
+The ngspice DD load function b3soiddld.c instead uses bias-dependent
+conductance for RBODY > 0 and limits the contact potential. No jump in
+current was demonstrated. The resolved features look like sharp changes
+of slope. Retain V2's constitutive law and refine its sampling.
+
+For --soi-contact-lte project the accepted and trial P conductance rows
+onto the same voltage increment. This gives endpoint tangent increments
+L and R in amperes. Use the signed source-current increment D and
+intersect at (D-R)/(L-R) of the trial interval. For reversals or slope
+changes beyond a factor of two, retry at this fraction (clamped to
+0.1 through 0.8) if the intersection is interior and the chord defect
+exceeds the current absolute tolerance. Keep the tighter ordinary
+proposal. The cache advances only after acceptance. No extra model call
+or reference data is required. The estimator cannot certify arbitrary
+unobserved features between two knots.
+
+Repeat the ARCH-QUAL-054 pulse procedure on the original 2 ps grid.
+Old / new opt-in results using the existing tolerances follow.
+
+| ngspice grid | Misses | Peak current error nA | RMS nA |
+|---|---:|---:|---:|
+| 2 ps | 9 / 10 of 1870 | 1.483 / 1.643 | 0.308 / 0.341 |
+| 0.5 ps | 24 / 14 of 6820 | 11.88 / 1.48 | 0.642 / 0.310 |
+| 0.125 ps | 78 / 47 of 26620 | 22.24 / 1.50 | 0.871 / 0.315 |
+
+Both accepted 178 intervals. Retries increased from 8 to 9. Keeping
+TSTEP at 2 ps, use .tran 2p 300p 0 0.0078125p and ngspice_con -n -b
+with ASCII RAW as above. The 38,417-point diagnostic supplies the two
+samples at 59.53515625 and 230.43359375 ps in soi_charge_tests.cpp.
+Peak current in the first window was 4.921341 uA versus 4.920787 uA
+at TMAX 0.03125 ps. Both polarities met the original comparison bounds
+at both probe times. Removing intersection refinement failed test 72.
+Worst refined hidden-body balance was 1.95e-29 C. Neither agreeing
+probe points nor a lower miss count qualify an entire trace.
+
+### Floating DD and FD recovery
+
+RSpice engine/transient/step_control.rs applies additional growth
+constraints during recovery. Its B3SOI truncation checks major terminal
+charges separately. These observations came from source inspection.
+V2 keeps its charge tests and extends ARCH-QUAL-053 from one to two
+accepted proposals while refreshing the predictor history. A geometric
+mean cap based on the rejected interval was discarded after DD 3 ps
+and FD 0.625 ps last rising errors increased and FD retries grew to 681.
+
+Repeat the ARCH-QUAL-053 6 ns commands with --soi-retry-growth enabled
+in both releases. Measure-SoiRing.ps1 reports rising and falling edges
+at 1 V from 3 ns, paired in order. Drift compares equal spans between
+the first and last paired rises, divided by their cycle count. With
+fewer than two paired rises it is unavailable. Post-startup RMS uses
+all oracle points from 3 ns without time shifts. Old / new values follow.
+
+| Reference | Last rise lag ps | Last fall lag ps | RMS after 3 ns mV | Full RMS V |
+|---|---:|---:|---:|---:|
+| DD stock | -29.693 / -29.671 | -57.293 / -57.245 | 356.01 / 355.77 | 0.387528 / 0.387318 |
+| DD 3 ps | -2.230 / -2.171 | -1.374 / -1.326 | 12.66 / 12.30 | 0.305782 / 0.305851 |
+| FD stock | -54.533 / -54.701 | -37.979 / -38.026 | 292.22 / 292.79 | 0.330633 / 0.330997 |
+| FD 3 ps | -1.738 / -1.906 | -1.369 / -1.416 | 12.51 / 13.37 | 0.043555 / 0.043360 |
+| FD 0.625 ps | +3.218 / +3.050 | +1.952 / +1.905 | 19.66 / 18.76 | 0.111612 / 0.111951 |
+
+DD stock had one reference rise versus two native. Other rows had
+two paired rises and one fall. DD 3 ps drift changed from -1.977 to
+-1.939 ps/cycle. FD 0.625 ps changed from +2.514 to +2.365 ps/cycle.
+Each estimate spans only one cycle. Startup still dominates the
+refined DD RMS. No complete 50 ns ring or new corpus pass is claimed.
+
+### Verification and timing
+
+CTest -j2 --timeout 600 passed 19/19, including the existing seeded
+parser (0x5EED2026) and interpolation (20261229) tests. SoiRingPhase.ps1
+checked unequal counts, drift, falling edges, missing pairs, three
+malformed traces and two incomplete runs. All six documents parsed with
+StrictDoc 0.30.4. The nine DD contact fixtures agreed on each matched
+grid. The default 2 ps pulse CSV was byte-identical to the prior one.
+LLVM 23 clang-cl coverage of analyses.cpp in the SOI charge test was
+570/1013 lines and 384/842 branches. No coverage instrumentation of the
+PowerShell scripts, provider or release benchmarks. One targeted mutant
+was tested. No full mutation or corpus campaign.
+
+Concurrent pairs with reversed launch order, native CSV and JSON,
+old / new release seconds. Compilation overlapped the first pair and
+CTest overlapped the second. Repeated CSV hashes matched per mode.
+
+| Ring | Wall seconds | CPU seconds | Accepted | Rejected |
+|---|---:|---:|---:|---:|
+| DD 1 | 185.651 / 197.280 | 56.000 / 56.813 | 4188 / 4157 | 1559 / 1552 |
+| DD 2 | 201.544 / 185.004 | 56.484 / 56.703 | same | same |
+| FD 1 | 72.146 / 77.261 | 21.875 / 22.422 | 2071 / 2076 | 658 / 641 |
+| FD 2 | 58.837 / 64.691 | 22.641 / 22.125 | same | same |
+
+Sequential FD, new first after CTest, gave old / new wall times of
+37.848 / 31.781 s and CPU times of 20.813 / 20.344 s. The concurrent
+FD penalty did not persist in that pair. No reliable speedup or
+non-regression guarantee follows from these samples.
+
+A local pulse.cpp timing probe compiled against each release library
+used the combined-contact fixture above with its model card inlined.
+Alternate default and contact controls on one compiled plan, 12 solves
+per batch, one warmup and nine timed batches per mode, running binaries
+in old/new/new/old order. With concurrent workloads the old / new
+median batch means were 10.480 / 14.626 ms default and 11.715 / 12.052 ms
+contact. After the ring tests they were 9.633 / 8.778 ms default and
+10.191 / 10.466 ms contact. Allow for the observed extra cost of
+refinement. Both controls remain opt-in. Local evidence lives under
+Spice-V2-kink-0e484ef on the artifact drive. Release CLI SHA-256
+EF11400BDA9E995D7F50731AC5CED7F7D4A769C6C20CDF54FF678742BB1B1F31.

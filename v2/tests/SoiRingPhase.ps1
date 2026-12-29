@@ -18,6 +18,15 @@ if($WaveDiff -and ($m.SignalChecks -ne 6 -or $m.SignalMismatches -le 0)){throw "
 if($m.ReferenceEdges -ne 2 -or $m.NativeEdges -ne 3 -or $m.PairedEdges -ne 2 -or
    [math]::Abs($m.FirstLagPs-1000) -gt 1e-8 -or [math]::Abs($m.LastPairedLagPs-2000) -gt 1e-8 -or
    $m.OutputRmsVolts -le 0){throw 'Incorrect crossing count, ordinal lag or RMS'}
+# Native falls at 7, 18 and 35.5 ns. Oracle falls at 9 and 32.5 ns.
+# The third native pulse cannot replace the second in the comparison.
+if($m.NativeFalls -ne 3 -or $m.ReferenceFalls -ne 2 -or $m.PairedFalls -ne 2 -or
+   [math]::Abs($m.FirstFallLagPs+2000) -gt 1e-8 -or
+   [math]::Abs($m.LastPairedFallLagPs+14500) -gt 1e-8 -or
+   [math]::Abs($m.RiseDriftPerCyclePs-1000) -gt 1e-8 -or
+   [math]::Abs($m.PostStartupRmsVolts-$m.OutputRmsVolts*[math]::Sqrt(6/5)) -gt 1e-12){
+    throw 'Incorrect falling-edge timing, cycle drift or post-startup RMS'
+}
 foreach($last in '49e-9,0','21e-9,0','50e-9,NaN'){
     $rows[-1]=$last
     $rows|Set-Content -LiteralPath $csv
@@ -30,7 +39,11 @@ foreach($last in '49e-9,0','21e-9,0','50e-9,NaN'){
 @("time_s,v(out)","0,0","6e-9,2") | Set-Content -LiteralPath $csv
 $short=(Get-Content -LiteralPath $raw -Raw).Replace("50e-9","6e-9").Replace("13e-9","5.2e-9").Replace("15e-9","5.5e-9")
 $short | Set-Content -LiteralPath $raw -NoNewline
-& $measure -Csv $csv -Raw $raw -StopNs 6 | Out-Null
+$single=& $measure -Csv $csv -Raw $raw -StopNs 6
+if($single.PairedEdges -ne 1 -or $null -ne $single.RiseDriftPerCyclePs -or
+   $single.PairedFalls -ne 0 -or $null -ne $single.LastPairedFallLagPs){
+    throw 'Missing edges cannot imply zero drift or zero falling lag'
+}
 foreach($interval in 50,6){
     if($interval -eq 6){$short.Replace("6e-9","5.8e-9") | Set-Content -LiteralPath $raw -NoNewline}
     $rejected=$false

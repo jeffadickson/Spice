@@ -55,6 +55,23 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
         if (contact_only) {
             if (refined.samples.size() <= wave.samples.size() || refined.rejected_steps == 0 ||
                 refined.samples.back().time_s != tr.stop_s) return 69;
+            // ARCH-QUAL-055. Frozen ngspice 47+ TMAX 0.0078125 ps
+            // reference samples on the rising and falling contact ramps.
+            const auto vp = node("i(vp)");
+            if (vp >= plan.unknown_count()) return 71;
+            auto matches = [&](double time, double amps) {
+                const auto& rows = refined.samples;
+                const auto it = std::lower_bound(rows.begin(), rows.end(), time,
+                    [](const auto& row, double t) { return row.time_s < t; });
+                if (it == rows.begin() || it == rows.end()) return false;
+                const auto& prior = *(it - 1);
+                const double u = (time - prior.time_s) / (it->time_s - prior.time_s);
+                const double actual = std::lerp(prior.values[vp], it->values[vp], u);
+                const double expected = drive == Drive::Reversed ? -amps : amps;
+                return std::abs(actual - expected) <= 1e-9 + 1e-4 * amps;
+            };
+            if (!matches(5.95351562500073e-11, 4.92134077140852e-6) ||
+                !matches(2.30433593750069e-10, 1.800230885788998e-6)) return 72;
             wave = std::move(refined);
             tr.lte_current_abstol = 0;
             if (spice::analysis::run_transient(plan, tr, refined).ok()) return 70;

@@ -533,7 +533,11 @@ Diagnostic run_transient(
         });
     const bool contact_only = has_dd_contact && only_dd_contact_pulses(plan);
     const bool resolve_contact = has_dd_contact && !contact_only;
-    std::vector<std::size_t> contact_currents;
+    // ARCH-QUAL-055. For a purely resistive contact, the P row gives
+    // dI/dV directly. Retain only the accepted derivatives at that row.
+    struct ContactTerm { std::size_t col, slot; double accepted; };
+    struct Contact { std::size_t branch; double sign; std::vector<ContactTerm> terms; };
+    std::vector<Contact> contact_currents;
     if (opts.soi_contact_lte) {
         if (!contact_only || !std::isfinite(opts.lte_current_abstol) || opts.lte_current_abstol <= 0)
             return Diagnostic::error(StatusCode::InvalidArgument,
@@ -546,7 +550,14 @@ Diagnostic run_transient(
             const auto branch = plan.branch_unknowns.find(source->id);
             if (branch == plan.branch_unknowns.end())
                 return Diagnostic::error(StatusCode::InvalidArgument, "missing contact source current");
-            contact_currents.push_back(branch->second.value);
+            const bool reversed = source->p.is_ground();
+            const auto row = (reversed ? source->n : source->p).value - 1;
+            Contact contact{branch->second.value, reversed ? 1.0 : -1.0, {}};
+            for (std::size_t col = 0; col < plan.node_unknown_count; ++col) {
+                for (auto slot = plan.pattern.col_ptr[col]; slot < plan.pattern.col_ptr[col + 1]; ++slot)
+                    if (plan.pattern.row_idx[slot] == row) contact.terms.push_back({col, slot, 0.0});
+            }
+            contact_currents.push_back(std::move(contact));
         }
     }
     plan.reset_transient_history();
@@ -680,7 +691,7 @@ Diagnostic run_transient(
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     const double startup_step = h_desired;
     std::size_t bp_idx = 0;
-    bool recovered_lte = false;
+    unsigned recovery_steps = 0;
     bool force_be_retry = false;
     double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
 
@@ -980,7 +991,31 @@ Diagnostic run_transient(
             // Estimate its linear interpolation defect from adjacent secants
             // within one ramp. Never mix slopes across a source breakpoint.
             if (!contact_currents.empty() && steps_since_restart > 0) {
-                for (const auto i : contact_currents) {
+                for (const auto& contact : contact_currents) {
+                    const auto i = contact.branch;
+                    // Project both endpoint Jacobians along the voltage chord.
+                    // A large change in slope can hide a knee even when currents
+                    // agree. Intersect the tangents to estimate its distance
+                    // from the linear chord, in amperes, without evaluating
+                    // the model at an unaccepted intermediate state.
+                    double left = 0.0, right = 0.0;
+                    for (const auto& term : contact.terms) {
+                        const double delta = contact.sign * (x_curr[term.col] - x_prev[term.col]);
+                        left += term.accepted * delta;
+                        right += g_vals[term.slot] * delta;
+                    }
+                    // Use the intersection for a reversal or more than a
+                    // twofold slope change. Leave smooth curvature to the
+                    // ordinary chord estimator below.
+                    if (std::abs(left - right) > 0.5 * std::max(std::abs(left), std::abs(right))) {
+                        const double change = x_curr[i] - x_prev[i];
+                        const double fraction = (change - right) / (left - right);
+                        if (fraction > 0 && fraction < 1) {
+                            const double peak = std::abs((left - change) * fraction);
+                            if (peak > opts.lte_current_abstol)
+                                proposal = std::min(proposal, h * std::clamp(fraction, 0.1, 0.8));
+                        }
+                    }
                     const double bend = (x_curr[i] - x_prev[i]) - (h / k) * (x_prev[i] - x_prev2[i]);
                     const double defect = std::abs(bend) * (0.25 * h / (h + k));
                     const double scale = opts.lte_current_abstol + opts.lte_reltol *
@@ -994,7 +1029,7 @@ Diagnostic run_transient(
                 if (h <= min_step) return Diagnostic::error(StatusCode::NumericalFailure,
                     "transient truncation error at minimum step");
                 ++res.rejected_steps;
-                recovered_lte = opts.soi_retry_growth;
+                recovery_steps = opts.soi_retry_growth ? 2u : 0u;
                 h_desired = std::max(min_step, proposal);
                 continue;
             }
@@ -1070,6 +1105,8 @@ Diagnostic run_transient(
         }
         for (std::size_t i = 0; i < voltage_peak.size(); ++i)
             voltage_peak[i] = std::max(voltage_peak[i], std::abs(x_curr[i]));
+        for (auto& contact : contact_currents)
+            for (auto& term : contact.terms) term.accepted = g_vals[term.slot];
         force_be_retry = false; // Only an accepted step can complete recovery.
         plan.commit_all_trials();
         res.samples.push_back(TransientSample{t_curr, x_curr});
@@ -1101,8 +1138,13 @@ Diagnostic run_transient(
             }
             // Avoid immediately doubling back into the rejected interval.
             // Never change acceptance, restart seeds or a tighter LTE bound.
-            if (recovered_lte && !hit_breakpoint) selected = std::min(selected, 1.5 * h);
-            recovered_lte = false;
+            // Limit both proposals while replacing the two preceding
+            // intervals in the quadratic predictor. A corner resets it.
+            if (hit_breakpoint) recovery_steps = 0;
+            if (recovery_steps) {
+                selected = std::min(selected, 1.5 * h);
+                --recovery_steps;
+            }
             h_desired = std::clamp(selected, min_step, max_step);
         } else if (control_chords && !have_slope) {
             // Limit the first extrapolation before a measured error is available.
