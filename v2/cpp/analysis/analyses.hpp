@@ -8,6 +8,7 @@
 #include <complex>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -160,9 +161,17 @@ struct TransientResult {
     const AcOptions& opts,
     AcResult& out_result);
 
+// Synchronous borrowed view of initialization and each accepted state.
+// A sink replaces sample retention. Failure ends the run without a result.
+struct TransientSink {
+    virtual ~TransientSink() = default;
+    virtual core::Diagnostic accept(double seconds, std::span<const double> values) = 0;
+};
+
 [[nodiscard]] core::Diagnostic run_transient(
     devices::CompiledPlan& plan,
     const TransientOptions& opts,
-    TransientResult& out_result);
+    TransientResult& out_result,
+    TransientSink* sink = nullptr);
 
 }  // namespace spice::analysis

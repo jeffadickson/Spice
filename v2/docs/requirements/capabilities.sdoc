@@ -911,6 +911,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-057
 
 [REQUIREMENT]
+UID: ARCH-QUAL-059
+STATUS: Proposed
+TITLE: Stream accepted transient states to Arrow
+STATEMENT: >>>
+For a single standalone transient, the optional Arrow export shall stream time zero and each accepted state once in strictly increasing seconds, with one non-null finite float64 column per named signal and explicit SI units. Preserve signal order. Bound the sample buffer independently of run duration and apply synchronous backpressure. Reject incompatible consumers of retained history. Do not publish a partial recording on failed analysis or overwrite an existing recording. Keep unpaired output distinct from paired WaveformIO comparisons. Qualify every saved voltage and branch current against original ngspice output with WaveDiff on its reference grid.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/analysis/analyses.*, cpp/cli/arrow_sink.hpp, cpp/cli/main.cpp and cpp/waveformio to tests/ArrowStreaming.ps1 and docs/analog-replay.md. Scope excludes live tailing and solver restart.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-058
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

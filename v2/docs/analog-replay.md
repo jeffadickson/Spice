@@ -2372,3 +2372,146 @@ tests.log and report.log. CLI SHA-256
 41733918905DA61149F403A296F327E5C5C4D3CA0425A7B85374B07402B249B0.
 Oracle hash unchanged from ARCH-QUAL-057. RSpice harness SHA-256
 4F54523100FB57FFF20B4944A755812D4B5129D2E6E0EB1BDC43B0A50AC739F8.
+
+## ARCH-QUAL-059 — streamed transient Arrow and WaveDiff, 2026-12-29
+
+The optional V2 `run --arrow NEW.arrow` path replaces transient history
+retention with synchronous delivery of the initial solution and accepted
+states. The CLI buffers up to 32,768 rows or 1,048,576 doubles (at least
+one row), then waits for the writer. Memory for the IPC footer grows with
+batch count. The file is staged next to the destination and published on
+successful close. No overwrite or live tailing. Use a single .tran with
+no other waveform export, .measure, .step, .alter, control checks, DATA
+sweep, checkpoint or resume. Leave CSV subdivision off.
+
+Two formats matter. The solver writes an uncompressed Arrow IPC **file**
+with schema metadata `spice.transient=1`, non-null float64 `time_s` followed
+by named signals in plan order, each with `unit` metadata (s, V, A).
+It uses Apache Arrow record batches directly. A WaveformIO v1 analog
+recording requires a known count, one signal, two traces and mismatch
+flags. A running solver has no reference or final count. Consequently
+the raw file is for Arrow readers, not the WaveForge v1 comparison viewer.
+The separate spice-wave bridge uses WaveformIO Writer and Reader for
+paired comparison files. WaveDiff's SPICE input here still requires CSV,
+so verification reads the actual Arrow recording into round-trip decimal
+CSV offline. That conversion and pairing are outside solver timings.
+
+### Reproduction on Windows x64
+
+Build the solver normally with MSVC Release. Configure the optional
+adapter separately with WaveForge's UCRT64 GCC 16.2 toolchain and Ninja.
+Use WaveForge reader-cpp headers, matching built wave-arrow and
+wellen-native archives and an Arrow 26.0.0 prefix with Parquet.
+Keep UCRT64 and Arrow bin directories first on the adapter runtime PATH.
+Use an absolute trusted provider path. The C interface isolates both
+runtimes. No compiler flags below imply measured SIMD utilization.
+
+PowerShell 7.4+, from the Spice root. Supply existing absolute paths for
+the fresh E: run directory, native dependencies, CLI, WaveDiff, ngspice
+and original DIODE_ANALYTIC directory. Use a new run directory per replay.
+
+```powershell
+foreach ($p in $run,$readerCpp,$waveBuild,$arrowRoot,$decks,'v2/cpp/waveformio','v2/tests','v2/scripts') {
+    if (!(Test-Path -LiteralPath $p -PathType Container)) { throw $p }
+}
+$env:TEMP = $env:TMP = $run
+$env:SPICE_ASCIIRAWFILE = '1'
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+cmake -S v2/cpp/waveformio -B "$run/adapter" -G Ninja -DCMAKE_BUILD_TYPE=Release `
+    "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -mavx2 -DNDEBUG" "-DWAVEFORGE_SOURCE=$readerCpp" `
+    "-DWAVEFORGE_BUILD=$waveBuild" "-DWF_ARROW_ROOT=$arrowRoot"
+cmake --build "$run/adapter" -j2
+if (!(Test-Path -LiteralPath "$run/adapter" -PathType Container)) { throw 'adapter' }
+$env:SPICE_WAVEFORMIO = "$run/adapter/spice-waveformio.dll"
+$bridge = "$run/adapter/spice-wave.exe"
+& ./v2/tests/ArrowStreaming.ps1 -Engine $exe -Provider $env:SPICE_WAVEFORMIO -Bridge $bridge -Output $run
+foreach ($tag in 'breakdown_model','forward_model') {
+    $deck = "$decks/$tag.cir"
+    $d = "$run/$tag"
+    $signal = if ($tag -eq 'breakdown_model') { 'v(1)' } else { 'v(2)' }
+    Measure-Command { & $ng -n -b -r "$d.raw" -o "$d.log" $deck }
+    foreach ($mode in 'arrow','csv') {
+        Measure-Command {
+            & $exe run $deck --dialect ngspice --max-transient-steps 11000000 `
+                --json "$d-$mode.json" "--$mode" "$d.$mode"
+        }
+    }
+    & ./v2/scripts/Verify-ArrowTransient.ps1 -Bridge $bridge -WaveDiff $waveDiff `
+        -Arrow "$d.arrow" -Csv "$d.csv" -Raw "$d.raw" -Signal $signal -Output $run
+}
+```
+
+### Observations
+
+Unmodified decks on the 58f50f9 worktree with the streaming change.
+Each V2 run emitted 10,000,003 states (306 Arrow batches, zero rejected
+steps). WaveDiff used the full ngspice-47+ ASCII RAW grid from 0 to 10 s
+with 10,000,008 points. Both CSV and Arrow readback had **zero misses**
+across 30,000,024 values per deck per format. No alignment, relative
+1e-4, absolute 1e-6 V and 1e-9 A, two WaveDiff threads. Breakdown
+v(2), v(1), i(Vdummy) had maximum absolute voltage error 4.187e-8 V
+and zero current error. Forward v(1), v(2), i(V1) stayed below 2.78e-16 V
+and 1.23e-28 A. Both selected WaveformIO comparisons read back 10,000,008
+points with zero misses. The decks omit UIC and remain near their DC
+solutions. This checks throughput, not diode charge dynamics. The driven
+RC regression also matched ngspice on 120,024 values (40,008 times).
+
+| Deck | Output | Wall s | CPU s | File MB | Peak working set MB |
+|---|---|---:|---:|---:|---:|
+| Breakdown | Arrow | 76.02 | 47.80 | 320.10 | 13.75 |
+| | CSV | 110.78 | 58.95 | 439.99 | 1188.60 |
+| | ngspice ASCII RAW | 170.75 | 98.86 | 1048.89 | unavailable |
+| Forward | Arrow | 84.51 | 49.34 | 320.10 | 13.63 |
+| | CSV | 102.14 | 61.00 | 279.99 | 1188.56 |
+| | ngspice ASCII RAW | 220.04 | 115.47 | 1038.89 | unavailable |
+
+Single process start-to-exit observations under variable concurrent load,
+decimal MB, peak working set sampled every 250 ms. No confidence interval
+or general solver ranking. Native order was Arrow/CSV then CSV/Arrow.
+The breakdown Arrow timing was repeated after a log sharing collision.
+Both Arrow files had identical SHA-256. ngspice ran with SPARSE 1.3 and
+warned about missing spinit under -n. No binary RAW throughput claim.
+CSV can be smaller for nearly constant short decimal values.
+
+Local evidence under E:/Artifacts/Spice-V2-arrow-58f50f9 includes
+times.txt, native-times.txt, *.diff.json, *.wfap, *-pair.arrow, report.log
+and tests.log. WaveForge sources were being updated during testing.
+The benchmark used an existing WaveformIO archive and WaveDiff built
+from reader-cpp tools.cpp and spice-diff.cpp. Hashes below identify
+the exact timed binaries before the final CLI capability listing and
+UTF-8 path constructor cleanup. The final build reran the short RC test.
+
+| SHA-256 input | Digest |
+|---|---|
+| breakdown_model.cir | 78037F3A1CAEA359826ABC8A3ADBA761AB3EEB2F610435EB6B7F32C8BB88BB5F |
+| forward_model.cir | A2FF0570F75D14CCB3DE4619364CB86664AE2E0C2BF664B9A73C4DA046163E6F |
+| V2 CLI | 939DAB1114C32DCC836FCA49C77BD9822CC25EF9B20B73EFDAB6ACB3110BD276 |
+| provider | 38DD3BB58834EE8D3DB93C2172FCC0AAEA4D06C7A887B81BA3ED0EDF5ADE781D |
+| ngspice | 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F |
+| WaveDiff | 0CE10D8C30F2015FAD5FB386D87CE2D7F74EBEDD55805E0D49982E4C05846815 |
+| libwave-arrow.a | B26278B737C387FFC2F4DFDB1056B7DADC3379BE42B079D0C420C1CA42C37583 |
+
+Checks used `cmake --build <release> -j3` and
+`ctest --test-dir <release> -j2 --timeout 800 --output-on-failure`.
+The release suite includes 3,000 mutated decks (seed 0x5EED2026)
+and interpolation properties (20261229). StrictDoc 0.30.4 SDReader
+parsed all six requirement documents. The 40,001-row RC test checked
+two batches against direct CSV (max absolute difference 5.56e-16),
+malformed input, incompatible paths and modes, missing provider, existing
+recording preservation and abort after a full batch. A targeted mutation
+writing lane zero into every column was detected. No full mutation campaign.
+
+LLVM 23 focused RC coverage (line / branch) on the benchmark sources
+was 92.00 / 63.46 percent for arrow_sink.hpp, 29.88 / 19.11 for
+analyses.cpp and 18.55 / 19.35 for main.cpp. This used clang-cl
+-fprofile-instr-generate -fcoverage-mapping on the two translation
+units linked with Release dependencies, llvm-profdata merge and
+llvm-cov report. PowerShell, third-party libraries, Linux, non-ASCII
+paths, actual disk exhaustion and the desktop viewer were not qualified.
+
+All 19 Release CTest cases passed in 161.28 s. The final RC export
+and paired readback ran with both Release and GCC 16.2 -O0 --coverage
+adapter builds. gcov -bn reported line / branch taken at least once
+of 88.89 / 48.05 percent for provider.cpp and 99.06 / 52.68 for
+bridge.cpp. These are separate from the LLVM solver measurements.

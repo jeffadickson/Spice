@@ -11,6 +11,7 @@
 #include "linalg/solver.hpp"
 #include "parser/model_inventory.hpp"
 #include "control_checks.hpp"
+#include "arrow_sink.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -140,7 +141,7 @@ void print_usage() {
         << "  spice_v2_cli compare <a.csv> <b.csv> [--rtol 1e-3] [--atol 1e-6]\n"
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
-           "[--json <out.json>] [--csv <out.csv>] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
+           "[--json <out.json>] [--csv <out.csv> | --arrow <new.arrow>] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
            "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
@@ -185,7 +186,7 @@ int main(int argc, char** argv) {
                   << "  \"measurements\": [\"max\",\"min\",\"avg\",\"rms\",\"integ\",\"pp\",\"find\",\"deriv\",\"when\",\"trig_targ\",\"param\"],\n"
                   << "  \"dialects\": [\"auto\",\"ngspice\",\"xyce\",\"best\",\"spectre\"],\n"
                   << "  \"deck_features\": [\"include\",\"lib\",\"subckt\",\"param\",\"csparam\",\"global_param\",\"func\",\"if_else\",\"step\",\"alter\",\"spef\",\"pre_osdi\",\"ic_v\",\"ic_i\",\"options_tolerances\",\"parasitic_rser_rpar_cpar_lser\",\"noiseless_resistor\"],\n"
-                  << "  \"exports\": [\"json\",\"csv\",\"raw_ascii\",\"vcd\",\"touchstone\"]\n"
+                  << "  \"exports\": [\"json\",\"csv\",\"raw_ascii\",\"vcd\",\"touchstone\"],\n  \"optional_exports\": {\"arrow\":\"SPICE_WAVEFORMIO\"}\n"
                   << "}\n";
         return kExitOk;
     }
@@ -304,7 +305,7 @@ int main(int argc, char** argv) {
 
     const std::string deck_path = argv[2];
     std::string json_out_path;
-    std::string csv_out_path;
+    std::string csv_out_path, arrow_path;
     std::string raw_out_path;
     std::string vcd_out_path;
     std::string touchstone_out_path;
@@ -377,6 +378,9 @@ int main(int argc, char** argv) {
             reuse_soi_stamps = true;
         } else if (arg == "--json" && i + 1 < argc) {
             json_out_path = argv[++i];
+        } else if (arg == "--arrow" && cmd == "run" && i + 1 < argc) {
+            arrow_path = argv[++i];
+            if (arrow_path.empty()) return kExitUsage;
         } else if (arg == "--csv" && i + 1 < argc) {
             csv_out_path = argv[++i];
         } else if (arg == "--raw" && i + 1 < argc) {
@@ -490,6 +494,26 @@ int main(int argc, char** argv) {
     }
     if (analyses.empty()) {
         analyses.emplace_back(std::in_place_type<spice::parser::OpCommand>);
+    }
+
+    std::optional<spice::cli::ArrowSink> arrow;
+    if (!arrow_path.empty()) {
+        // Never discard history required by a second consumer.
+        if (analyses.size() != 1 || !std::holds_alternative<spice::parser::TranCommand>(analyses.front()) ||
+            !deck.steps.empty() || !deck.alter_decks.empty() || !deck.active_data_table.empty() ||
+            !deck.measurements.empty() || checks || !csv_out_path.empty() || !raw_out_path.empty() ||
+            !touchstone_out_path.empty() || !vcd_out_path.empty() || subdivisions != 1 ||
+            !checkpoint_out_path.empty() || !resume_in_path.empty() ||
+            (!json_out_path.empty() && std::filesystem::absolute(arrow_path).lexically_normal() ==
+                                       std::filesystem::absolute(json_out_path).lexically_normal())) {
+            std::cerr << "error: --arrow requires a single standalone transient and separate output paths\n";
+            return kExitUsage;
+        }
+        try { arrow.emplace(arrow_path, plan.signals); }
+        catch (const std::exception& e) {
+            std::cerr << "Arrow open error: " << e.what() << "\n";
+            return kExitUsage;
+        }
     }
 
     // A flat CSV represents a single grid. Reject a lossy projection up front.
@@ -833,13 +857,13 @@ int main(int argc, char** argv) {
                 opts.bypass_soi_devices = bypass_soi_devices;
                 opts.predict_soi_devices = predict_soi_devices;
                 opts.common = common;
-                const auto d = spice::analysis::run_transient(plan, opts, res);
+                const auto d = spice::analysis::run_transient(plan, opts, res, arrow ? &*arrow : nullptr);
                 if (!d.ok()) {
                     std::cerr << "TRAN error: " << d.message << "\n";
                     return (d.message.find("audit") != std::string::npos) ? kExitAuditError : kExitSolverError;
                 }
             }
-            json << "    {\"kind\": \"tran\", \"samples\": " << res.samples.size()
+            json << "    {\"kind\": \"tran\", \"samples\": " << (arrow ? 1 + res.accepted_steps : res.samples.size())
                  << ", \"accepted_steps\": " << res.accepted_steps
                  << ", \"rejected_steps\": " << res.rejected_steps;
             if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
@@ -1812,11 +1836,18 @@ int main(int argc, char** argv) {
             std::cerr << "error: failed to write JSON output '" << json_out_path << "'\n";
             return kExitUsage;
         }
-        ofs << json.str();
+        if (!(ofs << json.str()).flush()) return kExitUsage;
     } else {
         std::cout << json.str();
     }
 
+    if (arrow) {
+        try { arrow->finish(); }
+        catch (const std::exception& e) {
+            std::cerr << "Arrow finish error: " << e.what() << "\n";
+            return kExitUsage;
+        }
+    }
     if (!csv_out_path.empty() && csv_written) {
         std::ofstream ofs(csv_out_path, binary_csv ? std::ios::binary : std::ios::out);
         if (!ofs) {

@@ -496,7 +496,8 @@ Diagnostic run_ac(
 Diagnostic run_transient(
     devices::CompiledPlan& plan,
     const TransientOptions& opts,
-    TransientResult& out_result) {
+    TransientResult& out_result,
+    TransientSink* sink) {
     if (!std::isfinite(opts.step_s) || opts.step_s <= 0.0 ||
         !std::isfinite(opts.stop_s) || opts.stop_s <= 0.0) {
         return Diagnostic::error(
@@ -612,7 +613,9 @@ Diagnostic run_transient(
 
     TransientResult res{};
     res.backend_name = solver->name();
-    res.samples.push_back(TransientSample{0.0, x_prev});
+    if (sink) {
+        if (auto d = sink->accept(0.0, x_prev); !d.ok()) return d;
+    } else res.samples.push_back(TransientSample{0.0, x_prev});
 
     const bool can_audit_tran =
         plan_supports_linear_ac_or_tran_audit(plan) && opts.method != IntegrationMethod::Bdf2;
@@ -1130,7 +1133,9 @@ Diagnostic run_transient(
             for (auto& term : contact.terms) term.accepted = g_vals[term.slot];
         force_be_retry = false; // Only an accepted step can complete recovery.
         plan.commit_all_trials();
-        res.samples.push_back(TransientSample{t_curr, x_curr});
+        if (sink) {
+            if (auto d = sink->accept(t_curr, x_curr); !d.ok()) return d;
+        } else res.samples.push_back(TransientSample{t_curr, x_curr});
         ++res.accepted_steps;
         res.min_step_used_s = (res.accepted_steps == 1u) ? h : std::min(res.min_step_used_s, h);
         res.max_step_used_s = std::max(res.max_step_used_s, h);

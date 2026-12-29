@@ -1,0 +1,101 @@
+#pragma once
+#include "analysis/analyses.hpp"
+#include "waveform_api.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <stdexcept>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
+namespace spice::cli {
+// Keep the GCC WaveformIO library isolated from the MSVC solver. Only
+// an explicitly configured, trusted absolute path can load executable code.
+class ArrowSink final : public analysis::TransientSink {
+    struct Module {
+#ifdef _WIN32
+        HMODULE handle{};
+        ~Module() { if (handle) FreeLibrary(handle); }
+#else
+        void* handle{};
+        ~Module() { if (handle) dlclose(handle); }
+#endif
+    } module_;
+    const SpiceArrowV1* api_{};
+    void* stream_{};
+    std::vector<double> data_;
+    std::vector<const double*> columns_;
+    std::size_t capacity_{}, rows_{};
+    double prior_{-1.0};
+    char error_[512]{};
+
+    core::Diagnostic flush() {
+        if (rows_ && !api_->append(stream_, rows_, columns_.data(), error_, sizeof error_))
+            return core::Diagnostic::error(core::StatusCode::ResourceExhausted, error_);
+        rows_ = 0;
+        return core::Diagnostic::success();
+    }
+public:
+    ArrowSink(const ArrowSink&) = delete;
+    ArrowSink& operator=(const ArrowSink&) = delete;
+    ArrowSink(const std::string& path, std::span<const core::SignalDescriptor> signals) {
+#ifdef _WIN32
+        wchar_t location[32768];
+        const auto size = GetEnvironmentVariableW(L"SPICE_WAVEFORMIO", location, 32768);
+        if (!size || size >= 32768 || !std::filesystem::path(location).is_absolute())
+            throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
+        module_.handle = LoadLibraryExW(location, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        auto symbol = module_.handle ? GetProcAddress(module_.handle, "spice_arrow_v1") : nullptr;
+#else
+        const auto* location = std::getenv("SPICE_WAVEFORMIO");
+        if (!location || !std::filesystem::path(location).is_absolute())
+            throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
+        module_.handle = dlopen(location, RTLD_LOCAL | RTLD_NOW);
+        auto symbol = module_.handle ? dlsym(module_.handle, "spice_arrow_v1") : nullptr;
+#endif
+        if (!symbol) throw std::runtime_error("cannot load WaveformIO provider or its Arrow dependencies");
+        decltype(&spice_arrow_v1) entry{};
+        static_assert(sizeof entry == sizeof symbol);
+        std::memcpy(&entry, &symbol, sizeof entry);
+        api_ = entry();
+        if (!api_ || !api_->open || !api_->append || !api_->finish || !api_->release)
+            throw std::runtime_error("incomplete WaveformIO provider");
+        std::vector<const char*> names{"time_s"}, units{"s"};
+        for (const auto& signal : signals) {
+            names.push_back(signal.id.c_str());
+            units.push_back(signal.si_unit.c_str());
+        }
+        // At most 32K rows or roughly 8 MiB, whichever comes first.
+        capacity_ = std::clamp<std::size_t>(1048576 / names.size(), 1, 32768);
+        data_.resize(capacity_ * names.size());
+        for (std::size_t i = 0; i < names.size(); ++i) columns_.push_back(data_.data() + i * capacity_);
+        stream_ = api_->open(path.c_str(), names.size(), names.data(), units.data(), error_, sizeof error_);
+        if (!stream_) throw std::runtime_error(error_);
+    }
+    ~ArrowSink() override { if (stream_) api_->release(stream_); }
+    core::Diagnostic accept(double t, std::span<const double> values) override {
+        if (values.size() + 1 != columns_.size() || !std::isfinite(t) || t <= prior_ || t < 0.0)
+            return core::Diagnostic::error(core::StatusCode::InvalidArgument, "invalid Arrow sample");
+        prior_ = t;
+        data_[rows_] = t;
+        for (std::size_t j = 0; j < values.size(); ++j) {
+            if (!std::isfinite(values[j]))
+                return core::Diagnostic::error(core::StatusCode::NumericalFailure, "nonfinite Arrow signal");
+            data_[(j + 1) * capacity_ + rows_] = values[j];
+        }
+        return ++rows_ == capacity_ ? flush() : core::Diagnostic::success();
+    }
+    void finish() {
+        if (auto d = flush(); !d.ok()) throw std::runtime_error(d.message);
+        if (!api_->finish(stream_, error_, sizeof error_)) throw std::runtime_error(error_);
+    }
+};
+} // namespace spice::cli

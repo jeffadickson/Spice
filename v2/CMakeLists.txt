@@ -255,6 +255,7 @@ add_executable(spice_v2_cli
 target_include_directories(spice_v2_cli PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cpp
 )
+target_link_libraries(spice_v2_cli PRIVATE ${CMAKE_DL_LIBS})
 target_link_libraries(spice_v2_cli PRIVATE
     spice_parser
     spice_analysis

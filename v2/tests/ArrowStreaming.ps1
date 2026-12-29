@@ -1,0 +1,59 @@
+# ARCH-QUAL-059. Use an existing artifact parent, never the source checkout.
+param([Parameter(Mandatory)][string]$Engine,
+      [Parameter(Mandatory)][string]$Provider,
+      [Parameter(Mandatory)][string]$Bridge,
+      [Parameter(Mandatory)][string]$Output)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+foreach ($file in $Engine,$Provider,$Bridge) {
+    if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw $file }
+}
+if (!(Test-Path -LiteralPath $Output -PathType Container)) { throw $Output }
+$dir = Join-Path $Output ("stream-" + [guid]::NewGuid())
+if (Test-Path -LiteralPath $dir) { throw $dir }
+$null = New-Item -ItemType Directory -Path $dir
+if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+$old = $env:SPICE_WAVEFORMIO
+$deck = "$dir/rc.cir"
+$record = "$dir/rc.arrow"
+function Assert-Rejected([string[]]$Options) {
+    & $Engine run $deck @Options *> "$dir/rejection.log"
+    if (!$LASTEXITCODE -or (Test-Path -LiteralPath "$dir/bad.arrow")) { throw "accepted $Options" }
+}
+try {
+    $env:SPICE_WAVEFORMIO = (Resolve-Path -LiteralPath $Provider).Path
+    # Changing voltages and branch current, a full batch and a partial tail.
+    @"
+Driven RC
+V1 in 0 SIN(0 1 1k)
+R1 in out 1k
+C1 out 0 1u
+.tran 100n 4m
+.end
+"@ | Set-Content -LiteralPath $deck -Encoding ascii
+    & $Engine run $deck --arrow $record --json "$dir/run.json"
+    if ($LASTEXITCODE) { throw 'stream failed' }
+    $result = (Get-Content -LiteralPath "$dir/run.json" -Raw | ConvertFrom-Json).analyses[0]
+    & $Bridge csv $record "$dir/read.csv"
+    if ($LASTEXITCODE) { throw 'readback failed' }
+    $count = [Linq.Enumerable]::Count([IO.File]::ReadLines("$dir/read.csv")) - 1
+    if ($count -le 32768 -or $count -ne $result.samples -or $count -ne 1 + $result.accepted_steps) {
+        throw 'sample count'
+    }
+    & $Engine run $deck --csv "$dir/direct.csv" --json "$dir/csv.json"
+    if ($LASTEXITCODE) { throw 'CSV failed' }
+    & $Engine compare "$dir/direct.csv" "$dir/read.csv" --rtol 1e-13 --atol 1e-20
+    if ($LASTEXITCODE) { throw 'stream differs from CSV' }
+    $hash = (Get-FileHash -LiteralPath $record).Hash
+    Assert-Rejected @('--arrow',$record)
+    if ((Get-FileHash -LiteralPath $record).Hash -ne $hash) { throw 'overwritten' }
+    Assert-Rejected @('--arrow',"$dir/bad.arrow",'--csv',"$dir/other.csv")
+    Assert-Rejected @('--arrow',"$dir/bad.arrow",'--json',"$dir/bad.arrow")
+    Assert-Rejected @('--arrow',"$dir/bad.arrow",'--max-transient-steps','34000')
+    if (Get-ChildItem -LiteralPath $dir -Filter '*.partial') { throw 'staging leak' }
+    & $Bridge csv $deck "$dir/invalid.csv" *> "$dir/invalid.log"
+    if (!$LASTEXITCODE) { throw 'accepted non-IPC data' }
+    $env:SPICE_WAVEFORMIO = 'relative.dll'
+    Assert-Rejected @('--arrow',"$dir/bad.arrow")
+    "Verified $count rows and failure handling in $dir"
+} finally { $env:SPICE_WAVEFORMIO = $old }
