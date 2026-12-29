@@ -2240,6 +2240,11 @@ Diagnostic parse_model_directive(
                 if (eq == kv.npos || key == "polarity") return line_err(line_no, StatusCode::InvalidArgument, "invalid SOI model field");
                 double value{};
                 if (auto d = eval_value(line_no, kv.substr(eq+1), params, value); !d.ok()) return d;
+                if (prescan_level == 56 && (key == "rbody" || key == "rbsh")) {
+                    if (value < 0 || std::any_of(def.osdi_model_params.begin(), def.osdi_model_params.end(),
+                                                 [&](const auto& entry) { return entry.first == key; }))
+                        return line_err(line_no, StatusCode::InvalidArgument, "negative or duplicate DD body resistance");
+                }
                 if (key != "level") def.osdi_model_params.emplace_back(key,value);
                 else if (value != prescan_level) return line_err(line_no, StatusCode::InvalidArgument, "ambiguous SOI level");
             }
@@ -5043,7 +5048,12 @@ Diagnostic elaborate_element_line(
                 inst.terminals = {nd, ng, ns, nb};
                 if (tied) {
                     inst.terminals.push_back(state.resolve_node(tokens[5], scope_prefix, port_map));
-                    inst.model_name += "_tied";
+                    // DD's fifth terminal drives P. Only an ideal contact aliases it to B.
+                    const bool resistive = inst.model_name == "b3soidd" &&
+                        std::any_of(inst.model_params.begin(), inst.model_params.end(), [](const auto& entry) {
+                            return (entry.first == "rbody" || entry.first == "rbsh") && entry.second > 0;
+                        });
+                    inst.model_name += resistive ? "_resistive" : "_tied";
                 }
                 for (std::size_t i = model_idx + 1; i < tokens.size(); ++i) {
                     const std::string low = to_lower(tokens[i]);
@@ -5060,6 +5070,8 @@ Diagnostic elaborate_element_line(
                         if (k == "junction_gmin") return line_err(line.line_no, StatusCode::InvalidArgument, "reserved SOI option");
                         if (k == "ad" || k == "as") v *= state.options.scale * state.options.scale;
                         if (k == "pd" || k == "ps") v *= state.options.scale;
+                        if (k == "debug" && v == -1 && inst.model_name == "b3soidd_resistive")
+                            return line_err(line.line_no, StatusCode::InvalidArgument, "unsupported resistive DD diagnostic topology");
                         if (k == "debug" && (v == -1 || (v == 1 && inst.model_name == "b3soipd_tied")))
                             inst.model_name += "_diagnostic";
                     }

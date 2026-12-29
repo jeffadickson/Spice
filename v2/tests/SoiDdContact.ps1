@@ -1,0 +1,69 @@
+# ARCH-QUAL-049. Generated contact fixtures, separate from original-corpus counts.
+param([Parameter(Mandatory)][string]$Corpus,[Parameter(Mandatory)][string]$Engine,
+      [Parameter(Mandatory)][string]$Provider,[Parameter(Mandatory)][string]$Ngspice,
+      [Parameter(Mandatory)][string]$Output)
+$ErrorActionPreference='Stop'
+foreach($dir in $Output,$Provider,"$Corpus/bsim3soidd","$PSScriptRoot/../scripts"){
+    if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
+}
+$root=Join-Path (Resolve-Path -LiteralPath $Output).Path 'dd-contact'
+if(Test-Path -LiteralPath $root){throw 'Select fresh output'}
+New-Item -ItemType Directory -Path $root|Out-Null
+if(!(Test-Path -LiteralPath $root -PathType Container)){throw $root}
+$card=[IO.File]::ReadAllText("$Corpus/bsim3soidd/nmosdd.mod")
+$fields='RBODY = 0.0      RBSH = 0.0'
+if(!$card.Contains($fields)){throw 'Unexpected DD model card'}
+$variants=@{both='rbody=100 rbsh=1000';sheet='rbsh=1000';bulk='rbody=100'}
+$deck=@"
+DD charge and contact
+vd d 0 1.5
+vg g 0 pulse(1.2 1.201 20p 100p 100p 50p 400p)
+ve e 0 0
+vs s 0 0
+vp p 0 0.3
+m1 d g s e p n1 w=10u l=0.25u
+.include contact.mod
+.option gmin=1e-20
+.tran 2p 300p
+.end
+"@
+$saved=$env:SPICE_V2_SOI_OSDI_DIR
+try {
+    $env:SPICE_V2_SOI_OSDI_DIR=(Resolve-Path -LiteralPath $Provider).Path
+    foreach($kind in 'stock','fine'){
+        $inputDir=Join-Path $root $kind
+        New-Item -ItemType Directory -Path $inputDir|Out-Null
+        if(!(Test-Path -LiteralPath $inputDir -PathType Container)){throw $inputDir}
+        foreach($key in $variants.Keys){
+            $text=$deck.Replace('contact.mod',"$key.mod")
+            if($kind -eq 'fine'){$text=$text.Replace('.tran 2p 300p','.tran 2p 300p 0 0.5p')}
+            [IO.File]::WriteAllText("$inputDir/$key.mod",$card.Replace($fields,$variants[$key]))
+            [IO.File]::WriteAllText("$inputDir/$key.cir",$text+[Environment]::NewLine)
+        }
+        & "$PSScriptRoot/../scripts/Run-OriginalCorpus.ps1" -Corpus $inputDir -Engine $Engine -Output "$inputDir-run" -Ngspice $Ngspice|Out-Null
+    }
+    # Keep the stock manifest/hash check intact. Reuse its grid comparator
+    # on exactly the same native samples against a separate TMAX refinement.
+    $stock="$root/stock-run"
+    . "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $stock -Reference $stock
+    $rows=@(Import-Csv -LiteralPath "$stock/comparison.csv")
+    if($rows.Count -ne 3 -or @($rows|Where-Object result -ne 'agree 0/1870 missing=').Count){throw 'Stock failure'}
+    $fine=@(Import-Csv -LiteralPath "$root/fine-run/runs.csv")
+    if($fine.Count -ne 3 -or @($fine|Where-Object oracle -ne '0').Count){throw 'Incomplete refined oracle'}
+    foreach($key in $variants.Keys){
+        $result=Compare-Grid "$stock/$key.cir.csv" "$root/fine-run/$key.cir.raw" $null
+        if($result -ne 'agree 0/6798 missing='){throw "$key refined $result"}
+        [pscustomobject]@{deck="$key refined";result=$result}
+    }
+    foreach($bad in 'rbsh=-1','rbody=-1','rbsh=1 RBSH=0','rbody=1 RBODY=2','debug=-1'){
+        $invalid=$deck.Replace('.include contact.mod',$card.Replace($fields,$bad))
+        if($bad -eq 'debug=-1'){
+            $invalid=$deck.Replace('.include contact.mod',$card.Replace($fields,$variants.both)).Replace('w=10u','w=10u debug=-1')
+        }
+        [IO.File]::WriteAllText("$root/invalid.cir",$invalid)
+        & $Engine run "$root/invalid.cir" --csv "$root/invalid.csv" *> "$root/invalid.log"
+        if($LASTEXITCODE -ne 3 -or (Test-Path -LiteralPath "$root/invalid.csv")){throw "Expected rejection $bad ($LASTEXITCODE)"}
+    }
+} finally {
+    $env:SPICE_V2_SOI_OSDI_DIR=$saved
+}

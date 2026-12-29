@@ -4,7 +4,78 @@
 #include "parser/spice_parser.hpp"
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <numeric>
+
+// ARCH-QUAL-049. Integrate KCL on the hidden body independently of the
+// solver's companion current. P carries current but has no stored charge.
+static int check_dd_contact(spice::parser::ParseOptions opts, const std::string& corpus)
+{
+    std::ifstream file(corpus + "/bsim3soidd/nmosdd.mod");
+    std::string card{std::istreambuf_iterator<char>(file), {}};
+    const std::string fields = "RBODY = 0.0      RBSH = 0.0";
+    const auto pos = card.find(fields);
+    if (pos == std::string::npos) return 52;
+    card.replace(pos, fields.size(), "RBODY = 100 RBSH = 1000");
+    const auto input = "DD contact\nvd d 0 1.5\nvg g 0 pulse(1.2 1.201 20p 100p 100p 50p 400p)\n"
+                       "ve e 0 0\nvs s 0 0\nvp p 0 0.3\nm1 d g s e p n1 w=10u l=0.25u\n" +
+                       card + "\n.option gmin=1e-20\n.tran 2p 300p\n.end\n";
+    spice::parser::ParsedDeck deck{};
+    spice::devices::CompiledPlan plan{};
+    if (!spice::parser::parse_spice_deck(input, deck, opts).ok() ||
+        !spice::devices::compile_circuit(deck.circuit, plan).ok()) return 53;
+    auto node = [&](const char* id) {
+        return static_cast<std::size_t>(std::find_if(plan.signals.begin(), plan.signals.end(),
+            [&](const auto& signal) { return signal.id == id; }) - plan.signals.begin());
+    };
+    const auto b = node("v(m1:Body)"), p = node("v(p)");
+    if (b >= plan.node_unknown_count || p >= plan.node_unknown_count || b == p) return 54;
+    spice::analysis::TransientOptions tr{};
+    tr.step_s = 2e-12;
+    tr.stop_s = 300e-12;
+    spice::analysis::TransientResult wave{};
+    if (!spice::analysis::run_transient(plan, tr, wave).ok() || wave.samples.empty() ||
+        wave.samples.back().time_s != tr.stop_s) return 55;
+    std::vector<double> f(plan.unknown_count()), q(f.size()), g(plan.pattern.nnz()), c(g.size());
+    double last_t = 0, last_f = 0, last_q = 0, worst = 0, swing = 0;
+    unsigned corners = 0;
+    for (std::size_t k = 0; k < wave.samples.size(); ++k) {
+        const auto& sample = wave.samples[k];
+        spice::dae::StampTarget target{f, q, g, c};
+        plan.rollback_all_trials();
+        if (!plan.evaluate_all({sample.time_s, 300.15, spice::dae::AnalysisMode::Transient,
+                                sample.values}, target).ok()) return 56;
+        // All five pins have independent voltage sources, so no charge
+        // disappears into the eliminated ground equation.
+        const double total = std::accumulate(q.begin(), q.end(), 0.0);
+        if (!(std::abs(total) < 1e-27 && q[p] == 0 && std::abs(q[b]) > 1e-18 &&
+              std::abs(sample.values[b] - sample.values[p]) > 1e-3)) return 57;
+        if (k) {
+            const double dt = sample.time_s - last_t;
+            bool restart = k <= 2;
+            for (double edge : {20e-12, 120e-12, 170e-12, 270e-12}) {
+                if (std::abs(last_t - edge) < 1e-22) {
+                    if (!(dt > 0 && dt <= tr.step_s / 100 + 1e-22)) return 58;
+                    ++corners;
+                    restart = true;
+                }
+            }
+            const double balance = q[b] - last_q + dt * (restart ? f[b] : (last_f + f[b]) * 0.5);
+            if (!std::isfinite(balance)) return 59;
+            worst = std::max(worst, std::abs(balance));
+            swing = std::max(swing, std::abs(q[b] - last_q));
+        }
+        last_t = sample.time_s;
+        last_q = q[b];
+        last_f = f[b];
+    }
+    std::cout << "DD body intervals " << wave.samples.size() - 1 << " peak dQ " << swing
+              << " balance C " << worst << "\n";
+    return corners == 4 && swing > 1e-21 && worst < 1e-22 ? 0 : 60;
+}
+
 
 int main(int argc, char **argv)
 {
@@ -12,6 +83,7 @@ int main(int argc, char **argv)
         return 2;
     spice::parser::ParseOptions opts{};
     opts.soi_provider_dir = argv[1];
+    if (const int error = check_dd_contact(opts, argv[2])) return error;
     int failures = 0;
     for (const std::string family : {"dd", "fd", "pd"})
     {
@@ -188,6 +260,13 @@ int main(int argc, char **argv)
             return 16;
         const auto row = static_cast<std::size_t>(gate - plan.signals.begin());
         std::vector<double> f(plan.unknown_count()), q(f.size()), g(plan.pattern.nnz()), c(g.size());
+        // The large DD pulse also exercises floating-body rollback after LTE
+        // rejections. Its body must balance even without a contact source.
+        const auto body = std::find_if(plan.signals.begin(), plan.signals.end(),
+                                      [](const auto& s) { return s.id == "v(m1:Body)"; });
+        const auto body_row = static_cast<std::size_t>(body - plan.signals.begin());
+        if (family == "dd" && body_row >= plan.node_unknown_count) return 61;
+        double prior_bq = 0, prior_bf = 0, body_balance = 0;
         double prior_q = 0, prior_f = 0, prior_t = 0, worst_balance = 0;
         for (std::size_t k = 0; k < first.samples.size(); ++k)
         {
@@ -207,10 +286,24 @@ int main(int argc, char **argv)
                 if (!std::isfinite(imbalance))
                     return 18;
                 worst_balance = std::max(worst_balance, std::abs(imbalance));
+                if (family == "dd") {
+                    const double current = restart ? f[body_row] : (f[body_row] + prior_bf) * 0.5;
+                    const double residual = q[body_row] - prior_bq + (sample.time_s - prior_t) * current;
+                    if (!std::isfinite(residual)) return 62;
+                    body_balance = std::max(body_balance, std::abs(residual));
+                }
+            }
+            if (family == "dd") {
+                prior_bq = q[body_row];
+                prior_bf = f[body_row];
             }
             prior_q = q[row];
             prior_f = f[row];
             prior_t = sample.time_s;
+        }
+        if (family == "dd") {
+            std::cout << "DD floating body balance C " << body_balance << "\n";
+            if (body_balance > 1e-22) return 63;
         }
         // With displacement disabled this circuit is algebraic. Changes
         // in diagnostic outputs must not trigger integration retries.

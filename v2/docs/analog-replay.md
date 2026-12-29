@@ -1646,3 +1646,93 @@ probe EC5554E30F4B9E31564736314140505B13B77BC3183D650AFBD178D74AC48333
 release BD3C754439281794A3FD2C06C00073788C3AD49754CF69B370F3994C28F0AAAF
 ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
 ```
+
+### ARCH-QUAL-049 DD contact charge and edge resolution
+
+Base 9a8cdce, Windows x64 Release MSVC 19.44 /O2 /Ob2, AMD/BTF as in
+ARCH-QUAL-048. Rebuild the optional provider with the CLI. The old
+provider has no b3soidd_resistive descriptor. This remains a local
+ngspice-derived qualification kernel (e8285746c73a8229cf922487c8ccfcf6bea61bce).
+No vendor implementation is redistributed.
+
+Source comparison with RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074
+(crates/rspice-core-devices/src/device/mosfet/b3soi/dd.rs and dd/eval.rs,
+rspice-core/src/engine/transient/truncation.rs) found separate floating,
+ideal and resistive modes and per-device body charge history. The
+ngspice b3soiddset.c setup adds B behind P in the last case. V2 used to
+reserve only five rows and reject the kernel's sixth node. Reserve six
+rows for five external pins only in this case. Keep the existing kernel
+body-current law, dynamic Qb and compensating source charge. DEBUG=-1
+expansion is outside this descriptor. No changes to floating-body physics.
+
+From the x64 developer shell with validated paths as in ARCH-QUAL-048,
+use a fresh output directory and the pinned original corpus. Set the
+provider directory to that output. Commands below use PowerShell variables.
+
+```powershell
+& ./v2/scripts/Build-SoiQualification.ps1 -Source $ns -Output $o
+cmake --build $new -j4
+ctest --test-dir $new -j2 --timeout 600 --output-on-failure -E public_qualification
+ctest --test-dir $new --timeout 600 --output-on-failure -R public_qualification
+& "$new/spice_v2_soi_charge_tests.exe" $o $a
+& ./v2/tests/SoiQualification.ps1 -Corpus $a -Engine $engine -Provider $o -Ngspice $ng -Output $o
+& ./v2/tests/SoiBodyMapping.ps1 -Output $o
+& ./v2/tests/SoiDdContact.ps1 -Corpus $a -Engine $engine -Provider $o -Ngspice $ng -Output $o
+```
+
+The three generated N1 fixtures have VD 1.5 V, VP 0.3 V, a 1 mV gate
+pulse and RBODY 100, RBSH 1000 or both. All failed before the change.
+Compare all six node voltages and five branch currents at every ngspice-47+
+time without phase adjustment (1e-4 relative plus 1 uV or 1 nA absolute).
+With only the topology repair, stock passed but linear interpolation
+across each slope change missed gate and substrate current at the first
+refined samples, 12 misses per case. Limit the first BE step after a
+corner to the existing startup resolution, here 20 fs. This takes 181
+accepted intervals instead of 169 in the combined case, with zero retries.
+The same native CSV now passes both references for each fixture.
+
+| Reference | Samples per case | Mismatches / comparisons across three |
+|---|---:|---:|
+| Stock .tran 2p 300p | 170 | 0 / 5610 |
+| TMAX 0.5 ps | 618 | 0 / 20394 |
+
+The independent accepted-interval KCL check found peak body residual
+1.91602e-29 C for the combined contact and 3.28537e-28 C on the
+floating 2 V pulse (51 accepted, eight retries). Bound 1e-22 C.
+Moving Qb onto P in a disposable DD module failed the charge test at
+exit 57. Five malformed/unsupported cases rejected. Nine existing SOI
+oracle cases agreed and four hierarchical mapping checks passed.
+18 CTests plus public qualification passed, including the 3000-deck
+malformed input test (0x5EED2026). StrictDoc 0.30.4 parsed six files.
+LLVM 23 instrumented DD adapter coverage on the charge suite was
+312/372 lines and 167/224 branches. Vendor objects were uninstrumented.
+
+The same charge test with clang-cl /Od /clang:-fprofile-instr-generate
+/clang:-fcoverage-mapping on the two C++ units reported 481/922 lines
+and 290/732 branches in analyses.cpp and 1182/8389 lines and 652/7888
+branches in spice_parser.cpp. These are narrow test scopes. No PowerShell
+coverage was measured.
+
+Repeat the ARCH-QUAL-048 baseline CLI command (BTF AMD, stamp reuse,
+no PI) on the 6 ns DD ring in candidate/base/base/candidate order.
+Wall seconds 35.094 / 51.584 / 62.243 / 64.712 and CPU seconds
+32.469 / 44.422 / 54.109 / 58.484 under variable shared load.
+The two-run wall averages were 49.903 s candidate and 56.914 s base.
+No aggregate slowdown observed, insufficient timing stability for a
+speedup claim. Each CSV was identical with 4212 accepted intervals,
+1646 retries and 5858 stamp reuses. SHA-256 identifiers follow.
+
+- CSV 167B64246C8EE99B268A4CE3AB70AAB59D065714167CEC561E65FE89CC52FFD2
+- Candidate FA4E1C4E6F699F6E6881F9B0B27DBD8032ED17A75981DF937D4C32FF0150A7D0
+- DD CB1AEC496066CDE70D659635B9CA599FC01F96F01FCD806B0C97B515225A0FC7
+- Oracle 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- N1 card 6DDAF77E821457DC4B0A89E3BB7664C4E9F81CFD211F39F9F89C3BD5B6FD0FA8
+
+The generated fixtures add zero original corpus passes.
+At VP 0.1 V the combined case still fails Newton recovery. Stock ngspice
+reported about -65.25 V initial internal B after transient OP recovery,
+so this is unresolved. The 6 ns floating ring remains a diagnostic.
+Measure-SoiRing.ps1 -StopNs 6 on the unchanged ARCH-QUAL-048 references
+gave -29.694 ps lag for the single stock pair and -2.332 ps for the
+last of two refined 3 ps pairs. Unshifted output RMS remained 0.387722
+and 0.305816 V. Neither waveform agrees. RSpice review was source only.

@@ -209,12 +209,13 @@ static const char *diagnostics[] = {
 #endif
 };
 #define DEBUG_COUNT (sizeof diagnostics / sizeof diagnostics[0])
-static void setup_checked(bool diagnostic, void *h, void *inst, void *model, double t, uint32_t pins,
+static void setup_checked(bool diagnostic, bool resistive, void *h, void *inst, void *model, double t, uint32_t pins,
                           const SpiceOsdiSimParas *p, SpiceOsdiInitInfo *res)
 {
     Instance *s = inst;
     s->pins = pins;
-    s->count = pins == 5 ? TIED_N : FLOAT_N;
+    const unsigned base = resistive ? 6 : (pins == 5 ? TIED_N : FLOAT_N);
+    s->count = base;
     s->temp = t;
     if (s->debug == -1
 #ifdef PD_KERNEL
@@ -222,7 +223,7 @@ static void setup_checked(bool diagnostic, void *h, void *inst, void *model, dou
 #endif
     )
         s->count += DEBUG_COUNT;
-    if (diagnostic != (s->count > (pins == 5 ? TIED_N : FLOAT_N)))
+    if (diagnostic != (s->count > base) || s->count > N || (resistive && pins != 5))
         res->flags = SPICE_OSDI_EVAL_RET_FLAG_FATAL;
     ((Frame *)(s + 1))->owner = NULL;
     if (s->debug != 0 && s->debug != 1 && s->debug != -1)
@@ -232,14 +233,15 @@ static void setup_checked(bool diagnostic, void *h, void *inst, void *model, dou
     if (!(s->width > 0 && s->length > 0 && s->gmin >= 0 && t > 0))
         res->flags = SPICE_OSDI_EVAL_RET_FLAG_FATAL;
 }
-#define SETUP_WRAPPER(fn, flag)                                                                                        \
+#define SETUP_WRAPPER(fn, flag, contact)                                                                                        \
     static void fn(void *h, void *inst, void *model, double t, uint32_t pins, const SpiceOsdiSimParas *p,              \
                    SpiceOsdiInitInfo *res)                                                                             \
     {                                                                                                                  \
-        setup_checked(flag, h, inst, model, t, pins, p, res);                                                          \
+        setup_checked(flag, contact, h, inst, model, t, pins, p, res);                                                          \
     }
-SETUP_WRAPPER(setup_normal, false)
-SETUP_WRAPPER(setup_debug, true)
+SETUP_WRAPPER(setup_normal, false, false)
+SETUP_WRAPPER(setup_debug, true, false)
+SETUP_WRAPPER(setup_resistive, false, true)
 #define BAD SPICE_OSDI_EVAL_RET_FLAG_FATAL
 static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInfo *info)
 {
@@ -321,6 +323,11 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
             d->K(pNode) < 0 || d->K(pNode) >= DIM || d->K(bNode) < 0 || d->K(bNode) >= DIM ||
             K(temp)((GENmodel *)m, ckt))
             return BAD;
+#ifdef DD_KERNEL
+        // The charge row belongs to B, never the external contact P.
+        if (s->pins == 5 && s->count == 6 && (d->K(pNode) != 5 || d->K(bNode) != 6))
+            return BAD;
+#endif
         memcpy(&frame.initial, d, sizeof *d);
         frame.owner = s;
     }
@@ -436,12 +443,17 @@ static void load_c(void *inst, void *m, double alpha)
         *s->cptr[i] += alpha * s->c[i];
 }
 #define EXPORT __declspec(dllexport)
-EXPORT uint32_t OSDI_VERSION_MAJOR = 0, OSDI_VERSION_MINOR = 3, OSDI_NUM_DESCRIPTORS = 4;
+#ifdef DD_KERNEL
+#define DESCRIPTOR_COUNT 5
+#else
+#define DESCRIPTOR_COUNT 4
+#endif
+EXPORT uint32_t OSDI_VERSION_MAJOR = 0, OSDI_VERSION_MINOR = 3, OSDI_NUM_DESCRIPTORS = DESCRIPTOR_COUNT;
 EXPORT uint32_t OSDI_DESCRIPTOR_SIZE = sizeof(SpiceOsdiDescriptor);
-EXPORT SpiceOsdiDescriptor OSDI_DESCRIPTORS[4];
-static SpiceOsdiNode nodes[4][N];
+EXPORT SpiceOsdiDescriptor OSDI_DESCRIPTORS[DESCRIPTOR_COUNT];
+static SpiceOsdiNode nodes[DESCRIPTOR_COUNT][N];
 static const char *node_names[] = {"d", "g", "s", "e", "Body", "Body"};
-static SpiceOsdiJacobianEntry jac[4][N * N];
+static SpiceOsdiJacobianEntry jac[DESCRIPTOR_COUNT][N * N];
 static SpiceOsdiParamOpvar params[FIELDS];
 static const char *names[FIELDS] = {"w", "l", "junction_gmin", "ad", "as", "pd", "ps", "debug", "polarity"};
 // DllMain publishes immutable type metadata, never per-circuit state.
@@ -465,12 +477,16 @@ int __stdcall DllMain(void *module, unsigned reason, void *reserved)
         params[i].name = &names[i];
         params[i].flags = i < 8 ? SPICE_OSDI_PARA_KIND_INST : SPICE_OSDI_PARA_KIND_MODEL;
     }
-    for (unsigned t = 0; t < 4; t++)
+    for (unsigned t = 0; t < DESCRIPTOR_COUNT; t++)
     {
-        unsigned n = (t & 1) ? TIED_N : FLOAT_N;
+        const bool resistive = t == 4;
+        const bool diagnostic = t == 2 || t == 3;
+        unsigned n = resistive ? 6 : ((t & 1) ? TIED_N : FLOAT_N);
         for (unsigned j = 0; j < n; j++)
             nodes[t][j].name = node_names[j];
-        if (t >= 2)
+        if (resistive)
+            nodes[t][4].name = "p";
+        if (diagnostic)
             for (unsigned j = 0; j < DEBUG_COUNT; j++)
                 nodes[t][n++].name = diagnostics[j];
         for (unsigned j = 0; j < n * n; j++)
@@ -479,12 +495,13 @@ int __stdcall DllMain(void *module, unsigned reason, void *reserved)
             jac[t][j].flags = SPICE_OSDI_JACOBIAN_ENTRY_RESIST | SPICE_OSDI_JACOBIAN_ENTRY_REACT;
             jac[t][j].react_ptr_off = offsetof(Instance, cptr) + j * sizeof(double *);
         }
-        OSDI_DESCRIPTORS[t] = (SpiceOsdiDescriptor){.name = t == 3   ? MODULE "_tied_diagnostic"
+        OSDI_DESCRIPTORS[t] = (SpiceOsdiDescriptor){.name = resistive ? MODULE "_resistive"
+                                                            : t == 3   ? MODULE "_tied_diagnostic"
                                                             : t == 2 ? MODULE "_diagnostic"
                                                             : t == 1 ? MODULE "_tied"
                                                                      : MODULE,
                                                     .num_nodes = n,
-                                                    .num_terminals = (t & 1) ? 5 : 4,
+                                                    .num_terminals = (resistive || (t & 1)) ? 5 : 4,
                                                     .nodes = nodes[t],
                                                     .num_jacobian_entries = n * n,
                                                     .jacobian_entries = jac[t],
@@ -498,7 +515,8 @@ int __stdcall DllMain(void *module, unsigned reason, void *reserved)
                                                     .model_size = sizeof(Card),
                                                     .access = access_param,
                                                     .setup_model = setup_model,
-                                                    .setup_instance = t >= 2 ? setup_debug : setup_normal,
+                                                    .setup_instance = resistive ? setup_resistive
+                                                                      : diagnostic ? setup_debug : setup_normal,
                                                     .eval = evaluate,
                                                     .load_residual_resist = load_f,
                                                     .load_residual_react = load_q,

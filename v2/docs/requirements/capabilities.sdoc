@@ -770,6 +770,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-044
 
 [REQUIREMENT]
+UID: ARCH-QUAL-049
+STATUS: Proposed
+TITLE: DD body storage behind a resistive fifth terminal
+STATEMENT: >>>
+For a five-terminal level 56 device with positive RBODY or RBSH the qualification provider shall keep contact P separate from internal body B. Body charge shall enter B, contact P shall store no charge and the source shall close terminal charge conservation. A zero-resistance tie and a floating four-terminal body shall retain their existing topology. Reject negative or duplicate body resistances and unsupported resistive diagnostic expansion. In the SOI trapezoidal path cap the first post-corner proposal at startup resolution subject to the existing minimum step. Preserve tighter proposals, rollback and rejection limits. Verify accepted body charge balance and compare all voltages and currents on the same native time trace against separate stock and refined references.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/parser/spice_parser.cpp, scripts/SoiQualification.c and cpp/analysis/analyses.cpp to tests/soi_charge_tests.cpp, tests/SoiDdContact.ps1, tests/SoiQualification.ps1 and docs/analog-replay.md. The tests cover finite bias cases only.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-039
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

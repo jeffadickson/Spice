@@ -616,6 +616,15 @@ Diagnostic run_transient(
         voltage_peak[i] = std::abs(x_prev[i]);
     const bool restart_grid = charge_control || soi_trap;
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
+    // A resistive DD contact separates the charge-storing body from P.
+    // At a source corner, sample the new displacement current at startup
+    // resolution before growing the step. Never enlarge a tighter proposal.
+    const bool resolve_contact = soi_trap &&
+        std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
+            const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
+            return device && device->model_name == "b3soidd_resistive";
+        });
+    const double startup_step = h_desired;
     std::size_t bp_idx = 0;
     bool force_be_retry = false;
     double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
@@ -1010,7 +1019,7 @@ Diagnostic run_transient(
                 : 0.1;
             const double next = hit_breakpoint ? restart * h_desired :
                 (res.accepted_steps == 1 ? h : proposal);
-            double selected = next;
+            double selected = hit_breakpoint && resolve_contact ? std::min(next, startup_step) : next;
             if (opts.soi_pi) {
                 // Filter only an accepted proposal. Use the normalized
                 // voltage step ratios so the third-order root is applied
