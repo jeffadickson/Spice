@@ -134,6 +134,21 @@ else()
     endif()
 endif()
 
+# BTF is independent of KLU. The combined policy requires AMD as well.
+find_package(BTF CONFIG QUIET)
+if(TARGET SuiteSparse::BTF)
+    target_link_libraries(spice_linalg PRIVATE SuiteSparse::BTF)
+    target_compile_definitions(spice_linalg PRIVATE SPICE_V2_HAS_BTF=1)
+else()
+    find_path(SPICE_BTF_INCLUDE_DIR NAMES btf.h PATH_SUFFIXES suitesparse)
+    find_library(SPICE_BTF_LIBRARY NAMES btf)
+    if(SPICE_BTF_INCLUDE_DIR AND SPICE_BTF_LIBRARY)
+        target_include_directories(spice_linalg SYSTEM PRIVATE ${SPICE_BTF_INCLUDE_DIR})
+        target_link_libraries(spice_linalg PRIVATE ${SPICE_BTF_LIBRARY})
+        target_compile_definitions(spice_linalg PRIVATE SPICE_V2_HAS_BTF=1)
+    endif()
+endif()
+
 # 4. Generic OSDI 0.3/0.4 dynamic model loader (ARCH-MOD-001, ARCH-MOD-002).
 add_library(spice_osdi STATIC
     cpp/osdi/osdi_loader.cpp

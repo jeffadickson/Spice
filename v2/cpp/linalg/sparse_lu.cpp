@@ -2,6 +2,9 @@
 
 #if defined(SPICE_V2_HAS_AMD)
 #include <amd.h>
+#if defined(SPICE_V2_HAS_BTF)
+#include <btf.h>
+#endif
 #endif
 
 #include <algorithm>
@@ -20,6 +23,64 @@ constexpr double kSparsePivotTol = 1.0e-30;
 constexpr double kSparseRefineTrigger = 1.0e-12;
 constexpr int kSparseMaxRefine = 3;
 
+#if defined(SPICE_V2_HAS_AMD) && defined(SPICE_V2_HAS_BTF)
+// BTF returns P*A*Q in upper block form. Extract only diagonal blocks
+// for symbolic ordering. Numeric LU still sees every off-block coupling
+// and selects pivots in physical row coordinates.
+int order_blocks(int n, std::vector<int>& ap, std::vector<int>& ai,
+                 std::vector<int>& order, std::size_t& block_count) {
+    const auto size = order.size();
+    std::vector<int> p(size), q(size), bounds(size + 1), work(5 * size);
+    double effort = 0;
+    int matches = 0;
+    const int blocks = btf_order(n, ap.data(), ai.data(), 0, &effort, p.data(),
+                                 q.data(), bounds.data(), &matches, work.data());
+    // A deficient matching flags unmatched columns. Never use those as indices.
+    if (matches != n || blocks < 1 || blocks > n || bounds[0] != 0 || bounds[blocks] != n)
+        return AMD_INVALID;
+    block_count = static_cast<std::size_t>(blocks);
+    if (blocks == 1)
+        return amd_order(n, ap.data(), ai.data(), order.data(), nullptr, nullptr);
+
+    std::vector<int> inverse(size, -1), ptr, rows, permutation;
+    for (int i = 0; i < n; ++i) {
+        if (p[i] < 0 || p[i] >= n || inverse[p[i]] >= 0 || q[i] < 0 || q[i] >= n)
+            return AMD_INVALID;
+        inverse[p[i]] = i;
+    }
+    for (int b = 0; b < blocks; ++b) {
+        const int begin = bounds[b], end = bounds[b + 1];
+        if (end <= begin || end > n) return AMD_INVALID;
+        if (end == begin + 1) {
+            order[begin] = q[begin];
+            continue;
+        }
+        ptr.assign(1, 0);
+        rows.clear();
+        for (int k = begin; k < end; ++k) {
+            const int col = q[k];
+            for (int j = ap[col]; j < ap[col + 1]; ++j) {
+                const int row = inverse[ai[j]];
+                if (row >= end) return AMD_INVALID;
+                if (row >= begin) rows.push_back(row - begin);
+            }
+            // Row matching may destroy the original CSC sort order.
+            std::sort(rows.begin() + ptr.back(), rows.end());
+            ptr.push_back(static_cast<int>(rows.size()));
+        }
+        permutation.resize(static_cast<std::size_t>(end - begin));
+        const int status = amd_order(end - begin, ptr.data(), rows.data(), permutation.data(), nullptr, nullptr);
+        if (status != AMD_OK) return status;
+        for (int k = begin; k < end; ++k) {
+            const int local = permutation[k - begin];
+            if (local < 0 || local >= end - begin) return AMD_INVALID;
+            order[k] = q[begin + local];
+        }
+    }
+    return AMD_OK;
+}
+#endif
+
 /*
  * Pure C++20 left-looking Gilbert-Peierls sparse LU solver with partial pivoting
  * (real64 & complex64). Numeric work depends on fill and pivot order.
@@ -32,11 +93,13 @@ public:
     explicit SparseLuImpl(BackendPreference ordering) : ordering_(ordering) {}
 
     std::string name() const {
+        if (ordering_ == BackendPreference::SparseBtfAmd) return "sparse_btf_amd";
         if (ordering_ == BackendPreference::SparseAmd) return "sparse_amd";
         return ordering_ == BackendPreference::SparseDegree ? "sparse_degree" : "sparse_lu";
     }
 
     core::Diagnostic analyze(const core::CscPattern& pattern) {
+        stats_.structural_blocks = 0;
         auto diag = pattern.validate();
         if (!diag.ok()) {
             analyzed_ = false;
@@ -54,7 +117,7 @@ public:
         analyzed_ = factored_ = false;
         order_.clear();
 #if defined(SPICE_V2_HAS_AMD)
-        if (ordering_ == BackendPreference::SparseAmd) {
+        if (ordering_ == BackendPreference::SparseAmd || ordering_ == BackendPreference::SparseBtfAmd) {
             // AMD forms the structural union A + transpose(A). Its output
             // maps elimination positions to original columns. Numeric LU
             // still selects rows independently by partial pivoting.
@@ -68,8 +131,16 @@ public:
             std::transform(pattern.row_idx.begin(), pattern.row_idx.end(), rows.begin(), narrow);
             if (rows.empty()) rows.push_back(0); // AMD requires a non-null array even for an empty pattern.
             std::vector<int> permutation(n_);
-            const int status = amd_order(static_cast<int>(n_), pointers.data(), rows.data(),
-                                         permutation.data(), nullptr, nullptr);
+            int status = AMD_OK;
+#if defined(SPICE_V2_HAS_BTF)
+            if (ordering_ == BackendPreference::SparseBtfAmd) {
+                status = order_blocks(static_cast<int>(n_), pointers, rows, permutation, stats_.structural_blocks);
+            } else
+#endif
+            {
+                status = amd_order(static_cast<int>(n_), pointers.data(), rows.data(),
+                                   permutation.data(), nullptr, nullptr);
+            }
             if (status != AMD_OK)
                 return core::Diagnostic::error(status == AMD_OUT_OF_MEMORY ? core::StatusCode::ResourceExhausted
                                                                            : core::StatusCode::NumericalFailure,

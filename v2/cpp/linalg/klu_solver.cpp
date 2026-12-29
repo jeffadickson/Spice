@@ -292,6 +292,14 @@ bool amd_is_linked() noexcept {
 #endif
 }
 
+bool btf_amd_is_linked() noexcept {
+#if defined(SPICE_V2_HAS_BTF)
+    return amd_is_linked();
+#else
+    return false;
+#endif
+}
+
 bool klu_is_linked() noexcept {
 #if defined(SPICE_V2_HAS_KLU)
     return true;
@@ -308,6 +316,10 @@ core::Diagnostic create_real_solver(
         case BackendPreference::DenseLu:
             out_solver = make_dense_real_solver();
             return core::Diagnostic::success();
+        case BackendPreference::SparseBtfAmd:
+            if (!btf_amd_is_linked()) return core::Diagnostic::error(
+                core::StatusCode::Unsupported, "SuiteSparse BTF and AMD are required");
+            [[fallthrough]];
         case BackendPreference::SparseAmd:
             if (!amd_is_linked()) return core::Diagnostic::error(
                 core::StatusCode::Unsupported, "SuiteSparse AMD is not linked in this build");
@@ -343,6 +355,10 @@ core::Diagnostic create_complex_solver(
         case BackendPreference::DenseLu:
             out_solver = make_dense_complex_solver();
             return core::Diagnostic::success();
+        case BackendPreference::SparseBtfAmd:
+            if (!btf_amd_is_linked()) return core::Diagnostic::error(
+                core::StatusCode::Unsupported, "SuiteSparse BTF and AMD are required");
+            [[fallthrough]];
         case BackendPreference::SparseAmd:
             if (!amd_is_linked()) return core::Diagnostic::error(
                 core::StatusCode::Unsupported, "SuiteSparse AMD is not linked in this build");

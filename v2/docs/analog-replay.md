@@ -1392,3 +1392,137 @@ amd.dll D7ACF3CE539DCCD18065A078CF9AB6617CC9DEF1379A3C7D6AE3A6ACCA915933
 ngspice_con.exe 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
 rspice-ngspice-case-runner.exe 4F54523100FB57FFF20B4944A755812D4B5129D2E6E0EB1BDC43B0A50AC739F8
 ```
+
+## Matched block ordering and SOI tangent trials (ARCH-LIN-009, ARCH-QUAL-047)
+
+### Selection and implementation
+
+`--btf-amd-order` uses SuiteSparse BTF structural matching and strong
+components to form an upper block triangular pattern. It requires a
+complete matching. Each nonsingleton diagonal block gets an AMD
+permutation in matched coordinates. A single block keeps the existing
+global AMD permutation. The resulting column order goes into V2 numeric
+LU with global partial row pivoting. Off-block entries stay in the solve
+and refinement. This does not schedule independent numeric factorizations.
+Transient JSON includes `structural_blocks`. Select one ordering only.
+
+RSpice at 29c28a022625fd7cc2c56ead1cce2d3066663074 performs structural
+matching before component discovery and block AMD in
+`crates/rspice-matrix/src/klu.rs`. Its native DD model in
+`crates/rspice-core-devices/src/device/mosfet/b3soi/dd.rs` uses
+model-specific predicted drain and body currents. V2 uses the terminal
+derivatives already provided by OSDI. No native model internals or
+RSpice solver code are required.
+
+`--predict-soi-devices` includes exact bypass and inherits its
+stateless, deterministic B3SOI trap restrictions. When a Newton update
+is too large for convergence, a line search trial can use the previous
+exact stamps plus G times the local voltage change for current and C
+times that change for charge. Require each voltage change to be at most
+1 nV and summed absolute contributions per terminal to be at most 1 pA
+and 1e-21 C including multiplicity. These thresholds bound the linear
+correction, not the nonlinear error. A prediction consumes the cache.
+A convergence-eligible probe requires exact stamps. Rejected steps
+discard trial state. JSON separates `predicted_devices` from exact
+`device_bypasses`. Checkpoint sessions exclude both new options.
+Neither option changes the default policy.
+
+### Reproduction
+
+Base 652896e plus this change. Repeat the ARCH-LIN-008 MSVC x64
+Release setup, adding `-DSPICE_BTF_INCLUDE_DIR=<include>` and
+`-DSPICE_BTF_LIBRARY=<import-library>`. CMake also accepts
+`SuiteSparse::BTF` from a package configuration. The local test used
+BTF 1.1.3 from the same ngspice source tree as AMD, built separately
+with MSVC `/LD /MD /O2` from btf_order.c, btf_maxtrans.c and
+btf_strongcomp.c, exporting btf_order. Keep the two DLLs on PATH.
+No KLU numeric backend, vcpkg build or Linux build was exercised.
+
+Use the same 1 ns FD and DD diagnostic decks and CLI outputs as
+ARCH-LIN-008. Compare natural, AMD, BTF plus AMD (BTF), and BTF plus
+prediction (Predict). Run AMD, Predict, BTF, natural then reverse.
+The host was shared. CPU and elapsed observations are seconds.
+
+| Ring | Policy | CPU seconds | Wall seconds |
+|---|---|---:|---:|
+| FD | Natural | 3.906 / 4.031 | 7.723 / 5.159 |
+| FD | AMD | 3.688 / 4.047 | 10.913 / 5.986 |
+| FD | BTF | 3.719 / 3.703 | 8.376 / 4.796 |
+| FD | Predict | 3.203 / 3.609 | 7.930 / 6.169 |
+| DD | Natural | 13.672 / 13.688 | 18.771 / 16.641 |
+| DD | AMD | 6.172 / 5.750 | 21.122 / 8.255 |
+| DD | BTF | 5.547 / 5.828 | 8.782 / 7.560 |
+| DD | Predict | 5.625 / 5.734 | 16.937 / 7.787 |
+
+Both rings formed seven structural blocks. FD recorded 34558 predictions
+and 2785 exact hits. DD recorded 45327 and 2588. CSV hashes matched
+between passes within each mode. Natural and AMD reproduced their
+ARCH-LIN-008 hashes. Prediction saved CPU time on FD versus BTF alone
+in both trials. DD results were mixed. Two passes on a shared host
+do not establish a consistent wall-time gain.
+
+Using the ARCH-LIN-008 oracle commands on the same shortened inputs,
+ngspice-47+ took 1.039 s FD and 1.510 s DD wall. The debug RSpice
+case runner with a live reference and added `.print tran v(out)`
+took 8.810 s FD (zero reported mismatches) and 4.546 s DD (ten).
+The harness checks one signal. V2 writes all signals. These timings
+do not isolate solver kernels.
+
+With the same all-signal comparison and interpolation as ARCH-LIN-008,
+all four policies missed 1781/3720 FD and 8481/10332 DD values at 1 ns.
+BTF versus Predict v(out) RMS errors were 0.503549 / 0.503549 V FD
+and 0.379060 / 0.379067 V DD. No phase alignment was applied.
+
+### Six-nanosecond diagnostics
+
+Repeat with the frozen ARCH-LIN-008 stock and refined references, using
+1e-4 relative plus 1e-6 V or 1e-9 A absolute on the reference grid.
+The 3 ps and 1.25 ps rows are refined references only.
+
+| Reference | BTF misses | Predict misses | Values | BTF / Predict v(out) RMS error (V) |
+|---|---:|---:|---:|---:|
+| FD stock | 9475 | 9475 | 25200 | 0.330086 / 0.330068 |
+| FD 3 ps | 31704 | 31704 | 120840 | 0.042268 / 0.042262 |
+| FD 1.25 ps | 76370 | 76372 | 288840 | 0.095504 / 0.095509 |
+| DD stock | 44655 | 44650 | 61500 | 0.387722 / 0.387738 |
+| DD 3 ps | 223284 | 223154 | 330296 | 0.305816 / 0.305816 |
+
+FD accepted steps / retries changed from 2077 / 713 to 2076 / 710.
+DD changed from 4212 / 1646 to 4209 / 1657. Prediction reduced DD
+misses but increased stock DD RMS error and finest FD misses. Neither
+ring agrees with ngspice. Keep both policies experimental. These tests
+do not qualify the original 50 ns decks.
+
+### Verification
+
+* Release CTest 18/18 (`ctest --test-dir <build> -j2 --timeout 600 --output-on-failure -E public_qualification`).
+  Includes 3000 seeded malformed decks (0x5EED2026) and 64 real/complex
+  star trials per ordering (0xDE6). The off-diagonal matching case
+  exposed three blocks and retained its off-block couplings. With
+  both provider defines omitted the linear suite passed 15/15 including
+  explicit refusal. Conflicting ordering flags returned 2, incompatible
+  adaptive prediction returned 4.
+* `spice_v2_soi_charge_tests <provider> <corpus>` passed. Original
+  exact modes still require bitwise replay. The first attempt to compare
+  predicted and unpredicted trajectories bitwise failed at DD (exit 31).
+  Diagnostics after limiting prediction to nonconverged updates measured
+  a peak time shift of 1.21e-22 s and a peak absolute scalar difference
+  of 1.61e-12. The separate prediction test checks every sample within
+  1e-20 s, 1e-10 V and 1e-12 A of full evaluation, with identical
+  retry counts and bitwise replay with converged stamp reuse enabled.
+  No ngspice comparison thresholds changed.
+* Replayed the nine ARCH-LIN-008 SOI cases via Run-OriginalCorpus
+  with both new flags and Compare-OriginalCorpus against ngspice.
+  Nine agreed across body, charge and AC checks. No full corpus run.
+* Two targeted mutants detected. Replacing the singleton permutation
+  with zero failed the structural tests. Disabling prediction failed
+  the one-ULP case (exit 41). StrictDoc 0.30.4 parsed all six files.
+* LLVM coverage from M2a and SOI charge tests (line / branch) was
+  91.57% / 81.62% sparse_lu.cpp, 84.29% / 82.50% klu_solver.cpp,
+  78.12% / 62.71% analyses.cpp, 56.39% / 36.93% newton.cpp and
+  51.47% / 37.75% osdi_loader.cpp. CLI and external libraries were
+  unmeasured.
+
+Raw logs and waveforms remain in E:/Artifacts/Spice-V2-btf-652896e.
+Final CLI SHA-256 47DC36929995EEC9EAF8072B57348014592AC21FF8A033497472A1106F8A2E27.
+BTF DLL SHA-256 AC0F691F884BF2F6B44CE22D4B5690E5B2E7222727D6348625A4FA0011A5F198.

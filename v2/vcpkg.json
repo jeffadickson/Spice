@@ -6,6 +6,7 @@
   "dependencies": [
     "suitesparse-klu",
     "suitesparse-amd",
+    "suitesparse-btf",
     "catch2"
   ]
 }

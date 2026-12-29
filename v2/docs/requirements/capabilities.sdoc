@@ -742,6 +742,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-045
 
 [REQUIREMENT]
+UID: ARCH-QUAL-047
+STATUS: Proposed
+TITLE: Bounded SOI tangent trials
+STATEMENT: >>>
+When explicitly enabled, a stateless B3SOI transient trial may use the preceding exact terminal linearization for changes up to 1e-9 V, with summed absolute tangent changes per terminal up to 1e-12 A and 1e-21 C. Count predictions separately, forbid chained prediction, and require full device evaluation and residual acceptance before publishing a predicted trial to history.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/osdi/osdi_loader.cpp, cpp/solver/newton.cpp and cpp/analysis/analyses.cpp through cpp/cli/main.cpp to tests/soi_charge_tests.cpp and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-046
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

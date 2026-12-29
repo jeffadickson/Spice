@@ -466,12 +466,18 @@ public:
                               desc_->num_states == 0u && device_desc_.kind_id.starts_with("osdi.b3soi");
         bool identical = eligible && previous_valid && ctx.newton_iter > cached_iteration_ &&
                          ctx.time_s == cached_time_ && ctx.temperature_k == cached_temp_;
+        bool predict = identical && ctx.predicted_devices != nullptr;
         const std::size_t local_dim = unique_unknowns_.size() + 1u;
+        if (predict) delta_.resize(local_dim);
         local_x_[0] = 0.0; // Ground sink. The loop overwrites every other slot.
         for (std::size_t k = 0; k < unique_unknowns_.size(); ++k) {
             const std::uint32_t u = unique_unknowns_[k].value;
             if (u >= ctx.x.size() || !std::isfinite(ctx.x[u])) {
                 return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite input to OSDI eval", instance_id_);
+            }
+            if (predict) {
+                delta_[k + 1u] = ctx.x[u] - local_x_[k + 1u];
+                predict = std::abs(delta_[k + 1u]) <= 1e-9; // volts
             }
             identical = identical && std::memcmp(&local_x_[k + 1u], &ctx.x[u], sizeof(double)) == 0;
             local_x_[k + 1u] = ctx.x[u];
@@ -483,6 +489,14 @@ public:
                 cached_iteration_ = ctx.newton_iter;
                 cache_valid_ = true;
             }
+            return status;
+        }
+
+        // Never chain predictions. The cache was consumed above and only a
+        // fresh descriptor evaluation can publish another linearization.
+        if (predict && predict_stamps()) {
+            auto status = scatter(target, false);
+            if (status.ok()) ++*ctx.predicted_devices;
             return status;
         }
 
@@ -668,6 +682,28 @@ public:
     }
 
 private:
+    // Apply the terminal tangent to both current and charge. Bound the
+    // sum of absolute contributions per terminal so cancellation cannot
+    // hide a large change. A miss falls through to a full model reload.
+    bool predict_stamps() {
+        current_bound_.assign(local_x_.size(), 0.0);
+        charge_bound_.assign(local_x_.size(), 0.0);
+        for (std::uint32_t j = 0; j < desc_->num_jacobian_entries; ++j) {
+            const auto& e = desc_->jacobian_entries[j];
+            const auto row = local_node_slot_[e.nodes.node_1];
+            const auto col = local_node_slot_[e.nodes.node_2];
+            if (!row || !col) continue;
+            const double df = jac_resist_buf_[j] * delta_[col];
+            const double dq = jac_react_buf_[j] * delta_[col];
+            current_bound_[row] += std::abs(m_mult_ * df);
+            charge_bound_[row] += std::abs(m_mult_ * dq);
+            if (!(current_bound_[row] <= 1e-12 && charge_bound_[row] <= 1e-21)) return false;
+            f_local_[row] += df;
+            q_local_[row] += dq;
+        }
+        return true;
+    }
+
     // Cached and freshly computed stamps share finite checks and ordering.
     Diagnostic scatter(StampTarget& target, bool load_lim) const {
         for (std::size_t k = 0; k < unique_unknowns_.size(); ++k) {
@@ -780,6 +816,7 @@ private:
     std::vector<double> next_state_;
     std::vector<double> accepted_state_;
     std::vector<double> local_x_;
+    std::vector<double> delta_, current_bound_, charge_bound_;
     std::vector<double> f_local_;
     std::vector<double> q_local_;
     std::vector<double> flim_local_;

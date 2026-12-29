@@ -348,6 +348,20 @@ RELATIONS:
   VALUE: ARCH-LIN-007
 
 [REQUIREMENT]
+UID: ARCH-LIN-009
+STATUS: Proposed
+TITLE: Matched block triangular sparse ordering
+STATEMENT: >>>
+Explicit BTF plus AMD selection shall require both providers, reject incomplete structural matching, report the block count, order diagonal blocks separately, retain off-block coupling and restore physical unknown order. A single block shall preserve ordinary AMD ordering. Numeric row pivot selection and residual checks shall remain independent of the structural matching.
+<<<
+COMMENT: >>>
+Inferred. Trace cpp/linalg/sparse_lu.cpp and cpp/linalg/klu_solver.cpp through cpp/cli/main.cpp to tests/m2a_linear_engine_tests.cpp and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-LIN-008
+
+[REQUIREMENT]
 UID: ARCH-LIN-004
 STATUS: Proposed
 TITLE: Independent numerical solver verification

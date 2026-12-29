@@ -140,7 +140,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--csv <out.csv>] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth] [--degree-order | --amd-order] [--reuse-soi-stamps] [--bypass-soi-devices]\n";
+           "[--no-audit] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -314,6 +314,8 @@ int main(int argc, char** argv) {
     bool limit_soi_growth = false;
     bool degree_order = false;
     bool amd_order = false;
+    bool btf_order = false;
+    bool predict_soi_devices = false;
     bool bypass_soi_devices = false;
     bool reuse_soi_stamps = false;
     std::string method_override;
@@ -333,6 +335,10 @@ int main(int argc, char** argv) {
             limit_soi_growth = true;
         } else if (arg == "--degree-order") {
             degree_order = true;
+        } else if (arg == "--btf-amd-order") {
+            btf_order = true;
+        } else if (arg == "--predict-soi-devices") {
+            predict_soi_devices = bypass_soi_devices = true;
         } else if (arg == "--amd-order") {
             amd_order = true;
         } else if (arg == "--bypass-soi-devices") {
@@ -462,12 +468,13 @@ int main(int argc, char** argv) {
         return kExitParseOrValidate;
     }
     spice::analysis::AnalysisCommonOptions common{};
-    if (amd_order && degree_order) {
+    if (amd_order + degree_order + btf_order > 1) {
         std::cerr << "error: select only one matrix ordering\n";
         return 2;
     }
     if (amd_order) common.backend = spice::linalg::BackendPreference::SparseAmd;
-    if ((degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+    if (btf_order) common.backend = spice::linalg::BackendPreference::SparseBtfAmd;
+    if ((btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
         std::cerr << "error: ordering and bypass are unavailable for checkpoint sessions\n";
         return 2;
     }
@@ -775,6 +782,7 @@ int main(int argc, char** argv) {
                 opts.limit_soi_growth = limit_soi_growth;
                 opts.reuse_soi_stamps = reuse_soi_stamps;
                 opts.bypass_soi_devices = bypass_soi_devices;
+                opts.predict_soi_devices = predict_soi_devices;
                 opts.common = common;
                 const auto d = spice::analysis::run_transient(plan, opts, res);
                 if (!d.ok()) {
@@ -785,6 +793,8 @@ int main(int argc, char** argv) {
             json << "    {\"kind\": \"tran\", \"samples\": " << res.samples.size()
                  << ", \"accepted_steps\": " << res.accepted_steps
                  << ", \"rejected_steps\": " << res.rejected_steps;
+            if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
+            if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
             if (reuse_soi_stamps) json << ", \"stamp_reuses\": " << res.stamp_reuses;
             json << "}";

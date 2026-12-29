@@ -83,14 +83,16 @@ Diagnostic evaluate_residual_and_jacobian(
     std::size_t newton_iter,
     bool enable_limiting,
     bool is_line_search_probe,
-    NewtonScratch& s) {
+    NewtonScratch& s,
+    bool permit_prediction = false) {
     SPICE_CONTRACT_PRE(x.size() == plan.unknown_count());
     SPICE_CONTRACT_PRE(s.res.size() == plan.unknown_count());
     SPICE_CONTRACT_PRE(s.jac.size() == plan.pattern.nnz());
     SPICE_CONTRACT_PRE(gmin >= 0.0);
 
     EvalContext ctx{problem.time_s, problem.temperature_k, problem.mode, x,
-                    newton_iter, enable_limiting, is_line_search_probe, problem.device_bypasses};
+                    newton_iter, enable_limiting, is_line_search_probe, problem.device_bypasses,
+                    permit_prediction ? problem.predicted_devices : nullptr};
     s.step_limited = false;
     StampTarget target{s.f, s.q, s.g, s.c, s.f_lim, s.q_lim, &s.step_limited};
     if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;
@@ -218,7 +220,10 @@ Diagnostic run_newton_stage(
                 std::copy(x.begin(), x.end(), s.x_cand.begin());
                 simd::axpy(s.x_cand, lam, s.dx);
                 if (auto d = evaluate_residual_and_jacobian(
-                        plan, problem, gmin, s.x_cand, iter + 1u, false, true, s);
+                        // Only a nonconverged update may use a tangent. A
+                        // candidate eligible for acceptance always evaluates
+                        // the actual model before history can be published.
+                        plan, problem, gmin, s.x_cand, iter + 1u, false, true, s, upd_norm > 1.0);
                     d.ok()) {
                     const double cand_norm = scaled_residual_norm(plan, s.res, s.x_cand, opts);
                     if (std::isfinite(cand_norm)) {

@@ -60,6 +60,7 @@ struct EvalContext {
     bool is_line_search_probe{false}; /* True during backtracking probe (preserve Newton prev_state) */
     // Non-null only for explicitly iteration-independent transient providers.
     std::size_t* device_bypasses{nullptr};
+    std::size_t* predicted_devices{nullptr};
 };
 
 /*

@@ -644,7 +644,8 @@ static void verify_permuted_solve(BackendPreference backend) {
     std::unique_ptr<ComplexLinearSolver> ac;
     REQUIRE(create_real_solver(backend, real).ok());
     REQUIRE(create_complex_solver(backend, ac).ok());
-    REQUIRE(real->name() == (backend == BackendPreference::SparseAmd ? "sparse_amd" : "sparse_degree"));
+    REQUIRE(real->name() == (backend == BackendPreference::SparseBtfAmd ? "sparse_btf_amd" :
+                             backend == BackendPreference::SparseAmd ? "sparse_amd" : "sparse_degree"));
     REQUIRE(ac->name() == real->name());
     REQUIRE(real->analyze(star).ok());
     REQUIRE(ac->analyze(star).ok());
@@ -680,6 +681,41 @@ static void verify_permuted_solve(BackendPreference backend) {
 
 TEST_CASE("Degree ordering restores original unknowns and reanalyzes", "[m2a][sparse]") {
     verify_permuted_solve(BackendPreference::SparseDegree);
+}
+
+TEST_CASE("BTF matching separates one-way dependencies without dropping coupling", "[m2a][sparse]") {
+    std::unique_ptr<RealLinearSolver> real;
+    std::unique_ptr<ComplexLinearSolver> ac;
+    const auto backend = BackendPreference::SparseBtfAmd;
+    if (!btf_amd_is_linked()) {
+        REQUIRE(!create_real_solver(backend, real).ok());
+        REQUIRE(!create_complex_solver(backend, ac).ok());
+        return;
+    }
+    verify_permuted_solve(backend);
+    REQUIRE(create_real_solver(backend, real).ok());
+    REQUIRE(create_complex_solver(backend, ac).ok());
+    // The missing (0,0) entry requires a structural match off the diagonal.
+    const CscPattern split{4, {0,1,4,6,8}, {1, 0,1,2, 0,2, 1,3}};
+    REQUIRE(real->analyze(split).ok());
+    REQUIRE(ac->analyze(split).ok());
+    REQUIRE(real->stats().structural_blocks == 3);
+    REQUIRE(ac->stats().structural_blocks == 3);
+    const std::vector<double> values{2, 3,5,1, 1,4, -2,3};
+    const std::vector<double> rhs{9,4,14,12};
+    std::vector<double> x(4);
+    REQUIRE(real->factor(values).ok());
+    REQUIRE(real->solve(rhs, x).ok());
+    REQUIRE(real_backward_error(split, values, x, rhs) < 1e-13);
+    std::vector<Complex> a(values.begin(), values.end()), b(rhs.begin(), rhs.end()), z(4);
+    a[0] += Complex(0,1);
+    b[1] += Complex(0,1);
+    REQUIRE(ac->factor(a).ok());
+    REQUIRE(ac->solve(b, z).ok());
+    for (std::size_t i = 0; i < 4; ++i)
+        REQUIRE(std::abs(z[i] - double(i + 1)) < 1e-12);
+    REQUIRE(!real->analyze(CscPattern{2,{0,1,2},{0,0}}).ok());
+    REQUIRE(!real->solve(rhs, x).ok());
 }
 
 TEST_CASE("AMD restores original unknowns or explicitly refuses when unavailable", "[m2a][sparse]") {

@@ -43,10 +43,12 @@ int main(int argc, char **argv)
             // Check the actual device counter as well as the complete stamps.
             auto local = op.values;
             std::size_t hits = 0;
+            std::size_t predictions = 0;
+            bool allow_prediction = false;
             auto probe = [&](std::size_t iteration, double t = 1e-10) {
                 spice::dae::StampTarget target{f, q, g, c};
                 return plan.evaluate_all({t, 300.15, spice::dae::AnalysisMode::Transient, local,
-                                          iteration, false, true, &hits}, target).ok();
+                                          iteration, false, true, &hits, allow_prediction ? &predictions : nullptr}, target).ok();
             };
             if (!probe(0) || hits != 0) return 33;
             const auto expected_f = f, expected_g = g, expected_q = q, expected_c = c;
@@ -60,6 +62,15 @@ int main(int argc, char **argv)
             if (!probe(5, 2e-10) || hits != 2) return 37;
             plan.commit_all_trials();
             if (!probe(6, 2e-10) || hits != 2 || !eval(op.values)) return 38;
+            allow_prediction = true;
+            local = op.values;
+            if (!probe(0)) return 40;
+            local[0] = std::nextafter(local[0], 10.0);
+            if (!probe(1) || predictions != 1) return 41;
+            // A prediction cannot become the next linearization point.
+            if (!probe(2) || predictions != 1 || hits != 2) return 42;
+            local[0] += 1e-4;
+            if (!probe(3) || predictions != 1 || !eval(op.values)) return 43;
             const auto stamp = c;
             const auto base = q;
             constexpr double h = 1e-5; // volts
@@ -127,8 +138,10 @@ int main(int argc, char **argv)
         // Reject stale trial stamps by comparing every sample on the same
         // plan, including all retries and a return to ordinary evaluation.
         if (first.stamp_reuses != 0) return 29;
-        for (const unsigned mode : {1u, 2u, 3u, 0u}) {
+        spice::analysis::TransientResult predicted{};
+        for (const unsigned mode : {1u, 2u, 3u, 4u, 5u, 0u}) {
             const bool reuse = (mode & 1u) != 0;
+            tr.predict_soi_devices = (mode & 4u) != 0;
             tr.bypass_soi_devices = (mode & 2u) != 0;
             tr.reuse_soi_stamps = reuse;
             spice::analysis::TransientResult replay{};
@@ -136,9 +149,26 @@ int main(int argc, char **argv)
                 (replay.stamp_reuses > 0) != reuse || replay.rejected_steps != first.rejected_steps ||
                 replay.samples.size() != first.samples.size())
                 return 30;
-            for (std::size_t k = 0; k < first.samples.size(); ++k)
-                if (replay.samples[k].time_s != first.samples[k].time_s ||
-                    replay.samples[k].values != first.samples[k].values)
+            // Tangent trials can change Newton iterates and the accepted
+            // grid. Check all voltages and branch currents against exact
+            // evaluation, then require bitwise replay within each policy.
+            if (mode == 4u) {
+                predicted = replay;
+                for (std::size_t k = 0; k < first.samples.size(); ++k) {
+                    const auto& actual = predicted.samples[k];
+                    const auto& expected = first.samples[k];
+                    if (!(std::abs(actual.time_s - expected.time_s) <= 1e-20) ||
+                        actual.values.size() != expected.values.size()) return 44;
+                    for (std::size_t j = 0; j < actual.values.size(); ++j) {
+                        const double limit = j < plan.node_unknown_count ? 1e-10 : 1e-12;
+                        if (!(std::abs(actual.values[j] - expected.values[j]) <= limit)) return 45;
+                    }
+                }
+            }
+            const auto& reference = tr.predict_soi_devices ? predicted : first;
+            for (std::size_t k = 0; k < reference.samples.size(); ++k)
+                if (replay.samples[k].time_s != reference.samples[k].time_s ||
+                    replay.samples[k].values != reference.samples[k].values)
                     return 31;
         }
         tr.bypass_soi_devices = true;

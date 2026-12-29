@@ -29,6 +29,7 @@ struct SolverStats {
     std::size_t symbolic_analyses{0};
     std::size_t numeric_factorizations{0};
     std::size_t solves{0};
+    std::size_t structural_blocks{0}; // Zero when BTF was not requested.
 };
 
 class RealLinearSolver {
@@ -78,11 +79,13 @@ enum class BackendPreference {
     SparseLu, /* Pure C++20 left-looking sparse LU */
     DenseLu,  /* Dense partial-pivoting reference solver */
     SparseDegree, /* Built-in LU with static degree column ordering */
+    SparseBtfAmd, /* Structural matching and AMD within upper triangular blocks */
     SparseAmd     /* SuiteSparse AMD column ordering, built-in numeric LU */
 };
 
 [[nodiscard]] bool klu_is_linked() noexcept;
 [[nodiscard]] bool amd_is_linked() noexcept;
+[[nodiscard]] bool btf_amd_is_linked() noexcept;
 
 [[nodiscard]] core::Diagnostic create_real_solver(
     BackendPreference preference,
