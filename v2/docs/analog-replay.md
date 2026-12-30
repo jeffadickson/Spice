@@ -2598,3 +2598,147 @@ concurrent WaveForge changes landed. The same reader sources re-linked
 on 52d61a1 (SHA-256 of final executable
 697499CFE0DA5B62CD946FB1C97735666F4166E1F3AD541AF7C785F3F2DC6E64)
 produced byte-identical Arrow reports on both decks (*-final.json).
+
+## Default transient recording and original-deck replay (ARCH-QUAL-061)
+
+Set SPICE_WAVEFORMIO to the compatible WaveformIO adapter library.
+With it configured, `spice_v2_cli run input.cir --json results.json`
+streams a standalone transient into results.arrow. Without a JSON
+path the default is input.arrow in the working directory. Supply a
+fresh destination for each recording. Use --no-waveform for summary
+only, --csv file.csv for the legacy path or --arrow file.arrow for
+an explicit recording. An unset adapter preserves ordinary JSON runs.
+Explicit streaming requires the adapter. Recording errors fail the run.
+
+The format is chosen after parsing. --waveform stem selects .arrow
+for a streamable transient and .csv for other single-grid exports.
+Steps, alterations, data tables, measurements, checks, checkpoints,
+resumes and subdivision require other handling. Multi-analysis runs
+that cannot emit one CSV retry with JSON and include both process times.
+The original-corpus runner accepts -LegacyCsv for a CSV control.
+Production callers should use explicit outputs when multiple consumers
+need history. Forced process termination may leave staged files.
+
+### Windows x64 replay, 2026-12-29
+
+Use PowerShell 7 from v2/scripts with verified absolute paths to the
+original tests/ngspice corpus, installed binaries and a fresh output
+root. Configure SPICE_V2_SOI_OSDI_DIR and the provider above. Keep
+ngspice and RSpice working files in isolated copies with the same
+relative paths and input hashes. The runner sets SPICE_ASCIIRAWFILE=1.
+
+```powershell
+foreach($d in $corpus,$ngCopy,$peerCopy,$out){
+    if(!(Test-Path -LiteralPath $d -PathType Container)){throw $d}
+}
+./Run-OriginalCorpus.ps1 -Corpus $corpus -Engine $cli -Output "$out/primary" -TimeoutSeconds 300 -SolverOptions @('--dialect','ngspice','--amd-order')
+./Run-OriginalCorpus.ps1 -Corpus $ngCopy -Engine $cli -Ngspice $ng -ReferenceOnly -Output "$out/ref" -TimeoutSeconds 120
+./Compare-OriginalCorpus.ps1 -Run "$out/primary" -Reference "$out/ref" -Corpus $corpus -WaveDiff $wd
+./Run-OriginalCorpus.ps1 -Corpus $peerCopy -Engine $peer -RspiceOnly -Output "$out/rsp" -TimeoutSeconds 120
+./Measure-OriginalCorpus.ps1 -Run "$out/primary" -Reference "$out/ref" -Rspice "$out/rsp"
+./Measure-ShortTransients.ps1 -Corpus $corpus -Engine $cli -Ngspice $ng -Rspice $peer -Output "$out/short"
+```
+
+Input pin 29c28a022625fd7cc2c56ead1cce2d3066663074, 113 paths
+(112 distinct hashes, duplicated fourbitadder). MSVC release based
+on d097e39, AMD ordering, no device bypass. An exploratory run with
+SOI bypass applied indiscriminately was discarded. Local evidence
+under E:/Artifacts/Spice-V2-default-d097e39 includes primary/runs.csv,
+ref/runs.csv, primary/comparison.csv and control/capture.csv.
+
+| Executable or adapter | SHA-256 |
+| --- | --- |
+| Spice V2 | 8DBF3877B516D34D83C27D7EB0AEAC2E224388B226B57306CC60050D67715279 |
+| WaveformIO | E34AA9937F86F2A0B9BCE4A94BACC663E24650A8353CDE4B42D2FB61DEDB4C77 |
+| ngspice-47+ | 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F |
+| WaveDiff 9fb9dfa | 69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440 |
+
+Spice exited successfully on 76, rejected 34 and timed out on the
+three ring51 paths. ngspice exited successfully on 108, failed three
+digital cases and timed out twice. Of the 76, 17 agreed (three
+transient, nine DC, five pole-zero), 11 mismatched, ten lacked a
+complete WaveDiff map or exact span, 28 had no usable reference and
+ten had no single CSV. One mismatch also lacked v(z1#gate).
+Control-point instrumentation separately returned 23 matches, one
+mismatch and one unmapped case. These are supplemental only.
+
+All 18 completed standalone transient recordings used direct IPC.
+WaveDiff checked --reference-grid --reference-signals --threads 2
+--rel 1e-4 --volts 1e-6 --amps 1e-9 without alignment or conversion.
+Eight paths yielded 207241 checks and 72953 misses. FD RampVg2,
+general/rc and resistance/res_simple matched. DD RampVg2, both
+fourbitadder paths, mosamp and mosmem differed. Each adder exposed
+180 extra candidate columns. Six transmission paths and PD RampVg2
+lack required observables. The separate --endpoint-ulp diagnostic
+exposed differences on schmitt and both MOS6 inverters after allowing
+adjacent stop timestamps. None changed the strict totals. The CSV
+SHA-256 before and after adding the disabled endpoint option was
+70F5C019A4FD38634CF9B7653276A6D39A8A3B457AB02A8DE880AB88C3C82521.
+
+Release CTest passed 19/19 including 3000 fuzz inputs (0x5EED2026)
+and properties (20261229, 20261130). ArrowStreaming.ps1 exercised
+40001 changing RC samples, automatic versus explicit IPC, collisions,
+conflicts, opt-out and nontransient selection. Disabling the automatic
+selection was caught by the missing output assertion. CorpusPairing.ps1
+checked reordered rows, timeout exclusion and mismatched hashes.
+Targeted LLVM 23 line/branch coverage was 20.38%/22.44% in cli/main.cpp
+and 92.00%/63.46% in cli/arrow_sink.hpp. No PowerShell coverage or
+exhaustive mutation campaign. StrictDoc 0.30.4 parsed all six documents.
+
+### Timing scope
+
+Standalone RSpice 0.1.0 was built from the corpus source snapshot
+with cargo +1.99.1 build --release --locked -j4 -p rspice-cli
+(SHA-256 C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6B).
+All 104 zero exits had passing summaries with at least one run. Eight
+exits were 65 and one was 3. No numeric RSpice equivalence is inferred.
+
+[Original results and serial replay times](arrow-replay-113.csv)
+show process outcomes on 113 paths. Blank times are outside the
+three-way successful subset. The initial two-worker batches overlapped
+different system loads including compilation. Their summed process
+times on 69 common paths were 138.07, 123.96 and 18.41 seconds for
+Spice, ngspice and RSpice respectively. Discard them for speed ranking.
+
+After compilation repeat the three Run-OriginalCorpus commands with
+fresh destinations, -Workers 1 -CommonFrom "$out/primary/benchmark.csv"
+and 120 seconds per process. Rerun comparison and measurement against
+these fresh directories. All 69 classifications reproduced exactly.
+
+| Process | Serial median ms | Sum seconds | Sum on 17 Spice matches, seconds |
+| --- | ---: | ---: | ---: |
+| Spice | 134.04 | 15.106 | 2.607 |
+| ngspice | 106.06 | 8.047 | 2.181 |
+| RSpice | 216.34 | 16.877 | 3.999 |
+
+Whole-process Windows times include startup, reporting and different
+retention (Spice JSON plus eligible Arrow or CSV, ngspice ASCII RAW
+where emitted, RSpice RAW plus summary). These are single observations
+per path on a selected subset. Unequal outputs, failed comparisons
+and variable load preclude a general solver or codec speed claim.
+
+Measure-ShortTransients.ps1 warms each executable once then runs six
+serial trials rotating launch order. Medians in ms (min to max) follow.
+Each deck produced identical Arrow hashes across all seven trials
+and its initial run. The MOS amplifier still disagrees numerically.
+
+| Path | Spice | ngspice | RSpice |
+| --- | ---: | ---: | ---: |
+| general/rc | 185.91 (173-257) | 109.51 (97-132) | 191.53 (172-203) |
+| resistance/res_simple | 173.05 (156-182) | 90.20 (85-97) | 174.09 (168-187) |
+| general/mosamp | 320.88 (310-351) | 348.98 (332-368) | 227.03 (211-259) |
+
+### Isolated timeout retries
+
+Retried the five initial timeouts serially with unchanged per-process
+limits. Both ngspice MESA runs timed out again. DD and PD ring51
+still timed out, but FD ring51 completed in 286.320 seconds with
+20869 accepted and 7144 rejected steps. Its 20870-row Arrow recording
+failed strict stop matching. The separate endpoint diagnostic showed
+157813 misses in 228180 values. See nretry/comparison.csv, ring.ulp.json
+and ngretry/runs.csv. The original timing subset remains frozen at 69.
+
+Including retries, Spice completed 77/113 paths, 17 agreed, 11 differed
+and 49 had insufficient strict evidence. Of 19 completed Arrow paths,
+three agreed, five differed and eleven were unavailable. The aggregate
+does not count diagnostic adjustments or supplemental captures.

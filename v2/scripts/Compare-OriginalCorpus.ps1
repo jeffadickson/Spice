@@ -1,7 +1,7 @@
-# Compare single-grid native CSV with a complete ngspice ASCII RAW plot.
+# Compare single-grid Arrow or CSV with a complete ngspice ASCII RAW plot.
 # Refuse incomplete reference axes or unknown signal mappings. A mismatched
 # observable disproves agreement even when additional vectors are unavailable.
-param([Parameter(Mandatory)][string]$Run,[Parameter(Mandatory)][string]$Reference,[string]$Corpus)
+param([Parameter(Mandatory)][string]$Run,[Parameter(Mandatory)][string]$Reference,[string]$Corpus,[string]$WaveDiff)
 if($Corpus -and !(Test-Path -LiteralPath $Corpus -PathType Container)){throw $Corpus}
 $ErrorActionPreference='Stop'
 foreach($dir in $Run,$Reference){
@@ -171,6 +171,27 @@ function Compare-Grid($native,$raw,$source){
     $status=if($errors){'mismatch'}elseif($missing.Count){'unmapped'}else{'agree'}
     "$status $errors/$checks missing=$($missing -join ',')"
 }
+# WF-TOOLS-06. Require a complete reference-grid report. An invalid
+# input (exit 2) is not a numerical mismatch (exit 1).
+function Compare-Wave($candidate,$raw,$path) {
+    if(!$WaveDiff -or !(Test-Path -LiteralPath $WaveDiff -PathType Leaf)){throw 'WaveDiff required'}
+    $PSNativeCommandUseErrorActionPreference=$false
+    # RAW may save fewer channels than the solver. Still require every
+    # reference channel and record how many candidate columns are extra.
+    $projection=@()
+    if($candidate.EndsWith('.arrow')){$projection+= '--reference-signals'}
+    & $WaveDiff --spice $candidate $raw @projection --reference-grid --rel 1e-4 --volts 1e-6 --amps 1e-9 --threads 2 --json > "$path.json" 2> "$path.err"
+    $code=$LASTEXITCODE
+    if($code -notin 0,1){throw "WaveDiff exit $code $(Get-Content -LiteralPath "$path.err" -First 1)"}
+    $data=Get-Content -LiteralPath "$path.json" -Raw | ConvertFrom-Json
+    if($data.grid -ne 'reference' -or $data.aligned -or $data.points -lt 2 -or
+        !$data.signals.Count -or $null -eq $data.mismatches -or
+        $data.values -ne $data.points*$data.signals.Count -or
+        ($code -eq 0) -ne ($data.mismatches -eq 0)){throw 'incomplete WaveDiff report'}
+    $status=if($code){'mismatch'}else{'agree'}
+    $extra=if($projection){" extra=$($data.extra_candidate_signals)"}
+    "$status $($data.mismatches)/$($data.values) WaveDiff$extra"
+}
 $refs=@{}
 Import-Csv -LiteralPath "$Reference/runs.csv"|ForEach-Object {$refs.Add($_.deck,$_)}
 $report=foreach($row in Import-Csv -LiteralPath "$Run/runs.csv"){
@@ -179,8 +200,12 @@ $report=foreach($row in Import-Csv -LiteralPath "$Run/runs.csv"){
     $key=$row.deck -replace '[\\/]','__'
     $raw="$Reference/$key.raw"
     $csv="$Run/$key.csv"
+    $arrow="$Run/$key.arrow"
     $result=if($row.exit -ne '0'){"native $($row.exit)"}
     elseif($ref.oracle -ne '0' -or !(Test-Path -LiteralPath $raw -PathType Leaf)){'no oracle'}
+    elseif(Test-Path -LiteralPath $arrow -PathType Leaf){
+        try{Compare-Wave $arrow $raw "$Run/$key.diff"}catch{"unavailable $($_.Exception.Message)"}
+    }
     elseif(!(Test-Path -LiteralPath $csv -PathType Leaf)){try{Compare-Roots "$Run/$key.json" $raw}catch{"unavailable $($_.Exception.Message)"}}
     else{try{
         $source=$null
@@ -191,7 +216,9 @@ $report=foreach($row in Import-Csv -LiteralPath "$Run/runs.csv"){
         }
         # Keep multi-million-point simple transient plots out of Import-Csv.
         # Special signal translations continue to use the general comparator.
-        if ((Get-Item -LiteralPath $csv).Length -gt 8MB -and
+        if ($WaveDiff -and (Get-Content -LiteralPath $csv -First 1) -match '^(time_s|freq_hz),') {
+            Compare-Wave $csv $raw "$Run/$key.diff"
+        } elseif ((Get-Item -LiteralPath $csv).Length -gt 8MB -and
             (Get-Content -LiteralPath $csv -First 1).StartsWith("time_s,") -and
             !((Get-Content -LiteralPath $raw -First 128) -match "v\(@")) {
             if (!("Spice.Qualification.TransientGrid" -as [type])) {

@@ -141,7 +141,7 @@ void print_usage() {
         << "  spice_v2_cli compare <a.csv> <b.csv> [--rtol 1e-3] [--atol 1e-6]\n"
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
-           "[--json <out.json>] [--csv <out.csv> | --arrow <new.arrow>] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
+           "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
            "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
@@ -305,7 +305,8 @@ int main(int argc, char** argv) {
 
     const std::string deck_path = argv[2];
     std::string json_out_path;
-    std::string csv_out_path, arrow_path;
+    std::string csv_out_path, arrow_path, waveform_stem;
+    bool no_waveform = false;
     std::string raw_out_path;
     std::string vcd_out_path;
     std::string touchstone_out_path;
@@ -378,6 +379,11 @@ int main(int argc, char** argv) {
             reuse_soi_stamps = true;
         } else if (arg == "--json" && i + 1 < argc) {
             json_out_path = argv[++i];
+        } else if (arg == "--waveform" && cmd == "run" && i + 1 < argc) {
+            waveform_stem = argv[++i];
+            if (waveform_stem.empty()) return kExitUsage;
+        } else if (arg == "--no-waveform" && cmd == "run") {
+            no_waveform = true;
         } else if (arg == "--arrow" && cmd == "run" && i + 1 < argc) {
             arrow_path = argv[++i];
             if (arrow_path.empty()) return kExitUsage;
@@ -496,14 +502,34 @@ int main(int argc, char** argv) {
         analyses.emplace_back(std::in_place_type<spice::parser::OpCommand>);
     }
 
+    // Only single-grid transients without another history consumer can stream.
+    // Keep provider-free JSON callers and explicit export choices compatible.
+    const bool streamable = analyses.size() == 1 &&
+        std::holds_alternative<spice::parser::TranCommand>(analyses.front()) &&
+        deck.steps.empty() && deck.alter_decks.empty() && deck.active_data_table.empty() &&
+        deck.measurements.empty() && !checks && checkpoint_out_path.empty() &&
+        resume_in_path.empty() && subdivisions == 1;
+    const bool explicit_export = !csv_out_path.empty() || !raw_out_path.empty() ||
+        !touchstone_out_path.empty() || !vcd_out_path.empty() || !arrow_path.empty();
+    if ((no_waveform && (!waveform_stem.empty() || explicit_export)) ||
+        (!waveform_stem.empty() && explicit_export)) {
+        std::cerr << "error: conflicting waveform options\n";
+        return kExitUsage;
+    }
+    if (!waveform_stem.empty()) {
+        if (streamable) arrow_path = waveform_stem + ".arrow";
+        else csv_out_path = waveform_stem + ".csv";
+    } else if (streamable && !explicit_export && !no_waveform && std::getenv("SPICE_WAVEFORMIO")) {
+        // Never create output beside a source deck implicitly.
+        auto dest = json_out_path.empty() ? std::filesystem::path(deck_path).filename()
+                                          : std::filesystem::path(json_out_path);
+        arrow_path = dest.replace_extension(".arrow").string();
+    }
+
     std::optional<spice::cli::ArrowSink> arrow;
     if (!arrow_path.empty()) {
-        // Never discard history required by a second consumer.
-        if (analyses.size() != 1 || !std::holds_alternative<spice::parser::TranCommand>(analyses.front()) ||
-            !deck.steps.empty() || !deck.alter_decks.empty() || !deck.active_data_table.empty() ||
-            !deck.measurements.empty() || checks || !csv_out_path.empty() || !raw_out_path.empty() ||
-            !touchstone_out_path.empty() || !vcd_out_path.empty() || subdivisions != 1 ||
-            !checkpoint_out_path.empty() || !resume_in_path.empty() ||
+        if (!streamable || !csv_out_path.empty() || !raw_out_path.empty() ||
+            !touchstone_out_path.empty() || !vcd_out_path.empty() ||
             (!json_out_path.empty() && std::filesystem::absolute(arrow_path).lexically_normal() ==
                                        std::filesystem::absolute(json_out_path).lexically_normal())) {
             std::cerr << "error: --arrow requires a single standalone transient and separate output paths\n";

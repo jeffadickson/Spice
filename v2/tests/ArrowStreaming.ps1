@@ -45,6 +45,23 @@ C1 out 0 1u
     & $Engine compare "$dir/direct.csv" "$dir/read.csv" --rtol 1e-13 --atol 1e-20
     if ($LASTEXITCODE) { throw 'stream differs from CSV' }
     $hash = (Get-FileHash -LiteralPath $record).Hash
+    # All implicit and explicit paths must serialize the same accepted states.
+    & $Engine run $deck --json "$dir/auto.json"
+    if ($LASTEXITCODE -or (Get-FileHash -LiteralPath "$dir/auto.arrow").Hash -ne $hash) { throw 'default export' }
+    & $Engine run $deck --waveform "$dir/choice" --json "$dir/other.json"
+    if ($LASTEXITCODE -or (Get-FileHash -LiteralPath "$dir/choice.arrow").Hash -ne $hash) { throw 'format selection' }
+    & $Engine run $deck --no-waveform --json "$dir/summary.json"
+    if ($LASTEXITCODE -or (Test-Path -LiteralPath "$dir/summary.arrow") -or
+        (Test-Path -LiteralPath "$dir/csv.arrow")) { throw 'ignored explicit output selection' }
+    Assert-Rejected @('--waveform',"$dir/bad",'--csv',"$dir/conflict.csv")
+    Assert-Rejected @('--arrow',"$dir/bad.arrow",'--no-waveform')
+    Assert-Rejected @('--json',"$dir/auto.json")
+    if ((Get-FileHash -LiteralPath "$dir/auto.arrow").Hash -ne $hash) { throw 'default overwritten' }
+    $dc="$dir/op.cir"
+    "Operating point`nV1 in 0 1`nR1 in 0 1k`n.op`n.end"|Set-Content -LiteralPath $dc -Encoding ascii
+    & $Engine run $dc --waveform "$dir/op" --json "$dir/op.json"
+    if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$dir/op.csv") -or
+        (Test-Path -LiteralPath "$dir/op.arrow")) { throw 'non-transient selection' }
     Assert-Rejected @('--arrow',$record)
     if ((Get-FileHash -LiteralPath $record).Hash -ne $hash) { throw 'overwritten' }
     Assert-Rejected @('--arrow',"$dir/bad.arrow",'--csv',"$dir/other.csv")

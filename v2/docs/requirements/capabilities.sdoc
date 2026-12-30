@@ -939,6 +939,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-059
 
 [REQUIREMENT]
+UID: ARCH-QUAL-061
+STATUS: Proposed
+TITLE: Default transient recording and comparable corpus evidence
+STATEMENT: >>>
+When SPICE_WAVEFORMIO is configured, run shall default to an Arrow IPC recording for an eligible standalone transient. Derive the file name from the JSON report or the input basename in the working directory. Respect explicit exports and summary-only requests, reject conflicting output modes and refuse to overwrite a recording. Corpus runs shall choose the output from the parsed analysis, retain alternatives for analyses requiring history, and never silently substitute CSV after an Arrow error. Separate simulator exits, full original reference comparisons, missing evidence and supplemental control captures. Benchmark standalone processes on matching input hashes, naming their output formats and including only common successful exits in paired timing aggregates.
+<<<
+COMMENT: >>>
+Trace cpp/cli/main.cpp, scripts/Run-OriginalCorpus.ps1, Compare-OriginalCorpus.ps1, Measure-OriginalCorpus.ps1 and Measure-ShortTransients.ps1 to tests/ArrowStreaming.ps1, tests/CorpusPairing.ps1 and docs/analog-replay.md. Historical CSV-only runs remain explicit controls.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-060
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
