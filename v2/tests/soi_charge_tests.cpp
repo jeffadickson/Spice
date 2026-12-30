@@ -3,6 +3,8 @@
 #include "analysis/analyses.hpp"
 #include "parser/spice_parser.hpp"
 #include <algorithm>
+#include <chrono>
+#include <string_view>
 #include <cmath>
 #include <fstream>
 #include <random>
@@ -122,7 +124,8 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
 
 int main(int argc, char **argv)
 {
-    if (argc != 3)
+    const bool benchmark = argc == 4 && std::string_view(argv[3]) == "--benchmark";
+    if (argc != 3 && !benchmark)
         return 2;
     spice::parser::ParseOptions opts{};
     opts.soi_provider_dir = argv[1];
@@ -157,6 +160,24 @@ int main(int argc, char **argv)
             };
             if (!eval(op.values))
                 return 6;
+            // ARCH-QUAL-071. Time the same compiled one-transistor plan
+            // without a linear solve, output recording or device bypass.
+            // Include rollback and the source stamps in both measurements.
+            if (benchmark) {
+                const auto f0 = f, q0 = q, g0 = g, c0 = c;
+                auto trial = op.values;
+                constexpr int count = 50000;
+                const auto start = std::chrono::steady_clock::now();
+                for (int i = 0; i < count; ++i) {
+                    trial[0] = op.values[0] + ((i % 201) - 100) * 1e-3;
+                    if (!eval(trial)) return 76;
+                }
+                const auto elapsed = std::chrono::steady_clock::now() - start;
+                if (!eval(op.values) || f != f0 || q != q0 || g != g0 || c != c0) return 77;
+                std::cout << "stamp " << family << " " << bias << " "
+                          << std::chrono::duration<double, std::nano>(elapsed).count() / count
+                          << " ns/eval\n";
+            }
             // A remote branch may move while all local voltages stay fixed.
             // Check the actual device counter as well as the complete stamps.
             auto local = op.values;

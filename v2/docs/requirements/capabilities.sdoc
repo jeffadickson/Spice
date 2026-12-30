@@ -1079,6 +1079,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-069
 
 [REQUIREMENT]
+UID: ARCH-QUAL-071
+STATUS: Proposed
+TITLE: Preserve fine-grid SOI trajectories across qualification compiler choices
+STATEMENT: >>>
+The optional Windows x64 provider build shall retain MSVC as its default, support explicit clang-cl and reject unknown compilers. Keep compiler object caches separate. Preserve the pinned model code, NaN checks, exact device bypass, charge derivatives and default voltage refinement. Qualification requires matching accepted and rejected step counts and unshifted recordings for the FD, DD and PD rings, with stock and refined references reported separately.
+<<<
+COMMENT: >>>
+Trace to Build-SoiQualification.ps1, SoiProvider.Tests.ps1, soi_charge_tests.cpp, Measure-Dynamic.ps1, Compare-Dynamic.ps1 and analog-replay.md. CPU timings and WaveDiff checks apply only to the measured toolchain and circuits.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-070
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

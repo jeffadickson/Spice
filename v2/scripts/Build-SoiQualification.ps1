@@ -1,6 +1,7 @@
 # Build optional qualification-only OSDI modules from a reviewed ngspice tree.
 # Run from an x64 MSVC developer shell. No binary or third-party source is vendored.
-param([Parameter(Mandatory)][string]$Source,[Parameter(Mandatory)][string]$Output)
+param([Parameter(Mandatory)][string]$Source,[Parameter(Mandatory)][string]$Output,
+      [ValidateSet("cl","clang-cl")][string]$Compiler="cl")
 $ErrorActionPreference='Stop'
 foreach($dir in $Source,$Output,"$Source/visualc/src/include","$Source/src/include","$PSScriptRoot/../cpp/osdi"){
     if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
@@ -12,6 +13,14 @@ $Output=(Resolve-Path -LiteralPath $Output).Path
 $inputs=@("src/include","visualc/src/include","src/spicelib/devices/bsim3soi_fd","src/spicelib/devices/bsim3soi_dd","src/spicelib/devices/bsim3soi_pd")
 $changes=git -C $Source status --porcelain -- @inputs
 if($LASTEXITCODE -or $changes){throw "Use an unmodified kernel and headers"}
+# Clang lowers NaN classification and square root inline on x64. These
+# kernels inspect returned values, never errno. Retain IEEE exceptional
+# values and operation order, including separate multiply and add.
+$cc=(Get-Command "$Compiler.exe" -CommandType Application -ErrorAction Stop).Source
+$extra=@()
+if($Compiler -eq "clang-cl"){
+    $extra=@("/clang:-O3","/clang:-ffp-contract=off","/clang:-fno-math-errno")
+}
 $oldTemp=$env:TEMP
 $oldTmp=$env:TMP
 $env:TEMP=$env:TMP=$Output
@@ -63,14 +72,15 @@ if (ckt->CKTmode & MODETRAN)
                 $hook="if (spice_capture_dynamic()) goto line850;`n     "
                 [IO.File]::WriteAllText($file,"extern int spice_capture_dynamic(void);`n"+$text.Replace($anchor,$hook+$anchor))
             }
-            $obj="$id$suffix.obj"
+            # Never link cached MSVC objects into a Clang provider or vice versa.
+            $obj="$id$suffix.$Compiler.obj"
             if($file.EndsWith('.generated.c') -or !(Test-Path -LiteralPath $obj) -or (Get-Item $file).LastWriteTimeUtc -gt (Get-Item $obj).LastWriteTimeUtc){
-                & cl.exe @flags /c "/Fo$obj" $file | Out-Host
+                & $cc @flags @extra /c "/Fo$obj" $file | Out-Host
                 if($LASTEXITCODE){throw $file}
             }
             $obj
         }
-        & cl.exe @flags "/D$($family.ToUpperInvariant())_KERNEL" /LD "$PSScriptRoot/SoiQualification.c" @objects /link "/OUT:$id.osdi"
+        & $cc @flags @extra "/D$($family.ToUpperInvariant())_KERNEL" /LD "$PSScriptRoot/SoiQualification.c" @objects /link "/OUT:$id.osdi"
         if($LASTEXITCODE){throw $id}
     }
 }finally{

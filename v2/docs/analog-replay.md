@@ -3691,3 +3691,119 @@ including fuzz stress and public qualification. Rebuilt the strengthened
 spice_v2_soi_charge_tests separately and passed with both provider builds.
 CLI pairings with --adaptive, --soi-pi, --soi-retry-growth and
 --soi-contact-lte each returned 4 with the expected controller conflict.
+
+## ARCH-QUAL-071 — SOI kernel evaluation at unchanged integration settings
+
+The FD baseline spent 140.49 of 148.11 sampled Newton milliseconds in
+device evaluation. RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074
+defines transient bypass tolerances, stored linearizations and refresh
+rules in rspice-core-devices/src/device/mosfet/b3soi/common.rs. Its
+transient/state_advanced_mos.rs maintains charge and current histories.
+We retain exact local-input comparisons and the voltage estimator.
+Approximate bypass could change the orbit and the accepted grid.
+
+For the optional Windows x64 modules the builder now accepts
+-Compiler clang-cl in the MSVC developer environment. MSVC remains
+the default. Use distinct output directories for simultaneous builds
+and live modules. Intermediate filenames distinguish compilers, but
+final DLL names are shared. Use fresh output after toolchain changes.
+Only the external qualification kernels and adapter are rebuilt.
+The CLI, sparse solver, step controller and recording are unchanged.
+
+Clang 23.1.6, x64 baseline, -O3, loop and SLP vectorizers enabled
+(driver -###), -ffp-contract=off and -fno-math-errno. The kernels rely
+on the numerical result, not errno. No fast-math or native ISA override.
+The three load objects no longer import sqrt, and FD/DD no longer
+import _dclass, unlike MSVC 19.44 /O2. This does not isolate each
+optimization or establish SIMD execution. Do not generalize these
+options to code depending on math errno.
+
+From the repository root set the variables below to existing directories
+and tools. Use a fresh writable run directory on the artifact volume,
+the ngspice pin in the builder and the corpus above. Use the existing
+WaveformIO and SuiteSparse runtime setup from ARCH-QUAL-069.
+
+```powershell
+foreach($dir in $run,$src,$cor,$build){
+    if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
+}
+$env:TEMP=$env:TMP=$run
+$env:SPICE_V2_SOI_OSDI_DIR=$run
+& ./v2/scripts/Build-SoiQualification.ps1 -Source $src -Output $run -Compiler clang-cl
+$env:SOI_TEST_EXE="$build/spice_v2_soi_charge_tests.exe"
+$env:SOI_TEST_SOURCE=$src
+$env:SOI_TEST_ROOT=$run
+$env:SOI_TEST_CORPUS=$cor
+Invoke-Pester ./v2/tests/SoiProvider.Tests.ps1
+& $env:SOI_TEST_EXE $run $cor --benchmark
+if($LASTEXITCODE){throw 'charge tests'}
+& ./v2/scripts/Measure-Dynamic.ps1 -Corpus $cor -Engine "$build/spice_v2_cli.exe" -Ngspice $ng -Rspice $rsp -TimeoutSeconds 3600 -Output "$run/rings" -Cases fd,dd,pd -Tools native,ng,peer -Extra '--autonomous-soi'
+& ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$run/rings" -Reference "$run/rings" -Output "$run/check" -Cases fd,dd,pd
+```
+
+The comparison deliberately returns a disagreement for the stock
+waveforms. Keep all recorded extrema, RMS and unmatched edges. Repeat
+the refined comparison using the saved diagnostic references described
+under ARCH-QUAL-070. The --benchmark test option exercises 50,000
+transient stamps per bias at four biases per family. It includes the
+other elements of the small plan, rollback and scatter, excludes the
+linear solve and bypass, and requires exact restoration of F, Q, G and C.
+
+Local evidence under Spice-Eval-9d0c42c on the artifact root uses
+release/ for providers, final/ for CLI results, reference/ for fresh
+ngspice 47+ and RSpice runs, check-* for WaveDiff and *-verified.phase.json
+for refined references. The optimized/ folder is an intermediate -O2
+experiment. CLI SHA256 4d97d0164f8f36bfb928a0fc22c275a78d49d69c7c2769a0f8a4ae7ec165f52f.
+The historical MSVC baseline uses the immediately preceding fine-grid
+measurements in Spice-Ring-9e93faf. Single process CPU / wall seconds
+include different output formats, numbers of steps and overlapping
+jobs. They are observations, not controlled speed ratios.
+
+| Ring | Historical MSVC | Clang | ngspice | RSpice | Accepted / rejected |
+|---|---:|---:|---:|---:|---:|
+| FD | 87.28 / 140.09 | 75.77 / 143.16 | 5.06 / 16.56 | 24.11 / 118.66 | 20911 / 8505 |
+| DD | 262.41 / 419.22 | 228.50 / 343.49 | 68.80 / 108.83 | 36.55 / 82.95 | 44118 / 17764 |
+| PD | 330.02 / 643.59 | 251.00 / 332.65 | 30.02 / 59.25 | 44.78 / 74.72 | 49446 / 19825 |
+
+The three final recordings were byte-identical to the MSVC baseline
+(SHA256 prefixes ed0811f0de0c, 62f6cd4327cd, baa86fc9cba1). PD ran
+both analyses. Its RAW recording and phase check cover the transient.
+WaveDiff 9fb9dfa used the same unaligned reference grid and limits as
+ARCH-QUAL-070. Drift in ps/cycle is unchanged. Positive means later.
+
+| Ring | Stock ngspice | RSpice | Refined ngspice | Native/refined rises | Stock misses / values |
+|---|---:|---:|---:|---:|---:|
+| FD | -80.07 | -40.42 | +1.45 | 22/22 | 157800/228180 |
+| DD | -92.26 | -57.95 | -2.39 | 20/20 | 492753/565800 |
+| PD | -33.14 | -33.32 | +0.10 | 31/31 | 5547/6229 |
+
+No stock waveform pass. The earlier 2 ps DD reference aborted, so
+the refined DD comparison uses 3 ps as before. The final FD and DD
+profiles still attribute 82.83/96.47 and 377.19/407.53 sampled Newton
+milliseconds to devices. PD multi-analysis RAW lacks this profile.
+
+After the full runs, six alternating pairs of --benchmark invocations
+gave these median wall ns/evaluation (mean of four biases per run).
+
+| Ring model | MSVC | Clang |
+|---|---:|---:|
+| FD | 1956 | 1977 |
+| DD | 2792 | 2623 |
+| PD | 2200 | 2259 |
+
+The earlier concurrent six-nanosecond FD replays also varied (three
+runs per compiler, median 7.91 vs 8.19 CPU seconds). The lower full-run
+CPU totals do not establish a uniform compiler speedup. Keep both
+paths and retest on the target host before choosing a default.
+
+CTest -j1 passed 19/19 including malformed and fuzz stress. Pester
+5.7.1 passed 2/2, covering 70/79 builder commands, without branch data.
+The first outer wrapper mistook redirected output for a missing result.
+The saved Pester report records zero failures. The benchmark executable
+rejects an invalid option with exit 2. Both providers passed charge,
+rollback and derivative tests (seed 0xDDA067). LLVM instrumentation of
+the FD adapter measured 86.56% line and 71.67% branch coverage. A
+scratch mutant replacing the captured dynamic matrix with zeros failed
+all four FD biases. No coverage measurement for the vendor code, the
+benchmark harness, other adapters or the complete CLI. StrictDoc 0.30.4
+parsed all six documents.
