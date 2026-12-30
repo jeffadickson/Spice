@@ -30,6 +30,7 @@ struct SolverStats {
     std::size_t numeric_factorizations{0};
     std::size_t solves{0};
     std::size_t structural_blocks{0}; // Zero when BTF was not requested.
+    std::size_t factor_reuses{0}; // Bit-identical numeric CSC requests.
 };
 
 class RealLinearSolver {

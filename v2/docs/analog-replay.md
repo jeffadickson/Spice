@@ -3127,3 +3127,113 @@ newton.cpp 42.89/24.21%, newton.hpp 100/100% and main.cpp 22.41/24.92%.
 Separate unmutated M2a run (16 cases) covered dense_lu.cpp 74.83/61.11%
 and sparse_lu.cpp 85.00/76.07%. No PowerShell, whole-suite or Linux
 coverage measurement.
+
+## Exact diode and sparse factor reuse (ARCH-QUAL-066)
+
+RSpice snapshot 29c28a022625fd7cc2c56ead1cce2d3066663074 compares
+the complete factored input in crates/rspice-matrix/src/sparse.rs.
+Its crates/rspice-core/src/engine/transient/residual.rs caches a static
+base and restores a source-side trial for eligible diode topologies.
+Spice retains its own F/Q assembly order. Sparse LU compares all CSC
+bytes against its validated snapshot, invalidating on failure or new
+analysis. Each RHS is still solved and checked. A one-entry scalar
+diode cache keys intrinsic voltage bits and effective temperature.
+A hit re-stamps current, charge and derivatives, recalculating the
+external series current. The cache contains no integration state.
+
+For native diode, independent source and RLC networks the final
+direct physical Newton evaluation at the accepted bias also supplies
+the trial stamps. Recovery and unsupported families retain independent
+evaluation. The existing experimental SOI switch is unchanged.
+The profiler counts numeric factorizations, exact reuse and final
+stamp consumption. Device timings inside Newton exclude the final
+evaluation that used to occur outside Newton.
+
+### Original 10 s diode decks on Windows x64
+
+[Six profiles](factor-reuse.csv), MSVC 19.44 Release /O2 /Ob2, automatic
+sparse LU. Each accepted 10,000,002 steps with no retries. Each needed
+four numeric factorizations and reused factors 9,999,998 times.
+Each consumed 10,000,002 converged stamps. The two asynchronous runs
+each produced 306 batches without waiting for a slot.
+
+| Process | Breakdown elapsed / CPU s | Forward elapsed / CPU s |
+|---|---:|---:|
+| Disabled | 21.51 / 16.75 | 22.25 / 18.23 |
+| Apache Arrow synchronous | 48.46 / 18.95 | 24.58 / 19.55 |
+| WaveformIO asynchronous | 31.13 / 18.06 | 26.37 / 18.89 |
+| ngspice 47+ ASCII RAW | 147.20 / 101.55 | 352.23 / 117.91 |
+| RSpice 0.1.0 release binary RAW | 359.31 / 91.09 | 363.69 / 92.72 |
+
+One observation per cell. System contention varied, including concurrent
+compilation during ngspice and test and comparison activity during RSpice.
+Recording formats differ. RSpice exports just the printed node, while
+Spice and ngspice export two voltages and one current. Use CPU time to
+assess work here. The elapsed ratios cannot establish a general speedup.
+
+A second comparison ran unprofiled, two-buffer plain Arrow with 6654b48
+and this change, old first on breakdown and new first on forward.
+Breakdown CPU fell from 23.75 to 18.406 s (22.5%), elapsed rose from
+28.74 to 44.87 s. Forward CPU fell from 25.375 to 18.484 s (27.2%),
+elapsed fell from 35.13 to 23.60 s. Each pair was byte-identical
+and matched both profiled writers. These constant-bias decks favor exact
+reuse. Dynamic devices with changing Jacobians can still require every factor.
+
+### Accuracy and replay
+
+Repeat ARCH-QUAL-065 with the same decks and tools. WaveDiff compared
+each writer to 10,000,008 ngspice knots at relative 1e-4, absolute
+1 µV and 1 nA without alignment. All four comparisons passed, zero
+misses in 120,000,096 values. Maximum voltage errors were 41.87 nV
+breakdown and 2.78e-16 V forward, maximum current error 1.23e-28 A.
+
+RSpice initially exited 75 for both inputs (2,000,000 point default).
+Use the standalone release executable from the 113-deck replay and
+a fresh output directory containing the full/ recordings above.
+Only the child run budgets need raising. Use a dedicated PowerShell session.
+
+~~~powershell
+foreach ($d in $decks,$out,"$out/full") {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+$env:RSPICE_MAX_ANALYSIS_POINTS='11000000'
+$env:RSPICE_MAX_RESULT_VALUES='100000000'
+foreach ($tag in 'forward_model','breakdown_model') {
+    & $rsp run "$decks/$tag.cir" -q --format raw --output "$out/$tag-peer.raw" --summary "$out/$tag-peer.json"
+    if ($LASTEXITCODE) { throw $tag }
+}
+& ./v2/scripts/Compare-DiodePeer.ps1 -Directory $out -WaveDiff $wd
+~~~
+
+Both RSpice summaries recorded one successful run. The helper checks
+the binary header, length, endpoints, finiteness and monotonicity, then
+exports round-trip decimal ASCII RAW for WaveDiff. It deliberately
+returns failure on disagreement. Breakdown V(1) passed with maximum
+41.87 nV error. Forward V(2) missed all 10,000,008 points from time
+zero. RSpice started at 0.1994903913246726 V versus 0.2 V in ngspice
+and Spice, a sustained 509.61 µV discrepancy. Cause unresolved.
+No other RSpice signals were available. No accuracy thresholds changed.
+
+### Verification
+
+MSVC release build and ctest -j2 --output-on-failure --timeout 1200
+passed 19/19, including the ARCH-QUAL-065 seeded fuzz and sparse
+property cases. StrictDoc 0.30.4 parsed all six documents. The binary
+adapter rejected truncated input. LLVM 23 clang-cl instrumented
+source coverage (-fprofile-instr-generate -fcoverage-mapping,
+llvm-profdata merge and llvm-cov report) measured these lines/branches:
+17 M2a cases, sparse_lu.cpp 86.12/76.25%. Six M2b cases,
+linear_devices.cpp 34.76/26.30% and analyses.cpp 47.83/31.04%.
+No coverage measurement for CLI reporting, PowerShell, the complete
+suite or Linux. Two isolated mutations failed as expected. Comparing
+only the first matrix entry failed seven checks and ignoring diode
+temperature failed the new constant-bias temperature test.
+
+Raw evidence E:/Artifacts/Spice-Factor-6654b48, including full/hashes.csv.
+SHA-256 of the compared executables and original input reference files:
+
+- Spice before D3D9D099AE5AE3785380C80BF5BF020FA062229D1CB91B0CDA14BC471ACC3F32
+- Spice after 83AADCB36E08BC20C36537FD6B252D72CA6EE734EC2BD075A5E1C6514C6446BD
+- RSpice C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6B
+- ngspice breakdown RAW 1A07F8A189CBB975105409F399082A51B7562D74699EA4C5A30141C03E8AF7C2
+- ngspice forward RAW 5690AF11545F2DEDFEADE71F76B09687333C4DAC1461155507C590C3B5DC9B3A

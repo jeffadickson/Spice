@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -179,6 +180,14 @@ public:
             return core::Diagnostic::error(
                 core::StatusCode::InvalidArgument, "CSC value count mismatch");
         }
+        // ARCH-QUAL-066. A live factor owns a finite, validated CSC snapshot
+        // for this analysis. Compare every bit (including signed zero) before
+        // reusing it. A changed RHS still requires a solve and error checks.
+        if (factored_ && !values.empty() &&
+            std::memcmp(values.data(), orig_values_.data(), values.size_bytes()) == 0) {
+            ++stats_.factor_reuses;
+            return core::Diagnostic::success();
+        }
         for (const Scalar& v : values) {
             if (!is_finite_scalar(v)) {
                 factored_ = false;
@@ -194,7 +203,7 @@ public:
          * row_perm_[orig_row] = pivot_step (or kUnassigned if row not yet pivoted). */
         constexpr std::uint32_t kUnassigned = std::numeric_limits<std::uint32_t>::max();
         row_perm_.assign(n_, kUnassigned);
-        // Reuse only the reach order, never a numeric pivot or a factor.
+        // On a numeric change only the reach order is eligible for replay.
         // A failed attempt cannot supply a complete symbolic trace.
         bool replay = factored_;
         factored_ = false;

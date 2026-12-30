@@ -266,6 +266,43 @@ TEST_CASE("Singular cubic startup requires continuation and a physical final sol
     }
 }
 
+TEST_CASE("Diode junction reuse tracks temperature and preserves external series drop", "[m2b][diode]") {
+    core::Circuit circuit;
+    circuit.name = "junction-cache";
+    core::DiodeSpec d;
+    d.id = "D1";
+    d.p = circuit.get_or_add_node("p");
+    d.n = core::NodeId{0};
+    d.rs_ohms = 2.0;
+    d.is_amps = 1e-14;
+    d.cjo_farads = 1e-12;
+    circuit.elements.push_back(d);
+    devices::CompiledPlan p;
+    REQUIRE(devices::compile_circuit(circuit, p).ok());
+    REQUIRE(p.unknown_count() == 2);
+    std::vector<double> x{0.6, 0.5}, f(2), q(2), g(p.pattern.nnz()), c(g.size());
+    dae::StampTarget target{f, q, g, c};
+    auto eval = [&](double temperature) {
+        return p.evaluate_all({0.0, temperature, dae::AnalysisMode::Transient, x}, target).ok();
+    };
+    REQUIRE(eval(300.15));
+    const auto charge = q;
+    x[0] = 0.7;
+    REQUIRE(eval(300.15));
+    REQUIRE(std::abs(f[0] - 0.1) < 1e-12);
+    REQUIRE(q == charge);
+    const auto nominal = f;
+    REQUIRE(eval(340.0));
+    REQUIRE(std::abs(f[1] - nominal[1]) > 1e-9);
+    p.rollback_all_trials();
+    REQUIRE(eval(300.15));
+    REQUIRE(f == nominal);
+    REQUIRE(q == charge);
+    x[1] = 0.4;
+    REQUIRE(eval(300.15));
+    REQUIRE(q != charge);
+}
+
 TEST_CASE("Built-in SPICE diode OP, DC sweep, AC small-signal capacitance, transient rectifier, and continuation", "[m2b][diode]") {
     core::Circuit c;
     c.name = "diode_r_circuit";
@@ -398,6 +435,8 @@ TEST_CASE("Built-in SPICE diode OP, DC sweep, AC small-signal capacitance, trans
         tr_opts.common.enable_audits = false;
         analysis::TransientResult tr;
         REQUIRE(analysis::run_transient(rect_plan, tr_opts, tr).ok());
+        REQUIRE(tr.stamp_reuses > 0);
+        REQUIRE(tr.stamp_reuses <= tr.accepted_steps + tr.rejected_steps);
         REQUIRE(tr.samples.size() >= 40u);
         REQUIRE(tr.total_newton_iterations > 0u);
 

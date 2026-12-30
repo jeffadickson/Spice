@@ -1009,6 +1009,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-064
 
 [REQUIREMENT]
+UID: ARCH-QUAL-066
+STATUS: Proposed
+TITLE: Exact transient reuse for native devices and sparse LU
+STATEMENT: >>>
+Reuse numeric sparse factors only for an identical complete CSC value array under a successful unchanged analysis. Invalidate on failed factorization or new analysis. Solve and verify each new right-hand side. Reuse a native diode junction response only at identical intrinsic voltage and effective temperature, always restamping its external series current. Only consume a converged native probe for the same trial with iteration-independent device semantics. Preserve rollback, timestep decisions and independent numerical checks.
+<<<
+COMMENT: >>>
+Trace cpp/linalg/sparse_lu.cpp, devices/linear_devices.cpp and analysis/analyses.cpp through tests/m2a_linear_engine_tests.cpp and m2b_nonlinear_osdi_tests.cpp. See docs/analog-replay.md for full-size WaveDiff and comparative performance measurements.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-065
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

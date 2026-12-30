@@ -87,7 +87,7 @@ $results=foreach($tag in $tags){
                 $profile=$analysis[0].profile
                 if($analysis[0].rejected_steps -ne 0 -or $profile.attempts -ne 10000002 -or
                    $profile.sampled -ne 10031 -or !$profile.newton_ns){throw "incomplete profile $stem"}
-                foreach($field in "attempts","sampled","iterations","step_ns","newton_ns","device_ns","linear_ns","error_ns","record_ns"){
+                foreach($field in "attempts","sampled","iterations","factorizations","factor_reuses","final_stamps","step_ns","newton_ns","device_ns","linear_ns","error_ns","record_ns"){
                     $record|Add-Member -NotePropertyName $field -NotePropertyValue $profile.$field
                 }
             }

@@ -5,6 +5,8 @@
 #include "osdi/osdi_loader.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <cstdint>
 #include <cctype>
 #include <cmath>
 #include <numbers>
@@ -751,6 +753,19 @@ public:
         const double nvt = spec_.n_emission * vt;
         const double scale = spec_.area * spec_.m_mult;
 
+        const std::optional<UnknownId> anode_int = p_int_.has_value() ? p_int_ : p_;
+        const double vd = node_voltage(ctx.x, anode_int) - node_voltage(ctx.x, n_);
+        if (!std::isfinite(vd)) {
+            return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite diode voltage");
+        }
+
+        // Immutable junction law: time and integration history enter outside
+        // the device. Even on a hit, stamp into the current target and
+        // recompute the series drop from the external terminal voltage.
+        if (last_ && last_->temperature == t_k &&
+            std::bit_cast<std::uint64_t>(last_->bias) == std::bit_cast<std::uint64_t>(vd))
+            return stamp(ctx, t, dt, scale, *last_);
+
         /* SPICE3f5 temperature scaling (exact identity when T == Tnom). */
         auto bandgap_ev = [&](double tk) noexcept {
             const double shift =
@@ -787,12 +802,6 @@ public:
             (spec_.bv_volts > 0.0)
                 ? std::max(0.05, spec_.bv_volts * (1.0 + spec_.tbv1 * dt + spec_.tbv2 * dt * dt))
                 : 0.0;
-
-        const std::optional<UnknownId> anode_int = p_int_.has_value() ? p_int_ : p_;
-        const double vd = node_voltage(ctx.x, anode_int) - node_voltage(ctx.x, n_);
-        if (!std::isfinite(vd)) {
-            return Diagnostic::error(StatusCode::NumericalFailure, "nonfinite diode voltage");
-        }
 
         /* 1. Forward Shockley conduction with C^1 exp continuation (80.0 supports ultra-low-IS LEDs/SiC). */
         const double arg = vd / nvt;
@@ -937,6 +946,24 @@ public:
             }
         }
 
+        last_ = Junction{t_k, vd, i_total, g_total, q_total, c_total};
+        return stamp(ctx, t, dt, scale, *last_);
+    }
+
+    void commit_trial() noexcept override {}
+    void rollback_trial() noexcept override {}
+
+private:
+    // Memoized function value only. No trial history is committed on a hit.
+    struct Junction {
+        double temperature, bias, current, conductance, charge, capacitance;
+    };
+    std::optional<Junction> last_;
+
+    Diagnostic stamp(const EvalContext& ctx, StampTarget& t, double dt, double scale,
+                     const Junction& value) const {
+        const auto i_total = value.current, g_total = value.conductance;
+        const auto q_total = value.charge, c_total = value.capacitance;
         if (p_int_.has_value()) {
             const double rs_t =
                 std::max(1.0e-9, (spec_.rs_ohms / scale) * (1.0 + spec_.trs1 * dt + spec_.trs2 * dt * dt));
@@ -968,10 +995,6 @@ public:
         return Diagnostic::success();
     }
 
-    void commit_trial() noexcept override {}
-    void rollback_trial() noexcept override {}
-
-private:
     DeviceDescriptor desc_;
     std::optional<UnknownId> p_, n_, p_int_;
     core::DiodeSpec spec_;

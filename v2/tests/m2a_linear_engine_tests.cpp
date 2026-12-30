@@ -9,6 +9,7 @@
 #include <cmath>
 #include <complex>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <string>
@@ -564,6 +565,40 @@ TEST_CASE("Flat C ABI executes OP, AC, and transient end-to-end with contiguous 
 
     spice_circuit_destroy(ckt);
     spice_engine_destroy(eng);
+}
+
+TEST_CASE("Sparse factors require the exact successful matrix and analysis", "[m2a][sparse]") {
+    std::unique_ptr<RealLinearSolver> solver;
+    REQUIRE(create_real_solver(BackendPreference::SparseLu, solver).ok());
+    const CscPattern pattern{2, {0, 1, 2}, {0, 1}};
+    REQUIRE(solver->analyze(pattern).ok());
+    std::vector<double> a{2, 4}, rhs{4, 12}, x(2);
+    REQUIRE(solver->factor(a).ok());
+    REQUIRE(solver->solve(rhs, x).ok());
+    REQUIRE(x[0] == 2 && x[1] == 3);
+    rhs[0] = -8;
+    REQUIRE(solver->factor(a).ok());
+    REQUIRE(solver->solve(rhs, x).ok());
+    REQUIRE(x[0] == -4 && x[1] == 3);
+    REQUIRE(solver->stats().factor_reuses == 1);
+    REQUIRE(solver->stats().numeric_factorizations == 1);
+    a.back() = std::nextafter(4.0, 5.0);
+    REQUIRE(solver->factor(a).ok());
+    REQUIRE(solver->stats().numeric_factorizations == 2);
+    REQUIRE(solver->solve(rhs, x).ok());
+    REQUIRE(x[1] < 3);
+    // Invalid requests must not revive a prior valid factor.
+    for (const double bad : {0.0, std::numeric_limits<double>::quiet_NaN()}) {
+        auto invalid = a;
+        invalid.back() = bad;
+        REQUIRE(!solver->factor(invalid).ok());
+        REQUIRE(!solver->solve(rhs, x).ok());
+        REQUIRE(solver->factor(a).ok());
+        REQUIRE(solver->stats().factor_reuses == 1);
+    }
+    REQUIRE(solver->analyze(pattern).ok());
+    REQUIRE(solver->factor(a).ok());
+    REQUIRE(solver->stats().numeric_factorizations == 5);
 }
 
 TEST_CASE("Repeated sparse solves cross the small backward-error workspace boundary", "[m2a][sparse]") {

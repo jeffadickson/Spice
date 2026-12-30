@@ -914,6 +914,9 @@ int main(int argc, char** argv) {
             if (profile_transient) {
                 json << ", \"profile\": {\"attempts\":" << profile.attempts
                      << ", \"sampled\":" << profile.sampled << ", \"iterations\":" << res.total_newton_iterations
+                     << ", \"factorizations\":" << res.solver_stats.numeric_factorizations
+                     << ", \"factor_reuses\":" << res.solver_stats.factor_reuses
+                     << ", \"final_stamps\":" << res.stamp_reuses
                      << ", \"step_ns\":" << profile.step_ns << ", \"newton_ns\":" << profile.newton_ns
                      << ", \"device_ns\":" << profile.device_ns << ", \"linear_ns\":" << profile.linear_ns
                      << ", \"error_ns\":" << profile.error_ns << ", \"record_ns\":" << profile.record_ns << "}";

@@ -533,6 +533,18 @@ Diagnostic run_transient(
                                  "stamp reuse requires stateless B3SOI trap without --adaptive or other OSDI models");
     solver::ConvergedStamps stamps;
     solver::NewtonScratch workspace;
+    // The final Newton probe has the same time, temperature, source scale
+    // and bias as the accepted state. Only these native stamps ignore the
+    // iteration and probe flags. Keep unknown and stateful devices opt-out.
+    const bool native_stamps = plan.has_nonlinear && !plan.has_osdi &&
+        std::all_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
+            return std::holds_alternative<core::DiodeSpec>(e) ||
+                   std::holds_alternative<core::ResistorSpec>(e) ||
+                   std::holds_alternative<core::CapacitorSpec>(e) ||
+                   std::holds_alternative<core::InductorSpec>(e) ||
+                   std::holds_alternative<core::VoltageSourceSpec>(e) ||
+                   std::holds_alternative<core::CurrentSourceSpec>(e);
+        });
     if (opts.soi_retry_growth && (!soi_trap || opts.soi_pi || opts.limit_soi_growth))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI retry growth requires SOI trap without other growth controls");
     if (opts.soi_pi && (!soi_trap || opts.limit_soi_growth))
@@ -875,7 +887,7 @@ Diagnostic run_transient(
             prob.mode = AnalysisMode::Transient;
             prob.alpha = alpha;
             prob.history = history;
-            if (opts.reuse_soi_stamps) prob.converged_stamps = &stamps;
+            if (native_stamps || opts.reuse_soi_stamps) prob.converged_stamps = &stamps;
             if (opts.bypass_soi_devices || opts.predict_soi_devices) prob.device_bypasses = &res.device_bypasses;
             if (opts.predict_soi_devices) prob.predicted_devices = &res.predicted_devices;
 
@@ -953,7 +965,8 @@ Diagnostic run_transient(
         double voltage_ratio = 0.0;
         EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
         StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
-        if (stamps.valid) {
+        const bool have_final_stamps = stamps.valid;
+        if (have_final_stamps) {
             // Consume once, before either LTE test. Commit/rollback is unchanged.
             f_curr.swap(stamps.f);
             q_curr.swap(stamps.q);
@@ -1105,7 +1118,7 @@ Diagnostic run_transient(
             }
         }
 
-        if (!soi_trap) {
+        if (!soi_trap && !have_final_stamps) {
             if (auto d = plan.evaluate_all(ctx_curr, target_curr); !d.ok()) {
                 plan.rollback_all_trials();
                 return d;
