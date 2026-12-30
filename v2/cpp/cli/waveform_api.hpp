@@ -25,3 +25,18 @@ typedef struct WfTransientBuffersV1 {
     int (*submit)(void*, size_t rows, char*, size_t);
 } WfTransientBuffersV1;
 extern "C" const WfTransientBuffersV1* wf_transient_buffers_v1();
+
+#include <stdint.h>
+/* WF-ARROW-12. Configure once before acquiring any columns. In this
+ * mode submit confirms queueing only. Invalid values fail a later call
+ * or finish and prevent publication. Read counters only after successful
+ * finish, before release. Durations are monotonic wall nanoseconds. */
+typedef struct WfTransientStatsV1 {
+    uint64_t depth, high_water, batches, rows, waits, wait_ns;
+    uint64_t validation_ns, ipc_ns, file_ns, idle_ns, drain_ns;
+} WfTransientStatsV1;
+typedef struct WfTransientPipelineV1 {
+    int (*configure)(void*, size_t depth, char*, size_t);
+    int (*stats)(void*, WfTransientStatsV1*);
+} WfTransientPipelineV1;
+extern "C" const WfTransientPipelineV1* wf_transient_pipeline_v1();

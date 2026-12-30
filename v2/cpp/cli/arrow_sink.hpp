@@ -3,6 +3,9 @@
 #include "waveform_api.hpp"
 #include <algorithm>
 #include <cmath>
+#include <chrono>
+#include <ostream>
+#include <string_view>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -32,6 +35,13 @@ class ArrowSink final : public analysis::TransientSink {
     const SpiceArrowV1* api_{};
     void* stream_{};
     const WfTransientBuffersV1* buffers_{};
+    const WfTransientPipelineV1* pipeline_{};
+    using Clock = std::chrono::steady_clock;
+    static uint64_t elapsed(Clock::time_point start) {
+        return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+            Clock::now() - start).count());
+    }
+    uint64_t acquire_ns_{}, submit_ns_{};
     std::vector<double> fallback_;
     double* data_{};
     std::size_t width_{};
@@ -42,8 +52,10 @@ class ArrowSink final : public analysis::TransientSink {
 
     core::Diagnostic flush() {
         if (!rows_) return core::Diagnostic::success();
+        const auto start = Clock::now();
         const bool ok = buffers_ ? buffers_->submit(stream_, rows_, error_, sizeof error_)
                                  : api_->append(stream_, rows_, columns_.data(), error_, sizeof error_);
+        submit_ns_ += elapsed(start);
         if (buffers_) data_ = nullptr;
         if (!ok)
             return core::Diagnostic::error(core::StatusCode::ResourceExhausted, error_);
@@ -68,6 +80,7 @@ public:
             throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
         module_.handle = LoadLibraryExW(location, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
         auto symbol = module_.handle ? GetProcAddress(module_.handle, writer) : nullptr;
+        auto pipeline = symbol ? GetProcAddress(module_.handle, "wf_transient_pipeline_v1") : nullptr;
         auto extension = symbol ? GetProcAddress(module_.handle, "wf_transient_buffers_v1") : nullptr;
         if (!symbol && module_.handle && !compressed)
             symbol = GetProcAddress(module_.handle, "spice_arrow_v1");
@@ -77,6 +90,7 @@ public:
             throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
         module_.handle = dlopen(location, RTLD_LOCAL | RTLD_NOW);
         auto symbol = module_.handle ? dlsym(module_.handle, writer) : nullptr;
+        auto pipeline = symbol ? dlsym(module_.handle, "wf_transient_pipeline_v1") : nullptr;
         auto extension = symbol ? dlsym(module_.handle, "wf_transient_buffers_v1") : nullptr;
         if (!symbol && module_.handle && !compressed)
             symbol = dlsym(module_.handle, "spice_arrow_v1");
@@ -108,31 +122,71 @@ public:
             data_ = fallback_.data();
             for (std::size_t i = 0; i < width_; ++i) columns_.push_back(data_ + i * capacity_);
         }
+        const auto* setting = std::getenv("SPICE_WAVEFORMIO_BUFFERS");
+        std::size_t depth = 2;
+        if (setting && *setting) {
+            if (!pipeline) throw std::runtime_error("provider lacks configurable WaveformIO buffers");
+            const std::string_view text(setting);
+            if (text == "4") depth = 4;
+            else if (text == "8") depth = 8;
+            else if (text == "16") depth = 16;
+            else if (text != "2") throw std::runtime_error("SPICE_WAVEFORMIO_BUFFERS must be 2, 4, 8 or 16");
+        }
+        if (pipeline) {
+            decltype(&wf_transient_pipeline_v1) get_pipeline{};
+            static_assert(sizeof get_pipeline == sizeof pipeline);
+            std::memcpy(&get_pipeline, &pipeline, sizeof pipeline);
+            pipeline_ = get_pipeline();
+            if (!buffers_ || !pipeline_ || !pipeline_->configure || !pipeline_->stats)
+                throw std::runtime_error("incomplete WaveformIO pipeline");
+        }
         stream_ = api_->open(path.c_str(), names.size(), names.data(), units.data(), error_, sizeof error_);
         if (!stream_) throw std::runtime_error(error_);
+        if (pipeline_ && !pipeline_->configure(stream_, depth, error_, sizeof error_)) {
+            api_->release(stream_);
+            throw std::runtime_error(error_);
+        }
     }
     bool uses_buffers() const noexcept { return buffers_ != nullptr; }
     ~ArrowSink() override { if (stream_) api_->release(stream_); }
     core::Diagnostic accept(double t, std::span<const double> values) override {
-        if (values.size() + 1 != width_ || !std::isfinite(t) || t <= prior_ || t < 0.0)
+        if (values.size() + 1 != width_ || (!pipeline_ && (!std::isfinite(t) || t <= prior_ || t < 0.0)))
             return core::Diagnostic::error(core::StatusCode::InvalidArgument, "invalid Arrow sample");
         // Acquire lazily so an exact multiple never leaves an empty lease.
         if (!data_) {
+            const auto start = Clock::now();
             data_ = buffers_->acquire(stream_, width_, capacity_, error_, sizeof error_);
+            acquire_ns_ += elapsed(start);
             if (!data_) return core::Diagnostic::error(core::StatusCode::ResourceExhausted, error_);
         }
         prior_ = t;
         data_[rows_] = t;
         for (std::size_t j = 0; j < values.size(); ++j) {
-            if (!std::isfinite(values[j]))
+            if (!pipeline_ && !std::isfinite(values[j]))
                 return core::Diagnostic::error(core::StatusCode::NumericalFailure, "nonfinite Arrow signal");
             data_[(j + 1) * capacity_ + rows_] = values[j];
         }
         return ++rows_ == capacity_ ? flush() : core::Diagnostic::success();
     }
-    void finish() {
+    // Sample clocks per batch only. Timers on different threads overlap.
+    void finish(std::ostream& json) {
         if (auto d = flush(); !d.ok()) throw std::runtime_error(d.message);
+        const auto start = Clock::now();
         if (!api_->finish(stream_, error_, sizeof error_)) throw std::runtime_error(error_);
+        const auto final_ns = elapsed(start);
+        json << ",\n  \"arrow_profile\": {\"acquire_ns\":" << acquire_ns_
+             << ",\"submit_ns\":" << submit_ns_ << ",\"finish_ns\":" << final_ns;
+        if (pipeline_) {
+            WfTransientStatsV1 s{};
+            if (!pipeline_->stats(stream_, &s)) throw std::runtime_error("missing writer profile");
+            json << ",\"depth\":" << s.depth << ",\"high_water\":" << s.high_water
+                 << ",\"batches\":" << s.batches << ",\"rows\":" << s.rows
+                 << ",\"waits\":" << s.waits << ",\"wait_ns\":" << s.wait_ns
+                 << ",\"validation_ns\":" << s.validation_ns << ",\"ipc_ns\":" << s.ipc_ns
+                 << ",\"file_ns\":" << s.file_ns << ",\"idle_ns\":" << s.idle_ns
+                 << ",\"drain_ns\":" << s.drain_ns;
+        }
+        json << "}";
     }
 };
 } // namespace spice::cli

@@ -1851,30 +1851,35 @@ int main(int argc, char** argv) {
         }
         json << "\n  ]";
     }
-    json << "\n}\n";
+
 
     if (!csv_out_path.empty() && !csv_written) {
         std::cerr << "error: selected analysis has no CSV representation\n";
         return kExitParseOrValidate;
     }
+    std::ofstream report_file;
     if (!json_out_path.empty()) {
-        std::ofstream ofs(json_out_path);
-        if (!ofs) {
+        report_file.open(json_out_path);
+        if (!report_file) {
             std::cerr << "error: failed to write JSON output '" << json_out_path << "'\n";
             return kExitUsage;
         }
-        if (!(ofs << json.str()).flush()) return kExitUsage;
-    } else {
-        std::cout << json.str();
     }
-
+    // Do not emit a successful analysis summary before worker validation.
     if (arrow) {
-        try { arrow->finish(); }
+        try { arrow->finish(json); }
         catch (const std::exception& e) {
             std::cerr << "Arrow finish error: " << e.what() << "\n";
             return kExitUsage;
         }
     }
+    json << "\n}\n";
+    if (!json_out_path.empty()) {
+        if (!(report_file << json.str()).flush()) return kExitUsage;
+    } else {
+        std::cout << json.str();
+    }
+
     if (!csv_out_path.empty() && csv_written) {
         std::ofstream ofs(csv_out_path, binary_csv ? std::ios::binary : std::ios::out);
         if (!ofs) {

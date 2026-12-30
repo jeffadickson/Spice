@@ -2923,3 +2923,97 @@ coverage. Output SHA-256 for both providers and both trials was
 for breakdown and
 7F1BC0E5C790558C01E3A5DE9F14186FF34890B018DB4725FB0E61250B9F9FE7
 for forward.
+
+## Writer pipeline profile (ARCH-QUAL-064)
+
+With a pipeline-capable WaveformIO module, Spice selects two slots
+by default. Set SPICE_WAVEFORMIO_BUFFERS to 2, 4, 8 or 16 for a
+specific depth. Remove the variable for earlier modules and the
+synchronous adapter. Unsupported explicit settings fail. The codec
+option remains independent. Accepted states are placed directly in
+the leased columns. The writer validates batches in submission order
+before encoding. Solver numerical safeguards remain in force. Wait
+for a successful process exit and finish before consuming a recording.
+A failed finish can leave an empty JSON file, never a success report.
+
+The top-level arrow_profile object reports acquire_ns for acquiring
+columns, submit_ns for submission (including synchronous writes for
+the Apache adapter) and finish_ns including close and publication.
+Configured modules add the WaveformIO worker counters described in
+WaveForge docs/verification/arrow-native.md. Timers are wall time.
+wait_ns is part of acquire_ns, file_ns is part of ipc_ns, and drain_ns
+is part of finish_ns. Producer and worker times overlap. The difference
+ipc_ns minus file_ns includes wrapping, encoding and compression.
+File API time includes OS caching and is not a durability measurement.
+
+To repeat on the same two original diode inputs use the variables
+and ngspice RAW hashes in ARCH-QUAL-063. Provide separate verified
+absolute directories for RAW inputs and fresh output under an existing
+artifact root. Run from the Spice repository root with PowerShell 7.4+.
+
+```powershell
+foreach ($d in $decks,$raw,$out) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+& ./v2/scripts/Measure-DiodeWriters.ps1 -Engine $exe -Apache $adapter -WaveformIO $lib -WaveDiff $wd -Decks $decks -RawDirectory $raw -Output "$out/pool" -ProfilePool
+foreach ($mode in 'plain','zstd') {
+    $env:SPICE_WAVEFORMIO_CODEC=$mode
+    & ./v2/tests/ArrowStreaming.ps1 -Engine $exe -Provider $lib -ExpectedDelivery leased -ExpectPipeline -LegacyProvider $adapter -Bridge $bridge -Output $out
+}
+```
+
+Serial order was synchronous Apache Arrow, plain depth 2, 4, 8, 16
+then Zstd level 1 at depth 2 for breakdown, reversed for forward.
+One trial per configuration, Windows x64 MSVC and GCC release settings
+as in ARCH-QUAL-062. Each recording has four double columns, 32768
+rows per full batch, 306 batches and 10000003 rows including time zero.
+Each allocated pool slot holds 1 MiB. Raw evidence and hashes remain in
+E:/Artifacts/Spice-Pool-0293963/pool. See [per-run metrics](writer-pool.csv).
+Blank counters indicate unavailable measurements on the synchronous path.
+
+### Results, Windows x64, 2026-12-29
+
+| Configuration | Breakdown seconds | Forward seconds | Sum seconds |
+| --- | ---: | ---: | ---: |
+| Synchronous Apache IPC | 64.95 | 71.04 | 136.00 |
+| Plain, 2 slots | 75.16 | 95.42 | 170.58 |
+| Plain, 4 slots | 114.33 | 105.85 | 220.19 |
+| Plain, 8 slots | 88.63 | 105.18 | 193.80 |
+| Plain, 16 slots | 96.30 | 108.79 | 205.09 |
+| Zstd, 2 slots | 74.53 | 82.90 | 157.43 |
+
+Every worker run peaked at one outstanding batch and zero full-pool
+waits. Validation consumed 68 to 116 ms per deck. Plain IPC consumed
+284 to 347 ms, including 258 to 316 ms in file calls. Zstd IPC took
+404 to 433 ms including 85 to 91 ms in file calls. The writer spent
+most of the run awaiting samples. During the two-slot plain runs,
+acquire, submit and finish combined accounted for 1.36 s of 75.16 s
+and 0.22 s of 95.42 s. Most elapsed time is outside those calls. These
+counters do not distinguish Newton solves, model evaluation, sample
+placement and OS scheduling. No inference of a compression-only time.
+
+Two slots remain the default. Peak process working set rose from about
+15 MB at depth two to 30 MB at sixteen. Solver process CPU varied from
+47 to 71 seconds. One trial per configuration under variable host load
+cannot establish a general speed ranking or causality for the timing gap.
+
+Spice 0293963 base, executable SHA-256
+706CFA907D137BF767A9F6FBF8A1E1119B77676A6853589CF594027EB1A61430.
+WaveForge 68f0354 base, writer SHA-256
+160A97EA8A78732201A7E03FA6B8F4418637FFF0894F2B7B75875C1874C53168.
+Unchanged synchronous adapter and WaveDiff 9fb9dfa from ARCH-QUAL-062.
+
+All twelve WaveDiff runs checked three signals at 10000008 original
+ngspice points with --reference-grid, relative tolerance 1e-4 and absolute
+floors 1e-6 V and 1e-9 A. Zero misses in 360000288 repeated scalar checks.
+Plain recordings matched the ARCH-QUAL-063 file hashes at every depth.
+The [WaveformIO writer and tests](https://github.com/jeffadickson/WaveForge/commit/bce5f3353843189f9d330ef5d2a39c3f51e47267)
+also verified bitwise equality of decoded compressed and synchronous
+recordings on both decks including the complete time axis.
+
+Release CTest passed 19/19. RC checks covered all depths, both codecs,
+exact and partial batches, invalid settings and fallback providers.
+LLVM coverage of cli/arrow_sink.hpp was 92.74% lines and 75.00% branches.
+No instrumentation of PowerShell or coverage claim for the full solver.
+StrictDoc 0.30.4 parsed all six documents. See WF-ARROW-12 for seed,
+worker mutation and library coverage. Only Windows x64 was exercised.

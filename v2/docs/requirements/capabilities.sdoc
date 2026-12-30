@@ -981,6 +981,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-062
 
 [REQUIREMENT]
+UID: ARCH-QUAL-064
+STATUS: Proposed
+TITLE: Profiled background transient validation
+STATEMENT: >>>
+Negotiate background recording validation when supported, retain solver safety checks and reject unsupported explicit pool settings. Default to two slots, permit four, eight or sixteen, and keep older providers usable with no setting. Report timing and worker counters only after successful finish. Benchmark all depths against synchronous Arrow with matched decks and verify all saved signals on the original ngspice grid.
+<<<
+COMMENT: >>>
+Trace cpp/cli/arrow_sink.hpp, waveform_api.hpp and main.cpp through tests/ArrowStreaming.ps1 and scripts/Measure-DiodeWriters.ps1 -ProfilePool to docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-063
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

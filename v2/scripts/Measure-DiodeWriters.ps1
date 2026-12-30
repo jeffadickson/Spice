@@ -4,7 +4,8 @@
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Apache,
       [Parameter(Mandatory)][string]$WaveformIO,[Parameter(Mandatory)][string]$WaveDiff,
       [Parameter(Mandatory)][string]$Decks,[Parameter(Mandatory)][string]$RawDirectory,
-      [Parameter(Mandatory)][string]$Output,[switch]$CompareBuffers)
+      [Parameter(Mandatory)][string]$Output,[switch]$CompareBuffers,[switch]$ProfilePool)
+if($CompareBuffers -and $ProfilePool){throw "Choose one benchmark mode"}
 $ErrorActionPreference='Stop'
 foreach($dir in $Decks,$RawDirectory,(Split-Path $Output)){
     if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
@@ -19,6 +20,7 @@ if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
 Get-FileHash -LiteralPath $files|Export-Csv -LiteralPath "$Output/hashes.csv"
 $results=foreach($tag in $tags){
     $order=@('csv','apache','native','zstd')
+    if($ProfilePool){$order=@('apache','pool2','pool4','pool8','pool16','zstd')}
     if($tag -eq 'forward_model'){[array]::Reverse($order)}
     # Counterbalance launch order within each deck and reject fallback.
     if($CompareBuffers){$order=@($order|Where-Object {$_ -in 'apache','native'})
@@ -37,6 +39,11 @@ $results=foreach($tag in $tags){
         $cfg.RedirectStandardOutput=$cfg.RedirectStandardError=$true
         $cfg.Environment['SPICE_WAVEFORMIO']=if($mode -eq 'apache'){$Apache}else{$WaveformIO}
         $cfg.Environment['SPICE_WAVEFORMIO_CODEC']=if($mode -eq 'zstd'){'zstd'}else{'plain'}
+        $null=$cfg.Environment.Remove('SPICE_WAVEFORMIO_BUFFERS')
+        if($ProfilePool -and $mode -ne 'apache'){
+            $depth=if($mode -eq 'zstd'){2}else{[int]$mode.Substring(4)}
+            $cfg.Environment['SPICE_WAVEFORMIO_BUFFERS']=[string]$depth
+        }
         $arguments=@('run',"$Decks/$tag.cir",'--dialect','ngspice','--max-transient-steps','11000000','--json',"$stem.json")
         $wave="$stem.arrow"
         if($mode -eq 'csv'){$wave="$stem.csv";$arguments+='--csv',$wave}
@@ -56,17 +63,28 @@ $results=foreach($tag in $tags){
             }
             [IO.File]::WriteAllText("$stem.log",$stderr.Result+$stdout.Result)
             if($p.ExitCode){throw "solver failed $stem"}
-            $analysis=(Get-Content -LiteralPath "$stem.json" -Raw|ConvertFrom-Json).analyses
+            $summary=Get-Content -LiteralPath "$stem.json" -Raw|ConvertFrom-Json
+            $analysis=$summary.analyses
             if($analysis.Count -ne 1 -or $analysis[0].samples -ne 10000003 -or
                 $analysis[0].accepted_steps -ne 10000002){throw "unexpected sample count $stem"}
             $delivery=$analysis[0].arrow_delivery
-            if($CompareBuffers){
+            if($CompareBuffers -or $ProfilePool){
                 $expected=if($mode -eq 'apache'){'append'}else{'leased'}
                 if($delivery -ne $expected){throw "expected $expected delivery for $stem"}
             }
             $record=[pscustomobject]@{deck=$tag;mode=$mode;delivery=$delivery;seconds=($p.ExitTime-$p.StartTime).TotalSeconds
                 cpu=$p.TotalProcessorTime.TotalSeconds;peak=$peak;bytes=(Get-Item -LiteralPath $wave).Length
                 path=$wave}
+            if($ProfilePool){
+                $stats=$summary.arrow_profile
+                if(!$stats -or !$stats.submit_ns){throw "missing profile $stem"}
+                if($mode -ne 'apache' -and ($stats.depth -ne $depth -or $stats.rows -ne 10000003 -or
+                    $stats.batches -ne 306 -or $stats.high_water -lt 1 -or $stats.high_water -gt $depth -or
+                    $stats.file_ns -gt $stats.ipc_ns)){throw "invalid pipeline counters $stem"}
+                foreach($field in 'depth','high_water','batches','rows','waits','wait_ns','acquire_ns','submit_ns','finish_ns','drain_ns','idle_ns','validation_ns','ipc_ns','file_ns'){
+                    $record|Add-Member -NotePropertyName $field -NotePropertyValue $stats.$field
+                }
+            }
             $record|Export-Csv -LiteralPath "$Output/times.csv" -Append
             $record
         }finally{$p.Dispose()}

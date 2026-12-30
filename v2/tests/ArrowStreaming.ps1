@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][string]$Engine,
       [Parameter(Mandatory)][string]$Provider,
       [Parameter(Mandatory)][string]$Bridge,
       [string]$LegacyProvider,
+      [switch]$ExpectPipeline,
       [ValidateSet("leased","append")][string]$ExpectedDelivery,
       [Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,7 @@ if (Test-Path -LiteralPath $dir) { throw $dir }
 $null = New-Item -ItemType Directory -Path $dir
 if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
 $codec = $env:SPICE_WAVEFORMIO_CODEC
+$originalDepth = $env:SPICE_WAVEFORMIO_BUFFERS
 $old = $env:SPICE_WAVEFORMIO
 $deck = "$dir/rc.cir"
 $record = "$dir/rc.arrow"
@@ -24,6 +26,7 @@ function Assert-Rejected([string[]]$Options) {
     if (!$LASTEXITCODE -or (Test-Path -LiteralPath "$dir/bad.arrow")) { throw "accepted $Options" }
 }
 try {
+    $env:SPICE_WAVEFORMIO_BUFFERS = $null
     $env:SPICE_WAVEFORMIO = (Resolve-Path -LiteralPath $Provider).Path
     # Changing voltages and branch current, a full batch and a partial tail.
     @"
@@ -87,6 +90,31 @@ C1 out 0 1u
             throw 'exact batch readback'
         }
     }
+    # ARCH-QUAL-064. Validate negotiated delivery and fail closed if
+    # the selected provider cannot honor the requested pool size.
+    $initial = (Get-Content -LiteralPath "$dir/run.json" -Raw | ConvertFrom-Json).arrow_profile
+    if ($ExpectPipeline -or $initial.depth) {
+        if ($initial.depth -ne 2 -or $initial.rows -ne $count -or $initial.batches -ne 2) {
+            throw 'missing default pool counters'
+        }
+        foreach ($depth in 2,4,8,16) {
+            $env:SPICE_WAVEFORMIO_BUFFERS = [string]$depth
+            & $Engine run $deck --json "$dir/pool-$depth.json"
+            if ($LASTEXITCODE) { throw "pool $depth" }
+            $stats = (Get-Content -LiteralPath "$dir/pool-$depth.json" -Raw|ConvertFrom-Json).arrow_profile
+            if ($stats.depth -ne $depth -or $stats.high_water -lt 1 -or $stats.high_water -gt $depth -or
+                $stats.batches -ne 2 -or $stats.rows -ne $count -or $stats.file_ns -gt $stats.ipc_ns -or
+                (Get-FileHash -LiteralPath "$dir/pool-$depth.arrow").Hash -ne $hash) { throw 'pool changed output' }
+        }
+        foreach ($badDepth in '0','1','3','17','4x','-4',' 8') {
+            $env:SPICE_WAVEFORMIO_BUFFERS = $badDepth
+            Assert-Rejected @('--arrow',"$dir/bad.arrow")
+        }
+    } else {
+        $env:SPICE_WAVEFORMIO_BUFFERS = '4'
+        Assert-Rejected @('--arrow',"$dir/bad.arrow")
+    }
+    $env:SPICE_WAVEFORMIO_BUFFERS = $null
     # ARCH-QUAL-062. Never downgrade an unavailable codec to plain.
     $env:SPICE_WAVEFORMIO_CODEC = 'unsupported'
     Assert-Rejected @('--arrow',"$dir/bad.arrow")
@@ -106,6 +134,7 @@ C1 out 0 1u
     Assert-Rejected @('--arrow',"$dir/bad.arrow")
     "Verified $count rows and failure handling in $dir"
 } finally {
+    $env:SPICE_WAVEFORMIO_BUFFERS = $originalDepth
     $env:SPICE_WAVEFORMIO = $old
     $env:SPICE_WAVEFORMIO_CODEC = $codec
 }
