@@ -352,7 +352,6 @@ public:
           node_unknowns_(std::move(node_unknowns)),
           model_data_(std::move(model_data)),
           instance_data_(std::move(instance_data)),
-          accepted_instance_data_(instance_data_),
           prev_state_(desc->num_states, 0.0),
           next_state_(desc->num_states, 0.0),
           accepted_state_(desc->num_states, 0.0),
@@ -366,6 +365,10 @@ public:
                                     : "term";
             device_desc_.pins.push_back({nname, "terminal"});
         }
+        // Zero states alone says nothing about opaque instance bytes. Only
+        // providers that explicitly rebuild every bias-dependent output on
+        // every call can leave scratch in place across a rejected timestep.
+        snapshot_ = !lib_->replayable_scratch() || desc_->num_states != 0u || desc_->num_noise_src != 0u;
         device_desc_.supports_ac = true;
         device_desc_.supports_noise = (desc->num_noise_src > 0u && desc->load_noise != nullptr);
         device_desc_.thread_safe_eval = false; /* Conservative per ARCH-MOD-004 */
@@ -440,7 +443,7 @@ public:
         }
 
         if (auto d = write_instance_bindings(instance_data_); !d.ok()) return d;
-        accepted_instance_data_ = instance_data_;
+        if (snapshot_) accepted_instance_data_ = instance_data_;
         bound_ = true;
         return Diagnostic::success();
     }
@@ -670,14 +673,14 @@ public:
     void commit_trial() noexcept override {
         committed_cache_ = cache_valid_ && reusable_on_commit_;
         cache_valid_ = committed_cache_;
-        accepted_instance_data_ = instance_data_;
+        if (snapshot_) accepted_instance_data_ = instance_data_;
         accepted_state_ = next_state_;
         prev_state_ = next_state_;
     }
 
     void rollback_trial() noexcept override {
         cache_valid_ = false;
-        instance_data_ = accepted_instance_data_;
+        if (snapshot_) instance_data_ = accepted_instance_data_;
         next_state_ = accepted_state_;
         prev_state_ = accepted_state_;
     }
@@ -805,7 +808,7 @@ private:
                 StatusCode::InvalidArgument, "OSDI setup_instance failed on temperature update", instance_id_);
         }
         if (auto d = write_instance_bindings(instance_data_); !d.ok()) return d;
-        accepted_instance_data_ = instance_data_;
+        if (snapshot_) accepted_instance_data_ = instance_data_;
         setup_temp_k_ = new_temp_k;
         return Diagnostic::success();
     }
@@ -839,6 +842,7 @@ private:
     double setup_temp_k_{300.15};
     double m_mult_{1.0};
     bool bound_{false};
+    bool snapshot_{true};
     bool cache_valid_{false};
     bool reusable_on_commit_{false}, committed_cache_{false};
     double cached_time_{0.0}, cached_temp_{0.0};
@@ -865,6 +869,8 @@ Diagnostic OsdiLibrary::load(const std::string& path, std::shared_ptr<OsdiLibrar
 
     auto lib = std::shared_ptr<OsdiLibrary>(new OsdiLibrary());
     lib->native_handle_ = handle;
+    const auto* scratch = static_cast<const std::uint32_t*>(lookup_symbol(handle, "SPICE_REPLAYABLE_SCRATCH_V1"));
+    lib->replayable_scratch_ = scratch && *scratch == 1u;
 
     const auto* maj = static_cast<const std::uint32_t*>(lookup_symbol(handle, "OSDI_VERSION_MAJOR"));
     const auto* min = static_cast<const std::uint32_t*>(lookup_symbol(handle, "OSDI_VERSION_MINOR"));

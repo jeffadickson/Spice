@@ -38,6 +38,8 @@ public:
     [[nodiscard]] std::uint32_t abi_minor() const noexcept { return minor_; }
     [[nodiscard]] std::uint32_t descriptor_size() const noexcept { return descriptor_size_; }
     [[nodiscard]] std::vector<std::string> model_names() const;
+    // Private module guarantee. Ordinary OSDI libraries retain full snapshots.
+    [[nodiscard]] bool replayable_scratch() const noexcept { return replayable_scratch_; }
 
     /* Internal stride-safe descriptor lookup used by OSDI loader routines. */
     [[nodiscard]] const void* find_descriptor(const std::string& model_name) const noexcept;
@@ -46,6 +48,7 @@ private:
     OsdiLibrary() = default;
 
     void* native_handle_{nullptr};
+    bool replayable_scratch_{false};
     std::uint32_t major_{0};
     std::uint32_t minor_{0};
     std::uint32_t num_descriptors_{0};

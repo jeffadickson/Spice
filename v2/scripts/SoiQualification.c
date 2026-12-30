@@ -462,6 +462,10 @@ static void load_c(void *inst, void *m, double alpha)
 #define DESCRIPTOR_COUNT 4
 #endif
 EXPORT uint32_t OSDI_VERSION_MAJOR = 0, OSDI_VERSION_MINOR = 3, OSDI_NUM_DESCRIPTORS = DESCRIPTOR_COUNT;
+// Private loader contract, independent of the standard OSDI ABI. These
+// noise-free devices reconstruct trial outputs from the pristine kernel
+// and the supplied bias. No trial byte is accepted integration history.
+EXPORT uint32_t SPICE_REPLAYABLE_SCRATCH_V1 = 1;
 EXPORT uint32_t OSDI_DESCRIPTOR_SIZE = sizeof(SpiceOsdiDescriptor);
 EXPORT SpiceOsdiDescriptor OSDI_DESCRIPTORS[DESCRIPTOR_COUNT];
 static SpiceOsdiNode nodes[DESCRIPTOR_COUNT][N];

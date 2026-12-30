@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <random>
 #include <iostream>
 #include <iterator>
 #include <numeric>
@@ -200,6 +201,21 @@ int main(int argc, char **argv)
             plan.commit_all_trials();
             local[0] = std::nextafter(local[0], 10.0);
             if (!probe(0, 6e-10, true) || hits != 3 || !eval(op.values)) return 47;
+            // A rejected trial may overwrite every provider work array. A
+            // fresh evaluation at the accepted bias must still reproduce all
+            // four stamps exactly, even after crossing analysis modes.
+            std::mt19937 rng(0xDDA067u);
+            for (int trial = 0; trial < 16; ++trial) {
+                local = op.values;
+                local[0] += (static_cast<int>(rng() % 201u) - 100) * 1e-3;
+                if (!probe(0, 7e-10, true)) return 48;
+                plan.rollback_all_trials();
+                local = op.values;
+                if (!probe(0, 6.5e-10, true) || f != expected_f || q != expected_q ||
+                    g != expected_g || c != expected_c) return 49;
+                plan.commit_all_trials();
+            }
+            if (!eval(op.values)) return 50;
             const auto stamp = c;
             const auto base = q;
             constexpr double h = 1e-5; // volts

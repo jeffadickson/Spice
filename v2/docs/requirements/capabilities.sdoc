@@ -1037,6 +1037,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-066
 
 [REQUIREMENT]
+UID: ARCH-QUAL-068
+STATUS: Proposed
+TITLE: Explicitly replayable device scratch
+STATEMENT: >>>
+The OSDI host shall retain opaque instance snapshots unless the provider exports SPICE_REPLAYABLE_SCRATCH_V1 equal to uint32 value 1 and the descriptor has zero states and zero noise sources. A provider opting in shall reconstruct all bias-dependent stamps after arbitrary rejected trials without relying on previous scratch contents. Rollback shall still invalidate cached evaluations. Changing the snapshot policy alone shall preserve accepted grids and signals.
+<<<
+COMMENT: >>>
+Trace to osdi_loader.cpp and SoiQualification.c. Verify with soi_charge_tests.cpp seeded rejected trials, unmarked module fallback and the ring comparisons in analog-replay.md. This is a private library-wide capability, outside standard OSDI.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-067
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

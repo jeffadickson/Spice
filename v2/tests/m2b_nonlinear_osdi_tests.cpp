@@ -463,6 +463,8 @@ TEST_CASE("Generic OSDI 0.3 dynamic loader executes compiled shared library in O
     REQUIRE(lib != nullptr);
     REQUIRE(lib->abi_major() == 0u);
     REQUIRE(lib->abi_minor() == 3u);
+    // No private capability is implied by a conventional OSDI descriptor.
+    REQUIRE(!lib->replayable_scratch());
     const auto names = lib->model_names();
     REQUIRE(names.size() == 1u);
     REQUIRE(names[0] == "osdi_test_diode");

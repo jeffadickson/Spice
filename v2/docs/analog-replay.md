@@ -3391,3 +3391,98 @@ RSpice           C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6
 WaveDiff         69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440
 wave-transient   160A97EA8A78732201A7E03FA6B8F4418637FFF0894F2B7B75875C1874C53168
 ```
+
+### Explicit SOI scratch reuse (ARCH-QUAL-068)
+
+The previous timer attributed most sampled Newton time to device loads.
+It did not account for a large cost outside Newton. The host also copied
+opaque instance storage at commit and rollback. The x64 FD, DD and PD
+qualification descriptors report 144496, 144624 and 144152 bytes per
+transistor respectively, including arrays sized for diagnostic nodes.
+The bridge already reconstructs trial data from its pristine device,
+current bias and setup. Its only charge history lives in the host.
+
+The private library-wide uint32 export SPICE_REPLAYABLE_SCRATCH_V1 must
+equal one. It promises that subsequent evaluations, including those after
+a rejected trial, are independent of old scratch and that no separate
+accepted instance snapshot is required. The loader also requires zero
+states and zero noise sources. All other providers retain byte snapshots.
+A zero state count alone is insufficient. Accepted DAE history, cache
+invalidation, finite checks and timestep tolerances remain unchanged.
+An older CLI ignores the symbol. Older modules need rebuilding with
+Build-SoiQualification.ps1 to obtain the benefit.
+
+#### Full rings
+
+Windows MSVC 19.44 /O2. Repeat the ARCH-QUAL-067 native commands above
+with the same unmodified corpus and flags, using e912fa2 as the starting
+point. Build the three providers using the script above with -Source
+pointing at clean ngspice e8285746c73a8229cf922487c8ccfcf6bea61bce and
+-Output pointing at a fresh artifact directory. Set SPICE_V2_SOI_OSDI_DIR
+to that directory. Compare-Dynamic.ps1 used the original retained
+ngspice and RSpice RAW plots, with source deck hashes checked. No new
+reference timings. Prior numbers are the ARCH-QUAL-067 release FD and
+trial DD/PD runs. Single observations with concurrent work, so use CPU
+time as the primary indicator. The PD DC sweep executed but only the
+transient was recorded.
+
+
+| Ring | CPU seconds prior → new | Wall seconds prior → new | Accepted / rejected | Output |
+|---|---:|---:|---:|---|
+| FD | 252.73 → 100.50 | 452.70 → 219.45 | 20911 / 8505 | identical Arrow |
+| DD | 597.27 → 285.91 | 1039.52 → 606.02 | 44118 / 17764 | identical Arrow |
+| PD | 674.06 → 353.78 | 1207.10 → 864.08 | 49446 / 19825 | identical ASCII RAW |
+
+All three recordings matched their prior SHA-256. WaveDiff again failed
+all six comparisons with exactly the ARCH-QUAL-067 counts and output RMS
+errors. This is a performance improvement only. For FD the sampled
+step time outside Newton fell from 184.91 to 2.01 ms over 30 samples.
+Device evaluation still consumed 145.64 of 153.05 ms inside Newton.
+DD used 727.44 of 775.96 ms inside Newton for device evaluation.
+The remaining phase errors and retry rates are open.
+
+#### Controller experiment
+
+Separate 6 ns FD diagnostic, same circuit and flags with --csv instead
+of --arrow and only the transient stop shortened. Run ngspice -n -b
+with ASCII RAW on this diagnostic and separately with a maximum step
+of 0.625 ps. Measure-SoiRing.ps1 -StopNs 6 compared unshifted v(out).
+Only two rising edges were paired after 3 ns. These are diagnostics,
+not additional original-deck passes.
+
+| Policy | Accepted / rejected | Stock RMS V | Fine RMS V | Fine last rise lag ps |
+|---|---:|---:|---:|---:|
+| Existing | 2077 / 713 | 0.330086 | 0.113005 | 3.325 |
+| --soi-pi | 2308 / 501 | 0.335116 | 0.097540 | 2.273 |
+| --soi-retry-growth | 2076 / 641 | 0.330997 | 0.111951 | 3.050 |
+
+Neither alternative improved both references. Keep the existing default.
+With the same marked modules, the e912fa2 CLI versus this release took
+22.19 versus 10.14 CPU seconds for the existing policy. Both CSV files
+had SHA-256 756d96cb039afcd827ef288809dd9cea54c810b6d3898854d78e2b360847fcdb.
+The control CLI lacks the extension so it always snapshots. Local artifacts
+are under E:/Artifacts/Spice-SOI-e912fa2, including probe, the three
+native recordings, comparisons and coverage.
+
+#### Verification
+
+Release CTest passed 19/19 including fuzz and public qualification.
+The final M2b fixture assertion passed in a separate 6/6 rerun.
+Ran spice_v2_soi_charge_tests with both older and marked modules. Seed
+0xDDA067 exercises 16 rejected perturbations at each of four biases in
+three families and checks exact residual, charge and both Jacobian arrays.
+M2b also checks an unmarked OSDI 0.3 fixture. StrictDoc 0.30.4 SDReader
+parsed all six files. Targeted clang-cl instrumentation of osdi_loader.cpp
+linked with the release SOI charge tests recorded 51.88% lines and 38.99%
+branches via llvm-cov. Removing rollback cache invalidation in a scratch
+copy failed check 37. Only this mutation ran. No provider C or global
+coverage measurement.
+
+SHA-256 for replay:
+
+```text
+CLI  2D6EA726146066F17CD0E47EFB5D3CC6FC154AC202337AE91465062A25D7F7C3
+FD   88B10991C92551243789A40D9DFE39277D8635DCB969CF2E362240D240486763
+DD   C0D5BD8FB81FA8154F9B3E05D9E02C62B6F4AF92DC74E745B01C71AB8FC59310
+PD   09BA88F94218728779B07FF1686AC20EB3C08B2207B4307B9791BE6DD75A2BA9
+```
