@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][string]$Engine,
       [Parameter(Mandatory)][string]$Provider,
       [Parameter(Mandatory)][string]$Bridge,
+      [string]$LegacyProvider,
       [Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -13,6 +14,7 @@ $dir = Join-Path $Output ("stream-" + [guid]::NewGuid())
 if (Test-Path -LiteralPath $dir) { throw $dir }
 $null = New-Item -ItemType Directory -Path $dir
 if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+$codec = $env:SPICE_WAVEFORMIO_CODEC
 $old = $env:SPICE_WAVEFORMIO
 $deck = "$dir/rc.cir"
 $record = "$dir/rc.arrow"
@@ -70,7 +72,25 @@ C1 out 0 1u
     if (Get-ChildItem -LiteralPath $dir -Filter '*.partial') { throw 'staging leak' }
     & $Bridge csv $deck "$dir/invalid.csv" *> "$dir/invalid.log"
     if (!$LASTEXITCODE) { throw 'accepted non-IPC data' }
+    # ARCH-QUAL-062. Never downgrade an unavailable codec to plain.
+    $env:SPICE_WAVEFORMIO_CODEC = 'unsupported'
+    Assert-Rejected @('--arrow',"$dir/bad.arrow")
+    if (!(Select-String -LiteralPath "$dir/rejection.log" -Pattern 'SPICE_WAVEFORMIO_CODEC must be' -Quiet)) {
+        throw 'missing invalid codec diagnostic'
+    }
+    if ($LegacyProvider) {
+        $env:SPICE_WAVEFORMIO = (Resolve-Path -LiteralPath $LegacyProvider).Path
+        $env:SPICE_WAVEFORMIO_CODEC = 'zstd'
+        Assert-Rejected @('--arrow',"$dir/bad.arrow")
+        if (!(Select-String -LiteralPath "$dir/rejection.log" -Pattern 'requested WaveformIO codec' -Quiet)) {
+            throw 'missing unavailable provider diagnostic'
+        }
+    }
+    $env:SPICE_WAVEFORMIO_CODEC = $codec
     $env:SPICE_WAVEFORMIO = 'relative.dll'
     Assert-Rejected @('--arrow',"$dir/bad.arrow")
     "Verified $count rows and failure handling in $dir"
-} finally { $env:SPICE_WAVEFORMIO = $old }
+} finally {
+    $env:SPICE_WAVEFORMIO = $old
+    $env:SPICE_WAVEFORMIO_CODEC = $codec
+}

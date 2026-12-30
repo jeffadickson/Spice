@@ -47,21 +47,32 @@ public:
     ArrowSink(const ArrowSink&) = delete;
     ArrowSink& operator=(const ArrowSink&) = delete;
     ArrowSink(const std::string& path, std::span<const core::SignalDescriptor> signals) {
+        // Both versioned tables share the same C layout. Never silently
+        // substitute a plain writer when compression was requested.
+        const char* codec = std::getenv("SPICE_WAVEFORMIO_CODEC");
+        const bool compressed = codec && std::strcmp(codec, "zstd") == 0;
+        if (codec && *codec && !compressed && std::strcmp(codec, "plain") != 0)
+            throw std::runtime_error("SPICE_WAVEFORMIO_CODEC must be plain or zstd");
+        const char* writer = compressed ? "wf_transient_zstd_v1" : "wf_transient_v1";
 #ifdef _WIN32
         wchar_t location[32768];
         const auto size = GetEnvironmentVariableW(L"SPICE_WAVEFORMIO", location, 32768);
         if (!size || size >= 32768 || !std::filesystem::path(location).is_absolute())
             throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
         module_.handle = LoadLibraryExW(location, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-        auto symbol = module_.handle ? GetProcAddress(module_.handle, "spice_arrow_v1") : nullptr;
+        auto symbol = module_.handle ? GetProcAddress(module_.handle, writer) : nullptr;
+        if (!symbol && module_.handle && !compressed)
+            symbol = GetProcAddress(module_.handle, "spice_arrow_v1");
 #else
         const auto* location = std::getenv("SPICE_WAVEFORMIO");
         if (!location || !std::filesystem::path(location).is_absolute())
             throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
         module_.handle = dlopen(location, RTLD_LOCAL | RTLD_NOW);
-        auto symbol = module_.handle ? dlsym(module_.handle, "spice_arrow_v1") : nullptr;
+        auto symbol = module_.handle ? dlsym(module_.handle, writer) : nullptr;
+        if (!symbol && module_.handle && !compressed)
+            symbol = dlsym(module_.handle, "spice_arrow_v1");
 #endif
-        if (!symbol) throw std::runtime_error("cannot load WaveformIO provider or its Arrow dependencies");
+        if (!symbol) throw std::runtime_error("cannot load requested WaveformIO codec, provider or Arrow dependencies");
         decltype(&spice_arrow_v1) entry{};
         static_assert(sizeof entry == sizeof symbol);
         std::memcpy(&entry, &symbol, sizeof entry);

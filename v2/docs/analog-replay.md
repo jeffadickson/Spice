@@ -2742,3 +2742,108 @@ Including retries, Spice completed 77/113 paths, 17 agreed, 11 differed
 and 49 had insufficient strict evidence. Of 19 completed Arrow paths,
 three agreed, five differed and eleven were unavailable. The aggregate
 does not count diagnostic adjustments or supplemental captures.
+
+## WaveformIO transient library (ARCH-QUAL-062)
+
+Use the shared wave-transient library built with WF_ARROW in WaveForge 0182136
+(see reader-cpp/arrow.cmake and docs/verification/arrow-native.md).
+Set SPICE_WAVEFORMIO to its trusted absolute path, with its matching
+Arrow runtime on the library search path. Leave SPICE_WAVEFORMIO_CODEC
+unset or set it to plain for uncompressed IPC. Set it to zstd for
+lossless compression. Explicit CSV keeps its previous behavior.
+The solver prefers wf_transient_v1, or wf_transient_zstd_v1 when
+requested. The former spice_arrow_v1 table is accepted only for plain
+recordings. Keep that synchronous provider for reproduction and for
+workloads where avoiding a copy is more important than compression.
+
+The same accepted-state callback and column-major batching feed both
+providers. The library copies each input batch before returning, holds
+one pending batch and writes on one background thread with backpressure.
+Finish drains and publishes. Stopping before finish discards staging
+on normal release. Abrupt termination can leave orphan staging. No
+additional integration method or numerical control is used.
+
+### Reproduction
+
+Use the same two DIODE_ANALYTIC originals for all runs. Check the
+hashes in the table below. From the Spice repository root with PowerShell
+7.4 or later, set the variables to absolute paths. Use a new working
+directory under the artifact root for RAW and timing results.
+
+```powershell
+foreach ($dir in $decks,$out) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$env:SPICE_ASCIIRAWFILE='1'
+foreach ($tag in 'forward_model','breakdown_model') {
+    if (Test-Path -LiteralPath "$out/$tag.raw") { throw 'Use fresh output' }
+    & $ng -n -b -r "$out/$tag.raw" -o "$out/$tag.log" "$decks/$tag.cir"
+    if ($LASTEXITCODE) { throw $tag }
+}
+& ./v2/scripts/Measure-DiodeWriters.ps1 -Engine $exe -Apache $adapter -WaveformIO $lib -WaveDiff $wd -Decks $decks -RawDirectory $out -Output "$out/four"
+foreach ($mode in 'plain','zstd') {
+    $env:SPICE_WAVEFORMIO_CODEC=$mode
+    & ./v2/tests/ArrowStreaming.ps1 -Engine $exe -Provider $lib -LegacyProvider $adapter -Bridge $bridge -Output $out
+}
+```
+
+### Windows x64 measurements, 2026-12-29
+
+Base a00444d, MSVC 19.44 release. WaveformIO GCC 16.2, -O3,
+AVX2, loop and SLP vectorization enabled. No hot-loop SIMD claim.
+All IPC modes use the Apache Arrow encoder. The library modes exercise
+a different delivery path. The table measures the whole solver process
+including recording, excluding later verification. Each deck ran once
+per mode serially in reversed orders on E: exFAT. Peak working set is
+sampled at 250 ms intervals. Sizes in MB use 1000000 bytes.
+
+| Deck | Output | Wall s | CPU s | Peak MB | File MB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Breakdown | CSV | 100.09 | 60.38 | 1188.65 | 439.99 |
+| Breakdown | Synchronous IPC | 71.79 | 48.77 | 13.73 | 320.10 |
+| Breakdown | WaveformIO plain | 85.11 | 49.39 | 14.82 | 320.10 |
+| Breakdown | WaveformIO Zstd | 73.70 | 49.08 | 15.77 | 69.53 |
+| Forward | WaveformIO Zstd | 113.98 | 71.95 | 15.67 | 69.53 |
+| Forward | WaveformIO plain | 96.62 | 71.27 | 14.90 | 320.10 |
+| Forward | Synchronous IPC | 76.28 | 50.33 | 13.63 | 320.10 |
+| Forward | CSV | 89.39 | 62.34 | 1188.60 | 279.99 |
+
+ngspice-47+ took 146.85 and 165.54 seconds respectively writing
+ASCII RAW with different reporting and sample retention. CPU time and
+elapsed time varied substantially. This is a finite end-to-end sample,
+without repeated trials or a confidence interval. Synchronous IPC had
+the lowest measured wall time on both decks. Zstd saved 78.3% relative
+to plain IPC. The decks settle near DC and favor compression.
+
+All eight runs retained 10000003 states including time zero. WaveDiff
+9fb9dfa compared three channels on 10000008 unaligned reference knots
+per run, with relative tolerance 1e-4 and absolute floors 1e-6 V and
+1e-9 A. Zero misses in 240000192 repeated scalar checks. The two plain
+writers produced matching SHA-256 per deck. These measurements do not
+qualify fast-switching or broadly nonlinear behavior.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Breakdown input | 78037F3A1CAEA359826ABC8A3ADBA761AB3EEB2F610435EB6B7F32C8BB88BB5F |
+| Forward input | A2FF0570F75D14CCB3DE4619364CB86664AE2E0C2BF664B9A73C4DA046163E6F |
+| Spice | FA3CDE098661DA76923BD258CBFBB19DBBB9B3C2491D7E52FE968824CEFA5A0C |
+| WaveformIO | A54F8CB75708F7B568ED85D5D8178B18CB2BC0915C219696E94DAC05433334E5 |
+| Synchronous adapter | E34AA9937F86F2A0B9BCE4A94BACC663E24650A8353CDE4B42D2FB61DEDB4C77 |
+| WaveDiff | 69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440 |
+
+Local evidence under E:/Artifacts/Spice-WaveIO-a00444d includes
+four/hashes.csv, four/times.csv, four/*.diff.json and sink.txt.
+The 40001-row RC test exercises changing samples, conflicts, failed
+runs and closed-provider behavior. After restoring the matching DLL
+search order for the bridge, LLVM coverage across the three provider
+configurations measured 92.98% lines and 69.44% branches in
+cli/arrow_sink.hpp. PowerShell scripts were not instrumented.
+
+Release CTest passed 19/19. StrictDoc 0.30.4 parsed six Spice files.
+Both native codecs passed ArrowStreaming.ps1 including unknown codec
+and unavailable compression diagnostics. WaveForge transient-check
+compared the uncompressed and Zstd files for each deck. Both had
+10000003 identical four-double rows including timestamps (80000024
+bitwise comparisons). The seeded library property test, time-order
+mutant and separate binding coverage are in WaveForge 0182136,
+docs/verification/arrow-native.md. Windows x64 only.

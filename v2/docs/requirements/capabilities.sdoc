@@ -953,6 +953,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-060
 
 [REQUIREMENT]
+UID: ARCH-QUAL-062
+STATUS: Proposed
+TITLE: WaveformIO native transient writer selection
+STATEMENT: >>>
+The accepted-state sink shall prefer the WaveformIO transient v1 plain writer in the selected provider and support explicit lossless Zstandard. Plain mode shall remain compatible with the synchronous Spice Arrow v1 adapter. Reject unavailable requested compression and unknown codecs. Preserve solver timesteps, report counts and original reference tolerances across CSV, synchronous IPC and both library modes.
+<<<
+COMMENT: >>>
+Trace cpp/cli/arrow_sink.hpp to tests/ArrowStreaming.ps1, scripts/Measure-DiodeWriters.ps1 and docs/analog-replay.md. Exercise both original diode decks against ngspice using direct WaveDiff reference-grid comparisons.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-061
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

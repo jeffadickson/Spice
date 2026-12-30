@@ -1,0 +1,72 @@
+# ARCH-QUAL-062. Time only the standalone solver processes. Compare after
+# recording so reader CPU and disk traffic never overlap a timed run.
+#requires -Version 7.4
+param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Apache,
+      [Parameter(Mandatory)][string]$WaveformIO,[Parameter(Mandatory)][string]$WaveDiff,
+      [Parameter(Mandatory)][string]$Decks,[Parameter(Mandatory)][string]$RawDirectory,
+      [Parameter(Mandatory)][string]$Output)
+$ErrorActionPreference='Stop'
+foreach($dir in $Decks,$RawDirectory,(Split-Path $Output)){
+    if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
+}
+$tags='breakdown_model','forward_model'
+$files=@($Engine,$Apache,$WaveformIO,$WaveDiff)
+foreach($tag in $tags){$files+="$Decks/$tag.cir","$RawDirectory/$tag.raw"}
+foreach($file in $files){if(!(Test-Path -LiteralPath $file -PathType Leaf)){throw $file}}
+if(Test-Path -LiteralPath $Output){throw 'Use a fresh directory'}
+New-Item -ItemType Directory -Path $Output|Out-Null
+if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
+Get-FileHash -LiteralPath $files|Export-Csv -LiteralPath "$Output/hashes.csv"
+$results=foreach($tag in $tags){
+    $order=@('csv','apache','native','zstd')
+    if($tag -eq 'forward_model'){[array]::Reverse($order)}
+    foreach($mode in $order){
+        $stem="$Output/$tag-$mode"
+        $cfg=[Diagnostics.ProcessStartInfo]::new($Engine)
+        $cfg.WorkingDirectory=$Output
+        $cfg.CreateNoWindow=$true
+        $cfg.UseShellExecute=$false
+        $cfg.RedirectStandardOutput=$cfg.RedirectStandardError=$true
+        $cfg.Environment['SPICE_WAVEFORMIO']=if($mode -eq 'apache'){$Apache}else{$WaveformIO}
+        $cfg.Environment['SPICE_WAVEFORMIO_CODEC']=if($mode -eq 'zstd'){'zstd'}else{'plain'}
+        $arguments=@('run',"$Decks/$tag.cir",'--dialect','ngspice','--max-transient-steps','11000000','--json',"$stem.json")
+        $wave="$stem.arrow"
+        if($mode -eq 'csv'){$wave="$stem.csv";$arguments+='--csv',$wave}
+        foreach($arg in $arguments){$cfg.ArgumentList.Add($arg)}
+        $p=[Diagnostics.Process]::Start($cfg)
+        try{
+            $stdout=$p.StandardOutput.ReadToEndAsync()
+            $stderr=$p.StandardError.ReadToEndAsync()
+            [long]$peak=0
+            # Windows releases the process working-set counters at exit.
+            while(!$p.WaitForExit(250)){
+                $p.Refresh()
+                if(!$p.HasExited){$peak=[math]::Max($peak,$p.PeakWorkingSet64)}
+                if(((Get-Date)-$p.StartTime).TotalMinutes -gt 30){
+                    $p.Kill($true);$p.WaitForExit();throw "timeout $stem"
+                }
+            }
+            [IO.File]::WriteAllText("$stem.log",$stderr.Result+$stdout.Result)
+            if($p.ExitCode){throw "solver failed $stem"}
+            $analysis=(Get-Content -LiteralPath "$stem.json" -Raw|ConvertFrom-Json).analyses
+            if($analysis.Count -ne 1 -or $analysis[0].samples -ne 10000003 -or
+                $analysis[0].accepted_steps -ne 10000002){throw "unexpected sample count $stem"}
+            $record=[pscustomobject]@{deck=$tag;mode=$mode;seconds=($p.ExitTime-$p.StartTime).TotalSeconds
+                cpu=$p.TotalProcessorTime.TotalSeconds;peak=$peak;bytes=(Get-Item -LiteralPath $wave).Length
+                path=$wave}
+            $record|Export-Csv -LiteralPath "$Output/times.csv" -Append
+            $record
+        }finally{$p.Dispose()}
+    }
+}
+foreach($row in $results){
+    $report="$($row.path).diff.json"
+    & $WaveDiff --spice $row.path "$RawDirectory/$($row.deck).raw" --reference-grid --rel 1e-4 --volts 1e-6 --amps 1e-9 --threads 2 --json > $report
+    if($LASTEXITCODE){throw "WaveDiff failed $report"}
+    $data=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
+    if($data.grid -ne 'reference' -or $data.aligned -or $data.points -ne 10000008 -or
+        $data.signals.Count -ne 3 -or $data.values -ne 30000024 -or $data.mismatches -ne 0){
+        throw "incomplete comparison $report"
+    }
+    "$($row.deck) $($row.mode) matched $($data.values)"
+}
