@@ -61,6 +61,7 @@ struct EvalContext {
     // Non-null only for explicitly iteration-independent transient providers.
     std::size_t* device_bypasses{nullptr};
     std::size_t* predicted_devices{nullptr};
+    bool autonomous_soi{false}; // Explicit time- and iteration-independent provider contract.
 };
 
 /*

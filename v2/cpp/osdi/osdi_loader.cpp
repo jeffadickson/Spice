@@ -464,8 +464,13 @@ public:
         // preceding successful, unlimited evaluation is eligible.
         const bool eligible = ctx.device_bypasses && ctx.mode == AnalysisMode::Transient &&
                               desc_->num_states == 0u && device_desc_.kind_id.starts_with("osdi.b3soi");
-        bool identical = eligible && previous_valid && ctx.newton_iter > cached_iteration_ &&
-                         ctx.time_s == cached_time_ && ctx.temperature_k == cached_temp_;
+        // A committed exact response may seed iteration zero only for
+        // autonomous, stateless SOI. Never extrapolate across time.
+        const bool first = ctx.autonomous_soi && committed_cache_ && ctx.newton_iter == 0u &&
+                           ctx.time_s > cached_time_;
+        committed_cache_ = false;
+        bool identical = eligible && previous_valid && ctx.temperature_k == cached_temp_ &&
+                         (first || (ctx.newton_iter > cached_iteration_ && ctx.time_s == cached_time_));
         bool predict = identical && ctx.predicted_devices != nullptr;
         const std::size_t local_dim = unique_unknowns_.size() + 1u;
         if (predict) delta_.resize(local_dim);
@@ -486,6 +491,7 @@ public:
             auto status = scatter(target, false);
             if (status.ok()) {
                 ++*ctx.device_bypasses;
+                cached_time_ = ctx.time_s;
                 cached_iteration_ = ctx.newton_iter;
                 cache_valid_ = true;
             }
@@ -587,6 +593,7 @@ public:
         auto status = scatter(target, load_lim);
         if (eligible && status.ok() && ret_flags == 0u) {
             cached_time_ = ctx.time_s;
+            reusable_on_commit_ = ctx.autonomous_soi;
             cached_temp_ = ctx.temperature_k;
             cached_iteration_ = ctx.newton_iter;
             cache_valid_ = true;
@@ -661,7 +668,8 @@ public:
     }
 
     void commit_trial() noexcept override {
-        cache_valid_ = false;
+        committed_cache_ = cache_valid_ && reusable_on_commit_;
+        cache_valid_ = committed_cache_;
         accepted_instance_data_ = instance_data_;
         accepted_state_ = next_state_;
         prev_state_ = next_state_;
@@ -832,6 +840,7 @@ private:
     double m_mult_{1.0};
     bool bound_{false};
     bool cache_valid_{false};
+    bool reusable_on_commit_{false}, committed_cache_{false};
     double cached_time_{0.0}, cached_temp_{0.0};
     std::size_t cached_iteration_{0};
 };

@@ -162,10 +162,10 @@ int main(int argc, char **argv)
             std::size_t hits = 0;
             std::size_t predictions = 0;
             bool allow_prediction = false;
-            auto probe = [&](std::size_t iteration, double t = 1e-10) {
+            auto probe = [&](std::size_t iteration, double t = 1e-10, bool autonomous = false) {
                 spice::dae::StampTarget target{f, q, g, c};
                 return plan.evaluate_all({t, 300.15, spice::dae::AnalysisMode::Transient, local,
-                                          iteration, false, true, &hits, allow_prediction ? &predictions : nullptr}, target).ok();
+                                          iteration, false, true, &hits, allow_prediction ? &predictions : nullptr, autonomous}, target).ok();
             };
             if (!probe(0) || hits != 0) return 33;
             const auto expected_f = f, expected_g = g, expected_q = q, expected_c = c;
@@ -188,6 +188,18 @@ int main(int argc, char **argv)
             if (!probe(2) || predictions != 1 || hits != 2) return 42;
             local[0] += 1e-4;
             if (!probe(3) || predictions != 1 || !eval(op.values)) return 43;
+            // Time may advance from a committed autonomous response only.
+            local = op.values;
+            allow_prediction = false;
+            if (!probe(0, 3e-10, true)) return 44;
+            plan.commit_all_trials();
+            if (!probe(0, 4e-10, true) || hits != 3 || f != expected_f || g != expected_g ||
+                q != expected_q || c != expected_c) return 45;
+            plan.rollback_all_trials();
+            if (!probe(0, 5e-10, true) || hits != 3) return 46;
+            plan.commit_all_trials();
+            local[0] = std::nextafter(local[0], 10.0);
+            if (!probe(0, 6e-10, true) || hits != 3 || !eval(op.values)) return 47;
             const auto stamp = c;
             const auto base = q;
             constexpr double h = 1e-5; // volts

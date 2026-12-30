@@ -523,6 +523,8 @@ Diagnostic run_transient(
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name.starts_with("b3soi");
         });
+    if (opts.autonomous_soi && (!opts.reuse_soi_stamps || !opts.bypass_soi_devices || opts.predict_soi_devices))
+        return Diagnostic::error(StatusCode::InvalidArgument, "autonomous SOI needs exact stamp reuse without prediction");
     if ((opts.reuse_soi_stamps || opts.bypass_soi_devices || opts.predict_soi_devices) &&
         (!soi_trap || plan.has_stateful_osdi ||
          std::any_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
@@ -539,6 +541,9 @@ Diagnostic run_transient(
     const bool native_stamps = plan.has_nonlinear && !plan.has_osdi &&
         std::all_of(plan.circuit.elements.begin(), plan.circuit.elements.end(), [](const auto& e) {
             return std::holds_alternative<core::DiodeSpec>(e) ||
+                   // Switch probes derive trial state solely from accepted hysteresis
+                   // and the final bias. Commit and rollback remain per device.
+                   std::holds_alternative<core::SwitchSpec>(e) ||
                    std::holds_alternative<core::ResistorSpec>(e) ||
                    std::holds_alternative<core::CapacitorSpec>(e) ||
                    std::holds_alternative<core::InductorSpec>(e) ||
@@ -892,6 +897,7 @@ Diagnostic run_transient(
             if (opts.predict_soi_devices) prob.predicted_devices = &res.predicted_devices;
 
             solver::NewtonReport nrep{};
+            prob.autonomous_soi = opts.autonomous_soi;
             prob.workspace = &workspace;
             prob.profile = sample;
             {

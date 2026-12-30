@@ -143,7 +143,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -326,7 +326,7 @@ int main(int argc, char** argv) {
     bool btf_order = false;
     bool predict_soi_devices = false;
     bool bypass_soi_devices = false;
-    bool reuse_soi_stamps = false;
+    bool reuse_soi_stamps = false, autonomous_soi = false;
     std::string method_override;
     spice::parser::Dialect dialect = spice::parser::Dialect::Auto;
 
@@ -375,6 +375,8 @@ int main(int argc, char** argv) {
             amd_order = true;
         } else if (arg == "--bypass-soi-devices") {
             bypass_soi_devices = true;
+        } else if (arg == "--autonomous-soi") {
+            autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--reuse-soi-stamps") {
             reuse_soi_stamps = true;
         } else if (arg == "--json" && i + 1 < argc) {
@@ -894,6 +896,7 @@ int main(int argc, char** argv) {
                 opts.soi_retry_growth = soi_retry_growth;
                 opts.soi_pi = soi_pi;
                 opts.limit_soi_growth = limit_soi_growth;
+                opts.autonomous_soi = autonomous_soi;
                 opts.reuse_soi_stamps = reuse_soi_stamps;
                 opts.bypass_soi_devices = bypass_soi_devices;
                 opts.predict_soi_devices = predict_soi_devices;

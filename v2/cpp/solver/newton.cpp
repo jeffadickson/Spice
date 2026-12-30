@@ -64,7 +64,7 @@ Diagnostic evaluate_residual_and_jacobian(
 
     EvalContext ctx{problem.time_s, problem.temperature_k, problem.mode, x,
                     newton_iter, enable_limiting, is_line_search_probe, problem.device_bypasses,
-                    permit_prediction ? problem.predicted_devices : nullptr};
+                    permit_prediction ? problem.predicted_devices : nullptr, problem.autonomous_soi};
     s.step_limited = false;
     StampTarget target{s.f, s.q, s.g, s.c, s.f_lim, s.q_lim, &s.step_limited};
     {

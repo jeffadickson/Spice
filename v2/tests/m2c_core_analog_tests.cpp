@@ -60,6 +60,43 @@ std::size_t find_signal(const devices::CompiledPlan& plan, const std::string& id
 
 }  // namespace
 
+TEST_CASE("Ngspice positive switch band brackets direct pulse transitions", "[m2c][switch]") {
+    parser::ParseOptions opts;
+    opts.dialect = parser::Dialect::Ngspice;
+    const auto compile = [&](const std::string& model, devices::CompiledPlan& plan) {
+        parser::ParsedDeck parsed;
+        const std::string text = "Thresholds\nV1 gate 0 pulse(0 5 1u 20n 20n 3.98u 10u)\n"
+            "V2 in 0 5\nS1 in out gate 0 sw1\nR1 out 0 1k\n.model sw1 SW(" +
+            model + " Ron=1 Roff=1e8)\n.tran 10n 20u\n.end\n";
+        return parser::parse_spice_deck(text, parsed, opts).ok() &&
+               devices::compile_circuit(parsed.circuit, plan).ok();
+    };
+    devices::CompiledPlan plan;
+    REQUIRE(compile("Vt=2.5 Vh=0.1", plan));
+    const auto points = plan.collect_breakpoints(0, 20e-6);
+    // 2.6 V up and 2.4 V down, at 0.25 V/ns on each edge.
+    for (double ns : {1010.4, 5010.4, 11010.4, 15010.4}) {
+        bool before = false, after = false;
+        for (double t : points) {
+            const double delta = t * 1e9 - ns;
+            before |= delta < 0 && delta > -0.2;
+            after |= delta > 0 && delta < 0.2;
+        }
+        REQUIRE(before && after);
+    }
+    for (const auto& model : {"Vt=2.5 Vh=-0.1", "Hyst=0 Vt=2.5 Vh=0.1", "Vt=2.5 Vh=0.1 Hyst=0"}) {
+        devices::CompiledPlan smooth;
+        REQUIRE(compile(model, smooth));
+        REQUIRE(smooth.collect_breakpoints(0, 20e-6).size() + 8 == points.size());
+    }
+    analysis::TransientOptions tr;
+    tr.step_s = 1e-8;
+    tr.stop_s = 20e-6;
+    tr.autonomous_soi = tr.bypass_soi_devices = tr.reuse_soi_stamps = true;
+    analysis::TransientResult result;
+    REQUIRE(!analysis::run_transient(plan, tr, result).ok());
+}
+
 TEST_CASE("Smooth voltage-controlled switch (S) parses from SPICE3f5 and matches exact log-conductance curve", "[m2c][switch]") {
     const std::string deck = R"(Smooth Switch Test
 .MODEL SW1 SW(VT=2.5 VH=0.2 RON=10 ROFF=1MEG)

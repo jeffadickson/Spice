@@ -2482,10 +2482,51 @@ void CompiledPlan::fill_ac_rhs(std::span<std::complex<double>> rhs) const noexce
 
 std::vector<double> CompiledPlan::collect_breakpoints(double t_start, double t_stop) const {
     std::vector<double> pts;
+    std::vector<const core::SwitchSpec*> pulse_switches;
+    for (const auto& element : circuit.elements) {
+        const auto* sw = std::get_if<core::SwitchSpec>(&element);
+        if (sw && sw->hysteresis && sw->vh_volts > 0) pulse_switches.push_back(sw);
+    }
     for (const auto& elem : circuit.elements) {
         if (const auto* v = std::get_if<core::VoltageSourceSpec>(&elem)) {
             if (v->transient_waveform.has_value()) {
                 core::collect_waveform_breakpoints(*v->transient_waveform, t_start, t_stop, pts);
+                // A coarse step can span an entire switch transition between
+                // two PULSE corners. For a directly driven hysteretic control,
+                // bracket its threshold on either ramp. Leave state changes
+                // to the device and the normal commit/rollback machinery.
+                const auto* pulse = std::get_if<core::PulseWaveform>(&*v->transient_waveform);
+                if (!pulse || pulse->v1 == pulse->v2 ||
+                    (pulse->period_s > 0 && pulse->rise_s + pulse->width_s + pulse->fall_s > pulse->period_s))
+                    continue;
+                for (const auto* sw : pulse_switches) {
+                    const bool same = sw->cp == v->p && sw->cn == v->n;
+                    if (!same && !(sw->cp == v->n && sw->cn == v->p)) continue;
+                    const double sign = same ? 1.0 : -1.0;
+                    const double lo = sign * pulse->v1, hi = sign * pulse->v2;
+                    auto bracket = [&](double a, double b, double offset, double duration) {
+                        if (duration <= 0) return;
+                        const double threshold = sw->vt_volts + std::copysign(sw->vh_volts, b - a);
+                        const double fraction = (threshold - a) / (b - a);
+                        if (!(fraction > 0 && fraction < 1)) return;
+                        // Reach both plateaus of the device tanh (12.5 widths)
+                        // without stepping past a corner on a shallow ramp.
+                        const double delta = std::min({0.25 * sw->vh_volts / std::abs(b - a),
+                                                       0.5 * fraction, 0.5 * (1 - fraction)});
+                        // Match the four-corners-per-cycle source budget in circuit.cpp.
+                        const auto cycles = pulse->period_s > 0 ? pulse->ncycles.value_or(25000u) : 1u;
+                        for (std::size_t k = 0; k < cycles && k < 25000u; ++k) {
+                            const double base = pulse->delay_s + k * pulse->period_s + offset;
+                            if (base >= t_stop) break;
+                            for (double f : {fraction - delta, fraction + delta}) {
+                                const double t = base + f * duration;
+                                if (t > t_start && t < t_stop) pts.push_back(t);
+                            }
+                        }
+                    };
+                    bracket(lo, hi, 0.0, pulse->rise_s);
+                    bracket(hi, lo, pulse->rise_s + pulse->width_s, pulse->fall_s);
+                }
             }
         } else if (const auto* i = std::get_if<core::CurrentSourceSpec>(&elem)) {
             if (i->transient_waveform.has_value()) {

@@ -1023,6 +1023,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-065
 
 [REQUIREMENT]
+UID: ARCH-QUAL-067
+STATUS: Proposed
+TITLE: Dynamic benchmarks and exact state reuse
+STATEMENT: >>>
+Measure native, ngspice and RSpice process times for FD, PD and DD ring oscillators and switched buck and boost transients. Preserve each reference grid and report WaveDiff disagreements, signal scope and missing evidence. In ngspice mode a positive SW VH shall select hysteresis unless explicitly overridden. Direct PULSE drive shall bracket in-ramp hysteretic crossings within the source breakpoint budget. Reuse of a committed SOI stamp across times requires explicit autonomous stateless operation, unchanged local bias and temperature and no prediction. Rejected trials shall never seed accepted history.
+<<<
+COMMENT: >>>
+Trace to spice_parser.cpp, linear_devices.cpp, sparse_lu.cpp, osdi_loader.cpp and analyses.cpp. Verify with m2c_core_analog_tests.cpp, Measure-Dynamic.ps1 and Compare-Dynamic.ps1. See analog-replay.md for remaining numerical disagreements.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-066
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

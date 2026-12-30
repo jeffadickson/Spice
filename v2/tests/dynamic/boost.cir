@@ -1,0 +1,15 @@
+Open-loop boost converter, 100 kHz, 40 percent duty
+* Finite gate transitions, winding resistance, capacitor ESR and diode drop.
+Vgate gate 0 PULSE(0 5 1u 20n 20n 3.98u 10u)
+Vin in 0 5
+L1 in copper 100u
+Rw copper sw 80m
+S1 sw 0 gate 0 power
+D1 sw out fly
+.model power SW(Ron=0.05 Roff=1e8 Vt=2.5 Vh=0.1)
+.model fly D(Is=1e-10 N=1.1 Rs=0.05)
+Resr out cap 30m
+C1 cap 0 22u
+Rload out 0 10
+.tran 10n 500u
+.end

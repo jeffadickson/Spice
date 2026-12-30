@@ -119,6 +119,7 @@ struct NewtonProblem {
     std::size_t* predicted_devices{nullptr}; // Optional counter owned by the transient analysis.
     TransientProfile* profile{nullptr};
     NewtonScratch* workspace{nullptr};
+    bool autonomous_soi{false}; // Explicit time- and iteration-independent provider contract.
     std::span<const double> history;     /* Optional length=dim additive constant vector */
 };
 

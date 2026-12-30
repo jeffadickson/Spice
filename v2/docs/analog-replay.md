@@ -3237,3 +3237,157 @@ SHA-256 of the compared executables and original input reference files:
 - RSpice C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6B
 - ngspice breakdown RAW 1A07F8A189CBB975105409F399082A51B7562D74699EA4C5A30141C03E8AF7C2
 - ngspice forward RAW 5690AF11545F2DEDFEADE71F76B09687333C4DAC1461155507C590C3B5DC9B3A
+### Dynamic benchmarks (ARCH-QUAL-067)
+
+Windows x64 release, MSVC 19.44 /O2, based on 5076704. Use the pinned
+RSpice corpus 29c28a022625fd7cc2c56ead1cce2d3066663074 (tests/ngspice)
+and the real b3soi OSDI providers via SPICE_V2_SOI_OSDI_DIR. The three
+ring51 decks are unchanged. The two 100 kHz, 50-cycle converters in
+tests/dynamic are new common fixtures with winding resistance, diode
+series resistance and capacitor ESR. They exercise real switching,
+without the mixed-signal controller in the separate VAMS example.
+
+Set SPICE_WAVEFORMIO to the native wave-transient.dll (two leased buffers).
+From the repository root supply existing executable paths, corpus and
+an existing unique artifact root. Use fresh children. For example:
+
+```powershell
+foreach ($dir in $corpus,$root,'v2/scripts') {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$bins = @{ Corpus=$corpus; Engine=$exe; Ngspice=$ng; Rspice=$rsp }
+& ./v2/scripts/Measure-Dynamic.ps1 @bins -Output "$root/power" -Cases buck,boost
+& ./v2/scripts/Measure-Dynamic.ps1 @bins -Output "$root/ref" -Cases fd,pd,dd -Tools ng,peer
+& ./v2/scripts/Measure-Dynamic.ps1 @bins -Output "$root/soi" -Cases fd,pd,dd -Tools native -Extra '--autonomous-soi' -TimeoutSeconds 3600
+& ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$root/power" -Reference "$root/power" -Output "$root/powerdiff" -Cases buck,boost
+& ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$root/soi" -Reference "$root/ref" -Output "$root/soidiff" -Cases fd,pd,dd
+```
+
+Comparisons return failure on disagreement. Run independently to collect
+both reports. WaveDiff 9fb9dfa reads Arrow, except for the multi-analysis
+PD deck where the transient RAW is projected to CSV. PD requests both
+201 DC points and a transient. Only transient v(out) is compared for PD.
+Use each reference grid with no shift, relative 1e-4, absolute 1 µV
+and 1 nA. The endpoint ULP option handles a last-bit difference in 50 ns.
+This is a diagnostic comparison, separate from strict corpus totals.
+Use every ngspice reference signal for FD, DD and converters, twelve
+external ring signals for RSpice FD/DD and nine for both converters.
+Do not infer equivalence of internal device nodes across simulators.
+
+RSpice's matrix sparse.rs retains factor storage and checks numeric values,
+and engine/transient/residual.rs distinguishes carried and attempt data.
+Here sparse LU exchanges the finished lower column with scratch after
+pattern validation, copying instead for overlarge buffers. Voltage switches
+can reuse final converged stamps before normal commit or rollback. In the
+ngspice dialect positive SW VH selects hysteresis unless overridden. Direct
+PULSE crossings get two interior samples around each threshold on finite
+nonoverlapping ramps, limited to 25,000 cycles. The smooth transition and
+adaptive grids still differ from ideal discontinuities.
+
+For rings use BTF/AMD and reuse-soi-stamps throughout. The experimental
+autonomous-soi switch additionally asserts time and iteration independence
+for stateless B3SOI. It permits identical local voltages at the same
+temperature to reuse accepted responses on iteration zero. Never enable
+it for time-dependent providers. It excludes prediction. No change to
+default SOI behavior. The FD recording retained its exact SHA-256
+ed0811f0de0c30cbd998d4f2d9a0184eac6ebd2c9b11b0ce7e548f6b123c7736.
+There were 20,911 accepted steps, 8,505 retries, 126,668 factorizations
+without numeric reuse, and 2,334,818 device bypasses in the experiment.
+Device evaluation took 160.55 of 168.31 ms of sampled Newton time
+(30 sampled attempts). Baseline was 166.62 of 173.29 ms. Arrow never
+waited for buffers. Sparse solves took only 5.24 ms in those samples.
+
+#### Ring results
+
+Single full 50 ns runs, wall / CPU seconds, with other processes active.
+The baseline FD took 327.57 / 211.25. The ring trial took 359.00 /
+220.17, and the release repeat 452.70 / 252.73 with identical Arrow.
+This experiment did not demonstrate a ring speedup. Keep the flag opt-in.
+The initial native PD and DD attempts exceeded 600 s in both configurations.
+An initial attempt to export multi-analysis PD via Arrow was rejected,
+then repeated with RAW. Longer PD and DD trials used a 3600 s timeout.
+Those two results use the ring trial binary before switch-only changes
+and internal option field reordering. Only FD was repeated on the
+final binary. Timing includes PD's additional DC sweep. DC count
+confirmed, DC values unverified. No PD profile available in RAW mode.
+
+| Ring | Spice | ngspice | RSpice | ng misses / values, output RMS | RSpice misses / values, output RMS |
+|---|---:|---:|---:|---:|---:|
+| FD | 452.70 / 252.73 | 8.12 / 4.61 | 40.60 / 23.58 | 157800 / 228180, 1.303 V | 71466 / 106908, 1.241 V |
+| DD | 1039.52 / 597.27 | 185.41 / 84.16 | 91.07 / 41.03 | 492753 / 565800, 1.313 V | 57088 / 84588, 1.344 V |
+| PD | 1207.10 / 674.06 | 49.25 / 28.42 | 75.56 / 49.78 | 5547 / 6229, 1.468 V | 9972 / 11134, 1.476 V |
+
+DD recorded 44,118 accepted and 17,764 rejected steps. Device evaluation
+used 607.73 of 652.67 ms sampled Newton time, linear work 33.26 ms,
+4,901,299 bypasses and zero numeric hits in 261,279 factorizations.
+PD accepted 49,446 steps, rejected 19,825 and bypassed 5,195,952 calls.
+Investigate time integration and phase drift before relaxing any error
+control. No complete waveform agreement on any of these five decks.
+
+#### Converter observations
+
+Median wall / CPU seconds, three process runs each in rotated tool order.
+Spice uses Arrow, the references ASCII RAW. Concurrent work, E: I/O,
+and different serializers make wall times noisy. This measures the
+requested workflow, not isolated solver throughput.
+
+| 500 µs | Spice | ngspice 47+ | RSpice 0.1.0 |
+|---|---:|---:|---:|
+| Buck | 2.572 / 0.734 | 3.984 / 1.578 | 26.488 / 2.453 |
+| Boost | 2.927 / 0.750 | 3.394 / 1.484 | 26.398 / 2.500 |
+
+Separate paired native runs (old/new, new/old, old/new) had median CPU
+seconds 0.781 → 0.734 buck and 0.781 → 0.656 boost. Median wall seconds
+were 4.599 → 2.067 and 2.998 → 4.566. Three new recordings matched
+byte for byte per deck. No consistent wall-time gain established.
+Linear work took 281.5/801.3 and 318.8/842.2 µs of sampled step time
+(51 samples per deck). With 200 extra crossings per deck, factorizations
+went from 82,090 to 80,240 and 65,641 to 66,540 respectively. The
+solver reused 50,201 and 50,151 final stamps. Neither deck rejected a step.
+
+| Deck / reference | All-channel misses before → after / values | Output RMS before → after | Output misses after |
+|---|---:|---:|---:|
+| Buck / ng | 258314 → 15996 / 465930 | 19.761 mV → 27.59 µV | 0 / 51770 |
+| Buck / RSpice | 258998 → 16266 / 468072 | 19.750 mV → 28.88 µV | 0 / 52008 |
+| Boost / ng | 287593 → 284 / 463572 | 21.831 mV → 11.07 µV | 0 / 51508 |
+| Boost / RSpice | 289739 → 300 / 467172 | 21.786 mV → 748.08 µV | 100 / 51908 |
+
+Against ngspice, buck still misses 2,368 switch-node, 8,533 inductor
+current and 5,095 supply current values. Peak switch error reaches
+10.21 V at edges. Boost misses 142 values each on copper and switch.
+The RSpice boost output peak difference is 26.73 mV. These are failures
+under the stated bounds, even where output voltage passes.
+
+#### Verification scope
+
+Release CTest 19/19 (cmake --build with two jobs, ctest -j2
+--output-on-failure --timeout 1200), including public qualification,
+seeded fuzz and malformed-input cases (0x5EED2026, also XOR 0xA5A5A5A5),
+and sparse randomized checks (0x51A2). Ran spice_v2_soi_charge_tests
+with the provider directory and corpus, including rollback, one-ULP bias
+change and committed reuse for all three families. StrictDoc 0.30.4
+SDReader read all six requirements files.
+
+Clang-cl source coverage (-fprofile-instr-generate -fcoverage-mapping,
+llvm-profdata merge -sparse, llvm-cov report), selected translation
+units linked with release test objects. Line / branch coverage percentages
+were 85.75 / 76.03 for sparse_lu.cpp (M2a), 33.76 / 23.90 for
+linear_devices.cpp and 41.61 / 25.11 for analyses.cpp (M2c),
+51.78 / 38.83 for osdi_loader.cpp (SOI charge). Three separate scratch
+mutations caught out of three tried, halving the first swapped lower
+entry, suppressing crossing brackets and disabling committed reuse.
+No global coverage estimate, parser/CLI or script coverage measurement,
+or exhaustive mutation campaign. Also checked rejection of a timed-out
+candidate by Compare-Dynamic.
+
+Local evidence under E:/Artifacts/Spice-Dynamic-5076704. SHA-256:
+
+```text
+5076704 baseline 83AADCB36E08BC20C36537FD6B252D72CA6EE734EC2BD075A5E1C6514C6446BD
+ring trial       00DE27654E556D95CCDD580982D62E56DEFD11CE0B7B178086207B10C7E28536
+release CLI      B7382CFE30682CD0F223C27A7768C5BA23C0D76CDD784354BB56C8DCB042787E
+ngspice          12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+RSpice           C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6B
+WaveDiff         69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440
+wave-transient   160A97EA8A78732201A7E03FA6B8F4418637FFF0894F2B7B75875C1874C53168
+```

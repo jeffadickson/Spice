@@ -371,7 +371,14 @@ public:
             const auto& prior = l_cols_[col];
             replay = replay && std::equal(lcol.begin(), lcol.end(), prior.begin(), prior.end(),
                                           [](const auto& a, const auto& b) { return a.first == b.first; });
-            l_cols_[col].assign(lcol.begin(), lcol.end());
+            // The previous column buffer becomes scratch. Retain its capacity
+            // and avoid copying the scaled lower entries on every refactor.
+            // Bound capacity drift on uneven columns (one dense column
+            // must not gradually turn all its sparse neighbors dense).
+            if (lcol.capacity() <= 2 * lcol.size() + 8)
+                l_cols_[col].swap(lcol);
+            else
+                l_cols_[col].assign(lcol.begin(), lcol.end());
 
             if (remaining) {
                 const auto cost = topo.capacity() + candidates.capacity();

@@ -2058,6 +2058,8 @@ Diagnostic parse_model_directive(
         ModelDef def{};
         def.audit_index = index;
         def.kind = ModelDef::Kind::Switch;
+        bool positive_band = false;
+        std::optional<bool> explicit_hysteresis;
         std::optional<double> von;
         std::optional<double> voff;
         for (const auto& kv : kv_tokens) {
@@ -2070,6 +2072,7 @@ Diagnostic parse_model_directive(
             if (auto d = eval_value(line_no, kv.substr(eq + 1u), params, v); !d.ok()) return d;
             if (k == "vt") def.switch_template.vt_volts = v;
             else if (k == "vh") {
+                positive_band = v > 0.0;
                 if (v < 0.0) {
                     def.switch_template.vh_volts = -v;
                     def.switch_template.hysteresis = false;
@@ -2080,11 +2083,15 @@ Diagnostic parse_model_directive(
             else if (k == "roff") def.switch_template.roff_ohms = v;
             else if (k == "von") von = v;
             else if (k == "voff") voff = v;
-            else if (k == "hyst" || k == "hysteresis") def.switch_template.hysteresis = (v != 0.0);
+            else if (k == "hyst" || k == "hysteresis") explicit_hysteresis = (v != 0.0);
             else {
                 return line_err(line_no, StatusCode::InvalidArgument, "unsupported SW .MODEL parameter '" + k + "'");
             }
         }
+        // Positive VH on an ngspice SW is a Schmitt band. Preserve the
+        // smooth legacy dialect and explicit model overrides in either order.
+        def.switch_template.hysteresis = explicit_hysteresis.value_or(
+            state.parse_opts.dialect == Dialect::Ngspice && type_low == "sw" && positive_band);
         if (von.has_value() || voff.has_value()) {
             const double v_on = von.value_or(1.0);
             const double v_off = voff.value_or(0.0);
