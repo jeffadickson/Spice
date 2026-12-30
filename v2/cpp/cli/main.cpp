@@ -892,6 +892,7 @@ int main(int argc, char** argv) {
             json << "    {\"kind\": \"tran\", \"samples\": " << (arrow ? 1 + res.accepted_steps : res.samples.size())
                  << ", \"accepted_steps\": " << res.accepted_steps
                  << ", \"rejected_steps\": " << res.rejected_steps;
+            if (arrow) json << ", \"arrow_delivery\": \"" << (arrow->uses_buffers() ? "leased" : "append") << "\"";
             if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;

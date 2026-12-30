@@ -2757,7 +2757,7 @@ recordings. Keep that synchronous provider for reproduction and for
 workloads where avoiding a copy is more important than compression.
 
 The same accepted-state callback and column-major batching feed both
-providers. The library copies each input batch before returning, holds
+providers. The original WaveformIO 0182136 copies each batch, holds
 one pending batch and writes on one background thread with backpressure.
 Finish drains and publishes. Stopping before finish discards staging
 on normal release. Abrupt termination can leave orphan staging. No
@@ -2847,3 +2847,79 @@ compared the uncompressed and Zstd files for each deck. Both had
 bitwise comparisons). The seeded library property test, time-order
 mutant and separate binding coverage are in WaveForge 0182136,
 docs/verification/arrow-native.md. Windows x64 only.
+
+## Reusable transient buffers (ARCH-QUAL-063)
+
+With the new WaveformIO module, Spice requests a writable column-major
+batch on the first accepted sample and submits its actual length. No
+additional packed payload is built for partial batches. There is no extra
+Spice-to-library batch copy. State-to-column placement, validation, IPC
+encoding and OS file I/O remain. The provider holds two fixed-capacity
+slots. A producer blocks until a slot is no longer borrowed by Arrow.
+Summary JSON reports arrow_delivery as leased or append. Missing optional
+extension selects the original append ABI. A malformed extension fails.
+
+Use the same variables and original ngspice files as ARCH-QUAL-062.
+Pass a fresh output path and keep the synchronous adapter separate from
+the WaveformIO module. The script checks the reported delivery path before
+accepting a time. The explicit RC regression verifies both exact and short
+final batches. The script can also check a previous provider with
+-ExpectedDelivery append.
+
+```powershell
+if (!(Test-Path -LiteralPath $out -PathType Container)) { throw $out }
+& ./v2/scripts/Measure-DiodeWriters.ps1 -Engine $exe -Apache $adapter -WaveformIO $lib -WaveDiff $wd -Decks $decks -RawDirectory $out -Output "$out/pair" -CompareBuffers
+foreach ($mode in 'plain','zstd') {
+    $env:SPICE_WAVEFORMIO_CODEC=$mode
+    & ./v2/tests/ArrowStreaming.ps1 -Engine $exe -Provider $lib -ExpectedDelivery leased -LegacyProvider $adapter -Bridge $bridge -Output $out
+}
+```
+
+### Counterbalanced measurements on Windows x64, 2026-12-29
+
+Spice base 9a3757e and WaveForge base a0f1ee6. Same MSVC and GCC
+release configurations as ARCH-QUAL-062. Original input hashes, synchronous
+adapter and WaveDiff unchanged. New Spice SHA-256
+D4FC693DAED7671AA5AD666A40DEF4B1AD3EABC359F06A711803AA58AEABECD7
+and WaveformIO SHA-256
+9339FAE80475BC2D91BE9F4341A06F609763E1BBB3290A3AB39475CBAC2B3E21.
+Reused ngspice-47+ ASCII RAW hashes
+54C1E72CCB7519104C1FB62F933403C157F982AA77BAA82F482895D2C75257A6
+and BEF7D943162934F3D81B4F1268D8685CED18AC75C2B3317C8BAE3638B63B6D06
+for breakdown and forward respectively.
+
+| Deck | Provider | Wall seconds, trials 1 / 2 | CPU seconds, trials 1 / 2 | Highest sampled MB |
+| --- | --- | ---: | ---: | ---: |
+| Breakdown | Synchronous | 58.59 / 131.35 | 47.80 / 47.97 | 13.63 |
+| Breakdown | Leased | 59.22 / 122.46 | 49.17 / 66.20 | 14.94 |
+| Forward | Synchronous | 72.29 / 72.95 | 49.33 / 49.30 | 13.74 |
+| Forward | Leased | 113.98 / 108.22 | 49.86 / 69.95 | 14.88 |
+
+Serial order was synchronous, leased, leased, synchronous on breakdown
+and the reverse on forward. Summed elapsed seconds were 335.17 for
+synchronous and 403.89 for leased. CPU totals were 194.39 and 235.19.
+Two trials under varying host load cannot isolate the cost of copying or
+establish a general speed ranking. Both output paths wrote the same
+320096642 and 320096626 bytes for breakdown and forward respectively.
+
+Each run emitted 10000003 states. All four recordings per deck were
+byte-identical by SHA-256. Direct WaveDiff --reference-grid at the same
+1e-4 relative, 1e-6 V and 1e-9 A absolute limits found zero misses in
+240000192 repeated scalar checks (three signals times 10000008 points
+times eight runs). No alignment or CSV conversion. These near-DC tests
+do not establish switching accuracy. Local evidence is under
+E:/Artifacts/Spice-Lease-9a3757e in pair/, ipc.csv, sink.txt and release.log.
+
+LLVM 23 coverage of cli/arrow_sink.hpp across plain, compressed, previous
+WaveformIO and synchronous paths was 93.59% lines and 71.11% branches.
+The exact 32768-row boundary test ran separately on both release codecs.
+The scripts themselves were not instrumented. StrictDoc 0.30.4 parsed all
+six Spice documents.
+
+Release CTest passed 19/19. The companion [WaveformIO implementation](https://github.com/jeffadickson/WaveForge/commit/761136ae206fcacae19e474e4af324a3abde0e58)
+includes the two-address property test, mutation results and library
+coverage. Output SHA-256 for both providers and both trials was
+2F0728FE3888325E41FB13F96DB56ACC4E64F2884524C6EE34BE77C08DBBE717
+for breakdown and
+7F1BC0E5C790558C01E3A5DE9F14186FF34890B018DB4725FB0E61250B9F9FE7
+for forward.

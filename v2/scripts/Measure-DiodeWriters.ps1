@@ -4,7 +4,7 @@
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Apache,
       [Parameter(Mandatory)][string]$WaveformIO,[Parameter(Mandatory)][string]$WaveDiff,
       [Parameter(Mandatory)][string]$Decks,[Parameter(Mandatory)][string]$RawDirectory,
-      [Parameter(Mandatory)][string]$Output)
+      [Parameter(Mandatory)][string]$Output,[switch]$CompareBuffers)
 $ErrorActionPreference='Stop'
 foreach($dir in $Decks,$RawDirectory,(Split-Path $Output)){
     if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
@@ -20,8 +20,16 @@ Get-FileHash -LiteralPath $files|Export-Csv -LiteralPath "$Output/hashes.csv"
 $results=foreach($tag in $tags){
     $order=@('csv','apache','native','zstd')
     if($tag -eq 'forward_model'){[array]::Reverse($order)}
+    # Counterbalance launch order within each deck and reject fallback.
+    if($CompareBuffers){$order=@($order|Where-Object {$_ -in 'apache','native'})
+        $order+=@($order[1],$order[0])
+    }
+    $index=0
     foreach($mode in $order){
+        $trial=1+($index -shr 1)
+        $index++
         $stem="$Output/$tag-$mode"
+        if($CompareBuffers){$stem+="-$trial"}
         $cfg=[Diagnostics.ProcessStartInfo]::new($Engine)
         $cfg.WorkingDirectory=$Output
         $cfg.CreateNoWindow=$true
@@ -51,7 +59,12 @@ $results=foreach($tag in $tags){
             $analysis=(Get-Content -LiteralPath "$stem.json" -Raw|ConvertFrom-Json).analyses
             if($analysis.Count -ne 1 -or $analysis[0].samples -ne 10000003 -or
                 $analysis[0].accepted_steps -ne 10000002){throw "unexpected sample count $stem"}
-            $record=[pscustomobject]@{deck=$tag;mode=$mode;seconds=($p.ExitTime-$p.StartTime).TotalSeconds
+            $delivery=$analysis[0].arrow_delivery
+            if($CompareBuffers){
+                $expected=if($mode -eq 'apache'){'append'}else{'leased'}
+                if($delivery -ne $expected){throw "expected $expected delivery for $stem"}
+            }
+            $record=[pscustomobject]@{deck=$tag;mode=$mode;delivery=$delivery;seconds=($p.ExitTime-$p.StartTime).TotalSeconds
                 cpu=$p.TotalProcessorTime.TotalSeconds;peak=$peak;bytes=(Get-Item -LiteralPath $wave).Length
                 path=$wave}
             $record|Export-Csv -LiteralPath "$Output/times.csv" -Append

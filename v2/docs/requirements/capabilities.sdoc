@@ -967,6 +967,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-061
 
 [REQUIREMENT]
+UID: ARCH-QUAL-063
+STATUS: Proposed
+TITLE: Direct solver writes to reusable WaveformIO batches
+STATEMENT: >>>
+When the selected WaveformIO module exports the v1 buffer extension, place accepted states directly into its leased columns without another solver batch or payload copy. Submit full batches and the exact final row count. Acquire lazily and stop using each pointer after submission. Preserve append for older providers. Disclose the delivery path in transient JSON. Require matching counts and original reference tolerances when comparing uncompressed buffers to synchronous Arrow.
+<<<
+COMMENT: >>>
+Trace cpp/cli/arrow_sink.hpp, waveform_api.hpp and main.cpp through tests/ArrowStreaming.ps1 and scripts/Measure-DiodeWriters.ps1 -CompareBuffers to docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-062
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

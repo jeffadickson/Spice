@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][string]$Engine,
       [Parameter(Mandatory)][string]$Provider,
       [Parameter(Mandatory)][string]$Bridge,
       [string]$LegacyProvider,
+      [ValidateSet("leased","append")][string]$ExpectedDelivery,
       [Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -36,6 +37,7 @@ C1 out 0 1u
     & $Engine run $deck --arrow $record --json "$dir/run.json"
     if ($LASTEXITCODE) { throw 'stream failed' }
     $result = (Get-Content -LiteralPath "$dir/run.json" -Raw | ConvertFrom-Json).analyses[0]
+    if ($ExpectedDelivery -and $result.arrow_delivery -ne $ExpectedDelivery) { throw "delivery mismatch" }
     & $Bridge csv $record "$dir/read.csv"
     if ($LASTEXITCODE) { throw 'readback failed' }
     $count = [Linq.Enumerable]::Count([IO.File]::ReadLines("$dir/read.csv")) - 1
@@ -72,6 +74,19 @@ C1 out 0 1u
     if (Get-ChildItem -LiteralPath $dir -Filter '*.partial') { throw 'staging leak' }
     & $Bridge csv $deck "$dir/invalid.csv" *> "$dir/invalid.log"
     if (!$LASTEXITCODE) { throw 'accepted non-IPC data' }
+    # An exact batch must finish without holding another empty lease.
+    if ($ExpectedDelivery -eq 'leased') {
+        $exact = "$dir/exact.cir"
+        "Exact batch`nV1 in 0 1`nR1 in 0 1k`n.tran 1 32767`n.end"|Set-Content -LiteralPath $exact -Encoding ascii
+        & $Engine run $exact --json "$dir/exact.json"
+        if ($LASTEXITCODE) { throw 'exact batch failed' }
+        $one = (Get-Content -LiteralPath "$dir/exact.json" -Raw|ConvertFrom-Json).analyses[0]
+        if ($one.samples -ne 32768 -or $one.arrow_delivery -ne 'leased') { throw 'wrong exact batch' }
+        & $Bridge csv "$dir/exact.arrow" "$dir/exact.csv"
+        if ($LASTEXITCODE -or [Linq.Enumerable]::Count([IO.File]::ReadLines("$dir/exact.csv")) -ne 32769) {
+            throw 'exact batch readback'
+        }
+    }
     # ARCH-QUAL-062. Never downgrade an unavailable codec to plain.
     $env:SPICE_WAVEFORMIO_CODEC = 'unsupported'
     Assert-Rejected @('--arrow',"$dir/bad.arrow")

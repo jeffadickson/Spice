@@ -31,14 +31,21 @@ class ArrowSink final : public analysis::TransientSink {
     } module_;
     const SpiceArrowV1* api_{};
     void* stream_{};
-    std::vector<double> data_;
+    const WfTransientBuffersV1* buffers_{};
+    std::vector<double> fallback_;
+    double* data_{};
+    std::size_t width_{};
     std::vector<const double*> columns_;
     std::size_t capacity_{}, rows_{};
     double prior_{-1.0};
     char error_[512]{};
 
     core::Diagnostic flush() {
-        if (rows_ && !api_->append(stream_, rows_, columns_.data(), error_, sizeof error_))
+        if (!rows_) return core::Diagnostic::success();
+        const bool ok = buffers_ ? buffers_->submit(stream_, rows_, error_, sizeof error_)
+                                 : api_->append(stream_, rows_, columns_.data(), error_, sizeof error_);
+        if (buffers_) data_ = nullptr;
+        if (!ok)
             return core::Diagnostic::error(core::StatusCode::ResourceExhausted, error_);
         rows_ = 0;
         return core::Diagnostic::success();
@@ -61,6 +68,7 @@ public:
             throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
         module_.handle = LoadLibraryExW(location, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
         auto symbol = module_.handle ? GetProcAddress(module_.handle, writer) : nullptr;
+        auto extension = symbol ? GetProcAddress(module_.handle, "wf_transient_buffers_v1") : nullptr;
         if (!symbol && module_.handle && !compressed)
             symbol = GetProcAddress(module_.handle, "spice_arrow_v1");
 #else
@@ -69,6 +77,7 @@ public:
             throw std::runtime_error("set SPICE_WAVEFORMIO to the absolute provider path");
         module_.handle = dlopen(location, RTLD_LOCAL | RTLD_NOW);
         auto symbol = module_.handle ? dlsym(module_.handle, writer) : nullptr;
+        auto extension = symbol ? dlsym(module_.handle, "wf_transient_buffers_v1") : nullptr;
         if (!symbol && module_.handle && !compressed)
             symbol = dlsym(module_.handle, "spice_arrow_v1");
 #endif
@@ -86,15 +95,32 @@ public:
         }
         // At most 32K rows or roughly 8 MiB, whichever comes first.
         capacity_ = std::clamp<std::size_t>(1048576 / names.size(), 1, 32768);
-        data_.resize(capacity_ * names.size());
-        for (std::size_t i = 0; i < names.size(); ++i) columns_.push_back(data_.data() + i * capacity_);
+        width_ = names.size();
+        if (extension) {
+            decltype(&wf_transient_buffers_v1) get_buffers{};
+            static_assert(sizeof get_buffers == sizeof extension);
+            std::memcpy(&get_buffers, &extension, sizeof extension);
+            buffers_ = get_buffers();
+            if (!buffers_ || !buffers_->acquire || !buffers_->submit)
+                throw std::runtime_error("incomplete WaveformIO buffer interface");
+        } else {
+            fallback_.resize(capacity_ * width_);
+            data_ = fallback_.data();
+            for (std::size_t i = 0; i < width_; ++i) columns_.push_back(data_ + i * capacity_);
+        }
         stream_ = api_->open(path.c_str(), names.size(), names.data(), units.data(), error_, sizeof error_);
         if (!stream_) throw std::runtime_error(error_);
     }
+    bool uses_buffers() const noexcept { return buffers_ != nullptr; }
     ~ArrowSink() override { if (stream_) api_->release(stream_); }
     core::Diagnostic accept(double t, std::span<const double> values) override {
-        if (values.size() + 1 != columns_.size() || !std::isfinite(t) || t <= prior_ || t < 0.0)
+        if (values.size() + 1 != width_ || !std::isfinite(t) || t <= prior_ || t < 0.0)
             return core::Diagnostic::error(core::StatusCode::InvalidArgument, "invalid Arrow sample");
+        // Acquire lazily so an exact multiple never leaves an empty lease.
+        if (!data_) {
+            data_ = buffers_->acquire(stream_, width_, capacity_, error_, sizeof error_);
+            if (!data_) return core::Diagnostic::error(core::StatusCode::ResourceExhausted, error_);
+        }
         prior_ = t;
         data_[rows_] = t;
         for (std::size_t j = 0; j < values.size(); ++j) {

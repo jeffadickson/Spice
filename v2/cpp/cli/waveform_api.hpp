@@ -11,3 +11,17 @@ struct SpiceArrowV1 {
     void (*release)(void*);
 };
 extern "C" const SpiceArrowV1* spice_arrow_v1();
+
+// ABI mirror of WaveformIO transient.h. Resolve only on the same module
+// that supplied the native v1 writer, never on the legacy Apache adapter.
+/* Optional extension for either v1 handle from this same module. One producer
+ * may hold one lease. acquire returns width contiguous columns, each with
+ * capacity doubles. Fill every lane for rows 0..n-1. submit(n) ends the lease
+ * and transfers ownership. Never retain pointers after submit or release.
+ * Both operations may block or return failure. On failure release the handle.
+ * No finish or append with a lease outstanding. Release cancels a lease. */
+typedef struct WfTransientBuffersV1 {
+    double* (*acquire)(void*, size_t width, size_t capacity, char*, size_t);
+    int (*submit)(void*, size_t rows, char*, size_t);
+} WfTransientBuffersV1;
+extern "C" const WfTransientBuffersV1* wf_transient_buffers_v1();
