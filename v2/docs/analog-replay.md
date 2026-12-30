@@ -3615,3 +3615,79 @@ application, PowerShell, DD/PD bridge or upstream kernel coverage.
 Two targeted scratch mutations were caught. Zeroing the captured matrix
 failed four FD derivative cases. Using squared seconds directly failed
 charge check 55.
+
+## ARCH-QUAL-070 — SOI ring frequency and integration grid
+
+The original v2 run led stock ngspice. The lead nearly disappears when
+ngspice uses smaller steps. A coarse trapezoidal trajectory can accumulate
+a different period over many cycles. Do not compensate with a time shift
+or calibrate a device delay against a particular deck.
+
+In ngspice source e8285746, see dctran.c, cktterr.c and the FD/DD/PD
+device truncation callbacks for charge differences, order and retry rules.
+RSpice 29c28a02 uses charge history in engine/transient/truncation.rs
+and state_advanced_mos.rs. Both track gate, body and drain charge.
+Our additional voltage predictor check resolves transitions on a much
+finer grid. The explicit run option --soi-charge-lte omits only that
+check. It retains all local terminal and capacitor charge limits, startup,
+corners, Newton retries and rollback. This is a comparison mode, not an
+exact reproduction of either simulator's controller. Keep the default
+for numerical refinement. The new mode is independent of stamp reuse.
+
+Reproduce with Measure-Dynamic.ps1 using the ARCH-QUAL-069 providers,
+-Cases fd,dd,pd -Tools native,ng,peer -Extra '--autonomous-soi','--soi-charge-lte'
+and separate fresh output paths for Compare-Dynamic.ps1. Set Native and
+Reference to the corresponding measurement directories. PD runs both DC
+and transient. Phase results cover the transient only. Original 50 ns
+ring51.cir SHA256 prefixes in table order are d1210b755c14, a6454f2a8e4b,
+02fad30229aa. Base 9b91d09, release CLI SHA256 4d97d0164f8f36bfb928a0fc22c275a78d49d69c7c2769a0f8a4ae7ec165f52f.
+Raw local evidence is under Spice-Phase-9b91d09 in the artifact root.
+Prior default measurements are from Spice-Ring-9e93faf/final-*.
+
+WaveDiff 9fb9dfa, reference grid, no alignment, relative 1e-4,
+1 uV and 1 nA. RingPhase.ps1 pairs 1 V rising crossings after 3 ns
+in order. Positive drift means the candidate falls behind. All stock
+comparisons still fail the sample bounds. The charge mode matches the
+stock rise counts but loses one rise per ring against the refined runs.
+
+| Ring | Default vs stock ps/cycle | Charge vs stock ps/cycle | Charge vs RSpice ps/cycle | Charge/ng/peer rises | Stock v(out) RMS V | Stock misses/values |
+|---|---:|---:|---:|---|---:|---:|
+| FD | -80.07 | -3.57 | +36.10 | 21/21/22 | 0.158 | 83358/228180 |
+| DD | -92.26 | -21.94 | +12.44 | 19/19/20 | 0.538 | 432234/565800 |
+| PD | -33.14 | +18.01 | +17.82 | 30/30/30 | 0.885 | 4592/6229 |
+
+For separate ngspice 47+ diagnostics, add .save v(out) and use
+.tran 0.2n 50n 0 2p on copies, preserving models, other commands and
+the PD DC sweep. Run -n -b -r with SPICE_ASCIIRAWFILE=1. DD at 2 ps
+aborted at 5.271 ns on ve#branch. Exclude that trace and use 3 ps for DD.
+Project the PD transient and use the same WaveDiff --plot and RingPhase
+checks on v(out). Finite refinements cannot establish exact frequency.
+
+| Ring | Refined rows | Default/refined rises | Default drift ps/cycle | Charge drift ps/cycle |
+|---|---:|---:|---:|---:|
+| FD | 25014 | 22/22 | +1.45 | +77.98 |
+| DD | 16685 | 20/20 | -2.39 | +68.01 |
+| PD | 25014 | 31/31 | +0.10 | +51.18 |
+
+Single observations in CPU/wall seconds. Compilation and other jobs
+overlapped these runs. Different output paths, grids and host contention
+preclude a like-for-like throughput claim.
+
+| Ring | Prior default | Charge | ngspice | RSpice | Charge accepted/rejected |
+|---|---:|---:|---:|---:|---:|
+| FD | 87.28/140.09 | 18.61/31.74 | 4.48/5.76 | 21.59/29.03 | 3931/1537 |
+| DD | 262.41/419.22 | 36.00/102.34 | 58.63/67.78 | 31.25/44.27 | 3837/1471 |
+| PD | 330.02/643.59 | 58.98/242.75 | 23.20/37.10 | 46.31/97.58 | 5384/1918 |
+
+The 6 ns FD default replay produced identical CSV SHA256 756d96cb039a
+(prefix) before and after, 8.73 and 8.86 CPU seconds. This single pair
+cannot rule out small performance changes. StrictDoc 0.30.4 parsed all
+six requirement files. Clang-cl instrumentation of analyses.cpp with
+soi_charge_tests.cpp (seed 0xDDA067) covered 56.38% of lines and 44.92%
+of branches, excluding CLI and providers. Restoring the voltage check
+unconditionally in a scratch mutant failed test 74.
+Release CTest (-j2 --timeout 1200 --output-on-failure) passed 19/19,
+including fuzz stress and public qualification. Rebuilt the strengthened
+spice_v2_soi_charge_tests separately and passed with both provider builds.
+CLI pairings with --adaptive, --soi-pi, --soi-retry-growth and
+--soi-contact-lte each returned 4 with the expected controller conflict.

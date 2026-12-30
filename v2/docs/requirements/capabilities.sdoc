@@ -1065,6 +1065,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-068
 
 [REQUIREMENT]
+UID: ARCH-QUAL-070
+STATUS: Proposed
+TITLE: Separate SOI charge-controlled comparison from voltage refinement
+STATEMENT: >>>
+An explicit --soi-charge-lte comparison shall retain terminal and capacitor charge truncation, step rejection, breakpoints and rollback while omitting the supplemental nodal voltage estimator. Preserve the default estimator. Require one B3SOI trapezoidal transient, allow an accompanying DC sweep and reject checkpoints and competing controllers. Record the mode in transient JSON. Report unshifted phase against the original and separately labelled refined grids without changing waveform acceptance bounds.
+<<<
+COMMENT: >>>
+Trace to cli/main.cpp, analysis/analyses.cpp, soi_charge_tests.cpp and the ring measurements in analog-replay.md. A smaller stock phase discrepancy does not demonstrate convergence to the continuous solution.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-069
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

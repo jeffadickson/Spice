@@ -280,6 +280,30 @@ int main(int argc, char **argv)
                 first.samples[k].values != second.samples[k].values)
                 return 15;
         }
+        // ARCH-QUAL-070. A charge-controlled solve must still visit the
+        // source corners, finish the interval and reject conflicting modes.
+        auto charge_only = tr;
+        charge_only.soi_charge_lte = true;
+        spice::analysis::TransientResult coarse{};
+        if (!spice::analysis::run_transient(plan, charge_only, coarse).ok() ||
+            coarse.samples.empty() || coarse.samples.back().time_s != tr.stop_s)
+            return 71;
+        // On these floating DD and PD fixtures the voltage guard limits
+        // extra steps. FD can be charge-limited in both modes.
+        if (coarse.rejected_steps == 0 ||
+            (family != "fd" && coarse.accepted_steps >= first.accepted_steps)) return 74;
+        for (const double corner : {20e-12, 120e-12, 170e-12, 270e-12}) {
+            if (std::none_of(coarse.samples.begin(), coarse.samples.end(), [corner](const auto& sample) {
+                    return std::abs(sample.time_s - corner) < 1e-22;
+                })) return 75;
+        }
+        std::cout << family << " charge LTE " << coarse.accepted_steps << " accepted "
+                  << coarse.rejected_steps << " retries vs " << first.accepted_steps << " default\n";
+        charge_only.soi_pi = true;
+        if (spice::analysis::run_transient(plan, charge_only, coarse).ok()) return 72;
+        charge_only.soi_pi = false;
+        charge_only.adaptive = true;
+        if (spice::analysis::run_transient(plan, charge_only, coarse).ok()) return 73;
         // ARCH-QUAL-053. Retry growth is local to one solve. Check the
         // complete accepted grid and reject competing controllers.
         auto retry = tr;

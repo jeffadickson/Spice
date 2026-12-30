@@ -126,6 +126,8 @@ struct TransientOptions {
     bool soi_pi{false}; // Dampen SOI timestep proposals using accepted error history.
     // Explicit guarantee that the provider also ignores absolute time.
     bool autonomous_soi{false};
+    // Reference-grid comparison only. Retain charge LTE, omit the additional nodal voltage estimator.
+    bool soi_charge_lte{false};
 };
 
 struct TransientSample {

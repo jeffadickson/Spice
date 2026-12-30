@@ -143,7 +143,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -319,6 +319,7 @@ int main(int argc, char** argv) {
     unsigned subdivisions = 1;
     bool soi_contact_lte = false;
     bool soi_retry_growth = false;
+    bool soi_charge_lte = false;
     bool soi_pi = false;
     bool limit_soi_growth = false;
     bool degree_order = false;
@@ -357,6 +358,8 @@ int main(int argc, char** argv) {
                 std::cerr << "error: CSV subdivision must be an integer from 2 to 32\n";
                 return kExitUsage;
             }
+        } else if (arg == "--soi-charge-lte") {
+            soi_charge_lte = true;
         } else if (arg == "--soi-retry-growth") {
             soi_retry_growth = true;
         } else if (arg == "--soi-contact-lte") {
@@ -574,7 +577,14 @@ int main(int argc, char** argv) {
         std::cerr << "error: SOI step control requires a single transient\n";
         return kExitUsage;
     }
-    if ((soi_contact_lte || soi_retry_growth || soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+    // A DC sweep may accompany the transient. Never silently accept a DC-only request.
+    if (soi_charge_lte && std::count_if(analyses.begin(), analyses.end(), [](const auto& cmd) {
+            return std::holds_alternative<spice::parser::TranCommand>(cmd);
+        }) != 1) {
+        std::cerr << "error: SOI charge LTE requires exactly one transient\n";
+        return kExitUsage;
+    }
+    if ((soi_charge_lte || soi_contact_lte || soi_retry_growth || soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
         std::cerr << "error: ordering, bypass and SOI step controls are unavailable for checkpoint sessions\n";
         return 2;
     }
@@ -894,6 +904,7 @@ int main(int argc, char** argv) {
                 opts.adaptive = adaptive;
                 opts.soi_contact_lte = soi_contact_lte;
                 opts.soi_retry_growth = soi_retry_growth;
+                opts.soi_charge_lte = soi_charge_lte;
                 opts.soi_pi = soi_pi;
                 opts.limit_soi_growth = limit_soi_growth;
                 opts.autonomous_soi = autonomous_soi;
@@ -929,6 +940,7 @@ int main(int argc, char** argv) {
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
             if (soi_contact_lte) json << ", \"soi_contact_lte\": true";
+            if (soi_charge_lte) json << ", \"soi_charge_lte\": true";
             if (soi_retry_growth) json << ", \"soi_retry_growth\": true";
             if (subdivisions > 1) json << ", \"csv_subdivisions\": " << subdivisions;
             if (reuse_soi_stamps) json << ", \"stamp_reuses\": " << res.stamp_reuses;

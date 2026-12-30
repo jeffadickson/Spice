@@ -550,6 +550,10 @@ Diagnostic run_transient(
                    std::holds_alternative<core::VoltageSourceSpec>(e) ||
                    std::holds_alternative<core::CurrentSourceSpec>(e);
         });
+    if (opts.soi_charge_lte && (!soi_trap || opts.soi_pi || opts.limit_soi_growth ||
+                                opts.soi_retry_growth || opts.soi_contact_lte))
+        return Diagnostic::error(StatusCode::InvalidArgument,
+                                 "SOI charge LTE requires B3SOI trap without other step controls");
     if (opts.soi_retry_growth && (!soi_trap || opts.soi_pi || opts.limit_soi_growth))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI retry growth requires SOI trap without other growth controls");
     if (opts.soi_pi && (!soi_trap || opts.limit_soi_growth))
@@ -1027,7 +1031,7 @@ Diagnostic run_transient(
             // limit before acceptance. The predictor restarts at corners.
             // A purely algebraic diagnostic has no integration defect.
             // Inspect the converged dQ/dx rather than matching model flags.
-            if (soi_trap && can_estimate_lte &&
+            if (soi_trap && !opts.soi_charge_lte && can_estimate_lte &&
                 std::any_of(c_vals.begin(), c_vals.end(), [](double c) { return c != 0.0; })) {
                 double norm = 0.0;
                 for (std::size_t i = 0; i < voltage_peak.size(); ++i) {
