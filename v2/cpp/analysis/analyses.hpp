@@ -100,6 +100,7 @@ enum class StartupMode {
 };
 
 struct TransientOptions {
+    solver::TransientProfile* profile{nullptr}; // Optional caller-owned counters.
     double step_s{0.0};
     double stop_s{0.0};
     IntegrationMethod method{IntegrationMethod::Trapezoidal};

@@ -532,6 +532,7 @@ Diagnostic run_transient(
         return Diagnostic::error(StatusCode::InvalidArgument,
                                  "stamp reuse requires stateless B3SOI trap without --adaptive or other OSDI models");
     solver::ConvergedStamps stamps;
+    solver::NewtonScratch workspace;
     if (opts.soi_retry_growth && (!soi_trap || opts.soi_pi || opts.limit_soi_growth))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI retry growth requires SOI trap without other growth controls");
     if (opts.soi_pi && (!soi_trap || opts.limit_soi_growth))
@@ -720,6 +721,10 @@ Diagnostic run_transient(
     double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
 
     while (t_prev + eps < opts.stop_s) {
+        // Prime stride avoids phase lock with power-of-two writer batches.
+        auto* sample = opts.profile && opts.profile->attempts++ % 997 == 0 ? opts.profile : nullptr;
+        if (sample) ++sample->sampled;
+        solver::SampleTimer step_timer(sample, &solver::TransientProfile::step_ns);
         if (res.accepted_steps + res.rejected_steps >= opts.max_steps) {
             return Diagnostic::error(StatusCode::ResourceExhausted, "transient exceeded max_steps budget");
         }
@@ -875,7 +880,12 @@ Diagnostic run_transient(
             if (opts.predict_soi_devices) prob.predicted_devices = &res.predicted_devices;
 
             solver::NewtonReport nrep{};
-            solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.step_newton(), x_curr, nrep);
+            prob.workspace = &workspace;
+            prob.profile = sample;
+            {
+                solver::SampleTimer timer(sample, &solver::TransientProfile::newton_ns);
+                solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.step_newton(), x_curr, nrep);
+            }
             if (!solve_diag.ok()) {
                 plan.rollback_all_trials();
                 step_solve_ok = false;
@@ -1134,6 +1144,7 @@ Diagnostic run_transient(
         force_be_retry = false; // Only an accepted step can complete recovery.
         plan.commit_all_trials();
         if (sink) {
+            solver::SampleTimer timer(sample, &solver::TransientProfile::record_ns);
             if (auto d = sink->accept(t_curr, x_curr); !d.ok()) return d;
         } else res.samples.push_back(TransientSample{t_curr, x_curr});
         ++res.accepted_steps;

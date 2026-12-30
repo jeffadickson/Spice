@@ -23,35 +23,6 @@ struct SourceScaleGuard {
     ~SourceScaleGuard() { plan.set_source_scale(1.0); }
 };
 
-struct NewtonScratch {
-    std::vector<double> f;
-    std::vector<double> q;
-    std::vector<double> f_lim;
-    std::vector<double> q_lim;
-    std::vector<double> g;
-    std::vector<double> c;
-    std::vector<double> jac;
-    std::vector<double> res;
-    std::vector<double> rhs;
-    std::vector<double> dx;
-    std::vector<double> x_cand;
-    bool step_limited{false};
-
-    void resize(std::uint32_t dim, std::size_t nnz) {
-        f.resize(dim);
-        q.resize(dim);
-        f_lim.resize(dim);
-        q_lim.resize(dim);
-        g.resize(nnz);
-        c.resize(nnz);
-        jac.resize(nnz);
-        res.resize(dim);
-        rhs.resize(dim);
-        dx.resize(dim);
-        x_cand.resize(dim);
-    }
-};
-
 /* Compute dimensional scaled infinity norm of residual R(x) (ARCH-EQ-002) via C++26 std::simd. */
 double scaled_residual_norm(
     const devices::CompiledPlan& plan,
@@ -96,7 +67,10 @@ Diagnostic evaluate_residual_and_jacobian(
                     permit_prediction ? problem.predicted_devices : nullptr};
     s.step_limited = false;
     StampTarget target{s.f, s.q, s.g, s.c, s.f_lim, s.q_lim, &s.step_limited};
-    if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;
+    {
+        SampleTimer timer(problem.profile, &TransientProfile::device_ns);
+        if (auto d = plan.evaluate_all(ctx, target); !d.ok()) return d;
+    }
 
     const std::uint32_t dim = plan.unknown_count();
     const bool has_hist = (problem.history.size() == dim);
@@ -165,11 +139,18 @@ Diagnostic run_newton_stage(
         /* Include OSDI limiting RHS: J * dx = -(F(v_lim) + F_lim + alpha*(Q(v_lim) + Q_lim) + hist)
          * where F_lim = G(v_lim) * (x_solve - v_lim), Q_lim = C(v_lim) * (x_solve - v_lim). */
         simd::negated_limiting_rhs(s.rhs, s.res, problem.f_scale, s.f_lim, problem.alpha, s.q_lim);
-        if (auto d = linear_solver.factor(s.jac); !d.ok()) return d;
-        if (auto d = linear_solver.solve(s.rhs, s.dx); !d.ok()) return d;
+        {
+            SampleTimer timer(problem.profile, &TransientProfile::linear_ns);
+            if (auto d = linear_solver.factor(s.jac); !d.ok()) return d;
+            if (auto d = linear_solver.solve(s.rhs, s.dx); !d.ok()) return d;
+        }
         ++report.linear_solves;
 
-        const double berr = linalg::real_backward_error(plan.pattern, s.jac, s.dx, s.rhs);
+        double berr;
+        {
+            SampleTimer timer(problem.profile, &TransientProfile::error_ns);
+            berr = linalg::real_backward_error(plan.pattern, s.jac, s.dx, s.rhs);
+        }
         report.worst_backward_error = std::max(report.worst_backward_error, berr);
         if (!std::isfinite(berr) || berr > opts.max_backward_error) {
             return Diagnostic::error(
@@ -228,10 +209,6 @@ Diagnostic run_newton_stage(
                     d.ok()) {
                     const double cand_norm = scaled_residual_norm(plan, s.res, s.x_cand, opts);
                     if (std::isfinite(cand_norm)) {
-                        if (cand_norm < best_cand_norm) {
-                            best_cand_norm = cand_norm;
-                            best_cand = s.x_cand;
-                        }
                         if (!monotone || cand_norm <= res_norm * (1.0 - 1.0e-4 * lam) || cand_norm <= 1.0) {
                             x.swap(s.x_cand);
                             used_full_step = (lam == 1.0);
@@ -239,6 +216,11 @@ Diagnostic run_newton_stage(
                             cached_res_norm = cand_norm;
                             state_valid = reusable;
                             return true;
+                        }
+                        // A fallback copy is needed only for rejected probes.
+                        if (cand_norm < best_cand_norm) {
+                            best_cand_norm = cand_norm;
+                            best_cand = s.x_cand;
                         }
                     }
                 }
@@ -303,11 +285,13 @@ Diagnostic solve_newton(
 
     if (problem.converged_stamps) problem.converged_stamps->valid = false;
     out_report = NewtonReport{};
-    NewtonScratch scratch;
+    NewtonScratch local;
+    auto& scratch = problem.workspace ? *problem.workspace : local;
     scratch.resize(dim, plan.pattern.nnz());
 
     /* Stage 1: Direct physical Newton from caller guess (gmin = 0, source_scale = 1.0). */
-    std::vector<double> x = in_out_x;
+    auto& x = scratch.trial;
+    x = in_out_x;
     if (auto d = run_newton_stage(plan, linear_solver, problem, opts, 0.0, x, scratch, out_report);
         d.ok()) {
         // The final full-step residual and update tests succeeded at x.
@@ -320,7 +304,7 @@ Diagnostic solve_newton(
             stamps->c.swap(scratch.c);
             stamps->valid = true;
         }
-        in_out_x = std::move(x);
+        in_out_x.swap(x);
         out_report.converged = true;
         out_report.final_gmin_siemens = 0.0;
         return Diagnostic::success();

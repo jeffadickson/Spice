@@ -57,15 +57,48 @@ C1 out 0 1u
     if ($LASTEXITCODE -or (Get-FileHash -LiteralPath "$dir/auto.arrow").Hash -ne $hash) { throw 'default export' }
     & $Engine run $deck --waveform "$dir/choice" --json "$dir/other.json"
     if ($LASTEXITCODE -or (Get-FileHash -LiteralPath "$dir/choice.arrow").Hash -ne $hash) { throw 'format selection' }
-    & $Engine run $deck --no-waveform --json "$dir/summary.json"
+    & $Engine run $deck --no-waveform --profile-transient --json "$dir/summary.json"
+    if ($LASTEXITCODE) { throw "profile failed" }
+    $silent=(Get-Content -LiteralPath "$dir/summary.json" -Raw|ConvertFrom-Json).analyses[0]
+    if (!$silent.recording_disabled -or $silent.samples -ne $count -or $silent.arrow_delivery -or
+        $silent.profile.attempts -ne ($result.accepted_steps + $result.rejected_steps) -or
+        $silent.profile.sampled -ne [math]::Ceiling($silent.profile.attempts / 997) -or
+        $silent.profile.step_ns -lt $silent.profile.record_ns -or $result.profile) { throw "profile mismatch" }
     if ($LASTEXITCODE -or (Test-Path -LiteralPath "$dir/summary.arrow") -or
         (Test-Path -LiteralPath "$dir/csv.arrow")) { throw 'ignored explicit output selection' }
     Assert-Rejected @('--waveform',"$dir/bad",'--csv',"$dir/conflict.csv")
     Assert-Rejected @('--arrow',"$dir/bad.arrow",'--no-waveform')
     Assert-Rejected @('--json',"$dir/auto.json")
     if ((Get-FileHash -LiteralPath "$dir/auto.arrow").Hash -ne $hash) { throw 'default overwritten' }
+    # Multiple Newton iterations with changing bias. A profiled discard must
+    # execute the same solves as recording, including the nonlinear tail.
+    $diode="$dir/driven.cir"
+    @"
+Driven diode
+V1 in 0 SIN(0 0.8 1k)
+R1 in out 1k
+D1 out 0 Dmod
+C1 out 0 1n
+.model Dmod D LEVEL=1 RS=0
+.tran 1u 2m
+.end
+"@ | Set-Content -LiteralPath $diode -Encoding ascii
+    & $Engine run $diode --dialect ngspice --profile-transient --json "$dir/on.json"
+    if ($LASTEXITCODE) { throw "driven diode recording" }
+    & $Engine run $diode --dialect ngspice --profile-transient --no-waveform --json "$dir/off.json"
+    if ($LASTEXITCODE) { throw "driven diode discard" }
+    $on=(Get-Content -LiteralPath "$dir/on.json" -Raw|ConvertFrom-Json).analyses[0]
+    $off=(Get-Content -LiteralPath "$dir/off.json" -Raw|ConvertFrom-Json).analyses[0]
+    if (!$on.arrow_delivery -or !$off.recording_disabled -or $on.samples -ne $off.samples -or
+        $on.profile.iterations -le $on.accepted_steps -or $on.profile.iterations -ne $off.profile.iterations -or
+        $on.profile.attempts -ne $off.profile.attempts -or $on.profile.newton_ns -gt $on.profile.step_ns) {
+        throw "recording changed nonlinear solve"
+    }
+
     $dc="$dir/op.cir"
     "Operating point`nV1 in 0 1`nR1 in 0 1k`n.op`n.end"|Set-Content -LiteralPath $dc -Encoding ascii
+    & $Engine run $dc --profile-transient *> "$dir/profile-rejected.log"
+    if (!$LASTEXITCODE) { throw "accepted profiling without a transient" }
     & $Engine run $dc --waveform "$dir/op" --json "$dir/op.json"
     if ($LASTEXITCODE -or !(Test-Path -LiteralPath "$dir/op.csv") -or
         (Test-Path -LiteralPath "$dir/op.arrow")) { throw 'non-transient selection' }

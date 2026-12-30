@@ -566,6 +566,29 @@ TEST_CASE("Flat C ABI executes OP, AC, and transient end-to-end with contiguous 
     spice_engine_destroy(eng);
 }
 
+TEST_CASE("Repeated sparse solves cross the small backward-error workspace boundary", "[m2a][sparse]") {
+    std::unique_ptr<RealLinearSolver> solver;
+    REQUIRE(create_real_solver(BackendPreference::SparseLu, solver).ok());
+    for (const auto n : {32u, 33u, 1u}) {
+        CscPattern pattern{n, {0}, {}};
+        std::vector<double> matrix(n, 2.0), rhs(n), x(n);
+        for (unsigned i = 0; i < n; ++i) {
+            pattern.col_ptr.push_back(i + 1);
+            pattern.row_idx.push_back(i);
+        }
+        REQUIRE(solver->analyze(pattern).ok());
+        REQUIRE(solver->factor(matrix).ok());
+        for (double sign : {1.0, -1.0, 0.0}) {
+            for (unsigned i = 0; i < n; ++i) rhs[i] = sign * (i + 1);
+            REQUIRE(solver->solve(rhs, x).ok());
+            for (unsigned i = 0; i < n; ++i) REQUIRE(x[i] == rhs[i] / 2);
+            REQUIRE(spice::linalg::real_backward_error(pattern, matrix, x, rhs) == 0);
+            x.back() += 1;
+            REQUIRE(spice::linalg::real_backward_error(pattern, matrix, x, rhs) > 0);
+        }
+    }
+}
+
 TEST_CASE("Sparse LU replay tracks pivot changes, cancellation and failed factors", "[m2a][sparse]") {
     std::unique_ptr<RealLinearSolver> solver;
     REQUIRE(create_real_solver(BackendPreference::SparseLu, solver).ok());

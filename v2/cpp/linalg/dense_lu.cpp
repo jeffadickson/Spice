@@ -4,6 +4,7 @@
 #include "core/simd.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <numeric>
@@ -289,9 +290,16 @@ double real_backward_error(
     if (n == 0 || values.size() != pattern.nnz() || x.size() != n || rhs.size() != n) {
         return std::numeric_limits<double>::infinity();
     }
-    std::vector<double> ax(n, 0.0);
-    std::vector<double> abs_ax(n, 0.0);
-    std::vector<double> row_norm(n, 0.0);
+    // Both refinement and independent Newton acceptance call this routine.
+    // Keep small systems on the stack without changing accumulation order.
+    std::array<double, 3 * 32> local;
+    std::vector<double> large;
+    const auto count = std::size_t{3} * n;
+    if (count > local.size()) large.resize(count);
+    else std::fill_n(local.data(), count, 0.0);
+    auto* ax = large.empty() ? local.data() : large.data();
+    auto* abs_ax = ax + n;
+    auto* row_norm = abs_ax + n;
     double x_inf = 0.0;
     for (std::uint32_t col = 0; col < n; ++col) {
         const double xj = x[col];

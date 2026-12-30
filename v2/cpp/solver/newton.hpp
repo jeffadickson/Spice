@@ -3,6 +3,7 @@
 #include "devices/linear_devices.hpp"
 #include "linalg/solver.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -54,6 +55,59 @@ struct ConvergedStamps {
     bool valid{false};
 };
 
+// Sampled wall times. Newton includes assembly, factor/solve and backward error.
+// Step includes Newton and the accepted sample callback, excluding writer drain.
+struct TransientProfile {
+    std::size_t attempts{}, sampled{}, step_ns{}, newton_ns{}, device_ns{},
+        linear_ns{}, error_ns{}, record_ns{};
+};
+
+class SampleTimer {
+    using Clock = std::chrono::steady_clock;
+    std::size_t* counter_;
+    Clock::time_point start_;
+public:
+    SampleTimer(TransientProfile* p, std::size_t TransientProfile::*field)
+        : counter_(p ? &(p->*field) : nullptr), start_(p ? Clock::now() : Clock::time_point{}) {}
+    ~SampleTimer() {
+        if (counter_) *counter_ += std::chrono::duration_cast<std::chrono::nanoseconds>(
+            Clock::now() - start_).count();
+    }
+};
+
+// Per-analysis capacity only. Each trial rewrites its state and numerical stamps.
+
+struct NewtonScratch {
+    std::vector<double> f;
+    std::vector<double> q;
+    std::vector<double> f_lim;
+    std::vector<double> q_lim;
+    std::vector<double> g;
+    std::vector<double> c;
+    std::vector<double> jac;
+    std::vector<double> res;
+    std::vector<double> rhs;
+    std::vector<double> dx;
+    std::vector<double> x_cand;
+    std::vector<double> trial;
+    bool step_limited{false};
+
+    void resize(std::uint32_t dim, std::size_t nnz) {
+        f.resize(dim);
+        q.resize(dim);
+        f_lim.resize(dim);
+        q_lim.resize(dim);
+        g.resize(nnz);
+        c.resize(nnz);
+        jac.resize(nnz);
+        res.resize(dim);
+        rhs.resize(dim);
+        dx.resize(dim);
+        x_cand.resize(dim);
+    }
+
+};
+
 struct NewtonProblem {
     double time_s{0.0};
     double temperature_k{300.15};
@@ -63,6 +117,8 @@ struct NewtonProblem {
     ConvergedStamps* converged_stamps{nullptr};
     std::size_t* device_bypasses{nullptr};
     std::size_t* predicted_devices{nullptr}; // Optional counter owned by the transient analysis.
+    TransientProfile* profile{nullptr};
+    NewtonScratch* workspace{nullptr};
     std::span<const double> history;     /* Optional length=dim additive constant vector */
 };
 

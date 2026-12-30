@@ -995,6 +995,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-063
 
 [REQUIREMENT]
+UID: ARCH-QUAL-065
+STATUS: Proposed
+TITLE: Transient solver isolation and workspace reuse
+STATEMENT: >>>
+For a streamable transient with recording disabled, retain the integration state and step counts without accumulating output samples. Profile attempted steps, Newton, device stamps, factor and solve, independent backward error and sample delivery on request. Reuse working storage without accepting prior numeric state, skipping convergence checks or changing output. Verify repeated solves after failures and compare both recording modes against the full external reference grid.
+<<<
+COMMENT: >>>
+Trace cpp/analysis/analyses.cpp, solver/newton.cpp, linalg/sparse_lu.cpp, dense_lu.cpp and cli/main.cpp through tests/m2a_linear_engine_tests.cpp and ArrowStreaming.ps1 to scripts/Measure-DiodeWriters.ps1 -ProfileSolver and docs/analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-064
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

@@ -141,7 +141,7 @@ void print_usage() {
         << "  spice_v2_cli compare <a.csv> <b.csv> [--rtol 1e-3] [--atol 1e-6]\n"
         << "  spice_v2_cli check <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>]\n"
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
-           "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
+           "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
            "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
@@ -306,7 +306,7 @@ int main(int argc, char** argv) {
     const std::string deck_path = argv[2];
     std::string json_out_path;
     std::string csv_out_path, arrow_path, waveform_stem;
-    bool no_waveform = false;
+    bool no_waveform = false, profile_transient = false;
     std::string raw_out_path;
     std::string vcd_out_path;
     std::string touchstone_out_path;
@@ -384,6 +384,8 @@ int main(int argc, char** argv) {
             if (waveform_stem.empty()) return kExitUsage;
         } else if (arg == "--no-waveform" && cmd == "run") {
             no_waveform = true;
+        } else if (arg == "--profile-transient" && cmd == "run") {
+            profile_transient = true;
         } else if (arg == "--arrow" && cmd == "run" && i + 1 < argc) {
             arrow_path = argv[++i];
             if (arrow_path.empty()) return kExitUsage;
@@ -509,6 +511,10 @@ int main(int argc, char** argv) {
         deck.steps.empty() && deck.alter_decks.empty() && deck.active_data_table.empty() &&
         deck.measurements.empty() && !checks && checkpoint_out_path.empty() &&
         resume_in_path.empty() && subdivisions == 1;
+    if (profile_transient && !streamable) {
+        std::cerr << "error: --profile-transient requires one streamable transient\n";
+        return kExitUsage;
+    }
     const bool explicit_export = !csv_out_path.empty() || !raw_out_path.empty() ||
         !touchstone_out_path.empty() || !vcd_out_path.empty() || !arrow_path.empty();
     if ((no_waveform && (!waveform_stem.empty() || explicit_export)) ||
@@ -811,6 +817,15 @@ int main(int argc, char** argv) {
             last_ac = std::move(res);
         } else if (const auto* tr = std::get_if<spice::parser::TranCommand>(&acmd)) {
             spice::analysis::TransientResult res;
+            spice::solver::TransientProfile profile;
+            // Keep the integration history, discard the output trajectory only
+            // when no subsequent operation needs random access to samples.
+            struct Discard final : spice::analysis::TransientSink {
+                spice::core::Diagnostic accept(double, std::span<const double>) override {
+                    return spice::core::Diagnostic::success();
+                }
+            } discard;
+            const bool disabled = no_waveform && streamable;
             if (!checkpoint_out_path.empty() || !resume_in_path.empty()) {
                 spice::analysis::LiveSessionOptions lopts{};
                 lopts.method = integration_method;
@@ -883,15 +898,26 @@ int main(int argc, char** argv) {
                 opts.bypass_soi_devices = bypass_soi_devices;
                 opts.predict_soi_devices = predict_soi_devices;
                 opts.common = common;
-                const auto d = spice::analysis::run_transient(plan, opts, res, arrow ? &*arrow : nullptr);
+                opts.profile = profile_transient ? &profile : nullptr;
+                spice::analysis::TransientSink* sink = arrow ? &*arrow : nullptr;
+                if (disabled) sink = &discard;
+                const auto d = spice::analysis::run_transient(plan, opts, res, sink);
                 if (!d.ok()) {
                     std::cerr << "TRAN error: " << d.message << "\n";
                     return (d.message.find("audit") != std::string::npos) ? kExitAuditError : kExitSolverError;
                 }
             }
-            json << "    {\"kind\": \"tran\", \"samples\": " << (arrow ? 1 + res.accepted_steps : res.samples.size())
+            json << "    {\"kind\": \"tran\", \"samples\": " << (arrow || disabled ? 1 + res.accepted_steps : res.samples.size())
                  << ", \"accepted_steps\": " << res.accepted_steps
                  << ", \"rejected_steps\": " << res.rejected_steps;
+            if (disabled) json << ", \"recording_disabled\": true";
+            if (profile_transient) {
+                json << ", \"profile\": {\"attempts\":" << profile.attempts
+                     << ", \"sampled\":" << profile.sampled << ", \"iterations\":" << res.total_newton_iterations
+                     << ", \"step_ns\":" << profile.step_ns << ", \"newton_ns\":" << profile.newton_ns
+                     << ", \"device_ns\":" << profile.device_ns << ", \"linear_ns\":" << profile.linear_ns
+                     << ", \"error_ns\":" << profile.error_ns << ", \"record_ns\":" << profile.record_ns << "}";
+            }
             if (arrow) json << ", \"arrow_delivery\": \"" << (arrow->uses_buffers() ? "leased" : "append") << "\"";
             if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;

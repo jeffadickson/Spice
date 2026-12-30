@@ -539,7 +539,9 @@ TEST_CASE("Native spice_v2_cli executes check and run subcommands with JSON/CSV 
         deck << "Diode ramp\nV1 in 0 PWL(0 0 1u 1)\nR1 in out 1k\nD1 out 0 dm\n"
                 ".model dm D(Is=1e-14)\n.tran 100n 1u uic\n.options " << limits << "\n.end\n";
         deck.close();
-        return run_cli_command(cli + " run \"" + deck_path.string() + "\"" +
+        // Each ramp reuses the deck name. Avoid colliding automatic Arrow
+        // destinations when a provider is configured in the test environment.
+        return run_cli_command(cli + " run \"" + deck_path.string() + "\" --no-waveform" +
                                (live ? " --checkpoint \"" + (tmp_dir / "state.json").string() + "\"" : "") +
                                " >" + kNullDev + " 2>&1");
     };

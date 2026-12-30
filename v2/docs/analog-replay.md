@@ -3017,3 +3017,113 @@ LLVM coverage of cli/arrow_sink.hpp was 92.74% lines and 75.00% branches.
 No instrumentation of PowerShell or coverage claim for the full solver.
 StrictDoc 0.30.4 parsed all six documents. See WF-ARROW-12 for seed,
 worker mutation and library coverage. Only Windows x64 was exercised.
+
+## Transient solver isolation (ARCH-QUAL-065)
+
+For a single streamable transient, `--no-waveform` now discards the
+trajectory as it is produced. It used to accumulate a vector per sample.
+The CLI retains history when consumers such as measurements require it.
+Add `--profile-transient` for the JSON counters on a streamable transient.
+The first attempt and every 997th attempt thereafter contribute wall-clock
+nanoseconds. Timer overhead and scheduling affect these samples. Newton
+includes device evaluation, linear factor and solve (including refinement),
+and independent backward error. These timers cover Newton calls only.
+Step includes Newton and the sink callback. The callback excludes final
+drain and asynchronous worker activity. Use process elapsed time for
+end-to-end comparisons. No internal timers run without the flag.
+
+### Windows x64 release measurements
+
+Base 5755a98, MSVC 19.44 /O2 /Ob2, default sparse LU without KLU.
+No CPU-specific flags or verified SIMD claim. Two preliminary runs
+with recording disabled and stop shortened to 300 ms showed Newton at
+83–86% of sampled step time. Newton now reuses per-analysis trial and
+stamp storage, saving fallback candidates only on rejection. Sparse LU
+reuses traversal and numeric workspace, clearing it even after failures.
+Real backward error uses stack scratch through 32 rows and a single
+allocation above that. Each step still evaluates devices and checks the
+actual factorization, residual, update and backward error.
+
+Paired 300,002-step diagnostic reruns, baseline with identical profiling
+and discard but without the allocation changes, reversed order on forward.
+Process CPU seconds fell from 1.391 to 0.688 on breakdown and 1.547 to
+0.828 on forward. Elapsed seconds were 1.670 to 1.659 and 2.046 to 0.990.
+These short runs are separate from the unmodified ten-second decks below.
+
+| Original input | Disabled | Sync Apache | Async two slots | ngspice 47+ ASCII RAW |
+|---|---:|---:|---:|---:|
+| breakdown_model | 26.11 s | 24.52 s | 25.48 s | 158.87 s |
+| forward_model | 26.86 s | 25.17 s | 26.16 s | 190.71 s |
+
+One run per configuration. The first ngspice run overlapped some build
+activity. Process CPU seconds for ngspice were 101.34 and 116.19.
+Different output encodings and time grids limit comparisons to these
+workflows. [Recorded counters](solver-profile.csv) include sampled peak
+working set in bytes. Newton took 76–79% of sampled step time, with
+device evaluation and factor/solve each near one fifth of the step.
+Recorded callbacks took 2.7–4.0%. Both asynchronous runs had 306 batches,
+one occupied slot at peak and zero waits. There is no evidence of a
+throughput advantage from background writing on these decks.
+
+All six runs accepted 10,000,002 steps, zero retries, one Newton iteration
+per step. WaveDiff used all 10,000,008 original reference times without
+alignment, both node voltages and the source current. Zero mismatches
+per 30,000,024 values in each of four files at relative 1e-4, absolute
+1 µV and 1 nA. Maximum absolute differences were 41.87 nV and zero A
+on breakdown, 2.78e-16 V and 1.23e-28 A on forward. Both writers matched
+the previous plain file hashes exactly. Disabled runs have no waveform
+to compare. These constant-bias inputs offer limited dynamic coverage.
+The separate sinusoidal diode test exercised 4,780 Newton iterations in
+2,001 steps with matching recorded and discarded counts.
+
+### Replay
+
+Use ARCH-QUAL-064 tool paths and original decks, a fresh existing
+artifact directory and the ngspice console executable. For each deck
+time the ngspice process independently, with no reader during timing.
+
+```powershell
+foreach ($d in $decks,$out) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+$env:SPICE_ASCIIRAWFILE=1
+foreach ($tag in 'forward_model','breakdown_model') {
+    if (Test-Path -LiteralPath "$out/$tag.raw") { throw "Use a fresh directory" }
+    Measure-Command { & $ng -n -b -r "$out/$tag.raw" -o "$out/$tag.log" "$decks/$tag.cir" }
+    if ($LASTEXITCODE) { throw $tag }
+}
+& ./v2/scripts/Measure-DiodeWriters.ps1 -Engine $exe -Apache $adapter -WaveformIO $lib -WaveDiff $wd -Decks $decks -RawDirectory $out -Output "$out/full" -ProfileSolver
+```
+
+Local evidence under E:/Artifacts/Spice-Solver-5755a98, including
+full/hashes.csv and WaveDiff JSON. Timed CLI SHA-256
+974408E82A286213260691342A04AF9A5FE13F810D68611B8E08B1DA8DFB58A9,
+diagnostic baseline 8EE8333384B00591FC63A662828B650B41EF529C7502CD7AD1771E24E0D8E599.
+The full test build subsequently relinked the CLI. Fresh reference SHA-256
+breakdown 3E05326BA235CECB099F24BD9FEF0FC5946420B1D417879212A4FF468110DB9D
+and forward A86059264CED50C579317F5A589DC43008EF9FF6809F65C465A0346C1F3C283F.
+
+ngspice reported missing spinit and ran SPARSE 1.3 at 27 °C without a
+compatibility mode. Both reference logs confirmed four columns including time.
+
+### Verification scope
+
+MSVC Release build and `ctest --test-dir $build -j2 --output-on-failure --timeout 1200`
+passed 19/19 after making the repeated CLI ramp test explicitly request
+summary-only mode. It had collided with its own automatic recording on
+the second run. ArrowStreaming.ps1 with -ExpectedDelivery leased
+-ExpectPipeline and the synchronous legacy provider passed on both
+release and instrumented builds. StrictDoc 0.30.4 parsed six documents.
+Sparse replay exercised 128 trials (0x51A2), including singular factors.
+The fuzz suite uses 0x5EED2026 and its XOR with 0xA5A5A5A5 for 3,000
+deck and 1,500 SPEF/expression/API mutations. One targeted mutation
+replacing RHS assignment with resize in sparse LU failed 14 checks,
+including the new workspace boundary test. No broad mutation campaign.
+
+LLVM 23 clang-cl source coverage via -fprofile-instr-generate and
+-fcoverage-mapping, llvm-profdata merge and llvm-cov report, line/branch:
+ArrowStreaming and 3 ms diode diagnostics covered analyses.cpp 41.28/27.39%,
+newton.cpp 42.89/24.21%, newton.hpp 100/100% and main.cpp 22.41/24.92%.
+Separate unmutated M2a run (16 cases) covered dense_lu.cpp 74.83/61.11%
+and sparse_lu.cpp 85.00/76.07%. No PowerShell, whole-suite or Linux
+coverage measurement.

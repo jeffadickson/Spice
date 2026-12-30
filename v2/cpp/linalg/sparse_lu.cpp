@@ -208,10 +208,15 @@ public:
         std::size_t remaining = 32 * pattern_.nnz();
         Reach scratch;
 
-        std::vector<Scalar> work(n_, Scalar{0});
-        std::vector<std::uint32_t> visited_stamp(n_, 0);
-        std::vector<std::uint32_t> stack;
-        std::vector<std::uint32_t> dfs_pos(n_, 0);
+        // Reset even after a singular column aborts a prior factorization.
+        auto& work = numeric_;
+        auto& visited_stamp = visited_;
+        auto& stack = stack_;
+        auto& dfs_pos = positions_;
+        work.assign(n_, Scalar{0});
+        visited_stamp.assign(n_, 0);
+        stack.clear();
+        dfs_pos.assign(n_, 0);
         for (std::uint32_t col = 0; col < n_; ++col) {
             const auto input_col = order_.empty() ? col : order_[col];
             const auto stamp = col + 1;
@@ -439,9 +444,11 @@ private:
         return std::isfinite(v.real()) && std::isfinite(v.imag());
     }
 
-    void solve_with_factors(std::span<const Scalar> rhs, std::span<Scalar> out_x) const {
+    void solve_with_factors(std::span<const Scalar> rhs, std::span<Scalar> out_x) {
         /* Forward solve L * y = rhs in original-row space (L entries are indexed by original row). */
-        std::vector<Scalar> y(rhs.begin(), rhs.end());
+        // Factor work is dead until the next factorization.
+        auto& y = numeric_;
+        y.assign(rhs.begin(), rhs.end());
         for (std::uint32_t col = 0; col < n_; ++col) {
             const std::uint32_t piv_row = inv_row_perm_[col];
             const Scalar y_col = y[piv_row];
@@ -507,6 +514,8 @@ private:
     };
     std::vector<Reach> reach_;
     std::vector<std::pair<std::uint32_t, Scalar>> lower_scratch_;
+    std::vector<Scalar> numeric_;
+    std::vector<std::uint32_t> visited_, stack_, positions_;
     std::vector<Scalar> u_diag_;
     SolverStats stats_;
 };

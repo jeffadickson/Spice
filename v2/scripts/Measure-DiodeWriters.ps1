@@ -4,8 +4,8 @@
 param([Parameter(Mandatory)][string]$Engine,[Parameter(Mandatory)][string]$Apache,
       [Parameter(Mandatory)][string]$WaveformIO,[Parameter(Mandatory)][string]$WaveDiff,
       [Parameter(Mandatory)][string]$Decks,[Parameter(Mandatory)][string]$RawDirectory,
-      [Parameter(Mandatory)][string]$Output,[switch]$CompareBuffers,[switch]$ProfilePool)
-if($CompareBuffers -and $ProfilePool){throw "Choose one benchmark mode"}
+      [Parameter(Mandatory)][string]$Output,[switch]$CompareBuffers,[switch]$ProfilePool,[switch]$ProfileSolver)
+if(($CompareBuffers -and $ProfilePool) -or ($ProfileSolver -and ($CompareBuffers -or $ProfilePool))){throw "Choose one benchmark mode"}
 $ErrorActionPreference='Stop'
 foreach($dir in $Decks,$RawDirectory,(Split-Path $Output)){
     if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
@@ -21,6 +21,7 @@ Get-FileHash -LiteralPath $files|Export-Csv -LiteralPath "$Output/hashes.csv"
 $results=foreach($tag in $tags){
     $order=@('csv','apache','native','zstd')
     if($ProfilePool){$order=@('apache','pool2','pool4','pool8','pool16','zstd')}
+    if($ProfileSolver){$order=@("disabled","apache","pool2")}
     if($tag -eq 'forward_model'){[array]::Reverse($order)}
     # Counterbalance launch order within each deck and reject fallback.
     if($CompareBuffers){$order=@($order|Where-Object {$_ -in 'apache','native'})
@@ -40,12 +41,14 @@ $results=foreach($tag in $tags){
         $cfg.Environment['SPICE_WAVEFORMIO']=if($mode -eq 'apache'){$Apache}else{$WaveformIO}
         $cfg.Environment['SPICE_WAVEFORMIO_CODEC']=if($mode -eq 'zstd'){'zstd'}else{'plain'}
         $null=$cfg.Environment.Remove('SPICE_WAVEFORMIO_BUFFERS')
-        if($ProfilePool -and $mode -ne 'apache'){
+        if(($ProfilePool -or $ProfileSolver) -and $mode -notin "apache","disabled"){
             $depth=if($mode -eq 'zstd'){2}else{[int]$mode.Substring(4)}
             $cfg.Environment['SPICE_WAVEFORMIO_BUFFERS']=[string]$depth
         }
         $arguments=@('run',"$Decks/$tag.cir",'--dialect','ngspice','--max-transient-steps','11000000','--json',"$stem.json")
         $wave="$stem.arrow"
+        if($ProfileSolver){$arguments+="--profile-transient"}
+        if($mode -eq "disabled"){$arguments+="--no-waveform"}
         if($mode -eq 'csv'){$wave="$stem.csv";$arguments+='--csv',$wave}
         foreach($arg in $arguments){$cfg.ArgumentList.Add($arg)}
         $p=[Diagnostics.Process]::Start($cfg)
@@ -68,13 +71,26 @@ $results=foreach($tag in $tags){
             if($analysis.Count -ne 1 -or $analysis[0].samples -ne 10000003 -or
                 $analysis[0].accepted_steps -ne 10000002){throw "unexpected sample count $stem"}
             $delivery=$analysis[0].arrow_delivery
-            if($CompareBuffers -or $ProfilePool){
+            if($mode -eq "disabled"){
+                if(!$analysis[0].recording_disabled -or $delivery -or (Test-Path -LiteralPath $wave)){
+                    throw "recording unexpectedly enabled $stem"
+                }
+                $delivery="none"
+            }elseif($CompareBuffers -or $ProfilePool -or $ProfileSolver){
                 $expected=if($mode -eq 'apache'){'append'}else{'leased'}
                 if($delivery -ne $expected){throw "expected $expected delivery for $stem"}
             }
             $record=[pscustomobject]@{deck=$tag;mode=$mode;delivery=$delivery;seconds=($p.ExitTime-$p.StartTime).TotalSeconds
-                cpu=$p.TotalProcessorTime.TotalSeconds;peak=$peak;bytes=(Get-Item -LiteralPath $wave).Length
+                cpu=$p.TotalProcessorTime.TotalSeconds;peak=$peak;bytes=$(if($mode -eq "disabled"){0}else{(Get-Item -LiteralPath $wave).Length})
                 path=$wave}
+            if($ProfileSolver){
+                $profile=$analysis[0].profile
+                if($analysis[0].rejected_steps -ne 0 -or $profile.attempts -ne 10000002 -or
+                   $profile.sampled -ne 10031 -or !$profile.newton_ns){throw "incomplete profile $stem"}
+                foreach($field in "attempts","sampled","iterations","step_ns","newton_ns","device_ns","linear_ns","error_ns","record_ns"){
+                    $record|Add-Member -NotePropertyName $field -NotePropertyValue $profile.$field
+                }
+            }
             if($ProfilePool){
                 $stats=$summary.arrow_profile
                 if(!$stats -or !$stats.submit_ns){throw "missing profile $stem"}
@@ -91,6 +107,7 @@ $results=foreach($tag in $tags){
     }
 }
 foreach($row in $results){
+    if($row.mode -eq "disabled"){continue}
     $report="$($row.path).diff.json"
     & $WaveDiff --spice $row.path "$RawDirectory/$($row.deck).raw" --reference-grid --rel 1e-4 --volts 1e-6 --amps 1e-9 --threads 2 --json > $report
     if($LASTEXITCODE){throw "WaveDiff failed $report"}
