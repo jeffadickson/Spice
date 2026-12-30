@@ -989,6 +989,10 @@ Diagnostic run_transient(
         if (restart_grid && res.accepted_steps > 0) {
             const double k = t_prev - t_prev2;
             const double l = t_prev2 - t_prev3;
+            // Trapezoidal charge limits are squared seconds. The square
+            // root is monotone, so take it once after the terminal reduction.
+            // Keep the existing growth cap separate to avoid squaring h.
+            double charge_limit = std::numeric_limits<double>::infinity();
             auto limit_step = [&](double q, double p, double r, double oldest, const double* prior) {
                 const double i = (q - p) / h, j = (p - r) / k;
                 const double d2 = (i - j) / (h + k);
@@ -1001,7 +1005,7 @@ Diagnostic run_transient(
                 const double tolerance = std::max(1e-12 + 1e-3 * std::max(std::abs(current), std::abs(previous)),
                     1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
                 const double limit = 7.0 * tolerance / std::max(error, 1e-12);
-                proposal = std::min(proposal, use_be_step ? limit : std::sqrt(limit));
+                charge_limit = std::min(charge_limit, limit);
             };
             if (charge_control || soi_trap) {
                 for (const auto* cap : caps) {
@@ -1017,6 +1021,7 @@ Diagnostic run_transient(
                 for (std::size_t i = 0; i < trial.size(); ++i)
                     limit_step(trial[i], state.last[i], state.older[i], state.oldest[i], &state.current[i]);
             }
+            proposal = std::min(proposal, use_be_step ? charge_limit : std::sqrt(charge_limit));
             // ARCH-QUAL-042. Milne estimates the local voltage defect
             // from the variable-step predictor. Combine with the charge
             // limit before acceptance. The predictor restarts at corners.

@@ -68,6 +68,7 @@ public static class DynamicRaw {
 }
 '@
 }
+. "$PSScriptRoot/RingPhase.ps1"
 $failed=$false
 foreach($case in $Cases){
     # Reject stale output, different input decks and partial recordings.
@@ -108,6 +109,12 @@ foreach($case in $Cases){
             throw "Incomplete $stem"
         }
         "$case $tool $($data.mismatches)/$($data.values) out RMS=$($out[0].rms) max=$($out[0].max)"
+        if($case -in 'fd','pd','dd'){
+            & $WaveDiff --spice $candidate $raw --reference-grid @options --rel 1e-4 --volts 1e-6 --amps 1e-9 --threads 2 --plot 'v(out)' > "$stem.plot" 2> "$stem.plot.err"
+            if($LASTEXITCODE -notin 0,1){throw "WaveDiff plot failed $stem"}
+            $phase=Measure-RingPhase "$stem.plot" $data.points $out[0].misses
+            $phase|ConvertTo-Json|Set-Content -LiteralPath "$stem.phase.json"
+        }
         if($code){$failed=$true}
     }
 }

@@ -1051,6 +1051,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-067
 
 [REQUIREMENT]
+UID: ARCH-QUAL-069
+STATUS: Proposed
+TITLE: Reuse SOI bias evaluation and reduce terminal charge limits
+STATEMENT: >>>
+For ordinary transient operation of the pinned FD, DD and PD qualification kernels the bridge may reuse the nonlinear bias calculation to stamp both the transient and zero-charge matrices. Preserve current, charge, derivatives, rollback and diagnostic operation. Reject an incomplete dynamic capture. Trapezoidal timestep selection shall reduce all terminal limits in squared seconds before applying the monotone square root and the existing growth and voltage bounds. Preserve the backward Euler units and original acceptance thresholds.
+<<<
+COMMENT: >>>
+Trace to Build-SoiQualification.ps1, SoiQualification.c and analyses.cpp. Check with soi_charge_tests.cpp and original ring recordings. Compare-Dynamic.ps1 and RingPhase.ps1 shall report unshifted 1 V rises at or after 3 ns on WaveDiff reference grids with unmatched counts visible and no drift estimate from fewer than two pairs. Verify against tests/SoiRingPhase.ps1. Evidence in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-068
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

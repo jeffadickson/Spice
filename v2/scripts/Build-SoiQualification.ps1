@@ -52,6 +52,17 @@ if (ckt->CKTmode & MODETRAN)
                 $helper=[IO.File]::ReadAllText("$PSScriptRoot/SoiCharge.h")
                 [IO.File]::WriteAllText($file,$helper+"`n"+$sourceText)
             }
+            if($suffix -eq 'ld'){
+                # Only the checked local kernel copy is instrumented. Replay the
+                # kernel's own zero-charge stamp without redoing its bias solve.
+                $text=[IO.File]::ReadAllText($file)
+                $anchor='}  /* End of Mosfet Instance */'
+                if($text.IndexOf($anchor) -lt 0 -or $text.IndexOf($anchor) -ne $text.LastIndexOf($anchor) -or
+                   !$text.Contains('line850:')){throw "Unexpected stamp layout in $file"}
+                $file=Join-Path $Output ($id+'ld.generated.c')
+                $hook="if (spice_capture_dynamic()) goto line850;`n     "
+                [IO.File]::WriteAllText($file,"extern int spice_capture_dynamic(void);`n"+$text.Replace($anchor,$hook+$anchor))
+            }
             $obj="$id$suffix.obj"
             if($file.EndsWith('.generated.c') -or !(Test-Path -LiteralPath $obj) -or (Get-Item $file).LastWriteTimeUtc -gt (Get-Item $obj).LastWriteTimeUtc){
                 & cl.exe @flags /c "/Fo$obj" $file | Out-Host

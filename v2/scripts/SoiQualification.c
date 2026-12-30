@@ -76,6 +76,7 @@ typedef struct
     double stamp[DIM][DIM][2], rhs[DIM], v[DIM], state[STATES];
     double pool[2048];
     unsigned used, next;
+    int capture_dynamic;
 } Frame;
 static __declspec(thread) Frame *active;
 #define frame (*active)
@@ -243,6 +244,24 @@ SETUP_WRAPPER(setup_normal, false, false)
 SETUP_WRAPPER(setup_debug, true, false)
 SETUP_WRAPPER(setup_resistive, false, true)
 #define BAD SPICE_OSDI_EVAL_RET_FLAG_FATAL
+// Called once at the end of the dynamic stamp and once after re-stamping
+// with zero charge conductances. Only the first visit requests a replay.
+// Keep the kernel's charge states intact and reset just the matrix and RHS.
+int spice_capture_dynamic(void)
+{
+    if (!frame.capture_dynamic)
+        return 0;
+    frame.capture_dynamic = 0;
+    Instance *s = frame.owner;
+    for (unsigned r = 0; r < s->count; ++r)
+        for (unsigned c = 0; c < s->count; ++c)
+            s->c[r * s->count + c] = frame.stamp[r + 1][c + 1][0];
+    for (unsigned r = 0; r <= s->count; ++r)
+        memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+    memset(frame.rhs, 0, sizeof frame.rhs);
+    return 1;
+}
+
 static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInfo *info)
 {
     Instance *s = inst;
@@ -364,7 +383,15 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
             return BAD;
     }
 #endif
-    if (K(load)((GENmodel *)m, ckt))
+    const double rate = 1e12;
+    const bool fused = dynamic && s->debug == 0;
+    frame.capture_dynamic = fused;
+    if (fused)
+    {
+        ckt->CKTmode = MODETRAN | MODEINITFLOAT;
+        ckt->CKTag[0] = rate;
+    }
+    if (K(load)((GENmodel *)m, ckt) || frame.capture_dynamic)
         return BAD;
     for (unsigned r = 0; r < s->count; r++)
     {
@@ -388,20 +415,20 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     // The transient and AC paths do not stamp identical derivatives.
     // Recover C from (G + a*C) - G at a fixed probe rate in reciprocal
     // seconds. A picosecond scale keeps femtofarads visible alongside mS.
-    const double rate = 1e12;
-    if (dynamic)
+
+    if (dynamic && !fused)
     {
         ckt->CKTmode = MODETRAN | MODEINITFLOAT;
         ckt->CKTag[0] = rate;
         for (unsigned r = 0; r <= s->count; r++)
             memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
     }
-    else
+    else if (!dynamic)
     {
         ckt->CKTmode = MODEINITSMSIG | MODEAC;
         ckt->CKTomega = 1;
     }
-    if (K(load)((GENmodel *)m, ckt))
+    if (!fused && K(load)((GENmodel *)m, ckt))
         return BAD;
     memset(s->q, 0, sizeof s->q);
     s->q[0] = sign * frame.state[d->K(qd)];
@@ -417,7 +444,8 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
             for (unsigned c = 0; c < s->count; c++)
             {
                 unsigned idx = r * s->count + c;
-                s->c[idx] = (frame.stamp[r + 1][c + 1][0] - s->g[idx]) / rate;
+                double total = fused ? s->c[idx] : frame.stamp[r + 1][c + 1][0];
+                s->c[idx] = (total - s->g[idx]) / rate;
             }
         return 0;
     }

@@ -62,3 +62,26 @@ foreach($interval in 50,6){
     if(!$rejected){throw "Accepted partial $interval ns interval"}
 }
 "Ordinal phase, explicit 6 ns selection, three malformed traces and two incomplete runs checked"
+
+# Exercise the same WaveDiff plot reader used for Arrow and multi-plot PD.
+. "$PSScriptRoot/../scripts/RingPhase.ps1"
+$plot=Join-Path $Output 'edge.plot'
+if(Test-Path -LiteralPath $plot){throw 'Use a fresh phase plot'}
+$fixture=@('plot s V v(out) 4 0','0 0 0 0','4e-9 0 2 1','6e-9 2 2 0',
+    '8e-9 0 0 0','10e-9 0 2 1','14e-9 2 2 0','16e-9 0 2 1','18e-9 2 0 1')
+# Rising crossings at 2 ns (excluded) and 9 ns in the reference.
+$fixture|Set-Content -LiteralPath $plot
+$m=Measure-RingPhase $plot 8 4
+if($m.CandidateRises -ne 3 -or $m.ReferenceRises -ne 1 -or
+    [math]::Abs($m.FirstLagPs+4000) -gt 1e-7 -or $null -ne $m.DriftPsPerCycle){throw 'Lost cycle or invented drift'}
+$fixture[1]='3e-9 0 0 0'
+$fixture|Set-Content -LiteralPath $plot
+$m=Measure-RingPhase $plot 8 4
+if($m.Paired -ne 2 -or [math]::Abs($m.DriftPsPerCycle-1500) -gt 1e-7){throw 'Wrong drift'}
+foreach($bad in '3e-9 0 2 1','4e-9 NaN 2 1','4e-9 0 2 0'){
+    $fixture[2]=$bad
+    $fixture|Set-Content -LiteralPath $plot
+    $rejected=$false
+    try{Measure-RingPhase $plot 8 4|Out-Null}catch{$rejected=$true}
+    if(!$rejected){throw "Accepted bad point $bad"}
+}

@@ -3486,3 +3486,132 @@ FD   88B10991C92551243789A40D9DFE39277D8635DCB969CF2E362240D240486763
 DD   C0D5BD8FB81FA8154F9B3E05D9E02C62B6F4AF92DC74E745B01C71AB8FC59310
 PD   09BA88F94218728779B07FF1686AC20EB3C08B2207B4307B9791BE6DD75A2BA9
 ```
+
+### Single SOI bias evaluation and terminal limits (ARCH-QUAL-069)
+
+**Scope.** Windows x64 qualification modules only. Rebuild them with
+Build-SoiQualification.ps1 against the clean kernel pin in ARCH-QUAL-068.
+The simulator still owns Newton, integration, acceptance and rollback.
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 separates charge
+companions from accepted history in engine/transient/state_advanced_mos.rs.
+Its truncation.rs uses accepted time intervals and evaluates gate, body
+and drain charge limits separately. That code was inspected for the
+design. Our adapter has a different problem because the kernel provides
+a combined transient matrix.
+
+The old bridge called the semiconductor kernel once to get F and G and
+again to obtain Q and G + aC. For non-debug transients the generated
+local kernel now calls a capture hook at the end of the device stamp.
+It saves G + aC with a = 1e12 per second, clears only the matrix and RHS,
+and revisits the pinned kernel's zero-charge stamp with the same bias
+solution. The second visit exits the hook without looping. The adapter
+returns the second stamp's F and G, the retained Q and the difference
+quotient for C. Failure to visit the capture hook is fatal. Keep separate
+paths for AC, static and debug behavior. The build checks the kernel
+revision, inputs and insertion point. Do not apply to other revisions
+without rechecking the zero-charge path and the side effects of stamping.
+
+The trapezoidal estimator now minimizes squared terminal limits before
+one square root per trial. Backward Euler limits are already in seconds.
+All voltage and charge checks and source corner handling remain active.
+
+#### Time selection trials
+
+Separate 6 ns FD experiment as in ARCH-QUAL-068, using Measure-SoiRing.ps1
+against stock and 0.625 ps maximum-step traces. The last two rows were
+rejected changes to the optional retry controller. Counts and unshifted
+v(out) RMS in volts follow. The two-step control row uses retained
+ARCH-QUAL-068 evidence.
+
+| Growth after rejection | Accepted / retries | Stock | Refined |
+|---|---:|---:|---:|
+| Default | 2077 / 713 | 0.330086 | 0.113005 |
+| Existing two intervals at 1.5× | 2076 / 641 | 0.330997 | 0.111951 |
+| 1.25× then 1.5× | 2081 / 667 | 0.330805 | 0.111338 |
+| Three intervals at 1.5× | 2080 / 652 | 0.330950 | 0.111327 |
+
+Neither candidate reduced retries against the existing optional policy.
+Both increased stock error against default. The shipped reduction changes
+the cost of determining the limit. It does not target a different grid.
+
+#### Original ring benchmark
+
+Repeat ARCH-QUAL-067 with all three original 50 ns ring51 decks, including
+the PD DC sweep, and the marked modules above. Run Measure-Dynamic.ps1
+with -Cases fd,dd,pd -Tools ng,peer and separately per case with
+-Tools native -Extra '--autonomous-soi' -TimeoutSeconds 3600. Use the
+new Compare-Dynamic.ps1 script per case with the same reference directory.
+Windows MSVC 19.44 /O2. New ngspice and RSpice process runs use the
+same reference binaries as ARCH-QUAL-067. Wall / CPU seconds include
+startup and output. Jobs overlapped, so single-run timings are indicative.
+FD and DD use Arrow for Spice, while PD and both reference tools use
+ASCII RAW. PD records only transient v(out) for comparison, with no
+numerical DC comparison. Prior CPU times are from ARCH-QUAL-068.
+
+| Ring | Prior CPU | Provider-only CPU | Combined wall / CPU | ngspice wall / CPU | RSpice wall / CPU |
+|---|---:|---:|---:|---:|---:|
+| FD | 100.50 | 79.09 | 140.09 / 87.28 | 6.17 / 4.64 | 25.65 / 20.91 |
+| DD | 285.91 | 250.66 | 419.22 / 262.41 | 61.61 / 55.91 | 72.27 / 33.02 |
+| PD | 353.78 | 321.44 | 643.59 / 330.02 | 39.20 / 27.25 | 67.14 / 45.56 |
+
+To isolate device cost, the same combined CLI ran the 6 ns FD CSV
+diagnostic three times per provider in old/new, new/old, old/new order.
+Median CPU seconds fell from 11.75 to 8.75. All six CSV files were
+byte-identical. No separate wall-time benefit is established for the
+terminal reduction. Per-attempt timings sample every 997th trial.
+Device evaluation still used 140.49 of 148.11 ms of sampled FD Newton
+time and 369.95 of 406.00 ms for DD. PD uses the multi-analysis exporter
+which has no equivalent profile.
+
+Full recordings matched the SHA-256 of the prior and provider-only runs.
+No change in accepted steps or retries. In FD, DD and PD order the
+accepted / rejected counts were 20911 / 8505, 44118 / 17764 and
+49446 / 19825. All six waveform comparisons still fail.
+
+#### Phase and waveform verification
+
+WaveDiff --spice with --reference-grid, --plot 'v(out)' and the same
+tolerances and signal maps as ARCH-QUAL-067. RingPhase.ps1 counts
+positive-going 1 V crossings at or after 3 ns, interpolated on the
+WaveDiff reference grid. Pair in order, no alignment or cycle wrapping.
+Drift is the change in lag divided by the number of paired periods.
+Negative is early. Sparse sampling can affect threshold timing. Different
+edge counts preclude a whole-waveform pass.
+
+| Ring / reference | Spice / reference rises | First / last paired lag ps | Drift ps/cycle | Output RMS V | Mismatches / values |
+|---|---:|---:|---:|---:|---:|
+| FD / ng | 22 / 21 | -8.27 / -1609.76 | -80.07 | 1.303 | 157800 / 228180 |
+| FD / RSpice | 22 / 22 | -9.16 / -858.08 | -40.42 | 1.241 | 71466 / 106908 |
+| DD / ng | 20 / 19 | -21.54 / -1682.30 | -92.26 | 1.313 | 492753 / 565800 |
+| DD / RSpice | 20 / 20 | -19.74 / -1120.73 | -57.95 | 1.344 | 57088 / 84588 |
+| PD / ng | 31 / 30 | -12.84 / -973.77 | -33.14 | 1.468 | 5547 / 6229 |
+| PD / RSpice | 31 / 30 | -11.33 / -977.66 | -33.32 | 1.476 | 9972 / 11134 |
+
+#### Reproduction and limits
+
+Local evidence in E:/Artifacts/Spice-Ring-9e93faf. The provider-only
+runs used the 9e93faf CLI. The combined runs used the same release
+objects relinked with the updated analysis library while the first
+executable was running. CTest used the normal CMake link. SHA-256:
+
+```text
+Combined CLI 63C37E229C11673F72E07B94622A2AF484E63C36BC6B9E58992D9AE6B0E170D6
+CMake CLI    8B8F28634BA88431E30F4E9CBB310A0D072A6EB28C7EE136A3A873B841FBC6D9
+FD  F9A76F8A6C44FCDD3C4C4CA653A32E073A175DB3E733EDBE015BACB0F456FDF1
+DD  31975C5BFCF01FBA7F389FCEFDC217362E577D7EAAF5D7F78DD8C7BDEFD28AC3
+PD  68BAF5FC5C0E1510B8D6FF77416928F6D30B2FD3DD5FC33070D16A011455BF97
+```
+
+CMake release build with two jobs and ctest -j2 --output-on-failure
+--timeout 1200 passed 19/19, including the existing seeded fuzz cases
+(0x5EED2026 and XOR 0xA5A5A5A5). Ran spice_v2_soi_charge_tests against older and rebuilt providers,
+including rejected perturbations (0xDDA067). Ran tests/SoiRingPhase.ps1
+with a fresh output directory including unequal edge counts, missing
+drift, malformed traces and mismatched flags. StrictDoc 0.30.4 SDReader
+parsed all six files. Selected clang-cl instrumentation and llvm-cov on
+the charge tests measured line / branch coverage of 86.56% / 71.67%
+for the FD bridge build and 56.22% / 44.41% for analyses.cpp. No full
+application, PowerShell, DD/PD bridge or upstream kernel coverage.
+Two targeted scratch mutations were caught. Zeroing the captured matrix
+failed four FD derivative cases. Using squared seconds directly failed
+charge check 55.
