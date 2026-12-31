@@ -4222,3 +4222,108 @@ against ngspice on width-fd.cir. LLVM targeted parallel test coverage
 was 86.97% line / 71.25% branch in SoiQualification.c and 67.88% /
 40.21% in the generated FD load. No DD/PD or PowerShell coverage
 measured. StrictDoc 0.30.4 parsed all six requirement documents.
+
+## ARCH-QUAL-077 — accepted-history SOI Newton starts
+
+ngspice e8285746c73a8229cf922487c8ccfcf6bea61bce provides NIpred
+in src/maths/ni/nipred.c and a conditional predictor call in
+src/spicelib/analysis/dctran.c. NIiter checks device convergence and
+updates, and the B3SOI load kernels have device-local bypass checks.
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 seeds the full
+solution, including branch currents, when predict_solution returns
+a value in crates/rspice-core/src/engine/transient.rs. These are
+source observations, not a claim that either binary enabled every path.
+
+Enable --soi-warm-start explicitly. It implies --autonomous-soi and
+its exact-bypass and final-stamp reuse requirements. It only supports
+an otherwise streamable stateless B3SOI trap transient, optionally with
+a preceding source sweep. The ordinary solver remains the default.
+Do not combine with tangent device prediction. The C++ caller sets
+soi_warm_start, autonomous_soi, bypass_soi_devices and reuse_soi_stamps.
+
+Use the existing quadratic LTE prediction as an initial guess after two
+accepted intervals since restart. Seed all unknowns, preserving the
+previous voltage on nodes changing by at most lte_abstol to allow exact
+device hits. Do not overwrite x_pred. A breakpoint landing, BE restart,
+growth above 2x, nonfinite prediction or node change above 0.25 V
+disables this optimization. On solver failure roll back and retry from
+the previous accepted state before the normal timestep cut. Neither
+trial is accepted without the original residual, update, linear error
+and integration checks. The accepted grid can change.
+
+With --profile-transient, profile.osdi_calls counts actual descriptor
+eval callbacks during Newton including line searches and rejected
+trials, excluding startup and post-solve publication. The helper
+partition uses a private counter reduced at join. Iteration totals
+now include failed transient attempts. warm_starts and warm_fallbacks
+are attempts, not accepted steps.
+
+### Reproduction and results
+
+MSVC Release /O2, 2ee9d6d plus this change, original 50 ns rings,
+ARCH-QUAL-076 modules and WaveformIO. Use the environment above
+and a fresh existing output parent. Local evidence Spice-Newton-2ee9d6d.
+Run comparisons independently since all stock comparisons fail.
+
+~~~powershell
+foreach ($path in $run,$cor,$build,$env:SPICE_V2_SOI_OSDI_DIR) {
+    if (!(Test-Path -LiteralPath $path -PathType Container)) { throw $path }
+}
+cmake --build $build -j3
+ctest --test-dir $build -j2 --timeout 1800 --output-on-failure
+& "$build/spice_v2_soi_charge_tests.exe" $env:SPICE_V2_SOI_OSDI_DIR $cor --parallel
+$p = @{Corpus=$cor; Engine=$exe; Ngspice=$ng; Rspice=$rsp; Cases=@('fd','dd','pd'); TimeoutSeconds=3600}
+& ./v2/scripts/Measure-Dynamic.ps1 @p -Output "$run/reference" -Tools ng,peer
+& ./v2/scripts/Measure-Dynamic.ps1 @p -Output "$run/base" -Tools native -Extra '--autonomous-soi'
+& ./v2/scripts/Measure-Dynamic.ps1 @p -Output "$run/warm" -Tools native -Extra '--soi-warm-start'
+foreach ($tag in 'base','warm') {
+    foreach ($case in 'fd','dd','pd') {
+        & ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$run/$tag" -Reference "$run/reference" -Output "$run/$tag-$case-check" -Cases $case
+    }
+}
+~~~
+
+Same CLI SHA256 3DB8165F2EAD7C23922A2A27FA2632178F1D153990D534C69228988BC0CEFA61
+for both policies. Original deck hashes checked by Compare-Dynamic.
+Timed processes overlapped each other and verification on a busy host.
+One pair per case. Different tool grids and recording formats. Treat
+wall / process CPU seconds as observations, not isolated speed ratios.
+
+| Ring | Baseline | Warm | ngspice | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 250.51 / 67.31 | 179.72 / 56.42 | 17.93 / 4.44 | 85.57 / 20.70 |
+| DD | 600.49 / 222.70 | 580.74 / 194.22 | 136.34 / 56.58 | 144.40 / 31.70 |
+| PD | 820.63 / 276.52 | 720.18 / 230.50 | 65.84 / 25.00 | 142.18 / 43.83 |
+
+Baseline to warm results, including the initial sample in rows.
+
+| Ring | Newton iterations | Device calls | Rows | Rejections |
+|---|---:|---:|---:|---:|
+| FD | 126668 → 103331 | 14054002 → 12282469 | 20912 → 20889 | 8505 → 8144 |
+| DD | 261279 → 213585 | 29133086 → 25647818 | 44119 → 44179 | 17764 → 17909 |
+| PD | 316420 → 245891 | 35301603 → 29673322 | 49447 → 49400 | 19825 → 19780 |
+
+WaveDiff, unshifted v(out) drift in ps/cycle on each reference grid,
+1e-4 relative, 1e-6 V and 1e-9 A. Negative drift means the candidate
+runs faster. No new agreement. No refined-reference or DC value
+comparison. Crossing counts refer to the paired rising edges.
+
+| Ring | ngspice | RSpice | Paired ng / RSpice |
+|---|---:|---:|---:|
+| FD | -80.075 → -80.119 | -40.425 → -40.467 | 21 / 22 |
+| DD | -92.264 → -92.276 | -57.947 → -57.958 | 19 / 20 |
+| PD | -33.13563 → -33.13579 | -33.32182 → -33.32199 | 30 / 30 |
+
+Parallel charge tests (seeds 0xDDA067 and 0xB3A073) verified serial
+versus split replay with both Newton starting policies, including exact calls,
+bypass hits, iteration counts, rejections and all recorded values.
+Disabling warm starts in an instrumented copy failed check 81. CLI
+rejected non-SOI, tangent prediction, adaptive, BE and DC-only cases
+without publishing JSON or Arrow. Targeted LLVM line / branch coverage
+was 56.87% / 47.72% in analyses.cpp, 53.16% / 35.26% in newton.cpp
+and 57.13% / 45.39% in osdi_loader.cpp. No CLI or provider coverage
+measurement. StrictDoc 0.30.4 parsed the six requirements documents.
+Release CTest passed 19/19 including fuzz stress. The original rings
+used 25,919 / 61,016 / 68,657 warm starts and no failed-seed fallback.
+That recovery branch remains unverified. The six phase discrepancies
+all grew slightly, by less than 0.044 ps/cycle. This is opt-in only.

@@ -121,6 +121,7 @@ struct NewtonProblem {
     NewtonScratch* workspace{nullptr};
     bool autonomous_soi{false}; // Explicit time- and iteration-independent provider contract.
     std::span<const double> history;     /* Optional length=dim additive constant vector */
+    std::size_t* osdi_calls{nullptr}; // Actual Newton descriptor evaluations, including probes.
 };
 
 [[nodiscard]] core::Diagnostic solve_newton(

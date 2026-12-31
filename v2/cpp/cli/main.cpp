@@ -144,7 +144,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--soi-warm-start] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -328,6 +328,7 @@ int main(int argc, char** argv) {
     bool btf_order = false;
     bool predict_soi_devices = false;
     bool bypass_soi_devices = false;
+    bool soi_warm_start = false;
     bool reuse_soi_stamps = false, autonomous_soi = false, parallel_soi = false;
     std::string method_override;
     spice::parser::Dialect dialect = spice::parser::Dialect::Auto;
@@ -381,6 +382,8 @@ int main(int argc, char** argv) {
             bypass_soi_devices = true;
         } else if (arg == "--parallel-soi") {
             parallel_soi = true;
+        } else if (arg == "--soi-warm-start") {
+            soi_warm_start = autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--autonomous-soi") {
             autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--reuse-soi-stamps") {
@@ -524,6 +527,10 @@ int main(int argc, char** argv) {
         deck.steps.empty() && deck.alter_decks.empty() && deck.active_data_table.empty() &&
         deck.measurements.empty() && !checks && checkpoint_out_path.empty() &&
         resume_in_path.empty() && subdivisions == 1;
+    if (soi_warm_start && !streamable) {
+        std::cerr << "error: --soi-warm-start requires one streamable transient\n";
+        return kExitUsage;
+    }
     if (profile_transient && !streamable) {
         std::cerr << "error: --profile-transient requires one streamable transient\n";
         return kExitUsage;
@@ -923,6 +930,7 @@ int main(int argc, char** argv) {
                 opts.soi_pi = soi_pi;
                 opts.limit_soi_growth = limit_soi_growth;
                 opts.autonomous_soi = autonomous_soi;
+                opts.soi_warm_start = soi_warm_start;
                 opts.reuse_soi_stamps = reuse_soi_stamps;
                 opts.bypass_soi_devices = bypass_soi_devices;
                 opts.predict_soi_devices = predict_soi_devices;
@@ -943,6 +951,7 @@ int main(int argc, char** argv) {
             if (profile_transient) {
                 json << ", \"profile\": {\"attempts\":" << profile.attempts
                      << ", \"sampled\":" << profile.sampled << ", \"iterations\":" << res.total_newton_iterations
+                     << ", \"osdi_calls\":" << res.osdi_calls
                      << ", \"factorizations\":" << res.solver_stats.numeric_factorizations
                      << ", \"factor_reuses\":" << res.solver_stats.factor_reuses
                      << ", \"final_stamps\":" << res.stamp_reuses
@@ -950,6 +959,8 @@ int main(int argc, char** argv) {
                      << ", \"device_ns\":" << profile.device_ns << ", \"linear_ns\":" << profile.linear_ns
                      << ", \"error_ns\":" << profile.error_ns << ", \"record_ns\":" << profile.record_ns << "}";
             }
+            if (soi_warm_start) json << ", \"warm_starts\": " << res.warm_starts
+                                     << ", \"warm_fallbacks\": " << res.warm_fallbacks;
             if (arrow) json << ", \"arrow_delivery\": \"" << (arrow->uses_buffers() ? "leased" : "append") << "\"";
             if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;

@@ -126,6 +126,7 @@ struct TransientOptions {
     bool soi_pi{false}; // Dampen SOI timestep proposals using accepted error history.
     // Explicit guarantee that the provider also ignores absolute time.
     bool autonomous_soi{false};
+    bool soi_warm_start{false}; // Use accepted-history prediction only as the Newton seed.
     // Reference-grid comparison only. Retain charge LTE, omit the additional nodal voltage estimator.
     bool soi_charge_lte{false};
 };
@@ -143,6 +144,9 @@ struct TransientResult {
     std::size_t total_newton_iterations{0};
     std::size_t accepted_steps{0};
     std::size_t rejected_steps{0};
+    std::size_t osdi_calls{0}; // Newton callbacks, excluding operating point and history publication.
+    std::size_t warm_starts{0};
+    std::size_t warm_fallbacks{0};
     std::size_t predicted_devices{0};
     std::size_t device_bypasses{0}; // Individual device calls avoided across Newton iterations.
     std::size_t stamp_reuses{0}; // Includes trials subsequently rejected by LTE.

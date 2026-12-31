@@ -523,6 +523,8 @@ Diagnostic run_transient(
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name.starts_with("b3soi");
         });
+    if (opts.soi_warm_start && !opts.autonomous_soi)
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI warm start requires autonomous SOI");
     if (opts.autonomous_soi && (!opts.reuse_soi_stamps || !opts.bypass_soi_devices || opts.predict_soi_devices))
         return Diagnostic::error(StatusCode::InvalidArgument, "autonomous SOI needs exact stamp reuse without prediction");
     if ((opts.reuse_soi_stamps || opts.bypass_soi_devices || opts.predict_soi_devices) &&
@@ -888,8 +890,27 @@ Diagnostic run_transient(
         Diagnostic solve_diag = Diagnostic::success();
 
         if (plan.has_nonlinear) {
-            /* Use safe previous accepted state as Newton warm-start to prevent exponential overshoot. */
-            x_curr = x_prev;
+            // ARCH-QUAL-077. Use accepted history only. Never extrapolate
+            // through a corner, a BE restart or an excessive voltage jump.
+            bool warm = opts.soi_warm_start && steps_since_restart >= 2 && !use_be_step &&
+                        !hit_breakpoint && h <= 2.0 * (t_prev - t_prev2);
+            if (warm) {
+                for (std::uint32_t i = 0; i < dim; ++i) {
+                    if (!std::isfinite(x_pred[i]) || (i < plan.node_unknown_count &&
+                        std::abs(x_pred[i] - x_prev[i]) > 0.25)) {
+                        warm = false;
+                        break;
+                    }
+                }
+            }
+            if (warm) ++res.warm_starts;
+            x_curr = warm ? x_pred : x_prev;
+            // Do not disturb electrically quiet inputs for the first load.
+            // This affects only the seed, never the LTE predictor or solution.
+            if (warm) {
+                for (std::uint32_t i = 0; i < plan.node_unknown_count; ++i)
+                    if (std::abs(x_curr[i] - x_prev[i]) <= opts.lte_abstol) x_curr[i] = x_prev[i];
+            }
             solver::NewtonProblem prob{};
             prob.time_s = t_curr;
             prob.temperature_k = opts.common.temperature_k;
@@ -902,17 +923,26 @@ Diagnostic run_transient(
 
             solver::NewtonReport nrep{};
             prob.autonomous_soi = opts.autonomous_soi;
+            if (opts.profile) prob.osdi_calls = &res.osdi_calls;
             prob.workspace = &workspace;
             prob.profile = sample;
             {
                 solver::SampleTimer timer(sample, &solver::TransientProfile::newton_ns);
                 solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.step_newton(), x_curr, nrep);
+                res.total_newton_iterations += nrep.iterations;
+                if (warm && !solve_diag.ok()) {
+                    // Retry from the last accepted state before cutting h.
+                    plan.rollback_all_trials();
+                    ++res.warm_fallbacks;
+                    x_curr = x_prev;
+                    solve_diag = solver::solve_newton(plan, *solver, prob, opts.common.step_newton(), x_curr, nrep);
+                    res.total_newton_iterations += nrep.iterations;
+                }
             }
             if (!solve_diag.ok()) {
                 plan.rollback_all_trials();
                 step_solve_ok = false;
             } else {
-                res.total_newton_iterations += nrep.iterations;
                 res.worst_backward_error = std::max(res.worst_backward_error, nrep.worst_backward_error);
             }
         } else {

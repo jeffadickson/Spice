@@ -1163,6 +1163,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-075
 
 [REQUIREMENT]
+UID: ARCH-QUAL-077
+STATUS: Proposed
+TITLE: Bounded SOI Newton seeds from accepted transient history
+STATEMENT: >>>
+Optional SOI warm starting shall require autonomous stateless SOI trapezoidal operation with exact device bypass. Use only accepted history to initialize Newton. Retain the last accepted state during restarts, on breakpoint landings, for growth above two, for nonfinite predictions or for predicted node excursions above 0.25 V. Preserve quiet node inputs within the absolute LTE voltage tolerance in the initial guess only. Retry failed predicted solves from the accepted state after rollback. Do not change convergence checks, history publication, step rejection or interpolation. Count actual Newton OSDI callbacks separately from bypass hits, including probes and unsuccessful attempts.
+<<<
+COMMENT: >>>
+Trace to analysis/analyses.cpp, solver/newton.cpp, dae/device.hpp, osdi/osdi_loader.cpp and CLI flag --soi-warm-start. Check serial and parallel replay, callback accounting and invalid combinations in soi_charge_tests.cpp. Record original ring costs and unshifted WaveDiff results against both simulators in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-076
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

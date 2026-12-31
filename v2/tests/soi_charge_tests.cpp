@@ -250,24 +250,24 @@ int main(int argc, char **argv)
             // A remote branch may move while all local voltages stay fixed.
             // Check the actual device counter as well as the complete stamps.
             auto local = op.values;
-            std::size_t hits = 0;
+            std::size_t hits = 0, calls = 0;
             std::size_t predictions = 0;
             bool allow_prediction = false;
             auto probe = [&](std::size_t iteration, double t = 1e-10, bool autonomous = false) {
                 spice::dae::StampTarget target{f, q, g, c};
                 return plan.evaluate_all({t, 300.15, spice::dae::AnalysisMode::Transient, local,
-                                          iteration, false, true, &hits, allow_prediction ? &predictions : nullptr, autonomous}, target).ok();
+                                          iteration, false, true, &hits, allow_prediction ? &predictions : nullptr, autonomous, &calls}, target).ok();
             };
             if (!probe(0) || hits != 0) return 33;
             const auto expected_f = f, expected_g = g, expected_q = q, expected_c = c;
             if (!probe(1) || hits != 1 || f != expected_f || g != expected_g || q != expected_q || c != expected_c)
                 return 34;
             local.back() += 1e-9; // Voltage source current is outside the model input vector.
-            if (!probe(2) || hits != 2) return 35;
+            if (!probe(2) || hits != 2 || calls != 1) return 35;
             local[0] = std::nextafter(local[0], 10.0);
             if (!probe(3) || hits != 2 || !probe(4, 2e-10) || hits != 2) return 36;
             plan.rollback_all_trials();
-            if (!probe(5, 2e-10) || hits != 2) return 37;
+            if (!probe(5, 2e-10) || hits != 2 || calls != 4) return 37;
             plan.commit_all_trials();
             if (!probe(6, 2e-10) || hits != 2 || !eval(op.values)) return 38;
             allow_prediction = true;
@@ -373,7 +373,9 @@ int main(int argc, char **argv)
         // ARCH-QUAL-072. Three unequal devices share matrix entries.
         // Alternate accepted and rejected bias histories, then compare every
         // recorded knot and retry count against a serial solve.
-        if (parallel) {
+        // Check both the original seed and the accepted-history seed.
+        for (const bool warm : {false, true}) {
+            if (!parallel) break;
             if (plan.enable_parallel_soi()) return 78; // only one device
             std::string shared = step;
             shared.insert(shared.find(".option"),
@@ -384,6 +386,12 @@ int main(int argc, char **argv)
             if (!spice::parser::parse_spice_deck(shared, group, opts).ok() ||
                 !spice::devices::compile_circuit(group.circuit, mixed).ok()) return 79;
             auto options = tr;
+            spice::solver::TransientProfile stats_profile{};
+            options.profile = &stats_profile;
+            options.soi_warm_start = true;
+            spice::analysis::TransientResult invalid{};
+            if (spice::analysis::run_transient(mixed, options, invalid).ok()) return 93;
+            options.soi_warm_start = warm;
             options.autonomous_soi = options.reuse_soi_stamps = options.bypass_soi_devices = true;
             spice::analysis::TransientResult serial{}, paired{};
             if (!spice::analysis::run_transient(mixed, options, serial).ok() ||
@@ -394,6 +402,9 @@ int main(int argc, char **argv)
                 if (!spice::analysis::run_transient(mixed, options, paired).ok() ||
                     mixed.parallel_passes() <= before || serial.samples.size() != paired.samples.size() ||
                     serial.rejected_steps != paired.rejected_steps ||
+                    !serial.osdi_calls || serial.osdi_calls != paired.osdi_calls ||
+                    (serial.warm_starts != 0) != warm || serial.warm_starts != paired.warm_starts ||
+                    serial.total_newton_iterations != paired.total_newton_iterations ||
                     serial.device_bypasses != paired.device_bypasses) return 81;
                 for (std::size_t i = 0; i < serial.samples.size(); ++i) {
                     if (serial.samples[i].time_s != paired.samples[i].time_s ||

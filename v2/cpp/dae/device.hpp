@@ -62,6 +62,7 @@ struct EvalContext {
     std::size_t* device_bypasses{nullptr};
     std::size_t* predicted_devices{nullptr};
     bool autonomous_soi{false}; // Explicit time- and iteration-independent provider contract.
+    std::size_t* osdi_calls{nullptr}; // Actual Newton descriptor evaluations, including probes.
 };
 
 /*

@@ -562,6 +562,7 @@ public:
         }
         sim_info.flags = eval_flags;
 
+        if (ctx.osdi_calls) ++*ctx.osdi_calls;
         const std::uint32_t ret_flags =
             desc_->eval(nullptr, instance_data_.data(), model_data_.data(), &sim_info);
         if ((ret_flags & SPICE_OSDI_EVAL_RET_FLAG_FATAL) != 0u) {
@@ -873,7 +874,7 @@ private:
 class OrderedBatch final : public ParallelBatch {
     struct Entry { Device* device; OsdiDevice* soi; };
     std::vector<Entry> entries_;
-    std::size_t split_{}, passes_{}, failed_{}, hits_{};
+    std::size_t split_{}, passes_{}, failed_{}, hits_{}, calls_{};
     EvalContext context_{};
     Diagnostic error_{};
     std::exception_ptr exception_;
@@ -957,7 +958,9 @@ public:
             return status;
         }
         context_ = ctx;
-        hits_ = 0;
+        // Each partition owns its counters until the helper joins.
+        calls_ = hits_ = 0;
+        if (ctx.osdi_calls) context_.osdi_calls = &calls_;
         if (ctx.device_bypasses) context_.device_bypasses = &hits_;
         failed_ = entries_.size();
         exception_ = nullptr;
@@ -979,6 +982,7 @@ public:
             profile_.split_ns += static_cast<std::uint64_t>(std::chrono::duration_cast<Ns>(end - start).count());
             ++profile_.samples;
         }
+        if (ctx.osdi_calls) *ctx.osdi_calls += calls_;
         if (exception_) std::rethrow_exception(exception_);
         if (!result.ok()) return result;
         ++passes_;
