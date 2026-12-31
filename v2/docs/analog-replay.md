@@ -3896,3 +3896,90 @@ matrix publication failed check 81. Clang-cl coverage of osdi_loader.cpp
 with this test was 56.23% lines and 43.55% branches. Other files and
 thread interleavings were not measured. No race sanitizer or general
 plugin safety claim. StrictDoc 0.30.4 parsed all six V2 documents.
+
+## ARCH-QUAL-073 — active SOI matrices and initial work scheduling
+
+Rebuild the ARCH-QUAL-072 modules and CLI together for measurement.
+The ABI is unchanged. The qualification bridge still reserves space for
+the maximum diagnostic dimension but indexes the active square at
+stride n+1, including ground. SMPmakeElt checks both indices against
+that stride. Clear the entire square before each new matrix, including
+the second half of a fused transient load. Duplicated or grounded pins
+still map to the original local rows. Real and imaginary values stay
+adjacent. Active storage is 400, 576 or 784 bytes for n=4, 5 or 6.
+
+SoiStamp.h batches independent G+rate*C minus G values in row order and
+divides by the original 1e12 /s. Use existing SSE2 on x64 and a scalar
+tail, preserving signed zero and avoiding an approximate reciprocal.
+Clang 23.1.6 produced scalar division in the first plain-loop trial.
+The final FD, DD and PD modules each contain DIVPD in dumpbin /disasm.
+No claim of vectorizing the nonlinear transistor equations.
+
+With --parallel-soi --autonomous-soi the caller handles iteration zero
+after serial warmup. Every instance still checks all its own inputs.
+The other split passes, matrix publication and rollback retain the
+ARCH-QUAL-072 protocol. JSON counters report soi_initial_passes and
+soi_initial_hits for caller-only passes. Every 256th split starting at
+the first samples soi_split_ns (dispatch through join) and soi_join_ns
+(time inside the caller wait). Both are sums over soi_split_samples,
+excluding subsequent ordered publication. A wait includes outstanding
+helper work and descheduling. It is not pure synchronization overhead.
+
+Repeat ARCH-QUAL-072 using the same FD, DD and PD deck hashes and flags.
+Local root Spice-Batch-dc0e19b, release CLI SHA256
+e8ff99709dbc074239eadb623f610f1d7943f9301ba0820c1272777878eaf489,
+Clang module prefixes a68313892573, bd7f7c7ddaa8 and 712bb478e2d6.
+The earlier dc0e19b CLI SHA256 prefix 12cfa1b01b3a and its modules
+remain separate. Full runs used serial then parallel for FD and PD,
+the reverse order for DD. Times are elapsed / CPU seconds.
+
+| Ring | Serial | Parallel | Local passes / hits | Split passes | Join / sampled split ms |
+|---|---:|---:|---:|---:|---:|
+| FD | 30.51 / 28.42 | 19.28 / 28.59 | 29415 / 2195550 | 126668 | 6.87 / 52.02 |
+| DD | 80.27 / 79.61 | 60.36 / 88.31 | 61881 / 4632285 | 262255 | 13.42 / 148.77 |
+| PD | 166.80 / 131.58 | 252.23 / 199.28 | 69270 / 5191725 | 316420 | 92.76 / 369.27 |
+
+All six SHA256 recordings match the corresponding ARCH-QUAL-072
+baseline. Step and bypass counts also match. PD executed both DC
+and transient but only its transient RAW was compared. Single timings
+under variable machine load cannot isolate changes to the kernel.
+Keep serial as the default. The initial packed-layout experiment
+failed test 55 because the dynamic capture still cleared old row
+addresses. All four matrix clearing sites now use clear_stamp().
+
+Additional full runs used the prior binary with its matching providers
+and --parallel-soi, then Measure-Dynamic.ps1 -Tools ng,peer. Run
+Compare-Dynamic.ps1 per case with the new parallel directory and the
+fresh reference directory. Times below are elapsed / CPU seconds.
+
+| Ring | Previous parallel | ngspice 47+ | RSpice | WaveDiff drift vs ng / peer (ps/cycle) |
+|---|---:|---:|---:|---:|
+| FD | 54.98 / 49.73 | 12.10 / 4.69 | 33.95 / 21.80 | -80.07 / -40.42 |
+| DD | 213.52 / 184.22 | 105.14 / 61.56 | 111.19 / 30.92 | -92.26 / -57.95 |
+| PD | 1004.74 / 234.48 | 109.89 / 26.86 | 122.26 / 42.89 | -33.14 / -33.32 |
+
+The previous PD run spent several minutes exporting the 171 MB RAW,
+and verification overlapped parts of this later measurement series.
+All three previous recordings were byte-identical too. WaveDiff used
+the same signals, reference grid and thresholds as ARCH-QUAL-071.
+All six stock comparisons still fail, with unchanged phase, counts and
+RMS. Refined references were not rerun.
+
+A separate 6 ns FD comparison rotated the previous engine/providers,
+previous engine with packed providers, and new engine/providers across
+three rounds. Median elapsed / CPU seconds were 18.20 / 6.00,
+25.83 / 6.41 and 21.12 / 6.38. The CSV files matched exactly.
+The trial did not establish a repeatable SIMD speedup. Avoid using
+these measurements as a basis for automatic dispatch.
+
+Release CTest -j2 passed 19/19, including fuzz stress. Provider
+--parallel passed with randomized replay seed 0xDDA067 and batch
+seed 0xB3A073. Dimension 0 through 48 checks compare each result
+bitwise to scalar arithmetic with guard elements and unaligned starts.
+Removing the odd tail failed check 86 and removing local dispatch
+failed 87. Clang-cl line / branch coverage in the targeted tests was
+57.01% / 43.94% for osdi_loader.cpp and 100% / 100% for SoiStamp.h.
+Separately instrumenting the FD module gave 85.95% / 69.83% for
+SoiQualification.c and 92.31% / 75% for the in-module header. No CLI,
+upstream kernel, non-SSE2 platform or thread schedule coverage.
+StrictDoc 0.30.4 parsed all six documents.

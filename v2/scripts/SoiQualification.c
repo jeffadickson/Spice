@@ -7,6 +7,7 @@
 #include "ngspice/sperror.h"
 #undef access
 #include "osdi_abi.h"
+#include "SoiStamp.h"
 #include <setjmp.h>
 
 #ifdef FD_KERNEL
@@ -73,7 +74,10 @@ typedef struct
     CKTnode nodes[DIM];
     K(instance) initial;
     void *owner;
-    double stamp[DIM][DIM][2], rhs[DIM], v[DIM], state[STATES];
+    // Keep real/imaginary pairs adjacent for the kernel. Only the active
+    // square, including row and column zero, participates in each trial.
+    double stamp[DIM * DIM][2], rhs[DIM], v[DIM], state[STATES];
+    unsigned stride;
     double pool[2048];
     unsigned used, next;
     int capture_dynamic;
@@ -149,11 +153,16 @@ int CKTinst2Node(CKTcircuit *ckt, void *inst, int pin, CKTnode **node, IFuid *na
 {
     return E_BADPARM;
 }
+static inline void clear_stamp(void)
+{
+    memset(frame.stamp, 0, frame.stride * frame.stride * sizeof frame.stamp[0]);
+}
+
 double *SMPmakeElt(SMPmatrix *m, int r, int c)
 {
-    if ((unsigned)r >= DIM || (unsigned)c >= DIM)
+    if ((unsigned)r >= frame.stride || (unsigned)c >= frame.stride)
         longjmp(failure, 1);
-    return frame.stamp[r][c];
+    return frame.stamp[(unsigned)r * frame.stride + (unsigned)c];
 }
 int NIintegrate(CKTcircuit *ckt, double *g, double *i, double cap, int state)
 {
@@ -255,9 +264,8 @@ int spice_capture_dynamic(void)
     Instance *s = frame.owner;
     for (unsigned r = 0; r < s->count; ++r)
         for (unsigned c = 0; c < s->count; ++c)
-            s->c[r * s->count + c] = frame.stamp[r + 1][c + 1][0];
-    for (unsigned r = 0; r <= s->count; ++r)
-        memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+            s->c[r * s->count + c] = frame.stamp[(r + 1) * frame.stride + c + 1][0];
+    clear_stamp();
     memset(frame.rhs, 0, sizeof frame.rhs);
     return 1;
 }
@@ -276,6 +284,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     if (frame.owner != s)
     {
         memset(&frame, 0, sizeof frame);
+        frame.stride = s->count + 1;
         frame.next = s->pins + 1;
         const K(instance) terminals = {.K(dNode) = 1,
                                        .K(gNode) = 2,
@@ -357,8 +366,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     // Floating-body DC bias constraints must not clamp a transient trial.
     const bool dynamic = info->abstime > 0.0;
     ckt->CKTmode = MODEINITFLOAT | (dynamic ? 0 : MODEDCOP);
-    for (unsigned r = 0; r <= s->count; r++)
-        memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+    clear_stamp();
     for (unsigned i = 0; i < s->count; i++)
         frame.v[i + 1] = info->prev_solve[s->map[i]];
     // Seed the voltage limiter at the actual trial bias, not at ground.
@@ -398,7 +406,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
         double f = -frame.rhs[r + 1];
         for (unsigned c = 0; c < s->count; c++)
         {
-            double g = frame.stamp[r + 1][c + 1][0];
+            double g = frame.stamp[(r + 1) * frame.stride + c + 1][0];
             s->g[r * s->count + c] = g;
             f += g * frame.v[c + 1];
         }
@@ -420,8 +428,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     {
         ckt->CKTmode = MODETRAN | MODEINITFLOAT;
         ckt->CKTag[0] = rate;
-        for (unsigned r = 0; r <= s->count; r++)
-            memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+        clear_stamp();
     }
     else if (!dynamic)
     {
@@ -440,23 +447,20 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     s->q[2] = -(s->q[0] + s->q[1] + s->q[3] + body_q);
     if (dynamic)
     {
-        for (unsigned r = 0; r < s->count; r++)
-            for (unsigned c = 0; c < s->count; c++)
-            {
-                unsigned idx = r * s->count + c;
-                double total = fused ? s->c[idx] : frame.stamp[r + 1][c + 1][0];
-                s->c[idx] = (total - s->g[idx]) / rate;
-            }
+        if (!fused)
+            for (unsigned r = 0; r < s->count; ++r)
+                for (unsigned c = 0; c < s->count; ++c)
+                    s->c[r * s->count + c] = frame.stamp[(r + 1) * frame.stride + c + 1][0];
+        soi_extract_capacitance(s->c, s->g, s->count * s->count, rate);
         return 0;
     }
     // At omega = 1 rad/s the imaginary admittance is dQ/dV in farads.
-    for (unsigned r = 0; r <= s->count; r++)
-        memset(frame.stamp[r], 0, (s->count + 1) * 2 * sizeof(double));
+    clear_stamp();
     if (K(acLoad)((GENmodel *)m, ckt))
         return BAD;
     for (unsigned r = 0; r < s->count; r++)
         for (unsigned c = 0; c < s->count; c++)
-            s->c[r * s->count + c] = frame.stamp[r + 1][c + 1][1];
+            s->c[r * s->count + c] = frame.stamp[(r + 1) * frame.stride + c + 1][1];
     return 0;
 }
 static void load_f(void *inst, void *m, double *dst)

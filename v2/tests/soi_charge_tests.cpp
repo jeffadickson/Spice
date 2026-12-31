@@ -1,6 +1,9 @@
 // Qualification-only centered differences at the actual DC solution.
 // No iteration history from a perturbed bias may leak into another probe.
 #include "analysis/analyses.hpp"
+#include "osdi/osdi_loader.hpp"
+#include "../scripts/SoiStamp.h"
+#include <bit>
 #include "parser/spice_parser.hpp"
 #include <algorithm>
 #include <chrono>
@@ -123,8 +126,37 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
 }
 
 
+// ARCH-QUAL-073. Exercise every matrix dimension, odd tails and unaligned
+// starts. A rounded reciprocal or a missed scalar tail must change a bit.
+static bool check_charge_batches()
+{
+    std::mt19937 rng(0xB3A073u);
+    for (std::size_t n = 0; n <= 48; ++n) {
+        const auto count = n * n;
+        std::vector<double> total(count + 2, -987.5), g(count + 2, 123.0);
+        for (std::size_t j = 1; j <= count; ++j) {
+            total[j] = std::ldexp(static_cast<double>(rng()) - 2147483648.0, -42);
+            g[j] = j % 7 ? std::ldexp(static_cast<double>(rng()), -43) : total[j];
+        }
+        if (count) {
+            total[1] = -0.0;
+            g[1] = 0.0;
+        }
+        const auto before = total;
+        soi_extract_capacitance(total.data() + 1, g.data() + 1, count, 1e12);
+        if (total.front() != before.front() || total.back() != before.back()) return false;
+        for (std::size_t j = 1; j <= count; ++j) {
+            const double expected = (before[j] - g[j]) / 1e12;
+            if (std::bit_cast<std::uint64_t>(total[j]) != std::bit_cast<std::uint64_t>(expected))
+                return false;
+        }
+    }
+    return true;
+}
+
 int main(int argc, char **argv)
 {
+    if (!check_charge_batches()) return 86;
     const bool benchmark = argc == 4 && std::string_view(argv[3]) == "--benchmark";
     const bool parallel = argc == 4 && std::string_view(argv[3]) == "--parallel";
     if (argc != 3 && !benchmark && !parallel)
@@ -333,6 +365,10 @@ int main(int argc, char **argv)
                         serial.samples[i].values != paired.samples[i].values) return 82;
                 }
             }
+            const auto& stats = mixed.parallel_batch->profile();
+            if (!stats.initial_passes || !stats.initial_hits ||
+                stats.samples != (mixed.parallel_passes() + 255) / 256 ||
+                stats.join_ns > stats.split_ns) return 87;
             // Only the helper sees this invalid gate. A rejected evaluation
             // must finish before rollback, and the next trial must be usable.
             auto x = serial.samples.back().values;

@@ -21,6 +21,7 @@
 #  include <dlfcn.h>
 #endif
 
+#include <chrono>
 #include <semaphore>
 #include <thread>
 #include <exception>
@@ -876,6 +877,7 @@ class OrderedBatch final : public ParallelBatch {
     EvalContext context_{};
     Diagnostic error_{};
     std::exception_ptr exception_;
+    BatchProfile profile_{};
     std::binary_semaphore ready_{0}, done_{0};
     bool stopping_{false}, warm_{false};
     double temperature_{};
@@ -933,6 +935,7 @@ public:
         }
     }
 
+    const BatchProfile& profile() const noexcept override { return profile_; }
     std::size_t passes() const noexcept override { return passes_; }
 
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
@@ -943,16 +946,39 @@ public:
             temperature_ = ctx.temperature_k;
             return status;
         }
+        // Iteration zero often replays the accepted stamp. Avoid waking a
+        // helper for these cheap passes. Each device still tests its exact
+        // local inputs and recomputes on changed bias or after rollback.
+        if (ctx.autonomous_soi && ctx.device_bypasses && ctx.newton_iter == 0) {
+            const auto before = *ctx.device_bypasses;
+            auto status = prefix(ctx, target, entries_.size());
+            ++profile_.initial_passes;
+            profile_.initial_hits += *ctx.device_bypasses - before;
+            return status;
+        }
         context_ = ctx;
         hits_ = 0;
         if (ctx.device_bypasses) context_.device_bypasses = &hits_;
         failed_ = entries_.size();
         exception_ = nullptr;
+        // Sample every 256th split without changing the semaphore protocol.
+        // The elapsed join includes descheduling and any outstanding work.
+        using Clock = std::chrono::steady_clock;
+        const bool sample = (passes_ % 256) == 0;
+        const auto start = sample ? Clock::now() : Clock::time_point{};
         ready_.release();
         Diagnostic result;
         try { result = prefix(ctx, target, split_); }
         catch (...) { done_.acquire(); throw; }
+        const auto join = sample ? Clock::now() : Clock::time_point{};
         done_.acquire();
+        if (sample) {
+            using Ns = std::chrono::nanoseconds;
+            const auto end = Clock::now();
+            profile_.join_ns += static_cast<std::uint64_t>(std::chrono::duration_cast<Ns>(end - join).count());
+            profile_.split_ns += static_cast<std::uint64_t>(std::chrono::duration_cast<Ns>(end - start).count());
+            ++profile_.samples;
+        }
         if (exception_) std::rethrow_exception(exception_);
         if (!result.ok()) return result;
         ++passes_;

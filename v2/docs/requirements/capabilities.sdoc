@@ -1107,6 +1107,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-071
 
 [REQUIREMENT]
+UID: ARCH-QUAL-073
+STATUS: Proposed
+TITLE: Compact SOI trial stamps and avoid iteration-zero dispatch
+STATEMENT: >>>
+The qualification provider shall use the active dimension including ground for kernel stamp addressing and clearing. Recover each capacitance in farads from the difference of the total and resistive entries divided by the probe rate, preserving binary64 operation order, odd tails and bounds. With autonomous exact bypass enabled the caller shall evaluate iteration zero locally and retain the same cache eligibility tests. Report local pass and hit counts, sampled split and join times, and split passes separately.
+<<<
+COMMENT: >>>
+Trace to SoiQualification.c, SoiStamp.h, osdi_loader.cpp, CLI transient JSON and soi_charge_tests.cpp. Check scalar equivalence across all supported matrix dimensions, rollback, step counts and complete recordings per analog-replay.md. A join can include waiting for unfinished computation or scheduling.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-072
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

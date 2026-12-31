@@ -8,6 +8,7 @@
 #include "core/simd.hpp"
 #include "devices/expr_vm.hpp"
 #include "devices/linear_devices.hpp"
+#include "osdi/osdi_loader.hpp"
 #include "linalg/solver.hpp"
 #include "parser/model_inventory.hpp"
 #include "control_checks.hpp"
@@ -949,7 +950,15 @@ int main(int argc, char** argv) {
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
             if (soi_contact_lte) json << ", \"soi_contact_lte\": true";
-            if (parallel_soi) json << ", \"parallel_soi_passes\": " << plan.parallel_passes();
+            if (parallel_soi) {
+                const auto& batch = plan.parallel_batch->profile();
+                json << ", \"parallel_soi_passes\": " << plan.parallel_passes()
+                     << ", \"soi_initial_passes\": " << batch.initial_passes
+                     << ", \"soi_initial_hits\": " << batch.initial_hits
+                     << ", \"soi_split_samples\": " << batch.samples
+                     << ", \"soi_split_ns\": " << batch.split_ns
+                     << ", \"soi_join_ns\": " << batch.join_ns;
+            }
             if (soi_charge_lte) json << ", \"soi_charge_lte\": true";
             if (soi_retry_growth) json << ", \"soi_retry_growth\": true";
             if (subdivisions > 1) json << ", \"csv_subdivisions\": " << subdivisions;

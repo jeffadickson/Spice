@@ -59,10 +59,17 @@ private:
     const void* descriptors_{nullptr};
 };
 
+// Counts apply to one bound plan. Wait time covers only sampled joins.
+struct BatchProfile {
+    std::size_t initial_passes{}, initial_hits{}, samples{};
+    std::uint64_t join_ns{}, split_ns{};
+};
+
 /* Plan-owned evaluator. Only the caller writes global stamp slots. */
 class ParallelBatch {
 public:
     virtual ~ParallelBatch() = default;
+    [[nodiscard]] virtual const BatchProfile& profile() const noexcept = 0;
     virtual core::Diagnostic evaluate(const dae::EvalContext&, dae::StampTarget&) = 0;
     [[nodiscard]] virtual std::size_t passes() const noexcept = 0;
 };
