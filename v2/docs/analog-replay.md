@@ -3807,3 +3807,92 @@ scratch mutant replacing the captured dynamic matrix with zeros failed
 all four FD biases. No coverage measurement for the vendor code, the
 benchmark harness, other adapters or the complete CLI. StrictDoc 0.30.4
 parsed all six documents.
+
+## ARCH-QUAL-072 — ordered parallel SOI trials
+
+Use the existing C++20 thread and semaphore facilities. Build the
+qualification modules again with Build-SoiQualification.ps1. The private
+SPICE_PARALLEL_INSTANCE_V1 export requires independent instance data,
+thread-local active pointers and failure contexts, no shared writable
+load state and no limiting state. The generated FD and DD source copies
+localize the NaN diagnostic latch. Do not attach the export to a kernel
+built without this change. It is a trusted declaration, not a sandbox.
+
+Pass --parallel-soi to run for one transient with at least two eligible
+devices. An accompanying DC sweep is serial. Prediction, checkpointing,
+unmarked modules and mixed unsupported OSDI models are rejected.
+Serial remains the default. A plan is used by one caller and its device
+list must remain immutable after binding. A single helper evaluates the
+second half of the SOI instances into private buffers after serial warmup.
+The caller stamps the prefix, joins the helper and publishes the suffix
+in circuit order. This preserves the order of floating-point additions,
+including shared nodes. The JSON parallel_soi_passes counter records
+split evaluations, including retries. No integration thresholds change.
+
+Reproduce from the ARCH-QUAL-071 setup with a fresh directory per
+measurement. Use the same CLI and modules for both modes. Keep the
+provider directory on SPICE_V2_SOI_OSDI_DIR.
+
+```powershell
+foreach($dir in $run,$cor,$build,$env:SPICE_V2_SOI_OSDI_DIR){
+    if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
+}
+& "$build/spice_v2_soi_charge_tests.exe" $env:SPICE_V2_SOI_OSDI_DIR $cor --parallel
+if($LASTEXITCODE){throw 'parallel SOI regression'}
+foreach($k in 'fd','dd','pd'){
+    $modes=if($k -eq 'dd'){'parallel','serial'}else{'serial','parallel'}
+    foreach($mode in $modes){
+        $flags=@('--autonomous-soi')
+        if($mode -eq 'parallel'){$flags+='--parallel-soi'}
+        & ./v2/scripts/Measure-Dynamic.ps1 -Corpus $cor -Engine "$build/spice_v2_cli.exe" -Ngspice $ng -Rspice $rsp -Output "$run/$mode-$k" -Cases $k -Tools native -TimeoutSeconds 3600 -Extra $flags
+    }
+    $ext=if($k -eq 'pd'){'raw'}else{'arrow'}
+    $files=foreach($mode in 'serial','parallel'){
+        $dir="$run/$mode-$k"
+        if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
+        (Get-FileHash -LiteralPath "$dir/$k-native.$ext").Hash
+    }
+    if($files[0] -ne $files[1]){throw "Changed waveform on $k"}
+}
+```
+
+Evidence in Spice-Parallel-c632299 on the local artifact volume. Release
+CLI SHA256 12cfa1b01b3a61317987af68dafa0521f90f843e9084c80317f38dfb4e12f38a,
+Clang 23.1.6 modules FD cc5b500c82a6, DD 8383d33a70aa, PD 6607697d5697
+(SHA256 prefixes). Same pinned deck hashes, analysis commands and
+integration settings as ARCH-QUAL-071. Compare-Dynamic.ps1 uses the
+retained ngspice and RSpice reference files from that run. Comparisons
+are unshifted. Reference simulators were not retimed.
+
+Single runs on a shared Windows host. FD and DD overlapped compilation
+or other verification. Treat elapsed and process CPU seconds separately.
+The measurements do not isolate synchronization from system contention.
+
+| Ring | Serial wall / CPU s | Parallel wall / CPU s | Split passes | Steps / retries | Bypasses |
+|---|---:|---:|---:|---:|---:|
+| FD | 165.97 / 73.64 | 262.00 / 61.69 | 156083 | 20911 / 8505 | 2334818 |
+| DD | 472.52 / 229.28 | 598.81 / 195.58 | 324136 | 44118 / 17764 | 4901299 |
+| PD | 569.97 / 286.14 | 881.13 / 265.59 | 385690 | 49446 / 19825 | 5195952 |
+
+The last pair includes DC and transient. Its 171 MB transient RAW
+export took several minutes during the parallel run. No isolated timing
+of that export was collected. Do not infer a kernel speedup from CPU
+totals. The extra synchronization is frequent and no wall-time win was
+observed. Keep this path experimental and disabled by default.
+
+Serial, parallel and ARCH-QUAL-071 SHA256 hashes matched on each full
+recording, including the time axis. Steps, retries and bypass counts
+matched within each pair. WaveDiff against stock ngspice / RSpice
+again measured drift in ps/cycle of -80.07 / -40.42 (FD), -92.26 /
+-57.95 (DD) and -33.14 / -33.32 (PD). All six still fail waveform
+bounds. The refined references were not rerun.
+
+Release CTest -j1 passed 19/19. The --parallel provider test exercised
+three shared devices per family, repeat solves, rejection, helper-only
+NaN input and successful rollback/replay. Existing randomized checks
+use seed 0xDDA067. Unmarked provider, prediction and checkpoint CLI
+probes returned usage error 2. A scratch mutant dropping deferred
+matrix publication failed check 81. Clang-cl coverage of osdi_loader.cpp
+with this test was 56.23% lines and 43.55% branches. Other files and
+thread interleavings were not measured. No race sanitizer or general
+plugin safety claim. StrictDoc 0.30.4 parsed all six V2 documents.

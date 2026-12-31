@@ -4,6 +4,7 @@
 #include "parser/spice_parser.hpp"
 #include <algorithm>
 #include <chrono>
+#include <limits>
 #include <string_view>
 #include <cmath>
 #include <fstream>
@@ -125,7 +126,8 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
 int main(int argc, char **argv)
 {
     const bool benchmark = argc == 4 && std::string_view(argv[3]) == "--benchmark";
-    if (argc != 3 && !benchmark)
+    const bool parallel = argc == 4 && std::string_view(argv[3]) == "--parallel";
+    if (argc != 3 && !benchmark && !parallel)
         return 2;
     spice::parser::ParseOptions opts{};
     opts.soi_provider_dir = argv[1];
@@ -300,6 +302,55 @@ int main(int argc, char **argv)
             if (first.samples[k].time_s != second.samples[k].time_s ||
                 first.samples[k].values != second.samples[k].values)
                 return 15;
+        }
+        // ARCH-QUAL-072. Three unequal devices share matrix entries.
+        // Alternate accepted and rejected bias histories, then compare every
+        // recorded knot and retry count against a serial solve.
+        if (parallel) {
+            if (plan.enable_parallel_soi()) return 78; // only one device
+            std::string shared = step;
+            shared.insert(shared.find(".option"),
+                          "m2 d g s e n1 w=7u l=0.25u\n"
+                          "m3 d extra s e n1 w=3u l=0.25u\nvextra extra 0 0.9\n");
+            spice::parser::ParsedDeck group{};
+            spice::devices::CompiledPlan mixed{};
+            if (!spice::parser::parse_spice_deck(shared, group, opts).ok() ||
+                !spice::devices::compile_circuit(group.circuit, mixed).ok()) return 79;
+            auto options = tr;
+            options.autonomous_soi = options.reuse_soi_stamps = options.bypass_soi_devices = true;
+            spice::analysis::TransientResult serial{}, paired{};
+            if (!spice::analysis::run_transient(mixed, options, serial).ok() ||
+                serial.rejected_steps == 0 || !mixed.enable_parallel_soi()) return 80;
+            for (int repeat = 0; repeat != 2; ++repeat) {
+                const auto before = mixed.parallel_passes();
+                paired = {};
+                if (!spice::analysis::run_transient(mixed, options, paired).ok() ||
+                    mixed.parallel_passes() <= before || serial.samples.size() != paired.samples.size() ||
+                    serial.rejected_steps != paired.rejected_steps ||
+                    serial.device_bypasses != paired.device_bypasses) return 81;
+                for (std::size_t i = 0; i < serial.samples.size(); ++i) {
+                    if (serial.samples[i].time_s != paired.samples[i].time_s ||
+                        serial.samples[i].values != paired.samples[i].values) return 82;
+                }
+            }
+            // Only the helper sees this invalid gate. A rejected evaluation
+            // must finish before rollback, and the next trial must be usable.
+            auto x = serial.samples.back().values;
+            const auto extra = mixed.circuit.node_index_.at("extra").value - 1u;
+            std::vector<double> f(x.size()), q(x.size()), g(mixed.pattern.nnz()), c(g.size());
+            auto load = [&] {
+                spice::dae::StampTarget target{f, q, g, c};
+                return mixed.evaluate_all({tr.stop_s, 300.15, spice::dae::AnalysisMode::Transient, x}, target);
+            };
+            if (!load().ok()) return 83;
+            const auto f0 = f, q0 = q, g0 = g, c0 = c;
+            x.at(extra) = std::numeric_limits<double>::quiet_NaN();
+            const auto error = load();
+            if (error.ok() || error.message != "nonfinite input to OSDI eval") return 84;
+            mixed.rollback_all_trials();
+            x = serial.samples.back().values;
+            if (!load().ok() || f != f0 || q != q0 || g != g0 || c != c0) return 85;
+            std::cout << family << " ordered passes " << mixed.parallel_passes() << "\n";
         }
         // ARCH-QUAL-070. A charge-controlled solve must still visit the
         // source corners, finish the interval and reject conflicting modes.

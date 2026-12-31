@@ -65,6 +65,13 @@ if (ckt->CKTmode & MODETRAN)
                 # Only the checked local kernel copy is instrumented. Replay the
                 # kernel's own zero-charge stamp without redoing its bias solve.
                 $text=[IO.File]::ReadAllText($file)
+                # FD and DD use a process-wide NaN diagnostic latch. Isolate
+                # it per trial so one device cannot mask a later fatal error.
+                if($family -ne "pd"){
+                    $latch="static int nanfound = 0;"
+                    if($text.IndexOf($latch) -lt 0 -or $text.IndexOf($latch) -ne $text.LastIndexOf($latch)){throw "Unexpected NaN guard in $file"}
+                    $text=$text.Replace($latch,"int nanfound = 0;")
+                }
                 $anchor='}  /* End of Mosfet Instance */'
                 if($text.IndexOf($anchor) -lt 0 -or $text.IndexOf($anchor) -ne $text.LastIndexOf($anchor) -or
                    !$text.Contains('line850:')){throw "Unexpected stamp layout in $file"}

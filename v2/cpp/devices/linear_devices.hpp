@@ -12,6 +12,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace spice::osdi { class ParallelBatch; }
+
 namespace spice::devices {
 
 /*
@@ -29,6 +31,10 @@ struct CompiledPlan {
     std::size_t node_unknown_count{0};
     bool has_nonlinear{false};
     bool has_osdi{false};
+    // Bound after compilation. Device addresses stay stable when a plan moves.
+    std::shared_ptr<osdi::ParallelBatch> parallel_batch;
+    [[nodiscard]] bool enable_parallel_soi();
+    [[nodiscard]] std::size_t parallel_passes() const noexcept;
     // A single stateful instance prevents reuse of a probe Jacobian.
     bool has_stateful_osdi{false};
     std::vector<std::optional<core::SlotId>> node_diag_slots;

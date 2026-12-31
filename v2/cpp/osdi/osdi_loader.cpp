@@ -21,6 +21,10 @@
 #  include <dlfcn.h>
 #endif
 
+#include <semaphore>
+#include <thread>
+#include <exception>
+
 namespace spice::osdi {
 
 namespace {
@@ -448,7 +452,19 @@ public:
         return Diagnostic::success();
     }
 
+    bool parallel_safe() const noexcept {
+        return !snapshot_ && lib_->parallel_instances() && device_desc_.kind_id.starts_with("osdi.b3soi");
+    }
+
     Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
+        return load_trial(ctx, &target);
+    }
+
+    Diagnostic publish(StampTarget& target) const { return scatter(target, false); }
+
+    // A null destination retains the result in the device-owned buffers.
+    // Parallel providers have no limiting history or shared solver state.
+    Diagnostic load_trial(const EvalContext& ctx, StampTarget* target) {
         if (!bound_) {
             return Diagnostic::error(StatusCode::InvalidArgument, "OSDI device not bound", instance_id_);
         }
@@ -491,7 +507,7 @@ public:
             local_x_[k + 1u] = ctx.x[u];
         }
         if (identical) {
-            auto status = scatter(target, false);
+            auto status = target ? scatter(*target, false) : Diagnostic::success();
             if (status.ok()) {
                 ++*ctx.device_bypasses;
                 cached_time_ = ctx.time_s;
@@ -504,7 +520,7 @@ public:
         // Never chain predictions. The cache was consumed above and only a
         // fresh descriptor evaluation can publish another linearization.
         if (predict && predict_stamps()) {
-            auto status = scatter(target, false);
+            auto status = target ? scatter(*target, false) : Diagnostic::success();
             if (status.ok()) ++*ctx.predicted_devices;
             return status;
         }
@@ -554,7 +570,8 @@ public:
 
         const bool was_limited = ((ret_flags & SPICE_OSDI_EVAL_RET_FLAG_LIM) != 0u);
         if (was_limited) {
-            target.mark_limited();
+            if (!target) return Diagnostic::error(StatusCode::NumericalFailure, "unexpected parallel device limiting", instance_id_);
+            target->mark_limited();
         }
         /* Advance Newton limiting state on primary Newton iterations (not line-search probes). */
         if (use_limiting && !ctx.is_line_search_probe && !next_state_.empty()) {
@@ -593,7 +610,7 @@ public:
             desc_->load_jacobian_react(instance_data_.data(), model_data_.data(), 1.0);
         }
 
-        auto status = scatter(target, load_lim);
+        auto status = target ? scatter(*target, load_lim) : Diagnostic::success();
         if (eligible && status.ok() && ret_flags == 0u) {
             cached_time_ = ctx.time_s;
             reusable_on_commit_ = ctx.autonomous_soi;
@@ -849,7 +866,114 @@ private:
     std::size_t cached_iteration_{0};
 };
 
+// ARCH-QUAL-072. The caller handles the prefix and all matrix additions.
+// The helper only computes private SOI stamps in the suffix. Both sides
+// finish before any error, rollback or change of the Newton vector.
+class OrderedBatch final : public ParallelBatch {
+    struct Entry { Device* device; OsdiDevice* soi; };
+    std::vector<Entry> entries_;
+    std::size_t split_{}, passes_{}, failed_{}, hits_{};
+    EvalContext context_{};
+    Diagnostic error_{};
+    std::exception_ptr exception_;
+    std::binary_semaphore ready_{0}, done_{0};
+    bool stopping_{false}, warm_{false};
+    double temperature_{};
+    std::thread helper_;
+
+    void work() noexcept {
+        for (;;) {
+            ready_.acquire();
+            if (stopping_) return;
+            try {
+                for (std::size_t i = split_; i < entries_.size(); ++i) {
+                    if (auto* model = entries_[i].soi) {
+                        if (auto d = model->load_trial(context_, nullptr); !d.ok()) {
+                            failed_ = i;
+                            error_ = std::move(d);
+                            break;
+                        }
+                    }
+                }
+            } catch (...) { exception_ = std::current_exception(); }
+            done_.release();
+        }
+    }
+
+    Diagnostic prefix(const EvalContext& ctx, StampTarget& target, std::size_t end) {
+        for (std::size_t i = 0; i < end; ++i) {
+            if (auto d = entries_[i].device->evaluate(ctx, target); !d.ok()) return d;
+        }
+        return Diagnostic::success();
+    }
+
+public:
+    bool bind(const std::vector<std::unique_ptr<Device>>& devices) {
+        std::vector<std::size_t> indices;
+        for (const auto& dev : devices) {
+            auto* model = dynamic_cast<OsdiDevice*>(dev.get());
+            if (model) {
+                if (!model->parallel_safe()) return false;
+                indices.push_back(entries_.size());
+            }
+            entries_.push_back({dev.get(), model});
+        }
+        if (indices.size() < 2) return false;
+        split_ = indices[indices.size() / 2];
+        try { helper_ = std::thread([this] { work(); }); }
+        catch (const std::system_error&) { return false; }
+        return true;
+    }
+
+    ~OrderedBatch() override {
+        if (helper_.joinable()) {
+            stopping_ = true;
+            ready_.release();
+            helper_.join();
+        }
+    }
+
+    std::size_t passes() const noexcept override { return passes_; }
+
+    Diagnostic evaluate(const EvalContext& ctx, StampTarget& target) override {
+        // Initialize provider workspaces serially, including temperature changes.
+        if (!warm_ || temperature_ != ctx.temperature_k) {
+            auto status = prefix(ctx, target, entries_.size());
+            warm_ = status.ok();
+            temperature_ = ctx.temperature_k;
+            return status;
+        }
+        context_ = ctx;
+        hits_ = 0;
+        if (ctx.device_bypasses) context_.device_bypasses = &hits_;
+        failed_ = entries_.size();
+        exception_ = nullptr;
+        ready_.release();
+        Diagnostic result;
+        try { result = prefix(ctx, target, split_); }
+        catch (...) { done_.acquire(); throw; }
+        done_.acquire();
+        if (exception_) std::rethrow_exception(exception_);
+        if (!result.ok()) return result;
+        ++passes_;
+        if (ctx.device_bypasses) *ctx.device_bypasses += hits_;
+        for (std::size_t i = split_; i < entries_.size(); ++i) {
+            if (i == failed_) return std::move(error_);
+            auto [device, model] = entries_[i];
+            auto d = model ? model->publish(target) : device->evaluate(ctx, target);
+            if (!d.ok()) return d;
+        }
+        return Diagnostic::success();
+    }
+};
+
 }  // namespace
+
+std::shared_ptr<ParallelBatch> make_parallel_batch(const std::vector<std::unique_ptr<dae::Device>>& devices) {
+    auto batch = std::make_shared<OrderedBatch>();
+    if (!batch->bind(devices)) return {};
+    return batch;
+}
 
 OsdiLibrary::~OsdiLibrary() {
     close_native_lib(native_handle_);
@@ -871,6 +995,8 @@ Diagnostic OsdiLibrary::load(const std::string& path, std::shared_ptr<OsdiLibrar
     lib->native_handle_ = handle;
     const auto* scratch = static_cast<const std::uint32_t*>(lookup_symbol(handle, "SPICE_REPLAYABLE_SCRATCH_V1"));
     lib->replayable_scratch_ = scratch && *scratch == 1u;
+    const auto* parallel = static_cast<const std::uint32_t*>(lookup_symbol(handle, "SPICE_PARALLEL_INSTANCE_V1"));
+    lib->parallel_instances_ = parallel && *parallel == 1u;
 
     const auto* maj = static_cast<const std::uint32_t*>(lookup_symbol(handle, "OSDI_VERSION_MAJOR"));
     const auto* min = static_cast<const std::uint32_t*>(lookup_symbol(handle, "OSDI_VERSION_MINOR"));

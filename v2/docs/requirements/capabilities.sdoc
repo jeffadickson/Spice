@@ -1093,6 +1093,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-070
 
 [REQUIREMENT]
+UID: ARCH-QUAL-072
+STATUS: Proposed
+TITLE: Ordered parallel SOI transient evaluation
+STATEMENT: >>>
+Explicit --parallel-soi shall require a single transient and at least two stateless SOI devices with a provider guarantee permitting concurrent evaluation of separate instances. Reject unsupported providers, prediction and checkpointing. Keep setup serial and use at most one helper per plan. The helper shall write only private trial data. Join each evaluation before returning, including on failure. Preserve serial matrix addition order, rollback, charge and voltage controls, accepted grid and device bypass counts. Report actual parallel evaluations.
+<<<
+COMMENT: >>>
+Trace to Build-SoiQualification.ps1, SoiQualification.c, osdi_loader.cpp, linear_devices.cpp and cli/main.cpp. Verify with soi_charge_tests.cpp --parallel, rejection of unmarked providers and fine-grid serial/parallel comparisons in analog-replay.md. No inference of general OSDI thread safety.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-071
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

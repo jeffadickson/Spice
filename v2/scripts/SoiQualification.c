@@ -494,6 +494,9 @@ EXPORT uint32_t OSDI_VERSION_MAJOR = 0, OSDI_VERSION_MINOR = 3, OSDI_NUM_DESCRIP
 // noise-free devices reconstruct trial outputs from the pristine kernel
 // and the supplied bias. No trial byte is accepted integration history.
 EXPORT uint32_t SPICE_REPLAYABLE_SCRATCH_V1 = 1;
+// ARCH-QUAL-072. After serial initialization separate instances may
+// evaluate concurrently. The generated load has a trial-local NaN latch.
+EXPORT uint32_t SPICE_PARALLEL_INSTANCE_V1 = 1;
 EXPORT uint32_t OSDI_DESCRIPTOR_SIZE = sizeof(SpiceOsdiDescriptor);
 EXPORT SpiceOsdiDescriptor OSDI_DESCRIPTORS[DESCRIPTOR_COUNT];
 static SpiceOsdiNode nodes[DESCRIPTOR_COUNT][N];

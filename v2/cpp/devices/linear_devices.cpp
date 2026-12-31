@@ -2452,6 +2452,15 @@ CscPattern build_csc_pattern(std::uint32_t dim, CoordList& coords) {
 
 }  // namespace
 
+bool CompiledPlan::enable_parallel_soi() {
+    parallel_batch = osdi::make_parallel_batch(devices);
+    return parallel_batch != nullptr;
+}
+
+std::size_t CompiledPlan::parallel_passes() const noexcept {
+    return parallel_batch ? parallel_batch->passes() : 0;
+}
+
 Diagnostic CompiledPlan::evaluate_all(const EvalContext& ctx, StampTarget& target) const {
     std::fill(target.f.begin(), target.f.end(), 0.0);
     std::fill(target.q.begin(), target.q.end(), 0.0);
@@ -2460,6 +2469,8 @@ Diagnostic CompiledPlan::evaluate_all(const EvalContext& ctx, StampTarget& targe
     if (!target.f_lim.empty()) std::fill(target.f_lim.begin(), target.f_lim.end(), 0.0);
     if (!target.q_lim.empty()) std::fill(target.q_lim.begin(), target.q_lim.end(), 0.0);
     if (target.step_limited != nullptr) *target.step_limited = false;
+    if (parallel_batch && ctx.mode == dae::AnalysisMode::Transient && ctx.time_s > 0.0 &&
+        !ctx.predicted_devices) return parallel_batch->evaluate(ctx, target);
     for (const auto& dev : devices) {
         if (auto d = dev->evaluate(ctx, target); !d.ok()) return d;
     }

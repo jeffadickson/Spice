@@ -143,7 +143,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -327,7 +327,7 @@ int main(int argc, char** argv) {
     bool btf_order = false;
     bool predict_soi_devices = false;
     bool bypass_soi_devices = false;
-    bool reuse_soi_stamps = false, autonomous_soi = false;
+    bool reuse_soi_stamps = false, autonomous_soi = false, parallel_soi = false;
     std::string method_override;
     spice::parser::Dialect dialect = spice::parser::Dialect::Auto;
 
@@ -378,6 +378,8 @@ int main(int argc, char** argv) {
             amd_order = true;
         } else if (arg == "--bypass-soi-devices") {
             bypass_soi_devices = true;
+        } else if (arg == "--parallel-soi") {
+            parallel_soi = true;
         } else if (arg == "--autonomous-soi") {
             autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--reuse-soi-stamps") {
@@ -584,7 +586,14 @@ int main(int argc, char** argv) {
         std::cerr << "error: SOI charge LTE requires exactly one transient\n";
         return kExitUsage;
     }
-    if ((soi_charge_lte || soi_contact_lte || soi_retry_growth || soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
+    if (parallel_soi && (predict_soi_devices ||
+        std::count_if(analyses.begin(), analyses.end(), [](const auto& cmd) {
+            return std::holds_alternative<spice::parser::TranCommand>(cmd);
+        }) != 1 || !plan.enable_parallel_soi())) {
+        std::cerr << "error: --parallel-soi requires one transient and at least two parallel-capable SOI instances without prediction\n";
+        return kExitUsage;
+    }
+    if ((parallel_soi || soi_charge_lte || soi_contact_lte || soi_retry_growth || soi_pi || btf_order || degree_order || amd_order || reuse_soi_stamps || bypass_soi_devices) && (!checkpoint_out_path.empty() || !resume_in_path.empty())) {
         std::cerr << "error: ordering, bypass and SOI step controls are unavailable for checkpoint sessions\n";
         return 2;
     }
@@ -940,6 +949,7 @@ int main(int argc, char** argv) {
             if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
             if (soi_contact_lte) json << ", \"soi_contact_lte\": true";
+            if (parallel_soi) json << ", \"parallel_soi_passes\": " << plan.parallel_passes();
             if (soi_charge_lte) json << ", \"soi_charge_lte\": true";
             if (soi_retry_growth) json << ", \"soi_retry_growth\": true";
             if (subdivisions > 1) json << ", \"csv_subdivisions\": " << subdivisions;

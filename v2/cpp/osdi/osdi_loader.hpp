@@ -38,6 +38,8 @@ public:
     [[nodiscard]] std::uint32_t abi_minor() const noexcept { return minor_; }
     [[nodiscard]] std::uint32_t descriptor_size() const noexcept { return descriptor_size_; }
     [[nodiscard]] std::vector<std::string> model_names() const;
+    // The provider explicitly permits concurrent loads on separate stateless instances.
+    [[nodiscard]] bool parallel_instances() const noexcept { return parallel_instances_; }
     // Private module guarantee. Ordinary OSDI libraries retain full snapshots.
     [[nodiscard]] bool replayable_scratch() const noexcept { return replayable_scratch_; }
 
@@ -49,12 +51,25 @@ private:
 
     void* native_handle_{nullptr};
     bool replayable_scratch_{false};
+    bool parallel_instances_{false};
     std::uint32_t major_{0};
     std::uint32_t minor_{0};
     std::uint32_t num_descriptors_{0};
     std::uint32_t descriptor_size_{0};
     const void* descriptors_{nullptr};
 };
+
+/* Plan-owned evaluator. Only the caller writes global stamp slots. */
+class ParallelBatch {
+public:
+    virtual ~ParallelBatch() = default;
+    virtual core::Diagnostic evaluate(const dae::EvalContext&, dae::StampTarget&) = 0;
+    [[nodiscard]] virtual std::size_t passes() const noexcept = 0;
+};
+
+// Bind once after plan compilation. Return null for unsupported providers.
+std::shared_ptr<ParallelBatch> make_parallel_batch(
+    const std::vector<std::unique_ptr<dae::Device>>& devices);
 
 struct OsdiDeviceConfig {
     std::string instance_id;
