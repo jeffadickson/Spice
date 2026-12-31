@@ -1135,6 +1135,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-073
 
 [REQUIREMENT]
+UID: ARCH-QUAL-075
+STATUS: Proposed
+TITLE: Separate ordinary and diagnostic SOI matrix storage
+STATEMENT: >>>
+The qualification provider shall reserve matrices for at most six electrical nodes plus the ground stamp for ordinary and contact devices. Diagnostic descriptors shall retain capacity for all debug equations. Each advertised Jacobian pointer slot shall be aligned, distinct and inside the declared instance. Rebuild instance-local views on first use after relocation. Preserve trial isolation, charge derivatives and ordered matrix publication.
+<<<
+COMMENT: >>>
+Trace to scripts/SoiQualification.c, tests/soi_charge_tests.cpp layout and parallel checks and analog-replay.md. Compare ordinary and diagnostic allocation sizes, test alias rejection and replay all three original rings without changing timestep selection. Allocation size is independent of process working set.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-073
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

@@ -58,8 +58,8 @@ typedef struct
 {
     double width, length, gmin, ad, as, pd, ps, debug;
     uint32_t map[N];
-    double *gptr[N * N], *cptr[N * N];
-    double f[N], q[N], g[N * N], c[N * N];
+    double **gptr, **cptr, *g, *c;
+    double f[N], q[N];
     unsigned pins, count;
     double temp;
 } Instance;
@@ -76,12 +76,50 @@ typedef struct
     void *owner;
     // Keep real/imaginary pairs adjacent for the kernel. Only the active
     // square, including row and column zero, participates in each trial.
-    double stamp[DIM * DIM][2], rhs[DIM], v[DIM], state[STATES];
+    double (*stamp)[2], rhs[DIM], v[DIM], state[STATES];
     unsigned stride;
     double pool[2048];
     unsigned used, next;
     int capture_dynamic;
 } Frame;
+// ARCH-QUAL-075. Put the pointer tables and numeric scratch after the
+// fixed header. Only diagnostic descriptors need the extra debug nodes.
+// Rebind these views whenever a copied instance first becomes active.
+enum { TERMINALS = 6 };
+typedef struct
+{
+    double *gptr[TERMINALS * TERMINALS], *cptr[TERMINALS * TERMINALS];
+    double g[TERMINALS * TERMINALS], c[TERMINALS * TERMINALS];
+    double stamp[(TERMINALS + 1) * (TERMINALS + 1)][2];
+} TerminalMatrices;
+typedef struct
+{
+    double *gptr[N * N], *cptr[N * N];
+    double g[N * N], c[N * N];
+    double stamp[DIM * DIM][2];
+} DiagnosticMatrices;
+#define MATRIX_OFFSET(member) (sizeof(Instance) + sizeof(Frame) + (diagnostic ? offsetof(DiagnosticMatrices, member) : offsetof(TerminalMatrices, member)))
+static void bind_matrices(Instance *s, Frame *f)
+{
+    if (s->count > TERMINALS)
+    {
+        DiagnosticMatrices *m = (DiagnosticMatrices *)(f + 1);
+        s->gptr = m->gptr;
+        s->cptr = m->cptr;
+        s->g = m->g;
+        s->c = m->c;
+        f->stamp = m->stamp;
+    }
+    else
+    {
+        TerminalMatrices *m = (TerminalMatrices *)(f + 1);
+        s->gptr = m->gptr;
+        s->cptr = m->cptr;
+        s->g = m->g;
+        s->c = m->c;
+        f->stamp = m->stamp;
+    }
+}
 static __declspec(thread) Frame *active;
 #define frame (*active)
 static __declspec(thread) jmp_buf failure;
@@ -284,6 +322,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     if (frame.owner != s)
     {
         memset(&frame, 0, sizeof frame);
+        bind_matrices(s, active);
         frame.stride = s->count + 1;
         frame.next = s->pins + 1;
         const K(instance) terminals = {.K(dNode) = 1,
@@ -545,7 +584,7 @@ int __stdcall DllMain(void *module, unsigned reason, void *reserved)
         {
             jac[t][j].nodes = (SpiceOsdiNodePair){j / n, j % n};
             jac[t][j].flags = SPICE_OSDI_JACOBIAN_ENTRY_RESIST | SPICE_OSDI_JACOBIAN_ENTRY_REACT;
-            jac[t][j].react_ptr_off = offsetof(Instance, cptr) + j * sizeof(double *);
+            jac[t][j].react_ptr_off = MATRIX_OFFSET(cptr) + j * sizeof(double *);
         }
         OSDI_DESCRIPTORS[t] = (SpiceOsdiDescriptor){.name = resistive ? MODULE "_resistive"
                                                             : t == 3   ? MODULE "_tied_diagnostic"
@@ -561,9 +600,10 @@ int __stdcall DllMain(void *module, unsigned reason, void *reserved)
                                                     .num_instance_params = 8,
                                                     .param_opvar = params,
                                                     .node_mapping_offset = offsetof(Instance, map),
-                                                    .jacobian_ptr_resist_offset = offsetof(Instance, gptr),
+                                                    .jacobian_ptr_resist_offset = MATRIX_OFFSET(gptr),
                                                     .bound_step_offset = UINT32_MAX,
-                                                    .instance_size = sizeof(Instance) + sizeof(Frame),
+                                                    .instance_size = sizeof(Instance) + sizeof(Frame) +
+                                                        (diagnostic ? sizeof(DiagnosticMatrices) : sizeof(TerminalMatrices)),
                                                     .model_size = sizeof(Card),
                                                     .access = access_param,
                                                     .setup_model = setup_model,

@@ -2,6 +2,7 @@
 // No iteration history from a perturbed bias may leak into another probe.
 #include "analysis/analyses.hpp"
 #include "osdi/osdi_loader.hpp"
+#include "osdi/osdi_abi.h"
 #include "../scripts/SoiStamp.h"
 #include <bit>
 #include "parser/spice_parser.hpp"
@@ -154,9 +155,43 @@ static bool check_charge_batches()
     return true;
 }
 
+// ARCH-QUAL-075. Every exported Jacobian destination must be aligned,
+// distinct and within the declared allocation, even on diagnostic cards.
+static int check_layout(const std::string& dir)
+{
+    for (const std::string family : {"dd", "fd", "pd"}) {
+        const auto name = "b3soi" + family;
+        std::shared_ptr<spice::osdi::OsdiLibrary> library;
+        if (!spice::osdi::OsdiLibrary::load(dir + "/" + name + ".osdi", library).ok()) return 88;
+        std::size_t compact = 0;
+        for (const std::string suffix : {"", "_tied", "_resistive", "_diagnostic", "_tied_diagnostic"}) {
+            if (suffix == "_resistive" && family != "dd") continue;
+            const auto* d = static_cast<const SpiceOsdiDescriptor*>(library->find_descriptor(name + suffix));
+            if (!d || d->num_jacobian_entries != d->num_nodes * d->num_nodes) return 89;
+            const bool debug = suffix.ends_with("_diagnostic");
+            if (debug != (d->num_nodes > 6)) return 90;
+            if (suffix.empty()) compact = d->instance_size;
+            if (debug ? d->instance_size <= compact : d->instance_size != compact) return 91;
+            std::vector<bool> used(d->instance_size / sizeof(double*));
+            const auto reserve = [&](std::size_t offset) {
+                const auto slot = offset / sizeof(double*);
+                if (offset % alignof(double*) || slot >= used.size() || used[slot]) return false;
+                used[slot] = true;
+                return true;
+            };
+            for (std::size_t j = 0; j < d->num_jacobian_entries; ++j)
+                if (!reserve(d->jacobian_ptr_resist_offset + j * sizeof(double*)) ||
+                    !reserve(d->jacobian_entries[j].react_ptr_off)) return 92;
+            std::cout << name << suffix << " bytes " << d->instance_size << "\n";
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (!check_charge_batches()) return 86;
+    if (argc == 3 && std::string_view(argv[2]) == "--layout") return check_layout(argv[1]);
     const bool benchmark = argc == 4 && std::string_view(argv[3]) == "--benchmark";
     const bool parallel = argc == 4 && std::string_view(argv[3]) == "--parallel";
     if (argc != 3 && !benchmark && !parallel)

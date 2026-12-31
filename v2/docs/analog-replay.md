@@ -4068,3 +4068,85 @@ covered 23.72% lines and 26.55% branches. No provider or script coverage
 measurement or new randomized campaign. Four negative benchmark checks
 rejected a stale RAW without Arrow, incorrect sweep count, inconsistent
 writer rows and ambiguous flags. StrictDoc 0.30.4 parsed all six files.
+
+## ARCH-QUAL-075 — SOI matrix storage by descriptor
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 separates the
+device-specific terminal charge and transient companion work (see
+rspice-core-devices/src/device/mosfet/b3soi/dd.rs and dd/eval.rs).
+Our pinned ngspice kernel needs stable matrix element addresses for
+its setup and load callbacks. Retain the existing OSDI allocation
+and move both Jacobian pointer tables, G, C and the complex stamp
+into a descriptor-sized tail. The normal layout covers six electrical
+nodes and the stamp also covers ground. Diagnostics retain 48 plus
+ground. Rebind local pointers before setup on first use or relocation.
+Rebuild all three qualification modules together. No solver, model
+equation, precision, ordering or grid changes.
+
+Windows x64 clang-cl /O2 -O3 -ffp-contract=off -fno-math-errno,
+ngspice e8285746c73a8229cf922487c8ccfcf6bea61bce. Use the MSVC
+environment and artifact paths from ARCH-QUAL-073 and 074, with
+a fresh existing output directory $run. From 9846e9d plus this change:
+
+~~~powershell
+foreach ($path in $src,$build,$run,$cor,$refs) {
+    if (!(Test-Path -LiteralPath $path -PathType Container)) { throw $path }
+}
+& ./v2/scripts/Build-SoiQualification.ps1 -Source $src -Output $run -Compiler clang-cl
+cmake --build $build -j2 --target spice_v2_soi_charge_tests
+$test = "$build/spice_v2_soi_charge_tests.exe"
+& $test $run --layout
+& $test $run $cor --parallel
+& $test $run $cor --benchmark
+$env:SPICE_V2_SOI_OSDI_DIR = $run
+& ./v2/scripts/Measure-Dynamic.ps1 -Corpus $cor -Engine $exe -Ngspice $ng -Rspice $rsp -TimeoutSeconds 2400 -Output "$run/run" -Cases fd,dd,pd -Tools native -Extra '--autonomous-soi'
+foreach ($case in 'fd','dd','pd') {
+    & ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$run/run" -Reference $refs -Output "$run/check-$case" -Cases $case
+}
+~~~
+
+Run each comparison independently since all stock references still
+disagree. Reused ARCH-QUAL-073 ngspice and RSpice recordings with
+matching deck hashes. The following are unshifted v(out) drifts in
+ps/cycle. Native elapsed / CPU seconds are single runs under variable
+contention, including concurrent tests. Different outputs and machine
+load preclude inferring relative throughput from historical timings.
+
+| Family | Ordinary bytes | Diagnostic bytes | Rows | Seconds | ngspice | RSpice |
+|---|---:|---:|---:|---:|---:|---:|
+| FD | 34344 | 144552 | 20912 | 172.00 / 65.80 | -80.07 | -40.42 |
+| DD | 34472 | 144680 | 44119 | 429.03 / 208.66 | -92.26 | -57.95 |
+| PD | 34000 | 144208 | 49447 | 496.50 / 254.98 | -33.14 | -33.32 |
+
+Each ordinary allocation saved 110,168 bytes versus the previous
+provider, while each diagnostic gained 40 bytes. These are advertised
+instance sizes, not process memory measurements. All three Arrow
+files matched the prior serial hashes (FD/DD ARCH-QUAL-073, PD
+ARCH-QUAL-074). All six WaveDiff failures remain. No DC value or
+refined-reference comparison. Local artifacts Spice-Compact-9846e9d,
+provider SHA256:
+
+~~~text
+FD B8B525CD8297EDC5329FBA981CEEAE1989F1C35B386CD9B1BDCAAD3ED0AE93CB
+DD A0ACE7CD9E4A4D8D4C717751E27FEB5498452EF4EBBD1934BEFB99E3038AC353
+PD 28FA80998DB0DCD535B6C3E160E9643F1944F7DC612111F6DA43B680EBA3A4CE
+~~~
+
+Separate 3 ns diagnostics changed only the stop time, with local
+copies of both model cards and lib.h. Same CLI and flags, old/new/new/old
+providers from ARCH-QUAL-073 and this run. Identical Arrow hashes per
+family. Mean CPU seconds old to new were FD 2.77 to 2.55, DD 7.69 to
+7.38 and PD 7.25 to 7.02. In contrast, --benchmark over four biases
+and three rounds (old/new/new/old/old/new, 50,000 loads per bias)
+gave median elapsed microseconds/load FD 9.72 to 10.61, DD 20.48 to
+16.19 and PD 13.20 to 15.34. Timing variance and small sample counts
+do not establish a general speedup.
+
+CTest -j2 passed 19/19 including fuzz stress. The layout check covered
+13 descriptors and rejected the previous uniform allocation (91).
+Aliasing the FD reactive pointer table with the resistive one failed
+check 92. Parallel charge checks passed with seeds 0xDDA067 and
+0xB3A073. LLVM coverage for SoiQualification.c with only FD instrumented
+was 86.73% lines and 70.83% branches. No upstream kernel, DD, PD, test
+harness or other-platform coverage measured. StrictDoc 0.30.4 parsed
+all six requirements files.
