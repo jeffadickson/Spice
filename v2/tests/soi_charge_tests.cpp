@@ -1,6 +1,7 @@
 // Qualification-only centered differences at the actual DC solution.
 // No iteration history from a perturbed bias may leak into another probe.
 #include "analysis/analyses.hpp"
+#include "analysis/soi_voltage_lte.hpp"
 #include "osdi/osdi_loader.hpp"
 #include "osdi/osdi_abi.h"
 #include "../scripts/SoiStamp.h"
@@ -188,8 +189,34 @@ static int check_layout(const std::string& dir)
     return 0;
 }
 
+// Integrate v' = t^2 by endpoint quadrature and compare the estimated
+// voltage defect with the exact integral on the final interval.
+static bool check_trap_estimator() {
+    using namespace spice::analysis::detail;
+    std::mt19937 rng(0xB3A079u);
+    std::uniform_real_distribution<double> interval(0.25, 2.0);
+    for (int k = 0; k < 1024; ++k) {
+        const double b = interval(rng), a = interval(rng), h = interval(rng);
+        const double x1 = b * ((a + b) * (a + b) + a * a) / 2;
+        const double x2 = x1 + a * a * a / 2;
+        const double x3 = x2 + h * h * h / 2;
+        const double slope = (x2 - x1) / a;
+        const double pred = x2 + h * (slope + (h + a) * (slope - x1 / b) / (a + b));
+        const double measured = (x3 - pred) * trap_voltage_scale(h, h + a, b);
+        const double exact = x3 - x2 - h * h * h / 3;
+        if (!(std::abs(measured - exact) < 1e-12)) return false;
+        const double reversed = reversal_magnitude(-h, a, b);
+        if (!(reversed >= h / 2 && reversed <= h) ||
+            reversal_magnitude(h, a, b) != h || reversal_magnitude(h, 0, b) != h)
+            return false;
+    }
+    return reversal_magnitude(1, -2, 0.5) == 0.875 &&
+           reversal_magnitude(-1, 2, 1) == 0.5;
+}
+
 int main(int argc, char **argv)
 {
+    if (!check_trap_estimator()) return 98;
     if (!check_charge_batches()) return 86;
     if (argc == 3 && std::string_view(argv[2]) == "--layout") return check_layout(argv[1]);
     const bool benchmark = argc == 4 && std::string_view(argv[3]) == "--benchmark";

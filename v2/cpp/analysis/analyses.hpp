@@ -129,7 +129,7 @@ struct TransientOptions {
     bool soi_warm_start{false}; // Use accepted-history prediction only as the Newton seed.
     // Reference-grid comparison only. Retain charge LTE, omit the additional nodal voltage estimator.
     bool soi_charge_lte{false};
-    bool soi_recovery{false}; // Geometric damping of growth on ordinary SOI trap steps.
+    bool soi_recovery{false}; // Unequal-step SOI trap estimator with bounded reversal cancellation.
 };
 
 struct TransientSample {

@@ -4440,3 +4440,87 @@ clean.coverage. Binary SHA-256 values follow.
 - WaveDiff 69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440
 - ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
 - RSpice C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6B
+
+### ARCH-QUAL-079 — unequal-step SOI voltage error (9b37ed8 plus this change)
+
+The optional --soi-recovery now replaces ARCH-QUAL-078's geometric damping.
+It remains experimental. The no-option run reproduced the three prior
+baseline Arrow SHA-256 hashes exactly. Keep the previous default because
+DD has a small remaining drift regression and the strict comparisons fail.
+
+The old quadratic predictor assumed exact past voltages. For accepted
+trap intervals b, a and trial h, endpoint quadrature of a quadratic
+derivative A t² + B t + C gives a residual A h (h+a)(h+b)/2 and an
+integration error A h³/6. Their ratio agrees with the old scale at
+equal intervals. Use it after two uninterrupted trap intervals. This
+is a local estimate for the nonlinear DAE, not an exact error bound.
+On a sign reversal, subtract half the smaller magnitude of the last
+accepted error rescaled by (h/a)³ and the current error. This heuristic
+may change acceptance. It cannot discount more than half the present
+defect. Do not rescale the charge estimator or alter tolerances.
+An accepted BE step or corner invalidates history. Never publish a rejected
+trial. Limit ordinary proposed growth to 1.5x, counting actual caps only.
+
+#### Original 50 ns ring51 runs
+
+Use ARCH-QUAL-078's Measure-Dynamic and Compare-Dynamic commands,
+modules, pinned corpus and reference executables. Baseline includes
+--soi-warm-start, candidate adds --soi-recovery. PD retained 201 DC points.
+Counts exclude the initial sample. Times are CPU seconds (wall seconds).
+Single observations with overlapping work and different export formats.
+FD took longer despite fewer steps. Do not infer a repeatable speedup.
+
+| Ring | Accepted default → candidate | Rejected | Newton iterations | OSDI evaluations |
+|---|---:|---:|---:|---:|
+| FD | 20888 → 20419 | 8144 → 6815 | 103331 → 101681 | 12282469 → 11956754 |
+| DD | 44178 → 42859 | 17909 → 17606 | 213585 → 209658 | 25647818 → 25298856 |
+| PD | 49399 → 48676 | 19780 → 18564 | 245891 → 239966 | 29673322 → 28894049 |
+
+| Ring | Default | Candidate | ngspice 47+ | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 39.59 (43.64) | 53.56 (66.54) | 4.97 (17.15) | 23.61 (84.79) |
+| DD | 148.47 (179.02) | 125.27 (141.56) | 68.59 (158.77) | 37.08 (68.48) |
+| PD | 180.09 (245.41) | 173.39 (208.90) | 28.61 (35.95) | 48.28 (76.03) |
+
+Total accepted 114465 → 111954, attempted 160298 → 154939.
+Compared with the prior geometric option (121023 accepted, 153354
+attempted), the new option accepted fewer but attempted more steps.
+
+#### WaveDiff
+
+Same unshifted 1 V rising crossings after 3 ns, no alignment, reference
+grid, 1e-4 relative, 1e-6 V and 1e-9 A absolute. Signed drift in ps/cycle.
+The refined v(out) files are the same saved references as ARCH-QUAL-078.
+All refined rise counts matched (22, 20, 31). Stock ngspice counts
+were 21, 19, 30 and RSpice counts were 22, 20, 30. No stock pass.
+
+| Ring | Refined default → old recovery → new | Refined RMS V default → new | Stock ng / RSpice new | 1 ps ng default → new |
+|---|---:|---:|---:|---:|
+| FD (2 ps) | +1.41107 → +1.00127 → +1.36558 | 0.13508 → 0.13250 | -80.166 / -40.511 | +2.57807 → +2.53149 |
+| DD (3 ps) | -2.39940 → -2.67444 → -2.42951 | 0.20456 → 0.20633 | -92.311 / -57.989 | unavailable |
+| PD (2 ps) | +0.09628 → -0.08360 → +0.09316 | 0.09860 → 0.10016 | -33.137 / -33.324 | +8.68144 → +8.67833 |
+
+DD accumulated 0.57 ps more absolute drift than default across 19
+cycles. Its 1 ps ngspice reference previously aborted. No claim of
+lossless phase. Screening used these same decks, so this is not held-out
+validation. Restricting growth only on a controlling reversal improved DD
+to -2.360 but worsened PD to +0.117. The two-interval growth limit gave
+-2.465 on DD. Exclude the scratch history run that saw a mutated header
+(use span2 for the corrected trial) and the interrupted cautious trial.
+
+#### Verification
+
+MSVC Release CLI SHA-256
+A5BF641F440D2A91C0484B11BB0CC9AE24233A03B97AC9A987ED094F0241FB66.
+Local E:/Artifacts/Spice-Estimator-9b37ed8 holds baseline, final,
+reference and times.csv files with arguments and input hashes, final-*-check,
+final-*-fine.phase.json, final-one-*, finaltests.log, finalboth.log and
+clean.coverage. CMake build -j3 and CTest -j2 --timeout 3000 passed 19/19
+including fuzz stress and public qualification. Parallel SOI tests passed,
+including 1024 randomized interval triples (0xB3A079), seeds 0xB3A073
+and 0xDDA067, replay, invalid modes and corners. Clang-cl instrumentation
+of this test measured 9/9 lines and 2/2 branches in soi_voltage_lte.hpp,
+655/1129 lines and 517/1028 branches in analyses.cpp. No CLI coverage.
+Two targeted mutations (wrong scale denominator and omitted reversal
+discount) each failed with exit 98. No broad mutation run. StrictDoc
+0.30.4 parsed the six requirement documents.

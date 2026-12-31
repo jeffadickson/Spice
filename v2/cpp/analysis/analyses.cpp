@@ -1,4 +1,5 @@
 #include "analysis/analyses.hpp"
+#include "analysis/soi_voltage_lte.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -742,6 +743,12 @@ Diagnostic run_transient(
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     const double startup_step = h_desired;
     std::size_t bp_idx = 0;
+    // Only a successful ordinary trap step can publish the signed defect.
+    // Keep trials separate so an LTE retry cannot cancel against itself.
+    std::vector<double> previous_lte(opts.soi_recovery ? voltage_peak.size() : 0);
+    std::vector<double> trial_lte(previous_lte.size());
+    bool have_defect = false;
+    unsigned trap_history = 0; // Contiguous accepted trap intervals, saturated at two.
     unsigned recovery_steps = 0;
     bool force_be_retry = false;
     double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
@@ -884,7 +891,9 @@ Diagnostic run_transient(
                 const double r = h / d12;
                 lte_scale = ((1.0 + r) * (1.0 + r) * h * h) / ((1.0 + 2.0 * r) * dt2 * dt3);
             } else {
-                lte_scale = (h * h) / (2.0 * dt2 * dt3);
+                lte_scale = opts.soi_recovery && trap_history == 2
+                    ? detail::trap_voltage_scale(h, dt2, d23)
+                    : (h * h) / (2.0 * dt2 * dt3);
             }
             can_estimate_lte = true;
         }
@@ -1006,6 +1015,7 @@ Diagnostic run_transient(
         // retaining accepted history unchanged across a rejected trial.
         double proposal = 2.0 * h;
         double voltage_ratio = 0.0;
+        bool measured_defect = false;
         EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
         StampTarget target_curr{f_curr, q_curr, g_vals, c_vals};
         const bool have_final_stamps = stamps.valid;
@@ -1068,10 +1078,17 @@ Diagnostic run_transient(
             if (soi_trap && !opts.soi_charge_lte && can_estimate_lte &&
                 std::any_of(c_vals.begin(), c_vals.end(), [](double c) { return c != 0.0; })) {
                 double norm = 0.0;
+                measured_defect = opts.soi_recovery && !use_be_step && trap_history == 2;
+                const double ratio = measured_defect && have_defect ? h / (t_prev - t_prev2) : 0.0;
                 for (std::size_t i = 0; i < voltage_peak.size(); ++i) {
                     const double scale = opts.lte_abstol + opts.lte_reltol *
                         std::max(voltage_peak[i], std::abs(x_curr[i]));
-                    norm = std::max(norm, lte_scale * std::abs(x_curr[i] - x_pred[i]) / scale);
+                    const double defect = lte_scale * (x_curr[i] - x_pred[i]);
+                    if (measured_defect) trial_lte[i] = defect;
+                    const double magnitude = measured_defect && have_defect
+                        ? detail::reversal_magnitude(defect, previous_lte[i], ratio)
+                        : std::abs(defect);
+                    norm = std::max(norm, magnitude / scale);
                 }
                 if (norm > 0.0) {
                     // Damp overshoot only on the next proposal. The cap is
@@ -1217,6 +1234,11 @@ Diagnostic run_transient(
         res.min_step_used_s = (res.accepted_steps == 1u) ? h : std::min(res.min_step_used_s, h);
         res.max_step_used_s = std::max(res.max_step_used_s, h);
 
+        if (opts.soi_recovery)
+            trap_history = use_be_step || hit_breakpoint ? 0u : std::min(2u, trap_history + 1);
+        have_defect = measured_defect && !hit_breakpoint;
+        if (have_defect) previous_lte.swap(trial_lte);
+
         /* Advance step-size proposal only on non-truncated steps so breakpoints don't collapse h. */
         if (restart_grid) {
             // Restart with BE at a corner, using the pre-cut proposal.
@@ -1239,10 +1261,9 @@ Diagnostic run_transient(
                 }
                 prior_voltage_ratio = hit_breakpoint ? 0.0 : voltage_ratio;
             }
-            // ARCH-QUAL-078. Smooth only growth between ordinary trap steps.
-            // Preserve corner restarts, tighter proposals and all LTE checks.
-            if (opts.soi_recovery && !hit_breakpoint && !use_be_step && selected > h) {
-                selected = h * std::sqrt(selected / h);
+            // ARCH-QUAL-079. Bound extrapolation without damping small increases.
+            if (opts.soi_recovery && !hit_breakpoint && !use_be_step && selected > 1.5 * h) {
+                selected = 1.5 * h;
                 ++res.recovery_caps;
             }
             // Avoid immediately doubling back into the rejected interval.

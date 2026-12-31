@@ -1181,7 +1181,7 @@ UID: ARCH-QUAL-078
 STATUS: Proposed
 TITLE: SOI transient step growth and retry accounting
 STATEMENT: >>>
-For B3SOI trapezoidal integration, distinguish rejected local error trials where charge alone requires a retry from those rejected only by the nodal voltage estimate. Exclude contact-only errors from voltage counts. Optional geometric growth damping shall act only after an accepted ordinary trapezoidal step, between the accepted interval and a larger proposed interval. Preserve tighter limits, corner and backward Euler restarts, acceptance tests and rollback. Reject combinations with competing SOI step controllers. Report growth interventions separately from rejected steps.
+For B3SOI trapezoidal integration, distinguish rejected local error trials where charge alone requires a retry from those rejected only by the nodal voltage estimate. Exclude contact-only errors from voltage counts. Optional growth damping shall act only after an accepted ordinary trapezoidal step, between the accepted interval and a larger proposed interval. Preserve tighter limits, corner and backward Euler restarts, acceptance tests and rollback. Reject combinations with competing SOI step controllers. Report growth interventions separately from rejected steps.
 <<<
 COMMENT: >>>
 Trace to analysis/analyses.cpp and CLI --soi-recovery. Check deterministic replay, changed grids, source corners, conflicting options and counters in soi_charge_tests.cpp. Compare attempted and accepted steps and unshifted phase separately in analog-replay.md before any default change.
@@ -1189,6 +1189,20 @@ Trace to analysis/analyses.cpp and CLI --soi-recovery. Check deterministic repla
 RELATIONS:
 - TYPE: Parent
   VALUE: ARCH-QUAL-077
+
+[REQUIREMENT]
+UID: ARCH-QUAL-079
+STATUS: Proposed
+TITLE: Variable-interval SOI voltage error estimation
+STATEMENT: >>>
+In optional B3SOI recovery mode, convert the quadratic voltage prediction residual to trapezoidal integration error using the actual three interval lengths after two consecutive accepted trap steps. For each voltage, compare signed errors on a common cubic time scale. Only a reversal may reduce the magnitude and at least half of the current estimate shall remain. Rejecting a trial shall not publish its error. A source corner or accepted backward Euler step shall clear error history. Preserve the independent charge bound, voltage tolerances and default grid. Count only actual restrictions of proposed growth.
+<<<
+COMMENT: >>>
+Refines ARCH-QUAL-078. See analysis/soi_voltage_lte.hpp, analysis/analyses.cpp and --soi-recovery. Verify variable-interval quadrature, reversal bounds, deterministic rollback and corner handling in soi_charge_tests.cpp. Record accepted steps, retries and unshifted rising edge drift against stock and refined references separately in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-078
 
 [REQUIREMENT]
 UID: ARCH-QUAL-011
