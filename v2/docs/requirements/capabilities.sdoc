@@ -1121,6 +1121,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-072
 
 [REQUIREMENT]
+UID: ARCH-QUAL-074
+STATUS: Proposed
+TITLE: Stream a final transient following one source sweep
+STATEMENT: >>>
+For an otherwise streamable transient preceded by one single-axis source DC sweep, explicit Arrow recording shall execute both analyses in order, report the DC point count separately and publish only transient samples. Failed sweeps or transients shall leave no partial recording. Implicit selection shall retain single-analysis restrictions. The PD benchmark shall check both analysis counts and select the recorded format without falling back to stale files.
+<<<
+COMMENT: >>>
+Trace to cpp/cli/main.cpp, scripts/Measure-Dynamic.ps1, scripts/Compare-Dynamic.ps1, tests/ArrowStreaming.ps1 and analog-replay.md. Verify identical RC recording with and without the sweep, invalid prefixes, failed steps and PD waveform comparisons. DC sample values are outside the Arrow contract.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-073
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

@@ -52,6 +52,29 @@ C1 out 0 1u
     & $Engine compare "$dir/direct.csv" "$dir/read.csv" --rtol 1e-13 --atol 1e-20
     if ($LASTEXITCODE) { throw 'stream differs from CSV' }
     $hash = (Get-FileHash -LiteralPath $record).Hash
+    # ARCH-QUAL-074. A preceding sweep must neither feed the RC history
+    # nor add any samples to the recording. Only explicit Arrow opts in.
+    $source=Get-Content -LiteralPath $deck -Raw
+    $mixed=$source.Replace('.tran',".dc V1 0 2 1`n.tran")
+    try {
+        $mixed|Set-Content -LiteralPath $deck -Encoding ascii
+        & $Engine run $deck --arrow "$dir/mixed.arrow" --profile-transient --json "$dir/mixed.json"
+        if ($LASTEXITCODE) { throw 'mixed stream rejected' }
+        $plots=(Get-Content -LiteralPath "$dir/mixed.json" -Raw|ConvertFrom-Json).analyses
+        if ($plots.Count -ne 2 -or $plots[0].kind -ne 'dc' -or $plots[0].points -ne 3 -or
+            $plots[1].kind -ne 'tran' -or $plots[1].samples -ne $count -or !$plots[1].profile.attempts -or
+            (Get-FileHash -LiteralPath "$dir/mixed.arrow").Hash -ne $hash) { throw 'mixed stream changed' }
+        & $Engine run $deck --json "$dir/implicit.json"
+        if ($LASTEXITCODE -or (Test-Path -LiteralPath "$dir/implicit.arrow")) { throw 'implicit mixed export' }
+        Assert-Rejected @('--waveform',"$dir/bad")
+        Assert-Rejected @('--arrow',"$dir/bad.arrow",'--max-transient-steps','5')
+        foreach ($prefix in '.op','.tran 1u 2u','.dc missing 0 2 1',".dc V1 0 1 1`n.dc V1 0 2 1") {
+            $source.Replace('.tran',"$prefix`n.tran")|Set-Content -LiteralPath $deck -Encoding ascii
+            Assert-Rejected @('--arrow',"$dir/bad.arrow")
+        }
+    } finally {
+        $source|Set-Content -LiteralPath $deck -Encoding ascii
+    }
     # All implicit and explicit paths must serialize the same accepted states.
     & $Engine run $deck --json "$dir/auto.json"
     if ($LASTEXITCODE -or (Get-FileHash -LiteralPath "$dir/auto.arrow").Hash -ne $hash) { throw 'default export' }

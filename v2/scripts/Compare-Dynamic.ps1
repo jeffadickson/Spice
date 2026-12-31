@@ -87,9 +87,26 @@ foreach($case in $Cases){
     $candidate="$Native/$case-native.arrow"
     $options=@('--reference-signals','--endpoint-ulp')
     if($case -eq 'pd'){
-        $candidate="$Output/pd.csv"
-        [DynamicRaw]::Project("$Native/pd-native.raw",$candidate,[string[]]@($names),$true)
-        $options=@()
+        # Trust the recorded invocation, never a leftover file of another format.
+        $isRaw=$runs[0].args -match '(?:^|\s)--raw(?:\s|$)'
+        $isArrow=$runs[0].args -match '(?:^|\s)--arrow(?:\s|$)'
+        $report=Get-Content -LiteralPath "$Native/pd-native.json" -Raw|ConvertFrom-Json
+        $plots=$report.analyses
+        if($isRaw -eq $isArrow -or $plots.Count -ne 2 -or $plots[0].kind -ne 'dc' -or
+           $plots[0].points -ne 201 -or $plots[1].kind -ne 'tran' -or
+           $plots[1].samples -lt 2 -or $plots[1].samples -ne 1+$plots[1].accepted_steps){
+            throw 'Incomplete or ambiguous PD sweep and transient'
+        }
+        if($isRaw){
+            $candidate="$Output/pd.csv"
+            [DynamicRaw]::Project("$Native/pd-native.raw",$candidate,[string[]]@($names),$true)
+            $options=@()
+        } elseif($plots[1].arrow_delivery -notin 'leased','append' -or
+                 ($null -ne $report.arrow_profile.rows -and $report.arrow_profile.rows -ne $plots[1].samples)){
+            throw 'Inconsistent PD Arrow metadata'
+        } elseif(!(Test-Path -LiteralPath $candidate -PathType Leaf)){
+            throw 'Missing PD Arrow recording'
+        }
     }
     foreach($tool in 'ng','peer'){
         $stem="$Output/$case-$tool"

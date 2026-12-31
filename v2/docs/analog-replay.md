@@ -3983,3 +3983,88 @@ Separately instrumenting the FD module gave 85.95% / 69.83% for
 SoiQualification.c and 92.31% / 75% for the in-module header. No CLI,
 upstream kernel, non-SSE2 platform or thread schedule coverage.
 StrictDoc 0.30.4 parsed all six documents.
+
+## ARCH-QUAL-074 — PD transient streaming after a source sweep
+
+The PD ring runs a single-axis source sweep followed by a transient.
+Explicit --arrow now records the transient only. JSON reports both
+analyses in order, including the sweep count but no DC sample values.
+The same shape accepts --profile-transient. Mixed --waveform still
+fails the CSV single-analysis check and a plain mixed JSON request
+does not create an implicit recording. All other streaming restrictions
+remain in force. No integration, device, bypass or timestep changes.
+
+Repeat ARCH-QUAL-073 with its serial provider setup and fresh output
+directories under an existing artifact parent. Set $refs to the matching
+ng and peer Measure-Dynamic output. The two stock comparison commands
+are expected to report disagreement. Run each independently.
+
+~~~powershell
+foreach ($path in $cor,$run,$refs) {
+    if (!(Test-Path -LiteralPath $path -PathType Container)) { throw $path }
+}
+& ./v2/tests/ArrowStreaming.ps1 -Engine $exe -Provider $env:SPICE_WAVEFORMIO -Bridge $bridge -Output $run -ExpectedDelivery leased -ExpectPipeline
+foreach ($mode in 'arrow','raw') {
+    & ./v2/scripts/Measure-Dynamic.ps1 -Corpus $cor -Engine $exe -Ngspice $ng -Rspice $rsp -TimeoutSeconds 3600 -Output "$run/$mode" -Cases pd -Tools native -Extra '--autonomous-soi' -PdRaw:($mode -eq 'raw')
+}
+& $wd --spice "$run/arrow/pd-native.arrow" "$run/raw/pd-native.raw" --reference-grid --reference-signals --endpoint-ulp --rel 1e-4 --volts 1e-6 --amps 1e-9 --threads 2 --json
+& ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$run/arrow" -Reference $refs -Output "$run/check-arrow" -Cases pd
+& ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$run/raw" -Reference $refs -Output "$run/check-raw" -Cases pd
+~~~
+
+Windows x64 MSVC Release /O2 from beeae60 plus this change.
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074, bsim3soipd/ring51.cir.
+SHA256 identifiers for the local run Spice-PD-beeae60
+
+~~~text
+deck       02FAD30229AA1CD78BF9E02F758C21C28A9C566006F476C94B4712DCA7E8462B
+CLI        9F66E7B4FA98998E76A2698B4C46AA651C9064C4BFA063481827E67BF74DE11E
+WaveDiff   69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440
+writer     160A97EA8A78732201A7E03FA6B8F4418637FFF0894F2B7B75875C1874C53168
+Arrow      009413AE4D2029913F77AABD6399CBD962CB81A4CF04AD849D98F4BDE672AAF5
+prior RAW  BAA86FC9CBA1CA6B4D066504FA0F3CE655D20D353B76B85DC5D1ADC7CBC176F7
+~~~
+
+Arrow delivered 49,447 rows in nine leased batches with zero buffer
+waits, 1.006 s finish and 0.191 s reported file time. In 70 sampled
+attempts of 69,271, device evaluation consumed 633.24 of 734.11 ms
+and the linear solver 86.68 ms. These are sampled wall times, not
+whole-run CPU attribution. The transient needed 316,420 Newton
+iterations and factorizations. Both runs completed 201 DC points,
+49,446 accepted steps and 19,825 rejected steps. Fresh RAW matched
+the prior RAW hash exactly.
+
+| Format | Bytes | Wall seconds | CPU seconds |
+| --- | ---: | ---: | ---: |
+| Arrow | 73,303,234 | 625.16 | 260.67 |
+| ASCII RAW | 171,272,294 | 1357.49 | 280.22 |
+
+One sequential pair on a busy machine, with verification overlapping
+parts of both runs. RAW output grew from 16.4 to 103.4 MB over about
+316 seconds with only 3.5 additional CPU seconds. Arrow reduced elapsed
+time by 54% here. This is an I/O-sensitive result, not a solver speedup.
+
+WaveDiff compared all 184 signals against the ARCH-QUAL-073 RAW.
+At the above tolerances 0/9,098,248 values differed. Exact-grid mode
+rejected the one-ULP endpoint difference. With the reference grid and
+endpoint correction a diagnostic at 1e-13 relative and 1e-20 absolute
+flagged 1,079,051 interpolated values (maximum 7.06e-12 V). An independent
+row check via spice-wave csv at round-trip precision matched all
+9,147,695 fields including time after rounding each field to RAW's
+15 significant digits (invariant G15), without interpolation.
+
+Reused the ARCH-QUAL-073 stock ngspice and RSpice recordings for the
+same deck hash. The unshifted v(out) comparisons still fail at
+5,547/6,229 and 9,972/11,134 respectively, with 31 versus 30 rising
+edges and drift of -33.13563 and -33.32182 ps/cycle. No new agreement,
+no refined reference rerun and no comparison of DC sample values.
+
+Release CTest -j2 passed 19/19 including fuzz stress. ArrowStreaming
+verified byte-identical 40,001-sample RC files with and without a
+three-point sweep. Invalid prefixes, missing source and step exhaustion
+failed without publishing. A targeted mutation admitting any two-command
+prefix was killed. Clang-cl instrumented main.cpp with this script
+covered 23.72% lines and 26.55% branches. No provider or script coverage
+measurement or new randomized campaign. Four negative benchmark checks
+rejected a stale RAW without Arrow, incorrect sweep count, inconsistent
+writer rows and ambiguous flags. StrictDoc 0.30.4 parsed all six files.

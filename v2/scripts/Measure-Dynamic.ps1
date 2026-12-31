@@ -6,6 +6,7 @@ param([Parameter(Mandatory)][string]$Corpus,[Parameter(Mandatory)][string]$Engin
       [ValidateSet('fd','pd','dd','buck','boost')][string[]]$Cases=@('fd','pd','dd','buck','boost'),
       [ValidateSet('native','ng','peer')][string[]]$Tools=@('native','ng','peer'),
       [ValidateRange(1,7200)][int]$TimeoutSeconds=1800,
+      [switch]$PdRaw,
       [string[]]$Extra=@())
 $ErrorActionPreference='Stop'
 foreach($dir in $Corpus,(Split-Path $Output)){
@@ -33,9 +34,9 @@ foreach($case in $Cases){
         $arguments=switch($tool){
             native {
                 'run',$deck,'--dialect','ngspice','--json',"$stem.json"
-                # PD requests a DC sweep and a transient. Execute both. The
-                # legacy RAW exporter writes the transient without a profile.
-                if($case -eq 'pd'){'--raw',"$stem.raw"}else{'--profile-transient','--arrow',"$stem.arrow"}
+                # PD retains both analyses. Keep the legacy export for paired measurements.
+                '--profile-transient'
+                if($case -eq 'pd' -and $PdRaw){'--raw',"$stem.raw"}else{'--arrow',"$stem.arrow"}
                 if($ring){'--btf-amd-order','--reuse-soi-stamps'}
                 $Extra
             }

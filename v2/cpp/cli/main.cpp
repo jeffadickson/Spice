@@ -512,10 +512,15 @@ int main(int argc, char** argv) {
         analyses.emplace_back(std::in_place_type<spice::parser::OpCommand>);
     }
 
-    // Only single-grid transients without another history consumer can stream.
-    // Keep provider-free JSON callers and explicit export choices compatible.
-    const bool streamable = analyses.size() == 1 &&
-        std::holds_alternative<spice::parser::TranCommand>(analyses.front()) &&
+    // Explicit Arrow may record a final transient after a source sweep.
+    // DC still executes first and reports its own count. Keep automatic
+    // file selection limited to standalone transients (mixed CSV remains invalid).
+    const auto* prefix_dc = analyses.size() == 2
+        ? std::get_if<spice::parser::DcCommand>(&analyses.front()) : nullptr;
+    const bool dc_then_tran = prefix_dc && prefix_dc->kind == spice::parser::DcSweepKind::Source &&
+        !prefix_dc->source2_id;
+    const bool streamable = (analyses.size() == 1 || dc_then_tran) &&
+        std::holds_alternative<spice::parser::TranCommand>(analyses.back()) &&
         deck.steps.empty() && deck.alter_decks.empty() && deck.active_data_table.empty() &&
         deck.measurements.empty() && !checks && checkpoint_out_path.empty() &&
         resume_in_path.empty() && subdivisions == 1;
@@ -531,9 +536,9 @@ int main(int argc, char** argv) {
         return kExitUsage;
     }
     if (!waveform_stem.empty()) {
-        if (streamable) arrow_path = waveform_stem + ".arrow";
+        if (streamable && !dc_then_tran) arrow_path = waveform_stem + ".arrow";
         else csv_out_path = waveform_stem + ".csv";
-    } else if (streamable && !explicit_export && !no_waveform && std::getenv("SPICE_WAVEFORMIO")) {
+    } else if (streamable && !dc_then_tran && !explicit_export && !no_waveform && std::getenv("SPICE_WAVEFORMIO")) {
         // Never create output beside a source deck implicitly.
         auto dest = json_out_path.empty() ? std::filesystem::path(deck_path).filename()
                                           : std::filesystem::path(json_out_path);
@@ -546,7 +551,7 @@ int main(int argc, char** argv) {
             !touchstone_out_path.empty() || !vcd_out_path.empty() ||
             (!json_out_path.empty() && std::filesystem::absolute(arrow_path).lexically_normal() ==
                                        std::filesystem::absolute(json_out_path).lexically_normal())) {
-            std::cerr << "error: --arrow requires a single standalone transient and separate output paths\n";
+            std::cerr << "error: --arrow requires one final transient, optionally after one source sweep, and separate output paths\n";
             return kExitUsage;
         }
         try { arrow.emplace(arrow_path, plan.signals); }
