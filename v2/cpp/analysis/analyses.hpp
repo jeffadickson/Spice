@@ -129,6 +129,7 @@ struct TransientOptions {
     bool soi_warm_start{false}; // Use accepted-history prediction only as the Newton seed.
     // Reference-grid comparison only. Retain charge LTE, omit the additional nodal voltage estimator.
     bool soi_charge_lte{false};
+    bool soi_recovery{false}; // Geometric damping of growth on ordinary SOI trap steps.
 };
 
 struct TransientSample {
@@ -147,6 +148,9 @@ struct TransientResult {
     std::size_t osdi_calls{0}; // Newton callbacks, excluding operating point and history publication.
     std::size_t warm_starts{0};
     std::size_t warm_fallbacks{0};
+    std::size_t voltage_only_retries{0}; // Charge would have accepted this trial.
+    std::size_t charge_retries{0}; // Charge alone required a retry.
+    std::size_t recovery_caps{0};
     std::size_t predicted_devices{0};
     std::size_t device_bypasses{0}; // Individual device calls avoided across Newton iterations.
     std::size_t stamp_reuses{0}; // Includes trials subsequently rejected by LTE.

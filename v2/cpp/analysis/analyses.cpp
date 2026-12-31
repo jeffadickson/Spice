@@ -552,6 +552,9 @@ Diagnostic run_transient(
                    std::holds_alternative<core::VoltageSourceSpec>(e) ||
                    std::holds_alternative<core::CurrentSourceSpec>(e);
         });
+    if (opts.soi_recovery && (!soi_trap || opts.soi_pi || opts.limit_soi_growth ||
+                              opts.soi_retry_growth || opts.soi_contact_lte || opts.soi_charge_lte))
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI recovery requires B3SOI trap without other step controls");
     if (opts.soi_charge_lte && (!soi_trap || opts.soi_pi || opts.limit_soi_growth ||
                                 opts.soi_retry_growth || opts.soi_contact_lte))
         return Diagnostic::error(StatusCode::InvalidArgument,
@@ -1056,6 +1059,7 @@ Diagnostic run_transient(
                     limit_step(trial[i], state.last[i], state.older[i], state.oldest[i], &state.current[i]);
             }
             proposal = std::min(proposal, use_be_step ? charge_limit : std::sqrt(charge_limit));
+            const bool charge_reject = proposal <= 0.9 * h;
             // ARCH-QUAL-042. Milne estimates the local voltage defect
             // from the variable-step predictor. Combine with the charge
             // limit before acceptance. The predictor restarts at corners.
@@ -1121,6 +1125,10 @@ Diagnostic run_transient(
                 if (h <= min_step) return Diagnostic::error(StatusCode::NumericalFailure,
                     "transient truncation error at minimum step");
                 ++res.rejected_steps;
+                if (soi_trap) {
+                    if (charge_reject) ++res.charge_retries;
+                    else if (!opts.soi_contact_lte) ++res.voltage_only_retries;
+                }
                 recovery_steps = opts.soi_retry_growth ? 2u : 0u;
                 h_desired = std::max(min_step, proposal);
                 continue;
@@ -1230,6 +1238,12 @@ Diagnostic run_transient(
                     selected = std::min(next, h * pi);
                 }
                 prior_voltage_ratio = hit_breakpoint ? 0.0 : voltage_ratio;
+            }
+            // ARCH-QUAL-078. Smooth only growth between ordinary trap steps.
+            // Preserve corner restarts, tighter proposals and all LTE checks.
+            if (opts.soi_recovery && !hit_breakpoint && !use_be_step && selected > h) {
+                selected = h * std::sqrt(selected / h);
+                ++res.recovery_caps;
             }
             // Avoid immediately doubling back into the rejected interval.
             // Never change acceptance, restart seeds or a tighter LTE bound.

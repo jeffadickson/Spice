@@ -1177,6 +1177,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-076
 
 [REQUIREMENT]
+UID: ARCH-QUAL-078
+STATUS: Proposed
+TITLE: SOI transient step growth and retry accounting
+STATEMENT: >>>
+For B3SOI trapezoidal integration, distinguish rejected local error trials where charge alone requires a retry from those rejected only by the nodal voltage estimate. Exclude contact-only errors from voltage counts. Optional geometric growth damping shall act only after an accepted ordinary trapezoidal step, between the accepted interval and a larger proposed interval. Preserve tighter limits, corner and backward Euler restarts, acceptance tests and rollback. Reject combinations with competing SOI step controllers. Report growth interventions separately from rejected steps.
+<<<
+COMMENT: >>>
+Trace to analysis/analyses.cpp and CLI --soi-recovery. Check deterministic replay, changed grids, source corners, conflicting options and counters in soi_charge_tests.cpp. Compare attempted and accepted steps and unshifted phase separately in analog-replay.md before any default change.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-077
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

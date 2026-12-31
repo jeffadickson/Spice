@@ -4327,3 +4327,116 @@ Release CTest passed 19/19 including fuzz stress. The original rings
 used 25,919 / 61,016 / 68,657 warm starts and no failed-seed fallback.
 That recovery branch remains unverified. The six phase discrepancies
 all grew slightly, by less than 0.044 ps/cycle. This is opt-in only.
+
+### ARCH-QUAL-078 — SOI retry attribution and geometric growth damping
+
+On 055b30d plus this change, profile the three original 50 ns ring51
+decks from RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074. PD also
+executed its 201-point DC sweep. The phase measurements below cover
+the transient only. Use the marked OSDI modules from ARCH-QUAL-076.
+
+#### Why the grids differ
+
+ngspice (src/spicelib/analysis/cktterr.c and dctran.c) and RSpice
+(crates/rspice-core/src/engine/transient/truncation.rs and the advanced
+MOS state code) use device charge history for truncation control. The
+V2 SOI path also compares converged node voltages with the predictor.
+Every one of the 45,833 baseline rejections would have passed the
+charge test. The voltage check accounts for all these retries, not
+necessarily every difference in accepted intervals. Stock output rows
+include the initial point and do not reveal the other solvers' retry
+counts. DD already emitted fewer points than stock ngspice. Charge-only
+stepping lost cycles in ARCH-QUAL-070.
+
+The new opt-in --soi-recovery takes the geometric mean of the accepted
+interval and any larger next proposal on ordinary trap steps. It does
+not change LTE thresholds, reduce a corner restart, publish a rejected
+state or override a tighter interval. Count adjustments in soi_recovery_caps.
+The profile records charge_retries when charge alone would reject and
+voltage_only_retries for remaining LTE rejections outside contact mode.
+Other failures are not attributed to voltage. A one-shot geometric cap
+after failure fired only five times on FD and increased attempts by 365.
+An additional 10% cut on voltage retries also increased total attempts
+on all three 3 ns screening runs. Neither variant shipped.
+
+| Ring | Stock rows ng / RSpice | Accepted before → damped | Rejected | Attempts | Newton iterations | OSDI callbacks |
+|---|---:|---:|---:|---:|---:|---:|
+| FD | 19015 / 8909 | 20888 → 22102 | 8144 → 4749 | 29032 → 26851 | 103331 → 93623 | 12282469 → 11031578 |
+| DD | 47150 / 7049 | 44178 → 46707 | 17909 → 13446 | 62087 → 60153 | 213585 → 202287 | 25647818 → 24101471 |
+| PD | 6229 / 11134 | 49399 → 52214 | 19780 → 14136 | 69179 → 66350 | 245891 → 232522 | 29673322 → 27776133 |
+
+Across these decks the accepted grid grew 5.73%, retries fell 29.46%
+and total attempts fell 4.33%. Keep the default unchanged. Fewer solves
+did not yield a uniformly more accurate or smaller accepted grid.
+
+#### Unshifted WaveDiff phase
+
+Drift in ps/cycle from first to last paired rising 1 V crossing of
+v(out) after 3 ns. Positive means the candidate loses time. No alignment.
+Candidate rises stayed at 22, 20 and 31. Stock ngspice had 21, 19 and 30,
+RSpice had 22, 20 and 30. Every completed refined reference had the
+candidate rise count. All strict waveform comparisons still disagree.
+
+| Ring | Stock ngspice | Stock RSpice | Prior refined ngspice | Additional 1 ps ngspice |
+|---|---:|---:|---:|---:|
+| FD | -80.119 → -80.534 | -40.467 → -40.873 | +1.411 → +1.001 | +2.578 → +2.165 |
+| DD | -92.276 → -92.604 | -57.958 → -58.232 | -2.399 → -2.674 | aborted |
+| PD | -33.136 → -33.317 | -33.322 → -33.502 | +0.096 → -0.084 | +8.681 → +8.502 |
+
+Use prior 2 ps FD and PD, 3 ps DD references from ARCH-QUAL-070.
+Unshifted output RMS voltage changed from 0.13508 to 0.09860,
+0.20456 to 0.21984 and 0.09860 to 0.12286 respectively. PD drift
+improved slightly while RMS worsened. In additional diagnostics change
+only TMAX of the saved refined decks, extract the transient plot from
+PD's multi-plot ASCII RAW, and exclude incomplete runs. DD at 1, 1.5
+and 2.5 ps stopped near 5.27 ns on ve#branch, as did the earlier
+2 ps experiment. No DD improvement or converged reference is established.
+
+#### Reproduction and checks
+
+Run v2/scripts/Measure-Dynamic.ps1 with -Corpus, -Engine, -Ngspice,
+-Rspice and fresh -Output paths, -Cases fd,dd,pd -Tools ng,peer.
+Repeat with -Tools native -Extra @('--soi-warm-start') and again
+adding '--soi-recovery' to that array. The script supplies --btf-amd-order,
+--reuse-soi-stamps, --profile-transient and Arrow output. Use
+Compare-Dynamic.ps1 -WaveDiff $wd -Native $native -Reference $reference
+-Output $fresh -Cases fd,dd,pd for stock. For refined comparisons use
+wavediff --spice candidate.arrow reference.raw --reference-grid
+--reference-signals --endpoint-ulp --rel 1e-4 --volts 1e-6 --amps 1e-9
+--threads 2 with --json and separately --plot 'v(out)' followed by
+Measure-RingPhase from RingPhase.ps1.
+
+Windows MSVC Release, cmake --build $build -j2, ctest --test-dir $build
+-j2 --timeout 3000 --output-on-failure passed 19/19 including fuzz stress.
+spice_v2_soi_charge_tests $modules $corpus --parallel passed including
+seeds 0xB3A073 and 0xDDA067, deterministic grids, corners and invalid
+controls. Clang-cl coverage of analyses.cpp from that test alone was
+637/1111 lines (57.34%) and 483/994 branches (48.59%). No CLI coverage
+measurement. Replacing the geometric update with a no-op while still
+counting it failed test 94. One targeted mutation, no broad campaign.
+StrictDoc 0.30.4 read all six requirement documents.
+
+#### Timing and provenance
+
+Single process runs, seconds of CPU (wall in parentheses). Native final
+pairs ran sequentially, baseline then damped. All six release Arrow
+hashes matched the recordings used for WaveDiff. Reference runs overlapped
+other work. Output formats differ (native Arrow, reference ASCII RAW),
+so elapsed times are not isolated solver comparisons. FD baseline also
+overlapped the tail of CTest. No general speedup claim.
+
+| Ring | V2 baseline | V2 damped | ngspice 47+ | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 68.56 (104.01) | 57.88 (89.17) | 5.20 (26.47) | 24.33 (215.40) |
+| DD | 201.30 (324.36) | 195.80 (359.44) | 64.48 (205.98) | 36.86 (267.55) |
+| PD | 249.52 (393.64) | 208.06 (380.24) | 29.50 (74.88) | 53.30 (196.23) |
+
+Local E:/Artifacts/Spice-Step-055b30d contains reference, base, smooth,
+release-{base,smooth}-{fd,dd,pd}, per-run times.csv with arguments and
+SHA-256 hashes, *-check, *-fine.phase.json, one, finaltests.log and
+clean.coverage. Binary SHA-256 values follow.
+
+- CLI BADC15069E77E60787D4198921E7B12331D543540E4CC64E0070DB0CCDC3BA8F
+- WaveDiff 69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440
+- ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- RSpice C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6B

@@ -479,6 +479,33 @@ int main(int argc, char **argv)
         retry.soi_pi = false;
         retry.limit_soi_growth = true;
         if (spice::analysis::run_transient(plan, retry, repeat_wave).ok()) return 67;
+        // ARCH-QUAL-078. Recovery may change future knots, never drop a
+        // source corner or carry proposal memory into the next run.
+        auto recovery = tr;
+        recovery.soi_recovery = true;
+        spice::analysis::TransientResult settled{}, again{};
+        if (!spice::analysis::run_transient(plan, recovery, settled).ok() ||
+            !spice::analysis::run_transient(plan, recovery, again).ok() ||
+            settled.samples.empty() || settled.samples.back().time_s != recovery.stop_s ||
+            settled.samples.size() != again.samples.size() ||
+            settled.recovery_caps != again.recovery_caps ||
+            settled.recovery_caps > settled.accepted_steps || settled.recovery_caps == 0 ||
+            std::equal(settled.samples.begin(), settled.samples.end(),
+                       first.samples.begin(), first.samples.end(),
+                       [](const auto& a, const auto& b) { return a.time_s == b.time_s; }) ||
+            settled.voltage_only_retries + settled.charge_retries != settled.rejected_steps)
+            return 94;
+        for (std::size_t i = 0; i < settled.samples.size(); ++i)
+            if (settled.samples[i].time_s != again.samples[i].time_s ||
+                settled.samples[i].values != again.samples[i].values) return 95;
+        for (const double corner : {20e-12, 120e-12, 170e-12, 270e-12})
+            if (std::none_of(settled.samples.begin(), settled.samples.end(), [corner](const auto& sample) {
+                return std::abs(sample.time_s - corner) < 1e-22;
+            })) return 96;
+        std::cout << family << " recovery caps " << settled.recovery_caps << " retries "
+                  << settled.charge_retries << " charge " << settled.voltage_only_retries << " voltage\n";
+        recovery.soi_charge_lte = true;
+        if (spice::analysis::run_transient(plan, recovery, again).ok()) return 97;
         // Reject stale trial stamps by comparing every sample on the same
         // plan, including all retries and a return to ordinary evaluation.
         if (first.stamp_reuses != 0) return 29;
