@@ -32,6 +32,14 @@ m1 d g s e n1 w=10u l=0.25u
 .end
 "@
         [IO.File]::WriteAllText("$inputDir/$family.cir",$deck+"`n")
+        # ARCH-QUAL-076. The stock cards disable the width effect. Exercise
+        # nonzero exponents and a second geometry against independent ngspice.
+        $model=Get-Content -LiteralPath "$inputDir/nmos$family.mod" -Raw
+        $width=$model.Replace('DVT0W = 0        DVT1W = 0 ','DVT0W = 0.15     DVT1W = 10000 ')
+        if($width -eq $model){throw "Unexpected width parameters in $family"}
+        [IO.File]::WriteAllText("$inputDir/width-$family.mod",$width)
+        $variant=$deck.Replace("nmos$family.mod","width-$family.mod").Replace('w=10u l=0.25u','w=5u l=0.3u')
+        [IO.File]::WriteAllText("$inputDir/width-$family.cir",$variant+"`n")
         # Unlike the diagnostic DEBUG=-1 ramps, these cards stamp
         # displacement currents. Include rise, plateau and falling edge.
         $active=$deck.Replace('dc 1.2 ac 1','pulse(1.2 1.201 20p 100p 100p 50p 400p)').
@@ -52,12 +60,15 @@ m1 d g s e n1 w=10u l=0.25u
         Copy-Item -LiteralPath $file -Destination "$inputDir/body-$family.cir"
     }
     $run=Join-Path $Output 'ac-results'
-    & "$PSScriptRoot/../scripts/Run-OriginalCorpus.ps1" -Corpus $inputDir -Engine $Engine -Output $run -Ngspice $Ngspice|Out-Null
+    # This bounded suite asserts exact CSV comparison counts independently
+    # of the optional Arrow provider. Full rings use the Arrow path.
+    & "$PSScriptRoot/../scripts/Run-OriginalCorpus.ps1" -LegacyCsv -Corpus $inputDir -Engine $Engine -Output $run -Ngspice $Ngspice|Out-Null
     $results=@(& "$PSScriptRoot/../scripts/Compare-OriginalCorpus.ps1" -Run $run -Reference $run)
-    if($results.Count -ne 9){throw 'Incomplete AC/body/charge suite'}
+    if($results.Count -ne 12){throw 'Incomplete AC/body/charge suite'}
     foreach($row in $results){
         $expected=switch($row.deck){
             'fd.cir' {112}
+            'width-fd.cir' {112}
             'charge-fd.cir' {1360}
             'charge-dd.cir' {1530}
             'charge-pd.cir' {1530}

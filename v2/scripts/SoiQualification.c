@@ -81,6 +81,9 @@ typedef struct
     double pool[2048];
     unsigned used, next;
     int capture_dynamic;
+#ifndef PD_KERNEL
+    double body_factor;
+#endif
 } Frame;
 // ARCH-QUAL-075. Put the pointer tables and numeric scratch after the
 // fixed header. Only diagnostic descriptors need the extra debug nodes.
@@ -122,6 +125,14 @@ static void bind_matrices(Instance *s, Frame *f)
 }
 static __declspec(thread) Frame *active;
 #define frame (*active)
+#ifndef PD_KERNEL
+// ARCH-QUAL-076. Only the geometry coefficient is invariant. Voltage
+// and temperature dependent terms and derivatives remain in the load.
+double spice_body_factor(void)
+{
+    return frame.body_factor;
+}
+#endif
 static __declspec(thread) jmp_buf failure;
 double CONSTroot2 = 1.4142135623730951, CONSTvt0 = 0.025864925786328753;
 static void message(int kind, const char *fmt, ...)
@@ -394,6 +405,12 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
         // The charge row belongs to B, never the external contact P.
         if (s->pins == 5 && s->count == 6 && (d->K(pNode) != 5 || d->K(bNode) != 6))
             return BAD;
+#endif
+#ifndef PD_KERNEL
+        // Recomputed after every setup, including temperature changes and
+        // relocated copies. Preserve the two independently rounded exp calls.
+        const double exponent = -d->pParam->K(dvbd1) * d->pParam->K(leff) / d->pParam->K(litl);
+        frame.body_factor = d->pParam->K(dvbd0) * (exp(0.5 * exponent) + 2 * exp(exponent));
 #endif
         memcpy(&frame.initial, d, sizeof *d);
         frame.owner = s;

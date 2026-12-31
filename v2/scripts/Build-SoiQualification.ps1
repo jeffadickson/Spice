@@ -65,6 +65,19 @@ if (ckt->CKTmode & MODETRAN)
                 # Only the checked local kernel copy is instrumented. Replay the
                 # kernel's own zero-charge stamp without redoing its bias solve.
                 $text=[IO.File]::ReadAllText($file)
+                # ARCH-QUAL-076. Only shorten the two width exponentials
+                # for the exact exp(+/-0) case. Keep the bias derivative,
+                # threshold branch and nonzero libm call unchanged.
+                $tag=$id.ToUpperInvariant()
+                $width=[regex]("(?m)(T0 = -0\.5[^;`r`n]*pParam->${tag}dvt1w[^;`r`n]*;\s*if \(T0 > -EXPL?_THRESHOLD\)\s*\{\s*T1 = )exp\(T0\);")
+                if($width.Matches($text).Count -ne 2){throw "Unexpected width terms in $file"}
+                $text=$width.Replace($text,'${1}T0 == 0.0 ? 1.0 : exp(T0);')
+                if($family -ne 'pd'){
+                    $body=[regex]::Escape("T0 = -pParam->${tag}dvbd1 * pParam->${tag}leff / pParam->${tag}litl;")+
+                          '\s*'+[regex]::Escape("T1 = pParam->${tag}dvbd0 * (exp(0.5*T0) + 2*exp(T0));")
+                    if([regex]::Matches($text,$body).Count -ne 1){throw "Unexpected body factor in $file"}
+                    $text="extern double spice_body_factor(void);`n"+[regex]::Replace($text,$body,'T1 = spice_body_factor();')
+                }
                 # FD and DD use a process-wide NaN diagnostic latch. Isolate
                 # it per trial so one device cannot mask a later fatal error.
                 if($family -ne "pd"){

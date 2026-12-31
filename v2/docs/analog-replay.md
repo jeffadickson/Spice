@@ -4150,3 +4150,75 @@ check 92. Parallel charge checks passed with seeds 0xDDA067 and
 was 86.73% lines and 70.83% branches. No upstream kernel, DD, PD, test
 harness or other-platform coverage measured. StrictDoc 0.30.4 parsed
 all six requirements files.
+
+## ARCH-QUAL-076 — geometry and narrow-width exponentials
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 computes the DD
+body coefficient from just dvbd0, dvbd1, leff and litl in
+rspice-core-devices/src/device/mosfet/b3soi/dd/eval.rs. The pinned
+FD/DD C kernels use the same inputs. Compute it after kernel setup
+and temperature processing and retain it in the instance frame.
+Reinitializing or relocating an instance rebuilds it. Retain the
+original two exp calls and their operation order. Leave the voltage
+factor and derivatives inside the trial. PD has no such substitution.
+
+Both narrow-width branches in each family retain their threshold
+checks and derivative code. The generated local copy uses 1.0 only
+when the computed exp argument equals positive or negative zero.
+Do not infer a zero argument from model settings alone. Other
+arguments still call exp, including tiny nonzero arguments. The
+builder checks the pinned input tree and substitution counts.
+No model file, timestep rule, tolerance or solver change.
+
+Windows x64 8e19bda plus this change, same ngspice pin and clang-cl
+flags as ARCH-QUAL-075. Artifacts Spice-Exp-8e19bda. Repeat its build,
+parallel and native measurement commands, set $refs to a fresh child
+of $run, and generate references before running comparisons:
+
+~~~powershell
+if (!(Test-Path -LiteralPath $run -PathType Container)) { throw $run }
+& ./v2/tests/SoiQualification.ps1 -Corpus $cor -Engine $exe -Provider $run -Ngspice $ng -Output $run
+& ./v2/scripts/Measure-Dynamic.ps1 -Corpus $cor -Engine $exe -Ngspice $ng -Rspice $rsp -TimeoutSeconds 2400 -Output $refs -Cases fd,dd,pd -Tools ng,peer
+~~~
+
+One 50 ns original-deck run per tool. Wall / process CPU seconds
+under contention with concurrent jobs. The tools use their own
+adaptive grids and export different signals and formats. No isolated
+solver speed claim. Last columns show unshifted v(out) drift in ps/cycle.
+
+| Ring | Native | ngspice | RSpice | vs ngspice | vs RSpice |
+|---|---:|---:|---:|---:|---:|
+| FD | 198.54 / 66.16 | 24.41 / 4.95 | 117.63 / 22.75 | -80.07 | -40.42 |
+| DD | 515.69 / 202.80 | 139.82 / 63.59 | 157.01 / 32.58 | -92.26 | -57.95 |
+| PD | 613.07 / 246.48 | 51.36 / 24.94 | 148.71 / 45.73 | -33.14 | -33.32 |
+
+All native Arrow files matched the ARCH-QUAL-075 files byte for byte
+(20,912 / 44,119 / 49,447 samples). WaveDiff on the reference grid
+at 1e-4 relative, 1e-6 V and 1e-9 A still failed all six comparisons.
+No refined comparison or PD DC value qualification. In the shorter
+ARCH-QUAL-075 diagnostics, old/new/new/old with providers from
+8e19bda and this change, all 12 outputs matched. Mean process CPU
+seconds changed from 2.758 to 2.742 FD, 7.617 to 7.109 DD and
+7.320 to 7.188 PD. Two measurements per version are insufficient
+to establish a general improvement.
+
+Provider SHA256
+
+~~~text
+FD CEB3F38CBF97B47D4D87F603F151AE0D2DA4D8FFD6E35065D21A017851A2076B
+DD 1BDF0A5389E4D2C1EB6B2590BCB8F45ACC37BD5D2446B847CCDBCF4713B10E30
+PD 4B00F580C98E397978DBEF5BC598AF91592B63352F5C5FD4786E9573B13863CE
+~~~
+
+Release CTest -j2 passed 19/19 including fuzz stress. Parallel
+charge tests passed with seeds 0xDDA067 and 0xB3A073. The first
+focused run failed to record three transient fixtures without an
+Arrow provider. The suite now explicitly requests its CSV format.
+All 12 ngspice comparisons passed (47,277 values), along with nine
+invalid inputs and the DD ramp completion check. The three new
+fixtures use DVT0W=0.15, DVT1W=10000, W=5 um and L=0.3 um.
+Forcing both FD width exponentials to unity failed 14/112 values
+against ngspice on width-fd.cir. LLVM targeted parallel test coverage
+was 86.97% line / 71.25% branch in SoiQualification.c and 67.88% /
+40.21% in the generated FD load. No DD/PD or PowerShell coverage
+measured. StrictDoc 0.30.4 parsed all six requirement documents.

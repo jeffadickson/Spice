@@ -1149,6 +1149,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-073
 
 [REQUIREMENT]
+UID: ARCH-QUAL-076
+STATUS: Proposed
+TITLE: Reuse SOI geometry terms without rounding trial voltages
+STATEMENT: >>>
+Compute the FD and DD DVBD geometry coefficient once per instance setup after temperature processing. Preserve the original order of operations and independent exponential evaluations. For FD, DD and PD narrow-width threshold terms, substitute unity only for an exactly zero exponential argument. Keep nonzero and exceptional argument handling, branch thresholds, voltage dependence and derivative stamping unchanged. Reject unexpected pinned source patterns during provider generation.
+<<<
+COMMENT: >>>
+Trace to scripts/Build-SoiQualification.ps1, scripts/SoiQualification.c and tests/SoiQualification.ps1. Verify nonzero width effects with ngspice, compare original ring recordings with the previous providers, and report measured times separately from arithmetic savings in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-075
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
