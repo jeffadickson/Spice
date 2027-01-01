@@ -4885,3 +4885,89 @@ reproduced the ARCH-QUAL-080 WaveDiff mismatch counts and phase table.
 Unshifted refined v(out) drift was +1.411, -2.399 and +0.096 ps/cycle
 respectively, pairing 22/22, 20/20 and 31/31 rises. All stock and
 refined pointwise comparisons still fail. No PD DC value comparison.
+
+### ARCH-QUAL-084 — certify an evaluated SOI iterate (experimental)
+
+Base d628c25, same optional ARCH-QUAL-082 provider for both runs.
+The solver ordinarily applies the last small Newton correction and
+evaluates all devices again. With --soi-certify it may instead return
+the point already evaluated during the preceding accepted line-search
+probe. Both the physical scaled residual (<= 1) and a newly solved,
+unscaled correction (<= 0.01 in existing update units) must pass there.
+The 1% bound is a conservative experimental choice. Check linear
+backward error and voltage limiting before this decision. Never apply
+the unevaluated correction. Keep F, Q and both Jacobians at the returned
+point. This can change the integration grid.
+
+The option implies autonomous SOI, exact bypass and converged stamp reuse.
+The same restrictions apply (stateless B3SOI trapezoidal transients,
+no adaptive mode or device predictions). The C++ caller enables
+soi_certify in addition to autonomous_soi, bypass_soi_devices and
+reuse_soi_stamps. Only the direct stage can use it. The JSON field
+certified_iterates includes subsequently rejected attempts. Each hit
+saves a probe and still costs a linear solve. RSpice 29c28a0 checks
+device convergence by family in circuit/nonlinear.rs. This implementation
+uses the existing DAE residual and correction tests at the same bias.
+
+Reproduce with Measure-Dynamic.ps1 using the ARCH-QUAL-083 inputs.
+Use -Extra @('--soi-warm-start') for the control and add '--soi-certify'
+to the array for the candidate. CLI SHA-256
+C3A1556E73D59E663158ED9519138B9F1772520EB1C0DEE9D8249BB153A5C00D.
+Evidence under E:/Artifacts/Spice-Newton-d628c25, including per-run
+times.csv, old-*, new-*, diff-* and reference directories. Compare
+each case with Compare-Dynamic.ps1. Keep the original unaligned
+reference grids and the same saved refined v(out) references as
+ARCH-QUAL-080, relative 1e-4, absolute 1e-6 V and 1e-9 A.
+
+#### Checks
+
+- Release spice_v2_soi_charge_tests --parallel compared serial and
+  ordered execution with both starting policies and certification on/off.
+  Includes seeds 0xDDA067, 0xB3A073 and 0xB3A079. Disabling certification
+  in a scratch build failed check 81. No broad mutant campaign.
+- SoiQualification.ps1 agreed on 47277 values in 12 ordinary fixtures.
+  Repeated the three charge-*.cir fixtures with Run-OriginalCorpus.ps1
+  -LegacyCsv -SolverOptions @('--soi-warm-start','--soi-certify')
+  and Compare-OriginalCorpus.ps1. All 4420 values agreed with ngspice.
+  No output was published for five invalid CLI combinations (operating
+  point only, RC, prediction, adaptive, backward Euler).
+- StrictDoc 0.30.4 parsed six documents. Targeted clang-cl LLVM coverage
+  from --parallel (cov2/coverage.txt) measured lines / branches
+  54.24% / 39.25% in newton.cpp, 58.13% / 50.58% in analyses.cpp and
+  77.11% / 50.23% in soi_charge_tests.cpp. No CLI, provider or Linux
+  coverage measurement.
+- Release cmake --build and ctest --test-dir $build -j2 passed 19/19
+  including fuzz stress and public qualification.
+
+#### Original 50 ns ring51 results
+
+Control to candidate using the same executable. Each control Arrow hash
+matched d628c25. Each candidate grid changed. PD also ran its original
+DC sweep, without a separate DC value comparison.
+
+| Ring | Newton iterations | Device callbacks | Probes skipped | Accepted | Rejected |
+|---|---:|---:|---:|---:|---:|
+| FD | 103331 → 101316 | 11731897 → 9998725 | 14459 | 20888 → 20853 | 8144 → 7242 |
+| DD | 213585 → 210518 | 24341223 → 19679720 | 40963 | 44178 → 44187 | 17909 → 17842 |
+| PD | 245891 → 246745 | 28291329 → 23553722 | 45977 | 49399 → 49394 | 19780 → 19748 |
+
+Process CPU / elapsed seconds. Single overlapping runs under contention,
+different recording formats and grids. The 14.6% aggregate CPU reduction
+is a measurement on these decks, not an isolated speed guarantee.
+
+| Ring | Control | Candidate | ngspice | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 44.48 / 108.49 | 38.89 / 105.20 | 5.64 / 22.88 | 24.17 / 67.69 |
+| DD | 145.20 / 412.78 | 123.61 / 383.61 | 66.34 / 156.85 | 36.56 / 256.86 |
+| PD | 188.48 / 448.87 | 160.44 / 415.11 | 26.53 / 81.30 | 46.03 / 177.10 |
+
+WaveDiff unshifted v(out) drift in ps/cycle after 3 ns. All refined
+rise counts matched. FD and PD absolute drift increased slightly against
+both stock simulators. Stock ngspice has one fewer rise on each ring,
+RSpice one fewer on PD. All pointwise comparisons still fail.
+
+| Ring | Refined control → candidate | Refined rises | Refined RMS V | Stock ng / peer | Stock misses ng / peer |
+|---|---:|---:|---:|---:|---:|
+| FD | +1.41107 → +1.26336 | 22/22 | 0.12435 | -80.282 / -40.612 | 157802/228180, 71502/106908 |
+| DD | -2.39940 → -2.38743 | 20/20 | 0.20421 | -92.264 / -57.946 | 492770/565800, 57081/84588 |
+| PD | +0.09628 → +0.09564 | 31/31 | 0.09855 | -33.137 / -33.323 | 5547/6229, 9972/11134 |

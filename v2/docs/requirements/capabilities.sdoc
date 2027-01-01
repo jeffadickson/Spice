@@ -1261,6 +1261,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-077
 
 [REQUIREMENT]
+UID: ARCH-QUAL-084
+STATUS: Proposed
+TITLE: Optional certification of an evaluated SOI iterate
+STATEMENT: >>>
+For an explicitly selected autonomous stateless SOI transient, direct physical Newton may retain an evaluated trial after an accepted line-search probe if its scaled residual is at most one and the new full unscaled correction is at most one hundredth of the existing update bound. Require the ordinary linear backward-error check. Exclude initial guesses, limited evaluations, device predictions and continuation stages. Keep the solution and its current, charge and Jacobian arrays together. Preserve timestep acceptance, rollback and default behavior.
+<<<
+COMMENT: >>>
+Trace to solver/newton.cpp, analysis/analyses.cpp, cli/main.cpp --soi-certify and soi_charge_tests.cpp. Count skipped probes separately from linear solves and rejected timesteps. Compare serial and ordered replay, unshifted ring phase, complete reference grids and the unchanged default path in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-077
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

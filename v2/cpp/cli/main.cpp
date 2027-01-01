@@ -144,7 +144,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth | --soi-recovery] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--soi-warm-start] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth | --soi-recovery] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--soi-warm-start] [--soi-certify] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -329,6 +329,7 @@ int main(int argc, char** argv) {
     bool predict_soi_devices = false;
     bool bypass_soi_devices = false;
     bool soi_warm_start = false;
+    bool soi_certify = false;
     bool reuse_soi_stamps = false, autonomous_soi = false, parallel_soi = false;
     std::string method_override;
     spice::parser::Dialect dialect = spice::parser::Dialect::Auto;
@@ -384,6 +385,8 @@ int main(int argc, char** argv) {
             bypass_soi_devices = true;
         } else if (arg == "--parallel-soi") {
             parallel_soi = true;
+        } else if (arg == "--soi-certify") {
+            soi_certify = autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--soi-warm-start") {
             soi_warm_start = autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--autonomous-soi") {
@@ -532,6 +535,10 @@ int main(int argc, char** argv) {
     if (soi_recovery && !streamable) {
         std::cerr << "error: --soi-recovery requires one streamable transient\n";
         return kExitUsage;
+    }
+    if (soi_certify && !streamable) {
+        std::cerr << "error: --soi-certify requires one streamable transient\n";
+        return 2;
     }
     if (soi_warm_start && !streamable) {
         std::cerr << "error: --soi-warm-start requires one streamable transient\n";
@@ -938,6 +945,7 @@ int main(int argc, char** argv) {
                 opts.limit_soi_growth = limit_soi_growth;
                 opts.autonomous_soi = autonomous_soi;
                 opts.soi_warm_start = soi_warm_start;
+                opts.soi_certify = soi_certify;
                 opts.reuse_soi_stamps = reuse_soi_stamps;
                 opts.bypass_soi_devices = bypass_soi_devices;
                 opts.predict_soi_devices = predict_soi_devices;
@@ -968,6 +976,7 @@ int main(int argc, char** argv) {
                      << ", \"device_ns\":" << profile.device_ns << ", \"linear_ns\":" << profile.linear_ns
                      << ", \"error_ns\":" << profile.error_ns << ", \"record_ns\":" << profile.record_ns << "}";
             }
+            if (soi_certify) json << ", \"certified_iterates\": " << res.certified_iterates;
             if (soi_warm_start) json << ", \"warm_starts\": " << res.warm_starts
                                      << ", \"warm_fallbacks\": " << res.warm_fallbacks;
             if (arrow) json << ", \"arrow_delivery\": \"" << (arrow->uses_buffers() ? "leased" : "append") << "\"";

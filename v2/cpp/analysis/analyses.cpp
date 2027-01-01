@@ -524,6 +524,8 @@ Diagnostic run_transient(
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name.starts_with("b3soi");
         });
+    if (opts.soi_certify && !opts.autonomous_soi)
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI certification requires autonomous SOI");
     if (opts.soi_warm_start && !opts.autonomous_soi)
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI warm start requires autonomous SOI");
     if (opts.autonomous_soi && (!opts.reuse_soi_stamps || !opts.bypass_soi_devices || opts.predict_soi_devices))
@@ -935,6 +937,7 @@ Diagnostic run_transient(
 
             solver::NewtonReport nrep{};
             prob.autonomous_soi = opts.autonomous_soi;
+            if (opts.soi_certify) prob.certified_iterates = &res.certified_iterates;
             if (opts.profile) prob.osdi_calls = &res.osdi_calls;
             prob.workspace = &workspace;
             prob.profile = sample;

@@ -549,6 +549,9 @@ int main(int argc, char **argv)
         // Alternate accepted and rejected bias histories, then compare every
         // recorded knot and retry count against a serial solve.
         // Check both the original seed and the accepted-history seed.
+        // ARCH-QUAL-084. Cover exact probe certification independently
+        // of warm seeding, including rejected steps and ordered replay.
+        for (const bool certify : {false, true})
         for (const bool warm : {false, true}) {
             if (!parallel) break;
             if (plan.enable_parallel_soi()) return 78; // only one device
@@ -566,6 +569,10 @@ int main(int argc, char **argv)
             options.soi_warm_start = true;
             spice::analysis::TransientResult invalid{};
             if (spice::analysis::run_transient(mixed, options, invalid).ok()) return 93;
+            options.soi_warm_start = false;
+            options.soi_certify = true;
+            if (spice::analysis::run_transient(mixed, options, invalid).ok()) return 111;
+            options.soi_certify = certify;
             options.soi_warm_start = warm;
             options.autonomous_soi = options.reuse_soi_stamps = options.bypass_soi_devices = true;
             spice::analysis::TransientResult serial{}, paired{};
@@ -577,6 +584,9 @@ int main(int argc, char **argv)
                 if (!spice::analysis::run_transient(mixed, options, paired).ok() ||
                     mixed.parallel_passes() <= before || serial.samples.size() != paired.samples.size() ||
                     serial.rejected_steps != paired.rejected_steps ||
+                    serial.certified_iterates != paired.certified_iterates ||
+                    (serial.certified_iterates != 0) != certify ||
+                    serial.certified_iterates > serial.accepted_steps + serial.rejected_steps ||
                     !serial.osdi_calls || serial.osdi_calls != paired.osdi_calls ||
                     (serial.warm_starts != 0) != warm || serial.warm_starts != paired.warm_starts ||
                     serial.total_newton_iterations != paired.total_newton_iterations ||

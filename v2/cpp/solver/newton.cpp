@@ -113,7 +113,7 @@ Diagnostic run_newton_stage(
     std::vector<double>& x,
     NewtonScratch& s,
     NewtonReport& report,
-    bool monotone = true) {
+    bool monotone = true, bool direct = false) {
     const std::uint32_t dim = plan.unknown_count();
     SPICE_CONTRACT_PRE(x.size() == dim);
     SPICE_CONTRACT_PRE(opts.max_iterations > 0);
@@ -168,6 +168,20 @@ Diagnostic run_newton_stage(
             if (max_dv > opts.max_voltage_step) {
                 step_scale = opts.max_voltage_step / max_dv;
             }
+        }
+
+        // ARCH-QUAL-084. Certify the current physical iterate using its
+        // actual residual and the unscaled correction just solved for.
+        // Keep x and all four stamps together. Do not apply a correction
+        // without evaluating it. Exclude seeds, predictions and recovery.
+        if (direct && problem.certified_iterates && problem.autonomous_soi &&
+            problem.mode == dae::AnalysisMode::Transient && problem.converged_stamps &&
+            !problem.predicted_devices && !plan.has_stateful_osdi && state_valid &&
+            !was_limited && step_scale == 1.0 && res_norm <= 1.0 && upd_norm <= 0.01) {
+            ++*problem.certified_iterates;
+            report.max_scaled_residual = res_norm;
+            report.max_scaled_update = upd_norm;
+            return Diagnostic::success();
         }
 
         bool used_full_step = (step_scale == 1.0);
@@ -292,9 +306,9 @@ Diagnostic solve_newton(
     /* Stage 1: Direct physical Newton from caller guess (gmin = 0, source_scale = 1.0). */
     auto& x = scratch.trial;
     x = in_out_x;
-    if (auto d = run_newton_stage(plan, linear_solver, problem, opts, 0.0, x, scratch, out_report);
+    if (auto d = run_newton_stage(plan, linear_solver, problem, opts, 0.0, x, scratch, out_report, true, true);
         d.ok()) {
-        // The final full-step residual and update tests succeeded at x.
+        // The physical residual and full correction tests succeeded for the returned iterate.
         // Recovery stages, limiters and other analysis modes always re-evaluate.
         if (auto* stamps = problem.converged_stamps;
             stamps && problem.mode == dae::AnalysisMode::Transient && !plan.has_stateful_osdi && !scratch.step_limited) {
