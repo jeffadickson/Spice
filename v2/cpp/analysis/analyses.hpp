@@ -133,6 +133,7 @@ struct TransientOptions {
     bool soi_charge_lte{false};
     bool soi_step_control{false}; // Independent charge limits, event fitting and order promotion.
     bool soi_forecast{false}; // Limit growth using same-sign voltage trends on direct storage.
+    bool soi_gear3{false}; // Variable-step Gear3 on smooth SOI history, with order restart.
     bool soi_filter{false}; // Smooth growth only after two accepted trap estimates.
     bool soi_recovery{false}; // Unequal-step SOI trap estimator with bounded reversal cancellation.
 };
@@ -156,6 +157,7 @@ struct TransientResult {
     std::size_t warm_fallbacks{0};
     std::size_t voltage_only_retries{0}; // Charge would have accepted this trial.
     std::size_t charge_retries{0}; // Charge alone required a retry.
+    std::size_t gear3_steps{0}; // Accepted third-order intervals only.
     std::size_t filtered_steps{0};
     std::size_t recovery_caps{0};
     std::size_t predicted_devices{0};

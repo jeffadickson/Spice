@@ -1,5 +1,6 @@
 #include "analysis/analyses.hpp"
 #include "analysis/soi_voltage_lte.hpp"
+#include "analysis/gear3.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -557,6 +558,8 @@ Diagnostic run_transient(
                    std::holds_alternative<core::VoltageSourceSpec>(e) ||
                    std::holds_alternative<core::CurrentSourceSpec>(e);
         });
+    if (opts.soi_gear3 && (!opts.soi_step_control || opts.soi_charge_lte))
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI Gear3 requires guarded SOI step control");
     if (opts.soi_forecast && (!opts.soi_step_control || opts.soi_charge_lte))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI forecast requires guarded SOI step control");
     if (opts.soi_step_control && (!soi_trap || opts.soi_filter || opts.soi_recovery || opts.soi_pi ||
@@ -679,6 +682,10 @@ Diagnostic run_transient(
     double t_prev = 0.0;
     double t_prev2 = 0.0;
     double t_prev3 = 0.0;
+    const bool gear = opts.soi_gear3;
+    std::vector<double> q_prev3(gear ? dim : 0), x_prev4(gear ? dim : 0);
+    double t_prev4 = 0.0;
+    unsigned smooth = 0;
     std::size_t steps_since_restart = 0;
 
     std::vector<double> x_curr(dim, 0.0), x_pred(dim, 0.0);
@@ -872,7 +879,19 @@ Diagnostic run_transient(
         const bool use_bdf2_step =
             !use_be_step && (opts.method == IntegrationMethod::Bdf2 && steps_since_restart >= 1u);
 
-        if (use_be_step) {
+        // ARCH-QUAL-091. Use Gear3 only on a sharp contraction. This
+        // avoids extrapolating a cubic across growing, poorly resolved
+        // intervals. A corner or BE seed breaks contiguous history.
+        const bool third = gear && detail::gear3_ready(smooth, use_be_step, hit_breakpoint, h, t_prev - t_prev2);
+        const auto weights = third ? detail::Gear3::weights(h, t_prev-t_prev2, t_prev2-t_prev3, t_prev3-t_prev4)
+                                   : detail::Gear3{};
+        if (third) {
+            if (!weights.valid())
+                return Diagnostic::error(StatusCode::NumericalFailure, "invalid Gear3 history spacing");
+            alpha = weights.alpha;
+            for (std::uint32_t i = 0; i < dim; ++i)
+                history[i] = weights.previous(q_prev[i], q_prev2[i], q_prev3[i]) - alpha*q_prev[i];
+        } else if (use_be_step) {
             alpha = 1.0 / h;
             for (std::uint32_t i = 0; i < dim; ++i) {
                 history[i] = -alpha * q_prev[i];
@@ -899,7 +918,13 @@ Diagnostic run_transient(
         double lte_scale = 0.0;
         int order = use_be_step ? 1 : 2;
         bool can_estimate_lte = false;
-        if (steps_since_restart == 0u) {
+        if (third) {
+            for (std::uint32_t i = 0; i < dim; ++i)
+                x_pred[i] = weights.predict(x_prev[i], x_prev2[i], x_prev3[i], x_prev4[i]);
+            order = 3;
+            lte_scale = weights.error_scale;
+            can_estimate_lte = true;
+        } else if (steps_since_restart == 0u) {
             x_pred = x_prev;
         } else if (steps_since_restart == 1u || use_be_step) {
             const double h_prev = t_prev - t_prev2;
@@ -1049,7 +1074,9 @@ Diagnostic run_transient(
             }
         }
         // Backward Euler uses the second divided difference of charge.
-        // Trapezoidal integration uses the third. Compare in amperes,
+        // Retain the third-difference charge guard on both trap and
+        // Gear3, using the actual method for terminal current scaling.
+        // This is a separate ceiling from the voltage LTE. Compare in amperes,
         // retaining accepted history unchanged across a rejected trial.
         double proposal = 2.0 * h;
         double charge_proposal = proposal;
@@ -1091,17 +1118,18 @@ Diagnostic run_transient(
                 // Divided differences use secants, but the tolerance
                 // scales with the actual endpoint displacement currents.
                 const double previous = prior ? *prior : j;
-                const double current = prior && !use_be_step ? 2.0 * i - previous : i;
+                const double current = third ? weights.current(q, p, r, oldest) :
+                    prior && !use_be_step ? 2.0 * i - previous : i;
                 const double tolerance = std::max(1e-12 + 1e-3 * std::max(std::abs(current), std::abs(previous)),
                     1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
                 const double limit = 7.0 * tolerance / std::max(error, 1e-12);
                 charge_limit = std::min(charge_limit, limit);
                 if (test_order) {
-                    const double third = (d2 - (j - (r - oldest) / l) / (k + l)) / (h + (k + l));
+                    const double third_diff = (d2 - (j - (r - oldest) / l) / (k + l)) / (h + (k + l));
                     const double trap_current = prior ? 2.0 * i - previous : i;
                     const double tol = std::max(1e-12 + 1e-3 * std::max(std::abs(trap_current), std::abs(previous)),
                         1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
-                    trial_square = std::min(trial_square, 7.0 * tol / std::max(1e-12, std::abs(third) / 12.0));
+                    trial_square = std::min(trial_square, 7.0 * tol / std::max(1e-12, std::abs(third_diff) / 12.0));
                 }
             };
             if (charge_control || soi_trap) {
@@ -1129,7 +1157,7 @@ Diagnostic run_transient(
             if (soi_trap && !opts.soi_charge_lte && can_estimate_lte &&
                 std::any_of(c_vals.begin(), c_vals.end(), [](double c) { return c != 0.0; })) {
                 double norm = 0.0, predicted = 0.0;
-                measured_defect = track_defect && !use_be_step && trap_history == 2;
+                measured_defect = !third && track_defect && !use_be_step && trap_history == 2;
                 const double ratio = measured_defect && have_defect ? h / (t_prev - t_prev2) : 0.0;
                 for (std::size_t i = 0; i < voltage_peak.size(); ++i) {
                     const double scale = opts.lte_abstol + opts.lte_reltol *
@@ -1273,7 +1301,8 @@ Diagnostic run_transient(
             const auto trial = state.device->trial_charges(opts.soi_step_control);
             for (std::size_t i = 0; i < trial.size(); ++i) {
                 const double slope = (trial[i] - state.last[i]) / h;
-                state.current[i] = use_be_step ? slope : 2.0 * slope - state.current[i];
+                state.current[i] = third ? weights.current(trial[i], state.last[i], state.older[i], state.oldest[i]) :
+                    use_be_step ? slope : 2.0 * slope - state.current[i];
             }
             state.oldest.swap(state.older);
             state.older.swap(state.last);
@@ -1298,7 +1327,7 @@ Diagnostic run_transient(
         res.max_step_used_s = std::max(res.max_step_used_s, h);
 
         if (track_defect)
-            trap_history = use_be_step || hit_breakpoint ? 0u : std::min(2u, trap_history + 1);
+            trap_history = third || use_be_step || hit_breakpoint ? 0u : std::min(2u, trap_history + 1);
         have_defect = measured_defect && !hit_breakpoint;
         if (have_defect) previous_lte.swap(trial_lte);
 
@@ -1347,6 +1376,7 @@ Diagnostic run_transient(
                 selected = std::min(selected, 1.5 * h);
                 --recovery_steps;
             }
+            // A growing step returns to trap and retains its normal growth bound.
             h_desired = std::clamp(selected, min_step, max_step);
         } else if (control_chords && !have_slope) {
             // Limit the first extrapolation before a measured error is available.
@@ -1366,12 +1396,21 @@ Diagnostic run_transient(
 
         if (soi_trap) {
             // Do this only after acceptance. BE resets the old slope at
-            // startup, retry or breakpoint; trapezoidal steps reuse it.
+            // startup, retry or breakpoint. Gear3 supplies its endpoint
+            // derivative for the following trapezoidal interval.
             for (std::size_t i = 0; i < dim; ++i)
-                displacement[i] = alpha * (q_curr[i] - q_prev[i]) -
+                displacement[i] = third ? weights.current(q_curr[i], q_prev[i], q_prev2[i], q_prev3[i]) :
+                    alpha * (q_curr[i] - q_prev[i]) -
                     (use_be_step ? 0.0 : displacement[i]);
         }
         /* Rotate multi-step history buffers. */
+        if (gear) {
+            if (third) ++res.gear3_steps;
+            smooth = hit_breakpoint || use_be_step ? 0u : std::min(3u, smooth + 1u);
+            x_prev4.swap(x_prev3);
+            q_prev3.swap(q_prev2);
+            t_prev4 = t_prev3;
+        }
         x_prev3.swap(x_prev2);
         t_prev3 = t_prev2;
         x_prev2.swap(x_prev);

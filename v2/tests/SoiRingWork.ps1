@@ -4,7 +4,8 @@ param([Parameter(Mandatory)][string]$WaveDiff,
       [Parameter(Mandatory)][string]$NativeRoot,
       [Parameter(Mandatory)][string]$Reference,
       [Parameter(Mandatory)][string]$Output,
-      [string]$Prefix='final')
+      [string]$Prefix='final',
+      [switch]$ForecastBaseline)
 $ErrorActionPreference='Stop'
 foreach($dir in $NativeRoot,$Reference,$Output){
     if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
@@ -19,6 +20,15 @@ $cases=@(
     @{id='pd';raw='pd-base';hash='02FAD30229AA1CD78BF9E02F758C21C28A9C566006F476C94B4712DCA7E8462B'
       steps=49434;retries=19785;iterations=246343;calls=21528707}
 )
+# ARCH-QUAL-091. DD used the forecast at 7b25ed0. Keep this
+# stricter reference separate so historical comparisons remain reproducible.
+if($ForecastBaseline){
+    $dd=$cases[1]
+    $dd.steps=44153
+    $dd.retries=16197
+    $dd.iterations=204663
+    $dd.calls=16968597
+}
 $binary=$null
 $rows=foreach($spec in $cases){
     $id=$spec.id
@@ -50,8 +60,19 @@ $rows=foreach($spec in $cases){
     if($tr.kind -ne 'tran' -or $tr.soi_step_control -ne $true -or $tr.accepted_steps -lt 1 -or
        $tr.samples -ne $tr.accepted_steps+1 -or $p.attempts -ne $tr.accepted_steps+$tr.rejected_steps -or
        $p.iterations -lt $tr.accepted_steps -or $p.osdi_calls -lt 1){throw "Incomplete $id profile"}
+    $gear=$null
+    if('--soi-gear3' -in $flags){
+        $gear=$tr.soi_gear3_steps
+        if($gear -isnot [long] -or $gear -le 0 -or $gear -gt $tr.accepted_steps){
+            throw "No verified Gear3 intervals for $id"
+        }
+    }elseif($null -ne $tr.soi_gear3_steps){throw "Unexpected Gear3 telemetry for $id"}
     $phase=& "$PSScriptRoot/SoiFdPhase.ps1" -WaveDiff $WaveDiff -Ring $id -GuardedBaseline -Output $Output -Arrow "$stem.arrow" -Reference "$Reference/$($spec.raw).raw"
-    [pscustomobject]@{Ring=$id;AcceptedDelta=$tr.accepted_steps-$spec.steps
+    if($ForecastBaseline -and $id -eq 'dd' -and
+       ([Math]::Abs($phase.DriftPsPerCycle) -gt 2.379513686049815 -or $phase.RmsVolts -gt 0.20319871738946704)){
+        throw "DD regression against the 7b25ed0 forecast baseline"
+    }
+    [pscustomobject]@{Ring=$id;Gear3Steps=$gear;AcceptedDelta=$tr.accepted_steps-$spec.steps
         RetryDelta=$tr.rejected_steps-$spec.retries;AttemptDelta=$p.attempts-$spec.steps-$spec.retries
         IterationDelta=$p.iterations-$spec.iterations;CallDelta=$p.osdi_calls-$spec.calls
         DriftPs=$phase.DriftPsPerCycle;RmsV=$phase.RmsVolts}

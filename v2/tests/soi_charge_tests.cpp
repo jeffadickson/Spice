@@ -2,6 +2,7 @@
 // No iteration history from a perturbed bias may leak into another probe.
 #include "analysis/analyses.hpp"
 #include "analysis/soi_voltage_lte.hpp"
+#include "analysis/gear3.hpp"
 #include "osdi/osdi_loader.hpp"
 #include "osdi/osdi_abi.h"
 #include "../scripts/SoiStamp.h"
@@ -234,6 +235,57 @@ static int check_layout(const std::string& dir)
 
 // Integrate v' = t^2 by endpoint quadrature and compare the estimated
 // voltage defect with the exact integral on the final interval.
+// ARCH-QUAL-091. Check the DAE charge derivative, not just its
+// coefficients. One ps times one mA is one fC. Quartic forcing gives
+// an independent, signed predictor-corrector error with exact history.
+static bool check_gear3() {
+    using spice::analysis::detail::Gear3;
+    using spice::analysis::detail::gear3_ready;
+    if (!gear3_ready(3, false, false, 0.5, 1) ||
+        gear3_ready(2, false, false, 0.5, 1) || gear3_ready(3, true, false, 0.5, 1) ||
+        gear3_ready(3, false, true, 0.5, 1) || gear3_ready(3, false, false, 0, 1) ||
+        gear3_ready(3, false, false, std::nextafter(0.5, 1.0), 1)) return false;
+    const auto unit = Gear3::weights(1, 1, 1, 1);
+    if (!unit.valid() || std::abs(unit.alpha - 11.0/6) > 1e-14 ||
+        unit.current(7, 7, 7, 7) != 0 ||
+        Gear3::weights(0, 1, 1, 1).valid() || Gear3::weights(1, -2, 1, 1).valid() ||
+        Gear3::weights(1, 1, 0, 1).valid() ||
+        Gear3::weights(1, 1, 1, std::numeric_limits<double>::infinity()).valid())
+        return false;
+    std::mt19937 rng(0xBDF391u);
+    std::uniform_real_distribution<double> interval(0.5, 1.5);
+    for (int i = 0; i < 1024; ++i) {
+        const double h = interval(rng), k = interval(rng), l = interval(rng), m = interval(rng);
+        const double a = h+k, b = a+l, c = b+m;
+        const auto w = Gear3::weights(h*1e-12, k*1e-12, l*1e-12, m*1e-12);
+        const auto q = [](double t) { return 1e-15 * (2 + t*(3 + t*(1 - t))); };
+        if (!w.valid() || std::abs(w.current(q(0), q(-h), q(-a), q(-b)) - 0.003) > 1e-15 ||
+            std::abs(w.predict(q(-h), q(-a), q(-b), q(-c)) - q(0)) > 1e-26)
+            return false;
+        const auto fourth = [](double x) { return x*x*x*x; };
+        const double pred = w.predict(fourth(h), fourth(a), fourth(b), fourth(c));
+        const double corrected = fourth(h) - w.previous(fourth(h), fourth(a), fourth(b))/w.alpha;
+        if (!(corrected > 0 && std::abs((corrected-pred)*w.error_scale - corrected) < 1e-11))
+            return false;
+    }
+
+    // Homogeneous RC decay in normalized time. Seed the first three
+    // exact values to isolate BDF3 convergence from startup error.
+    const auto decay_error = [](int n) {
+        const double h = 1.0/n;
+        const auto w = Gear3::weights(h,h,h,h);
+        double x3 = 1, x2 = std::exp(-h), x1 = std::exp(-2*h);
+        for (int i=3; i<=n; ++i) {
+            const double x = (w.alpha*x1 - w.previous(x1,x2,x3))/(w.alpha+1);
+            x3 = x2; x2 = x1; x1 = x;
+        }
+        return std::abs(x1-std::exp(-1.0));
+    };
+    const double ratio = decay_error(64)/decay_error(128);
+    return ratio > 7.5 && ratio < 8.5;
+}
+
+
 static bool check_trap_estimator() {
     using namespace spice::analysis::detail;
     std::mt19937 rng(0xB3A079u);
@@ -299,6 +351,7 @@ static bool check_trap_estimator() {
 
 int main(int argc, char **argv)
 {
+    if (!check_gear3()) return 126;
     if (!check_trap_estimator()) return 98;
     if (!check_charge_batches()) return 86;
     if (argc == 3 && std::string_view(argv[2]) == "--layout") return check_layout(argv[1]);
@@ -738,6 +791,7 @@ int main(int argc, char **argv)
         // ARCH-QUAL-089. Replay after rejected trials under the actual
         // local-bypass controller as well as the independent charge path.
         for (bool local : {false, true})
+        for (bool gear : {false, true})
         for (bool forecast : {false, true})
         for (bool charge_mode : {false, true}) {
             auto control = local ? local_options : charge_only;
@@ -745,8 +799,9 @@ int main(int argc, char **argv)
             control.soi_charge_lte = charge_mode;
             control.soi_step_control = true;
             control.soi_forecast = forecast;
+            control.soi_gear3 = gear;
             spice::analysis::TransientResult a{}, b{};
-            if (forecast && (charge_mode || (local && family == "fd"))) {
+            if ((gear && charge_mode) || (forecast && (charge_mode || (local && family == "fd")))) {
                 if (spice::analysis::run_transient(plan, control, a).ok()) return 125;
                 continue;
             }
@@ -754,6 +809,8 @@ int main(int argc, char **argv)
                 !spice::analysis::run_transient(plan, control, b).ok() ||
                 a.samples.empty() || a.samples.back().time_s != tr.stop_s ||
                 a.samples.size() != b.samples.size() || a.rejected_steps != b.rejected_steps) return 121;
+            if (a.gear3_steps != b.gear3_steps || (!gear && a.gear3_steps != 0) ||
+                a.gear3_steps > a.accepted_steps) return 127;
             for (std::size_t i = 0; i < a.samples.size(); ++i)
                 if (a.samples[i].time_s != b.samples[i].time_s || a.samples[i].values != b.samples[i].values)
                     return 122;

@@ -5702,3 +5702,156 @@ Targeted clang-cl LLVM coverage on the provider suite, lines / branches:
 soi_voltage_lte.hpp 28/28 and 28/28, analyses.cpp 724/1197 and 625/1154,
 soi_charge_tests.cpp 825/1033 and 557/1074. CLI, PowerShell, generated
 models and Linux coverage unmeasured. No prolonged fuzz or mutation run.
+
+### ARCH-QUAL-091 — variable-step Gear3 on contracting intervals
+
+RSpice source inspection at 29c28a022625fd7cc2c56ead1cce2d3066663074
+found BackwardEuler, Trapezoidal, Gear2 and TrapGear in
+crates/rspice-core-base/src/numerics/integration/companion.rs.
+Its variable-step Gear2 uses current and previous step widths, with
+a backward Euler fallback for invalid history. In rspice-core/src/engine/
+transient, truncation.rs clamps trapezoidal order to one or two and
+step_proposal.rs separates event alignment from accepted state.
+The pinned companion implementation has no Gear3 to select. Keep that
+separation and extend the native DAE, using no RSpice runtime or source
+dependency. No inference about other RSpice versions.
+
+#### Solver contract
+
+Add --soi-gear3 to --soi-step-control for the experimental SOI hybrid.
+It requires voltage checks. It leaves the integration default unchanged.
+The new JSON field soi_gear3_steps counts accepted third-order intervals,
+excluding retries and lower-order restarts. After three uninterrupted
+accepted non-BE intervals, use Gear3 only if the actual trial width is
+at most half the last accepted width and the trial is not a breakpoint.
+This contraction threshold is a heuristic. An order change clears the
+trap defect trend. Re-enter trapezoidal integration using the accepted
+Gear3 endpoint charge derivative, including per-terminal current history.
+Never advance history on rejection. Retain the separate charge ceiling.
+
+For trial h and preceding k, l, m in seconds, set a=h+k, b=a+l and
+c=b+m. Differentiate the cubic through charges at relative times
+0, -h, -a, -b. The Jacobian uses alpha=1/h+1/a+1/b in inverse seconds.
+Evaluate historical terms as charge differences for offset cancellation.
+The cubic voltage predictor extrapolates through -h, -a, -b, -c.
+For quartic data with exact history, the predictor misses by habc
+and the corrected endpoint misses by hab/alpha in the opposite direction.
+Scale their difference by 1/(1+alpha*c) and use the fourth root for the
+voltage step proposal. This is a local estimator, not a theorem about
+nonlinear convergence or global third-order accuracy of the hybrid.
+
+#### Screening
+
+Original 50 ns rings. Figures below are accepted intervals and signed
+drift in ps/cycle relative to the ARCH-QUAL-089 refined ngspice files.
+The initial order3 trial omitted the correction term in the estimator
+denominator. The milne trial included it. Each promoted to Gear3
+continuously after restart, excluding source corners, with 1.5x growth.
+The hybrid trial used the half-width rule with a 1.5x cap after a Gear3
+step. These exploratory binaries used no forecast. The final controller
+returns to normal trap growth on an increasing interval.
+
+| Policy | FD | DD | PD |
+|---|---:|---:|---:|
+| 7b25ed0 with DD forecast | 23184 / +0.52235 | 44153 / -2.37951 | 49434 / +0.09505 |
+| order3 | 30188 / -3.10760 | 60766 / -3.48352 | 68497 / -0.70851 |
+| milne | 29001 / -3.44924 | 57620 / -3.43308 | 64787 / -0.68530 |
+| hybrid | 23165 / +0.53079 | 43821 / -2.35398 | 51512 / +0.11792 |
+
+These are development fixtures, not held-out validation. Rejected trials
+and device calls matter alongside accepted steps. Fewer output rows
+alone cannot establish improved speed.
+
+#### Reproduction and tests
+
+Windows x64 MSVC 14.44 Release /O2 /Ob2, base 7b25ed0 plus this change.
+CLI SHA-256 8349B7D9E6F8D0D3A29B0FEF1679E70131BAB67BF2D1A944FAEAA52A1DFD686A.
+Evidence under E:/Artifacts/Spice-Gear3-7b25ed0. Reuse the exact
+ARCH-QUAL-089 provider, decks and WaveDiff, ngspice and RSpice tools.
+Using that developer shell with a fresh output tree and empty gate:
+
+~~~powershell
+foreach ($dir in $build,$cor,$provider,$out,$fine,$gate) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$env:SPICE_V2_SOI_OSDI_DIR=$provider
+$common='--soi-warm-start','--soi-certify','--soi-local-bypass','--soi-step-control'
+foreach ($k in 'fd','dd','pd') {
+    $params=@{Corpus=$cor;Engine="$build/spice_v2_cli.exe";Ngspice=$ng;Rspice=$rsp;Cases=$k;TimeoutSeconds=1200}
+    & ./v2/scripts/Measure-Dynamic.ps1 @params -Tools ng,peer -Output "$out/refs-$k"
+    foreach ($policy in 'gear','solo') {
+        $extra=$common
+        if ($policy -eq 'gear' -or $k -eq 'dd') { $extra+='--soi-gear3' }
+        if ($policy -eq 'gear' -and $k -eq 'dd') { $extra+='--soi-forecast' }
+        $native="$out/$policy-$k"
+        & ./v2/scripts/Measure-Dynamic.ps1 @params -Tools native -Output $native -Extra $extra
+        try {
+            & ./v2/scripts/Compare-Dynamic.ps1 -Native $native -Reference "$out/refs-$k" -WaveDiff $wd -Output "$out/diff-$policy-$k" -Cases $k
+        } catch { if ($_ -notmatch '^Waveform disagreement') { throw } else { Write-Warning $_ } }
+    }
+}
+& ./v2/tests/SoiRingWork.ps1 -NativeRoot $out -Prefix solo -ForecastBaseline -Reference $fine -WaveDiff $wd -Output $gate
+~~~
+
+Release cmake --build -j2, ctest -j2 --timeout 3000 --output-on-failure
+passed 20/20 including malformed-input fuzz stress (0x5EED2026).
+The SOI provider --parallel suite passed. It exercises rejected trials,
+deterministic replay and corner landing. New Gear3 tests include 1024
+random uneven stencils (0xBDF391), polynomial charge/current, quartic
+error and normalized RC decay. With exact starting history, halving
+the step from 1/64 to 1/128 reduced RC error by a factor between 7.5
+and 8.5. Six targeted manual coefficient mutations were detected by
+the extracted kernel test (exit 98 vs 0). Neither an absent step
+controller nor a charge-only selection published JSON or Arrow with
+Gear3. StrictDoc 0.30.4 parsed all six V2 documents.
+
+LLVM source coverage, clang-cl provider --parallel only, lines / branches:
+gear3.hpp 25/25 and 27/38, analyses.cpp 755/1229 and 667/1198,
+soi_charge_tests.cpp 882/1093 and 593/1134. No measured CLI, PowerShell,
+generated provider or Linux coverage. No extended fuzz or mutation run.
+
+#### Final Gear3 comparison
+
+All three original decks, CLI 8349B7D9, with the hybrid enabled and
+the existing DD forecast retained (gear-*). No alignment. WaveDiff on
+reference knots with relative 1e-4 and absolute 1 µV and 1 nA. Phase
+is signed ps/cycle, pairing 1 V rising edges after 3 ns by ordinal.
+All 22, 20 and 31 refined rises paired. PD ran the 201-point DC sweep
+as well. Waveform evidence covers transients only.
+
+| Ring | Gear3 steps | Accepted / retries | Refined drift | RMS V | Refined misses | Stock ng / RSpice drift | Stock mismatches ng / RSpice |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FD | 1 | 23165 / 8049 | +0.53079 | 0.05414 | 14366/25014 | -81.018 / -41.346 | 157859/228180, 71637/106908 |
+| DD | 2296 | 44598 / 17256 | -2.34497 | 0.20163 | 10131/16685 | -92.216 / -57.903 | 492735/565800, 57062/84588 |
+| PD | 1592 | 51543 / 22589 | +0.11965 | 0.09725 | 14394/25014 | -33.113 / -33.299 | 5546/6229, 9971/11134 |
+
+Single observations, CPU / elapsed seconds including export. Runs
+overlapped on a busy Windows machine. Native recorded Arrow, the
+references ASCII raw with different signal counts and time grids.
+These are command timings, not a controlled speedup estimate.
+
+| Ring | Gear3 hybrid | ngspice | RSpice |
+|---|---:|---:|---:|
+| FD | 41.03 / 97.71 | 4.72 / 28.01 | 22.59 / 61.17 |
+| DD | 127.59 / 354.76 | 66.00 / 139.00 | 35.06 / 104.02 |
+| PD | 169.34 / 377.49 | 27.91 / 92.78 | 46.69 / 130.90 |
+
+#### Selected policy
+
+Use Gear3 on DD without forecasting and retain the previous controller
+on FD and PD (solo-*). No automatic selection based on deck or model
+names. DD used Gear3 on 2297 accepted intervals. It took 43836 accepted
+steps versus 44153 previously. Refined drift improved from -2.37951
+to -2.36656 ps/cycle and RMS from 0.20320 to 0.20264 V. There were
+10138/16685 refined point misses. Stock ngspice and RSpice drift were
+-92.240 and -57.925 ps/cycle, with 492728/565800 and 57057/84588
+point mismatches. The smaller DD grid required 17778 retries versus
+16197, 212283 Newton iterations versus 204663, and 18053241 device
+callbacks versus 16968597. Retain forecasting without Gear3 for the
+lower-work DD configuration. There is no general speed improvement.
+
+Selected CPU / elapsed seconds were FD 48.25 / 112.85, DD 123.67 /
+289.60 and PD 145.92 / 280.29. FD and PD Arrow files matched the
+7b25ed0 recordings byte for byte. The selected run passed all three
+refined phase and RMS gates. Strict pointwise passes remained 0/3
+for each of refined ngspice, stock ngspice and RSpice.

@@ -1359,6 +1359,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-089
 
 [REQUIREMENT]
+UID: ARCH-QUAL-091
+STATUS: Proposed
+TITLE: Third-order integration on contracting SOI intervals
+STATEMENT: >>>
+A requested Gear3 hybrid shall require guarded SOI step control. Differentiate total charge in coulombs using a nonuniform third-order backward difference with a consistent Jacobian. Require three preceding uninterrupted accepted intervals, no corner, no first-order recovery and an interval at most half the last accepted width. Use a cubic voltage predictor and fourth-order error estimate, keeping the independent charge guard. Commit only accepted histories and carry the accepted derivative into the next interval. Reject invalid coefficients and report the number of accepted third-order steps. Demonstrate third-order convergence separately from hybrid oscillator qualification. For each claimed oscillator improvement require fewer accepted steps and no increase in absolute refined drift or RMS error relative to 7b25ed0.
+<<<
+COMMENT: >>>
+Trace --soi-gear3 through cli/main.cpp to analysis/analyses.cpp and analysis/gear3.hpp. Exercise unequal intervals, exact polynomial data, RC refinement, device replay, order restart, failed trials and option validation in soi_charge_tests.cpp. See analog-replay.md for coverage, screening results and unshifted WaveDiff reference comparisons.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-090
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
