@@ -155,6 +155,10 @@ struct TransientResult {
     std::size_t certified_iterates{0}; // Includes attempts subsequently rejected by LTE.
     std::size_t warm_starts{0};
     std::size_t warm_fallbacks{0};
+    // Indexed by voltage unknown. Attribute the measured guard before any
+    // forecast or contact correction, with first row winning exact ties.
+    struct VoltageLimit { std::size_t kept{}, retry{}, close_second{}; };
+    std::vector<VoltageLimit> voltage_limits;
     std::size_t voltage_only_retries{0}; // Charge would have accepted this trial.
     std::size_t charge_retries{0}; // Charge alone required a retry.
     std::size_t gear3_steps{0}; // Accepted third-order intervals only.

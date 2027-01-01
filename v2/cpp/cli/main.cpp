@@ -1010,7 +1010,19 @@ int main(int argc, char** argv) {
                      << ", \"final_stamps\":" << res.stamp_reuses
                      << ", \"step_ns\":" << profile.step_ns << ", \"newton_ns\":" << profile.newton_ns
                      << ", \"device_ns\":" << profile.device_ns << ", \"linear_ns\":" << profile.linear_ns
-                     << ", \"error_ns\":" << profile.error_ns << ", \"record_ns\":" << profile.record_ns << "}";
+                     << ", \"error_ns\":" << profile.error_ns << ", \"record_ns\":" << profile.record_ns;
+                json << ", \"voltage_limits\":[";
+                bool comma = false;
+                for (std::size_t i = 0; i < res.voltage_limits.size(); ++i) {
+                    const auto& row = res.voltage_limits[i];
+                    if (!row.kept && !row.retry) continue;
+                    if (comma) json << ',';
+                    comma = true;
+                    json << "{\"index\":" << i << ",\"signal\":\"" << json_escape(plan.signals.at(i).id)
+                         << "\",\"kept\":" << row.kept << ",\"retry\":" << row.retry
+                         << ",\"close_second\":" << row.close_second << '}';
+                }
+                json << "]}";
             }
             if (soi_certify) json << ", \"certified_iterates\": " << res.certified_iterates;
             if (soi_warm_start) json << ", \"warm_starts\": " << res.warm_starts

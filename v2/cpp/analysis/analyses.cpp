@@ -768,6 +768,7 @@ Diagnostic run_transient(
     // Scale voltage error with the accepted peak on each node so a
     // zero crossing cannot collapse the relative error budget.
     std::vector<double> voltage_peak(soi_trap ? plan.node_unknown_count : 0);
+    if (opts.profile && !opts.soi_charge_lte) res.voltage_limits.resize(voltage_peak.size());
     for (std::size_t i = 0; i < voltage_peak.size(); ++i)
         voltage_peak[i] = std::abs(x_prev[i]);
     const bool restart_grid = charge_control || soi_trap || sine_grid;
@@ -1156,7 +1157,8 @@ Diagnostic run_transient(
             // Inspect the converged dQ/dx rather than matching model flags.
             if (soi_trap && !opts.soi_charge_lte && can_estimate_lte &&
                 std::any_of(c_vals.begin(), c_vals.end(), [](double c) { return c != 0.0; })) {
-                double norm = 0.0, predicted = 0.0;
+                double norm = 0.0, predicted = 0.0, second = 0.0;
+                std::size_t winner = 0;
                 measured_defect = !third && track_defect && !use_be_step && trap_history == 2;
                 const double ratio = measured_defect && have_defect ? h / (t_prev - t_prev2) : 0.0;
                 for (std::size_t i = 0; i < voltage_peak.size(); ++i) {
@@ -1170,7 +1172,12 @@ Diagnostic run_transient(
                     const double magnitude = track_reversals && measured_defect && have_defect
                         ? detail::reversal_magnitude(defect, previous_lte[i], ratio)
                         : std::abs(defect);
-                    norm = std::max(norm, magnitude / scale);
+                    const double score = magnitude / scale;
+                    if (score > norm) {
+                        second = norm;
+                        norm = score;
+                        winner = i;
+                    } else if (score > second) second = score;
                 }
                 if (norm > 0.0) {
                     // Damp overshoot only on the next proposal. The cap is
@@ -1180,7 +1187,16 @@ Diagnostic run_transient(
                     // Reserve phase margin for stationary tangents. Never
                     // relax the charge ceiling or change the exact default.
                     const double safety = inferred_body_charge ? 0.78 : 0.85;
-                    proposal = std::min(proposal, safety * h * factor);
+                    const double measured = safety * h * factor;
+                    // Count only strict reductions of the existing ceiling.
+                    // A close runner-up limits the gain from relaxing one row.
+                    if (opts.profile && measured < proposal && !charge_reject) {
+                        auto& row = res.voltage_limits[winner];
+                        if (measured <= 0.9 * h) ++row.retry;
+                        else ++row.kept;
+                        if (second >= 0.9 * norm) ++row.close_second;
+                    }
+                    proposal = std::min(proposal, measured);
                     if (forecast)
                         proposal = detail::forecast_growth(h, proposal, safety, norm, predicted);
                     if ((opts.soi_pi || opts.soi_filter) && !use_be_step)

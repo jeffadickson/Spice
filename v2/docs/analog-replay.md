@@ -5927,3 +5927,52 @@ No branch, embedded C# or solver coverage measured here. A manual
 mutation removing the fresh-output check failed the stale-output test.
 Malformed hash tested, no randomized or fuzz run. StrictDoc 0.30.4
 parsed all six requirement files.
+
+### ARCH-QUAL-093 — identify limiting voltage rows
+
+Base ec6306f, 2027-01-01. With --profile-transient inspect the transient
+profile.voltage_limits array. Each nonzero row identifies its zero-based
+signals index and name. Count only strict reductions of the growth/charge
+ceiling when charge would accept. The largest normalized defect wins
+(first index on ties). A measured limit at or below 90% of the interval
+increments retry, otherwise kept. close_second counts either outcome
+with a runner-up at least 90% of the winning normalized defect. These
+are local decisions before forecast, contact or later step adjustments.
+They need not equal final decisions in other modes.
+
+Reuse ARCH-QUAL-092 inputs and the guarded flags without forecast or
+Gear3. Run Measure-Dynamic.ps1 once per ring with -Tools native and
+-Extra @('--soi-warm-start','--soi-certify','--soi-local-bypass','--soi-step-control').
+See Spice-Node-ec6306f/guard-{fd,dd,pd} under the artifact root for
+times.csv (exact commands, input and executable hashes), native JSON,
+Arrow and limits.csv. Release CLI SHA-256
+0878C8092837E0D7B21E715EC0A0BA148924A9FFA0EB290314A065E311407762.
+
+| Ring | Accepted | Kept limits | Retry limits | Close second | Winning rows | NMOS body retries | PMOS body retries |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FD | 23184 | 23093 | 8092 | 2338 | 52 | 0 | 0 |
+| DD | 44194 | 42160 | 17882 | 2028 | 154 | 15210 | 1890 |
+| PD | 49434 | 48825 | 19785 | 6845 | 156 | 11257 | 6565 |
+
+All retry sums matched voltage_only_retries. Every reported signal
+matched its index. SHA-256 matched the ARCH-QUAL-092 guarded Arrow files
+byte for byte, so the earlier WaveDiff results still apply. No new peer
+or WaveDiff run. Single CPU seconds were 37.23, 113.84 and 144.92
+under concurrent build/test load. No speedup claim.
+
+DD and PD body rows also set 39368 and 42437 kept limits respectively.
+The FD leader v(xinv1.xinv1.1) accounts for only 230 retries. Investigate
+predicting the next floating-body defect before committing to a trial
+width for DD/PD. Retain charge and voltage rejection criteria until
+refined phase, RMS and work improve. No per-node tolerance exceptions.
+
+The isolated driven FD pulse correctly produces zero voltage limits,
+unlike the DD/PD fixtures with independent body nodes. An initial test
+requiring positive counts for all three failed at 143. The corrected
+paired tests compare every knot and value with profiling disabled.
+A scratch clang-cl mutation counting retry as kept was detected at 143.
+LLVM source coverage for analyses.cpp in the provider --parallel suite
+was 61.87% lines and 56.17% branches. CLI serialization was exercised
+by the three replays but excluded from coverage. Provider properties
+include seeds 0xBDF391 and 0xB3A079. StrictDoc 0.30.4 parsed six files.
+Release cmake --build (two jobs), ctest -j2 --timeout 3000 (20/20) and spice_v2_soi_charge_tests.exe with provider and corpus paths and --parallel passed.

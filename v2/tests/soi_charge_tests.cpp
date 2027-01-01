@@ -873,8 +873,12 @@ int main(int argc, char **argv)
         auto recovery = tr;
         recovery.soi_recovery = true;
         spice::analysis::TransientResult settled{}, again{};
+        spice::solver::TransientProfile guard_stats{};
+        auto profiled = recovery;
+        recovery.profile = nullptr;
+        profiled.profile = &guard_stats;
         if (!spice::analysis::run_transient(plan, recovery, settled).ok() ||
-            !spice::analysis::run_transient(plan, recovery, again).ok() ||
+            !spice::analysis::run_transient(plan, profiled, again).ok() ||
             settled.samples.empty() || settled.samples.back().time_s != recovery.stop_s ||
             settled.samples.size() != again.samples.size() ||
             settled.recovery_caps != again.recovery_caps ||
@@ -884,6 +888,21 @@ int main(int argc, char **argv)
                        [](const auto& a, const auto& b) { return a.time_s == b.time_s; }) ||
             settled.voltage_only_retries + settled.charge_retries != settled.rejected_steps)
             return 94;
+        // ARCH-QUAL-093. Profiling cannot alter knots or solutions. Each
+        // voltage-only rejection in this unforecasted mode has one winner.
+        if (!settled.voltage_limits.empty() || again.voltage_limits.size() != plan.node_unknown_count)
+            return 141;
+        std::size_t attributed = 0, kept = 0;
+        for (const auto& row : again.voltage_limits) {
+            if (row.close_second > row.retry + row.kept) return 142;
+            attributed += row.retry;
+            kept += row.kept;
+        }
+        // In the isolated FD pulse fixture every terminal is driven.
+        // DD and PD also expose an evolving internal body voltage.
+        if (attributed != settled.voltage_only_retries || kept > settled.accepted_steps ||
+            (family == "fd" ? (kept || attributed) : (!kept || !attributed)))
+            return 143;
         for (std::size_t i = 0; i < settled.samples.size(); ++i)
             if (settled.samples[i].time_s != again.samples[i].time_s ||
                 settled.samples[i].values != again.samples[i].values) return 95;

@@ -1387,6 +1387,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-088
 
 [REQUIREMENT]
+UID: ARCH-QUAL-093
+STATUS: Proposed
+TITLE: Locate voltage-controlled SOI step limits without perturbing the solution
+STATEMENT: >>>
+When profiling the guarded SOI transient, attribute each strict reduction by the measured voltage defect on a charge-eligible trial to the largest normalized voltage error, breaking ties by lowest unknown index. Distinguish proposals above the retry threshold from those requiring a retry and count cases where the second error reaches 90 percent of the largest. Report index and signal name. Exclude later forecast, contact and growth corrections from this attribution. Profiling shall preserve all accepted times and recorded values.
+<<<
+COMMENT: >>>
+Trace analysis/analyses.cpp and analyses.hpp to cli/main.cpp profile.voltage_limits. Test paired replay and count reconciliation in tests/soi_charge_tests.cpp. See analog-replay.md for three-ring waveform identity and measured concentration.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-092
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
