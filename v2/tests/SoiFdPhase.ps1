@@ -12,11 +12,11 @@ foreach($path in $WaveDiff,$Arrow,$Reference){
     if(!(Test-Path -LiteralPath $path -PathType Leaf)){throw $path}
 }
 if(!(Test-Path -LiteralPath $Output -PathType Container)){throw $Output}
-# ARCH-QUAL-089. Lock the unshifted refined references and the 2b2aac3
+# ARCH-QUAL-089. Lock the unshifted refined references and the 594449b
 # drift and RMS ceilings. Preserve the original standalone FD comparison.
 $spec=switch($Ring){
     fd { @{hash='9FFD026385FD0C657342EFBFAB81542F5F4288786E4126346C4A4DC872F8907B'
-           points=25014; rises=22; drift=1.0726549899166946; rms=0.10507321039678981} }
+           points=25014; rises=22; drift=0.5223549892560743; rms=0.053438885574471323} }
     dd { @{hash='7A73B289FC76884EC7B5C402CD70752FD399DB9C68AC50ABFFC8BF81B2E7204E'
            points=16685; rises=20; drift=2.3965048487767744; rms=0.20460447534705503} }
     pd { @{hash='745BB92649BB74099EAB2DB706AE835A660F0168170AF878684915D2A56C95FC'

@@ -1345,6 +1345,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-088
 
 [REQUIREMENT]
+UID: ARCH-QUAL-090
+STATUS: Proposed
+TITLE: Predict rising SOI voltage error without relaxing acceptance
+STATEMENT: >>>
+An explicitly requested voltage forecast shall require guarded SOI step control. Reject charge-only operation and reconstructed-body local bypass. Use two consecutive signed trapezoidal voltage estimates scaled to a common interval. Ignore reversals and missing or interrupted history. Allow the forecast only to suppress growth after a successful interval. Preserve all tighter device, event and measured error limits and do not publish rejected history. Report the selected policy. Require fewer attempted intervals on the target workload without increasing absolute phase drift or RMS error on any of the three guarded rings relative to 594449b.
+<<<
+COMMENT: >>>
+Trace --soi-forecast through cli/main.cpp to analyses.cpp and soi_voltage_lte.hpp. Validate time and voltage scaling, polarity, clipping, rollback and incompatible modes in soi_charge_tests.cpp. Use SoiRingWork.ps1 and SoiFdPhase.ps1 with the pinned references. Separate accepted steps, rejected attempts, Newton iterations, device callbacks, CPU time, stock agreement and refined phase. Record policy selection and failures in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-089
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

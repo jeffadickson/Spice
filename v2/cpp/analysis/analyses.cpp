@@ -557,6 +557,8 @@ Diagnostic run_transient(
                    std::holds_alternative<core::VoltageSourceSpec>(e) ||
                    std::holds_alternative<core::CurrentSourceSpec>(e);
         });
+    if (opts.soi_forecast && (!opts.soi_step_control || opts.soi_charge_lte))
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI forecast requires guarded SOI step control");
     if (opts.soi_step_control && (!soi_trap || opts.soi_filter || opts.soi_recovery || opts.soi_pi ||
         opts.limit_soi_growth || opts.soi_retry_growth || opts.soi_contact_lte))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI step control requires unfiltered SOI trap");
@@ -636,12 +638,24 @@ Diagnostic run_transient(
         return d;
     }
 
+    bool inferred_body_charge = false;
     std::vector<double> f_prev(dim, 0.0), q_prev(dim, 0.0);
     std::vector<double> g_vals(plan.pattern.nnz(), 0.0), c_vals(plan.pattern.nnz(), 0.0);
     {
         EvalContext ctx0{0.0, opts.common.temperature_k, AnalysisMode::Transient, x_prev};
         StampTarget target0{f_prev, q_prev, g_vals, c_vals};
         if (auto d = plan.evaluate_all(ctx0, target0); !d.ok()) return d;
+        // The local charge rows exist only after evaluation. Validate
+        // before committing the trial or emitting the time-zero sample.
+        // Four distinct rows reduced to three imply body reconstruction.
+        inferred_body_charge = soi_trap && opts.soi_local_bypass &&
+            std::any_of(plan.devices.begin(), plan.devices.end(), [](const auto& device) {
+                return device->trial_charges().size() == 4 && device->trial_charges(true).size() == 3;
+            });
+        if (opts.soi_forecast && inferred_body_charge) {
+            plan.rollback_all_trials();
+            return Diagnostic::error(StatusCode::InvalidArgument, "SOI forecast conflicts with reconstructed-body bypass");
+        }
         plan.commit_all_trials();
     }
 
@@ -728,16 +742,10 @@ Diagnostic run_transient(
         std::vector<double> last, older, oldest, current;
     };
     std::vector<ChargeHistory> histories;
-    bool inferred_body_charge = false;
     if (soi_trap) {
         for (const auto& device : plan.devices) {
             const auto q = device->trial_charges(opts.soi_step_control);
             if (!q.empty()) {
-                // Four distinct terminal rows with three independent charges
-                // imply a reconstructed body. Leave additional voltage margin
-                // for local bypass when this charge is not directly observable.
-                if (opts.soi_local_bypass && device->trial_charges().size() == 4 &&
-                    device->trial_charges(true).size() == 3) inferred_body_charge = true;
                 std::vector<double> seed(q.begin(), q.end());
                 histories.push_back({device.get(), seed, seed, seed, std::vector<double>(q.size())});
             }
@@ -764,9 +772,13 @@ Diagnostic run_transient(
     // the same discount degraded refined phase, so retain the raw defect.
     const bool track_reversals = opts.soi_recovery ||
         (opts.soi_step_control && inferred_body_charge && !opts.soi_charge_lte);
+    // For direct storage use same-sign trends to anticipate rising
+    // voltage error. A forecast only affects the next interval.
+    const bool forecast = opts.soi_forecast;
+    const bool track_defect = track_reversals || forecast;
     // Only a successful ordinary trap step can publish the signed defect.
     // Keep trials separate so an LTE retry cannot cancel against itself.
-    std::vector<double> previous_lte(track_reversals ? voltage_peak.size() : 0);
+    std::vector<double> previous_lte(track_defect ? voltage_peak.size() : 0);
     std::vector<double> trial_lte(previous_lte.size());
     bool have_defect = false;
     unsigned trap_history = 0; // Contiguous accepted trap intervals, saturated at two.
@@ -1116,15 +1128,18 @@ Diagnostic run_transient(
             // Inspect the converged dQ/dx rather than matching model flags.
             if (soi_trap && !opts.soi_charge_lte && can_estimate_lte &&
                 std::any_of(c_vals.begin(), c_vals.end(), [](double c) { return c != 0.0; })) {
-                double norm = 0.0;
-                measured_defect = track_reversals && !use_be_step && trap_history == 2;
+                double norm = 0.0, predicted = 0.0;
+                measured_defect = track_defect && !use_be_step && trap_history == 2;
                 const double ratio = measured_defect && have_defect ? h / (t_prev - t_prev2) : 0.0;
                 for (std::size_t i = 0; i < voltage_peak.size(); ++i) {
                     const double scale = opts.lte_abstol + opts.lte_reltol *
                         std::max(voltage_peak[i], std::abs(x_curr[i]));
                     const double defect = lte_scale * (x_curr[i] - x_pred[i]);
                     if (measured_defect) trial_lte[i] = defect;
-                    const double magnitude = measured_defect && have_defect
+                    if (forecast && measured_defect && have_defect)
+                        predicted = std::max(predicted,
+                            detail::forecast_magnitude(defect, previous_lte[i], ratio) / scale);
+                    const double magnitude = track_reversals && measured_defect && have_defect
                         ? detail::reversal_magnitude(defect, previous_lte[i], ratio)
                         : std::abs(defect);
                     norm = std::max(norm, magnitude / scale);
@@ -1138,6 +1153,8 @@ Diagnostic run_transient(
                     // relax the charge ceiling or change the exact default.
                     const double safety = inferred_body_charge ? 0.78 : 0.85;
                     proposal = std::min(proposal, safety * h * factor);
+                    if (forecast)
+                        proposal = detail::forecast_growth(h, proposal, safety, norm, predicted);
                     if ((opts.soi_pi || opts.soi_filter) && !use_be_step)
                         voltage_ratio = std::min(2.0, safety * factor);
                 }
@@ -1280,7 +1297,7 @@ Diagnostic run_transient(
         res.min_step_used_s = (res.accepted_steps == 1u) ? h : std::min(res.min_step_used_s, h);
         res.max_step_used_s = std::max(res.max_step_used_s, h);
 
-        if (track_reversals)
+        if (track_defect)
             trap_history = use_be_step || hit_breakpoint ? 0u : std::min(2u, trap_history + 1);
         have_defect = measured_defect && !hit_breakpoint;
         if (have_defect) previous_lte.swap(trial_lte);

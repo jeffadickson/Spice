@@ -144,7 +144,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth | --soi-recovery | --soi-filter] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--soi-warm-start] [--soi-certify] [--soi-local-bypass] [--soi-step-control] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth | --soi-recovery | --soi-filter] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--soi-warm-start] [--soi-certify] [--soi-local-bypass] [--soi-step-control [--soi-forecast]] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -320,7 +320,7 @@ int main(int argc, char** argv) {
     unsigned subdivisions = 1;
     bool soi_contact_lte = false;
     bool soi_retry_growth = false, soi_recovery = false, soi_filter = false;
-    bool soi_step_control = false, soi_charge_lte = false;
+    bool soi_step_control = false, soi_charge_lte = false, soi_forecast = false;
     bool soi_pi = false;
     bool limit_soi_growth = false;
     bool degree_order = false;
@@ -388,6 +388,8 @@ int main(int argc, char** argv) {
             bypass_soi_devices = true;
         } else if (arg == "--parallel-soi") {
             parallel_soi = true;
+        } else if (arg == "--soi-forecast") {
+            soi_forecast = true;
         } else if (arg == "--soi-step-control") {
             soi_step_control = true;
         } else if (arg == "--soi-local-bypass") {
@@ -539,6 +541,10 @@ int main(int argc, char** argv) {
         deck.steps.empty() && deck.alter_decks.empty() && deck.active_data_table.empty() &&
         deck.measurements.empty() && !checks && checkpoint_out_path.empty() &&
         resume_in_path.empty() && subdivisions == 1;
+    if (soi_forecast && (!soi_step_control || soi_charge_lte)) {
+        std::cerr << "error: --soi-forecast requires --soi-step-control with voltage checks\n";
+        return kExitUsage;
+    }
     if (soi_step_control && !streamable) {
         std::cerr << "error: --soi-step-control requires one streamable transient\n";
         return 2;
@@ -959,6 +965,7 @@ int main(int argc, char** argv) {
                 opts.soi_contact_lte = soi_contact_lte;
                 opts.soi_retry_growth = soi_retry_growth;
                 opts.soi_step_control = soi_step_control;
+                opts.soi_forecast = soi_forecast;
                 opts.soi_filter = soi_filter;
                 opts.soi_recovery = soi_recovery;
                 opts.soi_charge_lte = soi_charge_lte;
@@ -1015,6 +1022,7 @@ int main(int argc, char** argv) {
                      << ", \"soi_split_ns\": " << batch.split_ns
                      << ", \"soi_join_ns\": " << batch.join_ns;
             }
+            if (soi_forecast) json << ", \"soi_forecast\": true";
             if (soi_step_control) json << ", \"soi_step_control\": true";
             if (soi_charge_lte) json << ", \"soi_charge_lte\": true";
             if (soi_filter) json << ", \"soi_filtered_steps\": " << res.filtered_steps;

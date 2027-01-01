@@ -5579,3 +5579,126 @@ Clang-cl --parallel LLVM source coverage (lines / branches) was 19/19
 and 22/22 for soi_voltage_lte.hpp, 706/1179 and 599/1126 for analyses.cpp,
 806/1014 and 531/1034 for soi_charge_tests.cpp. No measurement of CLI,
 PowerShell, generated models or Linux, and no extended mutation campaign.
+
+### ARCH-QUAL-090 — forecasting voltage error before the next step
+
+For a guarded SOI transient, append --soi-forecast to --soi-step-control
+to suppress growth when the same node shows increasing error of the
+same sign. This is an experimental policy for DD. It is off by default.
+Do not combine with charge-only estimation or reconstructed-body local
+bypass. The latter is diagnosed after the initial model evaluation and
+before committing the transient trial or sending time zero to the writer.
+
+The reference implementation in RSpice 29c28a0, engine/transient/
+truncation.rs and step_proposal.rs, uses charge divided differences
+and limits the trap order to one or two. Retain that independent charge
+bound. The last DD baseline had 17882 voltage-only rejections and no
+charge rejections. Changing the charge controller alone would not remove
+those cuts. This experiment uses the trend of the third-order voltage
+defect. It does not change the second-order integration formula or claim
+a higher convergence order.
+
+For accepted interval h and previous interval k, put the prior signed
+voltage defect on the current scale by multiplying by (h/k)^3. For
+same-sign defects extrapolate one sample ahead as twice the current
+magnitude minus the scaled prior magnitude, floored at zero. Take the
+largest normalized result across nodes. Only when this exceeds the
+current norm and growth is possible, cap the proposal at the larger of
+h and the safety-scaled cubic-root limit. A retry therefore cannot
+change acceptance or contaminate the previous estimate. Corners and BE
+break the history. No extrapolation of voltages enters the accepted
+solution. This is a heuristic under uneven sampling.
+
+#### Screening and decision
+
+Unshifted refined ngspice drift (ps/cycle) and output RMS (V).
+All candidates used the same nominal tolerances and original decks.
+Tests on these decks informed the choice, so they are not independent
+validation of general applicability.
+
+| Trial | DD accepted / rejected | DD drift / RMS | PD accepted / rejected | PD drift / RMS |
+|---|---:|---:|---:|---:|
+| Baseline | 44194 / 17882 | -2.39650 / 0.20460 | 49434 / 19785 | +0.09505 / 0.09858 |
+| Same-sign trend | 44153 / 16197 | -2.37951 / 0.20320 | 50041 / 18102 | +0.06522 / 0.10406 |
+| Alternating predictor gain | 43828 / 17992 | -2.37177 / 0.20315 | 48012 / 18804 | +0.10694 / 0.09974 |
+| Only predicted retries | 44135 / 16628 | -2.42993 / 0.20603 | 49917 / 18657 | +0.07780 / 0.10207 |
+| Half trend | 44302 / 17001 | -2.41687 / 0.20540 | 49739 / 19195 | +0.07683 / 0.10186 |
+
+The same-sign forecast saved the most DD attempts. Every PD trial
+exceeded the RMS ceiling. Use the forecast only for the DD measurement.
+This choice is explicit in the command, with no model-name dispatch in
+the solver. Keep FD on the reconstructed-body estimator.
+
+#### Reproduction
+
+Windows x64, 594449b plus this change, MSVC 14.44 Release /O2 /Ob2.
+CLI SHA-256 04352C653C2511606F1B3C3818CFA730609330A9988675A8364FFC50345E1427.
+Artifacts under E:/Artifacts/Spice-Trend-594449b. Reuse the provider,
+pinned original decks, refined files, WaveDiff and runtime paths from
+ARCH-QUAL-089. Run the same Measure-Dynamic.ps1 loop using refs-$k and
+verified-$k as output directories. Pass the common flags to all three
+and add --soi-forecast only to DD. Use verified-$k as the native input
+to Compare-Dynamic.ps1. Replace the individual phase checks with:
+
+~~~powershell
+foreach ($dir in $out,$fine,$gate) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+& ./v2/tests/SoiRingWork.ps1 -NativeRoot $out -Prefix verified -Reference $fine -WaveDiff $wd -Output $gate
+~~~
+
+Use an empty gate directory. The script checks deck hashes, one common
+CLI hash, required flags, recorded analyses and profile consistency,
+then runs WaveDiff through SoiFdPhase.ps1. Deltas are relative to
+594449b. A negative value means less work. The guarded FD drift and
+RMS ceilings now use 594449b. The older standalone FD gate is unchanged.
+
+#### Verification results
+
+Single observations per command in CPU / elapsed seconds.
+Jobs overlapped on a busy host. Native wrote Arrow, peers ASCII raw
+with different grids and signal counts. Do not infer a repeatable
+speedup from these observations.
+
+| Ring | Native | ngspice | RSpice | Accepted / rejected | Newton iterations | Device calls |
+|---|---:|---:|---:|---:|---:|---:|
+| FD | 35.125 / 60.80 | 5.23 / 11.82 | 23.72 / 50.55 | 23184 / 8092 | 108327 | 9761198 |
+| DD forecast | 95.375 / 285.98 | 62.53 / 100.34 | 34.08 / 58.17 | 44153 / 16197 | 204663 | 16968597 |
+| PD | 155.75 / 321.01 | 25.72 / 80.06 | 44.86 / 72.33 | 49434 / 19785 | 246343 | 21528707 |
+
+Repeat DD without --soi-forecast (control-dd). Same executable,
+120.36 / 248.18 s. CPU time decreased with forecasting while elapsed
+time increased. The forecast removed 41 accepted steps and 1685 retries,
+saving 9091 Newton iterations and 991189 device calls. DD control,
+FD and PD Arrow files matched their respective 594449b baselines byte
+for byte. No improvement claimed on FD or PD.
+
+WaveDiff used unshifted reference grids with 1e-4 relative, 1 µV
+and 1 nA absolute. Refined comparisons cover v(out) only, 1 V rises
+after 3 ns. Original PD executed all 201 DC points, not compared here.
+
+| Ring | Refined rises | Drift ps/cycle | RMS V | Refined misses | Stock ng / RSpice drift | Stock mismatches ng / RSpice |
+|---|---:|---:|---:|---:|---:|---:|
+| FD | 22 | +0.52235 | 0.05344 | 14353/25014 | -81.025 / -41.355 | 157842/228180, 71669/106908 |
+| DD | 20 | -2.37951 | 0.20320 | 10133/16685 | -92.254 / -57.938 | 492734/565800, 57095/84588 |
+| PD | 31 | +0.09505 | 0.09858 | 14448/25014 | -33.137 / -33.324 | 5547/6229, 9971/11134 |
+
+All refined phase and RMS ceilings held. Strict matches 0/3 per reference.
+The older FD waveform from 2b2aac3 failed the tightened gate. Missing
+attempts, iterations or callbacks were rejected. CLI rejected forecast
+without step control, with charge-only, and with FD reconstructed-body
+local bypass without publishing JSON or Arrow.
+
+Release build with cmake --build -j3, ctest -j2 --timeout 3000
+--output-on-failure passed 20/20 including malformed-input fuzz stress
+(seed 0x5EED2026). The provider suite with --parallel passed, including
+1024 randomized estimator cases (0xB3A079), incompatible modes and
+rollback replay. Six targeted manual mutations of forecast polarity,
+magnitude, rescaling, threshold, growth floor and exponent failed the
+extracted estimator test with exit 98. Baseline exit 0. StrictDoc 0.30.4
+parsed all six documents.
+
+Targeted clang-cl LLVM coverage on the provider suite, lines / branches:
+soi_voltage_lte.hpp 28/28 and 28/28, analyses.cpp 724/1197 and 625/1154,
+soi_charge_tests.cpp 825/1033 and 557/1074. CLI, PowerShell, generated
+models and Linux coverage unmeasured. No prolonged fuzz or mutation run.

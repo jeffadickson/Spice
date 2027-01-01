@@ -24,6 +24,24 @@ inline double reversal_magnitude(double current, double previous, double ratio) 
     return std::max(0.5 * raw, raw - 0.5 * prior);
 }
 
+// ARCH-QUAL-090. Estimate the next magnitude from two signed trap
+// defects in volts, expressed at the same interval using cubic scaling.
+// A reversal supplies no trend. Only a forecast above the measured norm
+// can limit future growth. It never participates in accepting this trial.
+inline double forecast_magnitude(double current, double previous, double ratio) noexcept {
+    const double prior = previous * ratio * ratio * ratio;
+    if (std::signbit(prior) != std::signbit(current)) return 0.0;
+    return std::max(0.0, 2.0 * std::abs(current) - std::abs(prior));
+}
+
+// The independent charge and voltage limits have already been applied.
+// Avoid cutting a successful interval on the strength of a forecast alone.
+inline double forecast_growth(double h, double proposal, double safety,
+                              double norm, double predicted) noexcept {
+    if (!(predicted > norm && proposal > h)) return proposal;
+    return std::min(proposal, std::max(h, safety * h * std::pow(predicted, -1.0 / 3.0)));
+}
+
 // ARCH-QUAL-085. Smooth consecutive voltage-based limits in seconds,
 // not ratios relative to different intervals. A missing estimate breaks
 // the history. This may suppress growth but never tightens a cut or

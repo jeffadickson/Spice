@@ -262,6 +262,16 @@ static bool check_trap_estimator() {
             filtered_growth(h, a, 0, b) != a || filtered_growth(h, a, b, 0) != a ||
             std::abs(filtered_growth(h * 1e-12, a * 1e-12, b * 1e-12, 2e-12 * h)
                      - selected * 1e-12) > 1e-26) return false;
+        // ARCH-QUAL-090. The slope estimate depends on interval ratios,
+        // not time units or voltage polarity. It can only suppress growth.
+        const double prediction = forecast_magnitude(h, a, b);
+        const double limited = forecast_growth(h, a, 0.85, b, prediction);
+        if (prediction < 0 || prediction > 2*h || forecast_magnitude(h, -a, b) != 0 ||
+            std::abs(forecast_magnitude(-1000*h, -1000*a, b) - 1000*prediction) > 1e-11 ||
+            limited < std::min(h, a) || limited > a ||
+            (prediction <= b && limited != a) ||
+            std::abs(forecast_growth(h*1e-12, a*1e-12, 0.85, b, prediction)
+                     - limited*1e-12) > 1e-26) return false;
         const double reversed = reversal_magnitude(-h, a, b);
         // ARCH-QUAL-089. A change of voltage units or polarity must
         // preserve the discount. Tiny opposing history may cancel only
@@ -274,7 +284,12 @@ static bool check_trap_estimator() {
             reversal_magnitude(h, a, b) != h || reversal_magnitude(h, 0, b) != h)
             return false;
     }
-    return !split_event(1.5, 1, 0.1) && !promote_trap(false, true, std::numeric_limits<double>::infinity(), 1) &&
+    return forecast_magnitude(1, 4, 0.5) == 1.5 &&
+           forecast_magnitude(1, 3, 1) == 0 &&
+           std::abs(forecast_growth(1, 2, 0.75, 0.1, 0.125) - 1.5) < 1e-14 &&
+           forecast_growth(1, 2, 0.75, 0.1, 1) == 1 &&
+           forecast_growth(1, 0.75, 0.75, 0.1, 1) == 0.75 &&
+           !split_event(1.5, 1, 0.1) && !promote_trap(false, true, std::numeric_limits<double>::infinity(), 1) &&
            filtered_growth(1, 2, 0.25, 2) == 1 &&
            filtered_growth(1, 2, 1, 2) == std::sqrt(2.0) &&
            filtered_growth(1, 1.2, 1, 2) == 1.2 &&
@@ -723,12 +738,18 @@ int main(int argc, char **argv)
         // ARCH-QUAL-089. Replay after rejected trials under the actual
         // local-bypass controller as well as the independent charge path.
         for (bool local : {false, true})
+        for (bool forecast : {false, true})
         for (bool charge_mode : {false, true}) {
             auto control = local ? local_options : charge_only;
             control.predict_soi_devices = false;
             control.soi_charge_lte = charge_mode;
             control.soi_step_control = true;
+            control.soi_forecast = forecast;
             spice::analysis::TransientResult a{}, b{};
+            if (forecast && (charge_mode || (local && family == "fd"))) {
+                if (spice::analysis::run_transient(plan, control, a).ok()) return 125;
+                continue;
+            }
             if (!spice::analysis::run_transient(plan, control, a).ok() ||
                 !spice::analysis::run_transient(plan, control, b).ok() ||
                 a.samples.empty() || a.samples.back().time_s != tr.stop_s ||
