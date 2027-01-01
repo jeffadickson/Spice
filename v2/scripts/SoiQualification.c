@@ -302,6 +302,38 @@ SETUP_WRAPPER(setup_normal, false, false)
 SETUP_WRAPPER(setup_debug, true, false)
 SETUP_WRAPPER(setup_resistive, false, true)
 #define BAD SPICE_OSDI_EVAL_RET_FLAG_FATAL
+// ARCH-QUAL-081. Setup fixes stride to n+1 for this frame. Exposing the
+// small constant dimensions lets the compiler unroll the complex-to-real
+// gather and clear exactly the local square before conductive replay.
+static __forceinline void capture_square(Instance *s, Frame *a, unsigned n)
+{
+    const unsigned stride = n + 1;
+    for (unsigned r = 0; r < n; ++r)
+        for (unsigned c = 0; c < n; ++c)
+            s->c[r * n + c] = a->stamp[(r + 1) * stride + c + 1][0];
+    memset(a->stamp, 0, stride * stride * sizeof a->stamp[0]);
+    memset(a->rhs, 0, stride * sizeof a->rhs[0]);
+}
+
+// Finish both Jacobians while the small square is hot. Preserve the
+// kernel's residual summation order even on cancellation-heavy rows.
+static __forceinline void finish_square(Instance *s, Frame *a, unsigned n, bool extract)
+{
+    for (unsigned r = 0; r < n; ++r)
+    {
+        double f = -a->rhs[r + 1];
+        for (unsigned c = 0; c < n; ++c)
+        {
+            const double g = a->stamp[(r + 1) * (n + 1) + c + 1][0];
+            s->g[r * n + c] = g;
+            f += g * a->v[c + 1];
+        }
+        s->f[r] = f;
+    }
+    if (extract)
+        soi_extract_capacitance(s->c, s->g, n * n, 1e12);
+}
+
 // Called once at the end of the dynamic stamp and once after re-stamping
 // with zero charge conductances. Only the first visit requests a replay.
 // Keep the kernel's charge states intact and reset just the matrix and RHS.
@@ -311,11 +343,19 @@ int spice_capture_dynamic(void)
         return 0;
     frame.capture_dynamic = 0;
     Instance *s = frame.owner;
-    for (unsigned r = 0; r < s->count; ++r)
-        for (unsigned c = 0; c < s->count; ++c)
-            s->c[r * s->count + c] = frame.stamp[(r + 1) * frame.stride + c + 1][0];
-    clear_stamp();
-    memset(frame.rhs, 0, sizeof frame.rhs);
+    // Only ordinary transient descriptors request replay. Include ground
+    // in the reset, never in the exported Jacobian.
+#ifdef SPICE_SOI_ISOTHERMAL
+    switch (s->count)
+    {
+    case 4: capture_square(s, active, 4); break;
+    case 5: capture_square(s, active, 5); break;
+    case 6: capture_square(s, active, 6); break;
+    default: capture_square(s, active, s->count); break;
+    }
+#else
+    capture_square(s, active, s->count);
+#endif
     return 1;
 }
 
@@ -479,17 +519,20 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
 #endif
     if (status || frame.capture_dynamic)
         return BAD;
-    for (unsigned r = 0; r < s->count; r++)
+#ifdef SPICE_SOI_ISOTHERMAL
+    if (ordinary)
     {
-        double f = -frame.rhs[r + 1];
-        for (unsigned c = 0; c < s->count; c++)
+        switch (s->count)
         {
-            double g = frame.stamp[(r + 1) * frame.stride + c + 1][0];
-            s->g[r * s->count + c] = g;
-            f += g * frame.v[c + 1];
+        case 4: finish_square(s, active, 4, true); break;
+        case 5: finish_square(s, active, 5, true); break;
+        case 6: finish_square(s, active, 6, true); break;
+        default: return BAD;
         }
-        s->f[r] = f;
     }
+    else
+#endif
+        finish_square(s, active, s->count, false);
     // Negative debug mode in these kernels requests diagnostic equations
     // with no displacement-current stamps (their line850 path).
     if (s->debug < 0)
@@ -515,7 +558,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     }
     if (!fused && K(load)((GENmodel *)m, ckt))
         return BAD;
-    memset(s->q, 0, sizeof s->q);
+    memset(s->q, 0, s->count * sizeof s->q[0]);
     s->q[0] = sign * frame.state[d->K(qd)];
     s->q[1] = sign * frame.state[d->K(qg)];
     s->q[3] = sign * frame.state[d->K(qe)];
@@ -523,6 +566,10 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     if (d->K(bNode) > 0)
         s->q[d->K(bNode) - 1] = body_q;
     s->q[2] = -(s->q[0] + s->q[1] + s->q[3] + body_q);
+#ifdef SPICE_SOI_ISOTHERMAL
+    if (ordinary)
+        return 0;
+#endif
     if (dynamic)
     {
         if (!fused)

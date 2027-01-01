@@ -4676,3 +4676,66 @@ lines and 230/605 branches in the specialized FD load. The separate
 404/770 branches of soi_charge_tests.cpp. No DD/PD module, PowerShell,
 Linux or MSVC C-provider coverage. See coverage/report.txt,
 testcov/coverage.txt, mutant/test.log, suite.log and ct.log.
+
+### ARCH-QUAL-081 — native terminal matrices
+
+Base f2d9e58, same source pins, host, equation compiler settings, ring
+inputs, saved refined references and WaveDiff options as ARCH-QUAL-080.
+Rebuild the three qualification providers with clang-cl 23.1.6. The host
+executable and timestep controls are unchanged. Local evidence is under
+E:/Artifacts/Spice-Native-f2d9e58 (reference and final subdirectories).
+The RSpice DD eval.rs operating point and optional charge result separate
+physics from stamping. Here the equivalent optimization boundary is the
+provider's local complex matrix. The native helpers specialize its stride
+and active span, preserve the sequential G*v minus RHS reduction and
+recover C before exporting charge. No upstream equation changes.
+
+Rebuild spice_v2_soi_charge_tests and run it with candidate directory,
+corpus and --benchmark-against followed by the f2d9e58 provider directory.
+Windows QueryThreadCycleTime counts scheduled thread cycles. Each of
+three runs on affinity mask 4 took 64 alternating pairs of 512 evaluations
+per bias. Median of the 12 per-family median cycle ratios (four biases
+per run), with range, from final/affinity{1,2,3}.log:
+
+| Family | Candidate / previous | Range |
+|---|---:|---:|
+| FD | 1.0013 | 0.9848–1.0226 |
+| DD | 0.9475 | 0.9163–0.9774 |
+| PD | 0.9937 | 0.9657–1.0114 |
+
+Only DD consistently improved in those repeats. Unpinned runs varied
+even in sign. Wall-clock quartiles were wide under contention. Cycle
+ratios describe isolated device evaluation including rollback.
+
+All 1536 randomized stamps (0xB3A080) matched the previous provider.
+Also compared F, Q, G and C at every sample on five six-node DD contact
+trajectories (gate, contact, reversed, mixed and loaded). Same-directory
+control rejected with exit 99. A deliberate FD finish_square rate change
+from 1e12 to 1e10 failed at sample zero (101). No broad mutation run.
+LLVM FD bridge coverage 375/438 lines and 192/280 branches, paired
+test source 708/868 lines and 429/814 branches (coverage/report.txt
+and finalcov/coverage.txt). DD and PD provider coverage, Linux and
+MSVC-built C modules were unmeasured. StrictDoc 0.30.4 read all six
+documents.
+
+Release CTest -j2 passed 19/19. Repeated --parallel after extending
+the contact checks. SoiQualification.ps1 agreed on all 47277 values
+across 12 focused ngspice fixtures. Initial exploratory comparison
+started before DD was built (exit 53), then repeated with all modules.
+
+Full original ring51.cir runs via Measure-Dynamic.ps1 with --soi-warm-start.
+Seconds below are CPU / wall, with prior CPU from ARCH-QUAL-080. These
+are single runs with overlapping jobs and different output formats.
+PD took 5.2% more CPU than before. No general end-to-end gain established.
+
+| Ring | Prior CPU | Candidate | ngspice | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 55.88 | 49.11 / 133.90 | 4.42 / 7.94 | 22.59 / 50.05 |
+| DD | 170.19 | 166.59 / 441.37 | 62.48 / 134.75 | 34.97 / 105.26 |
+| PD | 202.20 | 212.81 / 622.74 | 28.47 / 70.81 | 47.98 / 126.01 |
+
+All three transient Arrow hashes matched the previous recordings.
+WaveDiff (Compare-Dynamic.ps1 and saved refined v(out) grids) reproduced
+the ARCH-QUAL-080 phase table and stock mismatch counts exactly. Refined
+drift FD +1.411, DD -2.399 and PD +0.096 ps/cycle. All stock and refined
+pointwise comparisons still disagree. No PD DC value comparison.

@@ -17,11 +17,29 @@
 #include <iostream>
 #include <iterator>
 #include <numeric>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+// ARCH-QUAL-081. Supplement elapsed time with scheduled thread cycles.
+// Never convert cycles into seconds or treat a failed reading as zero cost.
+static std::uint64_t thread_cycles()
+{
+#ifdef _WIN32
+    ULONG64 value{};
+    if (QueryThreadCycleTime(GetCurrentThread(), &value)) return value;
+#endif
+    return 0;
+}
 
 // ARCH-QUAL-049. Integrate KCL on the hidden body independently of the
 // solver's companion current. P carries current but has no stored charge.
 enum class Drive { Gate, Contact, Reversed, Mixed, Loaded };
-static int check_dd_contact(spice::parser::ParseOptions opts, const std::string& corpus, Drive drive, bool check_refinement = false)
+static int check_dd_contact(spice::parser::ParseOptions opts, const std::string& corpus, Drive drive, bool check_refinement = false,
+                            const char* reference_dir = nullptr)
 {
     std::ifstream file(corpus + "/bsim3soidd/nmosdd.mod");
     std::string card{std::istreambuf_iterator<char>(file), {}};
@@ -87,6 +105,21 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
         }
     }
     std::vector<double> f(plan.unknown_count()), q(f.size()), g(plan.pattern.nnz()), c(g.size());
+    // ARCH-QUAL-081. A resistive contact gives a six-node device. Drive
+    // the old provider with the same accepted states, including hidden B.
+    spice::devices::CompiledPlan reference{};
+    spice::parser::ParsedDeck reference_deck{};
+    if (reference_dir) {
+        opts.soi_provider_dir = reference_dir;
+        if (!spice::parser::parse_spice_deck(input, reference_deck, opts).ok() ||
+            !spice::devices::compile_circuit(reference_deck.circuit, reference).ok() ||
+            reference.pattern.nnz() != g.size() || reference.unknown_count() != f.size() ||
+            !std::equal(reference.signals.begin(), reference.signals.end(),
+                        plan.signals.begin(), plan.signals.end(), [](const auto& x, const auto& y) {
+                            return x.id == y.id && x.quantity == y.quantity && x.si_unit == y.si_unit;
+                        })) return 104;
+    }
+    auto rf = f, rq = q, rg = g, rc = c;
     double last_t = 0, last_f = 0, last_q = 0, worst = 0, swing = 0;
     unsigned corners = 0;
     for (std::size_t k = 0; k < wave.samples.size(); ++k) {
@@ -95,6 +128,16 @@ static int check_dd_contact(spice::parser::ParseOptions opts, const std::string&
         plan.rollback_all_trials();
         if (!plan.evaluate_all({sample.time_s, 300.15, spice::dae::AnalysisMode::Transient,
                                 sample.values}, target).ok()) return 56;
+        if (reference_dir) {
+            reference.rollback_all_trials();
+            spice::dae::StampTarget other{rf, rq, rg, rc};
+            if (!reference.evaluate_all({sample.time_s, 300.15, spice::dae::AnalysisMode::Transient,
+                                         sample.values}, other).ok() ||
+                rf != f || rq != q || rg != g || rc != c) {
+                std::cerr << "DD contact stamp disagreement at " << sample.time_s << " s\n";
+                return 105;
+            }
+        }
         // All five pins have independent voltage sources, so no charge
         // disappears into the eliminated ground equation.
         // A grounded load stores its own charge on P, separate from Qb.
@@ -228,7 +271,7 @@ int main(int argc, char **argv)
     spice::parser::ParseOptions opts{};
     opts.soi_provider_dir = argv[1];
     for (auto drive : {Drive::Gate, Drive::Contact, Drive::Reversed, Drive::Mixed, Drive::Loaded})
-        if (const int error = check_dd_contact(opts, argv[2], drive)) return error;
+        if (const int error = check_dd_contact(opts, argv[2], drive, false, compare ? argv[4] : nullptr)) return error;
     for (auto drive : {Drive::Gate, Drive::Contact, Drive::Reversed, Drive::Mixed, Drive::Loaded})
         if (const int error = check_dd_contact(opts, argv[2], drive, true)) return error;
     int failures = 0;
@@ -294,7 +337,8 @@ int main(int argc, char **argv)
                     // Interleave equal workloads on one thread to reduce clock
                     // and contention bias. Include rollback, exclude allocation.
                     auto x = op.values;
-                    auto measure = [&](spice::devices::CompiledPlan& device) {
+                    auto measure = [&](spice::devices::CompiledPlan& device, double& cycles) {
+                        const auto before = thread_cycles();
                         const auto start = std::chrono::steady_clock::now();
                         for (int k = 0; k < 512; ++k) {
                             x[0] = op.values[0] + (k % 201 - 100) * 1e-3;
@@ -304,15 +348,24 @@ int main(int argc, char **argv)
                                     {1e-10, 300.15, spice::dae::AnalysisMode::Transient, x}, target).ok())
                                 return -1.0;
                         }
-                        return std::chrono::duration<double, std::nano>(
-                            std::chrono::steady_clock::now() - start).count() / 512;
+                        const auto elapsed = std::chrono::steady_clock::now() - start;
+                        const auto after = thread_cycles();
+                        if (before && after > before) cycles = static_cast<double>(after - before);
+                        return std::chrono::duration<double, std::nano>(elapsed).count() / 512;
                     };
-                    std::vector<double> ratios;
+                    std::vector<double> ratios, cycle_ratios;
                     for (int k = 0; k < 64; ++k) {
-                        const double first = measure(k % 2 ? reference : plan);
-                        const double second = measure(k % 2 ? plan : reference);
+                        double a{}, b{};
+                        const double first = measure(k % 2 ? reference : plan, a);
+                        const double second = measure(k % 2 ? plan : reference, b);
+                        if (a > 0 && b > 0) cycle_ratios.push_back(k % 2 ? b / a : a / b);
                         if (!(first > 0 && second > 0)) return 103;
                         ratios.push_back(k % 2 ? second / first : first / second);
+                    }
+                    if (cycle_ratios.size() == ratios.size()) {
+                        std::sort(cycle_ratios.begin(), cycle_ratios.end());
+                        std::cout << "cycles candidate/reference " << family << " " << bias
+                                  << " median " << (cycle_ratios[31] + cycle_ratios[32]) / 2 << "\n";
                     }
                     std::sort(ratios.begin(), ratios.end());
                     std::cout << "paired candidate/reference " << family << " " << bias

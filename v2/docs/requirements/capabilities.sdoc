@@ -1219,6 +1219,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-076
 
 [REQUIREMENT]
+UID: ARCH-QUAL-081
+STATUS: Proposed
+TITLE: Fixed-size SOI terminal stamp equivalence
+STATEMENT: >>>
+For the isothermal transient path the provider shall recover the four-, five- and six-node local stamp without exporting ground, changing the order of residual accumulation, or retaining contributions from earlier trials. Diagnostic and AC paths shall preserve their existing semantics. Compare current, charge and both Jacobians with the previous provider at identical biases before claiming a performance gain.
+<<<
+COMMENT: >>>
+Trace to SoiQualification.c capture_square and finish_square, soi_charge_tests.cpp --benchmark-against, and the complete unshifted ring recording checks in analog-replay.md. Report thread cycles only where measured. Keep wall time and process CPU seconds distinct.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-080
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
