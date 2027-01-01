@@ -5855,3 +5855,75 @@ Selected CPU / elapsed seconds were FD 48.25 / 112.85, DD 123.67 /
 7b25ed0 recordings byte for byte. The selected run passed all three
 refined phase and RMS gates. Strict pointwise passes remained 0/3
 for each of refined ngspice, stock ngspice and RSpice.
+
+### ARCH-QUAL-092 — second-order controller comparison
+
+2027-01-01. RSpice 29c28a0, engine/transient.rs around 10676 and
+11024, computes the SOI charge limit separately and can skip generic
+voltage LTE when device truncation covers the circuit. In
+engine/transient/truncation.rs the SOI walk takes Qg, Qb and Qd.
+The coverage predicate checks other reactive families without a separate
+SOI voltage test. This is source inspection. No peer retry counters
+were inferred from recorded rows.
+
+Compared all four candidates against the same per-ring refined ngspice
+v(out) using WaveDiff 69627cca, reference grid, no alignment, 1e-4
+relative and 1 microvolt absolute. Count ordinal rising 1 V crossings
+from 3 ns. Drift is signed change of lag per paired cycle. A lost
+crossing in this window remains visible even when drift can be computed.
+Rows include initialization. CPU seconds are single recorded runs under
+variable load, including PD's DC sweep. These are not speedup estimates.
+
+| Ring | Solver | Rows | CPU s | Rises | ps/cycle | RMS V | Misses |
+|---|---|---:|---:|---:|---:|---:|---:|
+| FD | ngspice | 3803 | 4.72 | 21/22 | 81.55 | 1.356 | 21827/25014 |
+| FD | RSpice | 8909 | 22.59 | 22/22 | 41.88 | 1.236 | 21241/25014 |
+| FD | guarded | 23185 | 48.25 | 22/22 | 0.52 | 0.053 | 14353/25014 |
+| FD | charge only | 3965 | 9.72 | 21/22 | 73.16 | 1.374 | 21967/25014 |
+| DD | ngspice | 3450 | 66.00 | 19/20 | 89.96 | 1.363 | 14171/16685 |
+| DD | RSpice | 7049 | 35.06 | 20/20 | 55.56 | 1.299 | 13991/16685 |
+| DD | guarded | 44195 | 120.36 | 20/20 | -2.40 | 0.205 | 10139/16685 |
+| DD | charge only | 3786 | 20.50 | 19/20 | 69.33 | 1.360 | 14111/16685 |
+| PD | ngspice | 6229 | 27.91 | 30/31 | 33.17 | 1.444 | 22491/25014 |
+| PD | RSpice | 11134 | 46.69 | 30/31 | 33.36 | 1.441 | 22508/25014 |
+| PD | guarded | 49435 | 145.92 | 31/31 | 0.095 | 0.099 | 14448/25014 |
+| PD | charge only | 5238 | 38.20 | 30/31 | 54.61 | 1.317 | 21938/25014 |
+
+Guarded voltage-only retries were 8092, 17882 and 19785 in FD/DD/PD
+order, with zero charge retries. Charge-only retries due to charge were
+1516, 1497 and 1881. This isolates the cost of guarding in our solver.
+It does not establish identical device currents or step proposals across
+implementations. Keep the voltage guard. No pointwise pass or faster
+qualified configuration resulted. Next measure which voltage rows
+constrain accepted proposals before changing error weights.
+
+Reproduce from the artifact root using the ARCH-QUAL-088 flags and
+Measure-Dynamic.ps1 with -Tools native and extra --soi-charge-lte
+for the new d656dd4 runs. Reuse stock and guarded recordings, excluding
+forecast and Gear3. The DD control is the earlier 7b25ed0 build.
+Per-run times.csv records exact invocations and input and binary hashes.
+Use a fresh output name for each replay.
+
+~~~powershell
+$r=$env:CODEX_ARTIFACT_ROOT
+if(!(Test-Path -LiteralPath $r -PathType Container)){throw $r}
+$p="$r/Spice-Gear3-7b25ed0"
+$n="$r/Spice-Charge-d656dd4"
+$wd="$r/Spice-WaveDiff-native-9977cfa/build/wavediff.exe"
+foreach($k in 'fd','dd','pd'){
+    $raw=@{fd='fd';dd='dd3';pd='pd-base'}[$k]
+    $guard=if($k -eq 'dd'){"$r/Spice-Trend-594449b/control-dd"}else{"$p/solo-$k"}
+    $run=@{Ring=$k;ReferenceRuns="$p/refs-$k";Guarded=$guard;ChargeOnly="$n/charge-$k"
+           Refined="$r/Spice-Phase-9b91d09/refined/$raw.raw";WaveDiff=$wd}
+    & ./v2/scripts/Compare-RingControllers.ps1 @run -Output "$n/score-$k"
+}
+~~~
+
+For RingControllers.Tests.ps1 pass New-PesterContainer a Data hashtable
+with Run set to the FD arguments above and Scratch to a fresh existing
+artifact directory. Pester 5.7.1 passed 3/3. Pester JaCoCo reported
+59/60 lines and 94/104 commands for Compare-RingControllers.ps1 only.
+No branch, embedded C# or solver coverage measured here. A manual
+mutation removing the fresh-output check failed the stale-output test.
+Malformed hash tested, no randomized or fuzz run. StrictDoc 0.30.4
+parsed all six requirement files.

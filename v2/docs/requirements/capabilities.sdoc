@@ -1373,6 +1373,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-090
 
 [REQUIREMENT]
+UID: ARCH-QUAL-092
+STATUS: Proposed
+TITLE: Compare SOI controller work at a common phase reference
+STATEMENT: >>>
+For the same hashed ring input compare stock ngspice, RSpice, guarded second-order integration and charge-only integration against one refined output trace. Reject incomplete runs, stale output and misidentified controller modes. Preserve knots, report external sample counts separately from internal accepted steps and distinguish voltage-only retries from charge retries. Report unaligned rising-edge counts, ordinal drift, RMS and point mismatches. A lower work count alone shall not qualify a replacement controller.
+<<<
+COMMENT: >>>
+Trace scripts/Compare-RingControllers.ps1 through DynamicRaw.ps1 and RingPhase.ps1. Verify against the FD replay and invalid manifests in tests/RingControllers.Tests.ps1 and the three comparisons in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-088
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
