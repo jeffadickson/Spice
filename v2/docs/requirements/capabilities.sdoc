@@ -1233,6 +1233,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-080
 
 [REQUIREMENT]
+UID: ARCH-QUAL-082
+STATUS: Proposed
+TITLE: Isolated profile-guided SOI builds
+STATEMENT: >>>
+An optional Clang profile build shall train the FD and PD isothermal loads and their bridges with device tests in a fresh directory, preserve the ordinary DD binary, and require both module profiles and a successful comparison against the same build's uninstrumented control. No ring benchmark shall contribute training counters. Compilation shall retain the original floating-point settings.
+<<<
+COMMENT: >>>
+Trace to Build-ProfiledSoi.ps1, ProfiledSoi.Tests.ps1 and the ARCH-QUAL-081 differential checks. Report cycle ratios, complete ring hashes, WaveDiff phase, and per-process CPU and elapsed times in analog-replay.md. Keep profile data local and do not assume transfer to other CPUs.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-081
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

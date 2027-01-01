@@ -4739,3 +4739,86 @@ WaveDiff (Compare-Dynamic.ps1 and saved refined v(out) grids) reproduced
 the ARCH-QUAL-080 phase table and stock mismatch counts exactly. Refined
 drift FD +1.411, DD -2.399 and PD +0.096 ps/cycle. All stock and refined
 pointwise comparisons still disagree. No PD DC value comparison.
+
+### ARCH-QUAL-082 — profile-guided isothermal loads (opt-in)
+
+On Windows x64 use the same pinned ngspice tree, CMake Release test
+binary and RSpice corpus as ARCH-QUAL-081. From an x64 developer shell
+with clang-cl and llvm-profdata from the same LLVM installation, set
+$src, $cor, $test and $out to absolute paths (fresh empty output on E:).
+Run from the repository root:
+
+```powershell
+foreach ($dir in $src,$cor,$out,'v2/scripts') {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+if (!(Test-Path -LiteralPath $test -PathType Leaf)) { throw $test }
+& ./v2/scripts/Build-ProfiledSoi.ps1 -Source $src -Corpus $cor -ChargeTest $test -Output $out
+$provider = Join-Path $out 'provider'
+$control = Join-Path $out 'control'
+foreach ($dir in $provider,$control) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+& $test $provider $cor --benchmark-against $control
+if ($LASTEXITCODE) { throw 'Stamp verification failed' }
+$env:SPICE_V2_SOI_OSDI_DIR = $provider
+```
+
+Use the provider only after the script reports verification. Keep
+control, training, provider, counters and logs local. The ordinary
+Build-SoiQualification path needs no training and remains the default.
+
+RSpice 29c28a0 uses bias-dependent branches in b3soi/dd/eval.rs and
+per-function release optimization without whole-program LTO (Cargo.toml).
+Here Clang 23.1.6 IR instrumentation targets the private isothermal
+load and bridge, with no new equation approximation, CPU ISA or solver
+policy. Only the charge test executable supplies training data. Keep
+the simulator and differential benchmark out of the profile. The
+candidate uses the original generic load objects for other modes.
+
+Local evidence under Spice-Bias-43dbad5 on E: (exploratory all-family
+run at root, selective build in verified). Base 43dbad5. Three runs
+of --benchmark-against on affinity mask 4, 64 alternating pairs of
+512 evaluations per bias, four biases. Median of 12 per-family median
+scheduled cycle ratios vs control and range (affinity1.log through
+affinity3.log). First trial compared with the existing provider.
+The selective build uses its own fresh control.
+
+| Family | All-family PGO | Selective | Selective range |
+|---|---:|---:|---:|
+| FD | 0.9235 | 0.9517 | 0.9390–0.9771 |
+| DD | 1.0806 | 0.9901 | 0.9525–1.0238 |
+| PD | 0.9458 | 0.9542 | 0.9281–0.9745 |
+
+DD regressed in all 12 exploratory comparisons. Its selective binary
+is byte-identical to control, so that row estimates measurement noise.
+No promise of transfer to other hardware or model distributions.
+
+All 1536 random stamps (0xB3A080), five six-node DD drive trajectories
+and the 12 focused ngspice fixtures (47277 values) agreed. Pester 5.7.1
+passed 2/2 using SOI_TEST_SOURCE, SOI_TEST_CORPUS, SOI_TEST_EXE and
+SOI_TEST_ROOT with v2/tests/ProfiledSoi.Tests.ps1. Pester XML reported
+48/48 executable lines, 67/75 commands, no branch data. One deliberate
+silent return for a missing ChargeTest was detected. No broad mutation
+campaign, new native coverage instrumentation or Linux qualification.
+StrictDoc 0.30.4 read all six v2 requirements documents.
+
+Release CTest -j2 passed 19/19 including public qualification. Original
+ring51 decks, Measure-Dynamic.ps1 -Extra @('--soi-warm-start'), same
+binaries as ARCH-QUAL-081. CPU / elapsed seconds. The processes overlapped
+under heavy contention. Output formats differ. These single runs cannot
+resolve a few percent of speedup (even unchanged DD varied by 2.7%).
+
+| Ring | Prior CPU | Selective | ngspice | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 49.11 | 47.84 / 179.31 | 5.03 / 19.45 | 24.95 / 155.74 |
+| DD | 166.59 | 162.16 / 687.22 | 67.28 / 194.55 | 36.36 / 290.81 |
+| PD | 212.81 | 205.36 / 814.30 | 28.23 / 128.32 | 45.95 / 191.10 |
+
+Each transient Arrow SHA-256 matched ARCH-QUAL-081. Compare-Dynamic.ps1
+and the saved refined ngspice grids reproduced the ARCH-QUAL-080 WaveDiff
+table and all six stock mismatch counts exactly. Refined phase drift
++1.411 / -2.399 / +0.096 ps per cycle (FD/DD/PD), all 22/20/31 rises
+paired. Strict pointwise disagreement remains on all three rings, both
+stock and refined. No separate PD DC value check. See verified/reference,
+verified/new-*, verified/diff-* and verified/*-fine.phase.json.
