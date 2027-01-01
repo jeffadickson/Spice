@@ -555,6 +555,9 @@ Diagnostic run_transient(
                    std::holds_alternative<core::VoltageSourceSpec>(e) ||
                    std::holds_alternative<core::CurrentSourceSpec>(e);
         });
+    if (opts.soi_filter && (!soi_trap || opts.soi_pi || opts.limit_soi_growth || opts.soi_recovery ||
+                            opts.soi_retry_growth || opts.soi_contact_lte || opts.soi_charge_lte))
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI filter requires ordinary SOI trap control");
     if (opts.soi_recovery && (!soi_trap || opts.soi_pi || opts.limit_soi_growth ||
                               opts.soi_retry_growth || opts.soi_contact_lte || opts.soi_charge_lte))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI recovery requires B3SOI trap without other step controls");
@@ -753,6 +756,7 @@ Diagnostic run_transient(
     unsigned trap_history = 0; // Contiguous accepted trap intervals, saturated at two.
     unsigned recovery_steps = 0;
     bool force_be_retry = false;
+    double prior_voltage_limit = 0.0; // Seconds. Only committed estimates enter the filter.
     double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
 
     while (t_prev + eps < opts.stop_s) {
@@ -1099,7 +1103,7 @@ Diagnostic run_transient(
                     if (opts.limit_soi_growth) proposal = std::min(proposal, 1.5 * h);
                     const double factor = std::pow(norm, -1.0 / (order + 1));
                     proposal = std::min(proposal, 0.85 * h * factor);
-                    if (opts.soi_pi && !use_be_step)
+                    if ((opts.soi_pi || opts.soi_filter) && !use_be_step)
                         voltage_ratio = std::min(2.0, 0.85 * factor);
                 }
             }
@@ -1263,6 +1267,15 @@ Diagnostic run_transient(
                     selected = std::min(next, h * pi);
                 }
                 prior_voltage_ratio = hit_breakpoint ? 0.0 : voltage_ratio;
+            }
+            // Only accepted intervals reach this point. A corner or BE
+            // restart discards the preceding voltage-error estimate.
+            if (opts.soi_filter) {
+                const double limit = hit_breakpoint || use_be_step ? 0.0 : h * voltage_ratio;
+                const double filtered = detail::filtered_growth(h, selected, prior_voltage_limit, limit);
+                if (filtered < selected) ++res.filtered_steps;
+                selected = filtered;
+                prior_voltage_limit = limit;
             }
             // ARCH-QUAL-079. Bound extrapolation without damping small increases.
             if (opts.soi_recovery && !hit_breakpoint && !use_be_step && selected > 1.5 * h) {

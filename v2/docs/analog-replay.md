@@ -4971,3 +4971,87 @@ RSpice one fewer on PD. All pointwise comparisons still fail.
 | FD | +1.41107 → +1.26336 | 22/22 | 0.12435 | -80.282 / -40.612 | 157802/228180, 71502/106908 |
 | DD | -2.39940 → -2.38743 | 20/20 | 0.20421 | -92.264 / -57.946 | 492770/565800, 57081/84588 |
 | PD | +0.09628 → +0.09564 | 31/31 | 0.09855 | -33.137 / -33.323 | 5547/6229, 9972/11134 |
+
+### ARCH-QUAL-085 — smoothing accepted voltage limits (experimental)
+
+Base 25d4b79, same provider, references and original ring51 decks as
+ARCH-QUAL-084. Its 44832 rejections were all voltage-only. As discussed
+in ARCH-QUAL-078, the reference tools use charge truncation and have
+different grids. The candidate retains the voltage check and the full
+charge test. It changes only the next proposal after an accepted step.
+
+Use --soi-filter for streamable trapezoidal SOI transients, or set
+TransientOptions::soi_filter. Do not combine with adaptive stepping,
+PI, other growth controls, recovery, charge-only or contact LTE.
+The default remains off. At each accepted trap interval h with a
+voltage estimate, save the voltage proposal in seconds, capped at 2h.
+On a rising limit, cap growth by the geometric mean of this limit and
+the preceding accepted voltage limit. Never lower the proposal below
+h unless a tighter controller already did so. Do not feed the filtered
+value back as an error measurement. Clear on BE, a corner or missing
+estimate. Rejected trials do not update this state. JSON field
+soi_filtered_steps counts actual reductions, not avoided retries.
+
+Run Measure-Dynamic.ps1 -Extra @('--soi-warm-start','--soi-certify')
+for the control and append '--soi-filter' for the candidate. Use the
+ARCH-QUAL-082 provider directory for both. Run Compare-Dynamic.ps1
+separately by case and the same unaligned WaveDiff refined v(out)
+comparison as ARCH-QUAL-080 (relative 1e-4, absolute 1e-6 V, 1e-9 A).
+Local evidence under E:/Artifacts/Spice-Filter-25d4b79 includes each
+times.csv with input hashes and commands, diff-*, new-*-fine.json,
+reference, certified, parallel.log, suite.log and ct.log.
+
+#### Verification
+
+- Release spice_v2_soi_charge_tests --parallel passed. Includes 1024
+  time-scaling, bound and reset checks using seed 0xB3A079 plus exact
+  replay and corner checks on each family. Replacing the stored estimate
+  with zero failed check 112. No broad mutation campaign.
+- The ordinary SoiQualification.ps1 suite agreed on 47277 values
+  across 12 fixtures. Run-OriginalCorpus.ps1 -LegacyCsv -SolverOptions
+  @('--soi-warm-start','--soi-certify','--soi-filter') on charge-*.cir
+  plus Compare-OriginalCorpus.ps1 agreed on 4420 values. Each fixture
+  counted 18 filtered proposals. The CLI rejected OP-only, RC, PI,
+  adaptive and BE cases without publishing JSON or Arrow.
+- StrictDoc 0.30.4 parsed all six v2 requirements documents. Targeted
+  clang-cl LLVM coverage from --parallel (cov2/coverage.txt), lines /
+  branches, measured 13/13 and 8/8 for soi_voltage_lte.hpp, 58.53% /
+  51.23% for analyses.cpp and 77.77% / 50.44% for soi_charge_tests.cpp.
+  No CLI, provider or Linux coverage measurement.
+- Release CMake build and CTest -j2 passed 19/19 including public
+  qualification and fuzz stress. CLI SHA-256
+  DECB78FC57BDC8229EA4E41863651C70C33677AA2EB99C15A0F9562BBC301B0D.
+
+#### Original 50 ns ring51 results
+
+Both policies used the same executable. Each control Arrow hash matched
+25d4b79. PD also ran the DC sweep without a separate DC value comparison.
+
+| Ring | Accepted | Rejected | Newton iterations | Device calls | Filtered |
+|---|---:|---:|---:|---:|---:|
+| FD | 20853 → 21538 | 7242 → 6225 | 101316 → 101717 | 9998725 → 9965429 | 12678 |
+| DD | 44187 → 45827 | 17842 → 15123 | 210518 → 206045 | 19679720 → 19203686 | 25244 |
+| PD | 49394 → 51141 | 19748 → 16162 | 246745 → 236509 | 23553722 → 22479174 | 29063 |
+
+The filter avoided 7322 rejected trials but added 4072 accepted steps.
+Total attempts fell from 159266 to 156016. Device calls fell 2.98%.
+CPU / elapsed seconds below are single overlapping measurements with
+different tool grids and recording formats. The aggregate CPU change
+from 323.06 to 316.38 seconds is too small for a general speed claim.
+
+| Ring | Control | Filter | ngspice | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 40.02 / 112.63 | 39.78 / 114.48 | 5.14 / 22.54 | 24.08 / 70.32 |
+| DD | 124.00 / 404.29 | 121.36 / 396.71 | 68.53 / 193.49 | 34.59 / 245.83 |
+| PD | 159.05 / 371.25 | 155.23 / 413.73 | 27.44 / 76.85 | 45.59 / 160.47 |
+
+WaveDiff unshifted output drift in ps/cycle, 1 V rises after 3 ns.
+All refined edges paired (22, 20, 31). No strict pointwise agreement.
+The near-zero PD endpoint drift coexists with greater waveform error.
+DD drift and RMS both worsened. Keep the filter experimental.
+
+| Ring | Refined drift | Refined RMS V | Stock ng / peer drift | Stock misses ng / peer |
+|---|---:|---:|---:|---:|
+| FD | +1.26336 → +0.89426 | 0.12435 → 0.08953 | -80.634 / -40.982 | 157808/228180, 71576/106908 |
+| DD | -2.38743 → -2.47889 | 0.20421 → 0.20907 | -92.367 / -58.039 | 492874/565800, 57080/84588 |
+| PD | +0.09564 → -0.00402 | 0.09855 → 0.11326 | -33.235 / -33.426 | 5552/6229, 9970/11134 |

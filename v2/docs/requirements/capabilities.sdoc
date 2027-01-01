@@ -1275,6 +1275,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-077
 
 [REQUIREMENT]
+UID: ARCH-QUAL-085
+STATUS: Proposed
+TITLE: Filter growth from consecutive accepted SOI voltage estimates
+STATEMENT: >>>
+An optional trapezoidal SOI controller may reduce growth after acceptance using the geometric mean of two consecutive voltage-based step limits in seconds. It shall preserve cuts, tighter ceilings, corner restarts, the voltage and charge acceptance checks, and the existing default. Only accepted intervals may update the filter. Discard the estimate at a source breakpoint, backward Euler step or missing voltage estimate. Exclude conflicting growth or error controllers.
+<<<
+COMMENT: >>>
+Trace to analysis/soi_voltage_lte.hpp, analyses.cpp, cli/main.cpp --soi-filter and soi_charge_tests.cpp. Verify dimensional scaling, bounds, corner landing, deterministic replay and invalid combinations. Report rejections separately from total attempts and compare unshifted oscillator phase with analog-replay.md references.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-078
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

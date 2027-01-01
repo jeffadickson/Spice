@@ -248,12 +248,22 @@ static bool check_trap_estimator() {
         const double measured = (x3 - pred) * trap_voltage_scale(h, h + a, b);
         const double exact = x3 - x2 - h * h * h / 3;
         if (!(std::abs(measured - exact) < 1e-12)) return false;
+        // ARCH-QUAL-085. Physical time-unit changes must not alter the
+        // filter decision. Preserve every cut, restart and tighter ceiling.
+        const double selected = filtered_growth(h, a, b, 2 * h);
+        if (!(selected >= std::min(h, a) && selected <= a) ||
+            filtered_growth(h, a, 0, b) != a || filtered_growth(h, a, b, 0) != a ||
+            std::abs(filtered_growth(h * 1e-12, a * 1e-12, b * 1e-12, 2e-12 * h)
+                     - selected * 1e-12) > 1e-26) return false;
         const double reversed = reversal_magnitude(-h, a, b);
         if (!(reversed >= h / 2 && reversed <= h) ||
             reversal_magnitude(h, a, b) != h || reversal_magnitude(h, 0, b) != h)
             return false;
     }
-    return reversal_magnitude(1, -2, 0.5) == 0.875 &&
+    return filtered_growth(1, 2, 0.25, 2) == 1 &&
+           filtered_growth(1, 2, 1, 2) == std::sqrt(2.0) &&
+           filtered_growth(1, 1.2, 1, 2) == 1.2 &&
+           reversal_magnitude(1, -2, 0.5) == 0.875 &&
            reversal_magnitude(-1, 2, 1) == 0.5;
 }
 
@@ -664,6 +674,27 @@ int main(int argc, char **argv)
         retry.soi_pi = false;
         retry.limit_soi_growth = true;
         if (spice::analysis::run_transient(plan, retry, repeat_wave).ok()) return 67;
+        // A rejected estimate cannot poison a later replay of the plan.
+        auto filter = tr;
+        filter.soi_filter = true;
+        spice::analysis::TransientResult filtered{}, replayed{};
+        if (!spice::analysis::run_transient(plan, filter, filtered).ok() ||
+            !spice::analysis::run_transient(plan, filter, replayed).ok() ||
+            filtered.filtered_steps == 0 || filtered.filtered_steps > filtered.accepted_steps ||
+            filtered.filtered_steps != replayed.filtered_steps ||
+            filtered.rejected_steps != replayed.rejected_steps ||
+            filtered.samples.size() != replayed.samples.size() ||
+            filtered.samples.empty() || filtered.samples.back().time_s != tr.stop_s)
+            return 112;
+        for (std::size_t k = 0; k < filtered.samples.size(); ++k)
+            if (filtered.samples[k].time_s != replayed.samples[k].time_s ||
+                filtered.samples[k].values != replayed.samples[k].values) return 113;
+        for (const double corner : {20e-12, 120e-12, 170e-12, 270e-12})
+            if (std::none_of(filtered.samples.begin(), filtered.samples.end(), [corner](const auto& sample) {
+                return std::abs(sample.time_s - corner) < 1e-22;
+            })) return 114;
+        filter.soi_pi = true;
+        if (spice::analysis::run_transient(plan, filter, replayed).ok()) return 115;
         // ARCH-QUAL-078. Recovery may change future knots, never drop a
         // source corner or carry proposal memory into the next run.
         auto recovery = tr;

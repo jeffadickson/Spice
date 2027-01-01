@@ -24,4 +24,13 @@ inline double reversal_magnitude(double current, double previous, double ratio) 
     return std::max(0.5 * raw, raw - 0.5 * prior);
 }
 
+// ARCH-QUAL-085. Smooth consecutive voltage-based limits in seconds,
+// not ratios relative to different intervals. A missing estimate breaks
+// the history. This may suppress growth but never tightens a cut or
+// overrides a smaller charge, breakpoint or maximum-step limit.
+inline double filtered_growth(double h, double proposed, double previous, double current) noexcept {
+    if (proposed <= h || !(previous > 0.0 && previous < current)) return proposed;
+    return std::clamp(std::sqrt(previous) * std::sqrt(current), h, proposed);
+}
+
 } // namespace spice::analysis::detail
