@@ -4822,3 +4822,66 @@ table and all six stock mismatch counts exactly. Refined phase drift
 paired. Strict pointwise disagreement remains on all three rings, both
 stock and refined. No separate PD DC value check. See verified/reference,
 verified/new-*, verified/diff-* and verified/*-fine.phase.json.
+
+### ARCH-QUAL-083 — exact response reuse after rollback
+
+Base bb5ca91, MSVC Release, same selective provider from ARCH-QUAL-082
+for both executables. Local evidence under E:/Artifacts/Spice-Retry-bb5ca91.
+The RSpice 29c28a0 B3SOI common.rs exposes transient bypass tolerances.
+For the existing autonomous path we require exactly matching local
+voltage bits, including the sign of zero. There is no tolerance window.
+
+The OSDI loader keeps one committed [x,F,Q,G,C] vector per participating
+instance. Storage costs 3d + 2j doubles for local dimension d including
+ground and j Jacobian entries. The vector is sized outside noexcept
+commit. A rejected load can overwrite every ordinary scratch buffer.
+After explicit rollback, only iteration zero advancing from accepted
+time can use the snapshot. Reuse requires unchanged temperature, no
+prediction, a stateless noise-free replayable provider and a successful
+unlimited committed evaluation. Restoring values in place keeps the
+bound Jacobian pointers valid. No timestep or tolerance changes.
+
+Reproduction from the same x64 environment as ARCH-QUAL-082:
+
+- cmake --build $build -j2 and ctest --test-dir $build -j2 --timeout 3000
+  --output-on-failure (19/19 including public qualification and fuzz tests).
+- spice_v2_soi_charge_tests.exe $provider $cor --parallel and --against
+  $control passed. The latter checked 1536 randomized stamps (0xB3A080).
+  Rollback seed 0xDDA067 exercises 16 rejected perturbations at each of
+  12 device/bias pairs. Tests also cover earlier time, signed zero and
+  history reset. Rebuilding without SPICE_REPLAYABLE_SCRATCH_V1 exercised
+  the fallback on all families (unmarked/result.log).
+- StrictDoc SDReader 0.30.4 parsed all six documents. clang-cl LLVM
+  source coverage, --parallel only, measured 641/1101 lines and 366/764
+  branches of osdi_loader.cpp, 686/892 lines and 423/844 branches of
+  soi_charge_tests.cpp. See finalcov/coverage.txt. Comparing against the
+  rejected bias instead of the committed key failed test 49 (finalmut).
+  No broad mutation run, provider coverage or Linux checks.
+- Measure-Dynamic.ps1 with --soi-warm-start and the original three
+  ring51.cir inputs. Old CLI SHA-256 A5BF641F440D2A91C0484B11BB0CC9AE24233A03B97AC9A987ED094F0241FB66,
+  new 19E4EB9DD6524A86FAA841960F3AAF998D6AF80F2482FBB4F650B78B936EAB0F.
+  See old-*, new-* and reference times.csv for tool and deck hashes.
+
+Four alternating pairs on logical processor mask 4 using separate 3 ns
+diagnostic prefixes gave median old/new CPU seconds FD 1.016/0.945,
+DD 2.750/2.383 and PD 3.719/3.352. All eight files per prefix shared
+one Arrow hash. These shorter runs include startup and are separate
+from the original deck comparisons.
+
+Full 50 ns runs. CPU / elapsed seconds. Each reduction in descriptor
+calls equals the increase in exact hits. Iterations, accepted steps,
+retries and all transient Arrow bytes matched. Process times varied
+with overlapping workloads and output formats. The callback counts
+are more reproducible than the single-run speed differences.
+
+| Ring | Old calls | New calls | Old | New | ngspice | RSpice |
+|---|---:|---:|---:|---:|---:|---:|
+| FD | 12282469 | 11731897 | 37.00 / 45.74 | 25.34 / 27.13 | 3.19 / 3.57 | 14.63 / 16.71 |
+| DD | 25647818 | 24341223 | 133.08 / 169.61 | 80.47 / 83.18 | 55.98 / 64.98 | 32.03 / 48.99 |
+| PD | 29673322 | 28291329 | 74.48 / 75.52 | 70.88 / 71.93 | 26.06 / 33.64 | 44.08 / 62.13 |
+
+Compare-Dynamic.ps1 and the unchanged refined ngspice references
+reproduced the ARCH-QUAL-080 WaveDiff mismatch counts and phase table.
+Unshifted refined v(out) drift was +1.411, -2.399 and +0.096 ps/cycle
+respectively, pairing 22/22, 20/20 and 31/31 rises. All stock and
+refined pointwise comparisons still fail. No PD DC value comparison.

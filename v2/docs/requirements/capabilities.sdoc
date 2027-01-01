@@ -1247,6 +1247,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-081
 
 [REQUIREMENT]
+UID: ARCH-QUAL-083
+STATUS: Proposed
+TITLE: Exact accepted SOI response after transient rollback
+STATEMENT: >>>
+After explicit rollback an autonomous stateless B3SOI provider with replayable scratch and no noise may restore the committed current, charge and both Jacobians on transient iteration zero only when time advances from the accepted state, temperature is unchanged and all local voltage bits match. Do not reuse a predicted, limited, failed or rejected result. History reset and rebinding shall discard the snapshot. Restore values in place without changing bound Jacobian addresses.
+<<<
+COMMENT: >>>
+Trace to osdi_loader.cpp and soi_charge_tests.cpp. Verify rejected bias perturbations, signed zero, backwards time and reset. Compare actual descriptor calls, retries and complete ring hashes against the previous executable with the same provider. See analog-replay.md for scope and reference disagreements.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-077
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

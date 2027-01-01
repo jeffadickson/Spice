@@ -277,6 +277,9 @@ int main(int argc, char **argv)
     int failures = 0;
     for (const std::string family : {"dd", "fd", "pd"})
     {
+        std::shared_ptr<spice::osdi::OsdiLibrary> module;
+        if (!spice::osdi::OsdiLibrary::load(std::string(argv[1]) + "/b3soi" + family + ".osdi", module).ok()) return 106;
+        const bool retryable = module->replayable_scratch();
         for (double bias : {0.8, 1.0, 1.2, 1.4})
         {
             opts.base_dir = std::string(argv[2]) + "/bsim3soi" + family;
@@ -433,12 +436,15 @@ int main(int argc, char **argv)
             if (!probe(0, 4e-10, true) || hits != 3 || f != expected_f || g != expected_g ||
                 q != expected_q || c != expected_c) return 45;
             plan.rollback_all_trials();
-            if (!probe(0, 5e-10, true) || hits != 3) return 46;
+            // Rejected time must not become the lower bound for a retry.
+            const auto before_retry = calls;
+            if (!probe(0, 3.5e-10, true) || hits != 3u + retryable || calls != before_retry + !retryable ||
+                f != expected_f || g != expected_g || q != expected_q || c != expected_c) return 46;
             plan.commit_all_trials();
             local[0] = std::nextafter(local[0], 10.0);
-            if (!probe(0, 6e-10, true) || hits != 3 || !eval(op.values)) return 47;
+            if (!probe(0, 6e-10, true) || hits != 3u + retryable || !eval(op.values)) return 47;
             // A rejected trial may overwrite every provider work array. A
-            // fresh evaluation at the accepted bias must still reproduce all
+            // retry at the accepted bias must still reproduce all
             // four stamps exactly, even after crossing analysis modes.
             std::mt19937 rng(0xDDA067u);
             for (int trial = 0; trial < 16; ++trial) {
@@ -447,10 +453,33 @@ int main(int argc, char **argv)
                 if (!probe(0, 7e-10, true)) return 48;
                 plan.rollback_all_trials();
                 local = op.values;
-                if (!probe(0, 6.5e-10, true) || f != expected_f || q != expected_q ||
+                const auto before_restore = calls;
+                if (!probe(0, (6.5 + 0.01 * trial) * 1e-10, true) ||
+                    (trial > 0 && calls != before_restore + !retryable) || f != expected_f || q != expected_q ||
                     g != expected_g || c != expected_c) return 49;
                 plan.commit_all_trials();
             }
+            // Neither an earlier physical time nor a changed voltage bit
+            // may hit an accepted snapshot after rollback.
+            plan.rollback_all_trials();
+            const auto before_boundary = calls;
+            if (!probe(0, 6e-10, true) || calls != before_boundary + 1) return 108;
+            local[0] = 0.0;
+            if (!probe(0, 7e-10, true)) return 109;
+            plan.commit_all_trials();
+            plan.rollback_all_trials();
+            const auto before_sign = calls;
+            local[0] = -0.0;
+            if (!probe(0, 7.5e-10, true) || calls != before_sign + 1) return 110;
+            plan.rollback_all_trials();
+            local[0] = 0.0;
+            // Reset must drop even the committed snapshot. Restoring
+            // at the same bias after reset must call the provider.
+            plan.reset_transient_history();
+            plan.rollback_all_trials();
+            const auto before_reset = calls;
+            if (!probe(0, 8e-10, true) || calls != before_reset + 1) return 107;
+            local = op.values;
             if (!eval(op.values)) return 50;
             const auto stamp = c;
             const auto base = q;

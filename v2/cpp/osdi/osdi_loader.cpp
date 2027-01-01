@@ -423,6 +423,8 @@ public:
         resist_scatter_.clear();
         react_scatter_.clear();
         local_x_.resize(unique_unknowns_.size() + 1u);
+        retry_ready_ = cache_valid_ = committed_cache_ = false;
+        retry_stamp_.clear();
 
         for (std::uint32_t j = 0; j < desc_->num_jacobian_entries; ++j) {
             const auto& entry = desc_->jacobian_entries[j];
@@ -480,10 +482,17 @@ public:
 
         // A trial can change elsewhere without changing this device.
         // Compare exact local inputs (including signed zero), never a
-        // predicted current or a tolerance window. Only the immediately
-        // preceding successful, unlimited evaluation is eligible.
+        // predicted current or a tolerance window. Ordinary bypass uses
+        // the preceding successful, unlimited evaluation.
         const bool eligible = ctx.device_bypasses && ctx.mode == AnalysisMode::Transient &&
                               desc_->num_states == 0u && device_desc_.kind_id.starts_with("osdi.b3soi");
+        // ARCH-QUAL-083. A retry may land before the rejected trial, but
+        // must still advance from the last accepted physical time. Never
+        // promote scratch from a failed trial, limiter or prediction.
+        const bool autonomous = eligible && ctx.autonomous_soi && !snapshot_ && !ctx.predicted_devices;
+        if (!autonomous || ctx.temperature_k != accepted_temp_) retry_ready_ = false;
+        const bool retry = retry_ready_ && committed_cache_ && !previous_valid && ctx.newton_iter == 0u &&
+                           ctx.time_s > accepted_time_;
         // A committed exact response may seed iteration zero only for
         // autonomous, stateless SOI. Never extrapolate across time.
         const bool first = ctx.autonomous_soi && committed_cache_ && ctx.newton_iter == 0u &&
@@ -492,6 +501,8 @@ public:
         bool identical = eligible && previous_valid && ctx.temperature_k == cached_temp_ &&
                          (first || (ctx.newton_iter > cached_iteration_ && ctx.time_s == cached_time_));
         bool predict = identical && ctx.predicted_devices != nullptr;
+        const auto* bias = retry ? retry_stamp_.data() : local_x_.data();
+        identical = identical || retry;
         const std::size_t local_dim = unique_unknowns_.size() + 1u;
         if (predict) delta_.resize(local_dim);
         local_x_[0] = 0.0; // Ground sink. The loop overwrites every other slot.
@@ -504,10 +515,21 @@ public:
                 delta_[k + 1u] = ctx.x[u] - local_x_[k + 1u];
                 predict = std::abs(delta_[k + 1u]) <= 1e-9; // volts
             }
-            identical = identical && std::memcmp(&local_x_[k + 1u], &ctx.x[u], sizeof(double)) == 0;
+            identical = identical && std::memcmp(&bias[k + 1u], &ctx.x[u], sizeof(double)) == 0;
             local_x_[k + 1u] = ctx.x[u];
         }
         if (identical) {
+            if (retry) {
+                // Jacobian pointers were bound at setup. Restore values
+                // in place so the next full descriptor load remains valid.
+                auto src = retry_stamp_.data() + local_dim;
+                for (auto* values : {&f_local_, &q_local_, &jac_resist_buf_, &jac_react_buf_}) {
+                    std::copy_n(src, values->size(), values->begin());
+                    src += values->size();
+                }
+                cached_temp_ = accepted_temp_;
+                reusable_on_commit_ = true;
+            }
             auto status = target ? scatter(*target, false) : Diagnostic::success();
             if (status.ok()) {
                 ++*ctx.device_bypasses;
@@ -615,7 +637,10 @@ public:
         auto status = target ? scatter(*target, load_lim) : Diagnostic::success();
         if (eligible && status.ok() && ret_flags == 0u) {
             cached_time_ = ctx.time_s;
-            reusable_on_commit_ = ctx.autonomous_soi;
+            reusable_on_commit_ = ctx.autonomous_soi && !ctx.predicted_devices;
+            // Allocate outside the noexcept commit path, once per binding.
+            if (autonomous && retry_stamp_.empty())
+                retry_stamp_.resize(3 * local_dim + 2 * jac_resist_buf_.size());
             cached_temp_ = ctx.temperature_k;
             cached_iteration_ = ctx.newton_iter;
             cache_valid_ = true;
@@ -692,20 +717,31 @@ public:
     void commit_trial() noexcept override {
         committed_cache_ = cache_valid_ && reusable_on_commit_;
         cache_valid_ = committed_cache_;
+        retry_ready_ = committed_cache_ && !retry_stamp_.empty();
+        if (retry_ready_) {
+            accepted_time_ = cached_time_;
+            accepted_temp_ = cached_temp_;
+            auto dst = retry_stamp_.data();
+            for (const auto* values : {&local_x_, &f_local_, &q_local_, &jac_resist_buf_, &jac_react_buf_})
+                dst = std::copy(values->begin(), values->end(), dst);
+        }
         if (snapshot_) accepted_instance_data_ = instance_data_;
         accepted_state_ = next_state_;
         prev_state_ = next_state_;
     }
 
     void rollback_trial() noexcept override {
+        // Discard every trial stamp. Only a committed snapshot can
+        // supply iteration zero after this explicit rollback.
         cache_valid_ = false;
+        committed_cache_ = retry_ready_;
         if (snapshot_) instance_data_ = accepted_instance_data_;
         next_state_ = accepted_state_;
         prev_state_ = accepted_state_;
     }
 
     void reset_history() noexcept override {
-        cache_valid_ = false;
+        retry_ready_ = cache_valid_ = committed_cache_ = false;
         std::fill(prev_state_.begin(), prev_state_.end(), 0.0);
         std::fill(next_state_.begin(), next_state_.end(), 0.0);
         std::fill(accepted_state_.begin(), accepted_state_.end(), 0.0);
@@ -862,6 +898,10 @@ private:
     double m_mult_{1.0};
     bool bound_{false};
     bool snapshot_{true};
+    // Accepted [x,F,Q,G,C] only, separate from the latest Newton trial.
+    std::vector<double> retry_stamp_;
+    bool retry_ready_{false};
+    double accepted_time_{}, accepted_temp_{};
     bool cache_valid_{false};
     bool reusable_on_commit_{false}, committed_cache_{false};
     double cached_time_{0.0}, cached_temp_{0.0};
