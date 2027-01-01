@@ -4524,3 +4524,155 @@ of this test measured 9/9 lines and 2/2 branches in soi_voltage_lte.hpp,
 Two targeted mutations (wrong scale denominator and omitted reversal
 discount) each failed with exit 98. No broad mutation run. StrictDoc
 0.30.4 parsed the six requirement documents.
+
+### ARCH-QUAL-080 — SOI device cost at fixed integration settings
+
+Windows x64, 3a9be92 plus the provider changes below. On this branch
+the rings use optional qualification-only builds of the pinned ngspice
+device kernels, not the Rust solver or an external ngspice transient.
+Inspected RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 under
+crates/rspice-core-devices/src/device/mosfet/b3soi/{fd,dd,pd}/eval.rs.
+RSpice's evaluator consumes sized parameters and bias and can compute
+charge with the operating point. Its FD and DD paths factor out work
+for inactive self-heating. V2 already evaluates the ordinary bias once
+and replays the stamp without charge to separate G and C.
+
+The builder now compiles a second load entry from each checked source.
+Only the private single-instance transient path can select it, with
+self-heating inactive, debug zero, no kernel bypass, MODETRAN plus
+MODEINITFLOAT and the fixed 1e12 /s derivative probe. This rate is
+independent of the integration grid. The generated copy folds those
+conditions, retaining NaN checks, bias derivatives and both stamp
+passes. Other calls still use the general entry. Source pin, clean
+inputs and replacement counts guard the transformation. No kernel
+sources or binaries are redistributed.
+
+In the pinned layouts the mutable device outputs precede pParam.
+Restore that prefix, leave setup-only pointers and Given bits bound,
+and clear the 25 declared state slots instead of the 128-slot capacity.
+Require the kernel's allocated state count to agree. Full restoration
+and general loading remain available with -GenericLoad.
+
+#### Where the evaluation time went
+
+Single-thread diagnostics on 3 ns prefixes of the same decks, no timing
+code in the shipped provider. Sample every 127th evaluation with fenced
+RDTSC around setjmp, preparation, kernel entry to the xpart charge
+branch, charge to the first capture, second stamp to the next capture
+and export through capacitance extraction. Below are cumulative mean
+timestamp-counter ticks from the last 512-sample reporting boundary.
+Omit intervals at or above 30000 ticks to limit scheduler interruptions.
+These are approximate section costs including probe overhead, not
+CPU cycles or the basis for whole-run performance claims. The debug
+load path does not always execute both captures. Local instrumented
+sources and logs are in detail, optimizedDetail and *Detail-*.err.
+
+| Ring | Preparation before → after | Bias | Charge + first stamp | Stamp replay | Export |
+|---|---:|---:|---:|---:|---:|
+| FD | 3458 → 2326 | 4543 → 3918 | 1978 → 1989 | 932 → 855 | 580 → 559 |
+| DD | 4099 → 2943 | 6100 → 5497 | 3246 → 3050 | 1170 → 1091 | 760 → 775 |
+| PD | 4087 → 2895 | 6359 → 5867 | 2335 → 2525 | 1186 → 1033 | 830 → 782 |
+
+Preparation and bias fell in all three. PD charge plus first stamp rose
+8%. Separate unpaired timings varied widely with machine load. The
+paired test alternates order for 64 pairs of 512 evaluations at each
+bias on one thread, including rollback but excluding allocation and
+linear solves. Median specialized / freshly built generic time ratios
+at 0.8, 1, 1.2 and 1.4 V follow. Many quartile ranges cross unity.
+
+| FD | DD | PD |
+|---:|---:|---:|
+| 0.893 | 0.897 | 0.849 |
+| 0.890 | 0.927 | 0.880 |
+| 0.895 | 0.967 | 0.876 |
+| 0.908 | 0.877 | 0.872 |
+
+#### Replay
+
+Use the paths and environment in ARCH-QUAL-076, with fresh E: output
+directories for the two builds. The comparison CLI is unchanged.
+Use clang-cl 23.1.6 with -O3, -ffp-contract=off and -fno-math-errno.
+No added ISA flags or verified SIMD speedup. In a developer shell:
+
+~~~powershell
+foreach ($dir in $src,$cor,$build,$special,$generic) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+& ./v2/scripts/Build-SoiQualification.ps1 -Source $src -Output $special -Compiler clang-cl
+& ./v2/scripts/Build-SoiQualification.ps1 -Source $src -Output $generic -Compiler clang-cl -GenericLoad
+cmake --build $build -j2 --target spice_v2_soi_charge_tests
+$test = "$build/spice_v2_soi_charge_tests.exe"
+& $test $special $cor --against $generic
+& $test $special $cor --benchmark-against $generic
+& $test $special $cor --parallel
+& $test $special --layout
+~~~
+
+Repeat ARCH-QUAL-078's Measure-Dynamic commands using -Extra
+@('--soi-warm-start') for both providers, changing only
+SPICE_V2_SOI_OSDI_DIR. Use BTF/AMD, stamp reuse and Arrow. No
+--soi-recovery. Use Compare-Dynamic and Measure-RingPhase as there.
+Baseline here is the actual ARCH-QUAL-076 build. Raw files including
+command lines and hashes remain under E:/Artifacts/Spice-Eval-3a9be92,
+old-*, new-*, reference, diff-*, *-fine.*, generic-test.log and paired.log.
+CLI SHA-256 A5BF641F440D2A91C0484B11BB0CC9AE24233A03B97AC9A987ED094F0241FB66.
+Specialized module SHA-256:
+
+- FD 0DDFF85BA59D5B1F054F82FCE7AAABAE4EBA7E203624D95D19336EF74E16F31B
+- DD B064734776164F9E43186D8DC1264625D19204F9B9FF2F4013B549199E0F59A3
+- PD 9242C9FA3E69A6ECBE1B17F84D2C906DF7480D7954B10E140E77081DDAF33AB6
+
+#### Full 50 ns original decks
+
+Process CPU seconds (wall seconds), including output. Run order FD
+old/new, DD new/old, PD old/new. Reference tools used their own grids
+and ASCII RAW. Machine contention varied and runs overlapped other work.
+Compare providers within a deck, not isolated solver throughput.
+
+| Ring | Before | Specialized | ngspice 47+ | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 48.80 (68.51) | 55.88 (81.25) | 4.80 (16.93) | 23.06 (113.59) |
+| DD | 184.53 (445.96) | 170.19 (330.42) | 59.86 (145.24) | 32.81 (140.79) |
+| PD | 219.19 (416.34) | 202.20 (277.82) | 25.36 (99.16) | 41.83 (84.17) |
+
+Repeat FD in reverse order gave specialized 52.55 (86.23), before
+60.72 (75.26). FD CPU inconclusive, elapsed worse both times. DD
+and PD each used about 7.8% less CPU in one pair. No parity claim.
+
+WaveDiff reference-grid thresholds 1e-4 relative, 1e-6 V and 1e-9 A
+absolute with endpoint ULP handling. No phase alignment. All transient
+Arrow SHA-256s were identical before and after including FD repeats.
+PD also completed its 201-point DC sweep, not separately value-qualified.
+Unshifted rising 1 V crossing drift in ps/cycle after 3 ns follows.
+Use saved 2 ps FD/PD and 3 ps DD v(out) references from ARCH-QUAL-078.
+
+| Ring | Samples | Newton OSDI calls | Stock ng | Stock RSpice | Refined ng | Refined rises |
+|---|---:|---:|---:|---:|---:|---:|
+| FD | 20889 | 12282469 | -80.119 | -40.467 | +1.411 | 22/22 |
+| DD | 44179 | 25647818 | -92.276 | -57.958 | -2.399 | 20/20 |
+| PD | 49400 | 29673322 | -33.136 | -33.322 | +0.096 | 31/31 |
+
+Unchanged phase does not imply agreement. All six stock comparisons
+failed (FD 157792/228180 ng, 71473/106908 peer, DD 492780/565800 and
+57081/84588, PD 5547/6229 and 9972/11134). Refined pointwise checks
+also fail.
+
+#### Verification
+
+Release CTest -j2 passed 19/19 including fuzz stress. Layout, parallel
+replay and same-directory rejection (99) passed. 1536 differential
+samples (seed 0xB3A080, 128 per bias including zero and reverse drain)
+matched current, charge and both Jacobian arrays exactly. Changing
+the specialized FD probe rate to 1e10 was caught on FD sample zero
+(exit 101). One deliberate mutation, no broad campaign. Run
+v2/tests/SoiQualification.ps1 as in ARCH-QUAL-076. All 12 focused
+ngspice fixtures agreed on 47277 values, plus nine invalid inputs
+and DD ramp completion. StrictDoc 0.30.4 parsed all six documents.
+
+LLVM source coverage on the FD provider with --against measured
+353/405 lines and 180/258 branches in SoiQualification.c, 1829/2858
+lines and 230/605 branches in the specialized FD load. The separate
+--benchmark-against test executable run covered 667/822 lines and
+404/770 branches of soi_charge_tests.cpp. No DD/PD module, PowerShell,
+Linux or MSVC C-provider coverage. See coverage/report.txt,
+testcov/coverage.txt, mutant/test.log, suite.log and ct.log.

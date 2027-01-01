@@ -319,6 +319,10 @@ int spice_capture_dynamic(void)
     return 1;
 }
 
+#ifdef SPICE_SOI_ISOTHERMAL
+extern int spice_isothermal_load(GENmodel *, CKTcircuit *);
+#endif
+
 static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInfo *info)
 {
     Instance *s = inst;
@@ -397,7 +401,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
         ckt->CKTrhsOld = frame.v;
         ckt->CKTstate0 = frame.state;
         int states = 0;
-        if (K(setup)(NULL, (GENmodel *)m, ckt, &states) || states > STATES || frame.next != s->count + 1 ||
+        if (K(setup)(NULL, (GENmodel *)m, ckt, &states) || states != K(numStates) || states > STATES || frame.next != s->count + 1 ||
             d->K(pNode) < 0 || d->K(pNode) >= DIM || d->K(bNode) < 0 || d->K(bNode) >= DIM ||
             K(temp)((GENmodel *)m, ckt))
             return BAD;
@@ -416,8 +420,16 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
         frame.owner = s;
     }
     // Restore the pristine instance for every Newton trial and rejected step.
+#ifdef SPICE_SOI_ISOTHERMAL
+    // The pinned layouts place every mutable load field before pParam.
+    // Size parameters, Given bits and stamp pointers are setup-only. Restore
+    // all operating-point fields even on rejected trials and AC/DC changes.
+    memcpy(d, &frame.initial, offsetof(K(instance), pParam));
+    memset(frame.state, 0, K(numStates) * sizeof frame.state[0]);
+#else
     memcpy(d, &frame.initial, sizeof *d);
     memset(frame.state, 0, sizeof frame.state);
+#endif
     memset(frame.rhs, 0, sizeof frame.rhs);
     // Floating-body DC bias constraints must not clamp a transient trial.
     const bool dynamic = info->abstime > 0.0;
@@ -455,7 +467,17 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
         ckt->CKTmode = MODETRAN | MODEINITFLOAT;
         ckt->CKTag[0] = rate;
     }
-    if (K(load)((GENmodel *)m, ckt) || frame.capture_dynamic)
+    // ARCH-QUAL-080. The specialized kernel has one instance and folds
+    // only these invariant branches. Keep the ordinary load for all others.
+#ifdef SPICE_SOI_ISOTHERMAL
+    const bool ordinary = fused && d->K(debugMod) == 0 && !ckt->CKTbypass &&
+        !(m->K(shMod) == 1 && d->K(rth0) != 0.0) &&
+        ckt->CKTmode == (MODETRAN | MODEINITFLOAT) && ckt->CKTag[0] == 1e12;
+    const int status = ordinary ? spice_isothermal_load((GENmodel *)m, ckt) : K(load)((GENmodel *)m, ckt);
+#else
+    const int status = K(load)((GENmodel *)m, ckt);
+#endif
+    if (status || frame.capture_dynamic)
         return BAD;
     for (unsigned r = 0; r < s->count; r++)
     {

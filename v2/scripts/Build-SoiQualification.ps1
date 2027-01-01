@@ -1,7 +1,8 @@
 # Build optional qualification-only OSDI modules from a reviewed ngspice tree.
 # Run from an x64 MSVC developer shell. No binary or third-party source is vendored.
 param([Parameter(Mandatory)][string]$Source,[Parameter(Mandatory)][string]$Output,
-      [ValidateSet("cl","clang-cl")][string]$Compiler="cl")
+      [ValidateSet("cl","clang-cl")][string]$Compiler="cl",
+      [switch]$GenericLoad)
 $ErrorActionPreference='Stop'
 foreach($dir in $Source,$Output,"$Source/visualc/src/include","$Source/src/include","$PSScriptRoot/../cpp/osdi"){
     if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
@@ -31,6 +32,9 @@ try {
         if(!(Test-Path -LiteralPath $dir -PathType Container)){throw $dir}
         $id="b3soi$family"
         $flags=@('/nologo','/std:c11','/O2','/MD','/D_CRT_SECURE_NO_WARNINGS','/DHAVE_CONFIG_H',"/I$Source/visualc/src/include","/I$Source/src/include","/I$dir","/I$PSScriptRoot/../cpp/osdi")
+        # ARCH-QUAL-080. Keep the original entry for DC, AC, debug and
+        # self-heating. The comparison build also uses it for ordinary loads.
+        $dispatch=@(if(!$GenericLoad){'/DSPICE_SOI_ISOTHERMAL'})
         $objects=foreach($suffix in '','mpar','ld','set','temp','check','acld'){
             $file="$dir/$id$suffix.c"
             # Keep the pinned checkout immutable. Apply the equivalent DD
@@ -92,6 +96,31 @@ if (ckt->CKTmode & MODETRAN)
                 $hook="if (spice_capture_dynamic()) goto line850;`n     "
                 [IO.File]::WriteAllText($file,"extern int spice_capture_dynamic(void);`n"+$text.Replace($anchor,$hook+$anchor))
             }
+            if ($suffix -eq 'ld' -and !$GenericLoad) {
+                # Specialize only the validated private single-instance call.
+                # Keep the same equations, NaN checks and stamp capture hook.
+                $fast=[IO.File]::ReadAllText($file)
+                $constants=@(
+                    @("${tag}load(GENmodel *inModel",'spice_isothermal_load(GENmodel *inModel',1),
+                    @("selfheat = (model->${tag}shMod == 1) && (here->${tag}rth0 != 0.0);",'selfheat = 0;',1),
+                    @("here->${tag}debugMod",'(0)',$(if($family -eq 'pd'){4}else{28})),
+                    @('ckt->CKTmode','(MODETRAN | MODEINITFLOAT)',@{fd=19;dd=20;pd=18}[$family]),
+                    @('ckt->CKTbypass','(0)',1),
+                    @('ckt->CKTag[0]','(1e12)',1)
+                )
+                foreach($rule in $constants) {
+                    if ([regex]::Matches($fast,[regex]::Escape($rule[0])).Count -ne $rule[2]) {
+                        throw "Unexpected $id transient kernel expression $($rule[0])"
+                    }
+                    $fast=$fast.Replace($rule[0],$rule[1])
+                }
+                $special="$id.isothermal.generated.c"
+                [IO.File]::WriteAllText((Join-Path $Output $special),$fast)
+                $specialObj="$id.isothermal.$Compiler.obj"
+                & $cc @flags @extra /c "/Fo$specialObj" $special | Out-Host
+                if($LASTEXITCODE){throw $special}
+                $specialObj
+            }
             # Never link cached MSVC objects into a Clang provider or vice versa.
             $obj="$id$suffix.$Compiler.obj"
             if($file.EndsWith('.generated.c') -or !(Test-Path -LiteralPath $obj) -or (Get-Item $file).LastWriteTimeUtc -gt (Get-Item $obj).LastWriteTimeUtc){
@@ -100,7 +129,7 @@ if (ckt->CKTmode & MODETRAN)
             }
             $obj
         }
-        & $cc @flags @extra "/D$($family.ToUpperInvariant())_KERNEL" /LD "$PSScriptRoot/SoiQualification.c" @objects /link "/OUT:$id.osdi"
+        & $cc @flags @extra @dispatch "/D$($family.ToUpperInvariant())_KERNEL" /LD "$PSScriptRoot/SoiQualification.c" @objects /link "/OUT:$id.osdi"
         if($LASTEXITCODE){throw $id}
     }
 }finally{

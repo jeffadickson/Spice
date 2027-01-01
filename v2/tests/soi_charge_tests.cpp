@@ -221,7 +221,9 @@ int main(int argc, char **argv)
     if (argc == 3 && std::string_view(argv[2]) == "--layout") return check_layout(argv[1]);
     const bool benchmark = argc == 4 && std::string_view(argv[3]) == "--benchmark";
     const bool parallel = argc == 4 && std::string_view(argv[3]) == "--parallel";
-    if (argc != 3 && !benchmark && !parallel)
+    const bool paired_benchmark = argc == 5 && std::string_view(argv[3]) == "--benchmark-against";
+    const bool compare = paired_benchmark || (argc == 5 && std::string_view(argv[3]) == "--against");
+    if (argc != 3 && !benchmark && !parallel && !compare)
         return 2;
     spice::parser::ParseOptions opts{};
     opts.soi_provider_dir = argv[1];
@@ -256,6 +258,70 @@ int main(int argc, char **argv)
             };
             if (!eval(op.values))
                 return 6;
+            // ARCH-QUAL-080. Use separate libraries and plans. Never compare
+            // two cached stamps at the OP or feed one kernel the other state.
+            if (compare) {
+                auto reference_options = opts;
+                reference_options.soi_provider_dir = argv[4];
+                if (reference_options.soi_provider_dir == opts.soi_provider_dir) return 99;
+                spice::parser::ParsedDeck reference_deck{};
+                spice::devices::CompiledPlan reference{};
+                if (!spice::parser::parse_spice_deck(input, reference_deck, reference_options).ok() ||
+                    !spice::devices::compile_circuit(reference_deck.circuit, reference).ok() ||
+                    reference.pattern.nnz() != g.size() || plan.signals.size() < 2 ||
+                    plan.signals[0].id != "v(d)" || plan.signals[1].id != "v(g)" ||
+                    !std::equal(reference.signals.begin(), reference.signals.end(),
+                                plan.signals.begin(), plan.signals.end(), [](const auto& a, const auto& b) {
+                                    return a.id == b.id && a.quantity == b.quantity && a.si_unit == b.si_unit;
+                                })) return 100;
+                auto ref_f = f, ref_q = q, ref_g = g, ref_c = c;
+                std::mt19937 generator(0xB3A080u);
+                for (unsigned k = 0; k < 128; ++k) {
+                    auto x = op.values;
+                    // Vary drain and gate, including reverse and zero drain.
+                    x[0] = k % 8 == 0 ? 0.0 : (static_cast<int>(generator() % 1801) - 200) * 1e-3;
+                    x[1] = (generator() % 1801) * 1e-3;
+                    reference.rollback_all_trials();
+                    spice::dae::StampTarget target{ref_f, ref_q, ref_g, ref_c};
+                    if (!eval(x) || !reference.evaluate_all(
+                            {1e-10, 300.15, spice::dae::AnalysisMode::Transient, x}, target).ok() ||
+                        f != ref_f || q != ref_q || g != ref_g || c != ref_c) {
+                        std::cerr << "SOI stamp disagreement " << family << " " << bias << " sample " << k << "\n";
+                        return 101;
+                    }
+                }
+                if (paired_benchmark) {
+                    // Interleave equal workloads on one thread to reduce clock
+                    // and contention bias. Include rollback, exclude allocation.
+                    auto x = op.values;
+                    auto measure = [&](spice::devices::CompiledPlan& device) {
+                        const auto start = std::chrono::steady_clock::now();
+                        for (int k = 0; k < 512; ++k) {
+                            x[0] = op.values[0] + (k % 201 - 100) * 1e-3;
+                            device.rollback_all_trials();
+                            spice::dae::StampTarget target{f, q, g, c};
+                            if (!device.evaluate_all(
+                                    {1e-10, 300.15, spice::dae::AnalysisMode::Transient, x}, target).ok())
+                                return -1.0;
+                        }
+                        return std::chrono::duration<double, std::nano>(
+                            std::chrono::steady_clock::now() - start).count() / 512;
+                    };
+                    std::vector<double> ratios;
+                    for (int k = 0; k < 64; ++k) {
+                        const double first = measure(k % 2 ? reference : plan);
+                        const double second = measure(k % 2 ? plan : reference);
+                        if (!(first > 0 && second > 0)) return 103;
+                        ratios.push_back(k % 2 ? second / first : first / second);
+                    }
+                    std::sort(ratios.begin(), ratios.end());
+                    std::cout << "paired candidate/reference " << family << " " << bias
+                              << " median " << (ratios[31] + ratios[32]) / 2
+                              << " quartiles " << ratios[16] << " " << ratios[48] << "\n";
+                }
+                if (!eval(op.values)) return 102;
+                std::cout << "matched 128 stamps " << family << " " << bias << "\n";
+            }
             // ARCH-QUAL-071. Time the same compiled one-transistor plan
             // without a linear solve, output recording or device bypass.
             // Include rollback and the source stamps in both measurements.

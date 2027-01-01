@@ -1205,6 +1205,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-078
 
 [REQUIREMENT]
+UID: ARCH-QUAL-080
+STATUS: Proposed
+TITLE: Isothermal SOI transient kernel specialization
+STATEMENT: >>>
+The pinned SOI qualification provider may specialize an ordinary, single-device transient evaluation only with debug and kernel bypass disabled, self-heating inactive, and the expected transient flags and charge probe rate. Keep the general kernel available for other modes. Restore the mutable trial fields and active states before evaluation. Preserve the independent charge history, stamp replay, finite checks, solver tolerances and timestep policy. Fail generation on unexpected substitution counts. Provide an unspecialized comparison build.
+<<<
+COMMENT: >>>
+Trace to Build-SoiQualification.ps1, SoiQualification.c and soi_charge_tests.cpp --against and --benchmark-against. Compare current, charge and both Jacobians across bias reversals, rollback and replay. Measure device cost separately from original-deck CPU and wall time. Record unshifted WaveDiff phase and remaining oracle discrepancies in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-076
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims
