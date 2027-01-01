@@ -407,6 +407,20 @@ public:
             local_node_slot_[i] = found_slot;
         }
 
+        // Resolve the qualification layout once. Tied/grounded terminals,
+        // diagnostics and unknown layouts keep all available local charges.
+        soi_charge_layout_ = 0;
+        if (device_desc_.kind_id.starts_with("osdi.b3soi") && desc_->nodes &&
+            unique_unknowns_.size() == desc_->num_nodes && desc_->num_nodes >= 4 && desc_->num_nodes <= 6) {
+            const auto named = [&](std::size_t i, std::string_view expected) {
+                return desc_->nodes[i].name && expected == desc_->nodes[i].name;
+            };
+            if (named(0, "d") && named(1, "g") && named(2, "s") && named(3, "e") &&
+                (desc_->num_nodes == 4 || (desc_->num_nodes == 5 && named(4, "Body")) ||
+                 (desc_->num_nodes == 6 && named(4, "p") && named(5, "Body"))))
+                soi_charge_layout_ = desc_->num_nodes;
+        }
+
         if (desc_->node_mapping_offset + desc_->num_nodes * sizeof(std::uint32_t) > instance_data_.size()) {
             return Diagnostic::error(
                 StatusCode::InvalidArgument, "OSDI node_mapping_offset exceeds instance_size", instance_id_);
@@ -723,11 +737,23 @@ public:
         }
     }
 
-    std::span<const double> trial_charges() const noexcept override {
+    // The qualification modules expose independent drain, gate and optional
+    // body storage. Map by descriptor name, never by compacted circuit row.
+    mutable std::array<double, 3> independent_q_{};
+    std::uint32_t soi_charge_layout_{};
+    std::span<const double> trial_charges(bool independent_only = false) const noexcept override {
         // Qualification SOI nodes are electrical. Slot zero collects
         // grounded pins and cannot be treated as an independent terminal.
         if (!device_desc_.kind_id.starts_with("osdi.b3soi") || q_local_.empty()) return {};
-        return std::span<const double>(q_local_).subspan(1);
+        const auto all = std::span<const double>(q_local_).subspan(1);
+        if (!independent_only || !soi_charge_layout_) return all;
+        // SoiQualification.c defines Qs = -(Qd + Qg + Qe + Qb).
+        // Recover the hidden fourth-terminal body's contribution in coulombs
+        // only for that known convention. This can incur roundoff.
+        const auto q = [&](std::size_t pin) { return q_local_[local_node_slot_[pin]]; };
+        independent_q_ = {q(0), q(1), soi_charge_layout_ == 4
+            ? -q(2) - (q(0) + q(1) + q(3)) : q(soi_charge_layout_ - 1)};
+        return independent_q_;
     }
 
     void commit_trial() noexcept override {

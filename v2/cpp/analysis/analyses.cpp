@@ -557,6 +557,9 @@ Diagnostic run_transient(
                    std::holds_alternative<core::VoltageSourceSpec>(e) ||
                    std::holds_alternative<core::CurrentSourceSpec>(e);
         });
+    if (opts.soi_step_control && (!soi_trap || opts.soi_filter || opts.soi_recovery || opts.soi_pi ||
+        opts.limit_soi_growth || opts.soi_retry_growth || opts.soi_contact_lte))
+        return Diagnostic::error(StatusCode::InvalidArgument, "SOI step control requires unfiltered SOI trap");
     if (opts.soi_filter && (!soi_trap || opts.soi_pi || opts.limit_soi_growth || opts.soi_recovery ||
                             opts.soi_retry_growth || opts.soi_contact_lte || opts.soi_charge_lte))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI filter requires ordinary SOI trap control");
@@ -725,10 +728,16 @@ Diagnostic run_transient(
         std::vector<double> last, older, oldest, current;
     };
     std::vector<ChargeHistory> histories;
+    bool inferred_body_charge = false;
     if (soi_trap) {
         for (const auto& device : plan.devices) {
-            const auto q = device->trial_charges();
+            const auto q = device->trial_charges(opts.soi_step_control);
             if (!q.empty()) {
+                // Four distinct terminal rows with three independent charges
+                // imply a reconstructed body. Leave additional voltage margin
+                // for local bypass when this charge is not directly observable.
+                if (opts.soi_local_bypass && device->trial_charges().size() == 4 &&
+                    device->trial_charges(true).size() == 3) inferred_body_charge = true;
                 std::vector<double> seed(q.begin(), q.end());
                 histories.push_back({device.get(), seed, seed, seed, std::vector<double>(q.size())});
             }
@@ -757,6 +766,7 @@ Diagnostic run_transient(
     bool have_defect = false;
     unsigned trap_history = 0; // Contiguous accepted trap intervals, saturated at two.
     unsigned recovery_steps = 0;
+    bool trap_ready = false;
     bool force_be_retry = false;
     double prior_voltage_limit = 0.0; // Seconds. Only committed estimates enter the filter.
     double prior_voltage_ratio = 0.0; // Zero means no accepted trap estimate since restart.
@@ -813,7 +823,9 @@ Diagnostic run_transient(
         // Avoid a tiny last interval and an ill-conditioned history ratio
         // by sharing the remaining span between the last two steps.
         if (restart_grid && t_prev + h < target_t - eps &&
-            t_prev + 1.9 * h > target_t && target_t - t_prev >= 2.0 * min_step)
+            (opts.soi_step_control && target_is_bp
+                ? detail::split_event(target_t - t_prev, h, min_step)
+                : t_prev + 1.9 * h > target_t && target_t - t_prev >= 2.0 * min_step))
             h = 0.5 * (target_t - t_prev);
         bool truncated_to_target = false;
         bool hit_breakpoint = false;
@@ -837,7 +849,7 @@ Diagnostic run_transient(
             // restart would double the first ramp current, then alternate it
             // with zero. Seed nonlinear charge history after startup and edges.
             (restart_grid && (res.accepted_steps < 2 || steps_since_restart == 0)) ||
-            force_be_retry || (plan.has_nonlinear && steps_since_restart == 0u) ||
+            (opts.soi_step_control && !trap_ready) || force_be_retry || (plan.has_nonlinear && steps_since_restart == 0u) ||
             (opts.method == IntegrationMethod::BackwardEuler) ||
             (opts.method == IntegrationMethod::Bdf2 && steps_since_restart == 0u);
         const bool use_bdf2_step =
@@ -1023,6 +1035,7 @@ Diagnostic run_transient(
         // Trapezoidal integration uses the third. Compare in amperes,
         // retaining accepted history unchanged across a rejected trial.
         double proposal = 2.0 * h;
+        double charge_proposal = proposal;
         double voltage_ratio = 0.0;
         bool measured_defect = false;
         EvalContext ctx_curr{t_curr, opts.common.temperature_k, AnalysisMode::Transient, x_curr};
@@ -1049,6 +1062,10 @@ Diagnostic run_transient(
             // root is monotone, so take it once after the terminal reduction.
             // Keep the existing growth cap separate to avoid squaring h.
             double charge_limit = std::numeric_limits<double>::infinity();
+            // A trial order-two limit controls promotion and the next step,
+            // never rejection of the current backward-Euler solution.
+            const bool test_order = opts.soi_step_control && use_be_step && !hit_breakpoint && l > 0.0;
+            double trial_square = std::numeric_limits<double>::infinity();
             auto limit_step = [&](double q, double p, double r, double oldest, const double* prior) {
                 const double i = (q - p) / h, j = (p - r) / k;
                 const double d2 = (i - j) / (h + k);
@@ -1062,6 +1079,13 @@ Diagnostic run_transient(
                     1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
                 const double limit = 7.0 * tolerance / std::max(error, 1e-12);
                 charge_limit = std::min(charge_limit, limit);
+                if (test_order) {
+                    const double third = (d2 - (j - (r - oldest) / l) / (k + l)) / (h + (k + l));
+                    const double trap_current = prior ? 2.0 * i - previous : i;
+                    const double tol = std::max(1e-12 + 1e-3 * std::max(std::abs(trap_current), std::abs(previous)),
+                        1e-3 * std::max({1e-14, std::abs(q), std::abs(p)}) / h);
+                    trial_square = std::min(trial_square, 7.0 * tol / std::max(1e-12, std::abs(third) / 12.0));
+                }
             };
             if (charge_control || soi_trap) {
                 for (const auto* cap : caps) {
@@ -1073,11 +1097,12 @@ Diagnostic run_transient(
                 }
             }
             for (const auto& state : histories) {
-                const auto trial = state.device->trial_charges();
+                const auto trial = state.device->trial_charges(opts.soi_step_control);
                 for (std::size_t i = 0; i < trial.size(); ++i)
                     limit_step(trial[i], state.last[i], state.older[i], state.oldest[i], &state.current[i]);
             }
             proposal = std::min(proposal, use_be_step ? charge_limit : std::sqrt(charge_limit));
+            charge_proposal = test_order ? std::min(2.0 * h, std::sqrt(trial_square)) : proposal;
             const bool charge_reject = proposal <= 0.9 * h;
             // ARCH-QUAL-042. Milne estimates the local voltage defect
             // from the variable-step predictor. Combine with the charge
@@ -1104,9 +1129,12 @@ Diagnostic run_transient(
                     // above h, so it cannot turn a rejection into acceptance.
                     if (opts.limit_soi_growth) proposal = std::min(proposal, 1.5 * h);
                     const double factor = std::pow(norm, -1.0 / (order + 1));
-                    proposal = std::min(proposal, 0.85 * h * factor);
+                    // Reserve phase margin for stationary tangents. Never
+                    // relax the charge ceiling or change the exact default.
+                    const double safety = inferred_body_charge ? 0.78 : 0.85;
+                    proposal = std::min(proposal, safety * h * factor);
                     if ((opts.soi_pi || opts.soi_filter) && !use_be_step)
-                        voltage_ratio = std::min(2.0, 0.85 * factor);
+                        voltage_ratio = std::min(2.0, safety * factor);
                 }
             }
             // ARCH-QUAL-054. The algebraic P current has no charge state.
@@ -1220,7 +1248,7 @@ Diagnostic run_transient(
         }
 
         for (auto& state : histories) {
-            const auto trial = state.device->trial_charges();
+            const auto trial = state.device->trial_charges(opts.soi_step_control);
             for (std::size_t i = 0; i < trial.size(); ++i) {
                 const double slope = (trial[i] - state.last[i]) / h;
                 state.current[i] = use_be_step ? slope : 2.0 * slope - state.current[i];
@@ -1233,6 +1261,10 @@ Diagnostic run_transient(
             voltage_peak[i] = std::max(voltage_peak[i], std::abs(x_curr[i]));
         for (auto& contact : contact_currents)
             for (auto& term : contact.terms) term.accepted = g_vals[term.slot];
+        if (opts.soi_step_control) {
+            trap_ready = detail::promote_trap(hit_breakpoint, use_be_step, charge_proposal, h);
+            proposal = std::min(proposal, charge_proposal);
+        }
         force_be_retry = false; // Only an accepted step can complete recovery.
         plan.commit_all_trials();
         if (sink) {

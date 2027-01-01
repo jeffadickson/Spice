@@ -5333,3 +5333,145 @@ After restricting bypass to the first correction, 19/19 CTest tests
 passed (-E spice_v2_public_qualification). Public qualification was
 not repeated. Normal CMake Release replay of FD took 36.05 CPU seconds,
 81.86 elapsed and reproduced the benchmark Arrow file byte for byte.
+
+### ARCH-QUAL-088 — independent SOI charge control and FD phase
+
+Base db78e38. For serial SOI qualification use `--soi-step-control` with
+`--soi-warm-start --soi-certify --soi-local-bypass`. This is a selectable
+policy. The ordinary exact path is unchanged. Adding `--soi-charge-lte`
+turns off the extra voltage guard for diagnostic comparisons only.
+The new controller excludes checkpointing, adaptive integration, PI,
+filtering, recovery, contact LTE and alternative growth controllers.
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 in
+`crates/rspice-core/src/engine/transient/truncation.rs` takes the minimum
+of branch step limits across devices. For
+each branch it uses the larger of the two error tolerances. Its SOI walk
+uses Qb, Qg and Qd, with a twofold growth ceiling. Its order trial tests
+the next trapezoidal order separately from the current solution.
+`step_proposal.rs` splits a short interval approaching a physical event.
+
+V2 keeps its existing 90% retry threshold, divided differences, twofold
+growth ceiling and host-owned histories. For the new controller:
+
+- Select Qd, Qg and Qb once the pinned provider layout is recognized.
+  Recover the four-terminal body's charge from -Qs - (Qd + Qg + Qe)
+  using the SoiQualification.c convention. Subtraction can lose precision.
+  Five and six terminal layouts expose the body directly. Tied pins,
+  grounded nodes and unfamiliar layouts retain every available local row.
+  No changes to actual KCL, Jacobians or the displacement-current stamps.
+- When a BE step has enough history, estimate the trapezoidal limit
+  separately. Apply it to the next proposal, never to reject that BE
+  solution. Promote above 1.05 h only. Keep two startup BE intervals.
+  A source corner resets order. Split an event tail shorter than half
+  a step if both halves fit above the minimum interval. Only accepted
+  solutions advance the histories. Retain the existing stop-time rule.
+- RSpice's charge control and our additional voltage guard serve different
+  accuracy goals. For local bypass with reconstructed body storage, use
+  a 0.78 voltage safety factor instead of 0.85, including when using
+  the older all-row stepper. This is an empirical margin. Applying it
+  universally increased DD drift to -2.6334 ps/cycle and PD RMS error
+  to 0.1240 V in the initial step-* experiment. No family or deck name
+  is used to choose the margin. The controller does not reproduce the
+  entire RSpice transient engine, its model equations or its grids.
+
+#### Reproduction
+
+Windows x64 MSVC Release, ARCH-QUAL-086 provider and reference hashes,
+CLI SHA-256 FA07F12AAB2B5A64A56C39C829CD9BC6B60319695CE1BFBBAC99A04455CC0254.
+Evidence root E:/Artifacts/Spice-Step-db78e38. The prior executable is
+the ARCH-QUAL-087 first-correction binary ECE575A0…79CC4. The new and
+prior executables use the same provider. Original input SHA-256 prefixes
+FD D1210B755C14, DD A6454F2A8E4B and PD 02FAD30229AA. The original PD
+deck also executes DC. The accuracy assessment below covers transient
+v(out) only. In the developer shell used for ARCH-QUAL-086:
+
+~~~powershell
+foreach ($dir in $build,$cor,$provider,$out,$fine,$gate) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$env:SPICE_V2_SOI_OSDI_DIR = $provider
+cmake --build $build -j3
+ctest --test-dir $build -j2 --timeout 3000 --output-on-failure
+& "$build/spice_v2_soi_charge_tests.exe" $provider $cor --parallel
+$common = @('--soi-warm-start','--soi-certify','--soi-local-bypass')
+foreach ($case in 'fd','dd','pd') {
+    $argsBase = @{Corpus=$cor;Ngspice=$ng;Rspice=$rsp;TimeoutSeconds=3600;Cases=@($case)}
+    & ./v2/scripts/Measure-Dynamic.ps1 @argsBase -Engine $exe -Output "$out/serial-$case" -Tools ng,native,peer -Extra ($common+'--soi-step-control')
+    & ./v2/scripts/Measure-Dynamic.ps1 @argsBase -Engine $oldExe -Output "$out/control-$case" -Tools native -Extra $common
+}
+& ./v2/tests/SoiFdPhase.ps1 -WaveDiff $wd -Arrow "$out/serial-fd/fd-native.arrow" -Reference "$fine/fd.raw" -Output $gate
+~~~
+
+Use fresh output and gate directories. For the separate coarse-* runs,
+use -Tools native and append --soi-charge-lte to the new options.
+Run Compare-Dynamic.ps1 with the final-* recordings and reference/
+stock outputs, expecting strict failures. For refined ngspice use
+WaveDiff --spice with fd.raw, dd3.raw and pd-base.raw, --reference-grid
+--reference-signals --endpoint-ulp --rel 1e-4 --volts 1e-6 --amps 1e-9
+--threads 2 and both --json and --plot 'v(out)'. Use Measure-RingPhase
+on the plots without alignment. Pair 1 V rises after 3 ns by ordinal.
+
+#### Accuracy
+
+| Ring | Refined drift ps/cycle | Refined RMS V | Refined misses | Stock ng / RSpice drift ps/cycle | Stock misses ng / RSpice |
+|---|---:|---:|---:|---:|---:|
+| FD | +1.07265 | 0.10507 | 14657/25014 | -80.469 / -40.803 | 157774/228180, 71537/106908 |
+| DD | -2.39650 | 0.20460 | 10139/16685 | -92.279 / -57.955 | 492751/565800, 57084/84588 |
+| PD | +0.09505 | 0.09858 | 14448/25014 | -33.137 / -33.324 | 5547/6229, 9971/11134 |
+
+All 22, 20 and 31 refined rises paired. Strict matches 0/3. Stock
+ngspice has one fewer rise in each case, RSpice one fewer for PD.
+FD previously measured +1.44394 ps/cycle and 0.13798 V with bypass,
++1.26336 and 0.12435 before bypass. The additional voltage margin
+accounts for the FD improvement. The margin alone with all-row
+stepping yielded +1.06816 and 0.10451 V. DD drift magnitude increased
+slightly from 2.39091, and PD RMS changed from 0.09854 V.
+
+Charge-only accepted 3964/3785/5237 intervals, used 11.36/23.66/35.14
+CPU seconds under concurrent load and missed one refined rise on every
+ring. Drift was +73.16/+69.33/+54.61 ps/cycle. The lower runtime cannot
+be claimed at the guarded accuracy.
+
+#### Verification
+
+All 20 CTest tests and the provider --parallel suite passed. The latter
+checks charge selection, rollback replay, event landing, conflicts and
+1024 estimator cases with seed 0xB3A079. Four targeted mutations of
+the order threshold, corner reset, tail threshold and minimum step were
+detected by the extracted estimator test (baseline 0, mutants 98).
+StrictDoc 0.30.4 parsed all six V2 documents. The CLI rejected conflicting
+filter and step policies before publishing Arrow. SoiFdPhase.ps1 passed
+the final FD recording and rejected the prior bypass and coarse runs.
+SoiRingPhase.ps1 exercised malformed and incomplete traces. Explicitly
+using the reference grid fixed a 12 versus 6 sample union-grid mismatch
+in the legacy CSV cross-check.
+
+Targeted clang-cl LLVM source coverage, --parallel only, lines and branches:
+soi_voltage_lte.hpp 19/19 and 22/22, analyses.cpp 704/1177 and 591/1118,
+osdi_loader.cpp 677/1140 and 418/832, soi_charge_tests.cpp 800/1008
+and 523/1022. See cov/coverage.txt. No CLI, PowerShell, generated model
+or Linux coverage measurement. No long mutation or fuzz campaign.
+
+#### Serial timing
+
+After compilation and CTest finished, run one simulator at a time in
+the order above. CPU / elapsed seconds per complete command, including
+output. Native uses Arrow and the references use ASCII raw with different
+signal and time grids. The host was shared. Compare workload counts
+separately from speed.
+
+| Ring | Prior bypass | Guarded independent step | ngspice | RSpice | Accepted / rejected |
+|---|---:|---:|---:|---:|---:|
+| FD | 17.00 / 18.38 | 31.89 / 44.50 | 4.70 / 6.44 | 15.00 / 18.12 | 23283 / 8143 |
+| DD | 74.20 / 79.58 | 68.83 / 74.87 | 44.77 / 45.56 | 20.36 / 23.34 | 44194 / 17882 |
+| PD | 94.36 / 122.02 | 98.25 / 109.73 | 22.27 / 25.80 | 28.17 / 29.32 | 49434 / 19785 |
+
+Total CPU was 185.56 / 198.97 / 71.73 / 63.53 s respectively. The
+guarded version accepted 116911 intervals versus 114437 previously.
+Every serial native Arrow recording matched the corresponding accuracy
+run byte for byte. A second serial FD pass measured 31.38 / 78.17 s
+prior and 32.28 / 65.75 s guarded, ngspice 4.11 / 6.51 s and RSpice
+21.44 / 44.95 s. Timing variance precludes a general speed claim.
+The result supports FD phase protection and retaining the explicit
+choice between the guarded and diagnostic grids.

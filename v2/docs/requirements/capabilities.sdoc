@@ -1317,6 +1317,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-084
 
 [REQUIREMENT]
+UID: ARCH-QUAL-088
+STATUS: Proposed
+TITLE: SOI charge-based step selection and phase protection
+STATEMENT: >>>
+For explicitly selected SOI trapezoidal transients, limit growth by independent device gate, body and drain charges and external capacitors. Retain all observable local rows on collapsed or unknown layouts. Only derive body charge when the provider convention supports charge conservation. Keep the 90 percent retry rule. After a first-order step, require a trial limit strictly above 105 percent of the interval to promote order, and constrain the next step even without promotion. Restart at source corners and share tails shorter than half a proposal without violating the minimum interval. Only accepted trials advance history. Preserve the separate voltage check unless charge-only comparison is explicitly requested. With local bypass and reconstructed body charge, protect oscillator phase relative to the pre-bypass refined reference.
+<<<
+COMMENT: >>>
+Trace to --soi-step-control, analyses.cpp, soi_voltage_lte.hpp, osdi_loader.cpp and soi_charge_tests.cpp. Verify thresholds, event landing, retry replay, projected charge and incompatible controls. Compare unshifted rising edges and RMS with WaveDiff, keeping stock and refined ngspice results separate from timings and from charge-only diagnostics. See analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-087
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

@@ -124,7 +124,9 @@ $metrics=[pscustomobject]@{
 if($WaveDiff){
     if(!(Test-Path -LiteralPath $WaveDiff -PathType Leaf)){throw 'Missing wavediff executable'}
     $PSNativeCommandUseErrorActionPreference=$false
-    $report=@(& $WaveDiff --spice $Csv $Raw)
+    # The independent calculation samples at the reference knots. WaveDiff
+    # otherwise uses a union grid, changing both the count and the RMS.
+    $report=@(& $WaveDiff --spice $Csv $Raw --reference-grid)
     $code=$LASTEXITCODE
     if($code -notin 0,1 -or $report.Count -ne $cols -or
        $report[-1] -notmatch '^SPICE mismatches=(\d+)/(\d+)$'){throw 'Invalid wavediff report'}

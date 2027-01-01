@@ -33,4 +33,15 @@ inline double filtered_growth(double h, double proposed, double previous, double
     return std::clamp(std::sqrt(previous) * std::sqrt(current), h, proposed);
 }
 
+// ARCH-QUAL-088. Never promote across a source discontinuity. A first
+// order step needs 5% charge headroom before resuming trapezoidal history.
+inline bool promote_trap(bool corner, bool first_order, double limit, double h) noexcept {
+    return !corner && (!first_order || (std::isfinite(limit) && limit > 1.05 * h));
+}
+
+// Share a short event tail without increasing either proposed interval.
+inline bool split_event(double remaining, double h, double floor) noexcept {
+    return remaining > h && remaining - h < 0.5 * h && remaining >= 2.0 * floor;
+}
+
 } // namespace spice::analysis::detail

@@ -240,6 +240,13 @@ static bool check_trap_estimator() {
     std::uniform_real_distribution<double> interval(0.25, 2.0);
     for (int k = 0; k < 1024; ++k) {
         const double b = interval(rng), a = interval(rng), h = interval(rng);
+        // Order promotion is strict. Restart dominates any charge margin.
+        const double boundary = 1.05 * h;
+        if (promote_trap(false, true, boundary, h) ||
+            !promote_trap(false, true, std::nextafter(boundary, 4.0), h) ||
+            promote_trap(true, false, 2 * h, h) || !promote_trap(false, false, h, h) ||
+            !split_event(1.25 * h, h, h / 2) || split_event(1.75 * h, h, h / 2) ||
+            split_event(1.25 * h, h, h) || split_event(h, h, h / 2)) return false;
         const double x1 = b * ((a + b) * (a + b) + a * a) / 2;
         const double x2 = x1 + a * a * a / 2;
         const double x3 = x2 + h * h * h / 2;
@@ -260,7 +267,8 @@ static bool check_trap_estimator() {
             reversal_magnitude(h, a, b) != h || reversal_magnitude(h, 0, b) != h)
             return false;
     }
-    return filtered_growth(1, 2, 0.25, 2) == 1 &&
+    return !split_event(1.5, 1, 0.1) && !promote_trap(false, true, std::numeric_limits<double>::infinity(), 1) &&
+           filtered_growth(1, 2, 0.25, 2) == 1 &&
            filtered_growth(1, 2, 1, 2) == std::sqrt(2.0) &&
            filtered_growth(1, 1.2, 1, 2) == 1.2 &&
            reversal_magnitude(1, -2, 0.5) == 0.875 &&
@@ -314,6 +322,20 @@ int main(int argc, char **argv)
             };
             if (!eval(op.values))
                 return 6;
+            // ARCH-QUAL-088. Check the provider's local independent rows
+            // before any circuit-wide cancellation or subsequent trial.
+            bool found_storage = false;
+            for (const auto& device : plan.devices) {
+                const auto full = device->trial_charges();
+                if (full.empty()) continue;
+                const auto reduced = device->trial_charges(true);
+                if (full.size() != (family == "fd" ? 4u : 5u) || reduced.size() != 3 ||
+                    reduced[0] != full[0] || reduced[1] != full[1]) return 125;
+                if (full.size() == 5 && reduced[2] != full[4]) return 126;
+                if (std::abs(reduced[0] + reduced[1] + full[2] + full[3] + reduced[2]) > 1e-26) return 127;
+                found_storage = true;
+            }
+            if (!found_storage) return 128;
             // ARCH-QUAL-080. Use separate libraries and plans. Never compare
             // two cached stamps at the OP or feed one kernel the other state.
             if (compare) {
@@ -689,6 +711,27 @@ int main(int argc, char **argv)
         }
         std::cout << family << " charge LTE " << coarse.accepted_steps << " accepted "
                   << coarse.rejected_steps << " retries vs " << first.accepted_steps << " default\n";
+        // ARCH-QUAL-088. Verify rollback, order restarts and exact landing
+        // with and without the additional voltage error guard.
+        for (bool charge_mode : {false, true}) {
+            auto control = charge_only;
+            control.soi_charge_lte = charge_mode;
+            control.soi_step_control = true;
+            spice::analysis::TransientResult a{}, b{};
+            if (!spice::analysis::run_transient(plan, control, a).ok() ||
+                !spice::analysis::run_transient(plan, control, b).ok() ||
+                a.samples.empty() || a.samples.back().time_s != tr.stop_s ||
+                a.samples.size() != b.samples.size() || a.rejected_steps != b.rejected_steps) return 121;
+            for (std::size_t i = 0; i < a.samples.size(); ++i)
+                if (a.samples[i].time_s != b.samples[i].time_s || a.samples[i].values != b.samples[i].values)
+                    return 122;
+            for (double corner : {20e-12, 120e-12, 170e-12, 270e-12})
+                if (std::none_of(a.samples.begin(), a.samples.end(), [corner](const auto& point) {
+                    return std::abs(point.time_s - corner) < 1e-22;
+                })) return 123;
+            control.soi_filter = true;
+            if (spice::analysis::run_transient(plan, control, b).ok()) return 124;
+        }
         charge_only.soi_pi = true;
         if (spice::analysis::run_transient(plan, charge_only, coarse).ok()) return 72;
         charge_only.soi_pi = false;
