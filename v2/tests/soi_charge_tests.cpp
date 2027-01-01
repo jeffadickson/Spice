@@ -263,6 +263,13 @@ static bool check_trap_estimator() {
             std::abs(filtered_growth(h * 1e-12, a * 1e-12, b * 1e-12, 2e-12 * h)
                      - selected * 1e-12) > 1e-26) return false;
         const double reversed = reversal_magnitude(-h, a, b);
+        // ARCH-QUAL-089. A change of voltage units or polarity must
+        // preserve the discount. Tiny opposing history may cancel only
+        // half its own extrapolated magnitude, even at unequal steps.
+        if (std::abs(reversal_magnitude(1000*h, -1000*a, b) - 1000*reversed) > 1e-11 ||
+            reversal_magnitude(-h, -a, b) != h ||
+            std::abs(reversal_magnitude(h, -h/2, 0.5) - 0.96875*h) > 1e-14 ||
+            reversal_magnitude(h, -2*h, 2) != h/2) return false;
         if (!(reversed >= h / 2 && reversed <= h) ||
             reversal_magnitude(h, a, b) != h || reversal_magnitude(h, 0, b) != h)
             return false;
@@ -713,8 +720,12 @@ int main(int argc, char **argv)
                   << coarse.rejected_steps << " retries vs " << first.accepted_steps << " default\n";
         // ARCH-QUAL-088. Verify rollback, order restarts and exact landing
         // with and without the additional voltage error guard.
+        // ARCH-QUAL-089. Replay after rejected trials under the actual
+        // local-bypass controller as well as the independent charge path.
+        for (bool local : {false, true})
         for (bool charge_mode : {false, true}) {
-            auto control = charge_only;
+            auto control = local ? local_options : charge_only;
+            control.predict_soi_devices = false;
             control.soi_charge_lte = charge_mode;
             control.soi_step_control = true;
             spice::analysis::TransientResult a{}, b{};

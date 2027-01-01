@@ -5475,3 +5475,107 @@ prior and 32.28 / 65.75 s guarded, ngspice 4.11 / 6.51 s and RSpice
 21.44 / 44.95 s. Timing variance precludes a general speed claim.
 The result supports FD phase protection and retaining the explicit
 choice between the guarded and diagnostic grids.
+
+### ARCH-QUAL-089 — voltage reversals with reconstructed body charge
+
+Use the existing signed reversal estimate (ARCH-QUAL-079) with the
+independent charge controller when local bypass reconstructs body storage.
+Keep the ordinary Milne scaling and the original growth rules. For a
+voltage defect d and the preceding accepted defect p, subtract
+0.5 min(|d|, |p| (h/hprev)^3) from |d| only on opposite signs. This
+heuristic limits the effect of alternating trapezoidal error. It cannot
+distinguish every real reversal from numerical oscillation. Require two
+preceding trap intervals to measure a defect, then an accepted estimate
+to use it. Retries never publish history. Keep the independent charge
+ceiling, order changes, safety margins and numerical tolerances.
+The switch applies to the whole solve if any device requires the
+inferred-body bypass margin. Mixed topologies remain unqualified.
+
+#### Selection evidence
+
+The unconditioned trial (rev1) took 23184 / 43110 / 48342 accepted
+intervals. FD improved. DD and PD drift changed to -2.40794 and +0.10658
+ps/cycle and RMS to 0.20509 and 0.09920 V. Limiting h/hprev to unity
+(capped) gave 44776 / 48356 DD / PD intervals, -2.48620 / +0.10638
+ps/cycle and 0.20947 / 0.09998 V. Both variants failed the refined
+envelope for these directly observed body layouts. Keep their original
+estimator. These decks were used for selection and are not held out.
+
+#### Reproduction
+
+Windows x64, baseline 2b2aac3, MSVC 14.44 Release /O2 /Ob2, final CLI
+SHA-256 FB89BA3A73D60F8C585DDB75911F9032A09475BF0B445237349F87EE93CC7DBA.
+Reuse the ARCH-QUAL-088 unchanged inputs and provider. Local evidence
+E:/Artifacts/Spice-Voltage-2b2aac3. WaveDiff 69627CCA…99440, stock
+ngspice 12BC5701…F910F and RSpice C9C6AFF5…34A6B. Use the same
+developer environment, SPICE_WAVEFORMIO pointing to wave-transient.dll,
+and the matching AMD, BTF, MinGW and Arrow runtime directories on PATH.
+Run each tool group in its own fresh directories. The comparisons
+throw on strict mismatches. Inspect every JSON and phase file.
+
+~~~powershell
+foreach ($dir in $build,$cor,$provider,$out,$fine) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$env:SPICE_V2_SOI_OSDI_DIR=$provider
+$extra='--soi-warm-start','--soi-certify','--soi-local-bypass','--soi-step-control'
+foreach ($k in 'fd','dd','pd') {
+    $params=@{Corpus=$cor;Engine="$build/spice_v2_cli.exe";Ngspice=$ng;Rspice=$rsp;Cases=$k;TimeoutSeconds=1200}
+    & ./v2/scripts/Measure-Dynamic.ps1 @params -Tools ng,peer -Output "$out/refs-$k"
+    & ./v2/scripts/Measure-Dynamic.ps1 @params -Tools native -Output "$out/final-$k" -Extra $extra
+    $raw=@{fd='fd';dd='dd3';pd='pd-base'}[$k]
+    $gate="$out/gate-final-$k"
+    if (!(Test-Path -LiteralPath $gate -PathType Container)) { New-Item -ItemType Directory -Path $gate | Out-Null }
+    & ./v2/tests/SoiFdPhase.ps1 -Ring $k -GuardedBaseline -WaveDiff $wd -Arrow "$out/final-$k/$k-native.arrow" -Reference "$fine/$raw.raw" -Output $gate
+}
+foreach ($k in 'fd','dd','pd') {
+    try {
+        & ./v2/scripts/Compare-Dynamic.ps1 -Native "$out/final-$k" -Reference "$out/refs-$k" -WaveDiff $wd -Output "$out/diff-final-$k" -Cases $k
+    } catch { if ($_ -notmatch '^Waveform disagreement') { throw } else { Write-Warning $_ } }
+}
+~~~
+
+#### Results
+
+Unshifted WaveDiff on the reference grid, relative 1e-4, absolute 1 µV
+and 1 nA. Drift in ps/cycle from paired rising 1 V crossings after 3 ns.
+Original transient v(out) compared over 50 ns. PD also ran DC, outside
+this comparison. Strict pointwise agreement remains 0/3 for each reference.
+
+| Ring | Accepted / rejected | Refined pairs | Refined drift | RMS V | Refined misses | Stock ng / RSpice drift | Stock misses ng / RSpice |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FD | 23184 / 8092 | 22 | +0.52235 | 0.05344 | 14353/25014 | -81.025 / -41.355 | 157842/228180, 71669/106908 |
+| DD | 44194 / 17882 | 20 | -2.39650 | 0.20460 | 10139/16685 | -92.279 / -57.955 | 492751/565800, 57084/84588 |
+| PD | 49434 / 19785 | 31 | +0.09505 | 0.09858 | 14448/25014 | -33.137 / -33.324 | 5547/6229, 9971/11134 |
+
+FD improved from +1.07265 ps/cycle and 0.10507 V refined RMS.
+Its absolute drift versus both stock runs increased. DD and PD Arrow files
+matched ARCH-QUAL-088 serial recordings byte for byte. Accepted intervals
+fell from 116911 to 116812 and rejections from 45810 to 45759.
+
+CPU / elapsed seconds for complete commands. Other work overlapped on
+this machine, including screening, reference runs and test builds.
+Native recorded Arrow, peers ASCII raw with different signals and grids.
+Do not infer a speedup or compare timings to a previous idle session.
+
+| Ring | Native | ngspice | RSpice |
+|---|---:|---:|---:|
+| FD | 40.86 / 80.08 | 4.86 / 22.10 | 23.27 / 73.39 |
+| DD | 116.27 / 230.84 | 67.17 / 151.74 | 34.91 / 89.48 |
+| PD | 142.92 / 249.18 | 25.34 / 46.28 | 48.38 / 88.61 |
+
+#### Checks
+
+Release cmake --build with -j3 followed by ctest --test-dir with -j2
+--timeout 3000 --output-on-failure passed 20/20 including malformed
+input fuzz stress (0x5EED2026). The SOI provider --parallel suite
+passed, including 1024 estimator property cases (0xB3A079) and replay
+under local bypass. The extracted estimator test killed four targeted
+manual mutations (sign comparison, cubic exponent, both half bounds).
+All three baseline phase checks passed and coarse FD failed as expected.
+StrictDoc 0.30.4 parsed six documents.
+
+Clang-cl --parallel LLVM source coverage (lines / branches) was 19/19
+and 22/22 for soi_voltage_lte.hpp, 706/1179 and 599/1126 for analyses.cpp,
+806/1014 and 531/1034 for soi_charge_tests.cpp. No measurement of CLI,
+PowerShell, generated models or Linux, and no extended mutation campaign.

@@ -1331,6 +1331,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-087
 
 [REQUIREMENT]
+UID: ARCH-QUAL-089
+STATUS: Proposed
+TITLE: Bounded voltage defect cancellation on accepted SOI history
+STATEMENT: >>>
+For guarded SOI step selection, recognize alternating nodal predictor defects only from consecutive ordinary trapezoidal intervals. Use the preceding accepted signed defect scaled to the trial interval. Subtract at most half of either magnitude and never discount a same-sign defect. A rejected trial shall not publish its estimate. Invalidate the estimate on order restart, missing history or a source corner. Preserve the independent charge limit and the unfiltered default. Require fewer total accepted intervals across the three 50 ns SOI oscillators than at 2b2aac3 with no increase in absolute refined phase drift or output RMS error on any ring.
+<<<
+COMMENT: >>>
+Trace to analyses.cpp and soi_voltage_lte.hpp. Check unequal steps, polarity, scaling, restart and rejected trial replay in soi_charge_tests.cpp. Verify using SoiFdPhase.ps1 with -GuardedBaseline and each -Ring against pinned, unshifted refined references. Report stock comparisons separately in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-088
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

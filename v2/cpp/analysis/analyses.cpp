@@ -759,9 +759,14 @@ Diagnostic run_transient(
     if (restart_grid) h_desired = std::min(h_desired, opts.stop_s / 100.0) / 100.0;
     const double startup_step = h_desired;
     std::size_t bp_idx = 0;
+    // ARCH-QUAL-089. Limit reversal cancellation to the guarded path
+    // with reconstructed body charge. With directly measured storage
+    // the same discount degraded refined phase, so retain the raw defect.
+    const bool track_reversals = opts.soi_recovery ||
+        (opts.soi_step_control && inferred_body_charge && !opts.soi_charge_lte);
     // Only a successful ordinary trap step can publish the signed defect.
     // Keep trials separate so an LTE retry cannot cancel against itself.
-    std::vector<double> previous_lte(opts.soi_recovery ? voltage_peak.size() : 0);
+    std::vector<double> previous_lte(track_reversals ? voltage_peak.size() : 0);
     std::vector<double> trial_lte(previous_lte.size());
     bool have_defect = false;
     unsigned trap_history = 0; // Contiguous accepted trap intervals, saturated at two.
@@ -1112,7 +1117,7 @@ Diagnostic run_transient(
             if (soi_trap && !opts.soi_charge_lte && can_estimate_lte &&
                 std::any_of(c_vals.begin(), c_vals.end(), [](double c) { return c != 0.0; })) {
                 double norm = 0.0;
-                measured_defect = opts.soi_recovery && !use_be_step && trap_history == 2;
+                measured_defect = track_reversals && !use_be_step && trap_history == 2;
                 const double ratio = measured_defect && have_defect ? h / (t_prev - t_prev2) : 0.0;
                 for (std::size_t i = 0; i < voltage_peak.size(); ++i) {
                     const double scale = opts.lte_abstol + opts.lte_reltol *
@@ -1275,7 +1280,7 @@ Diagnostic run_transient(
         res.min_step_used_s = (res.accepted_steps == 1u) ? h : std::min(res.min_step_used_s, h);
         res.max_step_used_s = std::max(res.max_step_used_s, h);
 
-        if (opts.soi_recovery)
+        if (track_reversals)
             trap_history = use_be_step || hit_breakpoint ? 0u : std::min(2u, trap_history + 1);
         have_defect = measured_defect && !hit_breakpoint;
         if (have_defect) previous_lte.swap(trial_lte);
