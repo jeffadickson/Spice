@@ -8,6 +8,7 @@
 #undef access
 #include "osdi_abi.h"
 #include "SoiStamp.h"
+#include "SoiProbe.h"
 #include <setjmp.h>
 
 #ifdef FD_KERNEL
@@ -47,7 +48,7 @@ enum
     N = 48,
     DIM = 49,
     FIELDS = 1024,
-    STATES = 128
+    STATES = SOI_PROBE_STATES
 };
 typedef struct
 {
@@ -81,9 +82,7 @@ typedef struct
     double pool[2048];
     unsigned used, next;
     int capture_dynamic;
-#ifndef PD_KERNEL
     double body_factor;
-#endif
 } Frame;
 // ARCH-QUAL-075. Put the pointer tables and numeric scratch after the
 // fixed header. Only diagnostic descriptors need the extra debug nodes.
@@ -215,13 +214,7 @@ double *SMPmakeElt(SMPmatrix *m, int r, int c)
 }
 int NIintegrate(CKTcircuit *ckt, double *g, double *i, double cap, int state)
 {
-    // Probe the kernel's transient Jacobian with zero history. The host
-    // integrates the returned terminal charges using its actual time step.
-    if (state < 0 || state >= STATES - 1 || cap != 0.0 || !(ckt->CKTmode & MODETRAN))
-        return E_BADPARM;
-    ckt->CKTstate0[state + 1] = ckt->CKTag[0] * ckt->CKTstate0[state];
-    *g = *i = 0.0;
-    return OK;
+    return soi_probe(ckt, g, i, cap, state);
 }
 static const IFparm *fields[FIELDS];
 static void *access_param(void *inst, void *model, uint32_t id, uint32_t flags)
@@ -360,7 +353,7 @@ int spice_capture_dynamic(void)
 }
 
 #ifdef SPICE_SOI_ISOTHERMAL
-extern int spice_isothermal_load(GENmodel *, CKTcircuit *);
+extern int spice_isothermal_load(GENmodel *, CKTcircuit *, double);
 #endif
 
 static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInfo *info)
@@ -513,7 +506,7 @@ static uint32_t evaluate(void *h, void *inst, void *model, const SpiceOsdiSimInf
     const bool ordinary = fused && d->K(debugMod) == 0 && !ckt->CKTbypass &&
         !(m->K(shMod) == 1 && d->K(rth0) != 0.0) &&
         ckt->CKTmode == (MODETRAN | MODEINITFLOAT) && ckt->CKTag[0] == 1e12;
-    const int status = ordinary ? spice_isothermal_load((GENmodel *)m, ckt) : K(load)((GENmodel *)m, ckt);
+    const int status = ordinary ? spice_isothermal_load((GENmodel *)m, ckt, frame.body_factor) : K(load)((GENmodel *)m, ckt);
 #else
     const int status = K(load)((GENmodel *)m, ckt);
 #endif

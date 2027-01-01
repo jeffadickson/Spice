@@ -1289,6 +1289,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-078
 
 [REQUIREMENT]
+UID: ARCH-QUAL-086
+STATUS: Proposed
+TITLE: Checked single-instance SOI transient probes
+STATEMENT: >>>
+For the ARCH-QUAL-080 single-model, single-instance path, the provider may pass a setup-invariant body factor directly and inline the zero-history charge probe. The probe shall store rate times charge in the following state and clear the two auxiliary outputs. Reject an invalid state pair, nonzero or nonfinite capacitance, or non-transient mode before writing. Preserve the general load, charge history, rollback, and current and charge derivatives. Reject unexpected kernel substitution counts.
+<<<
+COMMENT: >>>
+Trace to Build-SoiQualification.ps1, SoiQualification.c, SoiProbe.h and tests/soi_probe_tests.c. Compare randomized local stamps and all three ring recordings with the preceding provider. Report paired thread cycles, CPU time, wall time and unshifted WaveDiff error separately in analog-replay.md.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-080
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

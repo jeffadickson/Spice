@@ -5055,3 +5055,143 @@ DD drift and RMS both worsened. Keep the filter experimental.
 | FD | +1.26336 → +0.89426 | 0.12435 → 0.08953 | -80.634 / -40.982 | 157808/228180, 71576/106908 |
 | DD | -2.38743 → -2.47889 | 0.20421 → 0.20907 | -92.367 / -58.039 | 492874/565800, 57080/84588 |
 | PD | +0.09564 → -0.00402 | 0.09855 → 0.11326 | -33.235 / -33.426 | 5552/6229, 9970/11134 |
+
+### ARCH-QUAL-086 — single-instance SOI evaluation
+
+Base 65a4cfb, Windows x64. The model path dominates sampled Newton time.
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 evaluates a sized device
+with model constants and a local bias in
+`crates/rspice-core-devices/src/device/mosfet/b3soi/dd/eval.rs`
+(`eval`, `eval_charges_capmod2_or_3`). Keep our existing Berkeley kernels
+and generic OSDI contract. Specialize the private isothermal load only.
+The bridge owns a single model and instance per frame. End each list after
+one visit and pass the precomputed FD/DD body factor as an argument. Inline
+the checked zero-history probe, retaining the general entry point. The
+host still integrates actual terminal charge. No relaxed math, altered
+bias equations, changed acceptance policy or phase alignment.
+
+With clang-cl 23.1.6 at -O3, contraction off, no math errno and no extra
+ISA flags, llvm-objdump -r on the unprofiled isothermal objects showed
+6/6/5 combined NIintegrate and spice_body_factor relocations before,
+zero after (FD/DD/PD). This counts static references, including cold
+code. It does not measure dynamic calls or establish SIMD execution.
+
+#### Reproduction and checks
+
+Use the ARCH-QUAL-082 developer shell with a fresh empty profile output
+and the previous ARCH-QUAL-082 selective PGO provider as the control.
+Keep the DD module unprofiled in both builds. Raw output is under
+E:/Artifacts/Spice-Semiconductor-65a4cfb (pass2, old-*, new-*, reference,
+diff-*, *-fine.*, affinity*.log, compare.log, parallel.log and probe).
+An initial build rejected an unexpected mode substitution count. Insert
+the shared helper after matching the pinned source, so its validation is
+independent of the substitutions.
+
+~~~powershell
+foreach ($dir in $src,$cor,$build,$profileOutput,$prior,$suite) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$test = "$build/spice_v2_soi_charge_tests.exe"
+& ./v2/scripts/Build-ProfiledSoi.ps1 -Source $src -Output $profileOutput -Corpus $cor -ChargeTest $test
+$candidate = "$profileOutput/provider"
+if (!(Test-Path -LiteralPath $candidate -PathType Container)) { throw $candidate }
+& $test $candidate $cor --against $prior
+& $test $candidate $cor --parallel
+& ./v2/tests/SoiQualification.ps1 -Corpus $cor -Engine $exe -Provider $candidate -Ngspice $ng -Output $suite
+# In a disposable PowerShell process on this host
+[Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity = 4
+foreach ($i in 1..3) { & $test $candidate $cor --benchmark-against $prior }
+~~~
+
+All 1,536 stamp comparisons matched at four gate biases per family
+(seed 0xB3A080). Parallel-mode test exited zero. All 12 small fixtures
+agreed with ngspice (47,277 values). Median of 12 paired cycle ratios
+per family across three launches, 64 alternating pairs of 512 evaluations
+per bias, including rollback, candidate divided by prior:
+
+| Ring | Median | Range of bias medians |
+|---|---:|---:|
+| FD | 0.9788 | 0.9332–0.9951 |
+| DD | 0.9904 | 0.9709–1.0327 |
+| PD | 0.9819 | 0.9661–1.0244 |
+
+The isolated probe test exercised 127 valid state pairs and five
+invalid requests. clang-cl /std:c11 /MD /W4 /WX with
+/clang:-fprofile-instr-generate /clang:-fcoverage-mapping on
+v2/tests/soi_probe_tests.c, llvm-profdata merge -sparse and llvm-cov
+report measured 7/7 lines and 8/8 branches in SoiProbe.h only.
+Four targeted source mutations were detected (wrong current slot,
+weakened cap guard, omitted rate and early upper bound). No whole-provider
+coverage or new long fuzz or mutation campaign. StrictDoc 0.30.4 parsed
+all six V2 documents.
+
+Repeat ARCH-QUAL-085 control commands with --soi-warm-start and
+--soi-certify for both providers, no filter. Measure-Dynamic.ps1 times
+the entire command including output. Use the original 50 ns decks,
+BTF/AMD, stamp reuse and Arrow. Compare-Dynamic.ps1 and RingPhase.ps1
+use the stock references and the pre-existing refined references from
+ARCH-QUAL-078. The original ngspice source pin for the provider is
+e8285746c73a8229cf922487c8ccfcf6bea61bce. SHA-256 identifiers:
+
+- CLI DECB78FC57BDC8229EA4E41863651C70C33677AA2EB99C15A0F9562BBC301B0D
+- FD C908728FCBD60103EEC4DD035DCC5FA604255E09402A7C0F7EF8A8D9EEDEEE4C
+- DD DA3F8432E198755132AE7D0D36521A8DF82EB0B6745EED1CD4F6738CEB83E703
+- PD 38F4AE56AE15B1628ABF4301AF6C810A4B5C3D47589D971C261FCAE4DDA0A502
+- WaveDiff 69627CCA34F5BD6EC7498BF302A83E4EAF0E45EF18C8E65682034EDAFDB99440
+- ngspice 12BC57018AA5142D28065704D09BC6B06DA2A3886F7864CA042ED4824CCF910F
+- RSpice C9C6AFF58144E68C09283AAF9770610F03BCC8B37670A4A1B1414C7340B34A6B
+
+The release CMake build and all 20 CTest tests passed, including the
+new portable probe test, public qualification and fuzz stress test
+(`cmake --build $build -j2` and `ctest --test-dir $build -j2 --timeout 3000 --output-on-failure`).
+For separate FD-only bridge coverage, compile SoiQualification.c with the
+builder flags plus /clang:-fprofile-instr-generate /clang:-fcoverage-mapping,
+link the pass2 control objects and run --against the prior provider.
+llvm-cov measured 369/434 lines and 188/272 branches in SoiQualification.c.
+The generated kernel object was uninstrumented, so the standalone wrapper
+probe recorded no calls there. A second FD build omitting the isothermal
+object and SPICE_SOI_ISOTHERMAL definition exercised the general fallback
+with the same differential test (356/408 lines and 168/236 branches
+in the bridge, 6/7 lines and 4/8 branches in its probe). The scopes
+differ. Neither measurement covers the generated kernels or DD/PD.
+
+#### Original 50 ns ring51 results
+
+Sampled device time as a share of baseline Newton time was 95.64%,
+81.81% and 90.57% (29/63/70 samples). This is elapsed time inside
+the device path, including host work and scheduling. Linear solves
+accounted for 3.26%, 16.28% and 7.16%. Repeated device calls remain
+the dominant cost. Both runs used the same CLI and controller flags.
+
+| Ring | OSDI calls | Newton iterations | Accepted | Rejected |
+|---|---:|---:|---:|---:|
+| FD | 9,998,725 | 101,316 | 20,853 | 7,242 |
+| DD | 19,679,720 | 210,518 | 44,187 | 17,842 |
+| PD | 23,553,722 | 246,745 | 49,394 | 19,748 |
+
+CPU / elapsed seconds. Single runs with overlapping jobs and different
+output formats and sample counts. The elapsed times are particularly
+sensitive to contention. Use the paired device measurements above for
+the isolated change. No speed parity with either reference.
+
+| Ring | Prior | Candidate | ngspice | RSpice |
+|---|---:|---:|---:|---:|
+| FD | 40.02 / 105.09 | 38.23 / 144.42 | 5.00 / 8.48 | 23.06 / 43.21 |
+| DD | 127.19 / 330.59 | 122.92 / 291.26 | 67.86 / 154.13 | 36.48 / 119.06 |
+| PD | 165.44 / 429.73 | 159.22 / 348.53 | 27.88 / 80.93 | 44.95 / 134.13 |
+
+Total process CPU fell from 332.64 to 320.38 seconds in these runs.
+All three full Arrow recordings were byte-identical to the fresh prior
+runs. WaveDiff compared v(out) on the reference grid, endpoint ULP
+handling, relative 1e-4, absolute 1e-6 V and 1e-9 A, without alignment.
+Rising 1 V crossings after 3 ns paired 22/22, 20/20 and 31/31 against
+refined ngspice. The stock ngspice traces had one fewer rise in every
+case and the peer had one fewer on PD. Drift in ps/cycle uses paired
+edges only. No strict waveform matches. The separate PD DC sweep is
+outside this transient accuracy comparison.
+
+| Ring | Refined drift | Refined RMS V | Refined misses | Stock ng / peer drift | Stock misses ng / peer |
+|---|---:|---:|---:|---:|---:|
+| FD | +1.26336 | 0.12435 | 14812/25014 | -80.282 / -40.612 | 157802/228180, 71502/106908 |
+| DD | -2.38743 | 0.20421 | 10139/16685 | -92.264 / -57.946 | 492770/565800, 57081/84588 |
+| PD | +0.09564 | 0.09855 | 14442/25014 | -33.137 / -33.323 | 5547/6229, 9972/11134 |

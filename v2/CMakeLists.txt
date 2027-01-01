@@ -264,6 +264,8 @@ target_link_libraries(spice_v2_cli PRIVATE
 
 if(SPICE_V2_BUILD_TESTS)
     enable_testing()
+    add_executable(spice_v2_soi_probe_tests tests/soi_probe_tests.c)
+    add_test(NAME soi_probe COMMAND spice_v2_soi_probe_tests)
     # Requires separately reviewed model cards and provider modules.
     add_executable(spice_v2_soi_charge_tests tests/soi_charge_tests.cpp)
     target_include_directories(spice_v2_soi_charge_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cpp)

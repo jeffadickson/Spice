@@ -100,13 +100,23 @@ if (ckt->CKTmode & MODETRAN)
                 # Specialize only the validated private single-instance call.
                 # Keep the same equations, NaN checks and stamp capture hook.
                 $fast=[IO.File]::ReadAllText($file)
+                # ARCH-QUAL-086. The bridge binds exactly one model and one
+                # instance. Retain loop scope and continue semantics, but no
+                # list traversal or opaque calls across live bias derivatives.
+                $suffixHeader='#include "ngspice/suffix.h"'
+                $probe=[IO.File]::ReadAllText("$PSScriptRoot/SoiProbe.h").Replace('#pragma once','')
                 $constants=@(
-                    @("${tag}load(GENmodel *inModel",'spice_isothermal_load(GENmodel *inModel',1),
+                    @("model = ${tag}nextModel(model)",'model = NULL',1),
+                    @("here = ${tag}nextInstance(here)",'here = NULL',1),
+                    @('NIintegrate(','soi_probe(',5),
+                    @('T1 = spice_body_factor();','T1 = body_factor;',$(if($family -eq 'pd'){0}else{1})),
+                    @("${tag}load(GENmodel *inModel, CKTcircuit *ckt)",'spice_isothermal_load(GENmodel *inModel, CKTcircuit *ckt, double body_factor)',1),
                     @("selfheat = (model->${tag}shMod == 1) && (here->${tag}rth0 != 0.0);",'selfheat = 0;',1),
                     @("here->${tag}debugMod",'(0)',$(if($family -eq 'pd'){4}else{28})),
                     @('ckt->CKTmode','(MODETRAN | MODEINITFLOAT)',@{fd=19;dd=20;pd=18}[$family]),
                     @('ckt->CKTbypass','(0)',1),
-                    @('ckt->CKTag[0]','(1e12)',1)
+                    @('ckt->CKTag[0]','(1e12)',1),
+                    @($suffixHeader,"$suffixHeader`n$probe",1)
                 )
                 foreach($rule in $constants) {
                     if ([regex]::Matches($fast,[regex]::Escape($rule[0])).Count -ne $rule[2]) {
