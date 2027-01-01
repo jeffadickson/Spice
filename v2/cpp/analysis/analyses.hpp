@@ -126,6 +126,7 @@ struct TransientOptions {
     bool soi_pi{false}; // Dampen SOI timestep proposals using accepted error history.
     // Explicit guarantee that the provider also ignores absolute time.
     bool autonomous_soi{false};
+    bool soi_local_bypass{false}; // Stationary-device tangent on nonconverging probes only.
     bool soi_certify{false}; // Allow certification before the last device probe.
     bool soi_warm_start{false}; // Use accepted-history prediction only as the Newton seed.
     // Reference-grid comparison only. Retain charge LTE, omit the additional nodal voltage estimator.

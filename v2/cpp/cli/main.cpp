@@ -144,7 +144,7 @@ void print_usage() {
         << "  spice_v2_cli run <deck.cir> [--dialect auto|ngspice|xyce|best|spectre] [--spef <file.spef>] "
            "[--json <out.json>] [--waveform <stem> | --csv <out.csv> | --arrow <new.arrow> | --no-waveform] [--profile-transient] [--csv-subdivide 2..32] [--raw <out.raw>] [--vcd <out.vcd>] [--touchstone <out.sNp>] "
            "[--checkpoint <out.ckpt.json>] [--resume <in.ckpt.json>] "
-           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth | --soi-recovery | --soi-filter] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--soi-warm-start] [--soi-certify] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
+           "[--no-audit] [--max-transient-steps N] [--method trap|be|bdf2] [--adaptive | --limit-soi-growth | --soi-pi | --soi-retry-growth | --soi-recovery | --soi-filter] [--soi-contact-lte | --soi-charge-lte] [--degree-order | --amd-order | --btf-amd-order] [--reuse-soi-stamps] [--autonomous-soi] [--soi-warm-start] [--soi-certify] [--soi-local-bypass] [--parallel-soi] [--bypass-soi-devices] [--predict-soi-devices]\n";
 }
 
 }  // namespace
@@ -326,6 +326,7 @@ int main(int argc, char** argv) {
     bool degree_order = false;
     bool amd_order = false;
     bool btf_order = false;
+    bool local_bypass = false;
     bool predict_soi_devices = false;
     bool bypass_soi_devices = false;
     bool soi_warm_start = false;
@@ -387,6 +388,8 @@ int main(int argc, char** argv) {
             bypass_soi_devices = true;
         } else if (arg == "--parallel-soi") {
             parallel_soi = true;
+        } else if (arg == "--soi-local-bypass") {
+            local_bypass = autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--soi-certify") {
             soi_certify = autonomous_soi = reuse_soi_stamps = bypass_soi_devices = true;
         } else if (arg == "--soi-warm-start") {
@@ -542,6 +545,10 @@ int main(int argc, char** argv) {
         std::cerr << "error: --soi-recovery requires one streamable transient\n";
         return kExitUsage;
     }
+    if (local_bypass && (!streamable || predict_soi_devices)) {
+        std::cerr << "error: --soi-local-bypass requires a streamable transient without --predict-soi-devices\n";
+        return 2;
+    }
     if (soi_certify && !streamable) {
         std::cerr << "error: --soi-certify requires one streamable transient\n";
         return 2;
@@ -618,7 +625,7 @@ int main(int argc, char** argv) {
         std::cerr << "error: SOI charge LTE requires exactly one transient\n";
         return kExitUsage;
     }
-    if (parallel_soi && (predict_soi_devices ||
+    if (parallel_soi && (local_bypass || predict_soi_devices ||
         std::count_if(analyses.begin(), analyses.end(), [](const auto& cmd) {
             return std::holds_alternative<spice::parser::TranCommand>(cmd);
         }) != 1 || !plan.enable_parallel_soi())) {
@@ -956,6 +963,7 @@ int main(int argc, char** argv) {
                 opts.reuse_soi_stamps = reuse_soi_stamps;
                 opts.bypass_soi_devices = bypass_soi_devices;
                 opts.predict_soi_devices = predict_soi_devices;
+                opts.soi_local_bypass = local_bypass;
                 opts.common = common;
                 opts.profile = profile_transient ? &profile : nullptr;
                 spice::analysis::TransientSink* sink = arrow ? &*arrow : nullptr;
@@ -988,7 +996,7 @@ int main(int argc, char** argv) {
                                      << ", \"warm_fallbacks\": " << res.warm_fallbacks;
             if (arrow) json << ", \"arrow_delivery\": \"" << (arrow->uses_buffers() ? "leased" : "append") << "\"";
             if (btf_order) json << ", \"structural_blocks\": " << res.solver_stats.structural_blocks;
-            if (predict_soi_devices) json << ", \"predicted_devices\": " << res.predicted_devices;
+            if (predict_soi_devices || local_bypass) json << ", \"predicted_devices\": " << res.predicted_devices;
             if (bypass_soi_devices) json << ", \"device_bypasses\": " << res.device_bypasses;
             if (soi_contact_lte) json << ", \"soi_contact_lte\": true";
             if (parallel_soi) {

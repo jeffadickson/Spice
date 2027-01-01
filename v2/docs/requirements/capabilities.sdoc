@@ -1303,6 +1303,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-080
 
 [REQUIREMENT]
+UID: ARCH-QUAL-087
+STATUS: Proposed
+TITLE: Stationary SOI devices in intermediate Newton probes
+STATEMENT: >>>
+An explicitly selected serial transient path may predict F and Q from the preceding exact, unlimited SOI linearization for a first-iteration line-search probe whose full update exceeds the Newton acceptance bound. Check local and pairwise voltage motion and bound the summed magnitudes of terminal current and charge corrections. An estimated response shall neither seed a subsequent prediction nor certify convergence, supply final stamps or enter accepted charge history. Preserve exact evaluation on convergence-eligible probes and the existing default controller. Reject unsupported modes and conflicting predictors.
+<<<
+COMMENT: >>>
+Trace to --soi-local-bypass, TransientOptions::soi_local_bypass, osdi_loader.cpp, newton.cpp and soi_charge_tests.cpp. Exercise rollback, repeated probes, large changes and incompatible settings. Record device evaluations, accepted and rejected steps, CPU cost and unaligned WaveDiff comparisons in analog-replay.md before considering default use.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-084
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

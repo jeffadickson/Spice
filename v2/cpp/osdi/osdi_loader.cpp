@@ -513,7 +513,11 @@ public:
             }
             if (predict) {
                 delta_[k + 1u] = ctx.x[u] - local_x_[k + 1u];
-                predict = std::abs(delta_[k + 1u]) <= 1e-9; // volts
+                // The autonomous provider can reuse a stationary tangent on a
+                // nonconverging probe. Bound terminal motion even near zero.
+                const double limit = ctx.autonomous_soi
+                    ? 1e-8 + 1e-6 * std::max(std::abs(ctx.x[u]), std::abs(local_x_[k + 1u])) : 1e-9;
+                predict = std::abs(delta_[k + 1u]) <= limit;
             }
             identical = identical && std::memcmp(&bias[k + 1u], &ctx.x[u], sizeof(double)) == 0;
             local_x_[k + 1u] = ctx.x[u];
@@ -542,7 +546,19 @@ public:
 
         // Never chain predictions. The cache was consumed above and only a
         // fresh descriptor evaluation can publish another linearization.
-        if (predict && predict_stamps()) {
+        if (predict && ctx.autonomous_soi) {
+            // No family-specific terminal order in the loader. Test all
+            // independent pairs, including body/drain and gate/source.
+            for (std::size_t i = 1; i < local_dim && predict; ++i)
+                for (std::size_t j = 1; j < i; ++j) {
+                    const double branch = local_x_[i] - local_x_[j];
+                    if (!(std::abs(delta_[i] - delta_[j]) <= 1e-8 + 1e-6 * std::abs(branch))) {
+                        predict = false;
+                        break;
+                    }
+                }
+        }
+        if (predict && predict_stamps(ctx.autonomous_soi)) {
             auto status = target ? scatter(*target, false) : Diagnostic::success();
             if (status.ok()) ++*ctx.predicted_devices;
             return status;
@@ -751,7 +767,7 @@ private:
     // Apply the terminal tangent to both current and charge. Bound the
     // sum of absolute contributions per terminal so cancellation cannot
     // hide a large change. A miss falls through to a full model reload.
-    bool predict_stamps() {
+    bool predict_stamps(bool stationary) {
         current_bound_.assign(local_x_.size(), 0.0);
         charge_bound_.assign(local_x_.size(), 0.0);
         for (std::uint32_t j = 0; j < desc_->num_jacobian_entries; ++j) {
@@ -759,13 +775,22 @@ private:
             const auto row = local_node_slot_[e.nodes.node_1];
             const auto col = local_node_slot_[e.nodes.node_2];
             if (!row || !col) continue;
+            if (stationary && delta_[col] == 0.0) continue;
             const double df = jac_resist_buf_[j] * delta_[col];
             const double dq = jac_react_buf_[j] * delta_[col];
             current_bound_[row] += std::abs(m_mult_ * df);
             charge_bound_[row] += std::abs(m_mult_ * dq);
-            if (!(current_bound_[row] <= 1e-12 && charge_bound_[row] <= 1e-21)) return false;
+            if (!stationary && !(current_bound_[row] <= 1e-12 && charge_bound_[row] <= 1e-21)) return false;
             f_local_[row] += df;
             q_local_[row] += dq;
+        }
+        // Compare total motion to the proposed current and charge. A
+        // failed prediction is overwritten by the full descriptor load.
+        if (stationary) {
+            for (std::size_t row = 1; row < local_x_.size(); ++row) {
+                if (!(current_bound_[row] <= 1e-12 + 1e-6 * std::abs(m_mult_ * f_local_[row]) &&
+                      charge_bound_[row] <= 1e-21 + 1e-6 * std::abs(m_mult_ * q_local_[row]))) return false;
+            }
         }
         return true;
     }

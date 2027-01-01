@@ -5195,3 +5195,141 @@ outside this transient accuracy comparison.
 | FD | +1.26336 | 0.12435 | 14812/25014 | -80.282 / -40.612 | 157802/228180, 71502/106908 |
 | DD | -2.38743 | 0.20421 | 10139/16685 | -92.264 / -57.946 | 492770/565800, 57081/84588 |
 | PD | +0.09564 | 0.09855 | 14442/25014 | -33.137 / -33.323 | 5547/6229, 9972/11134 |
+
+### ARCH-QUAL-087 — stationary-device bypass experiment
+
+Base a171b77, same Windows x64 Release build tree, model modules,
+unmodified ring51 inputs and reference files as ARCH-QUAL-086. The
+default policy remains exact. Use `--soi-local-bypass` to opt in for
+one serial streamable B3SOI trap transient. It implies autonomous SOI
+with stamp reuse and exact bypass. It excludes parallel SOI, the earlier
+fixed-bound predictor and checkpoint operations.
+
+RSpice 29c28a022625fd7cc2c56ead1cce2d3066663074 implements
+`bypass_check` and update-time reuse in the FD, DD and PD modules under
+`crates/rspice-core-devices/src/device/mosfet/b3soi/`. Its DD test
+compares source-referenced branch voltages and body-drain bias, then
+predicted drain and body currents. A hit keeps the previous operating
+point for the companion stamp. Limiting and forced evaluations exclude
+reuse. The V2 OSDI host sees terminal rows and derivatives instead of
+private device variables. It uses the same local stationarity principle
+with these differences:
+
+- Only a first-iteration line-search probe with scaled full update above
+  one may use a tangent. Keep the preceding successful, unlimited
+  evaluation as the sole anchor. No prediction from another prediction.
+- Require each terminal change within 10 nV plus 1 ppm of the larger
+  absolute voltage. Also test every terminal pair against 10 nV plus
+  1 ppm of the absolute proposed branch voltage.
+- Restamp F + G delta and Q + C delta. Sum magnitudes of all corrections
+  per terminal, including multiplicity. Limit the sums to 1 pA and
+  1e-21 C plus 1 ppm of the respective predicted magnitude. These are
+  eligibility bounds on linear corrections, not nonlinear error bounds.
+- A miss reloads the full model. Count predictions separately from
+  exact hits. Track prediction use on the accepted line-search candidate
+  to exclude it from early certification. An exact convergence probe
+  precedes publication of charge history. Keep solver tolerances fixed.
+
+#### Reproduction
+
+Use the setup in ARCH-QUAL-086 and its provider. In a developer shell
+with fresh output paths under E:/Artifacts and the WaveformIO DLL selected:
+
+~~~powershell
+foreach ($dir in $cor,$build,$provider,$reference,$out) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$env:SPICE_V2_SOI_OSDI_DIR = $provider
+cmake --build $build -j2
+ctest --test-dir $build -j2 --timeout 3000 --output-on-failure
+& "$build/spice_v2_soi_charge_tests.exe" $provider $cor --parallel
+foreach ($case in 'fd','dd','pd') {
+    & ./v2/scripts/Measure-Dynamic.ps1 -Corpus $cor -Engine "$build/spice_v2_cli.exe" -Ngspice $ng -Rspice $rsp -TimeoutSeconds 3600 -Output "$out/guarded-$case" -Cases $case -Tools native -Extra @('--soi-warm-start','--soi-certify','--soi-local-bypass')
+    # A strict waveform disagreement is a failing comparison. Inspect
+    # the individual reports before proceeding to the next case.
+    & ./v2/scripts/Compare-Dynamic.ps1 -WaveDiff $wd -Native "$out/guarded-$case" -Reference $reference -Output "$out/diff-guarded-$case" -Cases $case
+}
+~~~
+
+Raw local evidence in E:/Artifacts/Spice-Reuse-a171b77. All-iteration trial CLI
+SHA-256 9B2A73CFF2822EB84F13D9ECE55DC25B398FF4859F7D80AB216711A745EB8657.
+Use the previous run's stock ngspice and RSpice raw files and timings in
+Spice-Semiconductor-65a4cfb/reference. Repeat the refined reference-grid
+check as in ARCH-QUAL-086 with no time shift, relative 1e-4, 1 uV,
+1 nA and endpoint ULP handling. Only transient v(out) is compared.
+
+#### Rejected all-iteration variant
+
+The following guarded-* results allowed eligible probes at every Newton
+iteration. This was superseded by the first-correction gate below.
+The reproduction commands above run the final gate with the current CLI.
+
+| Ring | Full model calls before / after | Predicted | Accepted / rejected | Prior / new CPU s | New elapsed s |
+|---|---:|---:|---:|---:|---:|
+| FD | 9,998,725 / 8,819,269 | 3,093,984 | 20,871 / 7,405 | 38.23 / 37.95 | 81.20 |
+| DD | 19,679,720 / 18,258,617 | 7,263,663 | 44,168 / 17,800 | 122.92 / 128.38 | 375.38 |
+| PD | 23,553,722 / 21,504,693 | 8,280,041 | 49,477 / 19,873 | 159.22 / 159.11 | 445.77 |
+
+| Ring | Refined drift ps/cycle | Refined RMS V | Refined misses | Stock ng / peer drift ps/cycle | Stock misses ng / peer |
+|---|---:|---:|---:|---:|---:|
+| FD | +1.27999 | 0.12496 | 14810/25014 | -80.260 / -40.595 | 157821/228180, 71504/106908 |
+| DD | -2.39462 | 0.20438 | 10139/16685 | -92.271 / -57.953 | 492765/565800, 57084/84588 |
+| PD | +0.09510 | 0.09862 | 14437/25014 | -33.138 / -33.324 | 5547/6229, 9973/11134 |
+
+All refined rising edges paired (22, 20, 31). No strict matches. The
+single CPU runs overlap other work. The lower callback count yielded
+no aggregate speedup. DD exact early exits dropped from 40,963 to zero,
+and approximate probes consume anchors that previously served exact
+hits. The first, looser FD trial (trial-fd) took 36.59 CPU seconds but
+increased drift to +1.43462 ps/cycle and retries to 8,402.
+
+#### Selected opt-in policy — first correction only
+
+Permit this bypass only at iter == 0. Later iterations then restore
+the exact stamps needed for early certification. The existing nonautonomous
+predictor is unchanged. Same commands as above, first-* evidence. The
+benchmark executable relinked the release CLI object and libraries with
+the first-correction Newton object (/O2 /MD /std:c++latest). Its Newton
+source matched the final tree after removing comments and whitespace.
+SHA-256 ECE575A08296E18229932CF87EB4EF3E0924BAEB6B00B47636C72118CCE79CC4.
+Normal CMake Release CLI SHA-256
+D31F3B0ED60F92706774D181B5A09D461119D180C5D92272F545A6900B70BC39.
+
+| Ring | Full calls | Predictions | Exact early exits | Accepted / rejected | CPU / elapsed s |
+|---|---:|---:|---:|---:|---:|
+| FD | 9,406,357 | 1,403,529 | 13,462 | 20,908 / 8,422 | 36.52 / 112.91 |
+| DD | 17,575,980 | 3,421,324 | 40,687 | 44,131 / 17,785 | 108.80 / 286.49 |
+| PD | 21,616,673 | 3,365,319 | 45,659 | 49,398 / 19,750 | 143.27 / 332.66 |
+
+| Ring | Refined drift ps/cycle | Refined RMS V | Refined misses | Stock ng / peer drift ps/cycle | Stock misses ng / peer |
+|---|---:|---:|---:|---:|---:|
+| FD | +1.44394 | 0.13798 | 14826/25014 | -80.084 / -40.434 | 157797/228180, 71461/106908 |
+| DD | -2.39091 | 0.20437 | 10139/16685 | -92.271 / -57.949 | 492762/565800, 57088/84588 |
+| PD | +0.09680 | 0.09854 | 14438/25014 | -33.136 / -33.322 | 5546/6229, 9971/11134 |
+
+Total process CPU 288.58 s compared with 320.38 s for the previous
+control. Concurrent work varied. No repeatable speed ratio is established.
+Stock references used 100.73 s and 104.49 s respectively. All refined
+rises paired (22/20/31), zero strict matches. FD drift and RMS increased
+from +1.26336 ps/cycle and 0.12435 V. Keep exact evaluation as default.
+
+#### Verification scope
+
+MSVC Release SOI --parallel passed, including rejected-step replay,
+nonchaining, invalid combinations and an exact refresh against a cold
+evaluation. CLI rejected conflicts with --parallel-soi and
+--predict-soi-devices without an Arrow output. Two targeted clang-cl
+mutants of the all-iteration loader were killed (disable prediction,
+exit 113, and chain a predicted response, exit 114). The final gate
+does not modify that loader. No broad mutation or long fuzz campaign.
+StrictDoc 0.30.4 parsed six documents. Targeted clang-cl 23.1.6
+/clang:-fprofile-instr-generate /clang:-fcoverage-mapping --parallel
+coverage in cov/final-coverage.txt, lines / branches: analyses.cpp
+672/1145 and 551/1068, osdi_loader.cpp 657/1120 and 393/792,
+newton.cpp 219/397 and 97/226, soi_charge_tests.cpp 760/967 and 482/954.
+CLI and generated provider coverage unmeasured. CTest passed 20/20
+on the all-iteration build, including public qualification.
+After restricting bypass to the first correction, 19/19 CTest tests
+passed (-E spice_v2_public_qualification). Public qualification was
+not repeated. Normal CMake Release replay of FD took 36.05 CPU seconds,
+81.86 elapsed and reproduced the benchmark Arrow file byte for byte.

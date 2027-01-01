@@ -489,6 +489,28 @@ int main(int argc, char **argv)
             plan.rollback_all_trials();
             const auto before_reset = calls;
             if (!probe(0, 8e-10, true) || calls != before_reset + 1) return 107;
+
+            // ARCH-QUAL-087. A local tangent must consume its exact anchor.
+            // Re-evaluate even the same candidate before accepting history.
+            local = op.values;
+            if (!probe(0, 9e-10, true)) return 112;
+            const auto before_local = calls, before_predictions = predictions;
+            allow_prediction = true;
+            local[1] = std::nextafter(local[1], 10.0);
+            if (!probe(1, 9e-10, true) || predictions != before_predictions + 1 ||
+                calls != before_local) return 113;
+            allow_prediction = false;
+            if (!probe(2, 9e-10, true) || calls != before_local + 1) return 114;
+            const auto exact_f = f, exact_g = g, exact_q = q, exact_c = c;
+            plan.rollback_all_trials();
+            if (!probe(0, 9e-10, true) || calls != before_local + 2 ||
+                f != exact_f || g != exact_g || q != exact_q || c != exact_c) return 115;
+            allow_prediction = true;
+            local[1] += 0.1;
+            if (!probe(1, 9e-10, true) || calls != before_local + 3 ||
+                predictions != before_predictions + 1) return 116;
+            allow_prediction = false;
+            plan.reset_transient_history();
             local = op.values;
             if (!eval(op.values)) return 50;
             const auto stamp = c;
@@ -555,6 +577,25 @@ int main(int argc, char **argv)
                 first.samples[k].values != second.samples[k].values)
                 return 15;
         }
+        // Check the public option boundary and deterministic replay after cuts.
+        auto local_options = tr;
+        local_options.soi_local_bypass = true;
+        spice::analysis::TransientResult local_run{}, repeated{};
+        if (spice::analysis::run_transient(plan, local_options, local_run).ok()) return 117;
+        local_options.autonomous_soi = local_options.bypass_soi_devices = local_options.reuse_soi_stamps = true;
+        local_options.soi_certify = local_options.soi_warm_start = true;
+        if (!spice::analysis::run_transient(plan, local_options, local_run).ok() ||
+            !spice::analysis::run_transient(plan, local_options, repeated).ok() ||
+            !local_run.rejected_steps || local_run.samples.empty() ||
+            local_run.samples.back().time_s != tr.stop_s ||
+            local_run.samples.size() != repeated.samples.size() ||
+            local_run.predicted_devices != repeated.predicted_devices) return 118;
+        for (std::size_t i = 0; i < local_run.samples.size(); ++i)
+            if (local_run.samples[i].time_s != repeated.samples[i].time_s ||
+                local_run.samples[i].values != repeated.samples[i].values) return 119;
+        local_options.predict_soi_devices = true;
+        if (spice::analysis::run_transient(plan, local_options, repeated).ok()) return 120;
+
         // ARCH-QUAL-072. Three unequal devices share matrix entries.
         // Alternate accepted and rejected bias histories, then compare every
         // recorded knot and retry count against a serial solve.

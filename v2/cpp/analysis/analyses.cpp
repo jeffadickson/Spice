@@ -524,6 +524,8 @@ Diagnostic run_transient(
             const auto* device = std::get_if<core::OsdiInstanceSpec>(&e);
             return device && device->model_name.starts_with("b3soi");
         });
+    if (opts.soi_local_bypass && (!opts.autonomous_soi || plan.parallel_batch))
+        return Diagnostic::error(StatusCode::InvalidArgument, "local SOI bypass requires serial autonomous SOI");
     if (opts.soi_certify && !opts.autonomous_soi)
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI certification requires autonomous SOI");
     if (opts.soi_warm_start && !opts.autonomous_soi)
@@ -937,7 +939,7 @@ Diagnostic run_transient(
             prob.history = history;
             if (native_stamps || opts.reuse_soi_stamps) prob.converged_stamps = &stamps;
             if (opts.bypass_soi_devices || opts.predict_soi_devices) prob.device_bypasses = &res.device_bypasses;
-            if (opts.predict_soi_devices) prob.predicted_devices = &res.predicted_devices;
+            if (opts.predict_soi_devices || opts.soi_local_bypass) prob.predicted_devices = &res.predicted_devices;
 
             solver::NewtonReport nrep{};
             prob.autonomous_soi = opts.autonomous_soi;

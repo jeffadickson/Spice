@@ -119,6 +119,9 @@ Diagnostic run_newton_stage(
     SPICE_CONTRACT_PRE(opts.max_iterations > 0);
 
     bool state_valid = false;
+    // Certification requires a real residual at this exact iterate.
+    // An earlier rejected tangent does not taint a subsequent exact probe.
+    bool exact_iterate = true;
     double cached_res_norm = std::numeric_limits<double>::infinity();
 
     for (std::size_t iter = 0; iter < opts.max_iterations; ++iter) {
@@ -176,7 +179,7 @@ Diagnostic run_newton_stage(
         // without evaluating it. Exclude seeds, predictions and recovery.
         if (direct && problem.certified_iterates && problem.autonomous_soi &&
             problem.mode == dae::AnalysisMode::Transient && problem.converged_stamps &&
-            !problem.predicted_devices && !plan.has_stateful_osdi && state_valid &&
+            exact_iterate && !plan.has_stateful_osdi && state_valid &&
             !was_limited && step_scale == 1.0 && res_norm <= 1.0 && upd_norm <= 0.01) {
             ++*problem.certified_iterates;
             report.max_scaled_residual = res_norm;
@@ -215,11 +218,15 @@ Diagnostic run_newton_stage(
             auto try_lambda = [&](double lam) -> bool {
                 std::copy(x.begin(), x.end(), s.x_cand.begin());
                 simd::axpy(s.x_cand, lam, s.dx);
+                const auto before = problem.predicted_devices ? *problem.predicted_devices : 0u;
                 if (auto d = evaluate_residual_and_jacobian(
                         // Only a nonconverged update may use a tangent. A
                         // candidate eligible for acceptance always evaluates
                         // the actual model before history can be published.
-                        plan, problem, gmin, s.x_cand, iter + 1u, false, true, s, upd_norm > 1.0);
+                        // ARCH-QUAL-087. Reserve later autonomous iterations for
+                        // exact stamps so a quiet device cannot prevent early exit.
+                        plan, problem, gmin, s.x_cand, iter + 1u, false, true, s,
+                        upd_norm > 1.0 && (!problem.autonomous_soi || iter == 0));
                     d.ok()) {
                     const double cand_norm = scaled_residual_norm(plan, s.res, s.x_cand, opts);
                     if (std::isfinite(cand_norm)) {
@@ -228,6 +235,7 @@ Diagnostic run_newton_stage(
                             used_full_step = (lam == 1.0);
                             post_res_norm = cand_norm;
                             cached_res_norm = cand_norm;
+                            exact_iterate = !problem.predicted_devices || before == *problem.predicted_devices;
                             state_valid = reusable;
                             return true;
                         }
@@ -265,6 +273,7 @@ Diagnostic run_newton_stage(
                     }
                     post_res_norm = scaled_residual_norm(plan, s.res, x, opts);
                     cached_res_norm = post_res_norm;
+                    exact_iterate = true;
                     state_valid = reusable;
                 } else {
                     return Diagnostic::error(
