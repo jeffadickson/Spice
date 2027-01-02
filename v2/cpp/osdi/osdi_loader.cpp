@@ -741,6 +741,11 @@ public:
     // body storage. Map by descriptor name, never by compacted circuit row.
     mutable std::array<double, 3> independent_q_{};
     std::uint32_t soi_charge_layout_{};
+    // Only the validated five- and six-row layouts end in Body.
+    std::optional<UnknownId> soi_body_voltage() const noexcept override {
+        if (soi_charge_layout_ < 5) return {};
+        return node_unknowns_[soi_charge_layout_ - 1];
+    }
     std::span<const double> trial_charges(bool independent_only = false) const noexcept override {
         // Qualification SOI nodes are electrical. Slot zero collects
         // grounded pins and cannot be treated as an independent terminal.

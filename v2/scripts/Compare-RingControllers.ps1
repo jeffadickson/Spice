@@ -37,7 +37,7 @@ $results=foreach($label in 'ng','peer','guarded','charge'){
     if($native){
         $flags=$runs[0].args -split '\s+'
         if('--arrow' -notin $flags -or '--soi-step-control' -notin $flags -or
-           '--soi-gear3' -in $flags -or '--soi-forecast' -in $flags -or
+           '--soi-gear3' -in $flags -or '--soi-forecast' -in $flags -or '--soi-body-forecast' -in $flags -or
            ('--soi-charge-lte' -in $flags) -ne ($label -eq 'charge')){throw "Wrong controller for $label"}
         $record=Get-Content -LiteralPath "$dir/$Ring-native.json" -Raw|ConvertFrom-Json
         $tran=$record.analyses[-1]

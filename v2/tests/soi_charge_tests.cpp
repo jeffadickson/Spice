@@ -786,22 +786,36 @@ int main(int argc, char **argv)
         }
         std::cout << family << " charge LTE " << coarse.accepted_steps << " accepted "
                   << coarse.rejected_steps << " retries vs " << first.accepted_steps << " default\n";
+        // ARCH-QUAL-094. The pulse has one model and no external body
+        // contact. The FD model reconstructs body charge without a row.
+        std::size_t bodies = 0;
+        for (const auto& dev : plan.devices) {
+            if (const auto row = dev->soi_body_voltage()) {
+                if (row->value >= plan.node_unknown_count ||
+                    !plan.signals.at(row->value).id.ends_with(":Body)")) return 144;
+                ++bodies;
+            }
+        }
+        if (bodies != (family == "fd" ? 0u : 1u)) return 145;
         // ARCH-QUAL-088. Verify rollback, order restarts and exact landing
         // with and without the additional voltage error guard.
         // ARCH-QUAL-089. Replay after rejected trials under the actual
         // local-bypass controller as well as the independent charge path.
         for (bool local : {false, true})
         for (bool gear : {false, true})
-        for (bool forecast : {false, true})
+        for (int prediction : {0, 1, 2, 3})
         for (bool charge_mode : {false, true}) {
             auto control = local ? local_options : charge_only;
             control.predict_soi_devices = false;
             control.soi_charge_lte = charge_mode;
             control.soi_step_control = true;
+            const bool forecast = (prediction & 1) != 0;
             control.soi_forecast = forecast;
+            control.soi_body_forecast = (prediction & 2) != 0;
             control.soi_gear3 = gear;
             spice::analysis::TransientResult a{}, b{};
-            if ((gear && charge_mode) || (forecast && (charge_mode || (local && family == "fd")))) {
+            if ((control.soi_body_forecast && (forecast || charge_mode)) ||
+                (gear && charge_mode) || (forecast && (charge_mode || (local && family == "fd")))) {
                 if (spice::analysis::run_transient(plan, control, a).ok()) return 125;
                 continue;
             }

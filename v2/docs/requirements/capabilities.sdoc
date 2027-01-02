@@ -1401,6 +1401,20 @@ RELATIONS:
   VALUE: ARCH-QUAL-092
 
 [REQUIREMENT]
+UID: ARCH-QUAL-094
+STATUS: Proposed
+TITLE: Predict SOI voltage error on explicit body rows
+STATEMENT: >>>
+An optional body-only forecast shall restrict growth of the next interval using same-sign voltage defects from accepted trapezoidal history on directly mapped SOI body rows. Select rows by validated provider layout. Exclude external contacts and reconstructed charge. In the absence of eligible rows preserve the guarded trajectory. Retain all present charge, voltage and event checks and never enlarge the existing proposal. Reject charge-only operation, concurrent general forecasting or missing guarded step control. Qualify each ring separately against the unforecasted control for work, refined rising edges, absolute drift and RMS.
+<<<
+COMMENT: >>>
+Trace --soi-body-forecast via cli/main.cpp to analysis/analyses.cpp, dae/device.hpp and osdi/osdi_loader.cpp. Verify mapping, rejected combinations and replay in tests/soi_charge_tests.cpp and see analog-replay.md for WaveDiff measurements.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: ARCH-QUAL-093
+
+[REQUIREMENT]
 UID: ARCH-QUAL-011
 STATUS: Proposed
 TITLE: Competitive claims

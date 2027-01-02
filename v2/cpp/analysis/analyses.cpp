@@ -560,6 +560,8 @@ Diagnostic run_transient(
         });
     if (opts.soi_gear3 && (!opts.soi_step_control || opts.soi_charge_lte))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI Gear3 requires guarded SOI step control");
+    if (opts.soi_body_forecast && (!opts.soi_step_control || opts.soi_charge_lte || opts.soi_forecast))
+        return Diagnostic::error(StatusCode::InvalidArgument, "body forecast requires exclusive guarded SOI control");
     if (opts.soi_forecast && (!opts.soi_step_control || opts.soi_charge_lte))
         return Diagnostic::error(StatusCode::InvalidArgument, "SOI forecast requires guarded SOI step control");
     if (opts.soi_step_control && (!soi_trap || opts.soi_filter || opts.soi_recovery || opts.soi_pi ||
@@ -782,7 +784,16 @@ Diagnostic run_transient(
         (opts.soi_step_control && inferred_body_charge && !opts.soi_charge_lte);
     // For direct storage use same-sign trends to anticipate rising
     // voltage error. A forecast only affects the next interval.
-    const bool forecast = opts.soi_forecast;
+    // Build the mask once from device metadata. A reconstructed body
+    // has no voltage row and leaves the guarded trajectory unchanged.
+    std::vector<unsigned char> body;
+    if (opts.soi_body_forecast) {
+        body.resize(voltage_peak.size());
+        for (const auto& device : plan.devices)
+            if (const auto row = device->soi_body_voltage(); row && row->value < body.size())
+                body[row->value] = 1;
+    }
+    const bool forecast = opts.soi_forecast || std::find(body.begin(), body.end(), 1) != body.end();
     const bool track_defect = track_reversals || forecast;
     // Only a successful ordinary trap step can publish the signed defect.
     // Keep trials separate so an LTE retry cannot cancel against itself.
@@ -1166,7 +1177,7 @@ Diagnostic run_transient(
                         std::max(voltage_peak[i], std::abs(x_curr[i]));
                     const double defect = lte_scale * (x_curr[i] - x_pred[i]);
                     if (measured_defect) trial_lte[i] = defect;
-                    if (forecast && measured_defect && have_defect)
+                    if (forecast && measured_defect && have_defect && (body.empty() || body[i]))
                         predicted = std::max(predicted,
                             detail::forecast_magnitude(defect, previous_lte[i], ratio) / scale);
                     const double magnitude = track_reversals && measured_defect && have_defect

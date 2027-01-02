@@ -171,6 +171,10 @@ public:
      * Read after a successful evaluation, before the next trial. Entries
      * keep their order for the lifetime of the bound plan. */
     [[nodiscard]] virtual std::span<const double> trial_charges(bool /*independent_only*/ = false) const noexcept { return {}; }
+
+    // A directly resolved SOI body voltage, never a reconstructed charge
+    // or an external contact. Other device layouts have no such row.
+    [[nodiscard]] virtual std::optional<core::UnknownId> soi_body_voltage() const noexcept { return {}; }
 };
 
 }  // namespace spice::dae

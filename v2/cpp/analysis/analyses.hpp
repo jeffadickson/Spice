@@ -132,6 +132,7 @@ struct TransientOptions {
     // Reference-grid comparison only. Retain charge LTE, omit the additional nodal voltage estimator.
     bool soi_charge_lte{false};
     bool soi_step_control{false}; // Independent charge limits, event fitting and order promotion.
+    bool soi_body_forecast{false}; // Restrict next-step prediction to directly mapped body voltages.
     bool soi_forecast{false}; // Limit growth using same-sign voltage trends on direct storage.
     bool soi_gear3{false}; // Variable-step Gear3 on smooth SOI history, with order restart.
     bool soi_filter{false}; // Smooth growth only after two accepted trap estimates.

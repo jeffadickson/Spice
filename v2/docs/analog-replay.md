@@ -5976,3 +5976,58 @@ was 61.87% lines and 56.17% branches. CLI serialization was exercised
 by the three replays but excluded from coverage. Provider properties
 include seeds 0xBDF391 and 0xB3A079. StrictDoc 0.30.4 parsed six files.
 Release cmake --build (two jobs), ctest -j2 --timeout 3000 (20/20) and spice_v2_soi_charge_tests.exe with provider and corpus paths and --parallel passed.
+
+### ARCH-QUAL-094 — body-only growth forecast (experimental)
+
+Base 6a24ee1, Windows x64, MSVC Release. The optional
+--soi-body-forecast uses the same signed trend and cubic interval
+normalization as ARCH-QUAL-090, but only on explicit Body unknowns
+from validated OSDI five- and six-node layouts. The p contact is
+excluded. The guard still measures all voltages and charges on the
+actual trial. Only a future increase may be reduced. History resets
+and rollback are shared with the general forecast. Do not combine
+both forecasts or use charge-only control. Reconstructed FD storage
+has no mapped body voltage and falls back to ordinary guarded control.
+
+Reproduce with Measure-Dynamic.ps1 using ARCH-QUAL-093 inputs and
+-Extra @('--soi-warm-start','--soi-certify','--soi-local-bypass','--soi-step-control','--soi-body-forecast').
+Artifacts under Spice-Body-6a24ee1/body-{dd,pd,fd} on E include the
+commands and deck hashes in times.csv, profile JSON, Arrow, unaligned
+WaveDiff output and phase JSON. CLI SHA-256
+59AD6EF70A88DFB5A6C4F3A8D3063F987B9640AA5922665ED1203CDA6C0230CA.
+Use the ARCH-QUAL-092 refined v(out) files and WaveDiff 69627cca
+--spice candidate.arrow reference.raw --reference-grid --reference-signals
+--endpoint-ulp --rel 1e-4 --volts 1e-6 --amps 1e-9 --threads 2 with
+--json and separately --plot 'v(out)' for Measure-RingPhase. Refined
+rising counts FD/DD/PD were 22/20/31. All three preserved them.
+PD also ran 201 DC points, not scored here.
+
+| Ring | Accepted / rejected | Newton | Device calls | CPU / elapsed s | Drift ps/cycle | RMS V | Misses |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FD | 23184 / 8092 | 108327 | 9761198 | 38.59 / 116.63 | +0.52235 | 0.05344 | 14353/25014 |
+| DD | 44303 / 16827 | 208094 | 17420187 | 115.25 / 284.76 | -2.43536 | 0.20639 | 10140/16685 |
+| PD | 49836 / 18620 | 242767 | 21206958 | 149.78 / 378.38 | +0.08142 | 0.10200 | 14407/25014 |
+
+Against the ARCH-QUAL-093 guard, DD saved 5660 Newton iterations and
+PD saved 3576. Both required more accepted steps and failed the RMS
+ceiling. DD also failed drift. FD matched the control Arrow SHA-256.
+No strict pointwise pass. Timings include concurrent jobs. No speedup
+or new peer timing claimed. Keep this switch for diagnostic replay only.
+
+A separate scratch build (midpoint.exe, SHA-256 4487ae65 prefix)
+extrapolated the defect trend with weight 2h/(h+k) instead of one
+for current and previous widths h,k. DD took 44502/17212 accepted/rejected,
+209946 iterations, drift -2.44050 ps/cycle and RMS 0.20677 V.
+PD took 49800/18330, 241968 iterations, drift +0.08627 and RMS
+0.10183 V. Both failed RMS again. This variant was discarded.
+Keep general forecasting for DD and plain guarded control for PD/FD.
+
+Release CTest -j2 passed 20/20. The SOI provider suite with --parallel
+passed under MSVC and LLVM, including property seeds 0xB3A079 and
+0xBDF391. LLVM coverage for analyses.cpp was 62.14% lines and 56.85%
+branches. The shared soi_voltage_lte.hpp measured 100% of both.
+No CLI, loader or PowerShell coverage measured in this run. Three
+invalid CLI combinations failed without output and a forecast replay
+mislabelled as the guard was rejected. A manual mutation removing the
+exclusive forecast check was caught at test return 125. No separate
+fuzz campaign. StrictDoc 0.30.4 parsed all six files.
